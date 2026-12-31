@@ -21,8 +21,9 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 4. Class size is always visible, with its term, because students choose graded classes by how many share the curve.
 5. Facts are plain. Our estimates say so, in words.
 6. Every past offering shows professor, units, meets, exam or paper, enrollment type, Honors limit, enrolled, seats. What a source does not say is left out or "Not recorded", never guessed.
-7. A course page answers three questions in this order: what it is about, when it can be taken (next term as listed, later terms as our estimate) and with whom; then every past class. Course and professor pages wear the colours of the place the student came from, and belong to Long term when opened directly.
-8. No page needs instructions. Defaults first, options behind one button. Prefer deleting to adding.
+7. A course page answers three questions in this order: what it is about, when it can be taken (next term as listed, later terms as our estimate) and with whom; then every past class. Course and professor pages wear the colours of the place the student came from, and belong to Long term when opened directly. The first two lines say how often it runs and how many people are in it, by professor when that is what decides the size. Each line of the time line is a button that says its terms in words.
+8. A shared link says whose list it is and, to someone new, what this site is. Copying never replaces the reader's own classes without asking, and the way to their own copy then takes the place of the button.
+9. No page needs instructions. Defaults first, options behind one button. Prefer deleting to adding.
 
 ## How it looks
 - Space comes from one scale: 4, 8, 12, 16, 24, 40. Type: 28, 20, 16, 15, 14, 12. Corners: 6 for what sits inside something, 8 for controls, 12 for frames, 16 for dialogs.

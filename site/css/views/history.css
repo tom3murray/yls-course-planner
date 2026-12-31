@@ -21,7 +21,8 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist-quiet{color:var(--muted)}
 /* A tight table: words may wrap before anything is cut off. */
 @container hist (max-width:1150px){.hist table{font-size:14px}.hist th,.hist td{padding-right:14px}.hist-prof{min-width:110px}.hist-work,.hist-type,.hist-limit,.hist thead th{white-space:normal}.hist-n .hist-quiet{white-space:normal}}
-@container hist (max-width:899px){
+/* Paper keeps the table, however narrow. */
+@media screen{@container hist (max-width:899px){
 .hist table,.hist tbody{display:block}.hist thead{display:none}
 .hist tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
 .hist.hist tbody tr>*{display:block;order:9;padding:0;border:0;text-align:left;min-width:0;white-space:normal;color:var(--muted)}
@@ -33,7 +34,8 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist.hist tbody .hist-meets{order:6;flex:1 1 calc(100% - 76px)}.hist .hist-meets span{display:inline-block;white-space:normal}
 .hist.hist tbody .hist-class{order:0;flex:1 0 100%;color:var(--ink);font-size:16px}.hist.hist-by-class tbody .hist-term{font-size:15px}.hist-by-class tbody tr::before{content:"";order:4;flex:1 0 100%}
 .hist .is-current{box-shadow:0 0 0 8px var(--panel);background:var(--panel);clip-path:inset(0 -8px)}
-}
+}}
+@media print{.hist.hist table{font-size:8.5pt}.hist.hist tbody th{font-size:inherit}.hist.hist :is(th,td){padding:5px 8px 5px 0;white-space:normal!important;min-width:0}.hist.hist thead th{font-size:8pt}.hist.hist :is(.hist-term,.hist-meets span){white-space:nowrap!important}.hist-past details:not([open]){display:none}}
 /* Earlier years, from the printed bulletins */
 .hist-past{margin-top:var(--s3)}.hist-past summary{display:inline-flex;align-items:center;min-height:44px;color:var(--link);font-weight:550;cursor:pointer}.hist-past summary::before{content:"";width:7px;height:7px;margin:0 10px 0 3px;border:solid currentColor;border-width:0 2px 2px 0;rotate:-45deg}.hist-past [open]>summary::before{rotate:45deg}.hist-past summary::-webkit-details-marker{display:none}
 .hist-note{max-width:72ch;margin:0 0 var(--s2);color:var(--muted);font-size:14px}.hist-past table{width:auto;min-width:min(100%,640px)}.hist-past .hist-prof{white-space:normal;max-width:46ch}

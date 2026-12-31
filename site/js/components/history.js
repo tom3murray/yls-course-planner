@@ -29,7 +29,7 @@ function row(o, { D, current, multi, rated, slugs, loading, prof, gid }) {
     cell('hist-meets', o.m.length ? meets(o.m).split('; ').map((p, i, l) => [i ? ' ' : '', h('span', p + (i < l.length - 1 ? ';' : ''))]) : quiet('No set time')),
     cell('hist-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None')] : workWords(o)),
     cell('hist-type', ENROLL[o.en] ?? o.en, o.en !== 'clinic' && extra(' enrollment')),
-    cell('hist-limit' + (old ? '.is-none' : ''), extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
+    cell('hist-limit', extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
     n != null || wait ? h('td.hist-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('hist-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
     cell('hist-cap' + (cap || (n == null && !wait) ? '' : '.is-none'), wait && !cap ? '' : cap ? [String(cap), extra(cap === 1 ? ' seat' : ' seats')] : [extra('Seats: '), quiet('Not posted')]),
     rated && cell('hist-rate', rating != null && rating !== false ? [extra('Rated '), rating.toFixed(1), extra(' of 5')] : [extra('Rating: '), quiet('None')]));

@@ -85,6 +85,6 @@ test('the maintainer tool reads only four fields of a catalog export', async () 
 test('who has taught a course: earlier years add terms, never enrollment, and a team is one line', () => {
   sz.useSizes({ [D.terms[0].code]: {} }); const g = D.groups.find((x) => x.off.length && x.off.every((o) => o.prof.length)), old = (t, prof) => ({ id: t + prof, t, g: g.id, prof, req: [], past: true });
   const l = byProfessor(g, D, [old('200103', ['Old One', 'Old Two']), old('200201', ['Old One', 'Old Two']), old('200203', [])]);
-  assert.deepEqual(l.at(-2), { prof: ['Old One', 'Old Two'], terms: ['200103', '200201'], lo: null, hi: null }); assert.deepEqual(l.at(-1), { prof: [], terms: ['200203'], lo: null, hi: null });
+  assert.deepEqual(l.at(-2), { prof: ['Old One', 'Old Two'], terms: ['200103', '200201'], sizes: {}, lo: null, hi: null }); assert.deepEqual(l.at(-1), { prof: [], terms: ['200203'], sizes: {}, lo: null, hi: null });
   assert.equal(byProfessor(g, D).at(-1).prof.length > 0, true); sz.useSizes(null);
 });
