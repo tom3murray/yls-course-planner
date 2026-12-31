@@ -21,6 +21,7 @@ const notDoctrine = /^(advanced|reading group)|clinic|fieldwork|seminar|directed
 
 export function guessBlackLetter(group) {
   const title = (group?.title ?? '').trim(); const o = group?.off?.at(-1);
+  if (/directed (research|reading)|fieldwork|supervised/i.test(title)) return { v: false, why: 'It is research or fieldwork beside a course, not the course itself.' };
   if (core.test(title)) return !o || (!(o.u < 2) && (!o.ev || /exam/i.test(o.ev))) ? { v: true, why: 'It is on our list of core doctrinal courses.' }
     : { v: false, why: o.u < 2 ? 'The subject is on our list of core doctrinal courses, but this version is under 2 units.' : 'The subject is on our list of core doctrinal courses, but this version has no exam.' };
   if (o && !notDoctrine.test(title) && o.ev === 'Exam Required' && o.u >= 3 && o.en === 'open' && o.cap > 40)

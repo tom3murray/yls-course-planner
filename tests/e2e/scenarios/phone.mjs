@@ -12,8 +12,8 @@ const tests = {
   },
   async 'filters open in a sheet, and the list below keeps its place unless a filter changed'(t) {
     const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); const all = await p.locator('.count').innerText();
-    await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByLabel('Exam or paper').selectOption('exam'); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });
-    assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); assert.equal(await d.getByLabel('Exam or paper').inputValue(), 'exam', 'a second look shows what is on');
+    await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByRole('button', { name: /^Exam or paper/ }).tap(); await d.getByRole('checkbox', { name: /^Exam/ }).tap(); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });
+    assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); await d.getByRole('button', { name: 'Exam or paper Exam' }).waitFor(); // a second look shows what is on
   },
   async 'the list keeps its place after a look at the schedule, and its own tab goes to the top'(t) {
     const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); for (const y of [2300, 2500]) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(400); }

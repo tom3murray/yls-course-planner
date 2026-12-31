@@ -31,11 +31,11 @@ export function byProfessor(g, D) {
 export const nextTeachers = (g, D) => [...new Set(g.off.filter((o) => o.t === D.next).flatMap((o) => o.prof))];
 /** Who taught it the last time it ran, for a course that no one usually teaches. */
 export const lastTeachers = (g, D) => { const l = g.off.filter((o) => o.prof.length); return (l.filter((o) => !D || o.t < D.next).at(-1) ?? l.at(-1))?.prof.slice(0, 2) ?? []; };
-/** One number to filter by, not shown: the middle size of its classes in the last four terms it ran. Small groups are never mixed with lectures here, or required
- *  first-year classes with later ones, because the middle of two kinds of class is the size of neither. null without data. */
-export function usualSize(g, D) {
+/** Its classes in the last four terms it ran, to filter and order by: [{o, t, n}]. Small groups are never mixed with lectures here, or required
+ *  first-year classes with later ones. */
+export function recentSizes(g, D) {
   const later = g.off.filter((o) => !isFirst(o)), all = known(later.length ? later : g.off.filter((o) => !smallGroup(o, D)), D), terms = [...new Set(all.map((x) => x.t))].sort().slice(-4);
-  const l = all.filter((x) => terms.includes(x.t)).map((x) => x.n).sort((a, b) => a - b); return l.length ? (l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2 : null;
+  return all.filter((x) => terms.includes(x.t));
 }
 const isFirst = (o) => !!o.req?.includes('first');
 const range = (ns) => { const lo = Math.min(...ns), hi = Math.max(...ns); return lo === hi ? String(lo) : `${lo} to ${hi}`; };

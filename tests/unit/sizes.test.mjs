@@ -6,7 +6,7 @@ import { indexCore } from '../../site/js/lib/data.js';
 import * as sz from '../../site/js/lib/sizes.js';
 import { honorsWords, honorsStatus } from '../../site/js/lib/honors.js';
 import { workWords, lastName } from '../../site/js/lib/format.js';
-import { byProfessor, enrollmentRange, sizeText, sizeWith, usualSize } from '../../site/js/lib/usual.js';
+import { byProfessor, enrollmentRange, sizeText, sizeWith, recentSizes } from '../../site/js/lib/usual.js';
 import { merge, readRows } from '../../scripts/update-enrollment.mjs';
 
 const off = (crn, t, prof, more) => ({ id: t + '-' + crn, t, crn, sec: '01', g: 'teapots', prof: [prof], gm: 1, hl: 2, ...more });
@@ -43,9 +43,10 @@ test('a past figure names other teachers, and says what the class was when it wa
   assert.equal(sz.sizeWords(sz.lastSize(at(5), X), ''), '30 in Fall 2026 with Eye', 'an upper-level class says more than the professor\'s own first-year one');
   sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] } }); assert.match(sz.sizeWords(sz.lastSize(at(5), X), ''), /^(16|51) in Spring 2026, in a (first-year small group|required first-year class)$/);
   sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] }, 202603: { 5: [30, 40] } });
-  const crim = X.group.get('crim'); assert.equal(usualSize(crim, X), 30, 'the size to filter by never mixes required first-year classes with later ones'); assert.equal(enrollmentRange(crim, X), '16 to 51', 'a range leaves nothing out');
+  const mid = (g) => { const l = recentSizes(g, X).map((x) => x.n).sort((a, b) => a - b); return (l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2; };
+  const crim = X.group.get('crim'); assert.equal(mid(crim), 30, 'the size to filter by never mixes required first-year classes with later ones'); assert.equal(enrollmentRange(crim, X), '16 to 51', 'a range leaves nothing out');
   assert.equal(sizeText(crim, X), '16 to 51 enrolled in a class since Spring 2026: 51 in required first-year classes, 30 in upper-level classes, 16 in first-year small groups.');
-  at(4).req = at(5).req = ['first']; assert.equal(usualSize(crim, X), 40.5, 'nor small groups with lectures'); assert.equal(sizeText(crim, X), '16 to 51 enrolled in a class since Spring 2026: 30 to 51 in large classes, 16 in first-year small groups.');
+  at(4).req = at(5).req = ['first']; assert.equal(mid(crim), 40.5, 'nor small groups with lectures'); assert.equal(sizeText(crim, X), '16 to 51 enrolled in a class since Spring 2026: 30 to 51 in large classes, 16 in first-year small groups.');
   assert.deepEqual(['Fiona Scott Morton', 'Scott Shapiro', 'Federica Du Pasquier', 'Akhil Reed Amar', 'Ann Able, Jr.', 'Staff'].map(lastName), ['Scott Morton', 'Shapiro', 'Du Pasquier', 'Amar', 'Able', 'Staff']);
 });
 test('a half of a divided class starts from the whole one, and a clinic follows its newest team', () => {
