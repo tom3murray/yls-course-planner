@@ -81,7 +81,7 @@ export default {
     await s.goto('bid');
     assert.match(await s.page.locator('h1').innerText(), /Bidding/);
     assert.match(await s.page.locator('.bid-now').innerText(), new RegExp('Submit .* by .*' + Number(end.slice(8))));
-    const ranks = () => s.page.locator('[aria-label^="Rank "]').evaluateAll((l) => l.map((e) => e.parentElement.innerText.split('\n').slice(0, 3).join(' ')));
+    const ranks = () => s.page.locator('.bid-rank').evaluateAll((l) => l.map((e) => e.parentElement.innerText.split('\n').slice(0, 3).join(' ')));
     const before = await ranks();
     assert.ok(before.length, 'some courses are ranked: ' + (await mainText(s.page)).slice(0, 200));
     const down = s.page.locator('button.bid-down:not([disabled])').first();

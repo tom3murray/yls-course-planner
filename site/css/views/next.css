@@ -49,7 +49,7 @@ details.offer-why summary{cursor:pointer;min-height:24px;width:fit-content}
 .next-head:has(.next-share)>.next-acts{display:contents}.next-head h1{flex:1 1 calc(100% - 110px)}.next-more .btn{padding:0 9px}.next-share.btn{min-width:44px;padding:0;order:6;margin-top:12px}.next-tabs{flex:1 0 100%}.next-tabs button{flex:1 1 0;max-width:none}.next-open.btn{flex:1 0 auto;white-space:nowrap;padding:0 8px;order:5;margin-top:12px}.next-share span{display:none}.next-share .icon{display:block}.next-tabs button{min-width:44px;min-height:40px}.next-menu button{min-height:46px}
 .next-step a{display:inline-block;padding-block:11px;margin-block:-11px;position:relative}.offer .offer-add{min-height:44px}
 .offer-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
-.offer-foot{gap:0 8px}.offer-foot .offer-main{flex:1 0 100%}
+.offer-foot{gap:0 8px}.offer-foot .offer-main{flex:1 0 100%}.offer-facts .unit-pick.input{min-height:44px}
 .shared .next-acts{flex:1 0 100%}.shared .next-acts .btn{flex:1}
 .classes,.classes tbody{display:block}.classes thead{display:none}
 .classes tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px 0 14px 14px;border-bottom:1px solid var(--line);position:relative}.classes tbody :is(th,td){display:block;border:0;padding:0;position:static;font-size:15px}

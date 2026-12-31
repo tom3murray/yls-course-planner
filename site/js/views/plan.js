@@ -86,7 +86,7 @@ export function mount(el, { D, store }) {
     const flag = notes(e, term, all)[0], prof = P.offeringOf(e, term, D)?.prof ?? [], sub = [e.prof && !prof.length && `Hoping for ${e.prof}`, e.tag && COUNTS_SHORT[e.tag]].filter(Boolean).join('. '), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = P.titleOf(e, D), edit = () => openCard(term, i), moves = term > D.next && !firstTerm(term);
     return h('li' + (open_ ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, onClick: edit, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); edit(); } },
       ...(moves && { draggable: 'true', onDragstart: (ev) => { drag = { term, i }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', P.titleOf(e, D)); ev.currentTarget.classList.add('dragging'); }, onDragend: (ev) => { drag = null; ev.currentTarget.classList.remove('dragging'); } }) },
-    h('span.plan-line', h('span', h('strong', P.titleOf(e, D)), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', !open_ && h('span.plan-u', { 'aria-label': P.rangeText(u.v, u.max) }, P.rangeText(u.v, u.max).split(' ')[0])),
+    h('span.plan-line', h('span', h('strong', P.titleOf(e, D)), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', !open_ && h('span.plan-u', P.rangeText(u.v, u.max).split(' ')[0], h('span.sr-only', u.v === 1 && u.max === 1 ? ' unit' : ' units'))),
     sub && h('span.plan-sub', sub), flag && h('span.plan-flag', flag.text)),
     open_ && h('select.plan-units-now' + (u.v === u.max ? '' : '.is-open'), { 'aria-label': `Units for ${t}`, 'data-f': `${term}|${i}|u`, onChange: (ev) => { const v = ev.target.value; act('', dropUnits(term, i, v)); } }, unitOptions(e, u, 'Choose ')));
   }
@@ -211,7 +211,7 @@ export function mount(el, { D, store }) {
       h('div.plan-actions.no-print', oldPlans(), !phone && share())),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
     word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('span', word.text)),
-    h('div.plan-main', reqs.el, h('div', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.plan-year', { 'aria-label': y.label }, h('h2', y.label), y.terms.map((t) => column(t, all, rows.get(t) ?? []))))), saved(all), phone && h('p.plan-share.no-print', share()))));
+    h('div.plan-main', reqs.el, h('div', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.plan-year', h('h2', y.label), y.terms.map((t) => column(t, all, rows.get(t) ?? []))))), saved(all), phone && h('p.plan-share.no-print', share()))));
     if (key && !document.querySelector('dialog[open]')) focusKeyQuiet(key);
   }
   const focusKeyQuiet = (k) => [...page.querySelectorAll('[data-f]')].find((e) => e.dataset.f === k)?.focus({ preventScroll: true });

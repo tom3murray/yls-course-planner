@@ -41,14 +41,16 @@ let speaking;
 export function announce(text) {
   const { say } = top(); say.textContent = ''; clearTimeout(speaking); speaking = setTimeout(() => { say.textContent = text; }, 60);
 }
-let hideToast = null;
+let hideToast = null, last = null, hinted = false;
+export const forgetUndo = () => { last = null; }, undoLast = () => { const f = last; last = null; f?.(); return !!f; };
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
-globalThis.addEventListener?.('hashchange', clearToast);
+globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(); });
 export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
   hideToast?.(); let timer, held = 0;
-  const t = h('div.toast', h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); hide(); if (action.label === 'Undo') announce('Undone.'); } }, action.label));
+  const undo = action?.label === 'Undo', act = () => { action.onClick(); hide(); if (undo) announce('Undone.'); }, hint = undo && !hinted; if (undo) { last = act; hinted = true; }
+  const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action && h('button.btn.link', { type: 'button', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
-  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 7000 : 4000); };
+  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 5000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
   t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
   t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));
@@ -88,13 +90,13 @@ export function navigate(path) {
 }
 
 // The control that opened a dialog may have been drawn again meanwhile. Find its twin, or else use the page heading.
-const nameOf = (e) => e.getAttribute('aria-label') ?? e.textContent;
+export const nameOf = (e) => e.getAttribute('aria-label') ?? e.textContent;
 function refocus(opener) {
   requestAnimationFrame(() => {
     if (document.activeElement && document.activeElement !== document.body) return;
     const host = stack.at(-1)?.d ?? document.getElementById('main'); if (!host) return;
     let to = opener?.el.isConnected && opener.el !== document.body ? opener.el : null;
-    if (!to && opener) to = [...host.querySelectorAll(opener.tag)].find((e) => (opener.id ? e.id === opener.id : nameOf(e) === opener.name));
+    if (!to && opener) to = [...host.querySelectorAll(opener.tag)].find((e) => (opener.id ? e.id === opener.id : opener.f ? e.dataset.f === opener.f : nameOf(e) === opener.name));
     if (!to) { to = host.querySelector('h1,h2') ?? host; if (!to.hasAttribute('tabindex')) to.tabIndex = -1; }
     to.focus({ preventScroll: true });
   });
@@ -109,7 +111,7 @@ function lock() { // the page beneath stays still, and keeps the width of its sc
 // Accessible modal. body: node or (close)=>node. Returns close().
 export function dialog(title, body, { wide } = {}) {
   const now = performance.now(), last = stack.at(-1); if (last?.title === title && now - last.at < 600) return last.close; // a double click asks twice while the first dialog is still loading
-  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, name: nameOf(from) } : null; clearToast();
+  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, f: from.dataset.f, name: nameOf(from) } : null; clearToast();
   const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, title, at: now };
   function gone() { // runs once, however the dialog was closed
     const i = stack.indexOf(me); if (i < 0) return;

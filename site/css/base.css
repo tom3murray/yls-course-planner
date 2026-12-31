@@ -19,7 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sa
 /* Type: 28 (24 on phones), 20, 16, 15, 14 and 12px. Only the week on a phone goes smaller (css/views/week.css).
    Page header: the title starts 24px below the tabs, in a row 40px high (44 on phones), so it stays in place from tab to tab. 16px follow the header. */
 main{flex:1;outline:0}h1{line-height:1.2;letter-spacing:-.02em;margin:0 0 var(--s4);text-wrap:balance}h1,main .view .page h1{font-size:28px;padding-block:calc((40px - 1.2em)/2)}h2{font-size:20px;line-height:1.25;letter-spacing:-.01em;text-wrap:balance;margin:0 0 var(--s2)}h3{font-size:16px;margin:0}
-p{margin:0 0 var(--s3);max-width:68ch}a{color:var(--link)}button,input,select,textarea{font:inherit;color:inherit}::placeholder{color:var(--muted);opacity:1}
+p{margin:0 0 var(--s3);max-width:68ch}a{color:var(--link)}h1:focus{outline:0}button,input,select,textarea{font:inherit;color:inherit}::placeholder{color:var(--muted);opacity:1}
 :focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:4px}
 .top :focus-visible{outline-color:#fff;outline-offset:-4px}.top :is(.switch [aria-current],.tabs a):focus-visible{outline-color:var(--link)}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;z-index:99;background:var(--bg);padding:8px}
 .top{background:var(--band);color:var(--on-blue);position:sticky;top:0;z-index:20}.top-in,.tabs div{max-width:1400px;margin:auto;padding:0 var(--s4);display:flex;align-items:center;gap:var(--s5)}.top-in{min-height:var(--row)}
