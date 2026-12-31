@@ -4,11 +4,12 @@ A static website (GitHub Pages, no server, no build step, no framework) for Yale
 Goals, in order: (1) next semester planned in minutes, (2) a full three-year plan built around courses that recur, by professor, (3) always current, (4) zero lag on a phone, (5) shareable with classmates by plain link.
 
 ## Pipeline
-`scraper/scrape.mjs` (public catalog, no sign-in) -> `data/raw/<term>.json` -> `scripts/build-data.mjs` (+ `titles.mjs`, `forecast.mjs`) -> `site/data/*.json`. `.github/workflows/site.yml` runs it every 4 hours and publishes `site/`.
+`scraper/scrape.mjs` (public catalog, no sign-in) -> `data/raw/<term>.json` -> `scripts/build-data.mjs` (+ `titles.mjs`, `forecast.mjs`, `relations.mjs`) -> `site/data/*.json`. `.github/workflows/site.yml` runs it every 4 hours (every 2 in busy months) and publishes. How it survives changes at YLS: docs/RESILIENCE.md.
 
 ## Data shapes (site/data/core.json, loaded once and indexed by js/lib/data.js as `D`)
-- `D.terms[]` {code:'202701', label:'Spring 2027', season:'spring'|'fall', year}. `D.next` = code of newest term, `D.nextTerm` = its record.
-- `D.offerings[]` one row per section per term: `id`('202701-22242') `t` `crn` `num` `sec` `g`(group id) `title` `prof`[names] `u` `u2?`(max units if variable) `en`(open|limited|permission|clinic) `ev`(Exam Required | Paper Required | Exam with Paper Option | Multiple/Short Response Papers | ...) `gm`(1 graded, 2 graded or credit/fail, 3 credit/fail) `hl`(honors limit flag: 1 = limit applies even at 15 or fewer, 2 = may be exempt if 15 or fewer enrolled, 3 = n/a, 0 = not stated) `cap?` `req`[exp pr ccc crim torts nybar nodrop first rg remote] `m`[[day 1-7,startMin,endMin]] `ex?`{k kind,d label,s date,e? window end,at? minutes,h? hours} `hid?` hidden from bidding, `wl?` waitlist open, `st?`, `upd`.
+- `D.terms[]` {code:'202701', label:'Spring 2027', season:'spring'|'fall', year}. `D.next` = code of the newest fall or spring term that is mostly posted, `D.nextTerm` = its record. Summer terms and terms with only a few courses so far are not in `D.terms`; they are in `D.posting[]` {code, label, count}.
+- `D.checkedAt`, `D.examsCheckedAt`: when courses and exams were last read. Views use `D.freshness` {text, note, examsNote, stale}: show `text` ("Course list checked 3 hours ago") and, when not null, `note` and `examsNote`.
+- `D.offerings[]` one row per section per term: `id`('202701-22242') `t` `crn` `num` `sec` `g`(group id) `title` `prof`[names] `u` `u2?`(max units if variable) `en`(open|limited|permission|clinic) `ev`(Exam Required | Paper Required | Exam with Paper Option | Multiple/Short Response Papers | ...) `gm`(1 graded, 2 graded or credit/fail, 3 credit/fail) `hl`(honors limit flag: 1 = limit applies even at 15 or fewer, 2 = may be exempt if 15 or fewer enrolled, 3 = n/a, 0 = not stated) `cap?` `req`[exp pr ccc crim torts nybar nodrop first rg remote] `m`[[day 1-7,startMin,endMin]] `ex?`{k kind,d label,s date,e? window end,at? minutes,h? hours}` `exu?` ("Oral Exam" or "Scheduled": an exam with no date yet, never together with `ex`) `hid?` hidden from bidding, `wl?` waitlist open, `upd`.
 - `D.groups[]` one per course across terms: `id` `title` `offered`[ids oldest->newest] `off`[records] `fc`{fall:0-1, spring:0-1} = OUR ESTIMATE of the chance it is offered in a future fall/spring. `D.profs[]` {id,name,offered,off}. Maps: `D.offering D.group D.prof D.byTerm D.term`.
 - Descriptions: `await loadDesc(term)` -> {crn: html}. The html is untrusted: render through `descNode()` in `js/lib/desc.js` only.
 
@@ -29,6 +30,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - Speed: first load under 200 KB gzipped, filter/search response under 50 ms on a phone, no long lists without windowing (`js/components/vlist.js`).
 
 ## Checks
+Unit tests run in CI on the frozen `tests/fixtures/core.json`, so a new term can never fail them. After changing the shape of core.json: `cp site/data/core.json tests/fixtures/core.json`. `node tests/chaos/run.mjs` (catalog failures) and `node tests/chaos/offline.mjs` (service worker).
 `npm run build`, `npm test` (unit, node:test in `tests/unit/*.test.mjs`), `node tests/e2e/run.mjs` (Chrome). Serve: `node scripts/serve.mjs <port>`.
 
 ## Module interfaces (stubs exist; the owner fills them in without changing signatures)

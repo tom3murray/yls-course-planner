@@ -33,7 +33,8 @@ export default {
     await b.page.goto(url); await t.ready(b.page);
     assert.match(await b.page.locator('h1').innerText(), /shared course plan/i);
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click();
-    const plan = (await stateOf(b.page)).plan, want = seeded().plan;
+    const plan = (await stateOf(b.page)).plan, want = (await stateOf(a.page)).plan;
+    assert.ok(want[next]?.length >= seeded().plan[next].length, 'next semester is in the plan and in the link');
     for (const [term, list] of Object.entries(want)) assert.equal(plan[term]?.length, list.length, `term ${term} copied completely`);
   },
   async 'backup file restores everything in another browser'(t) {

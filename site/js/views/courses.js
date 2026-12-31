@@ -1,6 +1,6 @@
 // Every course offered in the recent terms, for quick triage into must / want / maybe / not for me.
-import { h, mountIn, icon } from '../lib/dom.js';
-import { chance, termLabel, nextTermCode, seasonOf } from '../lib/format.js';
+import { h, mountIn, icon, toast } from '../lib/dom.js';
+import { termLabel, nextTermCode, seasonOf } from '../lib/format.js';
 import { interestPicker, LEVELS } from '../components/interest.js';
 import { vlist } from '../components/vlist.js';
 import { makeSearch } from '../lib/search.js';
@@ -52,6 +52,13 @@ export function termStrip(codes, terms) {
   return h('span.strip', { role: 'img', 'aria-label': label, title: label },
     codes.map((c) => h('span.slot' + (terms.has(c) ? '.on' : ''), { 'aria-hidden': 'true' }, (seasonOf(c) === 'fall' ? 'F' : 'S') + c.slice(2, 4))));
 }
+// One plain sentence for the next fall and spring together. Always an estimate.
+export function outlook(g, coming) {
+  const at = (min, max = 2) => coming.filter((t) => g.fc[t.season] >= min && g.fc[t.season] < max).map((t) => t.season).sort();
+  const likely = at(0.5), maybe = at(0.25, 0.5);
+  if (likely.length) return `Likely again in ${likely.join(' and ')} (estimate)`;
+  return maybe.length ? `Possibly again in ${maybe.join(' and ')} (estimate)` : 'Unlikely to return soon (estimate)';
+}
 export function comingTerms(D) { // the next unlisted fall and spring
   const a = nextTermCode(D.next), b = nextTermCode(a);
   return [a, b].map((code) => ({ code, season: seasonOf(code), label: termLabel(code) }));
@@ -68,13 +75,13 @@ const FILTERS = (D) => [
   ['exp', 'Experiential', (r) => r.exp],
   ['pr', 'Professional responsibility', (r) => r.pr],
   ['clinic', 'Clinic', (r) => r.clinic],
-  ['nocap', 'Small, usually no Honors cap', (r) => r.nocap],
-  ['unset', 'No interest set yet', (r, s) => !s.interest[r.g.id]],
+  ['nocap', 'Usually no Honors cap', (r) => r.nocap],
+  ['unset', 'Not rated yet', (r, s) => !s.interest[r.g.id]],
 ];
 
 export function mount(el, { D, store, go }) {
   const index = courseIndex(D), search = makeSearch(D), filters = FILTERS(D), coming = comingTerms(D);
-  const phone = matchMedia('(max-width:700px)').matches, estimate = phone ? 260 : 120;
+  const phone = matchMedia('(max-width:700px)').matches, estimate = phone ? 250 : 120;
   let items = [];
 
   const row = (r) => {
@@ -85,7 +92,7 @@ export function mount(el, { D, store, go }) {
         h('p.cprofs', h('strong', r.pattern), r.profs.length ? ' · ' + r.profs.join(', ') : ''),
         h('div.cmeta', termStrip(index.codes, r.terms),
           r.listed && h('span.tag.ok', 'Listed ' + D.nextTerm.label),
-          coming.map((t) => h('span.tag.guess', { title: 'Our estimate, not a listing' }, `${t.label} estimate: ${chance(r.g.fc[t.season]).toLowerCase()}`)),
+          h('span.tag.guess', { title: 'Our estimate, not a listing' }, outlook(r.g, coming)),
           bl && h('span.tag.guess', 'Black letter (estimate)'),
           r.clinic && h('span.tag', 'Clinic'), r.exp && !r.clinic && h('span.tag', 'Experiential'), r.pr && h('span.tag', 'Prof. responsibility'),
           r.nocap && h('span.tag', 'Usually no Honors cap'))),
@@ -116,36 +123,43 @@ export function mount(el, { D, store, go }) {
     clear.hidden = !(view.q || view.on.size || view.level);
     sortSel.disabled = !!ranked;
   }
-  // Counts only. The list stays put while you mark courses, so rows never jump under your finger.
+  // Counts only. The list stays put while you rate courses, so rows never jump under your finger.
+  let last = null;
   function paint() {
     const s = store.get(), pool = index.rows.filter((r) => view.first || !r.first), n = {};
     let done = 0; for (const r of pool) { const v = s.interest[r.g.id]; if (v) { done++; n[v] = (n[v] ?? 0) + 1; } }
+    if (last != null && done > last && [1, 10, 25, 50, 100, 200].includes(done)) toast(done === 1 ? 'Saved. The planner will use your ratings.' : `${done} courses rated. Nice work.`);
+    last = done;
     const focused = progress.contains(document.activeElement) ? document.activeElement.dataset.v : null;
     mountIn(progress,
-      h('strong', `${done} of ${pool.length} reviewed`),
-      h('progress', { max: pool.length, value: done, 'aria-label': 'Courses reviewed' }),
-      h('span.levels', LEVELS.map(([v, label]) => h('button.btn', { type: 'button', 'data-v': v, 'aria-pressed': String(view.level === v), onClick: () => { view.level = view.level === v ? null : v; refresh(); paint(); } }, `${label}: ${n[v] ?? 0}`))));
+      h('strong', `${done} of ${pool.length} rated`),
+      h('progress', { max: pool.length, value: done, 'aria-label': 'Courses rated' }),
+      done > 0 && h('span.levels', { role: 'group', 'aria-label': 'Show only one rating' }, LEVELS.filter(([v]) => n[v] || view.level === v).map(([v, label]) => h('button.btn.chip', { type: 'button', 'data-v': v, 'aria-pressed': String(view.level === v), onClick: () => { view.level = view.level === v ? null : v; refresh(); paint(); } }, `${label}: ${n[v] ?? 0}`))));
     if (focused) progress.querySelector(`[data-v="${focused}"]`)?.focus();
   }
 
-  const input = h('input.input', { type: 'search', placeholder: 'Search courses, such as crim pro or fed courts', 'aria-label': 'Search courses', value: view.q, autocomplete: 'off', onInput: (e) => { view.q = e.target.value; view.active = null; refresh(); } });
+  const input = h('input.input', { type: 'search', placeholder: phone ? 'Search courses' : 'Search courses, such as crim pro or fed courts', 'aria-label': 'Search courses', value: view.q, autocomplete: 'off', onInput: (e) => { view.q = e.target.value; view.active = null; refresh(); } });
   const sortSel = h('select.input', { 'aria-label': 'Sort by', onChange: (e) => { view.sort = e.target.value; refresh(); } },
     [['recurs', 'Sort: how often it recurs'], ['title', 'Sort: title'], ['next', 'Sort: next chance to take it']].map(([v, t]) => h('option', { value: v, selected: view.sort === v }, t)));
-  const summary = h('summary');
-  const label = () => { summary.textContent = view.on.size ? `Filters (${view.on.size} on)` : 'Filters'; };
-  const chips = h('div.chips', filters.map(([k, text]) => h('button.btn.chip', { type: 'button', 'data-f': k, 'aria-pressed': String(view.on.has(k)), onClick: (e) => { view.on.has(k) ? view.on.delete(k) : view.on.add(k); e.currentTarget.setAttribute('aria-pressed', String(view.on.has(k))); label(); refresh(); } }, text)),
-    h('label.firstterm', h('input', { type: 'checkbox', checked: view.first, onChange: (e) => { view.first = e.target.checked; refresh(); paint(); } }), 'Show first-term required courses'));
-  clear.addEventListener('click', () => { for (const b of chips.querySelectorAll('.chip')) b.setAttribute('aria-pressed', 'false'); label(); });
+  const TOP = ['listed', 'bl', 'nocap'];
+  const chip = ([k, text]) => h('button.btn.chip', { type: 'button', 'data-f': k, 'aria-pressed': String(view.on.has(k)), onClick: (e) => { view.on.has(k) ? view.on.delete(k) : view.on.add(k); e.currentTarget.setAttribute('aria-pressed', String(view.on.has(k))); label(); refresh(); } }, text);
+  const summary = h('summary.btn.chip');
+  const label = () => { const n = [...view.on].filter((k) => !TOP.includes(k)).length; summary.textContent = n ? `More filters (${n} on)` : 'More filters'; };
+  const chips = h('div.chips',
+    TOP.map((k) => chip(filters.find((f) => f[0] === k))),
+    h('details.filters', summary, h('div.chips', filters.filter(([k]) => !TOP.includes(k)).map(chip),
+      h('label.firstterm', h('input', { type: 'checkbox', checked: view.first, onChange: (e) => { view.first = e.target.checked; refresh(); paint(); } }), 'Show first-term required courses'))));
+  clear.addEventListener('click', () => { for (const b of chips.querySelectorAll('.chip[data-f]')) b.setAttribute('aria-pressed', 'false'); label(); });
   label();
+  const shortcuts = h('details.shortcuts', h('summary', 'Shortcuts'), h('p.small.muted', h('kbd', 'j'), ' ', h('kbd', 'k'), ' or arrows move. ', h('kbd', '1'), ' must, ', h('kbd', '2'), ' want, ', h('kbd', '3'), ' maybe, ', h('kbd', '4'), ' not for me, then on to the next. ', h('kbd', '0'), ' clears. ', h('kbd', 'Enter'), ' opens. ', h('kbd', '/'), ' searches.'));
 
   el.append(h('div.page.courses',
     h('h1', 'All courses'),
-    h('p.muted', `Every course offered from ${termLabel(index.codes[0])} to ${termLabel(index.codes.at(-1))}. Mark what interests you once, and the planner uses it everywhere.`),
+    h('p.muted.lead', 'Rate courses Must, Want, Maybe or Not for me, and the planner suggests your favorites first.'),
     progress,
     h('div.controls', h('div.search', icon('search'), input), sortSel),
-    h('details.filters', { open: !phone }, summary, chips),
-    h('p.hint.small.muted', 'Keyboard: ', h('kbd', 'j'), ' ', h('kbd', 'k'), ' or arrows move. ', h('kbd', '1'), ' must, ', h('kbd', '2'), ' want, ', h('kbd', '3'), ' maybe, ', h('kbd', '4'), ' not for me, then on to the next. ', h('kbd', '0'), ' clears. ', h('kbd', 'Enter'), ' opens. ', h('kbd', '/'), ' searches.'),
-    h('div.row', count, clear),
+    chips,
+    h('div.row.status', count, clear, shortcuts),
     vl.el));
 
   function mark(id) {

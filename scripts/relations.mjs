@@ -1,0 +1,108 @@
+// Course relations the catalog states in words: prerequisites, advanced clinics, seminar and fieldwork pairs, yearlong courses.
+// Precision matters more than recall: a sentence counts only when it names a course we know, in the form of a rule.
+// `node scripts/relations.mjs` prints every match with its sentence, for review by eye.
+//   group.pre  [gid]  must be taken in an earlier term. group.preAny = 1 when any one of them is enough.
+//   group.rec  [gid]  recommended only
+//   group.base gid    advanced clinic -> the first clinic (its seminar where seminar and fieldwork are listed apart)
+//   offering.pair [crn]  sections to take in the same term. Several entries are alternatives (tracks): any one is enough.
+//   offering.yl 1     yearlong
+import { pathToFileURL } from 'node:url';
+
+const plain = (html) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&mdash;|[–—]/g, '-').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
+const sentences = (t) => t.split(/(?<=[.;!?])\s+(?=[A-Z(])/);
+const get = (m, id) => (m instanceof Map ? m.get(id) : m?.[id]);
+
+const NOT = /^\W*(?:note:?\s*)?not open|not eligible|\b(no|not|nor|neither|without)\b[^.]{0,40}(prerequisite|required)|prerequisite[^.]{0,20}\bnot\b|preference|preferred|priority|encouraged/i;
+const PRE = [
+  /^\W*(?:note:?\s*)?pre-?requisites?\s*:\s*(.+)/i,                                                    // Prerequisite: X.
+  /^(.+?) (?:is|which is|are) (?:a |an )?pre-?requisites?\b/i,                                         // X is a prerequisite
+  /(?:open|limited|restricted)(?: only)? to .*?(?:completed|have (?:previously )?taken|taken|previously enrolled in) (.+)/i, // Open only to students who have completed X
+  /(?:students )?must (?:either )?have (?:previously )?(?:taken|completed) (.+)/i,
+];
+const REC = /\brecommended\b/i;
+const YEAR = /\b(?:yearlong|year-long|full-year)\b[^.]{0,60}\b(?:course|offering|class|seminar|clinic|enroll|commit|and students)|\b(?:course|offering|class|clinic|seminar)(?: is| will be)?(?: a)? (?:yearlong|year-long|full-year)\b|two-term offering|must (?:be enrolled|enroll) (?:in|for) (?:both|two consecutive) (?:terms|semesters)|expected to (?:participate|enroll) for two semesters|continuation of the fall|enrolled in [^.]* in the previous fall term|simultaneously in both terms/i;
+const TOGETHER = /must be taken (?:simultaneously|together|in conjunction|concurrently)|must (?:also )?enroll (?:simultaneously )?in (?:both )?the (?:advanced )?seminar and|must (?:also )?be enrolled in (?:both )?(?:the )?|must also enroll in (?:a|the) fieldwork|is a co-?requisite|accepted[^.]*will be enrolled in both the seminar and|will (?:automatically be enrolled|be enrolled automatically) in the fieldwork|returning students who are also enrolled in/i;
+
+// Words that say which half of a clinic a listing is, or which track, but not which clinic.
+const stem = (title) => title.replace(/^advanced /i, '').replace(/[:,]? *(clinic)?[:,]? *\b(seminar|fieldwork)\b.*$/i, '').replace(/\bclinic\b.*$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
+// Phrases that name a subject rather than a listed title, and phrases that only look like one of our titles.
+const SAID = [['criminal law', 'criminal-law-and-administration'], ['criminal procedure', 'criminal-procedure-investigation'], ['criminal procedure', 'criminal-procedure-adjudication'], ['Introduction to the Regulatory State', ''], ['International Law and Foreign Relations in Practice', '']];
+const half = (title) => (/\bfieldwork\b/i.test(title) ? 'field' : /\bseminar\b/i.test(title) ? 'sem' : '');
+// First clinics whose title differs from the advanced one. Checked by hand against the descriptions.
+const BASE = {
+  'advanced-climate-animals-food-and-environment-law-and-policy-lab': 'climate-animals-food-and-environment-law-and-policy-lab',
+  'advanced-federal-criminal-justice-clinic-fieldwork': 'criminal-justice-clinic-seminar',
+  'advanced-san-francisco-affirmative-litigation-project': 'local-government-in-action-san-francisco-affirmative-litigation-project',
+  'advanced-challenging-mass-incarceration-clinic-criminal-justice-advocacy-clinic-seminar': 'challenging-mass-incarceration-clinic-seminar',
+  'advanced-international-refugee-assistance-project': 'international-refugee-assistance-project',
+  'advanced-foreign-relations-and-international-law-in-practice': 'foreign-relations-and-international-law-in-practice',
+  'advanced-housing-and-community-development-seminar': 'housing-clinic-seminar',
+};
+
+export function relate(groupsIn, offerings, descById, log = () => {}) {
+  const groups = [...(groupsIn.values?.() ?? groupsIn)], byGroup = new Map(groups.map((g) => [g.id, g])), offs = new Map(groups.map((g) => [g.id, []]));
+  for (const o of offerings) offs.get(o.g)?.push(o);
+  const idOf = (o) => o.id ?? `${o.t}-${o.crn}`, text = (o) => plain(get(descById, idOf(o)));
+  for (const l of offs.values()) l.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+
+  // Course names as they appear inside a sentence, longest first so that "Federal Criminal Law" is not read as "Criminal Law".
+  const names = []; const add = (n, id) => { if (n.length > 4) names.push([n, id]); };
+  for (const g of groups) {
+    for (const t of new Set([g.title, ...offs.get(g.id).map((o) => o.title)])) { add(t, g.id); }
+    if (/^torts and regulation/i.test(g.title)) add('Torts', g.id);
+  }
+  for (const g of groups) if (half(g.title) && !/^advanced/i.test(g.title)) { const s = g.title.replace(/:? *(seminar|fieldwork).*$/i, ''); if (!names.some(([n]) => n === s)) add(s, g.id); }
+  for (const [n, id] of SAID) if (!id || byGroup.has(id)) names.push([n, id]);
+  names.sort((a, b) => b[0].length - a[0].length);
+  const named = (s, self) => { // [gid] in the order the sentence names them. Case counts: "property" in a sentence is not the course Property.
+    let rest = s, prev = null; const hit = [];
+    for (const [n, id] of names) { if (prev?.n === n) { hit.push({ id, i: prev.i }); continue; } const i = rest.search(new RegExp('(?<![A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])')); if (i < 0) continue; rest = rest.slice(0, i) + '#'.repeat(n.length) + rest.slice(i + n.length); prev = { n, i }; if (id && id !== self && !hit.some((x) => x.id === id)) hit.push({ id, i }); }
+    return hit.sort((a, b) => a.i - b.i).map((x) => x.id);
+  };
+
+  const plainClinics = new Map(); // stem -> first clinic, the seminar when both halves are listed
+  for (const g of groups) {
+    if (/^(advanced|reading group)/i.test(g.title) || /evidence law and practice/i.test(g.title) || /directed research/i.test(g.title)) continue;
+    const s = stem(g.title), was = plainClinics.get(s); if (!was || half(was.title) === 'field' || (half(was.title) === 'sem' && !half(g.title))) plainClinics.set(s, g);
+  }
+  for (const g of groups) {
+    delete g.pre; delete g.preAny; delete g.rec; delete g.base;
+    const mine = offs.get(g.id), lastTerm = mine.at(-1)?.t, latest = mine.filter((o) => o.t === lastTerm); if (!latest.length) continue;
+    if (/^advanced /i.test(g.title) && !/directed research/i.test(g.title)) {
+      const clinical = mine.at(-1).en === 'clinic' || /clinic|fieldwork|practicum|partnerships/i.test(g.title);
+      const b = BASE[g.id] ?? (clinical && plainClinics.get(stem(g.title))?.id); if (b && byGroup.has(b)) { g.base = b; log('base', g.id, b); }
+    }
+    const pre = new Set(), rec = new Set(); let any = false;
+    for (const o of latest) for (const s of sentences(text(o))) {
+      if (!NOT.test(s)) for (const re of PRE) {
+        const m = re.exec(s); if (!m) continue;
+        const ids = named(m[1], g.id).filter((x) => x !== g.base); if (!ids.length || g.base) break;
+        if (/co-?enrolled|taken in parallel|in parallel with|concurrent/i.test(s)) break; // may be taken in the same term
+        if (ids.length > 1 && (/\bor\b/.test(m[1]) || ids.every((x) => x.startsWith('torts')))) any = true; ids.forEach((x) => pre.add(x)); log('pre', g.id, ids.join(any ? ' | ' : ' + '), s); break;
+      }
+      if (REC.test(s) && !/\bnot\b|\bno\b/i.test(s) && !half(g.title)) for (const x of named(s, g.id)) { rec.add(x); log('rec', g.id, x, s); }
+    }
+    if (pre.size) { g.pre = [...pre]; if (any && pre.size > 1) g.preAny = 1; }
+    const r = [...rec].filter((x) => !pre.has(x) && x !== g.base); if (r.length) g.rec = r;
+  }
+
+  const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
+  const link = (o, l, s) => { const c = l.map((x) => x.crn).filter((x) => x !== o.crn && !o.pair?.includes(x)); if (c.length) { (o.pair ??= []).push(...c); log('pair', `${o.t} ${o.g}`, l.map((x) => x.g).join(' | '), s); } };
+  for (const o of offerings) {
+    const all = sentences(text(o)), y = all.find((s) => YEAR.test(s)); if (y) { o.yl = 1; log('yl', `${o.t} ${o.g}`, '', y); }
+    const s = all.find((x) => TOGETHER.test(x) && !/experiential credit/i.test(x)); if (!s) continue;
+    const adv = /^advanced/i.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) continue;
+    const mates = byTerm.get(o.t).filter((x) => x.g !== o.g && !/evidence law/i.test(x.title + o.title) && stem(x.title) === st && /^advanced/i.test(x.title) === adv && /seminar|fieldwork|clinic/i.test(x.title) && half(x.title) !== h);
+    if (mates.length && (h || mates.some((x) => half(x.title)))) { link(o, mates, s); if (!adv) for (const x of mates) link(x, [o], s); continue; }
+    const m = /must be taken in conjunction with (.+)/i.exec(s); if (m) { const ids = named(m[1], o.g); link(o, byTerm.get(o.t).filter((x) => ids.includes(x.g)), s); }
+  }
+  // Two halves of one clinic share the yearlong commitment.
+  for (const o of offerings) if (o.yl && half(o.title)) for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) x.yl = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { readFile } = await import('node:fs/promises'), at = (f) => new URL('../site/data/' + f, import.meta.url), json = async (f) => JSON.parse(await readFile(at(f), 'utf8'));
+  const core = await json('core.json'), desc = new Map(); for (const t of core.terms) for (const [crn, d] of Object.entries(await json(`desc-${t.code}.json`))) desc.set(`${t.code}-${crn}`, d);
+  const seen = new Set(), only = process.argv[2];
+  relate(core.groups, core.offerings, desc, (k, a, b, s = '') => { const key = k + a.replace(/^\d+ /, '') + b; if ((only && k !== only) || seen.has(key)) return; seen.add(key); console.log(`${k.padEnd(5)} ${a} -> ${b}${s ? `\n        ${s.slice(0, 200)}` : ''}`); });
+}

@@ -39,7 +39,7 @@ function pack(o) {
   if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? ''];
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map((e) => {
     const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
-  })]))];
+  })])), ...(o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state];
   throw new Error('Unknown kind of link');
 }
@@ -53,7 +53,7 @@ function unpack(a) {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, Array.isArray(l) ? l.map((e) => Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5] } : null) : null]));
     const plan = cleanPlan(raw);
-    return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan } : null;
+    return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }) } : null;
   }
   if (a[0] === 'b') { const state = sanitizeState(a[1]); return state && { kind: 'backup', state }; }
   return null;
@@ -118,6 +118,16 @@ export function sanitizeState(s) {
   }
   for (const [t, v] of each(s.bids)) if (term(t) && isObj(v)) out.bids[t] = plain(v);
   out.plan = cleanPlan(s.plan);
+  // Terms away, earlier credit and alternative plans. `plan` is always the active alternative.
+  if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 12);
+  if (isObj(p.credit)) out.profile.credit = plain(p.credit);
+  if (Array.isArray(s.plans?.list) && s.plans.list.length) {
+    const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, plan: cleanPlan(x?.plan) }));
+    const active = Number.isInteger(s.plans.active) && list[s.plans.active] ? s.plans.active : 0;
+    list[active].plan = out.plan;
+    out.plans = { active, list };
+  } else if (out.plans) out.plans.list[0].plan = out.plan;
+  if (p.transfer === true) out.profile.transfer = true;
   out.prefs = plain(isObj(s.prefs) ? s.prefs : {});
   return out;
 }

@@ -8,3 +8,5 @@
 .evals-file{max-width:100%;min-height:44px;font-size:14px}
 .evals-error{color:var(--accent);background:var(--accent-bg);padding:var(--s3);border-radius:var(--r);margin:0}.evals-error[hidden]{display:none}
 .evals-script{font:12px/1.4 ui-monospace,monospace}
+.evals-how summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}.evals-how p{margin:0 0 var(--s3)}
+@media(max-width:700px){.evals-file{font-size:16px}}

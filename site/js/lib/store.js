@@ -1,27 +1,36 @@
 // The student's own data. Lives only in this browser (localStorage). Every change goes through update().
 import { nextTermCode } from './format.js';
 export const KEY = 'yls-planner.v1';
-export const blank = () => ({
+export const blank = () => { const plan = {}; return {
   v: 1,
-  profile: { start: null, grad: null, joint: false },  // term codes; null until the student says
+  profile: { start: null, grad: null, joint: false },  // term codes; null until the student says. Optional: transfer: true, away: [termCode], credit: {units, crim, pr, exp, saw, sp, graded, asOf}
   interest: {},   // groupId -> 'must' | 'want' | 'maybe' | 'no'
   notes: {},      // groupId -> text
   sched: {},      // termCode -> { active: 0, list: [{ name: 'A', picks: [crn...] }, B, C] }
   bids: {},       // termCode -> { crn: rank or category data } (owned by views/bid.js)
-  plan: {},       // termCode -> [{ g: groupId, crn?, u?: units, tag?: 'saw'|'sp'|'pr'|'exp', custom?: title }]
+  plan,           // termCode -> [{ g: groupId, crn?, u?: units, tag?: 'saw'|'sp'|'pr'|'exp', custom?: title }]. Always the ACTIVE plan
+  plans: { active: 0, list: [{ name: 'My plan', plan }] }, // alternative plans. The active one's entries are in `plan`; use plansOf()
   prefs: {},      // free-form per-view preferences, keyed by view name
-});
-let mem = null; const subs = new Set(); const hist = [];
-const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+}; };
+let mem = null, seen = null; const subs = new Set(), hist = []; // seen: the stored text this tab last read or wrote
+const read = () => { try { return localStorage.getItem(KEY); } catch { return undefined; } }; // undefined: storage is off
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const keep = (o, ok) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([k, v]) => k !== '__proto__' && ok(v, k)));
 const isTerm = (t) => /^\d{4}0[123]$/.test(t);
+export const MAX_PLANS = 6;
+const planName = (n) => (typeof n === 'string' ? n.trim().slice(0, 40) : '');
+const freeName = (n, others) => { let out = n; for (let i = 2; others.some((x) => x.name === out); i++) out = `${n.slice(0, 36)} ${i}`; return out; }; // names stay unique, since undo finds a plan by its name
+const planTerms = (p) => Object.fromEntries(Object.entries(keep(p, (v, k) => Array.isArray(v) && isTerm(k))).map(([t, l]) => [t, l.filter((e) => isObj(e) && (typeof e.g === 'string' || typeof e.custom === 'string'))]));
+const credit = (c) => { const o = {}; if (!isObj(c)) return o; for (const k of ['units', 'exp', 'graded']) if (Number(c[k]) > 0) o[k] = Math.min(83, Number(c[k])); for (const k of ['crim', 'pr', 'saw', 'sp']) if (c[k]) o[k] = true; if (isTerm(c.asOf)) o.asOf = c.asOf; return o; };
 // Repairs whatever is in storage (old versions, half-written or hand-edited data) without throwing away what is still good.
 export function migrate(s) {
   const b = blank(); if (!isObj(s)) return b;
   const p = isObj(s.profile) ? s.profile : {};
   b.profile = { ...p, start: isTerm(p.start) ? p.start : null, grad: isTerm(p.grad) ? p.grad : null, joint: !!p.joint };
   if (b.profile.start && b.profile.grad && b.profile.grad < b.profile.start) b.profile.grad = null;
+  if (typeof p.transfer !== 'boolean') delete b.profile.transfer;
+  if ('away' in p) b.profile.away = [...new Set(Array.isArray(p.away) ? p.away.filter(isTerm) : [])].sort();
+  if ('credit' in p) b.profile.credit = credit(p.credit);
   b.interest = keep(s.interest, (v) => ['must', 'want', 'maybe', 'no'].includes(v));
   b.notes = keep(s.notes, (v) => typeof v === 'string');
   for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
@@ -30,40 +39,102 @@ export function migrate(s) {
     b.sched[t] = { ...x, active: [0, 1, 2].includes(x.active) ? x.active : 0, list };
   }
   b.bids = keep(s.bids, (v, k) => isObj(v) && isTerm(k));
-  for (const [t, l] of Object.entries(keep(s.plan, (v, k) => Array.isArray(v) && isTerm(k)))) b.plan[t] = l.filter((e) => isObj(e) && (typeof e.g === 'string' || typeof e.custom === 'string'));
+  const list = []; for (const x of (Array.isArray(s.plans?.list) ? s.plans.list : []).filter(isObj).slice(0, MAX_PLANS)) list.push({ name: freeName(planName(x.name) || (list.length ? `Plan ${list.length + 1}` : 'My plan'), list), plan: planTerms(x.plan) });
+  if (!list.length) list.push(b.plans.list[0]);
+  const active = Number.isInteger(s.plans?.active) && list[s.plans.active] ? s.plans.active : 0;
+  b.plan = isObj(s.plan) ? planTerms(s.plan) : list[active].plan ?? {}; list[active].plan = b.plan; b.plans = { active, list };
   b.prefs = keep(s.prefs, (v) => v != null);
   return b;
 }
-// The registrar sometimes renames a course. Saved picks follow it to the new id.
+// The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
 export function applyAliases(D) {
-  const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (!D.group.has(a)) m.set(a, g.id);
-  if (!m.size) return; const s = get();
-  if (![...Object.keys(s.interest), ...Object.keys(s.notes), ...Object.values(s.plan).flat().map((e) => e.g)].some((g) => m.has(g))) return;
+  const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
+  if (!m.size) return; const s = get(), keyed = (x) => [x.interest, x.notes, x.prefs.blackletter].filter(isObj), boards = (x) => plansOf(x).list.map((p) => p.plan);
+  if (![...keyed(s).flatMap(Object.keys), ...boards(s).flatMap((p) => Object.values(p).flat()).map((e) => e.g)].some((g) => m.has(g))) return;
   update('renamed courses', (st) => {
-    for (const k of ['interest', 'notes']) for (const [old, now] of m) if (old in st[k]) { st[k][now] ??= st[k][old]; delete st[k][old]; }
-    for (const l of Object.values(st.plan)) for (const e of l) if (m.has(e.g)) e.g = m.get(e.g);
+    for (const o of keyed(st)) for (const [old, now] of m) if (old in o) { o[now] ??= o[old]; delete o[old]; }
+    for (const p of boards(st)) for (const [t, l] of Object.entries(p)) { for (const e of l) if (m.has(e.g)) { e.g = m.get(e.g); e.moved = 1; } p[t] = l.filter((e) => !e.moved || !l.some((x) => x !== e && x.g === e.g && !x.moved)); for (const e of l) delete e.moved; }
   });
 }
-export const get = () => { if (!mem) { let s = null; try { s = JSON.parse(read()); } catch {} mem = migrate(s); } return mem; };
+const parse = (raw) => { try { return migrate(JSON.parse(raw)); } catch { return migrate(null); } };
+export const get = () => { if (!mem) { const raw = read(); if (raw !== undefined) seen = raw; mem = parse(raw ?? null); } return mem; };
+// Another tab may have saved since this one last looked (a sleeping tab gets no storage events). Its data is newer, so start from it.
+const fresh = () => { get(); const raw = read(); if (raw === undefined || raw === seen) return false; seen = raw; mem = parse(raw); return true; };
+// `norm` is the state with each plan stored once. Saving and comparing both use it.
+const norm = (s) => { const { plan, plans, ...rest } = s, p = plansOf(s); return { ...rest, plans: { active: p.active, list: p.list } }; };
+const dump = (s) => { const n = norm(s), a = n.plans.active; return JSON.stringify({ ...n, plan: s.plan, plans: { active: a, list: n.plans.list.map((x, i) => (i === a ? { ...x, plan: null } : x)) } }); };
+const save = () => { const text = dump(mem); try { localStorage.setItem(KEY, text); seen = text; } catch { if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('store-full')); } };
+const commit = (what) => { save(); emit(what); };
+const snap = () => JSON.stringify(norm(mem));
+
+// ---- undo: takes back only what one change did. Anything edited later stays.
+const emptySched = () => ({ active: 0, list: ['A', 'B', 'C'].map((name) => ({ name, picks: [] })) });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const idOf = (e) => (isObj(e) ? e.g ?? (e.custom && 'own:' + e.custom) ?? null : JSON.stringify(e)), key = (e) => idOf(e) ?? e.name;
+function takeBack(was, now, cur) { // was -> now is the change; cur is what we have today
+  if (same(was, now)) return cur; if (same(cur, now)) return was;
+  const some = was ?? now;
+  if (Array.isArray(some) && [was ?? [], now ?? [], cur ?? []].every(Array.isArray)) {
+    const a = was ?? [], b = now ?? [], c = [...(cur ?? [])];
+    if (a.length === b.length && b.length === c.length && [...a, ...b, ...c].every((e) => idOf(e) == null)) return c.map((x, i) => takeBack(a[i], b[i], x));
+    const nth = (l, i) => key(l[i]) + '#' + l.slice(0, i).filter((e) => key(e) === key(l[i])).length, by = (l) => new Map(l.map((e, i) => [nth(l, i), e])), A = by(a), B = by(b);
+    const out = []; c.forEach((x, i) => { const k = nth(c, i); if (!B.has(k)) out.push(x); else if (A.has(k)) out.push(takeBack(A.get(k), B.get(k), x)); });
+    const have = by(out); a.forEach((x, i) => { const k = nth(a, i); if (!B.has(k) && !have.has(k)) out.splice(Math.min(i, out.length), 0, x); });
+    return out.length || was ? out : undefined;
+  }
+  if (isObj(some) && [was ?? {}, now ?? {}, cur ?? {}].every(isObj)) {
+    const a = was ?? {}, b = now ?? {}, out = { ...cur };
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const v = takeBack(a[k], b[k], out[k]); if (v === undefined) delete out[k]; else out[k] = v; }
+    return was || Object.keys(out).length ? out : undefined;
+  }
+  return cur; // changed again since: the later edit wins
+}
+function change(before, after, what) {
+  let used = false;
+  const back = () => { if (used) return; used = true; const i = hist.indexOf(back); if (i >= 0) hist.splice(i, 1); fresh(); const was = JSON.parse(before), now = JSON.parse(after);
+    for (const t in now.sched) was.sched[t] ??= emptySched(); // a term's three schedules appear with its first pick; that is not a change to take back
+    mem = migrate(takeBack(was, now, JSON.parse(snap()))); commit('undo ' + what); };
+  hist.push(back); if (hist.length > 50) hist.shift(); return back;
+}
 // update('what changed', (s) => { mutate s }). Returns an undo function. Views re-render through subscribe().
 export function update(what, fn) {
-  const before = JSON.stringify(get()); fn(mem); const after = JSON.stringify(mem);
-  if (before === after) return () => {};
-  hist.push(before); if (hist.length > 50) hist.shift();
-  try { localStorage.setItem(KEY, after); } catch { dispatchEvent(new CustomEvent('store-full')); }
-  emit(what); return () => restore(before, 'undo ' + what);
+  const reread = fresh(), before = snap(); fn(mem); const after = snap();
+  if (before === after) { if (reread) emit('other tab'); return () => {}; }
+  sync(mem); const back = change(before, after, what); commit(what); return back;
 }
-const restore = (json, what) => { mem = migrate(JSON.parse(json)); try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} emit(what); };
-export const undo = () => { const b = hist.pop(); if (b) restore(b, 'undo'); return !!b; };
-export const replaceAll = (state) => { const before = JSON.stringify(get()); restore(JSON.stringify(state), 'import'); return () => restore(before, 'undo import'); };
+export const undo = () => { const b = hist.at(-1); b?.(); return !!b; };
+export const replaceAll = (state) => { fresh(); const before = snap(); mem = migrate(JSON.parse(JSON.stringify(state))); const back = change(before, snap(), 'import'); commit('import'); return back; };
+
+// ---- alternative plans. `plan` is always the active one, so views that only care about "the plan" need nothing else.
+export const plansOf = (s = get()) => { const p = s.plans?.list?.length ? s.plans : { active: 0, list: [{ name: 'My plan' }] }; return { active: p.active, list: p.list.map((x, i) => ({ ...x, plan: i === p.active ? s.plan : x.plan ?? {} })) }; };
+const sync = (s) => { s.plans = plansOf(s); };
+export const addPlan = (name, copy = true) => update('plans', (s) => { // copy: start from the plan on screen. The new plan becomes active.
+  sync(s); const l = s.plans.list; if (l.length >= MAX_PLANS) return;
+  l.push({ name: freeName(planName(name) || `Plan ${l.length + 1}`, l), plan: copy ? structuredClone(s.plan) : {} }); s.plans.active = l.length - 1; s.plan = l.at(-1).plan;
+});
+export const setActivePlan = (i) => update('plans', (s) => { sync(s); if (!s.plans.list[i]) return; s.plans.active = i; s.plan = s.plans.list[i].plan; });
+export const renamePlan = (i, name) => update('plans', (s) => { sync(s); const l = s.plans.list; if (l[i] && planName(name)) l[i].name = freeName(planName(name), l.filter((_, k) => k !== i)); });
+export const removePlan = (i) => update('plans', (s) => { // the last plan cannot be removed
+  sync(s); const p = s.plans; if (!p.list[i] || p.list.length < 2) return; p.list.splice(i, 1); if (p.active > i || p.active >= p.list.length) p.active--; s.plan = p.list[p.active].plan;
+});
 const emit = (what) => { for (const f of [...subs]) f(mem, what); };
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
-if (typeof addEventListener === 'function' && typeof document !== 'undefined') addEventListener('storage', (e) => { if (e.key === KEY) { mem = null; emit('other tab'); } });
+if (typeof addEventListener === 'function' && typeof document !== 'undefined') {
+  const look = () => { if (mem && fresh()) emit('other tab'); };
+  addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) look(); });
+  addEventListener('pageshow', look); document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+}
 // ---- shared selectors and actions
-export const schedOf = (term, s = get()) => s.sched[term] ?? { active: 0, list: ['A', 'B', 'C'].map((name) => ({ name, picks: [] })) };
+export const schedOf = (term, s = get()) => s.sched[term] ?? emptySched();
 export const picksOf = (term, i, s = get()) => { const x = schedOf(term, s); return x.list[i ?? x.active]?.picks ?? []; };
 export const togglePick = (term, crn, i) => update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); k < 0 ? l.push(crn) : l.splice(k, 1); });
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });
 export const setInterest = (g, v) => update('interest', (s) => { v ? (s.interest[g] = v) : delete s.interest[g]; });
 export const setNote = (g, t) => update('note', (s) => { t.trim() ? (s.notes[g] = t) : delete s.notes[g]; });
-export const termsOf = (s = get()) => { const { start, grad } = s.profile; if (!start) return []; const out = [start]; while (out.length < 12 && out.at(-1) !== grad && (grad || out.length < 6)) out.push(nextTermCode(out.at(-1))); return out; };
+// Transfers start in their second year, so without a graduation term we assume four terms here, not six. Terms away come on top.
+export const isTransfer = (s = get()) => (typeof s.profile.transfer === 'boolean' ? s.profile.transfer : !!s.prefs?.plan?.transfer);
+export const isAway = (s, term) => !!s.profile.away?.includes(term);
+export const termsOf = (s = get()) => {
+  const { start, grad } = s.profile; if (!start) return []; const out = [start], want = isTransfer(s) ? 4 : 6, here = () => out.filter((t) => !isAway(s, t)).length;
+  while (out.length < 12 && out.at(-1) !== grad && (grad || here() < want)) out.push(nextTermCode(out.at(-1))); return out;
+};

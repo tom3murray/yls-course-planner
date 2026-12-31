@@ -53,4 +53,15 @@ export const ALIASES = {
   'human-rights-workshop-crossing-the-line-human-rights-at-through-and-after-borders': 'human-rights-workshop',
   'human-rights-workshop-practicing-human-rights-in-an-age-of-populist-authoritarianism': 'human-rights-workshop',
 };
-export const groupId = (title) => { const s = slug(baseTitle(title)); return ALIASES[s] ?? s; };
+// Renames the scraper found by itself (data/aliases.json): same term, same CRN, new title. Same rules as above.
+let auto = {};
+export const setAutoAliases = (map) => { auto = map ?? {}; };
+const follow = (s) => { for (let n = 0, seen = new Set(); n < 20 && !seen.has(s); n++) { seen.add(s); s = ALIASES[s] ?? auto[s] ?? s; } return s; };
+/** Records a rename. A course that gets its old name back must not point in a circle. */
+export function addAlias(map, from, to) {
+  delete map[to]; map[from] = to;
+  for (const k of Object.keys(map)) if (map[k] === from) map[k] = to;
+  return map;
+}
+export const autoAliasesOf = (id) => Object.keys(auto).filter((a) => a !== id && follow(a) === id);
+export const groupId = (title) => follow(slug(baseTitle(title)));

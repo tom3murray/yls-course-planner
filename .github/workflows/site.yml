@@ -1,4 +1,5 @@
 name: Update and publish
+# read (no write access) -> save the data, deploy the exact files that were checked -> report. See docs/RESILIENCE.md.
 on:
   push: { branches: [main] }
   schedule:
@@ -7,65 +8,106 @@ on:
     - cron: '17 2-23/4 * 1,7,8,10,11 *'
     - cron: '17 2-23/4 20-30 6 *'
   workflow_dispatch:
-permissions: { contents: write, pages: write, id-token: write }
+    inputs:
+      accept: { description: 'I compared the catalog with the site. Accept the new list even if it looks wrong.', type: boolean, default: false }
+permissions: {}
 concurrency: { group: site, cancel-in-progress: false }
 jobs:
-  publish:
+  # Code changes must pass the tests. A new course list is judged only by the data checks below, so tests cannot block updates.
+  test:
+    if: github.event_name == 'push'
+    permissions: { contents: read }
+    uses: ./.github/workflows/tests.yml
+
+  read:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    timeout-minutes: 20
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@v7
+        with: { ref: main, persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - uses: actions/configure-pages@v6
-        id: pages
+      - run: npm install --no-audit --no-fund
       - name: Read the public YLS catalog
-        id: scrape
-        continue-on-error: true # a failed read keeps the last good data online
-        run: npm install --no-audit --no-fund && node scraper/scrape.mjs
-      - name: Build and test
-        id: build
-        continue-on-error: true
+        env:
+          DATA_DIR: ${{ runner.temp }}/out/data
+          OUTCOME_FILE: ${{ runner.temp }}/outcome.json
+          ACCEPT: ${{ inputs.accept && '--accept' || '' }}
         run: |
-          # If nothing changed or the read failed, the site keeps the newest "checked" time it has already shown.
-          if [ "${{ steps.scrape.outcome }}" != success ]; then
-            export LAST_CHECKED="$(curl -fsS --max-time 20 '${{ steps.pages.outputs.base_url }}/data/core.json' | head -c 300 | grep -oP '"checkedAt":"\K[^"]+' || true)"
+          mkdir -p "$RUNNER_TEMP/out" && cp -r data site "$RUNNER_TEMP/out/"
+          timeout 14m node scraper/scrape.mjs $ACCEPT || echo "::warning::The catalog was not fully read. The last good copy stays online."
+      - name: Check the data
+        run: |
+          out="$RUNNER_TEMP/out"
+          # A failed read must not make the site look older than what it already showed.
+          live="$(curl -fsS --max-time 20 "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/core.json" | head -c 600 || true)"
+          when() { grep -oP "\"$1\":\"\\K[^\"]+" <<< "$live" | head -1 || true; }
+          LAST_CHECKED="$(when checkedAt)"; LAST_EXAMS="$(when examsCheckedAt)"; export LAST_CHECKED LAST_EXAMS
+          build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
+          if ! build; then
+            echo "::error::The new course data did not pass the checks. Publishing the last good copy."
+            rm -rf "$out/data" "$out/site" && cp -r data site "$out/"
+            node -e 'import("./scraper/causes.mjs").then(({ say }) => process.stdout.write(JSON.stringify({ ok: false, ...say("build") })))' > "$RUNNER_TEMP/outcome.json"
+            build
           fi
-          npm run build && npm test
-      - name: Fall back to the last good data
-        if: steps.build.outcome == 'failure'
-        run: |
-          git checkout -- data site/data
-          git clean -fdq data site/data
-          npm run build && npm test
-      - name: Save new catalog data
-        id: save
-        if: steps.scrape.outcome == 'success' && steps.build.outcome == 'success'
-        continue-on-error: true
-        run: |
-          # Commit only real changes. The "checked" time alone is published from this run without a commit.
-          # GitHub turns schedules off after 60 days without repository activity, so commit at least every 25 days.
-          changed=$(git status --porcelain -- 'data/raw/[0-9]*.json' data/changelog.json)
-          status() { jq -S 'del(.checkedAt)'; }
-          [ "$(git show HEAD:data/raw/_status.json | status)" = "$(status < data/raw/_status.json)" ] || changed=status
-          message="Update course data"
-          if [ -z "$changed" ]; then
-            if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -lt $(( 25 * 86400 )) ]; then echo "No changes."; exit 0; fi
-            message="Monthly heartbeat: course data checked, no changes"
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data site/data
-          git commit -m "$message"
-          git pull --rebase origin main
-          git push
       - uses: actions/upload-pages-artifact@v5
-        with: { path: site }
+        with: { path: '${{ runner.temp }}/out/site' }
+      - uses: actions/upload-artifact@v7
+        with: { name: catalog, path: '${{ runner.temp }}/out/data', retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: outcome, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
+
+  deploy:
+    needs: read
+    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5
-      - name: Report problems
-        if: steps.scrape.outcome == 'failure' || steps.build.outcome == 'failure' || steps.save.outcome == 'failure'
-        run: |
-          echo "::error::Catalog read: ${{ steps.scrape.outcome }}. Build and test: ${{ steps.build.outcome }}. Save: ${{ steps.save.outcome }}. The site was published with the last data that passed."
-          exit 1
+
+  save:
+    needs: read
+    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        with: { name: catalog, path: '${{ runner.temp }}/data' }
+      - name: Save new catalog data
+        run: bash scripts/save-data.sh "$RUNNER_TEMP/data"
+
+  report:
+    needs: [read, deploy, save]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: outcome, path: '${{ runner.temp }}/outcome' }
+      - name: Open, update or close the one issue about updates
+        if: needs.read.result != 'skipped' && needs.read.result != 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SAVE: ${{ needs.save.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+        run: node scripts/alert.mjs "$RUNNER_TEMP/outcome/outcome.json"

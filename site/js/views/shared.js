@@ -1,6 +1,8 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
 import { h, mountIn, toast } from '../lib/dom.js';
-import { termLabel, timeRange, DAYS_LONG, meets, seasonOf } from '../lib/format.js';
+import { termLabel, timeRange, DAYS_LONG, meets } from '../lib/format.js';
+import * as P from '../lib/planops.js';
+import { edit } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
 import { totals, conflicts } from '../lib/schedule.js';
 import { week } from '../components/week.js';
@@ -22,7 +24,7 @@ const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 export async function mount(el, { D, store, params }) {
   const data = await decodeShare(params[0]);
   if (!data || data.kind === 'backup') {
-    mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/next' }, 'Plan next term')));
+    mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/next' }, 'Plan next semester')));
     return;
   }
   return data.kind === 'schedule' ? schedule(el, { D, store, data }) : plan(el, { D, store, data });
@@ -78,32 +80,40 @@ function schedule(el, { D, store, data }) {
 }
 
 function plan(el, { D, store, data }) {
-  const terms = Object.keys(data.plan).sort();
-  const info = (t, e) => {
-    const o = e.crn ? D.offering.get(t + '-' + e.crn) : null;
-    return { title: e.custom ?? D.group.get(e.g)?.title ?? o?.title ?? 'A course no longer in the catalog', prof: o?.prof.join(', '), when: o ? meets(o.m) : '', u: e.u ?? o?.u };
-  };
-  const copy = () => {
+  const terms = Object.keys(data.plan).sort(), next = D.next;
+  const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m)].filter(Boolean).join(' · '); };
+  const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
+  const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
+  const view = h('a.btn', { href: '#/plan' }, 'Open my plan');
+  const intoMine = () => {
     let added = 0;
     const undo = store.update('plan', (s) => {
-      for (const t of terms) {
-        const mine = (s.plan[t] ??= []);
-        for (const e of data.plan[t]) if (!mine.some((m) => (e.g ? m.g === e.g : m.custom === e.custom))) { mine.push({ ...e }); added++; }
-      }
+      for (const t of terms) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
       s.profile.start ??= data.start; s.profile.grad ??= data.grad;
     });
-    toast(added ? `Added ${added} ${added === 1 ? 'class' : 'classes'} to your plan` : 'Your plan already has all of these', added ? { label: 'Undo', onClick: undo } : undefined);
+    toast(added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : 'Your plan already has all of these.', added ? { label: 'Undo', onClick: undo } : undefined); view.focus();
   };
+  // A separate plan gets their later terms. Finished terms and next semester belong to the student and are the same in every plan.
+  const intoNew = () => {
+    const before = store.plansOf().list.length, undo = store.addPlan(data.name || 'Shared plan', true);
+    if (store.plansOf().list.length === before) return toast('You already have the most plans we can keep. Delete one first.');
+    const name = store.plansOf().list.at(-1).name, crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slot = store.schedOf(next).list.findIndex((x, i, l) => !x.picks.length && i !== store.schedOf(next).active);
+    const undo2 = store.update('plan', (s) => {
+      for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
+      for (const t of terms) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
+      if (crns.length && slot >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[slot].picks = crns;
+    });
+    toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in your schedule ${store.schedOf(next).list[slot].name}.` : ''}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); view.focus();
+  };
+  const mine = own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',
     h('h1', 'A shared course plan'),
-    h('p', 'This is a read-only copy. Copying adds the classes you do not already have and keeps yours.'),
-    h('p.small.muted', 'This is a classmate’s plan. A course in a future term is not a promise that it will be offered.'),
-    h('div.row.shared-actions', h('button.btn.primary', { type: 'button', onClick: copy }, 'Copy into my plan'), h('a.btn', { href: '#/plan' }, 'Open my plan')),
-    h('div.shared-terms', terms.map((t) => {
-      const rows = data.plan[t].map((e) => info(t, e));
-      return h('section.panel', h('h2', termLabel(t)),
-        !D.term.has(t) && h('p', h('span.tag.guess.shared-wrap', `Planned. No ${seasonOf(t)} listing is published yet.`)),
-        h('ul', rows.map((r) => h('li', h('strong', r.title), h('div.small.muted', [r.prof, r.when, r.u ? `${r.u} units` : ''].filter(Boolean).join(' · '))))),
-        h('p.small', `${rows.reduce((n, r) => n + (r.u ?? 0), 0)} units listed`));
-    }))));
+    h('p', data.name ? `Named “${data.name}”. ` : '', 'This is a copy to read. Your own plan stays as it is unless you choose a button below.'),
+    h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
+    mine && h('p.small.muted', 'A new plan lets you compare theirs with yours. Copying into your plan adds the courses you do not have yet.'),
+    h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
+      return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
+        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, t))))));
+    })),
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
 }

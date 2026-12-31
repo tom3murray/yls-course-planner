@@ -82,6 +82,18 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
     return true;
   }
 
+  // For the page router: which row is at the top of the screen, and putting it back there. restore() says how far off it was.
+  el.vlist = {
+    save: anchor,
+    restore(a) {
+      const i = keys.indexOf(a.key); if (i < 0) return null;
+      if (i >= built) { cancel(job); job = 0; fill(Math.min(list.length, i + FIRST)); schedule(); }
+      const off = el.children[i].getBoundingClientRect().top - a.top;
+      if (Math.abs(off) > 1) scrollBy(0, off);
+      return off;
+    },
+  };
+
   set(items);
   return { el, set, scrollToKey, refresh: () => { generation++; set(list); } };
 }

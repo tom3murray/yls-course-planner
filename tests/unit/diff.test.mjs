@@ -28,10 +28,19 @@ test('rows are validated and collapses refused', () => {
   assert.equal(checkCourses([course({ title: '' })]).length, 1);
   assert.equal(checkCourses([course(), course()]).length, 1);
   assert.equal(checkCourses([course({ meets: [{ day: 'Someday', start: '10:00', end: '11:00' }] })]).length, 1);
-  assert.ok(collapsed(100, 69)); assert.ok(!collapsed(100, 70)); assert.ok(!collapsed(0, 0));
+  assert.ok(collapsed(100, 84)); assert.ok(!collapsed(100, 85)); assert.ok(!collapsed(0, 0));
 });
 test('only the two newest terms are published, newest first', () => {
   const log = [{ t: '202601', at: '3' }, { t: '202603', at: '1' }, { t: '202701', at: '2' }];
   assert.deepEqual(publishedChanges(log, ['202701', '202601', '202603']).map((e) => e.t), ['202701', '202603']);
 });
 test('instructor strings split into people', () => { assert.deepEqual(people('A One, B Two, and C Three Jr.'), ['A One', 'B Two', 'C Three Jr.']); });
+
+test('a canceled course is a removal, a filling term is one entry, and 12:01 AM is no time', () => {
+  const c = diff(course(), course({ status: 1 })); assert.deepEqual(c.map((e) => [e.kind, e.field]), [['removed', 'canceled']]);
+  assert.deepEqual(diff(course({ status: 4 }), course()).map((e) => e.kind), ['added']);
+  const many = Array.from({ length: 80 }, (_, i) => course({ crn: String(200 + i), title: 'Course ' + i })), f = diffTerm(term([course()]), term([course(), ...many]), 'now');
+  assert.equal(f.length, 1); assert.equal(f[0].field, 'term');
+  const ex = (e) => diffTerm(term([course()]), term([course()], [{ crn: '100', start: '2027-05-05', end: '2027-05-05', time: '00:00:00', desc: 'Oral Exam', ...e }]), 'now')[0].now;
+  assert.equal(ex({ time: '00:01:00' }), 'May 5, 2027'); assert.match(ex({ start: '1900-01-01', end: '1900-01-01' }), /Oral Exam, date not posted/);
+});

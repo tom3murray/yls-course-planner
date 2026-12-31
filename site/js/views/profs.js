@@ -27,22 +27,19 @@ export function mount(el, { D, store }) {
   const search = makeSearch(D), nextLabel = termLabel(D.next), span = D.terms.length;
   const info = new Map(D.profs.map((p) => [p.id, {
     courses: [...new Map([...p.off].sort((a, b) => b.t.localeCompare(a.t)).map((o) => [o.g, o.title])).entries()],
-    active: new Set(p.off.map((o) => o.t)).size,
     next: p.off.some((o) => o.t === D.next),
   }]));
   const sorted = [...D.profs].sort((a, b) => a.name.split(' ').at(-1).localeCompare(b.name.split(' ').at(-1)) || a.name.localeCompare(b.name));
 
   const list = vlist({
-    items: [], estimate: 132, key: (p) => p.id, empty: 'No instructor matches. Clear the search or turn off a filter.',
+    items: [], estimate: 112, key: (p) => p.id, empty: 'No instructor matches. Clear the search or turn off a filter.',
     render: (p) => {
       const x = info.get(p.id), titles = x.courses.map((c) => c[1]);
       return h('article.prof-row',
         h('div.prof-main',
           h('h2', h('a', { href: '#/prof/' + p.id }, p.name)),
           h('p.prof-courses', titles.slice(0, 2).join('; ') + (titles.length > 2 ? `; and ${titles.length - 2} more` : '')),
-          h('div.row.small',
-            x.next ? h('span.tag.ok', `Teaching ${nextLabel}`) : h('span.tag', `No ${nextLabel} listing`),
-            h('span.muted', `Active in ${x.active} of ${span} terms`))),
+          x.next && h('span.tag.ok', `Teaching ${nextLabel}`)),
         followButtons(p.id, p.name, store));
     },
   });

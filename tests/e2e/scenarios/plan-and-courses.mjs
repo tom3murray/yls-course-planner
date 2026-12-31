@@ -1,6 +1,7 @@
 import { assert, seeded, sample, next, data, stateOf, mainText } from '../helpers.mjs';
 
-const byTerm = async (page) => (await stateOf(page)).plan;
+// Next semester's courses live in its active schedule, the other terms' in the plan.
+const byTerm = async (page) => { const s = await stateOf(page), x = s.sched[next]; return { ...s.plan, [next]: s.plan[next] ?? (x?.list[x.active].picks ?? []).map((crn) => ({ crn, g: data.offering.get(`${next}-${crn}`)?.g })) }; };
 const titles = (list) => (list ?? []).map((e) => e.g);
 
 export default {
@@ -15,14 +16,19 @@ export default {
     await s.page.keyboard.press('Escape');
     const g = 'corporate-taxation';
     assert.ok(titles((await byTerm(s.page))['202701']).includes(g), 'added to spring 2027');
-    await s.page.getByRole('button', { name: /^move .*Corporate Taxation/i }).click();
+    assert.ok((await stateOf(s.page)).sched['202701'].list[0].picks.length, 'the board and the active schedule are one thing');
+    const spring = s.page.getByRole('region', { name: 'Spring 2027' }), openCard = () => spring.getByRole('button', { name: /^Corporate Taxation/ }).click();
+    await openCard();
+    await s.page.getByRole('button', { name: 'Move to another term' }).click();
     await s.page.getByRole('dialog').getByRole('button', { name: /Fall 2027/ }).click();
+    assert.match(await s.page.evaluate(() => document.activeElement.textContent), /Corporate Taxation/, 'focus follows the moved card');
     let p = await byTerm(s.page);
     assert.ok(titles(p['202703']).includes(g) && !titles(p['202701']).includes(g), 'moved to fall 2027');
     await s.page.getByRole('button', { name: 'Undo' }).last().click();
     p = await byTerm(s.page);
     assert.ok(titles(p['202701']).includes(g), 'undo moves it back');
-    await s.page.getByRole('button', { name: /^remove .*Corporate Taxation/i }).click();
+    await openCard();
+    await s.page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     assert.ok(!titles((await byTerm(s.page))['202701']).includes(g), 'removed');
     await s.page.reload(); await t.ready(s.page);
     assert.ok(!titles((await byTerm(s.page))['202701']).includes(g), 'removal survives reload');

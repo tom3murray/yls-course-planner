@@ -40,7 +40,8 @@ The model is a ridge-regularised logistic regression refit at every build on "wh
 was it listed in term k?". Inputs: listed last time the season came round; share of past same seasons
 (recent years count more); share of the other season; listed in the past year; seen only once; possible
 alternate-year pattern; how established the latest instructor is; clinic; reading group; required first-term
-course. With fewer than three terms it falls back to the season share.
+course; an unbroken streak in the season, and an unbroken streak for a course that runs only in that season (both
+grow with the length of the streak). With fewer than three terms it falls back to the season share.
 
 ## Backtest (`node scripts/backtest.mjs`, after `npm run build`)
 Rolling origin: each of Spring 2025 to Spring 2027 is predicted from earlier terms only.
@@ -48,20 +49,38 @@ Rolling origin: each of Spring 2025 to Spring 2027 is predicted from earlier ter
 
 | Method | Brier (lower is better) | Precision at 0.75+ | Precision at 0.5+ |
 |---|---|---|---|
-| Model | 0.126 | 83% | 77% |
+| Model | 0.125 | 84% | 77% |
 | Listed same season last year | 0.242 | 57% | 57% |
 | Weighted season share (old) | 0.149 | 79% | 68% |
 | Base rate | 0.209 | none | none |
 
 | Wording | Forecasts | Mean estimate | Actually listed |
 |---|---|---|---|
-| Very likely (0.75+) | 409 | 86% | 83% |
-| Likely (0.5 to 0.75) | 190 | 60% | 64% |
-| Possible (0.25 to 0.5) | 404 | 36% | 30% |
-| Unlikely (under 0.25) | 1408 | 10% | 10% |
+| Very likely (0.75+) | 398 | 87% | 84% |
+| Likely (0.5 to 0.75) | 210 | 63% | 63% |
+| Possible (0.25 to 0.5) | 376 | 35% | 29% |
+| Unlikely (under 0.25) | 1427 | 10% | 10% |
 
 Courses seen once: mean estimate 13%, listed 13%.
+
+Courses offered every time in one season and never in the other (the streak inputs, added in December 2026):
+
+| Streak so far | Forecasts | Mean estimate before | Mean estimate now | Actually listed |
+|---|---|---|---|---|
+| All streaks | 115 | 57% | 63% | 70% |
+| 2 of 2 | 72 | not measured | 57% | 65% |
+| 3 of 3 | 43 | not measured | 73% | 79% |
+
+A course offered in four of four springs and no fall now gets about 0.79 for spring, up from about 0.55. No four-term
+streak has been tested yet, because the fifth spring has not happened, so 0.79 rests on the three-term result.
 
 Limits: only four falls and four springs exist, and the inputs and the merged titles were chosen while
 looking at this backtest, so treat the figures as somewhat optimistic. The estimates are one term ahead;
 courses two or three years out are less certain. Leave and visiting plans are not in the data.
+
+## Relations (`scripts/relations.mjs`)
+Prerequisites, first clinics, seminar and fieldwork pairs, and yearlong courses are read from catalog sentences by strict
+patterns. A sentence counts only when it states a rule and names a course we know. Statements such as "not a
+prerequisite", "preferred" and "or taken in parallel" are ignored. Run `node scripts/relations.mjs` to print every match
+with its sentence, and read the list again when the catalog changes. A few of the matches rest on hand-made lists in that file
+(first clinics with another name, and subjects such as "criminal law" used in place of a title).

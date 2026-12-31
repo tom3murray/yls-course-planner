@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { makeSearch } from '../../site/js/lib/search.js';
 import { indexCore } from '../../site/js/lib/data.js';
 
-const D = indexCore(JSON.parse(await readFile(new URL('../../site/data/core.json', import.meta.url))));
+// A frozen copy: a new term in the live data must never fail a unit test.
+const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url))));
 const S = makeSearch(D);
 const top = (q, n = 3) => S.groups(q).slice(0, n).map((g) => g.title);
 

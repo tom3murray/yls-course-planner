@@ -1,0 +1,50 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+let raw = null, full = 0, broken = false; const on = {};
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { if (broken) throw new Error('quota'); raw = v; } } });
+globalThis.dispatchEvent = (e) => { if (e.type === 'store-full') full++; return true; };
+const S = await import('../../site/js/lib/store.js'); const { indexCore } = await import('../../site/js/lib/data.js');
+const reset = () => { broken = false; S.replaceAll(S.blank()); }, saved = () => S.migrate(JSON.parse(raw));
+const A = '202701', B = '202703', e = (g) => ({ g });
+const add = (t, g) => S.update('plan', (s) => { (s.plan[t] ??= []).push(e(g)); });
+
+test('undo takes back only its own change', () => {
+  reset(); const u = add(A, 'x'); add(A, 'y'); add(B, 'z'); S.setInterest('x', 'must'); u();
+  assert.deepEqual(S.get().plan, { [A]: [e('y')], [B]: [e('z')] }); assert.equal(S.get().interest.x, 'must'); u(); assert.deepEqual(S.get().plan[A], [e('y')]);
+});
+test('undo of a removal puts the course back in its place, and a later edit stays', () => {
+  reset(); add(A, 'x'); add(A, 'y'); add(A, 'z'); const u = S.update('plan', (s) => { s.plan[A].splice(1, 1); }); S.update('plan', (s) => { s.plan[A][0].tag = 'sp'; }); u();
+  assert.deepEqual(S.get().plan[A], [{ g: 'x', tag: 'sp' }, e('y'), e('z')]);
+});
+test('undo of an edit or a move leaves other fields and terms alone', () => {
+  reset(); add(A, 'x'); const u = S.update('plan', (s) => { s.plan[A][0].u = 4; }); S.update('plan', (s) => { s.plan[A][0].tag = 'pr'; }); u(); assert.deepEqual(S.get().plan[A], [{ g: 'x', tag: 'pr' }]);
+  const m = S.update('plan', (s) => { s.plan[B] = s.plan[A].splice(0, 1); }); add(B, 'late'); m(); assert.deepEqual(S.get().plan, { [A]: [{ g: 'x', tag: 'pr' }], [B]: [e('late')] });
+});
+test('schedule picks undo one at a time, also through undo()', () => {
+  reset(); const u = S.togglePick(A, '11111'); S.togglePick(A, '22222'); S.togglePick(A, '33333', 1); u(); assert.deepEqual([S.picksOf(A), S.picksOf(A, 1)], [['22222'], ['33333']]);
+  S.undo(); S.undo(); assert.deepEqual([S.picksOf(A), S.picksOf(A, 1)], [[], []]);
+});
+test('a tab that missed a change does not overwrite it', () => {
+  reset(); add(A, 'x'); const other = JSON.parse(raw); other.plan[A].push(e('fromOtherTab')); other.interest.q = 'want'; raw = JSON.stringify(other); const u = add(A, 'y');
+  assert.deepEqual(saved().plan[A].map((x) => x.g), ['x', 'fromOtherTab', 'y']); assert.equal(saved().interest.q, 'want'); u(); assert.deepEqual(saved().plan[A].map((x) => x.g), ['x', 'fromOtherTab']);
+});
+test('a full browser store is reported for edits, undo and import, and nothing is lost on screen', () => {
+  reset(); const u = add(A, 'x'); broken = true; full = 0; add(A, 'y'); u(); S.replaceAll(S.get()); assert.equal(full, 3); assert.deepEqual(S.get().plan[A], [e('y')]);
+});
+test('old saves load unchanged, and alternatives keep separate plans', () => {
+  const old = { v: 1, profile: { start: '202603', grad: null, joint: false }, plan: { [A]: [e('x')] } }; raw = JSON.stringify(old); reset(); S.replaceAll(old);
+  assert.deepEqual(S.get().plan, old.plan); assert.equal(S.plansOf().list.length, 1); assert.equal(S.get().plans.list[0].plan, S.get().plan);
+  const first = add(A, 'inOne'); S.addPlan('Clinic year', true); add(B, 'z'); assert.equal(S.plansOf().active, 1); first(); // undo reaches the plan it was made in
+  assert.deepEqual(S.get().plan[A].map((x) => x.g), ['x', 'inOne']); assert.deepEqual(S.plansOf().list[0].plan, { [A]: [e('x')] });
+  const back = saved(); assert.deepEqual([back.plans.active, back.plans.list.map((p) => p.name), Object.keys(back.plan)], [1, ['My plan', 'Clinic year'], [A, B]]);
+  S.setActivePlan(0); assert.equal(S.get().plan[B], undefined); S.renamePlan(0, 'Clinic year'); assert.equal(S.plansOf().list[0].name, 'Clinic year 2');
+  const u = S.removePlan(1); assert.equal(S.plansOf().list.length, 1); u(); assert.deepEqual(S.plansOf().list[1].plan[B], [e('z')]); S.removePlan(1); S.removePlan(0); assert.equal(S.plansOf().list.length, 1);
+});
+test('a renamed course keeps its interest, note, label and place in every plan', () => {
+  reset(); S.update('x', (s) => { s.interest.old = 'must'; s.notes.old = 'n'; s.prefs.blackletter = { old: true }; s.plan[A] = [e('old'), e('b')]; }); S.addPlan('Two');
+  const D = indexCore({ next: A, terms: [{ code: A }], offerings: [], profs: [], groups: [{ id: 'new', aliases: ['old'], offered: [] }] }); S.applyAliases(D); const s = S.get();
+  assert.deepEqual([s.interest, s.notes, s.prefs.blackletter], [{ new: 'must' }, { new: 'n' }, { new: true }]); for (const p of S.plansOf().list) assert.deepEqual(p.plan[A], [e('new'), e('b')]);
+});
+test('profile extras are cleaned, and transfers and terms away change the span', () => {
+  const s = S.migrate({ profile: { start: '202603', transfer: true, away: ['202703', 'x'], credit: { units: '29', crim: 1, junk: 2, exp: -1 } } });
+  assert.deepEqual([s.profile.away, s.profile.credit], [['202703'], { units: 29, crim: true }]); assert.deepEqual(S.termsOf(s), ['202603', '202701', '202703', '202801', '202803']); assert.equal(S.isTransfer({ profile: {}, prefs: { plan: { transfer: true } } }), true);
+});

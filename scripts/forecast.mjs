@@ -25,6 +25,7 @@ function features(at, k, season, terms, profTerms) {
     ix.forEach((i, j) => { const q = 0.75 ** (ix.length - 1 - j); w += q; hit += q * had(i); });
     return (hit + 0.25) / (w + 1);
   };
+  const streak = same.length > 1 && same.every(had) ? same.length / 4 : 0; // offered every time this season came round
   let n = 0, last = [];
   for (let i = 0; i < k; i++) if (at[i].length) { n++; last = at[i]; }
   const o = last[0];
@@ -46,6 +47,8 @@ function features(at, k, season, terms, profTerms) {
     /^(reading group|rdggrp)/i.test(o?.title ?? '') ? 1 : 0,
     o?.req?.includes('first') && had(same.at(-1)), // required first-term course in its usual season
     o?.req?.includes('first') && !had(same.at(-1)), // and in the season it does not run
+    streak,
+    other.some(had) ? 0 : streak,                      // the same, for a course that runs only in this season
   ].map(Number);
 }
 

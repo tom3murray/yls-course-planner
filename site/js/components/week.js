@@ -46,16 +46,26 @@ export function week({ offerings = [], ghost, onPick, compact = false } = {}) {
     const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0;
     const showTime = height >= 58, showProf = height >= 80 && (o.prof?.length ?? 0) > 0;
     const lines = Math.max(1, Math.floor((height - 8 - (clash || b.ghost ? 15 : 0) - (showTime ? 15 : 0) - (showProf ? 15 : 0)) / 15));
-    const label = [b.ghost && 'Preview:', `${o.title},`, `${DAYS_LONG[b.day]} ${timeRange(start, end)}`, o.prof?.length && `, ${o.prof.join(', ')}`, clash && `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}`].filter(Boolean).join(' ').replace(/ ,/g, ',');
+    const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end)}`, o.prof?.length && ` ${o.prof.join(', ')}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
     return h('button.week-block.week-t' + tone(o.g) + (clash ? '.week-clash' : '') + (b.ghost ? '.week-ghost' : ''), {
-      type: 'button', 'aria-label': label, title: label, 'data-key': `${o.id}/${b.day}/${start}`,
+      type: 'button', 'aria-label': `${b.ghost ? 'Preview: ' : ''}${o.title},${detail}`, title: `${o.title},${detail}`, 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`,
       style: { top: (start - lo) * ppm + 'px', height: height - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2px)`, '--lines': String(Math.min(lines, 4)) },
       onClick: onPick && (() => onPick(o)),
     },
-    clash ? h('span.week-flag', icon('warn'), h('span', 'Clash')) : !!b.ghost && h('span.week-flag', h('span', 'Preview')),
+    clash ? h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')) : !!b.ghost && h('span.week-flag', h('span.week-word', 'Preview')),
     h('span.week-title.week-full', o.title), h('span.week-title.week-short', shortTitle(o.title)), h('span.week-title.week-tiny', tinyTitle(o.title)),
     showTime && h('span.week-meta.week-time', timeRange(start, end)),
     showProf && h('span.week-meta.week-prof', profs(o)));
+  }
+
+  // Voice control matches what is on the button, so each name starts with the words now showing. CSS picks those by width.
+  function relabel() {
+    const seen = (n) => n && n.getClientRects().length > 0;
+    const next = [...el.querySelectorAll('.week-block')].map((b) => {
+      const word = b.querySelector('.week-word'), t = [...b.querySelectorAll('.week-title')].find(seen)?.textContent ?? b.dataset.title;
+      return [b, `${seen(word) ? word.textContent + ': ' : ''}${t === b.dataset.title ? '' : t + ', '}${b.dataset.title},${b.dataset.detail}`];
+    });
+    for (const [b, label] of next) if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
   }
 
   function render() {
@@ -91,8 +101,10 @@ export function week({ offerings = [], ghost, onPick, compact = false } = {}) {
     const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     el.replaceChildren(grid, ...(rest ? [rest] : []), sr);
     if (focused) [...el.querySelectorAll('[data-key]')].find((n) => n.dataset.key === focused)?.focus({ preventScroll: true });
+    if (el.isConnected) relabel();
   }
 
   render();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(relabel).observe(el);
   return { el, set(next = {}) { state = { ...state, ...next }; render(); } };
 }

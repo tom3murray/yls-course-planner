@@ -21,3 +21,9 @@ test('unknown term needs dates', () => {
   assert.equal(makeICS([o], '203001'), null);
   assert.ok(makeICS([o], '203001', { start: '2030-01-15', end: '2030-04-20' }));
 });
+
+test('an exam stamped just after midnight becomes an all-day event', () => {
+  const out = makeICS([{ id: '202701-1', crn: '1', title: 'T', prof: [], m: [], ex: { s: '2027-05-03', at: 1, d: 'Take-home' } }], '202701');
+  assert.match(out, /DTSTART;VALUE=DATE:20270503/);
+  assert.doesNotMatch(out, /T000100/);
+});

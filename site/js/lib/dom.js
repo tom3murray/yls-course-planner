@@ -27,16 +27,103 @@ export function icon(name, label) {
   s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('class', 'icon'); label ? (s.setAttribute('role', 'img'), s.setAttribute('aria-label', label)) : s.setAttribute('aria-hidden', 'true');
   p.setAttribute('d', ICONS[name] ?? ''); s.append(p); return s;
 }
-let live;
+// ---- messages. Each layer (the page, and every open dialog, which blocks the page beneath it) has one permanent live area.
+function layer(host) {
+  const say = h('p.sr-only', { role: 'status', 'aria-live': 'polite' }), box = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
+  host.append(say, box); return { say, box };
+}
+let page = null;
+const base = () => (page?.box.isConnected ? page : (page = layer(document.body)));
+const top = () => stack.at(-1)?.layer ?? base();
+if (typeof document !== 'undefined' && document.body) base();
+let speaking;
+// Tells screen readers something that the page shows without words. Not visible.
+export function announce(text) {
+  const { say } = top(); say.textContent = ''; clearTimeout(speaking); speaking = setTimeout(() => { say.textContent = text; }, 60);
+}
+let hideToast = null;
 export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
-  document.querySelector('.toast')?.remove();
-  const t = h('div.toast', { role: 'status' }, h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); t.remove(); } }, action.label));
-  document.body.append(t); clearTimeout(live); live = setTimeout(() => t.remove(), action ? 7000 : 3500);
+  hideToast?.(); let timer, held = 0;
+  const t = h('div.toast', h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); hide(); } }, action.label));
+  const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
+  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };
+  const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
+  t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
+  t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));
+  hideToast = hide; top().box.append(t); run();
+}
+
+// ---- dialogs and the Back button. An open dialog owns a history entry (state.dlg = how many dialogs are open), so Back
+// closes it and leaves the page alone. Closing it any other way takes that entry off again.
+const stack = []; let backing = false, waiting = [];
+const depth = () => history.state?.dlg ?? 0;
+function settle() { // make the history match the dialogs that are open
+  if (backing) return;
+  const have = depth(), want = stack.length;
+  if (have > want) { backing = true; history.go(want - have); setTimeout(landed, 400); } // the timer covers a browser that ignores go()
+  else for (let n = have + 1; n <= want; n++) history.pushState({ ...history.state, dlg: n }, '');
+}
+function landed() { if (!backing) return; backing = false; const run = waiting; waiting = []; for (const f of run) f(); settle(); }
+if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
+  addEventListener('popstate', () => {
+    if (backing) return landed();
+    while (stack.length > depth()) stack.at(-1).close();
+    setTimeout(settle); // an entry whose dialog is gone (Forward, reload) is stepped over
+  });
+  if (depth()) setTimeout(settle);
+  addEventListener('click', (e) => { // a link inside a dialog takes the place of the dialog's entry
+    const a = e.target.closest?.('dialog a[href^="#/"]');
+    if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); navigate(a.getAttribute('href').slice(2));
+  });
+}
+// Go to a page of this site: navigate('course/torts'). Safe right after closing a dialog.
+export function navigate(path) {
+  if (backing) { waiting.push(() => navigate(path)); return; }
+  const to = '#/' + path;
+  if (depth()) { while (stack.length) stack.at(-1).close(); location.hash === to ? settle() : location.replace(to); } else location.hash = to;
+}
+
+// The control that opened a dialog may have been drawn again meanwhile. Find its twin, or else use the page heading.
+const nameOf = (e) => e.getAttribute('aria-label') ?? e.textContent;
+function refocus(opener) {
+  requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const host = stack.at(-1)?.d ?? document.getElementById('main'); if (!host) return;
+    let to = opener?.el.isConnected && opener.el !== document.body ? opener.el : null;
+    if (!to && opener) to = [...host.querySelectorAll(opener.tag)].find((e) => (opener.id ? e.id === opener.id : nameOf(e) === opener.name));
+    if (!to) { to = host.querySelector('h1,h2') ?? host; if (!to.hasAttribute('tabindex')) to.tabIndex = -1; }
+    to.focus({ preventScroll: true });
+  });
+}
+function lock() { // the page beneath stays still, and keeps the width of its scroll bar
+  const r = document.documentElement, on = stack.length > 0;
+  if (on === r.classList.contains('locked')) return;
+  if (on && innerWidth > r.clientWidth) r.classList.add('gutter');
+  if (!on) r.classList.remove('gutter');
+  r.classList.toggle('locked', on);
 }
 // Accessible modal. body: node or (close)=>node. Returns close().
 export function dialog(title, body, { wide } = {}) {
-  const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }); const close = () => d.close();
+  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, name: nameOf(from) } : null;
+  const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null };
+  function gone() { // runs once, however the dialog was closed
+    const i = stack.indexOf(me); if (i < 0) return;
+    stack.splice(i, 1); lock(); setTimeout(settle);
+    if (me.layer.box.firstChild) top().box.append(...me.layer.box.childNodes);
+  }
+  function close() { gone(); d.close(); }
   d.append(h('header.dialog-head', h('h2', title), h('button.btn.icon-btn', { type: 'button', 'aria-label': 'Close', onClick: close }, icon('x'))), h('div.dialog-body', typeof body === 'function' ? body(close) : body));
-  d.addEventListener('click', (e) => { if (e.target === d) close(); }); d.addEventListener('close', () => d.remove());
-  document.body.append(d); d.showModal(); return close;
+  let down = null; // a drag that starts inside, such as selecting text, and ends outside must not close it
+  d.addEventListener('pointerdown', (e) => { down = e.target; });
+  d.addEventListener('click', (e) => { if (e.target === d && down === d) close(); });
+  d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
+  me.layer = layer(d); document.body.append(d); d.showModal(); stack.push(me); lock(); settle(); return close;
+}
+
+// ---- typing on a phone: html[data-typing] hides the fixed bars, which would sit on top of the keyboard.
+if (typeof document !== 'undefined' && document.addEventListener) {
+  const typed = (e) => e?.matches?.('textarea,[contenteditable=true],input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=range],[type=file],[type=color])');
+  document.addEventListener('focusin', (e) => document.documentElement.toggleAttribute('data-typing', !!typed(e.target) && matchMedia('(max-width:760px)').matches));
+  document.addEventListener('focusout', (e) => { if (!typed(e.relatedTarget)) document.documentElement.removeAttribute('data-typing'); });
 }

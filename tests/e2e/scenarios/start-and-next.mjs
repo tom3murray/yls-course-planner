@@ -31,7 +31,7 @@ export default {
     await box.fill('zzzzqqq');
     await s.page.getByText(/Nothing in .* matches/).waitFor();
     await box.fill('');
-    await s.page.getByRole('button', { name: 'Usually no Honors cap' }).first().click();
+    await s.page.getByRole('button', { name: '15 seats or fewer' }).first().click();
     await s.page.waitForTimeout(200);
     assert.notEqual(await count(s.page), all, 'quick filter changes the count');
     await s.page.getByRole('button', { name: 'Clear all' }).click();

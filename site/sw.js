@@ -22,13 +22,12 @@ function links(url, text) {
   return found.filter((u) => u.startsWith(ROOT));
 }
 
-let checking;
-// Download the whole code set; if it differs from the saved one, save it and make it current. All or nothing.
-const snapshot = () => (checking ??= (async () => {
+// Every code file, read either as the server has it now ('no-cache') or as this browser already holds it ('force-cache').
+async function collect(cache) {
   const files = new Map(), queue = [INDEX], seen = new Set(queue);
   while (queue.length) {
     await Promise.all(queue.splice(0, 8).map(async (url) => {
-      const r = await fetch(url, { cache: 'no-cache' });
+      const r = await fetch(url, { cache });
       if (!r.ok) throw new Error(url + ' ' + r.status);
       const body = await r.arrayBuffer(), type = r.headers.get('content-type') ?? '';
       const text = /\.(html|m?js|css)$/.test(url) ? new TextDecoder().decode(body) : '';
@@ -36,9 +35,17 @@ const snapshot = () => (checking ??= (async () => {
       for (const u of links(url, text)) if (!seen.has(u)) { seen.add(u); queue.push(u); }
     }));
   }
-  const name = PREFIX + 'code-' + (await hex([...files.keys()].sort().map((u) => files.get(u).print).join('\n'))).slice(0, 16);
+  return { files, name: PREFIX + 'code-' + (await hex([...files.keys()].sort().map((u) => files.get(u).print).join('\n'))).slice(0, 16) };
+}
+let checking;
+// Download the whole code set; if it differs from the saved one, save it and make it current. All or nothing.
+const snapshot = () => (checking ??= (async () => {
   const s = await state();
+  let { files, name } = await collect('no-cache');
   if (s.current === name && (await caches.has(name))) return false;
+  // A new version may be going live at this very moment. Keep it only when two downloads in a row are the same.
+  const again = await collect('no-cache');
+  if (again.name !== name) throw new Error('the site is being updated');
   const c = await caches.open(name);
   await Promise.all([...files].map(([url, f]) => c.put(url, new Response(f.body, { headers: { 'content-type': f.type } }))));
   const had = !!s.current; s.current = name; await save();
@@ -59,13 +66,24 @@ async function refreshCode() {
   await clean();
 }
 
+// Never keep a broken answer: an error page, half a file, or a course list without courses.
+async function sound(url, res) {
+  if (!res.ok) return false;
+  if (!url.endsWith('.json')) return true;
+  try {
+    const j = await res.clone().json();
+    if (!url.endsWith('/core.json')) return !!j && typeof j === 'object';
+    return ['terms', 'offerings', 'groups', 'profs'].every((k) => Array.isArray(j[k]) && j[k].length > 0) && j.terms.some((t) => t.code === j.next) && j.offerings.some((o) => o.t === j.next && o.crn && o.title);
+  } catch { return false; }
+}
+
 // What the course list says, ignoring the build and check times, so that only real changes are announced.
-const signature = async (res) => hex((await res.text()).replace(/"(builtAt|checkedAt)":"[^"]*",?/g, ''));
+const signature = async (res) => hex((await res.text()).replace(/"(builtAt|checkedAt|examsCheckedAt)":"[^"]*",?/g, ''));
 
 async function download(url) {
   const res = await fetch(url, { cache: 'no-cache' });
-  if (res.ok) await (await caches.open(DATA)).put(url, res.clone());
-  return res;
+  if (await sound(url, res)) { await (await caches.open(DATA)).put(url, res.clone()); return res; }
+  return res.ok ? new Response('The file did not arrive whole', { status: 502 }) : res;
 }
 
 // Network first. A saved copy answers if the network is down or takes longer than TIMEOUT; the download carries on.
@@ -92,7 +110,7 @@ async function data(event, url) {
 async function served(id, res) {
   if (!id) return;
   const sig = await signature(res), s = await state();
-  s.clients[id] = { v: s.current, ...s.clients[id], sig, at: Date.now() };
+  s.clients[id] = { ...s.clients[id], sig, at: Date.now() };
   await save();
 }
 async function compare(id, res) {
@@ -103,7 +121,8 @@ async function compare(id, res) {
 async function code(event, url) {
   const s = await state(), nav = event.request.mode === 'navigate';
   const id = nav ? event.resultingClientId : event.clientId;
-  let version = nav ? s.current : (s.clients[id]?.v ?? s.current);
+  // A page that opened without this worker, and whose version is not known to match the saved one, stays on the network.
+  const version = nav ? s.current : s.clients[id]?.v;
   if (nav && version) {
     if (id) { s.clients[id] = { v: version, at: Date.now() }; event.waitUntil(save()); }
     event.waitUntil(new Promise((done) => setTimeout(done, 1500)).then(refreshCode).catch(() => {}));
@@ -114,13 +133,24 @@ async function code(event, url) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
+    // Pages already open got their files from the browser's cache. Look at those before asking the server again.
+    const held = (await state()).current ? null : await collect('force-cache').then((c) => c.name, () => null);
     await snapshot();
+    if (held) { const s = await state(); s.adopt = held === s.current; await save(); }
     // Save the course list too, so the first visit is enough to work offline.
-    await fetch(ROOT + 'data/core.json').then(async (r) => { if (r.ok) await (await caches.open(DATA)).put(ROOT + 'data/core.json', r); }).catch(() => {});
+    await download(ROOT + 'data/core.json').catch(() => {});
     await self.skipWaiting();
   })());
 });
-self.addEventListener('activate', (event) => event.waitUntil(clean().then(() => clients.claim())));
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  const s = await state(), fresh = [];
+  if ('adopt' in s) { // first visit: pages that run exactly the saved version may use it at once, others are offered a reload
+    for (const c of await clients.matchAll({ type: 'window', includeUncontrolled: true })) if (!s.clients[c.id]) { fresh.push(c.id); if (s.adopt) s.clients[c.id] = { v: s.current, at: Date.now() }; }
+    const same = s.adopt; delete s.adopt; await save();
+    if (!same) { await clients.claim(); await tell({ type: 'code' }, (id) => fresh.includes(id)); }
+  }
+  await clean(); await clients.claim();
+})()));
 self.addEventListener('message', (event) => {
   if (event.data?.type !== 'check' || !event.source) return;
   event.waitUntil(Promise.all([refreshCode(), download(ROOT + 'data/core.json').then((r) => r.ok && compare(event.source.id, r.clone()))]).catch(() => {}));

@@ -47,3 +47,8 @@ test('unit warnings', () => {
   const s = state({}); assert.equal(P.termWarnings([{ g: 'biz' }], '202703', s, D).length, 1); assert.equal(P.termWarnings([], '202703', s, D).length, 0);
   assert.match(P.termWarnings([{ g: null, custom: 'x', u: 17 }], '202703', s, D)[0], /over/); assert.equal(P.termWarnings([{ g: null, custom: 'x', u: 17 }], '202603', s, D).length, 0);
 });
+
+test('units prefer the listing of that term, and a choice of sections gives a range', () => {
+  const o = [O('202603', '1', 'g', { u: 3 }), O('202701', '2', 'g', { u: 4 }), O('202701', '3', 'g', { u: 5 })], E = indexCore({ next: '202701', terms: [T('202603'), T('202701')], offerings: o, profs: [], groups: [{ id: 'g', title: 'g', offered: o.map((x) => x.id) }] });
+  assert.equal(P.unitsOf({ g: 'g' }, '202603', E).v, 3); const u = P.unitsOf({ g: 'g' }, '202701', E); assert.deepEqual([u.v, u.max], [4, 5]); const s = state({ plan: { 202701: [{ g: 'g' }, { g: null, custom: 'x', u: 4 }] } }); assert.equal(P.termUnits(s, '202701', E).text, '8–9 units'); assert.equal(P.rangeText(1), '1 unit');
+});

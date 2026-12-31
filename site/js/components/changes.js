@@ -3,7 +3,6 @@ import { h } from '../lib/dom.js';
 import { changesFor, loadChanges, latestAt, markSeen, describe, courseHref } from '../lib/changes.js';
 import { termLabel } from '../lib/format.js';
 
-
 export async function changeBanner({ D, store }) {
   let all, mine;
   try {
@@ -14,9 +13,14 @@ export async function changeBanner({ D, store }) {
   } catch (e) { console.warn(e); return null; }
   if (!mine.length) return null;
   const count = new Set(mine.map((e) => e.g ?? e.crn)).size;
+  // A course that is gone matters most, so it is named in the first line.
+  const gone = [...new Set(mine.filter((e) => e.kind === 'removed').map((e) => e.title))];
+  const rest = gone.length <= 3 ? mine.filter((e) => e.kind !== 'removed') : mine; // do not say it twice
+  const title = gone.length === 1 ? `${gone[0]} was removed from the catalog.` : gone.length ? `${gone.length} of your courses were removed from the catalog: ${gone.slice(0, 3).join('; ')}${gone.length > 3 ? '; and more' : ''}.`
+    : `${count} of your courses changed since your last visit.`;
   const el = h('div.changes-banner', { role: 'status' },
-    h('p.changes-banner-title', h('strong', `${count} of your courses changed since your last visit.`)),
-    h('ul', mine.slice(0, 3).map((e) => {
+    h('p.changes-banner-title', h('strong', title)),
+    rest.length > 0 && h('ul', rest.slice(0, 3).map((e) => {
       const href = courseHref(e, D);
       return h('li', href ? h('a', { href }, e.title) : h('span', e.title), ` (${termLabel(e.t)}): ${describe(e)}`);
     })),

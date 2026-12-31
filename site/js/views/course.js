@@ -13,6 +13,7 @@ import { isBlackLetter, setBlackLetter } from '../lib/blackletter.js';
 import { setNote, update, termsOf } from '../lib/store.js';
 import { courseIndex, comingTerms, termStrip } from './courses.js';
 
+const bareUnits = (o) => units(o).replace(/ units?$/, '');
 const link = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
 
 export function mount(el, { D, store, params }) {
@@ -40,8 +41,18 @@ export function mount(el, { D, store, params }) {
     h('span.tag', { title: honorsStatus(latest).long }, honorsStatus(latest).short),
     r.listed && h('span.tag.ok', 'Listed ' + D.nextTerm.label));
 
+  // ---- stated prerequisites and paired sections
+  const pre = (g.pre ?? []).map((id) => D.group.get(id)).filter(Boolean);
+  const paired = (latest.pair ?? []).map((c) => D.offering.get(latest.t + '-' + c)).filter(Boolean);
+  const needs = [
+    pre.length > 0 && h('p', h('strong', pre.length > 1 ? 'Prerequisites: ' : 'Prerequisite: '), pre.map((x, i) => [i ? ', ' : '', link(x)]), '.'),
+    paired.length > 0 && h('p', h('strong', 'Taken together in the same term with: '), paired.map((o, i) => [i ? ', ' : '', o.g === g.id ? `section ${o.sec}, CRN ${o.crn}` : link(D.group.get(o.g) ?? { id: o.g, title: o.title })]), '.'),
+  ];
+
   // ---- note
-  let timer; const note = h('textarea.input', { id: 'course-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', value: undefined, onInput: (e) => { clearTimeout(timer); timer = setTimeout(() => setNote(g.id, e.target.value), 400); }, onChange: (e) => { clearTimeout(timer); setNote(g.id, e.target.value); } });
+  let timer, typed = false; const note = h('textarea.input', { id: 'course-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(saveNote, 400); }, onChange: () => saveNote() });
+  // Save only what was typed here, so an untouched box never overwrites a note written in another tab.
+  function saveNote() { clearTimeout(timer); if (typed) { typed = false; setNote(g.id, note.value); } }
   note.value = store.get().notes[g.id] ?? '';
 
   // ---- description (newest term that has one)
@@ -59,15 +70,18 @@ export function mount(el, { D, store, params }) {
   // ---- history and professors (redrawn once evaluations load)
   const history = h('div.scroll'), compare = h('div');
   const cell = (label, ...kids) => h('td', { 'data-label': label }, h('span', ...kids));
+  const recent = new Set([...new Set(newestFirst.map((o) => o.t))].slice(0, 4));
+  let allTerms = false;
   function paintTables() {
     const ev = evalsLoaded();
-    mountIn(history, h('table.stacked',
+    mountIn(history, h('table.stacked' + (allTerms ? '.all' : ''),
       h('thead', h('tr', ['Term', 'Professor', 'Units', 'Meets', 'Exam or paper', 'Enrollment', 'Honors limit', 'Seat cap', ev && 'Evaluation'].map((t) => t && h('th', { scope: 'col' }, t)))),
-      h('tbody', newestFirst.map((o) => h('tr',
+      h('tbody', newestFirst.map((o) => h('tr' + (recent.has(o.t) ? '' : '.older'),
         h('th', { scope: 'row' }, h('button.btn.link', { type: 'button', 'aria-label': `Details for ${termLabel(o.t)}, section ${o.sec}`, onClick: () => openOffering(o, { D, store }) }, termLabel(o.t)), g.off.filter((x) => x.t === o.t).length > 1 && h('span.small.muted', ' section ' + o.sec)),
-        cell('Professor', profLinks(o.prof)), cell('Units', units(o)), cell('Meets', meets(o.m)), cell('Exam or paper', exam(o)),
+        cell('Professor', profLinks(o.prof)), cell('Units', bareUnits(o)), cell('Meets', meets(o.m).split('; ').map((part, i) => [i ? '; ' : '', h('span.nowrap', part)])), cell('Exam or paper', exam(o)),
         cell('Enrollment', ENROLL[o.en] ?? o.en), cell('Honors limit', h('span', { title: honorsStatus(o).long }, honorsStatus(o).short)), cell('Seat cap', o.cap ? String(o.cap) : 'None posted'),
         ev && cell('Evaluation', evalBadge(o) ?? 'None'))))));
+    if (newestFirst.some((o) => !recent.has(o.t))) history.append(h('button.btn.more-terms', { type: 'button', 'aria-expanded': String(allTerms), onClick: () => { allTerms = !allTerms; paintTables(); history.querySelector('.more-terms').focus(); } }, allTerms ? 'Show fewer terms' : 'Show all terms'));
     const list = teachers(g, D);
     const rating = (t) => evalForProfCourse(t.id, g.id);
     mountIn(compare, list.length ? h('div.scroll', h('table.stacked',
@@ -104,7 +118,7 @@ export function mount(el, { D, store, params }) {
       h('div.row',
         h('select.input', { 'aria-label': 'Term to add this course to', onChange: (e) => { chosen = e.target.value; paintPlan(); } },
           planTerms().map((c) => h('option', { value: c, selected: c === chosen }, termLabel(c) + (c === D.next ? (r.listed ? ', listed' : ', not listed') : ', estimate')))),
-        h('button.btn.primary', { type: 'button', disabled: mine.includes(chosen), onClick: add }, mine.includes(chosen) ? 'In your plan' : 'Add to plan')),
+        !mine.includes(chosen) && h('button.btn.primary', { type: 'button', onClick: add }, 'Add to plan')),
       chosen !== D.next && h('p.small.muted', `${termLabel(chosen)} has no listing yet, so this is a plan based on our estimate.`),
       chosen === D.next && !r.listed && h('p.small.muted', `This course is not listed for ${termLabel(chosen)}.`),
       mine.map((c) => h('p.row', `In your plan for ${termLabel(c)}.`, h('button.btn.link', { type: 'button', onClick: () => update('plan', (x) => { x.plan[c] = x.plan[c].filter((e) => e.g !== g.id); }) }, 'Remove'))));
@@ -130,7 +144,7 @@ export function mount(el, { D, store, params }) {
     h('h1', g.title),
     h('p.lede', h('strong', r.pattern), ' · ', profLinks(r.profs)),
     termStrip(index.codes, r.terms),
-    facts, bl,
+    facts, needs, bl,
     interestPicker(g.id, { store }),
     h('div.cols',
       h('section', h('h2', 'About'), desc, h('p', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, `Open the ${termLabel(latest.t)} listing on YLS:Courses`))),
@@ -144,6 +158,8 @@ export function mount(el, { D, store, params }) {
 
   paintBL(); paintTables(); paintPlan();
   let alive = true; const off = store.subscribe(() => { paintBL(); paintPlan(); });
+  // A note changed elsewhere shows up here unless you are in the middle of typing.
+  const offNote = store.subscribe(() => { if (!typed) note.value = store.get().notes[g.id] ?? ''; });
   Promise.resolve(loadEvals()).then(() => { if (alive && evalsLoaded()) paintTables(); }).catch(() => {});
-  return { unmount() { alive = false; off(); clearTimeout(timer); if (note.value !== (store.get().notes[g.id] ?? '')) setNote(g.id, note.value); } };
+  return { unmount() { alive = false; off(); offNote(); saveNote(); } };
 }

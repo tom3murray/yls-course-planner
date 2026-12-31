@@ -28,16 +28,21 @@ export const isNew = (e, seen) => !seen || e.at > seen;
 export const latestAt = (entries, D) => entries.reduce((a, e) => (e.at > a ? e.at : a), D.checkedAt ?? '');
 export const markSeen = (store, at) => store.update('changes seen', (s) => { const p = (s.prefs.changes ??= {}); if (!p.seen || p.seen < at) p.seen = at; });
 
-/** Changes that touch the student's picks, plan or interests since they last looked. */
+const RANK = (e) => (e.kind === 'removed' ? 0 : ['meets', 'prof', 'exam', 'units', 'eval'].includes(e.field) ? 1 : 2);
+const HOW = { pick: 0, plan: 1, interest: 2 };
+/** Removed courses first, then what affects a schedule most; the student's own picks before plans and interests. */
+export const byWeight = (a, b) => (RANK(a) === 0 ? 0 : 1) - (RANK(b) === 0 ? 0 : 1) || HOW[a.why] - HOW[b.why] || RANK(a) - RANK(b) || b.at.localeCompare(a.at);
+/** Changes that touch the student's picks, plan or interests since they last looked, in terms that are not over. */
 export async function changesFor(state, D) {
   const all = await loadChanges(), why = matcher(state, D), seen = state.prefs?.changes?.seen;
-  return all.flatMap((e) => { const w = isNew(e, seen) ? why(e) : null; return w ? [{ ...e, why: w }] : []; });
+  return all.flatMap((e) => { const w = isNew(e, seen) && e.t >= D.next ? why(e) : null; return w ? [{ ...e, why: w }] : []; }).sort(byWeight);
 }
 
 const NAMES = { title: 'Title', prof: 'Professor', meets: 'Meeting time', units: 'Units', cap: 'Seat cap', enroll: 'Enrollment type', eval: 'Exam or paper', exam: 'Exam date', req: 'Requirement tags', grading: 'Grading', honors: 'Honors limit', desc: 'Description' };
 export function describe(e) {
   if (e.field === 'term') return `${e.now} posted.`;
   if (e.kind === 'added') return `Added to the catalog${e.now ? `: ${e.now}` : ''}.`;
+  if (e.field === 'canceled') return 'Canceled by the school.';
   if (e.kind === 'removed') return `Removed from the catalog${e.was ? ` (was ${e.was})` : ''}.`;
   if (e.field === 'desc') return 'The description changed.';
   return `${NAMES[e.field] ?? 'Listing'} changed from ${e.was} to ${e.now}.`;

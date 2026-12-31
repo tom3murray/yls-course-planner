@@ -4,10 +4,10 @@ import { honorsStatus } from './honors.js';
 
 // Core doctrinal courses, matched against the whole course title.
 const CORE = [
-  'administrative law', 'antitrust', 'bankruptcy', 'business organizations', 'civil procedure( ii)?', 'procedure i', 'commercial (law|transactions)',
+  '(advanced )?administrative law', 'advanced constitutional law(: .*)?', 'antitrust', 'bankruptcy', 'business organizations', 'civil procedure( ii)?', 'procedure i', 'commercial (law|transactions)',
   'conflict of laws', 'conflicts', 'constitutional law i', 'contracts i', 'copyright( law)?', '(corporate|partnership) taxation',
   'federal income taxation(: .*)?', '(u\\.s\\. )?international taxation', 'estate and gift taxation', 'criminal law( and administration( i)?)?',
-  'criminal procedure: .*', 'employment (discrimination|and labor) law', 'environmental law', 'evidence', 'family law', 'federal courts',
+  'criminal procedure: .*', 'employment (discrimination|and labor) law', 'environmental law( and policy)?', 'evidence', 'family law', 'federal courts',
   'federal and state courts in a federal system', 'federal jurisdiction', 'federal criminal law', 'federal indian law', 'first amendment',
   'immigration law', 'insurance law( and insurance tax law)?', 'intellectual property', 'patent law', 'trademark law', 'international law',
   'international business transactions', 'labor law', 'collective action in the workplace: .*', 'land use', 'legislation',
@@ -21,7 +21,8 @@ const notDoctrine = /^(advanced|reading group)|clinic|fieldwork|seminar|directed
 
 export function guessBlackLetter(group) {
   const title = (group?.title ?? '').trim(); const o = group?.off?.at(-1);
-  if (core.test(title)) return { v: true, why: 'It is on our list of core doctrinal courses.' };
+  if (core.test(title)) return !o || (!(o.u < 2) && (!o.ev || /exam/i.test(o.ev))) ? { v: true, why: 'It is on our list of core doctrinal courses.' }
+    : { v: false, why: o.u < 2 ? 'The subject is on our list of core doctrinal courses, but this version is under 2 units.' : 'The subject is on our list of core doctrinal courses, but this version has no exam.' };
   if (o && !notDoctrine.test(title) && o.ev === 'Exam Required' && o.u >= 3 && o.en === 'open' && o.cap > 40)
     return { v: true, why: 'It is a large open-enrollment course of 3 or more units with a required exam.' };
   return { v: false, why: 'It is not on our list of core doctrinal courses and does not look like a large exam course.' };

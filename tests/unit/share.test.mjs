@@ -29,3 +29,14 @@ test('backup round trip and sanitising', () => {
   assert.equal(dirty.sched['202701'].active, 0);
   assert.deepEqual(dirty.sched['202701'].list[0].picks, ['22242']);
 });
+
+test('backups keep alternative plans, terms away, earlier credit and the plan name', async () => {
+  const { sanitizeState, encodeShare, decodeShare } = await import('../../site/js/lib/share.js');
+  const a = { 202701: [{ g: 'torts' }] }, b = { 202703: [{ g: 'tax' }] };
+  const s = sanitizeState({ v: 1, profile: { away: ['202703', 'x'], credit: { units: 4, crim: true } }, plan: b, plans: { active: 1, list: [{ name: 'One', plan: a }, { name: 'Two', plan: b }] } });
+  assert.deepEqual(s.profile.away, ['202703']);
+  assert.deepEqual(s.profile.credit, { units: 4, crim: true });
+  assert.equal(s.plans.list[1].plan, s.plan);
+  assert.deepEqual(s.plans.list[0].plan, a);
+  assert.equal((await decodeShare(await encodeShare({ kind: 'plan', plan: b, name: 'Two' }))).name, 'Two');
+});

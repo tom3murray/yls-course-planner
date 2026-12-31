@@ -16,7 +16,7 @@ export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fal
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
 export const date = (iso, opt = { weekday: 'short', month: 'short', day: 'numeric' }) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt); };
-export const exam = (o) => { const e = o.ex; if (!e) return o.ev || 'Exam or paper not posted'; return e.e ? `${e.d}: ${date(e.s)} – ${date(e.e)}` : `${e.d || 'Exam'}: ${date(e.s)}${e.at ? ', ' + time(e.at) : ''}`; };
+export const exam = (o) => { const e = o.ex; if (!e) return o.exu ? `${o.exu}, date not posted` : o.ev || 'Exam or paper not posted'; return e.e ? `${e.d}: ${date(e.s)} – ${date(e.e)}` : `${e.d || 'Exam'}: ${date(e.s)}${e.at >= 360 ? ', ' + time(e.at) : ''}`; };
 export const catalogURL = (o) => `https://courses.law.yale.edu/CourseDetailPage?TermCode=${o.t}&CRN=${o.crn}`;
 // Forecast wording. ALWAYS shown as an estimate, never as a listing.
 export const chance = (p) => (p >= 0.75 ? 'Very likely' : p >= 0.5 ? 'Likely' : p >= 0.25 ? 'Possible' : 'Unlikely');

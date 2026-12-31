@@ -1,0 +1,25 @@
+{
+  "urls": ["https://courses.law.yale.edu/"],
+  "allowedHosts": ["yale.edu"],
+  "probes": ["https://law.yale.edu/", "https://www.yale.edu/"],
+  "refreshTerms": 3,
+  "attempts": 3,
+  "retryMs": 20000,
+  "openMs": 90000,
+  "waitMs": 60000,
+  "examMs": 30000,
+  "requestMs": 45000,
+  "holdMinutes": 60,
+  "limits": {
+    "drop": 0.15,
+    "refuseDrop": 0.5,
+    "overlap": 0.8,
+    "retitled": 0.25,
+    "badRows": 0.02,
+    "unpublished": 0.3,
+    "professors": 0.5,
+    "shareFall": 0.25,
+    "smallTerm": 20,
+    "heldReadsBeforeAlert": 3
+  }
+}

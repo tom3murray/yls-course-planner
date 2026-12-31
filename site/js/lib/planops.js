@@ -1,12 +1,13 @@
 // Pure helpers for the "All of law school" board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
+import { isTransfer, isAway, termsOf, picksOf } from './store.js';
+export { isTransfer, isAway };
 
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
 export const KINDS = { outside: 'Course outside the Law School', research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', group: 'Reading group', field: 'Externship fieldwork', class: 'Law School course not in our list' };
 export const TAGS = { sp: 'Substantial Paper', saw: 'SAW (Supervised Analytic Writing)', pr: 'Professional responsibility', exp: 'Experiential' };
 export const TAG_SHORT = { sp: 'Substantial Paper', saw: 'SAW', pr: 'Professional responsibility', exp: 'Experiential' };
-export const isTransfer = (s) => !!s.prefs.plan?.transfer; // kept in prefs so backups carry it
 export const LOW = 12, HIGH = 16, BL_PER_YEAR = 2;
 const WEAK = 0.25;
 
@@ -28,14 +29,55 @@ export const phase = (term, D) => (term < D.next ? 'taken' : term === D.next ? '
 export const prefill = (D) => REQUIRED.filter((g) => D.group.has(g)).map((g) => ({ g }));
 export const sections = (g, term, D) => { const x = D.group.get(g); return x ? x.off.filter((o) => o.t === term) : []; };
 export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (s.length === 1 ? s[0] : null); };
-export function unitsOf(e, term, D) { // {v, lo, hi, max}: v is what we count; max is higher while a variable-unit course has no choice yet
-  if (!e.g) { const v = e.u ?? 0; return { v, lo: 0, hi: 8, max: v }; }
-  const o = offeringOf(e, term, D) ?? D.group.get(e.g)?.off.at(-1);
-  const lo = o?.u ?? 3, hi = o?.u2 ?? lo; const v = Math.min(hi, Math.max(lo, e.u ?? lo)); return { v, lo, hi, max: e.u == null ? hi : v };
+// The listing an entry stands for: the chosen section, else that term's own listing, else the course's latest one.
+export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sections(e.g, term, D)[0] ?? D.group.get(e.g)?.off.at(-1) ?? null : null);
+// The only unit math in the site. v is what we count; max is higher while a variable-unit course (or a choice of sections) is still open.
+export function unitsOf(e, term, D) { // {v, lo, hi, max}
+  if (!e.g) { const v = Math.max(0, Number(e.u) || 0); return { v, lo: 0, hi: 8, max: v }; }
+  const s = sections(e.g, term, D), one = offeringOf(e, term, D), from = one ? [one] : s.length ? s : [listingOf(e, term, D)];
+  const lo = Math.min(...from.map((o) => o?.u ?? 3)), hi = Math.max(lo, ...from.map((o) => o?.u2 ?? o?.u ?? 3)), set = e.u != null && Number.isFinite(+e.u), v = set ? Math.min(hi, Math.max(lo, +e.u)) : lo;
+  return { v, lo, hi, max: set ? v : hi };
 }
+export const rangeText = (lo, hi = lo) => `${lo === hi ? lo : `${lo}–${hi}`} ${lo === 1 && hi === 1 ? 'unit' : 'units'}`; // "8–9 units", the one way we write a range
 export const makeEntry = (g, term, D) => { const s = sections(g, term, D); return s.length === 1 ? { g, crn: s[0].crn } : { g }; };
 export const totalUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + unitsOf(e, term, D).v, 0);
 export const maxUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + unitsOf(e, term, D).max, 0);
+// What a term really holds. The plan's entries come first. A term that has started or is next and has none uses the picks of its active schedule.
+// origin: 'plan' | 'schedule' | 'away' | 'before' (earlier than the student's start) | 'none'
+export function readNext(s, D) { // the entries of next semester, for the board
+  const t = D.next, picks = picksOf(t, undefined, s), left = (s.plan[t] ?? []).filter((e) => !(e.live && e.crn && !picks.includes(e.crn)));
+  const out = [];
+  for (const crn of picks) {
+    const o = D.offering.get(`${t}-${crn}`); if (!o) continue;
+    let i = left.findIndex((e) => e.g === o.g && e.crn === crn); if (i < 0) i = left.findIndex((e) => e.g === o.g && !picks.includes(e.crn));
+    out.push({ ...(i < 0 ? {} : left.splice(i, 1)[0]), g: o.g, crn, live: 1 });
+  }
+  return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
+}
+export function effectiveTerm(state, term, D) {
+  const none = (origin) => ({ entries: [], origin }), { start } = state.profile;
+  if (isAway(state, term)) return none('away');
+  if (start && term < start) return none('before');
+  if (term === D.next) { const entries = readNext(state, D); return entries.length ? { entries, origin: state.plan[term]?.length ? 'plan' : 'schedule' } : none('none'); }
+  if (state.plan[term]?.length) return { entries: state.plan[term], origin: 'plan' };
+  if (term > D.next) return none('none');
+  const entries = picksOf(term, undefined, state).map((crn) => ({ crn, g: D.offering.get(`${term}-${crn}`)?.g })).filter((e) => e.g);
+  return entries.length ? { entries, origin: 'schedule' } : none('none');
+}
+export function termUnits(state, term, D) { const { entries, origin } = effectiveTerm(state, term, D), lo = totalUnits(entries, term, D), hi = maxUnits(entries, term, D); return { entries, origin, lo, hi, text: rangeText(lo, hi) }; }
+export const canonical = (g, D) => D.group.get(g)?.id ?? g; // an old id of a renamed course gives the current one
+// Every term that can hold something: the student's own span, or any term with data while we do not know the start.
+export const termCodes = (state, D) => { const span = termsOf(state); return span.length ? span : [...new Set([...Object.keys(state.plan), ...Object.keys(state.sched).filter((t) => t <= D.next)])].sort(); };
+// Courses already taken: Map(group id -> the first term it was taken). Only terms before D.next.
+export function takenMap(state, D) {
+  const m = new Map(), { start } = state.profile;
+  for (const t of termCodes(state, D)) {
+    if (t >= D.next) continue; const { entries, origin } = effectiveTerm(state, t, D);
+    for (const e of entries) if (e.g) { const g = canonical(e.g, D); if (!m.has(g)) m.set(g, t); }
+    if (t === start && origin === 'none' && !isTransfer(state)) for (const g of REQUIRED) if (!m.has(g)) m.set(g, t);
+  }
+  return m;
+}
 export const titleOf = (e, D) => e.custom || D.group.get(e.g)?.title || 'Course no longer in the catalog';
 export const chanceIn = (g, term, D) => (D.term.has(term) ? (sections(g, term, D).length ? 1 : 0) : D.group.get(g)?.fc?.[seasonOf(term)] ?? 0);
 

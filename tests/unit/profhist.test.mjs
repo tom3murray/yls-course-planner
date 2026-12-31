@@ -25,7 +25,7 @@ function backtest() {
       if (last.prof.some((n) => truth.has(n))) r.lastHit++;
       const p = likelyTeacher(g, t.season, D);
       if (!p) continue;
-      r.said++; const ok = truth.has(p.name); if (ok) r.hit++;
+      r.said++; const ok = p.names.some((n) => truth.has(n)); if (ok) r.hit++;
       if (p.p >= 0.7) { r.sure++; if (ok) r.sureHit++; }
     }
   }
@@ -60,4 +60,10 @@ test('says nothing when history is split or missing', () => {
   assert.equal(likelyTeacher(split.group.get('g'), 'spring', split), null);
   const none = mk([['202401', []]]);
   assert.equal(likelyTeacher(none.group.get('g'), 'spring', none), null);
+});
+
+test('a teaching team is named in catalog order, not alphabetically', () => {
+  const D = mk([['202401', ['Zoe', 'Ada']], ['202501', ['Zoe', 'Ada']]]), x = likelyTeacher(D.group.get('g'), 'spring', D);
+  assert.equal(x.name, 'Zoe and Ada'); assert.equal(x.id, 'zoe');
+  const big = mk([['202501', ['Zoe', 'Ada', 'Mo', 'Bo']]]); assert.equal(likelyTeacher(big.group.get('g'), 'spring', big).name, 'Zoe, Ada, and 2 others');
 });

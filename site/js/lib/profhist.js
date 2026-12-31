@@ -80,11 +80,19 @@ function explain(group, season, D, name) {
 // Estimate of one person's chance of teaching this course in a season, given that it runs.
 export const profChance = (group, season, D, id) => rank(group, season, D).find((r) => r.id === id)?.p ?? 0;
 
+// Everyone who shares the top estimate and taught in one team last time, in the catalog's own order (the lead is listed first).
+function teamOf(group, ranked) {
+  const top = ranked[0], tied = ranked.filter((r) => top.p - r.p < 0.05); if (tied.length === 1) return [top];
+  const last = [...group.off].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).filter((o) => o.prof.includes(top.name)).at(-1);
+  return tied.every((r) => last.prof.includes(r.name)) ? last.prof.map((n) => tied.find((r) => r.name === n)).filter(Boolean) : null; // null: a split history
+}
+const teamName = (l) => (l.length === 1 ? l[0] : l.length === 2 ? l.join(' and ') : l.length === 3 ? `${l[0]}, ${l[1]}, and ${l[2]}` : `${l[0]}, ${l[1]}, and ${l.length - 2} others`);
+
+// name is ready to print: one person or the whole team. id and p belong to the first of them; names lists everyone.
 export function likelyTeacher(group, season, D) {
-  const [top, second] = rank(group, season, D);
-  if (!top || top.p < TUNING.floor) return null;
-  // Co-teachers tie with each other; that is not a split history.
-  const together = second && group.off.every((o) => o.prof.includes(top.name) === o.prof.includes(second.name));
-  if (second && !together && top.p - second.p < 0.05) return null;
-  return { id: top.id, name: top.name, p: top.p, why: explain(group, season, D, top.name) };
+  const ranked = rank(group, season, D);
+  if (!ranked.length || ranked[0].p < TUNING.floor) return null;
+  const team = teamOf(group, ranked); if (!team) return null; // co-teachers tie with each other; other ties mean we cannot say
+  const names = team.map((x) => x.name);
+  return { id: team[0].id, name: teamName(names), names, p: team[0].p, why: explain(group, season, D, names[0]) };
 }

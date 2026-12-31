@@ -12,24 +12,27 @@
 .week-title.week-short,.week-title.week-tiny{display:none}
 .week-meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .week-flag{display:flex;align-items:center;gap:2px;font-size:11px;font-weight:700;white-space:nowrap;flex:none}.week-flag .icon{width:12px;height:12px}
+.week-compact .week-title.week-full,.week-compact .week-meta,.week-compact .week-title.week-tiny{display:none}
+.week-compact .week-title.week-short{display:-webkit-box}
 @container (max-width:110px){
   .week-block>span{padding:0 2px}
   .week-title{font-size:11.5px;line-height:14px}
-  .week-title.week-full{display:none}.week-title.week-short{display:-webkit-box}
+  .week .week-title.week-full{display:none}.week .week-title.week-short{display:-webkit-box}
   .week-meta{display:none}
+  .week-clash .week-word{display:none}
 }
+/* Half-width lanes of a clash: icon, border and the start of the name, left aligned and never under 11px. */
 @container (max-width:44px){
-  .week-block>span{padding:0}
-  .week-title{font-size:9.5px;letter-spacing:-.03em;text-align:center}
-  .week-title.week-short{display:none}.week-title.week-tiny{display:block;white-space:nowrap;text-overflow:clip}
-  .week-flag{flex-direction:column;font-size:8.5px;line-height:10px;letter-spacing:-.03em;gap:0}.week-flag .icon{width:9px;height:9px}
+  .week-block>span{padding:0 0 0 1px}
+  .week-title{font-size:11px;line-height:13px;letter-spacing:-.02em}
+  .week .week-title.week-short{display:none}
+  .week .week-title.week-tiny{display:-webkit-box;word-break:break-all;text-overflow:clip}
+  .week-word{display:none}.week-flag .icon{width:11px;height:11px}
 }
-.week-compact .week-title.week-full,.week-compact .week-meta,.week-compact .week-title.week-tiny{display:none}
-.week-compact .week-title.week-short{display:-webkit-box}
 @container (max-width:520px){
   .week-grid{grid-template-columns:30px repeat(var(--days),minmax(0,1fr));padding-right:0}
   .week-day{font-size:12px}
-  .week-hours span{right:2px;font-size:9.5px;letter-spacing:-.03em}
+  .week-hours span{right:2px;font-size:11px;letter-spacing:-.04em}
 }
 /* Course tones: dark text on a light fill, light text on a dark fill (all above 7:1). */
 .week-t0{--fill:light-dark(#e3eefb,#17324f);--edge:light-dark(#3b76b8,#6da7e6);--text:light-dark(#0c2d52,#e0eefd)}

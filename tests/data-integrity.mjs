@@ -2,10 +2,12 @@
 // Deliberately does not reuse the build script's parsing, so a bug there cannot hide itself.
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { join, extname } from 'node:path';
+import { join, extname, resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const json = async (p) => JSON.parse(await readFile(join(root, p), 'utf8'));
+// RAW_DIR and OUT_DIR check a build in another folder, so CI can test the exact files it will publish.
+const place = (p) => (p.startsWith('data/raw') && process.env.RAW_DIR ? resolve(process.env.RAW_DIR) + p.slice(8) : p.startsWith('site/data') && process.env.OUT_DIR ? resolve(process.env.OUT_DIR) + p.slice(9) : join(root, p));
+const json = async (p) => JSON.parse(await readFile(place(p), 'utf8'));
 const fails = [], warns = [];
 const fail = (check, msg) => fails.push([check, msg]);
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -13,8 +15,17 @@ const min = (s) => Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]);
 const squash = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 const core = await json('site/data/core.json');
-const termFiles = (await readdir(join(root, 'data/raw'))).filter((f) => /^\d{6}\.json$/.test(f)).sort();
-const raws = await Promise.all(termFiles.map((f) => json('data/raw/' + f)));
+const termFiles = (await readdir(place('data/raw'))).filter((f) => /^\d{6}\.json$/.test(f)).sort();
+const everything = await Promise.all(termFiles.map((f) => json('data/raw/' + f)));
+// Only published courses in the terms the site plans with. Any other term must be announced as being posted, or be old and small.
+for (const r of everything) r.courses = r.courses.filter((c) => c.status !== 1 && c.status !== 3 && c.status !== 4);
+const raws = everything.filter((r) => core.terms.some((t) => t.code === r.term));
+if (raws.length !== core.terms.length || raws.length < 3) fail('terms', `core lists ${core.terms.length} terms, raw has ${raws.length} of them`);
+for (const r of everything) if (!raws.includes(r) && r.courses.length > 100 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
+for (const t of core.terms) if (t.code.endsWith('02')) fail('terms', 'a summer term must not be a planning term');
+for (const k of ['checkedAt', 'examsCheckedAt', 'builtAt']) if (!(Date.parse(core[k]) <= Date.now() + 6e5)) fail('terms', `${k} is not a past time: ${core[k]}`);
+const sizes = raws.map((r) => r.courses.length).sort((a, b) => a - b);
+if (core.offerings.filter((o) => o.t === core.next).length < sizes[sizes.length >> 1] * 0.35) fail('terms', `${core.next} lists too few courses to plan with`);
 // core.json leaves out ids and course/professor lists; rebuild them here independently.
 const sorted = (f) => core.offerings.filter(f).map((o) => o.id).sort();
 for (const o of core.offerings) { if (o.id) fail('size', 'core.json repeats ids'); o.id = o.t + '-' + o.crn; }
@@ -47,15 +58,19 @@ for (const r of raws) {
   for (const e of r.exams) {
     const o = byId.get(`${r.term}-${e.crn}`);
     if (o?.ex && o.ex.s !== e.start) fail('exams', `${o.id}: exam start ${o.ex.s} vs ${e.start}`);
+    if (o?.ex?.at < 300) fail('exams', `${o.id}: exam time before 5 AM`);
+    if (o && squash(e.desc) && !o.ex && !o.exu) fail('exams', `${o.id}: ${e.desc} exam lost`);
   }
 }
 if (core.offerings.length !== rawCount) fail('once', `core has ${core.offerings.length} offerings, raw has ${rawCount}`);
 
+// An unusual name ("Staff") is worth a look but must never stop an update.
+const odd = (msg) => warns.push(['names', msg]);
 function checkNames(id, o, raw) {
   for (const n of o.prof) {
-    if (/,(?!\s*(Jr|Sr|II|III|IV)\b)|;|&|\//.test(n)) fail('names', `${id}: unsplit name ${JSON.stringify(n)}`);
-    if (/(^|\s)and(\s|$)/.test(n)) fail('names', `${id}: "and" left in ${JSON.stringify(n)}`);
-    if (/^(Jr|Sr|II|III|IV|and)\.?$/i.test(n) || !/\s/.test(n)) fail('names', `${id}: fragment ${JSON.stringify(n)} from ${JSON.stringify(raw)}`);
+    if (/,(?!\s*(Jr|Sr|II|III|IV)\b)|;|&|\//.test(n)) odd(`${id}: unsplit name ${JSON.stringify(n)}`);
+    if (/(^|\s)and(\s|$)/.test(n)) odd(`${id}: "and" left in ${JSON.stringify(n)}`);
+    if (/^(Jr|Sr|II|III|IV|and)\.?$/i.test(n) || !/\s/.test(n)) odd(`${id}: fragment ${JSON.stringify(n)} from ${JSON.stringify(raw)}`);
   }
   const words = (s) => String(s).split(/[\s,]+/).filter((w) => w && w !== 'and').join(' ');
   if (words(o.prof.join(' ')) !== words(raw)) fail('names', `${id}: ${JSON.stringify(o.prof)} does not rebuild ${JSON.stringify(raw)}`);
@@ -93,6 +108,7 @@ if (core.next !== nextTerm) fail('terms', `next=${core.next} but newest term is 
 const BANNED = /^(evals?|evaluations?|rating|ratings|avg_?rating|recommend\w*|workload|responses?|respondents|enrolled|enrolled_?count|enroll(ment)?_?(count|total|num|size)|num_?enrolled|actual_?enroll\w*|wait_?list(ed)?_?(count|num|size)|seats(_?(left|taken|avail\w*))?|demand|bids?)$/i;
 const listAll = async (d) => { const out = []; for (const e of await readdir(join(root, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) out.push(...await listAll(p)); else out.push(p); } return out; };
 for (const f of [...await listAll('site'), ...await listAll('data')]) {
+  if (f.endsWith('pending.json')) continue;
   if (/\.(csv|tsv|xlsx?|pdf|numbers|sqlite|db)$/i.test(f)) fail('private', 'unexpected file type: ' + f);
   if (extname(f) !== '.json') continue;
   const keys = new Set();

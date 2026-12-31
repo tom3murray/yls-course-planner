@@ -1,7 +1,8 @@
 .profs .input{max-width:520px;margin-bottom:var(--s3)}
 .profs-filters{margin-bottom:var(--s3)}
-.profs .prof-row{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;justify-content:space-between;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
-.profs .prof-main{flex:1 1 280px}.profs .prof-row h2{font-size:17px;margin:0}.profs .prof-courses{margin:0 0 var(--s1);overflow-wrap:anywhere}
+.profs .prof-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s3) var(--s4);align-items:center;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.profs .prof-row{grid-template-columns:minmax(0,1fr)}}
+.profs .prof-main{min-width:0;overflow-wrap:anywhere}.profs .prof-row h2{font-size:17px;margin:0;line-height:1.3}.profs .prof-row h2 a{display:inline-block;padding:2px 0}.profs .prof-courses{margin:0 0 var(--s1);overflow-wrap:anywhere}
 .profs .tag,.prof-page .tag{white-space:normal}
 .prof-follow{display:flex;gap:var(--s2);margin:0 0 var(--s2)}.profs .prof-follow{margin:0}
 .prof-page section{margin-top:var(--s5)}

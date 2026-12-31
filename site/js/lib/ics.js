@@ -63,7 +63,7 @@ function examEvent(o, stamp) {
   if (!e?.s || !isoDate(e.s)) return [];
   const head = ['BEGIN:VEVENT', `UID:${o.id}-exam@yls-course-planner`, 'DTSTAMP:' + stamp];
   const summary = 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}`);
-  if (e.e || e.at == null) {
+  if (e.e || e.at == null || e.at < 360) { // a time just after midnight is a placeholder, not a start time
     const last = e.e && isoDate(e.e) ? e.e : e.s;
     return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary, 'DESCRIPTION:' + escapeText(e.d || 'Exam'), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
   }

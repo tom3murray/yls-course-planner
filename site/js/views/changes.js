@@ -4,19 +4,15 @@ import { termLabel } from '../lib/format.js';
 import { loadChanges, matcher, isNew, latestAt, markSeen, describe, courseHref, kindOf, KINDS } from '../lib/changes.js';
 
 const PAGE = 100;
-const ago = (iso) => {
-  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
-  const say = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
-  return min < 1 ? 'just now' : min < 60 ? say(min, 'minute') : min < 48 * 60 ? say(Math.floor(min / 60), 'hour') : say(Math.floor(min / 1440), 'day');
-};
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 export async function mount(el, { D, store }) {
-  const stale = !(Date.now() - Date.parse(D.checkedAt) < 24 * 3600e3);
+  const fresh = D.freshness;
   const head = [
-    h('h1', 'Catalog changes'),
-    h('p.muted', `Checked ${ago(D.checkedAt)}.`),
-    stale && h('p.changes-stale', 'The catalog has not been checked for more than a day, so this list may be out of date. Confirm anything important on YLS:Courses.'),
+    h('h1', 'What changed'),
+    h('p.muted', fresh.text + '.', fresh.examsNote && ' ' + fresh.examsNote),
+    fresh.note && h('p.changes-notice', fresh.note),
+    ...D.posting.map((t) => h('p.muted', `${t.label} is being posted: ${t.count} course${t.count === 1 ? '' : 's'} so far.${t.code.endsWith('02') ? '' : ' You can plan with it here once most courses are listed.'}`)),
     D.notice && h('p.changes-notice', h('strong', 'Notice from YLS:Courses: '), D.notice),
   ];
   let all;

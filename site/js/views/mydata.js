@@ -9,11 +9,13 @@ import { siteBase, linkBox, saveFile } from '../components/share.js';
 const summary = (s) => {
   const picks = Object.values(s.sched).reduce((n, x) => n + x.list.reduce((m, l) => m + l.picks.length, 0), 0);
   const planned = Object.values(s.plan).reduce((n, l) => n + l.length, 0);
-  return `${picks} scheduled classes, ${planned} planned classes, ${Object.keys(s.interest).length} interest ratings and ${Object.keys(s.notes).length} notes`;
+  const n = (k, one) => `${k} ${k === 1 ? one : one.replace(/(class)$/, '$1e') + 's'}`;
+  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(Object.keys(s.interest).length, 'course rating')} and ${n(Object.keys(s.notes).length, 'note')}`;
 };
 // In-page confirmation in place of a browser popup.
 function confirmBox(slot, text, yes, onYes) {
-  const no = h('button.btn', { type: 'button', onClick: () => slot.replaceChildren() }, 'Cancel');
+  const back = document.activeElement;
+  const no = h('button.btn', { type: 'button', onClick: () => { slot.replaceChildren(); if (back?.isConnected && back !== document.body) back.focus(); } }, 'Cancel');
   mountIn(slot, h('div.data-confirm', { role: 'group', 'aria-label': yes }, h('p', text), h('div.row', h('button.btn.data-danger', { type: 'button', onClick: () => { slot.replaceChildren(); onYes(); } }, yes), no)));
   no.focus();
 }
@@ -33,7 +35,7 @@ export async function mount(el, { D, store, params }) {
   const warnFull = () => mountIn(full, h('p.tag.warn.data-wrap', 'This browser could not save your latest change. Its storage is full or blocked. Download a backup now, then free some space or leave private browsing.'));
   const refresh = () => { now.textContent = 'Saved here now: ' + summary(store.get()) + '.'; };
 
-  const file = h('input.input', { type: 'file', accept: '.json,application/json', onChange: async () => {
+  const file = h('input.input', { type: 'file', accept: '.json,application/json', style: { fontSize: '16px' }, onChange: async () => {
     const f = file.files[0]; if (!f) return;
     const b = f.size < 3e6 ? readBackup(await f.text().catch(() => '')) : null;
     file.value = '';
@@ -49,15 +51,14 @@ export async function mount(el, { D, store, params }) {
 
   mountIn(el, h('div.page.data',
     h('h1', 'My data'),
-    h('p', 'Everything you save lives in this browser, on this device. There is no account and no server, so nobody else can see it, and clearing your browser data erases it. Keep a backup.'),
+    h('p', 'What you save stays in this browser only. There is no account, so keep a backup.'),
     now, full, incoming,
-    h('section.panel', h('h2', 'Course evaluations'), evalsImportPanel({ D })),
-    h('section.panel', h('h2', 'Back up and restore'), h('p', 'A backup file holds your schedules, plan, ratings, notes and settings. It does not hold course evaluations.'),
+    h('section.panel', h('h2', 'Back up and restore'), h('p', 'A backup holds your schedules, plan, ratings, notes and settings, but not evaluations.'),
       h('p', h('button.btn.primary', { type: 'button', onClick: download }, 'Download backup')),
-      h('label.data-file', 'Load a backup file', file), restoreSlot),
-    h('section.panel', h('h2', 'Move to another device'), h('p', 'Make a link and open it on your other phone or computer, or download a backup and load it there.'),
-      h('p', h('button.btn', { type: 'button', onClick: makeLink }, 'Make a link for my other device')), moveSlot),
-    h('section.panel', h('h2', 'Delete everything'), h('p', 'This removes your schedules, plan, notes, settings and any evaluations from this browser. It cannot be undone.'),
+      h('label.data-file', 'Load a backup file', file), restoreSlot,
+      h('p', h('button.btn.link', { type: 'button', onClick: makeLink }, 'Move to another device with a link')), moveSlot),
+    h('section.panel', evalsImportPanel({ D })),
+    h('section.panel', h('h2', 'Delete everything'), h('p', 'Removes your schedules, plan, notes, settings and evaluations from this browser. This cannot be undone.'),
       h('button.btn', { type: 'button', onClick: () => confirmBox(wipeSlot, `Delete ${summary(store.get())} from this device?`, 'Delete everything on this device', () => wipe(store)) }, 'Delete everything…'), wipeSlot)));
   refresh();
   if (!canSave()) warnFull();

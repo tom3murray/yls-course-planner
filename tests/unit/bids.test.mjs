@@ -29,3 +29,9 @@ test('detects materials with a short quote', () => {
   assert.deepEqual(m.needs, ['statement', 'resume or CV']); assert.ok(m.quote.split(' ').length <= 8);
   assert.equal(detectMaterials('We study financial statements and applications of law.'), null);
 });
+
+test('add/drop periods follow the official calendar', () => {
+  assert.equal(phaseFor('202701', '2027-01-14').id, 'adddrop');
+  assert.equal(phaseFor('202603', '2026-09-03').id, 'adddrop');
+  assert.equal(phaseFor('202603', '2026-09-04').id, 'done');
+});

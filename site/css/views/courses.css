@@ -10,16 +10,22 @@
 .strip .slot{width:29px;text-align:center;font-size:11px;line-height:18px;border:1px dashed var(--line);border-radius:4px;color:var(--muted)}
 .strip .slot.on{border:1px solid var(--link);background:var(--link);color:var(--bg);font-weight:700}
 .page.courses{max-width:1100px}
-.courses .progress{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin-bottom:var(--s3)}
+.courses .progress{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin-bottom:var(--s2)}
 .courses .progress progress{width:160px;accent-color:var(--link)}
 .courses .progress .levels{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .courses .controls{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s2)}
 .courses .search{flex:1 1 280px;position:relative}.courses .search .icon{position:absolute;left:11px;top:50%;translate:0 -50%;color:var(--muted)}.courses .search .input{padding-left:36px}
 .courses .controls select{flex:0 1 280px}
-.courses summary{cursor:pointer;min-height:40px;display:list-item;padding:8px 0;font-weight:600}
-.courses .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--s3)}
+.page.courses h1{margin-bottom:var(--s1)}.courses .lead{margin:0 0 var(--s2)}
+.courses .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--s2)}
+.courses .filters{display:contents}.courses .filters>summary{cursor:pointer;display:inline-flex;align-items:center}
+.courses .filters::details-content{flex-basis:100%}.courses .filters:not([open])::details-content{display:none}
 .courses .chip{min-height:36px;font-size:14px;padding:0 10px}
 .courses .firstterm{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:14px}
+.courses .status{margin-bottom:var(--s1)}.courses .shortcuts{margin-left:auto}.courses .shortcuts summary{cursor:pointer;color:var(--link);font-size:14px;min-height:32px;padding-top:4px}.courses .shortcuts p{margin:0;max-width:60ch}
+.courses .interest button[aria-checked=true]{animation:courses-pop .25s ease-out}
+@keyframes courses-pop{40%{transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.courses .interest button[aria-checked=true]{animation:none}}
 .courses kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--raise);color:var(--ink)}
 .courses .count{margin:0;font-weight:600}
 .courses .crow{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--s2) var(--s4);align-items:center;padding:14px 10px;border-bottom:1px solid var(--line);border-left:4px solid transparent}
@@ -39,15 +45,20 @@
 .course .estimates{list-style:none;padding:0;margin:0 0 var(--s3)}.course .estimates li{margin-bottom:var(--s3)}
 .course table{font-size:15px}.course tbody th{color:var(--ink);white-space:nowrap}
 .course .related{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--s4)}.course .related ul{padding-left:18px}.course .related li{margin-bottom:6px}
+@media(min-width:701px){.course td[data-label=Units],.course .nowrap,.course .more-terms{white-space:nowrap}.course .more-terms{display:none}}
 @media(max-width:900px){.course .cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){
 .interest{max-width:none}.interest button{min-height:44px}
 .courses .crow{grid-template-columns:minmax(0,1fr);padding:14px 4px 14px 8px}
-.courses .chip,.courses .firstterm,.courses summary{min-height:44px}
-.courses .hint{display:none}
+.courses .chip,.courses .firstterm{min-height:44px}
+.courses .shortcuts{display:none}
+.courses .controls{flex-wrap:nowrap}.courses .search{flex:1 1 0;min-width:0}.courses .controls select{flex:0 0 40%;min-width:0}
+.courses .lead{font-size:15px}
 .courses .progress progress{flex:1}
 .course table.stacked,.course table.stacked tbody,.course table.stacked tr,.course table.stacked th,.course table.stacked td{display:block;border:0}
 .course table.stacked thead{display:none}
+.course table.stacked:not(.all) tr.older{display:none}
+.course .nowrap{display:inline-block}.course .more-terms{margin-top:var(--s2);min-height:44px}
 .course table.stacked tr{border-bottom:1px solid var(--line);padding:var(--s2) 0}
 .course table.stacked th,.course table.stacked td{padding:2px 0}
 .course table.stacked td{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}

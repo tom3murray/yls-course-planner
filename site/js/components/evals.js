@@ -52,7 +52,7 @@ export function evalsImportPanel() {
     onDragover: (e) => { e.preventDefault(); drop.classList.add('over'); },
     onDragleave: () => drop.classList.remove('over'),
     onDrop: (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); },
-  }, h('strong', 'Choose your file, or drop it here'), h('span.muted.small', 'The .json file from the script, or the planner spreadsheet (.xlsx)'), input);
+  }, h('strong', 'Upload your file'), h('span.muted.small', 'The planner spreadsheet (.xlsx) or the .json file from the steps below'), input);
 
   function render() {
     const i = evalsInfo();
@@ -66,15 +66,19 @@ export function evalsImportPanel() {
   }
   const el = h('section.evals.stack', { 'aria-label': 'Course evaluations' },
     h('h2', 'Course evaluations'),
-    h('p', 'Evaluations are behind Yale sign-in, so this site does not publish them. You can load your own copy. It stays in this browser: it is not uploaded, not included in share links, and you can remove it at any time.'),
-    status,
-    h('ol.evals-steps',
-      h('li', 'On a computer, open ', h('a', { href: 'https://oce.law.yale.edu/', target: '_blank', rel: 'noopener' }, 'oce.law.yale.edu'), ' and sign in until you see the evaluation search page.'),
-      h('li', 'Copy the export script.', h('div.row', copy)),
-      h('li', 'On the evaluations page, open the browser console (in Chrome: View, Developer, JavaScript Console). Paste the script and press Enter. If Chrome refuses the paste, type “allow pasting” first.'),
-      h('li', 'A panel appears on the page. The quick export collects summary scores in a few minutes. The full export adds workload and response counts and takes longer. Neither collects written comments.'),
-      h('li', 'Download the file, then load it here. You can delete the download afterwards.')),
-    manual, drop, error);
+    h('p', 'Add your own copy of Yale’s course evaluations to see ratings here. It stays in this browser and is never shared.'),
+    status, drop, error,
+    h('details.evals-how',
+      h('summary', 'How to get the file from Yale'),
+      h('p', 'If you have the planner spreadsheet (.xlsx), upload it above and you are done. If not, use a computer with Chrome. It takes a few minutes.'),
+      h('ol.evals-steps',
+        h('li', 'Press this button to copy the export script.', h('div.row', copy)),
+        h('li', 'Open ', h('a', { href: 'https://oce.law.yale.edu/', target: '_blank', rel: 'noopener' }, 'oce.law.yale.edu'), ' and sign in until you see the search page.'),
+        h('li', 'On that page, press Command, Option and J together (on Windows: Control, Shift and J). A panel with a typing line opens. This is Chrome’s console.'),
+        h('li', 'Click the typing line, paste, and press Enter. If Chrome blocks the paste, type “allow pasting”, press Enter, then paste again.'),
+        h('li', 'A box appears on the page. Choose Quick (summary scores) or Full (slower, adds workload and response counts). Written comments are never collected.'),
+        h('li', 'Download the file and upload it here.')),
+      manual));
   render();
   const refresh = () => (el.isConnected ? render() : removeEventListener('evals-changed', refresh));
   addEventListener('evals-changed', refresh);

@@ -18,9 +18,9 @@ export async function copyText(text, input) {
 // Link field with Copy and, where the device has one, the system share sheet.
 export function linkBox(url, title) {
   const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, onFocus: (e) => e.target.select() });
-  return h('div.share-link', input, h('div.row',
+  return h('div.share-link', h('div.row',
     h('button.btn.primary', { type: 'button', onClick: () => copyText(url, input) }, icon('link'), 'Copy link'),
-    navigator.share && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share')));
+    navigator.share && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share')), input);
 }
 
 function calendarBox(term, list, store) {
@@ -67,16 +67,16 @@ async function openShare({ D, store, kind, term }) {
     obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '' };
   } else {
     if (!Object.values(s.plan).some((l) => l.length)) return toast('Add a class to your plan first, then share it.');
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan };
+    const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt };
   }
   const url = siteBase() + '#/s/' + await encodeShare(obj);
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   dialog(kind === 'schedule' ? 'Share this schedule' : 'Share your plan', (close) => h('div.share-body.stack',
     linkBox(url, title),
-    h('p.small', h('strong', 'Included: '), kind === 'schedule' ? `the ${list.length} classes in this schedule, the term and the schedule name.` : 'the classes in your plan by term, any items you typed in yourself, and your start and graduation terms.'),
-    h('p.small', h('strong', 'Never included: '), 'your notes, bids, interest ratings or course evaluations.'),
-    h('p.small.muted', 'Anyone with the link can see what is in it. The link is a snapshot and does not change when you edit.'),
-    kind === 'schedule' && calendarBox(term, list, store),
-    kind === 'schedule' && h('button.btn', { type: 'button', onClick: () => { close(); printSchedule(term, obj.name, list); } }, 'Print schedule')));
+    h('p.small', `Anyone with the link sees ${kind === 'schedule' ? `these ${list.length === 1 ? 'class' : list.length + ' classes'}` : 'this plan'} as it is now. Your notes, bids, ratings and evaluations are never included.`),
+    kind === 'schedule' && h('details.share-more', h('summary.btn.link', 'Add to calendar or print'),
+      calendarBox(term, list, store),
+      h('button.btn', { type: 'button', onClick: () => { close(); printSchedule(term, obj.name, list); } }, 'Print schedule'))));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');
