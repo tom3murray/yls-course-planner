@@ -93,7 +93,7 @@ export default {
   async 'two of my schedules can be compared and opened'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [pick('evidence')] }, { name: 'B', picks: [pick('administrative-law')] }, { name: 'C', picks: [] }] } } } });
-    await s.goto(); await more(s.page, 'Compare schedules');
+    await s.goto(); await s.page.getByRole('button', { name: 'Compare', exact: true }).click();
     const d = s.page.getByRole('dialog'); assert.match(await d.innerText(), /Evidence[\s\S]*Administrative Law/);
     await d.getByRole('button', { name: 'Open this one' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 1);
   },
@@ -104,7 +104,7 @@ export default {
     await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ (enrolled, \d+ seats )?in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
     await more(s.page, 'Build a schedule for me'); const d = s.page.getByRole('dialog');
     assert.equal((await d.locator('.sg p').first().innerText()).trim(), 'Your schedule is already full. Remove a class or raise the most units.'); assert.deepEqual(await d.locator('.sg button').allInnerTexts(), ['Change what we use']);
-    await s.page.keyboard.press('Escape'); await more(s.page, 'Try another version');
+    await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: 'Try another version' }).click();
     await s.page.getByRole('button', { name: 'Start from a copy' }).click(); assert.deepEqual(await picks(s.page, 1), full.map((o) => o.crn).sort());
     await s.page.locator('.toast').waitFor(); await t.nav(s.page, 'about'); assert.equal(await s.page.locator('.toast').count(), 0);
   },
@@ -116,5 +116,19 @@ export default {
     await rm.nth(1).click(); assert.deepEqual(await dots(), was.filter((_, i) => i !== 1)); assert.ok(await rm.nth(1).evaluate((b) => b === document.activeElement));
     await s.page.keyboard.press('Control+z'); assert.deepEqual(await dots(), was);
     await rm.nth(0).click(); await s.page.getByRole('button', { name: /^Schedule B/ }).click(); assert.equal(await s.page.locator('.toast').count(), 0);
+  },
+  async 'adding says what comes next, and the bar says when units are short'(t) {
+    const pick = (f) => nextOfferings.find((o) => !o.u2 && !o.req.includes('first') && f(o)), ask = pick((o) => o.en === 'permission'), half = pick((o) => o.pair?.length === 1 && /seminar/i.test(o.title)), open = pick((o) => o.en === 'open' && o.m.length);
+    const s = await t.open({ state: on([]) }), toast = s.page.locator('.toast'); await s.page.clock.setFixedTime(new Date('2026-12-31T12:00:00')); await s.goto('next');
+    const add = async (o) => { await s.page.getByRole('searchbox').fill(o.title); await s.page.locator(`[data-id="${o.id}"] .cadd`).click(); };
+    await add(ask); await toast.getByText(/^Added\. Ask the instructor for permission/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
+    await add(half); await toast.getByText('Added. It is taken together with its fieldwork.').waitFor(); await toast.getByRole('button', { name: 'Add fieldwork' }).click(); assert.ok((await picks(s.page)).includes(half.pair[0]));
+    await s.page.getByRole('searchbox').fill(open.title); await s.page.locator(`[data-id="${open.id}"] .offer-title`).click(); await s.page.locator('.offer-main').click();
+    await s.page.getByRole('dialog').waitFor({ state: 'hidden' }); await toast.getByText('Added to my schedule').waitFor(); assert.ok((await picks(s.page)).includes(open.crn));
+  },
+  async 'a class can be exchanged, and sharing names the schedule'(t) {
+    const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) }); await s.goto();
+    await s.page.getByRole('button', { name: 'Share', exact: true }).click(); await s.page.getByRole('dialog', { name: 'Share Schedule A' }).waitFor(); await s.page.keyboard.press('Escape');
+    await s.page.locator('.week-block').first().click(); assert.equal(await s.page.getByRole('link', { name: 'Find another class at this time' }).getAttribute('href'), `#/next/at-${a.crn}`);
   },
 };

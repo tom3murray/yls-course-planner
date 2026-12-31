@@ -9,24 +9,20 @@
 .week-block::before{content:"";position:absolute;inset:3px auto 3px 3px;width:3px;border-radius:2px;background:var(--edge)}.week-block:is(:hover,:active){border-color:var(--edge)}.week-block:active{background:color-mix(in srgb,var(--fill),var(--edge) 14%)}.week-block:focus-visible{z-index:3;outline-offset:0;border-radius:6px}
 .week-block>span{padding:0 3px 0 10px}
 .week-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,2);overflow:hidden;font-weight:600;overflow-wrap:normal;word-break:normal;text-overflow:ellipsis;flex:none}
-.week-title.week-short{display:none}
 .week-meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .week-flag{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}.week-flag .icon{width:12px;height:12px}
 @container (min-width:145px){.week-block>span{padding:0 8px 0 13px}.week-block .week-title{font-size:14px;line-height:17px}.week-block .week-meta{line-height:16px}}
 .week-empty{position:absolute;inset:36px 0 0;display:grid;place-content:center;justify-items:center;padding:var(--s4);border-radius:0 0 12px 12px;background:color-mix(in srgb,var(--bg),transparent 25%);text-align:center;text-wrap:balance}.week-empty p{margin:0;color:var(--muted)}.week-empty .btn{margin-top:var(--s4)}.week-empty .btn.link{margin-top:var(--s1);font-size:15px}
+.week:has(.week-empty) .week-hours{visibility:hidden}
 .week-start{display:none}
 @container (max-width:117px){.week-time{display:none}.week-start{display:block}.week-meta{font-size:12px;line-height:15px}.week-block>span{padding:0 3px 0 9px}.week-title{font-size:12px;line-height:15px}}@container (max-width:90px){.week-clash .week-word{display:none}}
 /* A phone: the only type below 12px on the site. */
 @container (max-width:80px){
   .week-block::before{inset:2px auto 2px 2px;width:2px}.week-block>span{padding:0 1px 0 6px}
   .week-title{font-size:11.5px;line-height:14px}.week-meta{font-size:11px;letter-spacing:-.02em}
-  .week .week-title.week-full{display:none}.week .week-title.week-short{display:-webkit-box;hyphens:auto;overflow-wrap:break-word}
 }
-/* Half-width lanes of a clash: the name runs down the block, so that words stay whole. */
-@container (max-width:44px){
-  .week .week-title.week-short{display:block;flex:0 1 auto;align-self:center;max-width:100%;writing-mode:vertical-rl;text-overflow:clip;font-size:11.5px;line-height:13px;letter-spacing:-.02em;padding:0 0 0 3px}
-  .week-meta.week-meta,.week-flag.week-flag{display:none}
-}
+/* Narrow lanes of a clash: the name runs down the block, so that words stay whole. */
+.week .is-tall .week-title{display:block;flex:0 1 auto;align-self:center;max-width:100%;writing-mode:vertical-rl;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:13px;letter-spacing:-.02em;padding:0 0 0 3px}.is-tall :is(.week-meta,.week-flag){display:none}
 @container (max-width:520px){
   .week-grid{grid-template-columns:36px repeat(var(--days),minmax(0,1fr));padding-right:0}
   .week-day{font-size:12px}
@@ -41,15 +37,16 @@
 .week-t5{--fill:light-dark(#fde5ef,#4b2739);--edge:light-dark(#b84c7c,#ea8bb1);--text:light-dark(#46182c,#fbe4ee)}
 .week-t6{--fill:light-dark(#e6ecff,#2d324f);--edge:light-dark(#616cbd,#97a4f3);--text:light-dark(#232849,#e6eafc)}
 .week-t7{--fill:light-dark(#eaf1d4,#31380f);--edge:light-dark(#6f7c2d,#a4b55d);--text:light-dark(#292f07,#e9eedb)}
-.week-block.week-clash{--fill:var(--accent-bg);--edge:var(--accent);--text:var(--ink);border-color:var(--edge)}
+/* A clash keeps the color of its class, so that the class is known again on its other days. */
+.week-block.week-clash{border-color:var(--accent)}.week-block.week-more{--fill:var(--accent-bg);border-color:var(--accent);padding:4px 0 0;text-align:center;font-weight:600}.week-more::before{display:none}
 .week-clash .week-flag{color:var(--accent)}
 /* Class size and exam, at the foot of a block with room for them */
 .week-foot{margin-top:auto;padding-bottom:4px}.week-foot b{font-weight:600}@container (max-width:117px){.week-foot{display:none}}
 /* The exams, under the week and in its frame, so that one picture holds the whole semester */
 .week-under{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s2) var(--s5);margin-top:var(--s3);font-size:14px;line-height:20px}.week-under h3{font-size:14px;font-weight:500;color:var(--muted)}.week-under p{margin:0;color:var(--muted);max-width:none}
-.week-exams{display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:inherit}.week-exams ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--s2) var(--s4)}.week-exams li{position:relative;padding-left:12px;text-wrap:pretty;break-inside:avoid}.week-exams li::before{content:"";position:absolute;inset:2px auto 2px 0;width:3px;border-radius:2px;background:var(--edge)}.week-exams strong{display:block;font-weight:600}.week-exams .is-clash{--edge:var(--accent)}.week-exams .is-clash strong{color:var(--accent)}.week-exams p{grid-column:2;display:flex;flex-wrap:wrap;gap:0 var(--s4);justify-content:space-between}
+.week-exams{display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:inherit}.week-exams ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--s2) var(--s4)}.week-exams li{position:relative;padding-left:12px;text-wrap:pretty;break-inside:avoid}.week-exams li::before{content:"";position:absolute;inset:2px auto 2px 0;width:3px;border-radius:2px;background:var(--edge)}.week-exams strong{display:block;font-weight:600}.week-exams .is-clash strong{color:var(--accent)}.week-exams p{grid-column:2;display:flex;flex-wrap:wrap;gap:0 var(--s4);justify-content:space-between}
 .week-untimed{display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:inherit;align-items:center}.week-untimed ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2)}
 .week-chip{position:relative;min-height:32px;padding:5px 12px 5px 14px;text-align:left;border:1px solid transparent;border-radius:6px;background:var(--fill);color:var(--text);cursor:pointer;font-size:14px;line-height:20px;font-weight:550}.week-chip::before{content:"";position:absolute;inset:4px auto 4px 4px;width:3px;border-radius:2px;background:var(--edge)}.week-chip:is(:hover,:active){border-color:var(--edge)}
 .week-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){.week-chip{min-height:44px}.week-under{grid-template-columns:minmax(0,1fr);gap:var(--s2);margin-top:var(--s5);font-size:15px}.week-exams p{grid-column:1;display:block}.week-exams p span{display:block}.week-exams ul{grid-template-columns:minmax(0,1fr)}.week-untimed{margin-top:var(--s2)}}
-@media print{.week-under{margin-top:8px;gap:4px 14px;font-size:9pt;line-height:1.3}.week-exams ul{gap:2px 14px}.week-exams strong{display:inline}.week-chip{min-height:0;padding-block:1px;font-size:9pt}.week-grid,.week-block,.week-chip{border-color:color-mix(in srgb,var(--edge),transparent 50%)}.week-grid,.week-block,.week-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}.week-grid{break-inside:avoid}.week .week-block>.week-meta{letter-spacing:-.03em;padding:0 4px 0 8px}}
+@media print{.week-under{margin-top:8px;gap:4px 14px;font-size:9pt;line-height:1.3}.week-exams ul{gap:2px 14px}.week-exams strong{display:inline}.week-chip{min-height:0;padding-block:1px;font-size:9pt}.week-grid,.week-block,.week-chip{border-color:color-mix(in srgb,var(--edge),transparent 50%)}.week-grid,.week-block,.week-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}.week-grid{break-inside:avoid}.week .week-block>.week-meta{letter-spacing:-.03em;padding:0 3px 0 10px}}

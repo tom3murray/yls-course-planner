@@ -38,7 +38,7 @@ export function nextStep(term, today = yaleDay()) {
     case 'before': return `Bidding runs ${span(bid)}`;
     case 'bidding': return `Submit your bids by ${about(bid)}${d(bid.end)}`;
     case 'review': return `Bidding results: ${about(at('results'))}${d(at('results').start)}`;
-    case 'results': return today <= confirm.start ? `Confirm late-drop classes by ${about(confirm)}${d(confirm.start)}` : `Add/drop runs ${span(add)}`;
+    case 'results': return today <= confirm.start ? `Confirm no-drop classes by ${about(confirm)}${d(confirm.start)}` : `Add/drop runs ${span(add)}`;
     case 'adddrop': return `Add/drop ends ${about(add)}${d(add.end)}`;
     default: return '';
   }

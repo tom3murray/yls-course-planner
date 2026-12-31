@@ -1,11 +1,11 @@
 // One course: should I take it, with whom, and when? What it is about, beside the next chances to take it and who teaches
 // it; then every past class side by side.
-import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
+import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { historyTable, pastTable } from '../components/history.js';
 import { planButton, planWords } from '../components/addplan.js';
-import { notesOf, limitOf, askUnits } from '../components/offer.js';
+import { notesOf, limitOf, toggle } from '../components/offer.js';
 import { loadPast, pastLoaded } from '../lib/past.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
@@ -14,7 +14,6 @@ import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
 import { likelyTeacher, profId } from '../lib/profhist.js';
 import { byProfessor } from '../lib/usual.js';
 import { yearsTable } from '../components/years.js';
-import { missingPair } from '../lib/relations.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
@@ -72,21 +71,15 @@ export async function mount(el, { D, store, params }) {
 
   // ---- next semester: each class with its own button
   const picks = () => picksOf(next).map((c) => D.offering.get(`${next}-${c}`)).filter(Boolean);
-  function addToSchedule(o) {
-    if (picksOf(next).includes(o.crn)) return;
-    const undo = togglePick(next, o.crn), pair = missingPair(o, picks(), D);
-    if (!pair.length && o.u2) return askUnits(o, ctx);
-    if (!pair.length) return toast(`Added to your ${nextName} schedule.`, { label: 'Undo', onClick: undo });
-    toast(`Added. It is taken together with ${pair.length === 1 ? pair[0].title : 'one more section'}.`, pair.length === 1 ? { label: 'Add both', onClick: () => addToSchedule(pair[0]) } : { label: 'Choose', onClick: () => dialog('Choose the matching section', (close) => h('ul.course-secs', pair.map((x) => section(x, close)))) });
-  }
-  function section(o, close) { // where the page has several, one of them on the schedule leaves the others as they are
+  const addToSchedule = (o) => { if (!picksOf(next).includes(o.crn)) toggle(o, { ...ctx, said: true }); };
+  function section(o) { // where the page has several, one of them on the schedule leaves the others as they are
     const last = lastSize(o, D), box = h('li'), names = o.prof.length > 4 ? [...o.prof.slice(0, 3).map(profLink), `${o.prof.length - 3} others`] : o.prof.map(profLink);
     box.paint = () => {
       const on = picksOf(next).includes(o.crn), had = box.contains(document.activeElement), note = !on && notesOf(o, ctx).find((n) => /overlap/i.test(n.text)), any = listed.some((x) => picksOf(next).includes(x.crn));
       mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')),
         last && h('p.muted', sizeWords(last), o.cap && !/seats/.test(sizeWords(last)) && `, ${o.cap} seats this time`), note && h('p.course-note', note.text),
         on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn.link', { type: 'button', onClick: () => { const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
-          : h('button.btn' + (any || close || listed.length > 1 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 || close ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => { close?.(); addToSchedule(o); } }, 'Add to schedule'));
+          : h('button.btn' + (any || listed.length > 1 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => addToSchedule(o) }, 'Add to schedule'));
       if (had) box.querySelector('button')?.focus();
     };
     box.paint(); return box;

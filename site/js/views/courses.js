@@ -5,7 +5,7 @@ import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, nextTermCod
 import { makeSearch } from '../lib/search.js';
 import { NONE, COUNTS, askedFor, keeps, addOn as addOnClass, byTitle, bySize, countFilters } from '../lib/filters.js';
 import { honorsWords } from '../lib/honors.js';
-import { totals, withUnits } from '../lib/schedule.js';
+import { n, unitLine, totals, withUnits } from '../lib/schedule.js';
 import { isBlackLetter } from '../lib/blackletter.js';
 import { usualTeachers, lastTeachers, nextTeachers, enrollmentRange } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
@@ -15,15 +15,12 @@ import { loadPast, pastLoaded, spanWords } from '../lib/past.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
 
-const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 const has = (o, k) => (o.req ?? []).includes(k); // years taken from printed bulletins do not say what a class counts for
 
 // Fieldwork, directed research and the like go with another class or are arranged with a professor, so they come after the classes one chooses from (as in lib/filters.js).
 const addOn = (title) => /fieldwork|directed (research|reading)|supervised|independent (writing|study|research)/i.test(title);
-export function barLine({ lo, hi, count }, name) { // "Schedule A, 13 units, 4 classes". No name when there is only one schedule
-  const s = name ? name + ', ' : '';
-  return count ? `${s}${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}, ${n(count, 'class')}` : name ? `${s}no classes yet` : 'No classes yet';
-}
+/** "Schedule A: 9 units of at least 12". No name when there is only one schedule. */
+export const barLine = (t, name) => (name ? name + ': ' : '') + unitLine(t).join('').replace(/^N/, name ? 'n' : 'N');
 
 // Names, each a link to the professor's page.
 const profLinks = ({ prof }, D) => (!prof.length ? 'Professor not posted' : prof.map((p, i) => { const id = profId(p, D); return [i ? ', ' : '', D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, p) : p]; }));
