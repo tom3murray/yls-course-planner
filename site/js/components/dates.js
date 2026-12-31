@@ -28,7 +28,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
   const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, before = lastTerm(D.next), first = !store.get().profile.start, c0 = pr.credit ?? {};
   let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, away = new Set(pr.away ?? []), start = pr.start, grad = pr.grad;
   if (start && !grad) grad = P.addTerms(start, transfer ? 3 : joint ? 7 : 5);
-  const usual = () => P.addTerms(start, (transfer ? 3 : 5) + (joint ? 2 : 0));
+  const usual = () => start && P.addTerms(start, (transfer ? 3 : 5) + (joint ? 2 : 0));
   const cards = h('fieldset.dates-cards'), end = h('select.input', { onChange: () => { grad = end.value; drawAway(); } }), other = h('select.input', { onChange: () => { start = other.value; grad = usual(); draw(); } });
   const awayBox = h('fieldset.dates-away'), problem = h('p.dates-problem', { role: 'alert' }), rest = h('div.stack'), credit = h('details.dates-more', { open: transfer || Object.keys(c0).some((k) => k !== 'asOf') });
   const check = (text, on, fn, props) => h('label.dates-check', h('input', { type: 'checkbox', checked: on, onChange: (e) => fn?.(e.target.checked), ...props }), h('span', text));

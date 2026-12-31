@@ -139,12 +139,12 @@ export default {
     await nav(p, 'next/q=' + wide.crn); await row.locator('.cadd').click(); await row.locator('.offer-title').click(); const d = p.getByRole('dialog'); await d.locator('.unit-pick').focus(); await d.locator('.unit-pick').selectOption({ index: 1 }); await kept('units in the details', /^select/); await shut();
     await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course to Fall/ }).first().click(); await d.getByRole('button', { name: 'Show more' }).click(); await kept('Show more', /^button: Add /); await shut();
     await p.getByRole('button', { name: 'Delete this plan' }).click(); await kept('Delete this plan', /^h1/);
-    await nav(p, ''); await p.getByRole('button', { name: 'Try another version' }).first().click().catch(() => {}); if (await d.count()) { await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); }
-    await nav(p, 'data'); await p.setInputFiles('input[type=file][accept*=json]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(seeded())) }); await p.getByRole('button', { name: 'Replace with this backup' }).click(); await kept('a backup');
+    await nav(p, ''); await p.getByRole('button', { name: 'Try another version' }).first().click(); await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); await p.getByRole('button', { name: /^Schedule A, / }).click(); await kept('the empty schedule goes when another is opened');
+    await nav(p, 'data'); await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(seeded())) }); await p.getByRole('button', { name: 'Replace with this backup' }).click(); await kept('a backup');
   },
   async 'the focus stays on its row while a long list scrolls and is drawn again'(t) {
     const s = await t.open({ state: seeded() }), p = s.page; await s.goto('courses'); const at = () => p.evaluate(() => document.activeElement.closest('.crow')?.dataset.gid);
-    await p.evaluate(() => scrollBy(0, 2500)); await p.waitForTimeout(150); await p.evaluate(() => [...document.querySelectorAll('.crow .plan-it')].find((e) => e.getBoundingClientRect().top > 300).focus()); const row = await at(); assert.ok(row);
+    await p.evaluate(() => scrollBy(0, 5600)); await p.waitForTimeout(200); await p.evaluate(() => [...document.querySelectorAll('.crow .plan-it')].find((e) => e.getBoundingClientRect().top > 300).focus()); const row = await at(); assert.ok(row);
     for (let i = 0; i < 4; i++) { await p.evaluate(() => scrollBy(0, 700)); await p.waitForTimeout(120); assert.equal(await at(), row, 'after screen ' + (i + 1)); }
     await p.evaluate(async () => { const m = await import('/js/components/vlist.js'); m.invalidateRows(); document.querySelector('.vlist').vlist.save(); scrollBy(0, -900); }); await p.waitForTimeout(150); assert.equal(await at(), row, 'and back');
   },
