@@ -316,13 +316,13 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const onClick = (e) => { address(); if (e.target.closest?.('a')?.getAttribute('href') === key && location.hash !== key && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button)) { e.preventDefault(); scrollTo(0, 0); } };
   addEventListener('click', onClick, true);
   // A class that was added goes under "On my schedule" at once, and one that was removed goes back. The place on the page and the focus stay.
-  let moved = 0; const twice = (e) => { if (e.detail && e.target.closest('.cadd') && performance.now() - moved < 400) { e.preventDefault(); e.stopPropagation(); } }; // the second half of a double click would land on the next class
+  let shifted = 0; const twice = (e) => { if (e.detail && e.target.closest('.cadd') && performance.now() - shifted < 400) { e.preventDefault(); e.stopPropagation(); } }; // the second half of a double click would land on the next class
   if (next) vl.el.addEventListener('click', twice, true);
   function regroup() {
     const now = picks().map((o) => o.id); if (now.length === mineFirst.size && now.every((id) => mineFirst.has(id))) return F.fit && paint();
     const went = new Set([...now, ...mineFirst].filter((id) => !(now.includes(id) && mineFirst.has(id)))), hold = rowsIn().find((r) => r.getBoundingClientRect().top > 0 && !went.has(idIn(r))), y = hold?.getBoundingClientRect().top, row = document.activeElement?.closest?.('.crow'), at = row && vl.el.contains(row) ? items.findIndex((x) => x.id === idIn(row)) : -1, id = items[at]?.id, still = clashing();
     mineFirst = new Set(now); kept.clash = clash = new Set([...clash].filter((x) => still.has(x))); paint(); if (kept.q.next.trim()) return;
-    moved = performance.now(); const same = hold && rowsIn().find((r) => idIn(r) === idIn(hold)); if (same && scrollY > 0) scrollBy(0, same.getBoundingClientRect().top - y); // what is being read stays where it is
+    shifted = performance.now(); const same = hold && rowsIn().find((r) => idIn(r) === idIn(hold)); if (same && scrollY > 0) scrollBy(0, same.getBoundingClientRect().top - y); // what is being read stays where it is
     if (at >= 0 && items[at]?.id !== id) { const to = items[Math.min(at, items.length - 1)], r = to && rowsIn().find((x) => idIn(x) === to.id); if (r) { r.focus({ preventScroll: true }); mark(to.id); } }
   }
   const unsub = store.subscribe((_, what) => {

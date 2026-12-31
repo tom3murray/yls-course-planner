@@ -35,6 +35,6 @@ test('an exam is described in plain words, and an unknown length is said, not ma
   const text = (ex) => makeICS([{ id: '202701-1', crn: '1', title: 'T', prof: [], m: [], ex }], '202701').replace(/\r\n /g, '');
   const blocked = text({ k: 'BS', d: 'Scheduled EBB Blocked', s: '2027-05-07', at: 540 }); assert.doesNotMatch(blocked, /EBB|Blocked/); assert.match(blocked, /SUMMARY:Exam: T \(length not posted\)/); assert.match(blocked, /Exam at a set time\.\\nThe length is not posted\. This entry holds three hours as a placeholder\./);
   const four = text({ k: 'BS', d: 'Scheduled EBB Blocked', s: '2027-05-07', at: 540, h: 3.5 }); assert.match(four, /SUMMARY:Exam: T\r/); assert.match(four, /DTEND;[^:]*:20270507T123000/); assert.match(four, /Length: 3½ hours\./); assert.doesNotMatch(four, /not posted/);
-  const own = text({ k: 'SS', d: 'Self-Scheduled', s: '2027-05-05', e: '2027-05-19', h: 248.5 }); assert.match(own, /You choose when to take this exam/); assert.doesNotMatch(own, /248|Length/);
+  const own = text({ k: 'SS', d: 'Self-Scheduled', s: '2027-05-05', e: '2027-05-19', h: 248.5 }); assert.match(own, /You choose when to take this exam/); assert.doesNotMatch(own.replace(/DTSTAMP.*/g, ''), /248|Length/);
   assert.match(text({ k: 'SE', d: 'Scheduled', s: '2027-05-07' }), /The start time is not posted/);
 });

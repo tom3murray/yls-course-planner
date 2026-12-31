@@ -1,0 +1,19 @@
+// How regularly a course runs, by the catalog alone: in how many of the falls and springs we cover it was listed. Counts, not estimates.
+import { seasonOf, termLabel } from './format.js';
+const year = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // Fall 2025 and Spring 2026 are one school year
+/** {fall: {ran, of}, spring: {ran, of}, years, of, last, regular, season: 'fall' | 'spring' | 'either'}. season: when to plan it. */
+export function regularity(g, D) {
+  const ran = new Set((g.off ?? []).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length }; };
+  const fall = side('fall'), spring = side('spring'), all = [...new Set(D.terms.map((t) => year(t.code)))].sort(), on = new Set([...ran].map(year)), years = all.filter((y) => on.has(y)).length;
+  // Regular: three school years or more, or both of the last two, which is all that a newer course can show.
+  const regular = years >= 3 || all.slice(-2).every((y) => on.has(y)) && all.length > 1;
+  const season = !spring.ran || fall.ran - spring.ran >= 2 ? (fall.ran ? 'fall' : 'either') : !fall.ran || spring.ran - fall.ran >= 2 ? 'spring' : 'either';
+  return { fall, spring, years, of: all.length, last: [...ran].sort().at(-1) ?? '', regular, season };
+}
+/** "Offered 3 of the last 4 falls", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
+export function regularWords(g, D) {
+  const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';
+  if (n === 1) return `Offered once, in ${termLabel(r.last)}`;
+  const f = r.fall.ran && (r.fall.ran === r.fall.of ? 'every fall' : `${r.fall.ran} of the last ${r.fall.of} falls`), s = r.spring.ran && (r.spring.ran === r.spring.of ? 'every spring' : `${r.spring.ran} of the last ${r.spring.of} springs`);
+  return 'Offered ' + [f, s].filter(Boolean).join(' and ');
+}
