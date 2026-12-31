@@ -6,7 +6,7 @@
   "scripts": {
     "scrape": "node scraper/scrape.mjs",
     "build": "node scripts/build-data.mjs",
-    "test": "node --test tests/unit/",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
     "e2e": "node tests/e2e/run.mjs",
     "serve": "node scripts/serve.mjs"
   },
