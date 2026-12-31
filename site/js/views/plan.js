@@ -4,7 +4,9 @@ import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { termLabel, seasonOf, meets, chance, lastName } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
-import { teachers, likelyTeacher } from '../lib/profhist.js';
+import { teachers, likelyTeacher, likelyWord, recentTeachers } from '../lib/profhist.js';
+import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { sizeWith, taughtByMany } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
@@ -113,7 +115,7 @@ export function mount(el, { D, store }) {
     function draw() {
       const e = now(); if (!e || e.g !== first.g) return close?.();
       const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), ns = notes(e, term, whole()), next = term === D.next, key = document.activeElement?.dataset?.k;
-      const guess = g && !secs.length && ahead && likelyTeacher(g, seasonOf(term), D), past = g ? teachers(g, D) : [], others = past.filter((x) => x.name !== guess?.name).slice(0, 4).map((x) => x.name);
+      const many = g && taughtByMany(g, D), guess = g && !many && !secs.length && ahead && likelyTeacher(g, seasonOf(term), D), past = g ? teachers(g, D) : [], others = past.filter((x) => !(guess && guess.names.includes(x.name))).slice(0, 4).map((x) => x.name), withSize = (name, names) => [name, sizeWith(g, names, D)].filter(Boolean).join(', ');
       const why = { exp: last && !last.req.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'Ask the instructor to agree before you rely on this.', saw: 'You need a faculty supervisor and approval.' }[e.tag];
       mountIn(body,
         (!e.g || !next) && (targets(term, e).length > 0 || leaves(term)) && h('div', h('h3', 'Move to'), termChoices(e.g, [...targets(term, e), ...(!room && (leaves(term) || next) ? [ROOM] : [])], (t) => { place(); moveTo(term, i, t); })),
@@ -121,7 +123,8 @@ export function mount(el, { D, store }) {
         ns.map((n) => h('div.plan-note', h('p', n.long), n.to && btn('', `Move to ${termLabel(n.to)}`, () => { place(); moveTo(term, i, n.to); }), n.add && btn('', `Add ${n.add.title}`, () => { place(); act(`Added ${n.add.title} to ${termLabel(term)}.`, dropIn(term, term === D.next ? { g: n.add.g, crn: n.add.crn } : P.makeEntry(n.add.g, term, D))); }))),
         g && secs.length > 1 && !next && h('fieldset.plan-secs', h('legend', 'Professor and section'), secs.map((s) => h('label', h('input', { type: 'radio', name: 'plan-sec', 'data-k': 's' + s.crn, checked: s.crn === e.crn, onChange: () => save((x) => { x.crn = s.crn; }) }), h('span', h('strong', s.prof.join(', ') || `Section ${s.sec}, professor not posted`), h('span.muted.small', [part(s), meets(s.m)].filter(Boolean).join(' · ')), evalBadge(s))))),
         g && o && (next || secs.length === 1) && h('p', h('strong', o.prof.join(', ') || 'Professor not posted'), h('br'), h('span.muted', meets(o.m)), evalBadge(o) && [' ', evalBadge(o)]),
-        g && !secs.length && term > D.next && h('div', !ns.length && ahead && h('p', `${P.likelyText(first, term, D)}.`), guess && h('p', `Likely professor: ${guess.name} (estimate). ${guess.why}.`), others.length > 0 && h('p.muted.small', `${guess ? 'Also taught' : 'Taught'} by ${others.join(', ')}.`),
+        g && !secs.length && term > D.next && h('div', !ns.length && ahead && h('p', `${P.likelyText(first, term, D)}.`), guess && h('p', `${likelyWord(guess)} ${withSize(guess.name, guess.names)} (estimate). ${guess.why}.`),
+          guess ? others.length > 0 && h('p.muted.small', `Also taught by ${others.join(', ')}.`) : many ? h('p', 'Several professors teach it at once, each with their own class.') : ahead && past.length > 0 ? h('p', `Who will teach it is not clear. Recent teachers: ${recentTeachers(g, seasonOf(term), D).slice(0, 3).map((x) => withSize(x.name, [x.name])).join('; ')}.`) : others.length > 0 && h('p.muted.small', `Taught by ${others.join(', ')}.`),
           past.length > 0 && h('label', 'Professor you hope for', h('select.input', { 'data-k': 'prof', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.prof = v) : delete x.prof; }); } }, h('option', { value: '' }, 'No preference'), past.map((x) => h('option', { value: x.name, selected: e.prof === x.name }, `${x.name} (taught ${x.times === 1 ? 'once' : x.times + ' terms'}, last ${termLabel(x.last)})`)), e.prof && !past.some((x) => x.name === e.prof) && h('option', { value: e.prof, selected: true }, e.prof)))),
         !e.g && h('label', 'Title', h('input.input', { value: e.custom ?? '', maxlength: 120, 'data-k': 'title', onChange: (ev) => { const v = ev.target.value.trim(); if (v) keep((x) => { x.custom = v; }); } })),
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
@@ -135,6 +138,7 @@ export function mount(el, { D, store }) {
       if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
     }
     draw(); close = open(title, h('div', h('p.muted', room ? `On your list “${P.ROOM}”` : termLabel(term)), body));
+    if (g && term > D.next && !sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
     import('../components/evals.js').then((m) => { if (evalBadge !== m.evalBadge) { evalBadge = m.evalBadge; if (body.isConnected) draw(); } }).catch(() => {});
     body.closest('dialog').addEventListener('close', () => { if (undos.length) toast(`Saved your changes to ${title}.`, { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
   }

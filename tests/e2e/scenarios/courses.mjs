@@ -121,4 +121,13 @@ export default {
       }
     }
   },
+  async 'forecasts: each likely professor with a class size, or a plain sentence that it is not clear, on the course page and in the plan'(t) {
+    const s = await t.open({ width: 390, height: 844, state: { ...mine, plan: { ...mine.plan, 202801: [{ g: 'evidence' }, { g: 'federal-courts' }] } } }), p = s.page;
+    await s.goto('courses'); for (const id of ['evidence', 'federal-courts', 'constitutional-law-i', 'administrative-law']) {
+      await nav(p, 'course/' + id); await p.locator('.course-when li').first().waitFor(); await p.waitForTimeout(400);
+      for (const text of await p.locator('.course-when li').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /((Probably|Maybe|Several) [^]+\d+ enrolled|Enrollment not known yet)|Who will teach it is not clear\. Recent teachers, with enrollment:\s+\S/, id);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.getByText(/(Probably|Maybe|Recent teachers:) .*\d+ enrolled/).waitFor(); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }
+  },
 };

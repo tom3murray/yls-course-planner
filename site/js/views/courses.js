@@ -189,8 +189,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const t = index.search.taughtIn(g, found.who); if (!t || t >= term) return '';
     return `${lastName(g.off.find((o) => o.t === t && o.prof.some((p) => found.who.includes(p))).prof.find((p) => found.who.includes(p)))} taught this in ${termLabel(t)}`;
   }
-  const phoneLine = (size, then) => { // "34 to 121 enrolled, runs Spring 2027"
-    const many = size.replace('Usually ', ''), l = [many && (/enrolled/.test(many) ? many : many + ' enrolled'), then].filter(Boolean).join(', '); return l && l[0].toUpperCase() + l.slice(1);
+  const phoneLine = (size, then) => { // "16 to 123 enrolled, runs Spring 2027"
+    const l = [size && (/enrolled/.test(size) ? size : size + ' enrolled'), then].filter(Boolean).join(', '); return l && l[0].toUpperCase() + l.slice(1);
   };
   function courseRow(r) {
     if (r.gone) return goneRow(r);

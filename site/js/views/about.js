@@ -19,7 +19,7 @@ export function mount(el, { D }) {
         ['Classes from Fall 2001 until then come from Yale’s ', out('https://bulletin.yale.edu/', 'yearly bulletins'), '. These were printed before each year began, so some classes may have changed or not run.'],
         ['Enrollment is known for past terms since ', D.terms[0].label, sizes, '. Degree requirements come from the bulletin.']),
       part('What is an estimate',
-        'When a course may run after ' + D.nextTerm.label + ', and who may teach it. We work it out from past terms and call it an estimate wherever it appears. In tests on past terms, more than four in five courses we called “Very likely” were offered. We cannot know about leaves, visitors or curriculum plans.'),
+        'When a course may run after ' + D.nextTerm.label + ', and who may teach it. We work it out from past terms and call it an estimate wherever it appears. In tests on past terms, more than four in five courses we called “Very likely” were offered, about three in five called “Likely”, and about one in four called “Possible”. When a course ran, a professor we called “Probably” taught it nine times in ten, and one we called “Maybe” a little over half the time. We cannot know about leaves, visitors or curriculum plans.'),
       part('The Honors limit',
         'In classes with more than 15 students, at most 40% can receive Honors. With 15 or fewer at the end of add/drop, the professor may choose an exemption, and those classes usually are exempt. Some classes have the limit at any size. Confirm on YLS:Courses.'),
       part('Privacy',
