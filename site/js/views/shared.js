@@ -91,37 +91,43 @@ function plan(el, { D, store, data }) {
   const see = (id) => { const v = reqsView(theirs, D), i = [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); dialog(nameOf(i), h('div.stack', h('p', i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: true }).el;
   const room = (data.room ?? []).filter((e) => !e.g || D.group.has(e.g));
+  const canCopy = open.length > 0 || room.length > 0;
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
+  // Their list "If there's room" goes to the end of the student's own, without what already has a place there. Returns how many joined it.
+  const copyRoom = (s) => { let n = 0; if (room.length) P.editRoom(s, D, (l) => { const at = P.whereIn(s, D); for (const e of room) if (!has(l, e) && !(e.g && at(e.g))) { l.push({ ...e }); n++; } }); return n; };
+  const listed = (n) => (n ? ` ${n} ${n === 1 ? 'course' : 'courses'} joined your list “${P.ROOM}”.` : '');
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
-  const fresh = isNew(store), view = h('a.btn', { href: '#/plan', hidden: fresh && open.length > 0 }, 'Open my plan'), show = () => { view.hidden = false; view.focus(); };
+  const fresh = isNew(store), view = h('a.btn', { href: '#/plan', hidden: fresh && canCopy }, 'Open my plan'), show = () => { view.hidden = false; view.focus(); };
   const intoMine = () => {
-    let added = 0;
+    let added = 0, listed_ = 0;
     const undo = store.update('plan', (s) => {
       for (const t of open) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
       if (!s.profile.start && !data.profile) { s.profile.start = data.start; s.profile.grad = data.grad; } // a transfer or joint student's dates are not anyone else's
+      listed_ = copyRoom(s);
     });
-    toast(added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : 'Your plan already has all of these.', added ? { label: 'Undo', onClick: undo } : undefined); show();
+    toast(added || listed_ ? `${added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : ''}${listed(listed_)}`.trim() : 'Your plan already has all of these.', added || listed_ ? { label: 'Undo', onClick: undo } : undefined); show();
   };
   // A separate plan gets their later terms. Finished terms and next semester belong to the student and are the same in every plan.
   const intoNew = () => {
     const before = store.plansOf().list.length, undo = store.addPlan(data.name || 'Shared plan', true);
     if (store.plansOf().list.length === before) return toast('You already have the most plans we can keep. Delete one first.');
     const name = store.plansOf().list.at(-1).name, crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slot = store.schedOf(next).list.findIndex((x, i, l) => !x.picks.length && i !== store.schedOf(next).active);
-    const undo2 = store.update('plan', (s) => {
+    let n = 0; const undo2 = store.update('plan', (s) => {
       for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
       for (const t of terms) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
       if (crns.length && slot >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[slot].picks = crns;
+      n = copyRoom(s);
     });
-    toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in ${store.schedLabel(next, slot)}.` : ''}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
+    toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
   };
   const mine = open.length > 0 && own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',
     h('h1', 'A classmate’s course plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(
 -1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'This is a copy to read, as it was when they shared it.'),
-    fresh && h('p.shared-what', SITE + (open.length ? ' Copy this plan to start your own. Theirs will not change.' : '')),
-    h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), open.length > 0 && h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
-    (mine || terms[0] < next) && h('p.small.muted', mine && 'A new plan leaves yours as it is. Copying into your plan adds the courses you do not have yet, and removes nothing. ', terms[0] < next && (open.length ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.')),
+    fresh && h('p.shared-what', SITE + (canCopy ? ' Copy this plan to start your own. Theirs will not change.' : '')),
+    h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), canCopy && h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
+    (mine || terms[0] < next) && h('p.small.muted', mine && 'A new plan leaves yours as it is. Copying into your plan adds the courses you do not have yet, and removes nothing. ', mine && room.length > 0 && `Either way, their list “${P.ROOM}” is added to the end of yours. `, terms[0] < next && (canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.')),
     h('div.shared-plan', h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
         h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, t), e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`)))));

@@ -6,6 +6,14 @@ import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
+// Classes that started earlier had other first-term courses (lib/requirements.js, cohort). For Fall 2024 it was Criminal Law or Torts: only the student knows which.
+const SET23 = ['constitutional-law-i', 'contracts-i', 'criminal-law-and-administration', 'procedure-i'], TORTS = 'torts-and-regulation-i';
+export const EITHER = ['criminal-law-and-administration', TORTS];
+export const requiredOf = (start) => (!start || start >= '202503' ? REQUIRED : start >= '202403' ? REQUIRED.filter((g) => g !== TORTS) : SET23);
+export const asksEither = (start, l) => start >= '202403' && start < '202503' && !l.some((e) => EITHER.includes(e.g));
+// Older versions filled in today's five for everyone. Untouched, that list says nothing about Torts. A Fall 2024 student who names Torts has it last on the list.
+export const wrongFirst = (start, l) => !!start && start < '202503' && !!l?.some((e) => e.g === TORTS) && l.every((e) => REQUIRED.includes(e.g) && !e.crn) && (start < '202403' || l.at(-1).g !== TORTS);
+export const isPrefill = (start, l) => !!l && (wrongFirst(start, l) || (l.length === requiredOf(start).length && l.every((e) => requiredOf(start).includes(e.g) && !e.crn)));
 export const KINDS = { outside: 'Course outside the Law School', research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', group: 'Reading group', field: 'Externship fieldwork', class: 'Law School course not in our list' };
 export const LOW = 12, HIGH = 16;
 export const WEAK = 0.25;
@@ -25,7 +33,11 @@ export function yearsOf(terms, transfer) { // [{label, terms}] grouped by school
 export const phase = (term, D) => (term < D.next ? 'taken' : term === D.next ? 'next' : 'future');
 
 // ---- entries
-export const prefill = (D) => REQUIRED.filter((g) => D.group.has(g)).map((g) => ({ g }));
+export function prefill(D, start, plan = {}) { // plan: for Fall 2024, whichever of the two a later term holds, the first term held the other
+  const l = requiredOf(start).map((g) => ({ g })), later = asksEither(start, l) && Object.entries(plan).flatMap(([t, x]) => (t > start ? x : [])).map((e) => e.g);
+  if (later) { if (later.includes(EITHER[0])) l.push({ g: TORTS }); else if (later.includes('torts-and-regulation')) l.push({ g: EITHER[0] }); }
+  return l.filter((e) => D.group.has(e.g));
+}
 export const sections = (g, term, D) => { const x = D.group.get(g); return x ? x.off.filter((o) => o.t === term) : []; };
 export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (s.length === 1 ? s[0] : null); };
 // The listing an entry stands for: the chosen section, else that term's own listing, else the course's latest one.
@@ -68,7 +80,7 @@ export function takenMap(state, D) {
   for (const t of termCodes(state, D)) {
     if (t >= D.next) continue; const { entries, origin } = effectiveTerm(state, t, D);
     for (const e of entries) if (e.g) { const g = canonical(e.g, D); if (!m.has(g)) m.set(g, t); }
-    if (t === start && origin === 'none' && !isTransfer(state)) for (const g of REQUIRED) if (!m.has(g)) m.set(g, t);
+    if (t === start && origin === 'none' && !isTransfer(state)) for (const g of requiredOf(start)) if (!m.has(g)) m.set(g, t);
   }
   return m;
 }

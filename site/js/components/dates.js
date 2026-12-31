@@ -14,11 +14,11 @@ const REQ_KEYS = [['crim', 'Criminal Law and Administration'], ['pr', 'Professio
 export function saveDates({ D, store }, p) {
   return store.update('dates', (s) => {
     const was = P.isTransfer(s), old = s.profile.start, had = s.plan[old];
-    if (old && old !== p.start && had?.length === P.REQUIRED.length && had.every((e) => P.REQUIRED.includes(e.g) && !e.crn)) delete s.plan[old];
+    if (old && old !== p.start && P.isPrefill(old, had)) delete s.plan[old];
     s.profile = { ...s.profile, joint: false, transfer: false, away: [], ...p };
     // A transfer student took the first-term courses elsewhere: they count through the units YLS accepted, not twice.
-    if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.REQUIRED.includes(e.g)); if (!x[t].length) delete x[t]; }
-    if (!p.transfer && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D);
+    if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.REQUIRED.includes(e.g) && !(t === old && !e.crn && P.requiredOf(old).includes(e.g))); if (!x[t].length) delete x[t]; }
+    if (!p.transfer && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
   });
 }
 

@@ -1,6 +1,6 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf } from './store.js';
-import { KINDS, REQUIRED, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork } from './planops.js';
+import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork } from './planops.js';
 import { termLabel, seasonOf } from './format.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
@@ -109,11 +109,13 @@ export function audit(state, D) {
   const next = D.next, span = termsOf(state), start = state.profile.start, joint = !!state.profile.joint;
   const transfer = isTransfer(state), credit = state.profile.credit ?? {}, res = span.filter((t) => !isAway(state, t)); // res: terms in residence here
   const codes = termCodes(state, D), byTerm = new Map(codes.map((c) => [c, effectiveTerm(state, c, D).entries.map((e, i, l) => ({ ...resolve(e, c, D), i, alone: isFieldwork(e, c, D) && partners(e, c, D, l).length > 0 }))]));
-  // Older classes had other first-term courses, but the plan fills in today's five for everyone. Untouched, that list says nothing about Torts.
-  const C = cohort(transfer ? null : start), stale = C.other !== 'crim' && byTerm.get(start)?.some((x) => x.torts) && effectiveTerm(state, start, D).entries.every((e) => REQUIRED.includes(e.g) && !e.crn);
+  // Older classes had other first-term courses. An older version of the plan filled in today's five for everyone.
+  const C = cohort(transfer ? null : start), firstOnes = start && !transfer ? effectiveTerm(state, start, D).entries : [], stale = !transfer && wrongFirst(start, firstOnes);
   // First-term courses are fixed, so credit them when the student has not listed them. Transfers took theirs at another school.
   const assumed = !!start && !transfer && !isAway(state, start) && (!byTerm.get(start)?.length || (stale && C.other === 'torts'));
   if (assumed) byTerm.set(start, [{ term: start, title: 'First-term required courses', u: C.first, hi: C.first, kind: 'class', req: [], gm: 3, assumed: true }]);
+  // Fall 2024, and the student has not said yet which of the two it was: its units still count.
+  else if (firstOnes.length && !stale && asksEither(start, firstOnes) && sum(byTerm.get(start)) + 4 <= C.first) byTerm.get(start).push({ term: start, title: 'Criminal Law or Torts', u: 4, hi: 4, kind: 'class', req: ['first'], gm: 3 });
   const every = [...byTerm.values()].flat(); markRepeats(every);
   for (const l of byTerm.values()) join(l, D);
   const all = every.filter((x) => !x.again), past = (x) => x.term < next, later = transfer ? all : start ? all.filter((x) => x.term > start) : all.filter((x) => !x.req.includes('first'));
@@ -300,7 +302,8 @@ function finalWord({ items, all, res, next, byTerm, blank, start, transfer, seco
       : courses <= room + slots ? `This can fit ${when}${room ? `: there is room for ${tight < room ? `${tight} to ${more(room)}` : more(room)}` : ''}${slots ? `${room ? ', plus' : ', in the'} ${un(slots)} with no class chosen yet` : ''}.${depends}`
         : room ? `There is room for only ${more(room)} ${when}, so replace a class you do not need with one that counts.` : `${full}, so replace a class you do not need with one that counts.`;
   const end = res.at(-1), short_ = left.includes(end) && units(end) + Math.max(gap('units'), need) < R.min ? ` Your last term also needs at least ${R.min} units.` : '';
-  return { tone: 'warn', text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${g2}${slow}${late}` };
+  const lead = `To graduate in ${last} you still need ${and(miss)}. ${fit}`, more_ = `${first}${short_}${g2}${slow}${late}`.trim(); // lead: enough to see where one stands. more: the details
+  return { tone: 'warn', text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${g2}${slow}${late}`, lead, more: more_ };
 }
 
 // What to look for when choosing courses for D.next: [{key, title, text}], most pressing first. Empty before the student's second term.
