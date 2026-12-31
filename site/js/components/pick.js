@@ -31,9 +31,9 @@ export function lines(gs, D, { need = '', keepAdvanced = false, taken = () => fa
     const other = isClinic(lead) ? (every.get(clinicKey(lead.title) + isAdv(lead)) ?? []).filter((g) => g !== lead && isField(g) !== isField(lead) && last(g).t === last(lead).t) : [];
     const halves = other.length === 1 ? [lead, other[0]].sort((a, b) => isField(a) - isField(b)) : [lead];
     // A clinic that was renamed or split keeps its record: the terms of everything under its name.
-    const kin = isClinic(lead) ? every.get(clinicKey(lead.title) + isAdv(lead)) : [lead], record = (l) => ({ ...lead, off: l.flatMap((g) => g.off).sort((a, b) => a.t.localeCompare(b.t)) }), hist = kin.length > 1 ? record(kin) : lead, r = regularity(hist, D);
+    const kin = isClinic(lead) ? every.get(clinicKey(lead.title) + isAdv(lead)) : [lead], hist = kin.length > 1 ? { ...lead, off: kin.flatMap((g) => g.off).sort((a, b) => a.t.localeCompare(b.t)) } : lead, r = regularity(hist, D);
     const about = ABOUT[need]?.test(lead.title) || (need === 'pr' && last(lead).req.includes('nybar')), narrow = need !== 'exp' && (P.NARROW.test(lead.title) || (need === 'pr' && last(lead).req.includes('exp')));
-    return { g: lead, hist, team: kin.length > 1 ? record(kin.filter((g) => isField(g) === isField(lead))) : lead, halves, title: halves.length > 1 ? lead.title.replace(/:? *\b(fieldwork|seminar)$/i, '') : lead.title, r, regular: r.regular, adv, listed: last(lead).t === D.next,
+    return { g: lead, hist, halves, title: halves.length > 1 ? lead.title.replace(/:? *\b(fieldwork|seminar)$/i, '') : lead.title, r, regular: r.regular, adv, listed: last(lead).t === D.next,
       rank: [adv ? 3 : about ? 0 : narrow ? 2 : 1, -(P.standing(lead, D) + (P.NARROW.test(lead.title) ? 0.5 : 0))] };
   });
 }
@@ -78,7 +78,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     return { text: `${w.taken ? 'Taken in' : 'In'} ${termLabel(w.term)}`, done: toWant && !w.taken };
   };
   function line(v) {
-    const { g, halves, title, r, hist, team } = v, li = h('li'), us = halves.map((k) => P.unitsOf({ g: k.id }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
+    const { g, halves, title, r, hist } = v, li = h('li'), us = halves.map((k) => P.unitsOf({ g: k.id }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
     const units = P.rangeText(sum(us, 'lo'), sum(us, 'hi')) + (halves.length > 1 ? ' with fieldwork' : '') + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} experiential` : '');
     const paint = (focus) => {
       const on = status(g, r), again = () => { refresh(); paint(true); };
@@ -92,8 +92,8 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
         toast(`Removed ${title}.`, { label: 'Undo', onClick: () => { undo(); draw(); } });
       };
       const act = toWant && on.want ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done ? (toWant ? null : btn('.plan-added', [icon('check'), 'Added'], null, { 'aria-disabled': 'true', 'aria-label': `Added ${title}` })) : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
-      mountIn(li, h('div.grow', h('strong', title), on.text && on.text !== 'Added' && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
-        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...bySemester(team, D), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t)))), act);
+      mountIn(li, h('div.grow', h('strong', title), on.text && on.text !== 'Added' && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
+        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...bySemester(hist, D), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t)))), act);
       if (focus) li.querySelector('button')?.focus();
     };
     paint(); return li;
@@ -115,13 +115,13 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
       mountIn(body, part(WANT, l.filter(wanted).sort((a, b) => suits(b) - suits(a))), part(`Listed for ${termLabel(D.next)}`, need && !asPaper ? listed : []),
         asPaper ? fold('regular', 'Paper courses offered regularly', reg) : main, fold('other', `Usually offered in ${name}`, other), fold('rare', 'Rarely offered', asPaper || !need ? [...listed, ...rare] : rare));
     }
-    refresh(); return n;
+    q.hidden = !!need && !text && n < 9; refresh(); return n;
   }
   function refresh() {
     if (!need) return say(total, toWant ? '' : `${termLabel(term)} has ${list(term).length ? P.rangeText(P.totalUnits(list(term), term, D), P.maxUnits(list(term), term, D)) : 'no courses yet'}.`);
     const i = itemOf() ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), l = linedUp(whole(), D, i), shared = l.filter((v) => v.shared);
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };
-    mountIn(intro, h('p', h('strong', i.help || (i.status === 'short' ? `${missing(i) || nameOf(i)}${asPaper ? '' : ' to go'}.` : `${nameOf(i)} is planned.`))), asPaper && h('p.muted', PAPER[need][1], i.sub && !i.help && ` ${i.sub}.`),
+    mountIn(intro, h('p', h('strong', i.help || (i.status === 'short' ? `Still needed: ${(missing(i) || nameOf(i)).replace(/^One/, 'one')}.` : `${nameOf(i)} is planned.`))), asPaper && h('p.muted', PAPER[need][1], i.sub && !i.help && ` ${i.sub}.`),
       moves ? courseList(i, (c, to) => { move(c, to); again(); }) : on.length > 0 && h('p', `Counted: ${on.map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
     say(up, l.length ? `In ${WANT}: ${andList(l.map((v) => v.title))}. ${l.length > 1 || i.id === 'exp' ? linedText(i, l) + '. ' : ''}${shared.length ? `One course can count for ${ONE_OF.pr} or ${ONE_OF.exp}, not both.` : ''}`.trim() : ''); up.hidden = !l.length;
   }
