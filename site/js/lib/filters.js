@@ -1,17 +1,9 @@
 // Which of next term's classes to show: the filters, what each one means, and the order of the list.
-import { ENROLL } from './format.js';
 import { honorsStatus } from './honors.js';
 import { clashesWith } from './schedule.js';
 
 export const NONE = { q: '', fit: false, days: [], units: [], work: '', nocap: false, en: [], req: [] };
 export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural', crim: 'Criminal law' };
-const OPTIONS = { days: [1, 2, 3, 4, 5, 6, 7], units: [1, 2, 3, 4], work: ['', 'exam', 'noexam'], en: Object.keys(ENROLL), req: Object.keys(COUNTS) };
-// Saved filters come back only if the panel still has a control for them. A search is never saved.
-export const cleanFilters = (f) => Object.fromEntries(Object.entries(NONE).map(([k, d]) => {
-  const v = f?.[k], ok = OPTIONS[k];
-  if (Array.isArray(d)) return [k, Array.isArray(v) ? [...new Set(v.filter((x) => ok.includes(x)))] : []];
-  return [k, k !== 'q' && typeof v === typeof d && (!ok || ok.includes(v)) ? v : d];
-}));
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: 'noexam' } : k === 'small' ? { nocap: true } : null);
 const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
@@ -30,6 +22,8 @@ export function keeps(o, f, { picks = [] } = {}) {
 }
 const bare = (o) => o.title.replace(/^\[?(the|an?)\]?\s+/i, '');
 // Fieldwork, directed research and the like go with another class or are arranged with a professor, so they come after the classes one chooses from.
-const addOn = (o) => /fieldwork|directed (research|reading)|supervised|independent (writing|study|research)/i.test(o.title) || (!o.m.length && /^advanced /i.test(o.title));
+export const addOn = (o) => /fieldwork|directed (research|reading)|supervised|independent (writing|study|research)/i.test(o.title) || (!o.m.length && /^advanced /i.test(o.title));
 export const byTitle = (list) => [...list].sort((a, b) => addOn(a) - addOn(b) || bare(a).localeCompare(bare(b)) || a.sec.localeCompare(b.sec));
+/** Largest or smallest first by past enrollment (size: offering -> number or null). Classes never counted come after the rest, and add-ons last. */
+export const bySize = (list, size, up) => byTitle(list).map((o) => [o, size(o)]).sort(([a, x], [b, y]) => addOn(a) - addOn(b) || (x == null) - (y == null) || (up ? x - y : y - x)).map(([o]) => o);
 export const countFilters = (f) => Object.entries(f).filter(([k, v]) => k !== 'q' && (Array.isArray(v) ? v.length : v)).length;

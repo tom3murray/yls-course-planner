@@ -3,7 +3,7 @@
 import { h, icon, mountIn } from '../lib/dom.js';
 import { audit, SOURCES } from '../lib/requirements.js';
 import { isTransfer } from '../lib/planops.js';
-import { nextTermCode } from '../lib/format.js';
+import { nextTermCode, termLabel } from '../lib/format.js';
 
 const link = (s, text = s.label) => h('a', { href: s.url, target: '_blank', rel: 'noopener' }, text);
 const pct = (n, of) => `${Math.max(0, Math.min(100, (100 * n) / of))}%`;
@@ -29,7 +29,7 @@ export function reqsView(state, D) {
   const left = short.filter((i) => !hide(i)).map(dress), over = rest.filter((i) => i.status === 'over');
   return { units, totals, left, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
      over, settled: rest.filter((i) => i.status === 'done' || i.status === 'ontrack' || (i.status === 'info' && i.have + i.planned > 0)), headline,
-    rows: [...MAIN.map((id) => rest.find((i) => i.id === id)).filter(Boolean).map(dress), ...left.filter((i) => !MAIN.includes(i.id)), ...over] };
+    blank, rows: [...MAIN.map((id) => rest.find((i) => i.id === id)).filter(Boolean).map(dress), ...left.filter((i) => !MAIN.includes(i.id)), ...over] };
 }
 
 export function reqsPanel({ D, store, onOpen }) {
@@ -39,12 +39,13 @@ export function reqsPanel({ D, store, onOpen }) {
   function refresh() {
     const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, isTransfer(s), shown]);
     if (key === last) return; last = key;
-    const { units: u, totals, left, over, settled, rows } = reqsView(s, D), all = u.have + u.planned, others = [...totals, ...settled].filter((i) => !MAIN.includes(i.id)), open = shown;
+    const { units: u, totals, left, over, settled, rows, blank } = reqsView(s, D), all = u.have + u.planned, others = [...totals, ...settled].filter((i) => !MAIN.includes(i.id)), open = shown;
     el.toggleAttribute('data-open', open);
     mountIn(el,
       h('h2', 'Degree requirements'),
       h('p.reqs-units', h('strong', `${all} of ${u.need} units`), u.planned > 0 && h('span', `${u.have} taken, ${u.planned} planned`)),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
+      blank.length > 0 && h('p.reqs-blank', `Not counted yet: ${blank.map(termLabel).join(', ')}.`),
       h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, left.length + over.length ? `${left.length + over.length} still to plan` : 'All planned', icon('down')),
       h('div.reqs-body', h('ul', rows.map(row)),
         h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, 'Other rules', icon('down')),

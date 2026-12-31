@@ -40,7 +40,7 @@ Unit tests run in CI on the frozen `tests/fixtures/core.json`, so a new term can
 - `lib/schedule.js` `clashesWith(o, list)`, `conflicts(list) -> [[a,b]]`, `examIssues(list) -> [{k:'overlap'|'sameday'|'backtoback', a, b, text}]`, `totals(list) -> {lo,hi,count,graded,days:Set,exams,papers}`.
 - `components/week.js` `week({offerings, ghost?, onPick(o)?, compact?}) -> {el, set({offerings, ghost})}`; `ghost` is an offering previewed on hover.
 - `components/offer.js` `offeringRow(o, {D, store, term, onChange?})`, `openOffering(o, {D, store})` detail dialog. Used by every view that shows an offering.
-- `components/interest.js` `interestPicker(groupId, {store}) -> node` (must / want / maybe / no).
+- `components/addplan.js` `planButton(group, {D, store}) -> node`: the one way into the plan (a term, or later). A course without a term is kept in `state.interest`.
 - `lib/requirements.js` `audit(state, D) -> {items:[{id,title,need,have,planned,status:'done'|'ontrack'|'short'|'over'|'info',text,source}], terms:[{code,lo,hi,warnings:[]}]}`, `SOURCES`. `components/reqs.js` `reqsPanel({D,store}) -> {el, refresh()}`.
 - `lib/suggest.js` `buildSchedules({D, term, state, must:[gid], want:[gid], constraints}) -> [{crns, score, reasons:[]}]`, `suggestPlan({D, state, options}) -> {plan:{term:[entry]}, reasons:[]}`. `components/suggest.js` `openScheduleBuilder({D,store,term})`, `openPlanBuilder({D,store})`.
 - `lib/profhist.js` `teachers(group, D) -> [{id,name,times,terms:[],last,fall,spring}]`, `likelyTeacher(group, 'fall'|'spring', D) -> {id,name,p,why}|null` (an estimate).

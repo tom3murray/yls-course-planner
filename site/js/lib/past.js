@@ -18,8 +18,8 @@ let past = null, loading = null;
 export const pastLoaded = () => past;
 /** Resolves to {terms, group: Map(course id -> {id, title, off, gone}), prof: Map(name -> {off})}, or null when it did not load. */
 export const loadPast = (D) => (loading ??= loadJSON('history.json').then((j) => (past = indexPast(j, D))).catch((e) => { console.warn(e); loading = null; return null; }));
-/** "Every course from Fall 2001 to Spring 2027, except Fall 2016." codes: every term we have. */
+/** "Fall 2001 to Spring 2027, except Fall 2016" codes: every term we have. */
 export function spanWords(codes) {
   const l = [...codes].sort(), gaps = []; for (let t = l[0]; t < l.at(-1); t = nextTermCode(t)) if (!l.includes(t)) gaps.push(termLabel(t));
-  return `Every course from ${termLabel(l[0])} to ${termLabel(l.at(-1))}${gaps.length ? `, except ${gaps.join(' and ')}` : ''}.`;
+  return `${termLabel(l[0])} to ${termLabel(l.at(-1))}${gaps.length ? `, except ${gaps.join(' and ')}` : ''}`;
 }

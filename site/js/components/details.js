@@ -25,6 +25,7 @@ export function openOffering(o, ctx) {
     const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => toggle(o, ctx) }), notes = h('ul.offer-notes'), facts = h('dl.offer-facts');
     const fact = (k, ...v) => h('div', h('dt', k), h('dd', ...v)), more = (q, a) => h('details.offer-why', h('summary', q), a);
     const why = { // made once, so that one the student opened stays open
+      open: more('What “Open” means', 'Anyone can ask for a seat, though the number of seats may be limited. These fill after permission classes and clinics.'),
       limited: more('What “Limited” means', 'Seats usually go to the students who ranked the class highest when they bid.'),
       permission: more('What “Permission” means', 'The instructor chooses who gets in, and may ask for extra materials.'),
       honors: more('What the limit means', 'When it applies, at most 40% of the class can get Honors, so a bigger class means more Honors grades.'),

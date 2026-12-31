@@ -14,7 +14,6 @@ export function profLinks(o, D) {
   return o.prof.flatMap((n, i) => { const id = slugOf(D, n); return [i ? ', ' : null, id ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n]; });
 }
 export const picksIn = (o, D, store) => store.picksOf(o.t).map((c) => D.offering.get(o.t + '-' + c)).filter(Boolean);
-const schedName = (store, t) => { const s = store.schedOf(t); return s.list[s.active]?.name ?? 'A'; };
 const andList = (l) => (l.length < 3 ? l.join(' and ') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1));
 
 // The course title, plus professor and first meeting when the term has more than one section of it.
@@ -80,21 +79,21 @@ const refreshAll = () => { for (const r of live) { const el = r.deref(); el ? el
 export function track(el, { D, store }) { live.add(new WeakRef(el)); wantSizes(); wantTexts(D); if (!subscribed) { subscribed = true; store.subscribe((_, what) => { if (what !== 'filters' && what !== 'note') refreshAll(); }); } }
 
 export function toggle(o, ctx) {
-  const { D, store, onChange } = ctx, had = store.picksOf(o.t).includes(o.crn), name = schedName(store, o.t), before = had ? [] : notesOf(o, ctx, true);
+  const { D, store, onChange } = ctx, had = store.picksOf(o.t).includes(o.crn), name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
   const undo = store.togglePick(o.t, o.crn);
   if (had) toast(`${o.title} removed`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to decide.
-    announce([`Added ${o.title} to schedule ${name}.`, ...before.map((n) => n.text + '.')].join(' '));
+    announce([`Added ${o.title} to ${name}.`, ...before.map((n) => n.text + '.')].join(' '));
     if (pair.length) toast(`${o.title} is taken together with ${pairText(pair)}.`, { label: pair.length === 1 ? 'Add both' : 'Choose', onClick: () => addPair(o, pair, ctx) });
   }
   onChange?.(o, !had);
 }
 export function paintAdd(btn, o, store, name, long) {
-  const on = store.picksOf(o.t).includes(o.crn), n = schedName(store, o.t);
+  const on = store.picksOf(o.t).includes(o.crn), n = store.schedLabel(o.t);
   btn.classList.toggle('is-on', on); if (long) btn.classList.toggle('primary', !on);
-  const [does, where] = on ? ['Remove', `from schedule ${n}`] : ['Add', `to schedule ${n}`];
+  const [does, where] = on ? ['Remove', `from ${n}`] : ['Add', `to ${n}`];
   btn.textContent = long ? `${does} ${where}` : does; btn.setAttribute('aria-label', long ? `${does} ${where}: ${name}` : `${does} ${name} ${where}`); // the name starts with the words on the button
 }
 

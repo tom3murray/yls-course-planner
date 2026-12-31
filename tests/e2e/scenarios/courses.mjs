@@ -12,9 +12,9 @@ export default {
       const s = await t.open({ width, height: width > 500 ? 800 : 844, state: sched() }); await s.goto('next');
       assert.equal(await s.page.locator('h1').innerText(), `${L} classes`);
       const bar = s.page.getByRole('region', { name: 'My schedule' }), row = (o) => s.page.locator(`article[data-id="${o.id}"]`);
-      assert.match(await bar.innerText(), /Schedule A, no classes yet/);
+      assert.match(await bar.innerText(), /No classes yet/);
       await search(s).fill(a.title); await row(a).getByRole('button', { name: /^Add / }).click();
-      assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /Schedule A, .*unit.*, 1 class/);
+      assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /^\d.*unit.*, 1 class/);
       assert.equal((await row(a).locator('.cadd').innerText()).trim(), 'Remove');
       await search(s).fill(b.title); await row(b).getByText(`Clashes with ${a.title}`).waitFor();
       await row(b).locator('.offer-title').click(); await s.page.getByRole('dialog', { name: b.title }).waitFor(); await s.page.keyboard.press('Escape');
@@ -22,27 +22,27 @@ export default {
       await bar.getByRole('link', { name: 'View schedule' }).click(); await s.page.waitForFunction(() => location.hash === '#/');
     }
   },
-  async 'filters narrow the list, have names, survive a reload, and come off one by one'(t) {
+  async 'filters narrow the list, have names, stay while the page is open, and come off one by one'(t) {
     const s = await t.open({ state: sched() }); await s.goto('next'); const count = async () => parseInt(await s.page.locator('main .count').innerText(), 10), all = await count();
     await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByRole('button', { name: 'Exam', exact: true }).click(); const exam = await count();
     await s.page.getByRole('button', { name: '3 units', exact: true }).click(); const both = await count(); assert.ok(both < exam && exam < all);
-    await s.page.waitForTimeout(500); await s.page.reload(); await t.ready(s.page); assert.equal(await count(), both, 'kept after a reload');
+    await nav(s.page, ''); await nav(s.page, 'next'); assert.equal(await count(), both, 'kept on the way back');
     await s.page.getByRole('button', { name: 'Remove filter: 3 units' }).click(); assert.equal(await count(), exam);
     await s.page.getByRole('button', { name: 'Remove filter: Exam' }).click(); assert.equal(await count(), all);
     await nav(s.page, 'next/pr'); assert.ok(await s.page.getByRole('button', { name: 'Remove filter: Professional responsibility' }).isVisible()); assert.equal(await s.page.evaluate(() => location.hash), '#/next');
   },
-  async 'a change of view keeps the search words, and no match in next term leads to all years'(t) {
+  async 'each view keeps its own words, and no match in next term leads to all years'(t) {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
     const s = await t.open({ state: mine }); await s.goto('courses'); await search(s).fill('tax');
-    await nav(s.page, 'next'); assert.equal(await search(s).inputValue(), 'tax'); await search(s).fill(old.title + ' zzzz');
+    await nav(s.page, 'next'); assert.equal(await search(s).inputValue(), ''); await nav(s.page, 'courses'); assert.equal(await search(s).inputValue(), 'tax'); await nav(s.page, 'next'); await search(s).fill(old.title + ' zzzz');
     await s.page.getByRole('link', { name: /in all years$/ }).click(); await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
     assert.equal(await search(s).inputValue(), old.title + ' zzzz'); assert.equal(await s.page.locator('h1').innerText(), 'All YLS courses');
   },
   async 'long term: add to the plan, take it out, and only courses taught lately'(t) {
     const s = await t.open({ state: mine }); await s.goto('courses'); const all = parseInt(await s.page.locator('main .count').innerText(), 10);
-    await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click();
+    await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
     assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
-    await row.getByRole('button', { name: 'Remove Antitrust from your plan' }).click(); assert.ok(!(await has()));
+    await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
     await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); const since = s.page.getByLabel('Taught since'); await since.selectOption({ index: 1 });
     assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
   },
@@ -51,7 +51,7 @@ export default {
     core.terms.unshift({ code: '200503', label: 'Fall 2005', season: 'fall', year: 2005 });
     for (let i = 0; i < 3000; i++) { core.groups.push({ id: 'old-' + i, title: 'Old course ' + i }); core.offerings.push({ t: '200503', crn: String(90000 + i), num: '1', sec: '01', g: 'old-' + i, title: 'Old course ' + i, prof: [], ...(i % 2 ? { u: 3 } : {}) }); }
     const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.page.route('**/history.json', (r) => r.fulfill({ json: { v: 1, terms: [], files: [], groups: [], profs: [], titles: [], rows: [] } })); await s.goto('courses');
-    assert.match(await s.page.locator('main').innerText(), /Every course from Fall 2005/);
+    assert.match(await s.page.locator('main').innerText(), /Fall 2005 to/);
     await search(s).fill('old course'); await s.page.waitForTimeout(400); assert.ok((await s.page.locator('.crow').count()) <= 120);
     await s.page.evaluate(() => scrollTo(0, 1e5)); await s.page.waitForTimeout(500);
     const at = () => s.page.evaluate(() => document.elementFromPoint(150, 300)?.closest('.crow')?.dataset.gid), was = await at(); assert.ok(was, 'rows where one lands');
@@ -62,10 +62,10 @@ export default {
     for (const width of [1280, 360]) {
       const s = await t.open({ width, height: 844, state: mine }), asked = []; s.page.on('request', (r) => { if (r.url().includes('history.json')) asked.push(r.url()); });
       await s.goto('next'); await s.page.waitForTimeout(500); assert.equal(asked.length, 0, 'next semester never needs it');
-      await nav(s.page, 'courses'); await s.page.getByText('Every course from Fall 2001 to').waitFor(); assert.equal(asked.length, 1);
+      await nav(s.page, 'courses'); await s.page.getByText('Fall 2001 to').waitFor(); assert.equal(asked.length, 1);
       assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) > data.groups.length + 500);
-      await search(s).fill('capital punishment clinic'); const row = s.page.locator('.crow', { hasText: 'Capital Punishment Clinic' }).filter({ hasText: 'Spring 2019' }).first(); await row.waitFor(); assert.match(await row.innerText(), /Spring 2019[\s\S]*No longer offered/); assert.equal(await row.getByRole('button', { name: /Add/ }).count(), 0);
-      await row.getByRole('link', { name: /Capital Punishment Clinic/ }).click(); await s.page.getByText(/Last ran in Spring 2019/).waitFor(); assert.match(await s.page.locator('.hist-past tbody a').first().getAttribute('href'), /^https:\/\/bulletin\.yale\.edu\/.*#page=\d+$/);
+      await search(s).fill('capital punishment clinic'); const row = s.page.locator('.crow', { hasText: 'Capital Punishment Clinic' }).filter({ hasText: 'Spring 2019' }).first(); await s.page.waitForTimeout(400); await row.waitFor(); assert.match(await row.innerText(), /Spring 2019[\s\S]*No longer offered/); assert.equal(await row.getByRole('button', { name: /Add/ }).count(), 0);
+      await row.getByRole('link', { name: /Capital Punishment Clinic/ }).click(); await s.page.getByText(/to Spring 2019/).waitFor(); assert.match(await s.page.locator('.hist-past tbody a').first().getAttribute('href'), /^https:\/\/bulletin\.yale\.edu\/.*#page=\d+$/);
       for (const to of ['course/administrative-law', 'prof/judith-resnik']) {
         await nav(s.page, to); const more = s.page.getByText('Show earlier years (bulletin)'); await more.click(); await s.page.locator('.hist-past tbody tr').first().waitFor();
         assert.ok(!/Not stated|undefined|null/.test(await s.page.locator('.hist-past').innerText())); assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');

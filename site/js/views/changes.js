@@ -20,14 +20,13 @@ export async function mount(el, { D, store }) {
   // Say when each source was read. When one is late, say that instead of hiding it.
   const late = !logAt || Date.now() - Date.parse(logAt) > 864e5;
   const head = [title,
-    h('p.muted.changes-when', !logAt ? `The change log on YLS:Courses has not been read yet.${compared}`
-      : late ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.${compared}` : `The change log on YLS:Courses was read ${ago(logAt)}.`,
-    oldest && ` The oldest entry is from ${noYear(dayOf(oldest.at)).replace(/^\w+, /, '')}.`),
+    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'}${compared}`),
     fresh.note && h('p.changes-notice', fresh.note),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${t.count} course${t.count === 1 ? '' : 's'} so far. You can plan with it here once most courses are listed.`)),
     D.notice && h('p.changes-notice', h('strong', 'Notice from YLS:Courses: '), D.notice)];
+  const end = h('p.muted.small.changes-end', oldest && `The oldest entry is from ${noYear(dayOf(oldest.at)).replace(/^\w+, /, '')}. `, !late && `The change log on YLS:Courses was read ${ago(logAt)}.`);
   if (!all.length) {
-    mountIn(el, h('div.page.changes-page', head, h('p.changes-empty', h('strong', `Nothing has changed in ${term} so far.`), ' New classes, cancellations, and changes of time, professor, units or exam will be listed here. The classes on your schedule will be marked.')));
+    mountIn(el, h('div.page.changes-page', head, h('p.changes-empty', h('strong', `Nothing has changed in ${term} so far.`), ' New classes, cancellations, and changes of time, professor, units or exam will be listed here. The classes on your schedule will be marked.'), end));
     return;
   }
 
@@ -64,7 +63,7 @@ export async function mount(el, { D, store }) {
       [...days].map(([d, l]) => h('section', h('h2', noYear(d)), h('ul', l.map((e) => row(e))))),
       rest.length > limit && h('button.btn', { type: 'button', onClick: () => { limit += PAGE; draw(); } }, `Show older changes (${rest.length - limit})`));
   }
-  mountIn(el, h('div.page.changes-page', head, h('div.changes-filters', query, kind), status, list));
+  mountIn(el, h('div.page.changes-page', head, h('div.changes-filters', query, kind), status, list, end));
   draw();
   const off = store.subscribe((_, what) => { if (/schedule|undo|import|other tab/.test(what)) draw(); });
   return { unmount: off };

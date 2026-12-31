@@ -15,8 +15,9 @@ let last = {}; try { last = JSON.parse(sessionStorage.getItem('tabs')) ?? {}; } 
 function enter(name, space = SPACE[name] ?? (Object.hasOwn(BAND, history.state?.space ?? '') ? history.state.space : root.dataset.space)) { // -> has the place changed?
   const turned = root.dataset.space !== space; root.dataset.space = space;
   if (history.state?.space !== space) history.replaceState({ ...history.state, space }, '');
+  const of = { next: 'next', long: 'courses' }[/^(course|profs?)$/.test(name) && space]; // a course or a professor belongs to the Courses tab of its place
   const mark = (a, on, how) => (on ? a.setAttribute('aria-current', how) : a.removeAttribute('aria-current'));
-  for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav === name; mark(a, on, 'page'); if (on && a.closest('.tabs')) last[space] = a.getAttribute('href'); }
+  for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav === name; mark(a, on || (a.dataset.nav === of), on ? 'page' : 'true'); if (on && a.closest('.tabs')) last[space] = a.getAttribute('href'); }
   for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan)?$/.test(last[k])) a.href = last[k]; }
   try { sessionStorage.setItem('tabs', JSON.stringify(last)); } catch { /* as above */ }
   document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => { m.content = BAND[space][i]; });
@@ -75,6 +76,16 @@ async function route(D) {
   idle(() => { if (!navigator.connection?.saveData) for (const n of (Object.hasOwn(LIKELY, name) ? LIKELY[name] : [])) ROUTES[n]().catch(() => {}); });
 }
 
+// How many changes to the student's own classes they have not seen yet, on the What changed tab.
+function badge(D) {
+  const tab = document.querySelector('[data-nav=changes]'); let last = 0;
+  const count = async () => {
+    const my = ++last, n = await (await import('./lib/changes.js')).newForMe(D, store); if (my !== last) return;
+    tab.querySelector('.badge')?.remove(); if (n) tab.append(h('span.badge', String(n), h('span.sr-only', ' new for your classes')));
+  };
+  store.subscribe((_, what) => { if (/schedule|changes|undo|import|other tab/.test(what)) count(); }); count();
+}
+
 // Evaluations the student imported into this browser. Never blocks the first screen.
 async function evals() {
   try {
@@ -123,5 +134,5 @@ try {
     if (to) { e.preventDefault(); to.focus(); to.scrollIntoView(); }
   });
   addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(D); });
-  await route(D); evals();
+  await route(D); evals(); idle(() => badge(D));
 } catch (e) { console.error(e); mountIn(main, h('div.page', h('h1', 'The course list did not load'), h('p', 'Check your connection, then reload. Your saved picks are safe.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }

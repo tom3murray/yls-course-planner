@@ -17,7 +17,7 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist thead .hist-n{color:var(--ink);font-weight:700}
 .hist-n strong{display:inline-block;min-width:2ch;font-size:21px;line-height:1;font-weight:500}.hist-n.is-curve strong{font-weight:700}
 .hist .is-current>*{background:var(--panel)}
-.hist-more{margin-top:var(--s3)}
+.hist-more{margin-top:var(--s3)}.hist-more[hidden]{display:none}
 .hist-quiet{color:var(--muted)}
 /* A tight table: words may wrap before anything is cut off. */
 @container hist (max-width:1150px){.hist table{font-size:14px}.hist th,.hist td{padding-right:14px}.hist-prof{min-width:110px}.hist-work,.hist-type,.hist-limit,.hist thead th{white-space:normal}.hist-n .hist-quiet{white-space:normal}}

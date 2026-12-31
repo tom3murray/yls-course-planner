@@ -2,6 +2,7 @@
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
 import { isTransfer, isAway, termsOf, picksOf } from './store.js';
+import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
@@ -113,11 +114,15 @@ export function shelf(state, terms, D) { // saved courses with no term yet
 
 // ---- picker order
 export const NARROW = /clinic|fieldwork|directed research|externship|project|reading group|rdggrp|forum|colloquium|workshop/i;
-const standing = (g) => { const o = g.off.at(-1); return Math.min(new Set(g.off.map((x) => x.t)).size, 6) * 0.05 + (o ? Math.min(o.cap ?? 0, 80) / 80 * 0.4 : 0) - (NARROW.test(g.title) ? 0.4 : 0); }; // broad, recurring courses first
+// How common a choice it is, 0 to 1: the courses most students take, in most years, come before a seminar of twelve. Seats stand in until enrollment has loaded.
+export const standing = (g, D) => {
+  const last = [...new Set(g.off.map((o) => o.t))].sort().slice(-4), ns = g.off.filter((o) => last.includes(o.t)).map((o) => sizeOf(o, D)?.n ?? Math.min(o.cap ?? 0, 60) / 2);
+  return Math.min(Math.max(0, ...ns), 80) / 80 * 0.7 + last.length / 4 * 0.3 - (NARROW.test(g.title) ? 0.5 : 0);
+};
 export function rankFor(term, state, D, groups) { // no groups given: browse, best first; given (search hits): keep offered ones first
   const placed = placedIn(state, Object.keys(state.plan)), first = term === state.profile.start && !isTransfer(state);
   return (groups ?? D.groups).map((g, i) => {
     const p = chanceIn(g.id, term, D), like = +isSaved(state, g.id);
-    return { g, p, placed: placed.get(g.id), s: groups ? (p >= WEAK ? 100 : 0) + like * 4 - i : p * 2 + like * 2 + standing(g) - (placed.has(g.id) ? 3 : 0) };
+    return { g, p, placed: placed.get(g.id), s: groups ? (p >= WEAK ? 100 : 0) + like * 4 - i : Math.min(p, 0.5) * 2 + like * 2 + standing(g, D) - (placed.has(g.id) ? 3 : 0) };
   }).filter((x) => groups || (x.p > 0.05 && (first || !x.g.off.at(-1)?.req.includes('first')))).sort((a, b) => b.s - a.s || a.g.title.localeCompare(b.g.title));
 }

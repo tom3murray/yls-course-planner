@@ -3,12 +3,13 @@
 import { h, icon } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, timeRange, time, meets, lastName } from '../lib/format.js';
 
-const SHORT = { administrative: 'Admin', constitutional: 'Con', constitution: 'Const.', criminal: 'Crim', procedure: 'Pro', corporations: 'Corps', corporate: 'Corp.', corporation: 'Corp.', international: "Int'l", federal: 'Fed', jurisdiction: 'Juris.', property: 'Prop.', contracts: 'K', evidence: 'Evid.', introduction: 'Intro', advanced: 'Adv.', legislation: 'Legis.', regulation: 'Reg.', environmental: 'Envtl.', intellectual: 'IP', securities: 'Secs.', taxation: 'Tax', professional: 'Prof.', responsibility: 'Resp.', fundamentals: 'Fund.', organizations: 'Orgs', business: 'Biz', clinic: 'Clinic', seminar: 'Sem.', practicum: 'Prac.', litigation: 'Lit.', immigration: 'Immig.', antitrust: 'Antitr.', bankruptcy: 'Bankr.', government: "Gov't", american: 'Am.', history: 'Hist.', philosophy: 'Phil.', economics: 'Econ.', comparative: 'Comp.' };
-
+// The names students use, for a narrow column. Other words stay whole: the browser hyphenates a long one, and an ellipsis ends a long title.
+const SHORT = { administration: 'Admin', administrative: 'Admin', advanced: 'Adv.', business: 'Biz', civil: 'Civ', constitutional: 'Con', corporations: 'Corps', criminal: 'Crim', environmental: 'Envtl.', federal: 'Fed', government: "Gov't", international: "Int'l", introduction: 'Intro', litigation: 'Lit.', organizations: 'Orgs', taxation: 'Tax', and: '&' };
+const KNOWN = [[/^criminal law and administration/i, 'Crim Law'], [/^property and regulation/i, 'Property'], [/^intellectual property/i, 'IP'], [/^professional responsibility/i, 'Prof. Resp.'], [/^statutory interpretation.*/i, 'Stat Interp'], [/^(advanced )?media freedom.*/i, '$1Media Freedom'], [/^(crim|civ)(inal|il) procedure/i, '$1 Pro']];
 export function shortTitle(title) {
-  const words = title.replace(/\(.*?\)/g, '').split(/[:—]/)[0].trim().replace(/^(\[(The|A)\]|The|A) /, '').split(/[\s/]+/).filter(Boolean);
-  const out = words.map((w) => { const k = w.toLowerCase().replace(/[,.;]/g, ''); return SHORT[k] ?? (w.length > 8 ? w.slice(0, 6) + '.' : w.replace(/[,;]$/, '')); });
-  return out.filter((w, i) => i === 0 || !/^(of|and|the|in|to|for|on|&)$/i.test(w)).slice(0, 3).join(' ');
+  let t = title.replace(/\(.*?\)/g, '').split(/[:—]/)[0].trim().replace(/^(\[(The|A)\]|The|A) /, '');
+  for (const [re, name] of KNOWN) t = t.replace(re, name);
+  return t.split(/\s+/).map((w) => SHORT[w.toLowerCase()] ?? w).join(' ');
 }
 export const tone = (g) => { let n = 0; for (const c of String(g)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n % 8; };
 
@@ -48,7 +49,8 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   let state = { offerings, fill, empty }, color = new Map(), lineH = 15;
 
   function block(b, lo, ppm) {
-    const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= 50 + flag, showProf = height >= 74 + flag && (o.prof?.length ?? 0) > 0;
+    const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= 50 + flag, short = shortTitle(o.title), full = lineH === 15 ? Math.min(3, short.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
+    const showProf = height >= Math.max(74, 41 + full) + flag && (o.prof?.length ?? 0) > 0;
     const lines = Math.max(1, Math.floor((height - 9 - flag - (showTime ? 16 : 0) - (showProf ? 16 : 0)) / lineH));
     const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end)}`, o.prof?.length && ` ${o.prof.join(', ')}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
     return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : ''), {
@@ -57,7 +59,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       onClick: onPick && (() => onPick(o)),
     },
     clash && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
-    h('span.week-title.week-full', o.title), h('span.week-title.week-short', shortTitle(o.title)),
+    h('span.week-title.week-full', o.title), h('span.week-title.week-short', { lang: 'en' }, short),
     showTime && [h('span.week-meta.week-time', timeRange(start, end)), h('span.week-meta.week-start', time(start))],
     showProf && h('span.week-meta.week-prof', profs(o)));
   }

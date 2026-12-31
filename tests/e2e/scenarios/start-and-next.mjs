@@ -24,16 +24,18 @@ export default {
     await s.page.reload(); await t.ready(s.page);
     assert.doesNotMatch(await mainText(s.page), /Which class are you in/); assert.ok(await s.page.getByRole('region', { name: data.nextTerm.label }).isVisible());
   },
-  async 'schedules A, B and C are separate, and removal can be undone'(t) {
+  async 'schedules are separate, only those in use show, and removal can be undone'(t) {
     const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) });
     await s.goto();
     const tabs = s.page.getByRole('group', { name: 'My schedules' }).getByRole('button'), shown = () => s.page.locator('.classes tbody .offer-title').allInnerTexts();
-    assert.equal(await tabs.count(), 3); assert.deepEqual(await shown(), [a.title]);
+    assert.equal(await tabs.count(), 2); assert.deepEqual(await shown(), [a.title]);
     await tabs.nth(1).click(); assert.deepEqual(await shown(), [b.title]);
     await s.page.getByRole('button', { name: /^Remove / }).click(); assert.deepEqual([await picks(s.page, 0), await picks(s.page, 1)], [[a.crn], []]);
     await s.page.getByRole('button', { name: 'Undo' }).last().click(); assert.deepEqual(await picks(s.page, 1), [b.crn]);
-    await tabs.nth(2).click(); assert.deepEqual(await picks(s.page, 2), []);
+    await more(s.page, 'Try another version'); await s.page.getByRole('button', { name: 'Start empty' }).click(); assert.equal(await tabs.count(), 3); assert.deepEqual(await picks(s.page, 2), []);
     await s.page.reload(); await t.ready(s.page); assert.equal(await tabs.nth(2).getAttribute('aria-pressed'), 'true', 'still open after a reload');
+    await more(s.page, 'Delete Schedule C'); await more(s.page, 'Delete Schedule A'); assert.equal(await tabs.count(), 0, 'one schedule needs no tabs'); assert.deepEqual(await picks(s.page, 0), [b.crn]);
+    await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual([await picks(s.page, 0), await picks(s.page, 1)], [[a.crn], [b.crn]]);
   },
   async 'the schedule page has no rating control'(t) {
     const s = await t.open({ state: seeded() }), { a } = sample();
@@ -95,21 +97,21 @@ export default {
     const d = s.page.getByRole('dialog'); assert.match(await d.innerText(), /Evidence[\s\S]*Administrative Law/);
     await d.getByRole('button', { name: 'Open this one' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 1);
   },
-  async 'a full schedule offers no options, an empty one starts from A, and a new page leaves nothing behind'(t) {
+  async 'a full schedule offers no options, another version starts from a copy, and a new page leaves nothing behind'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && o.u >= 3), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), full = [];
     for (const o of l) if (full.reduce((k, x) => k + x.u, 0) + o.u <= 16 && !full.some((x) => x.g === o.g || hit(x, o))) full.push(o);
     const s = await t.open({ state: on(full.map((o) => o.crn)) });
     await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ (enrolled, \d+ seats )?in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
     await more(s.page, 'Build a schedule for me'); const d = s.page.getByRole('dialog');
     assert.equal((await d.locator('.sg p').first().innerText()).trim(), 'Your schedule is already full. Remove a class or raise the most units.'); assert.deepEqual(await d.locator('.sg button').allInnerTexts(), ['Change what we use']);
-    await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: /^Schedule B/ }).click();
-    await s.page.getByRole('button', { name: 'Start from a copy of schedule A' }).click(); assert.deepEqual(await picks(s.page, 1), full.map((o) => o.crn).sort());
+    await s.page.keyboard.press('Escape'); await more(s.page, 'Try another version');
+    await s.page.getByRole('button', { name: 'Start from a copy' }).click(); assert.deepEqual(await picks(s.page, 1), full.map((o) => o.crn).sort());
     await s.page.locator('.toast').waitFor(); await t.nav(s.page, 'about'); assert.equal(await s.page.locator('.toast').count(), 0);
   },
   async 'removing a class moves to the next one, Ctrl+Z brings it back in its color, and a switch clears the message'(t) {
     const l = [], hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2]));
     for (const o of nextOfferings) if (o.m.length && l.length < 4 && !l.some((x) => x.g === o.g || hit(x, o))) l.push(o);
-    const s = await t.open({ state: on(l.map((o) => o.crn)) }); await s.goto();
+    const s = await t.open({ state: on(l.map((o) => o.crn), [l[0].crn]) }); await s.goto();
     const dots = () => s.page.locator('.classes-dot').evaluateAll((d) => d.map((x) => x.className)), was = await dots(), rm = s.page.locator('.classes-x button');
     await rm.nth(1).click(); assert.deepEqual(await dots(), was.filter((_, i) => i !== 1)); assert.ok(await rm.nth(1).evaluate((b) => b === document.activeElement));
     await s.page.keyboard.press('Control+z'); assert.deepEqual(await dots(), was);

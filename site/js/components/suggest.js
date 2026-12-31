@@ -5,7 +5,7 @@ import { buildSchedules, needsNow, DEFAULTS } from '../lib/suggest.js';
 import { makeSearch } from '../lib/search.js';
 import { loadEvals, evalsLoaded } from '../lib/evals.js';
 import { withUnits } from '../lib/schedule.js';
-import { schedOf, picksOf } from '../lib/store.js';
+import { schedOf, schedLabel, picksOf } from '../lib/store.js';
 import { tones } from './week.js';
 
 const count = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
@@ -70,12 +70,12 @@ export function openScheduleBuilder({ D, store, term = D.next }) {
 
   // ---- the schedules
   function use(r) {
-    save(); close(); let name, was;
+    save(); close(); let at, was;
     const undo = store.update('schedule', (s) => { // an empty schedule is used first, so nothing is lost
       const x = (s.sched[term] ??= schedOf(term, s)), empty = x.list.findIndex((l) => !l.picks.length), i = !x.list[x.active].picks.length ? x.active : empty < 0 ? x.active : empty;
-      if (i !== x.active) was = x.list[x.active].name; x.list[i].picks = [...r.crns]; x.active = i; name = x.list[i].name;
+      if (i !== x.active) was = x.active; x.list[i].picks = [...r.crns]; x.active = i; at = i;
     });
-    toast(`Saved as schedule ${name}.${was ? ` Schedule ${was} is still there.` : ''}`, { label: 'Undo', onClick: undo });
+    toast(was == null ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}. ${schedLabel(term, was)} is still there.`, { label: 'Undo', onClick: undo });
   }
   function card(r, i) {
     const os = r.crns.map((x) => D.offering.get(`${term}-${x}`)), hid = 'sg' + ++uid, color = tones(os, false), free = [1, 2, 3, 4, 5].filter((d) => !os.some((o) => o.m.some((m) => m[0] === d))).map((d) => DAYS_LONG[d]), chosen = store.get().plan[term];

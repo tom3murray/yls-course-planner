@@ -61,7 +61,7 @@ test('new since the last visit: only classes in a schedule, by when we first sho
   const st = (prefs) => { const s = { sched: { [T]: { list: [{ picks: ['100'] }] } }, prefs }; return { get: () => s, update: (_, f) => f(s) }; }, D = { next: T, checkedAt: '2027-01-08T00:00:00Z', offering: new Map([['202701-100', { g: 'x' }]]), group: new Map() };
   globalThis.fetch = async () => { throw new Error('offline'); }; assert.equal(await newForMe(D, st({ changes: { seen: '1' } })), 0);
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ logAt: at, entries }) });
-  assert.equal(await newForMe(D, st({ changes: { seen: '2027-01-05T00:00:00Z' } })), 1); const first = st({}); assert.equal(await newForMe(D, first), 0); assert.equal(first.get().prefs.changes.seen, D.checkedAt);
+  assert.equal(await newForMe(D, st({ changes: { seen: '2027-01-05T00:00:00Z' } })), 1); const first = st({}); assert.equal(await newForMe(D, first), 0); assert.equal(first.get().prefs.changes, undefined, 'a badge writes nothing');
   assert.equal(matcher(st({}).get(), D)(entries[2]), 'section');
   const s = st({ changes: { seen: '0' } }); assert.equal(visit(s, entries, D, 1e12), '0'); assert.equal(visit(s, entries, D, 1e12 + 6e4), '0', 'a reload is the same visit'); assert.equal(await newForMe(D, s), 0); assert.notEqual(visit(s, entries, D, 1e12 + 36e5), '0');
   assert.match(dayOf('2026-12-23T02:00:00Z'), /December 22/);

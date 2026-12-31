@@ -28,10 +28,10 @@ export function mount(el, { D, store }) {
   const focusKey = (k) => { const x = k && [...page.querySelectorAll('[data-f]')].find((e) => e.dataset.f === k); x?.focus({ preventScroll: true }); if (x) x.scrollIntoView({ block: 'nearest' }); return !!x; };
   const free = () => terms().filter((t) => !P.isAway(S(), t)), firstTerm = (t) => t === S().profile.start && !P.isTransfer(S()); // the school assigns the first term
   const later = () => free().filter((t) => t > D.next && !firstTerm(t)), targets = (from) => (from < D.next ? free().filter((t) => t < D.next) : later()).filter((t) => t !== from);
-  const NEXT = termLabel(D.next), schedName = () => { const x = store.schedOf(D.next), n = x.list[x.active].name; return n.length === 1 ? `schedule ${n}` : n; }, toSchedule = (text, props) => h('a', { href: '#/', ...props }, text);
+  const NEXT = termLabel(D.next), schedName = () => store.schedLabel(D.next), toSchedule = (text, props) => h('a', { href: '#/', ...props }, text);
 
   // ---- changes to the board
-  const dropIn = (term, entry) => (s) => N.edit(s, term, D, (l) => { if (!entry.g || !l.some((x) => x.g === entry.g)) l.push(entry); });
+  const dropIn = (term, entry) => (s) => N.edit(s, term, D, (l) => { if (!entry.g || !l.some((x) => x.g === entry.g)) l.push(entry); if (entry.g && P.isSaved(s, entry.g)) delete s.interest[entry.g]; }); // it has a term now
   const addTo = (term, g) => act(`Added ${D.group.get(g).title} to ${termLabel(term)}.`, dropIn(term, P.makeEntry(g, term, D)));
   const change = (term, i, fn) => store.update('plan', (s) => N.edit(s, term, D, (l) => fn(l[i])));
   function moveTo(from, i, to) {
@@ -51,8 +51,10 @@ export function mount(el, { D, store }) {
     mountIn(page, pageHead()); const { classCards, saveDates } = await dates(); if (S().profile.start) return;
     mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'Which class are you in?'), h('p.muted', 'Then you see every term through graduation, and what your degree still needs.'),
       h('div.plan-years', classCards(D).map((x) => h('button.btn', { type: 'button', onClick: () => { saveDates({ D, store }, { start: x.start, grad: x.grad }); announce(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`); page.querySelector('h1').focus(); } }, h('strong', x.label), h('span.muted.small', x.text)))),
-      h('p', btn('.link', 'I transferred, or I am in a joint degree', () => openDates({ D, store })))));
+      h('p', btn('.link', 'I transferred, or I am in a joint degree', () => openDates({ D, store })))), waiting());
   }
+
+  const waiting = () => { const l = Object.keys(S().interest).filter((g) => P.isSaved(S(), g) && D.group.has(g)).map((g) => D.group.get(g).title).sort(); return l.length > 0 && h('p.muted', `Already in your plan, with no term yet: ${l.join('; ')}.`); };
 
   // ---- what to say about a course: only what the student can act on, most pressing first. [{text, long, to}]
   function notes(e, term, all) {
@@ -141,7 +143,7 @@ export function mount(el, { D, store }) {
   }
 
   // ---- terms
-  function column(term, all, warns, todo) { // todo: the one term to fill in first, which gets the primary button
+  function column(term, all, warns) {
     const l = all.plan[term] ?? [], ph = P.phase(term, D), name = termLabel(term), first = firstTerm(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D), head = (...x) => h('header', h('h3', name), x);
     if (P.isAway(S(), term)) return h('section.plan-term.away' + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'aria-label': name }, head(h('span.plan-sum', 'At your other school')));
     const need = !first && l.length > 0 && hi < P.LOW, over = ph !== 'taken' && !first && lo > P.HIGH && `${lo} units is over the 16-unit maximum.`, low = ph === 'taken' && need;
@@ -155,7 +157,7 @@ export function mount(el, { D, store }) {
       l.length > 0 && h('ul.plan-cards', l.map((e, i) => card(e, i, term, all))),
       low && h('p.muted.small.plan-low', 'Under 12 units. Is anything missing?'),
       ph === 'next' ? h('p.plan-go.no-print', l.length > 0 && `From ${schedName()}. `, toSchedule(l.length ? 'Change it' : `Make your ${NEXT} schedule`, { 'data-f': term + '|add' }))
-        : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn' + (term === todo ? '.primary' : '')) + '.no-print', l.length ? 'Edit' : [icon('plus'), 'Add what I took'], () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
+        : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn') + '.no-print', l.length ? 'Edit' : [icon('plus'), 'Add what I took'], () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
           : !first && btn('.link.plan-add.no-print', [icon('plus'), 'Add a course'], () => openPicker({ term }), props('Add a course to')),
       msgs.length > 0 && h('footer', msgs.map((w) => h('p', icon('warn'), h('span', w)))));
   }
@@ -163,8 +165,8 @@ export function mount(el, { D, store }) {
   // ---- saved courses that are in no term yet: drag one, or press it and choose
   function saved(all) {
     const items = P.shelf(all, free(), D); if (!items.length || !later().length) return null;
-    return h('section.plan-saved.no-print', h('h2', 'Saved, not in a term yet'), h('div', items.map((g) => {
-      const t = D.group.get(g).title, choose = () => { const close = open('Add ' + t, h('div.stack', h('h3', 'When will you take it?'), termChoices(g, later(), (x) => { close(); addTo(x, g); focusKey(`${x}|${list(x).findIndex((e) => e.g === g)}`); }), h('p.muted.small', 'How likely it is to run is our estimate.'), h('p', h('a', { href: '#/course/' + encodeURIComponent(g) }, 'Past classes and professors')))); };
+    return h('section.plan-saved.no-print', h('h2', 'Term not decided'), h('div', items.map((g) => {
+      const t = D.group.get(g).title, choose = () => { const close = open('Add ' + t, h('div.stack', h('h3', 'When will you take it?'), termChoices(g, later(), (x) => { close(); addTo(x, g); focusKey(`${x}|${list(x).findIndex((e) => e.g === g)}`); }), h('p.muted.small', 'How likely it is to run is our estimate.'), h('p', h('a', { href: '#/course/' + encodeURIComponent(g) }, 'Past classes and professors')), h('div', btn('', 'Remove from plan', () => { close(); act(`Removed ${t}.`, (s) => { delete s.interest[g]; }); })))); };
       return btn('', [icon('plus'), t], choose, { draggable: 'true', onDragstart: (ev) => { drag = { g }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', t); }, onDragend: () => { drag = null; }, 'data-f': `rated|${g}`, 'aria-label': `Add ${t} to a term` });
     })));
   }
@@ -176,18 +178,18 @@ export function mount(el, { D, store }) {
       btn('', 'Delete this plan', () => { const undo = store.removePlan(p.active); toast(`Deleted ${name}.`, { label: 'Undo', onClick: undo }); }, { 'data-f': 'top|delete' })];
   }
 
+  const share = () => btn('', [icon('share'), 'Share plan'], async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
   function render() {
-    const st = S(); if (!st.profile.start) { reqs = null; return setup(); }
+    const st = S(), phone = matchMedia('(max-width:760px)').matches; if (!st.profile.start) { reqs = null; return setup(); }
     const ts = terms(), key = document.activeElement?.dataset?.f, all = whole(), years = P.yearsOf(ts, P.isTransfer(st));
-    let rows = new Map(), word = null; try { const a = audit(st, D); word = a.headline; rows = new Map(a.terms.map((t) => [t.code, t.warnings])); } catch (e) { console.error(e); }
+    let rows = new Map(), word = null; try { const a = audit(st, D); word = a.blank.length ? null : a.headline; rows = new Map(a.terms.map((t) => [t.code, t.warnings])); } catch (e) { console.error(e); }
     reqs ? reqs.refresh() : (reqs = reqsPanel({ D, store, onOpen: openNeed }));
-    const todo = ts.find((t) => t < D.next && !P.isAway(st, t) && !(all.plan[t] ?? []).length);
     const lost = Object.entries(st.plan).filter(([t, l]) => !ts.includes(t) && l.length).reduce((n, [, l]) => n + l.length, 0);
     mountIn(page, pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my class or dates' })),
-      h('div.plan-actions.no-print', oldPlans(), btn('', [icon('share'), 'Share plan'], async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' }))),
+      h('div.plan-actions.no-print', oldPlans(), !phone && share())),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
     word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('span', word.text)),
-    h('div.plan-main', reqs.el, h('div', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.plan-year', { 'aria-label': y.label }, h('h2', y.label), y.terms.map((t) => column(t, all, rows.get(t) ?? [], todo))))), saved(all))));
+    h('div.plan-main', reqs.el, h('div', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.plan-year', { 'aria-label': y.label }, h('h2', y.label), y.terms.map((t) => column(t, all, rows.get(t) ?? []))))), saved(all), phone && h('p.plan-share.no-print', share()))));
     if (key && !document.querySelector('dialog[open]')) focusKeyQuiet(key);
   }
   const focusKeyQuiet = (k) => [...page.querySelectorAll('[data-f]')].find((e) => e.dataset.f === k)?.focus({ preventScroll: true });

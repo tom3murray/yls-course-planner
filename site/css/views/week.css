@@ -19,7 +19,7 @@
 @container (max-width:80px){
   .week-block>span{padding:0 2px}
   .week-title{font-size:11.5px;line-height:14px}.week-meta{font-size:11px;letter-spacing:-.02em}
-  .week .week-title.week-full{display:none}.week .week-title.week-short{display:-webkit-box}
+  .week .week-title.week-full{display:none}.week .week-title.week-short{display:-webkit-box;hyphens:auto;overflow-wrap:break-word}
 }
 /* Half-width lanes of a clash: the name runs down the block, so that words stay whole. */
 @container (max-width:44px){

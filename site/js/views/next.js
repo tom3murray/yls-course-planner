@@ -49,42 +49,47 @@ export function mount(el, { D, store }) {
   const sums = (l) => totals(withUnits(l, store.get().plan[term]));
   const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed`, { label: 'Undo', onClick: undo }); };
   const edit = (what, fn) => store.update(what, (s) => fn((s.sched[term] ??= store.schedOf(term, s))));
-  const long = (x) => (x.length === 1 ? 'Schedule ' + x : x);
-  function open(i) { store.setActive(term, i); announce(`${long(store.schedOf(term).list[i].name)}. ${sum.textContent}.`); }
+  const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);
+  function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
   function rename() {
     const x = store.schedOf(term), i = x.active;
     dialog('Rename this schedule', (close) => { const inp = h('input.input', { id: 'next-name', maxlength: 24, value: x.list[i].name });
       return h('form.stack', { onSubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) edit('schedule', (y) => { y.list[i].name = v; }); close(); } }, h('label', { for: 'next-name' }, 'Name'), inp, h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name'))); });
     document.getElementById('next-name')?.select();
   }
-  function copyTo(i, from = store.schedOf(term).active) {
-    const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[i].picks = [...x.list[from].picks]; y.active = i; });
-    toast(`Copied. You are now on ${long(x.list[i].name).replace(/^S/, 's')}.`, { label: 'Undo', onClick: undo });
+  function another() { // a second or third schedule, beside the one on screen
+    const x = store.schedOf(term), was = x.active, i = [0, 1, 2].find((k) => !shown().includes(k));
+    const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { y.list[was].open = true; Object.assign(y.list[i], { picks: [...picks], open: true }); y.active = i; });
+      toast(`This is ${label(i)}. ${label(was)} has not changed.`, { label: 'Undo', onClick: undo }); };
+    dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is. You can switch between the two and compare them.'),
+      h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
   }
-  function copy() { // an empty schedule is used without asking
-    const x = store.schedOf(term), i = x.list.findIndex((l) => !l.picks.length); if (i >= 0) return copyTo(i);
-    dialog('Which schedule should it replace?', (close) => h('div.stack', x.list.map((l, k) => k !== x.active && h('button.btn', { type: 'button', onClick: () => { close(); copyTo(k); } }, `${long(l.name)}, ${n(l.picks.length, 'class')}`))));
+  function remove() { // the last one left is simply "my schedule" again
+    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y) => {
+      y.list[i] = { name: 'ABC'[i], picks: [] }; y.active = rest[0];
+      if (rest.length === 1) { const [l] = y.list.splice(rest[0], 1); if (l.name.length === 1) l.name = 'A'; y.list = [l, ...'BC'].map((l) => l.picks ? l : { name: l, picks: [] }); y.active = 0; }
+    });
+    toast(`${name} deleted`, { label: 'Undo', onClick: undo });
   }
-  const emptyWeek = (x) => [h('p', 'Your week is empty.'), adder(''), // the one invitation: the button at the top waits until there is a class
-    x.active > 0 && x.list[0].picks.length > 0 && h('button.btn', { type: 'button', onClick: () => { copyTo(x.active, 0); heading.focus({ preventScroll: true }); } }, `Start from a copy of ${long(x.list[0].name).replace(/^S/, 's')}`)];
-  function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast(`${long(x.list[x.active].name)} cleared`, { label: 'Undo', onClick: undo }); }
+  const emptyWeek = () => [h('p', 'Your week is empty.'), adder('')]; // the one invitation: the button at the top waits until there is a class
+  function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   async function compare() {
     const { miniWeek } = await tools(); // my own schedules, side by side
     const x = store.schedOf(term), cols = x.list.map((l, i) => ({ l, i, os: l.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean) })).filter((c) => c.os.length);
     const free = (os) => [1, 2, 3, 4, 5].filter((d) => !totals(os).days.has(d)).map((d) => DAYS_LONG[d]).join(', ');
     dialog('Compare schedules', (close) => h('ul.next-compare', cols.map((c) => { const t = sums(c.os), hit = conflicts(c.os);
-      return h('li', h('h3', long(c.l.name), c.i === x.active && h('span.muted', ' (open now)')), h('p', h('strong', unitLine(t)[0]), `, ${n(t.exams, 'exam')}`, hit.length > 0 && [', ', h('span.next-warn', n(hit.length, 'clash'))]), miniWeek(c.os), h('ul', c.os.map((o) => h('li', nameOf(o, D), hasExam(o) && h('span.muted.small', `Exam: ${examWhen(o)}`)))),
+      return h('li', h('h3', label(c.i), c.i === x.active && h('span.muted', ' (open now)')), h('p', h('strong', unitLine(t)[0]), `, ${n(t.exams, 'exam')}`, hit.length > 0 && [', ', h('span.next-warn', n(hit.length, 'clash'))]), miniWeek(c.os), h('ul', c.os.map((o) => h('li', nameOf(o, D), hasExam(o) && h('span.muted.small', `Exam: ${examWhen(o)}`)))),
         h('p.muted.small', free(c.os) ? `Free on ${free(c.os)}` : 'Class every weekday'),
         c.i !== x.active && h('button.btn', { type: 'button', onClick: () => { close(); open(c.i); } }, 'Open this one')); })), { wide: true });
   }
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
-    const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0;
+    const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
     return [['Build a schedule for me', async () => (await tools()).openScheduleBuilder({ D, store, term })],
       x.list.filter((l) => l.picks.length).length > 1 && ['Compare schedules', compare],
-      full && ['Copy to another schedule', copy],
-      ['Rename', rename], mine.length > 0 && ['Add to calendar', async () => (await sharing()).openCalendar({ store, term, list: mine })], mine.length > 0 && ['Print', () => print()],
-      full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
+      full && shown().length < 3 && ['Try another version', another],
+      many && ['Rename', rename], mine.length > 0 && ['Add to calendar', async () => (await sharing()).openCalendar({ store, term, list: mine })], mine.length > 0 && ['Print', () => print()],
+      many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
   const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `A class (CRN ${crn})`; // a class that has left the catalog
   function problems(mine, lost, t) { // only what is wrong and can be fixed here
@@ -108,17 +113,18 @@ export function mount(el, { D, store }) {
   let at = null; // the schedule on screen
   function paint() {
     const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t);
-    if (at !== x.active) { if (at !== null) clearToast(); at = x.active; heading.dataset.name = cur.name; }
+    if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
+    const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     mountIn(sum, h('strong', total), aside); addBtn.hidden = share.hidden = !mine.length;
     keepFocus(page, () => {
-      mountIn(tabs, x.list.map((l, i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${long(l.name)}, ${n(l.picks.length, 'class')}`, onClick: () => open(i) }, l.name)));
+      mountIn(tabs, tabbed.map((i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, label(i))));
       const bad = problems(mine, lost, t); issues.hidden = !bad.length; mountIn(issues, bad);
       const exams = examList(mine), near = examIssues(mine).filter((e) => e.k !== 'overlap');
       mineBox.hidden = !mine.length;
       mountIn(mineBox, mine.length > 0 && [h('h2', 'My classes'), classTable(mine, { D, store, tones: tones(mine), onRemove: (o) => { const i = mine.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }),
         exams && [h('h2', 'Exams'), exams, near.length > 0 && h('p.muted', near.map((e) => e.text).join(' '))]]);
     }, () => heading);
-    wk.set({ offerings: mine, empty: emptyWeek(x) }); fit();
+    wk.set({ offerings: mine, empty: emptyWeek() }); fit();
   }
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, icon('plus'), 'Add classes'), addBtn = adder('.next-open');

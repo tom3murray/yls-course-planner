@@ -5,7 +5,7 @@ import { indexCore } from '../../site/js/lib/data.js';
 import * as sz from '../../site/js/lib/sizes.js';
 import { honorsWords, honorsStatus } from '../../site/js/lib/honors.js';
 import { workWords, lastName } from '../../site/js/lib/format.js';
-import { usualEnrollment, enrollmentRange } from '../../site/js/lib/usual.js';
+import { byProfessor, enrollmentRange } from '../../site/js/lib/usual.js';
 import { merge, readRows } from '../../scripts/update-enrollment.mjs';
 
 const off = (crn, t, prof, more) => ({ id: t + '-' + crn, t, crn, sec: '01', g: 'teapots', prof: [prof], gm: 1, hl: 2, ...more });
@@ -37,9 +37,9 @@ test('a past figure names other teachers, and says what the class was when it wa
 });
 test('usual enrollment is given per professor, next term\'s first, and skipped without data', () => {
   const g = D.group.get('teapots');
-  sz.useSizes(null); assert.equal(usualEnrollment(g, D), '');
+  sz.useSizes(null); assert.ok(byProfessor(g, D).every((x) => x.lo === null));
   sz.useSizes({ 202503: { 90001: [28, 30] }, 202601: { 90002: [41, 50] }, 202603: { 90003: [52, 60] } });
-  assert.equal(usualEnrollment(g, D), 'Alpha 28 (1 term), Beta 41 to 52 (2 terms)'); assert.equal(enrollmentRange(g, D), 'Usually 28 to 52');
+  assert.deepEqual(byProfessor(g, D).map((x) => [x.prof.join(), x.lo, x.hi]), [['Test Alpha', 28, 28], ['Test Beta', 41, 52]]); assert.equal(enrollmentRange(g, D), 'Usually 28 to 52');
   sz.useSizes({ 202601: { 90002: [41, 50] } }); assert.equal(enrollmentRange(g, D), '41 enrolled in Spring 2026');
 });
 test('Honors limit and exam words', () => {

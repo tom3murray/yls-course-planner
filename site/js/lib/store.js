@@ -126,6 +126,9 @@ if (typeof addEventListener === 'function' && typeof document !== 'undefined') {
 }
 // ---- shared selectors and actions
 export const schedOf = (term, s = get()) => s.sched[term] ?? emptySched();
+// Every term has room for three schedules, but a student sees only those in use. One on its own needs no letter.
+export const shownScheds = (term, s = get()) => { const x = schedOf(term, s); return x.list.flatMap((l, i) => (i === x.active || l.picks.length || l.open || l.name !== 'ABC'[i] ? [i] : [])); };
+export const schedLabel = (term, i, s = get()) => { const x = schedOf(term, s), n = x.list[i ?? x.active].name; return shownScheds(term, s).length < 2 ? 'my schedule' : n.length === 1 ? `Schedule ${n}` : n; };
 export const picksOf = (term, i, s = get()) => { const x = schedOf(term, s); return x.list[i ?? x.active]?.picks ?? []; };
 export const togglePick = (term, crn, i) => update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); k < 0 ? l.push(crn) : l.splice(k, 1); });
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });

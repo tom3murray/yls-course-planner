@@ -119,7 +119,7 @@ export default {
   async 'typing on a phone hides the bottom bar, and short windows fix nothing in place'(t) {
     const s = await t.open({ width: 390 });
     await s.goto('profs');
-    const bar = s.page.locator('nav.tabs[data-for=next]'); assert.ok(await bar.isVisible());
+    const bar = s.page.locator('nav.tabs[data-for=long]'); assert.ok(await bar.isVisible());
     await s.page.getByRole('searchbox').first().focus(); assert.ok(!(await bar.isVisible()), 'hidden while typing');
     await s.page.evaluate(() => document.activeElement.blur()); assert.ok(await bar.isVisible());
     const low = await t.open({ width: 640, height: 400, state: seeded() });

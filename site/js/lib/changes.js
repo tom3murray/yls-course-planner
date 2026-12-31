@@ -42,7 +42,7 @@ export function visit(store, all, D, now = Date.now()) {
 export async function newForMe(D, store) {
   try {
     const all = await loadChanges(), seen = store.get().prefs.changes?.seen;
-    if (!seen) { markSeen(store, latestAt(all, D)); return 0; } // a first visit starts counting now
+    if (!seen) return 0; // a first visit: the schedule page and the list itself start the count
     const why = matcher(store.get(), D);
     return all.filter((e) => e.t === D.next && isNew(e, seen) && why(e) === 'pick').length;
   } catch (e) { console.warn(e); return 0; }

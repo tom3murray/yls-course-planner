@@ -1,5 +1,3 @@
-/* The star that saves a course (used by several views) */
-.btn.save-btn{width:104px;padding:0 0 0 14px;justify-content:flex-start;font-weight:500}.save-btn .icon{color:var(--muted)}.btn.save-btn[aria-pressed=true]{background:var(--raise);color:var(--ink);border-color:var(--edge)}.save-btn[aria-pressed=true] .icon{fill:var(--link);color:var(--link)}
 /* Courses: search, one filter panel and the list, for next term (.is-next) and for all years (.is-long) */
 .courses.courses{display:flex;flex-direction:column;min-height:calc(100dvh - var(--top-h));padding-bottom:0}.courses [hidden]{display:none!important}
 .cheadline{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s4);margin-bottom:var(--s3)}.cheadline>*{margin:0!important}.cheadline h1:focus{outline:0}
@@ -7,10 +5,10 @@
 .cfilters{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s6);align-items:end;margin-top:var(--s3)}.cfilters fieldset{border:0;margin:0;padding:0}.cfilters legend,.cpick{padding:0;font-size:14px;font-weight:600}.cfilters legend{margin-bottom:5px}.cpick{display:grid;gap:5px;flex:1 1 200px}.cpick .input{font-weight:400;font-size:15px}
 .copts{display:flex;flex-wrap:wrap;gap:6px}.copts button{min-width:44px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-size:14px;cursor:pointer}.copts button:hover{border-color:var(--muted)}.copts button[aria-pressed=true]{background:var(--btn);border-color:var(--link);color:#fff}
 .ccheck{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}.ccheck input{width:18px;height:18px;margin:0;accent-color:var(--link)}
-.cdone.btn{display:none}.cstatus{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-height:44px;padding:6px 0;color:var(--muted);font-size:14px}.cstatus .count{margin:0 var(--s2) 0 0}.cchips{display:contents}.cstatus .btn.btn{min-height:32px;font-size:14px}.cchip.btn{padding:0 10px;font-weight:500}.cchip .icon{width:14px;height:14px}
+.cdone.btn{display:none}.cstatus{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-height:44px;padding:6px 0;color:var(--muted);font-size:14px}.cstatus .count{margin:0 var(--s2) 0 0}.cchips{display:contents}.csort{display:flex;align-items:center;gap:6px;margin-left:auto}.csort select{min-height:36px;padding:0 4px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:550;cursor:pointer}.csort option{background:var(--raise)}.courses .cabout{flex:1 0 100%;margin:-6px 0 0;max-width:none;font-size:14px;color:var(--muted)}.courses .cfresh{margin:0;padding:20px 0 28px}.cstatus .btn.btn{min-height:32px;font-size:14px}.cchip.btn{padding:0 10px;font-weight:500}.cchip .icon{width:14px;height:14px}
 .cnone{display:grid;gap:var(--s3);justify-items:start;padding:var(--s4) 0}.cnone p{margin:0}
-.is-next>.chead,.is-next .crow{grid-template-columns:minmax(0,2.5fr) minmax(136px,1.15fr) 44px minmax(0,.8fr) minmax(0,.95fr) minmax(0,.95fr) minmax(0,1.15fr) 42px 88px}
-.is-long>.chead,.is-long .crow{grid-template-columns:minmax(0,1.9fr) minmax(0,1.4fr) minmax(0,.95fr) minmax(0,1fr) minmax(0,1fr) 226px}
+.is-next>.chead,.is-next .crow{grid-template-columns:minmax(0,2.5fr) minmax(136px,1.15fr) 44px minmax(0,1.15fr) 42px minmax(0,.8fr) minmax(0,.95fr) minmax(0,.95fr) 88px}.cg{display:contents}
+.is-long>.chead,.is-long .crow{grid-template-columns:minmax(0,1.9fr) minmax(0,1.4fr) minmax(0,.95fr) minmax(0,1fr) minmax(0,1.1fr) 122px}
 .courses :is(.chead,.crow){display:grid;gap:0 20px}
 .chead{position:sticky;top:var(--top);z-index:3;background:var(--bg);align-items:end;padding:8px 0 7px;border-bottom:1px solid var(--edge);color:var(--muted);font-size:14px;line-height:1.25}
 .crow{align-items:start;padding:12px 0 13px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4;cursor:pointer;position:relative;scroll-margin:calc(var(--top) + 44px) 0 72px}
@@ -21,27 +19,30 @@
 .crow small{display:block;font-size:14px;color:var(--muted)}:is(.c-ran,.c-soon) small::first-letter{text-transform:uppercase}.c-when>span{display:block}.c-when span span{white-space:nowrap}
 .crow .cnote{color:var(--accent);font-size:14px;font-weight:550}.crow .cnote.is-soft{color:var(--muted);font-weight:400}.is-long .crow .cnote.is-soft{color:var(--link);font-weight:550}.cnote:empty{display:none}
 .cadd.btn{min-height:36px;padding:0 12px;font-size:15px}.cadd.is-on{background:none;border-color:transparent;color:var(--muted)}.cadd.is-on:hover{border-color:var(--line);color:var(--ink)}
-.cacts{display:flex;gap:var(--s2)}.cacts .btn.save-btn{min-height:36px;width:96px;padding-left:10px;font-size:15px}.cacts .cadd{flex:1}
+.cacts .cadd{width:100%}.cfoot{margin:var(--s4) 0 0}
 .cw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .courses .cpart{margin:0;padding:28px 0 8px;border-bottom:1px solid var(--line);font-size:16px}.vlist-row:first-child>.cpart{padding-top:14px}
 /* Where the schedule stands, while choosing classes */
 .cbar{position:sticky;bottom:var(--bar-h);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:auto;padding:8px 0;font-weight:600}.cbar::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);background:var(--panel);border-top:1px solid var(--line)}.cbar .btn{flex:none}.is-long{padding-bottom:var(--s6)!important}
 body:has(.cbar) .toasts{bottom:calc(var(--bar-h) + 72px)}html[data-typing] .cbar{display:none}
 @media(max-width:1080px){.courses .chead{display:none}.cw{position:static;width:auto;height:auto;clip-path:none;white-space:normal}.c-work.is-none{display:none}
-.courses .crow{display:flex;flex-wrap:wrap;gap:0;padding:14px 0;position:relative}.courses .crow>*{flex:none;max-width:100%}.courses .crow :is(.c-title,.c-when,.c-who){flex:1 0 100%}.courses .crow .c-title{padding-right:92px}.crow .cadd{position:absolute;right:0;top:12px}
+.courses .crow{display:flex;flex-wrap:wrap;gap:0;padding:14px 0;position:relative}.courses .crow>*{flex:none;max-width:100%}.courses .crow :is(.c-title,.c-who){flex:1 0 100%}.courses .crow .c-title{padding-right:92px}.is-long .crow .c-title{padding-right:124px}.crow .cadd{position:absolute;right:0;top:12px}
 .crow small{display:inline;font-size:inherit}:is(.c-ran,.c-soon) small::first-letter{text-transform:none}.c-when>span{display:inline}.c-when>span+span::before{content:"; "}
-.is-next .crow>div:nth-child(n+3):not(:empty){color:var(--muted);font-size:14px}.is-next .crow>div:nth-child(n+3):not(:empty):has(~div:not(:empty,.is-none))::after{content:",\00a0"}
+.is-next .crow .cg{display:block;flex:1 0 100%}.cg.is-soft{color:var(--muted);font-size:14px}.cg>div{display:inline}.cg>div:not(:empty):has(~div:not(:empty,.is-none))::after{content:", "}.cg>.c-size:not(:empty)::after,.cg>.c-seats:not(:empty)::after{content:". "!important}.cg>.c-seats{display:inline-block}.c-work:not(.is-none)+.is-low{text-transform:lowercase}
 .is-next .crow .c-title{display:contents}.is-next .crow :is(h2,.c-prof,.cnote){flex:1 0 100%}.is-next .crow h2{padding-right:92px}.is-next .crow .cnote{order:9}
-.is-long .crow .c-title{padding:0}.is-long .crow>div:not(.c-title,.cacts){flex:1 0 100%}.is-long .crow>div:empty{display:none!important}.is-long .cacts{margin-top:10px;width:100%;max-width:340px}.is-long .cadd{position:static}}
-@media(max-width:760px){.cdone.btn{display:flex;flex:1 0 100%}.cfilters .ccheck{flex:1 0 100%;margin-bottom:-12px}.cbar{font-size:15px;line-height:1.3}.copts button,.ccheck,.cadd.btn.btn,.cstatus .btn.btn,.cacts .btn.save-btn{min-height:44px}.cfilters{gap:var(--s4)}.cpick{flex-basis:calc(50% - 8px)}}
+.is-long .crow>div:not(.c-title,.cacts){flex:1 0 100%}.is-long .crow>div:empty{display:none!important}.is-long .cadd{width:auto}.is-long .crow:not(:has(.cadd)) .c-title{padding:0}}
+@media(max-width:760px){.cdone.btn{display:flex;flex:1 0 100%}.cfilters .ccheck{flex:1 0 100%;margin-bottom:-12px}.cbar{font-size:15px;line-height:1.3}.copts button,.ccheck,.csort select,.cadd.btn.btn,.cstatus .btn.btn{min-height:44px}.cfilters{gap:var(--s4)}.cpick{flex-basis:calc(50% - 8px)}.cpick:nth-of-type(-n+2){flex-basis:100%}}
 /* On a phone the title and the professor are both finger-sized: each grows away from the other. */
 @media(max-width:760px){main .view .crow h2 :is(.offer-title,a:not(.btn)){padding-block:17px 3px;margin-block:-17px -3px}main .view .crow :is(.c-prof,.c-who) a:not(.btn){padding-block:3px 17px;margin-block:-3px -17px}}
 @media screen and (max-height:480px){.cbar,.chead{position:relative;top:auto;bottom:auto}}
 /* Course page */
-.course h1{margin-bottom:var(--s2)}.course-lede{margin-bottom:var(--s4)}.course-lede p{margin:0 0 2px}
-.course section{margin-top:var(--s6)}.course-name{white-space:nowrap}.course-act:empty{display:none}
-.course-in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;min-height:40px}.course-in>.icon{color:var(--link)}.course-in select.input{width:auto}
-.course-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 72px;align-items:start}
-.course-desc{max-width:68ch;overflow-wrap:anywhere;margin-bottom:var(--s3)}.course-plan:not(:empty){margin-top:var(--s3)}
-.course-secs{list-style:none;margin:0;padding:0}.course-secs li{display:flex;justify-content:space-between;align-items:center;gap:var(--s4);padding:12px 0;border-bottom:1px solid var(--line)}.course-secs li:last-child{border:0}.course-secs p{margin:2px 0 0}
-@media(max-width:900px){.course-cols{grid-template-columns:minmax(0,1fr)}.course section{margin-top:var(--s5)}}
+.course h1{margin-bottom:var(--s2)}.course-lede p{margin:0 0 2px}.course section{margin-top:var(--s6)}
+/* What it is about, beside when and with whom. On a phone the choice comes first. */
+.course-cols{display:grid;grid-template-columns:minmax(0,740px) 372px;gap:0 88px;align-items:start;margin-top:var(--s5)}.course-side{grid-area:1/2;display:grid;gap:var(--s5)}.course .course-cols>section{grid-area:1/1;margin:0}.course .course-side section{margin:0}.course :is(.course-side,.course-cols>section) h2{font-size:18px;margin-bottom:var(--s2)}
+.course-desc{max-width:68ch;overflow-wrap:anywhere;margin-bottom:var(--s3)}.course-desc .is-folded{max-height:480px;overflow:hidden;mask:linear-gradient(#000 80%,transparent)}.course-desc .desc:focus{outline:0}.course-desc .btn.link{padding:0}
+.course-secs{list-style:none;margin:0;padding:0}.course-secs li+li,.course-more[open] .course-secs{border-top:1px solid var(--line);padding-top:var(--s3);margin-top:var(--s3)}.course-secs p{margin:0;font-size:15px}.course-secs .course-who{font-size:16px;font-weight:600}.course-secs .btn:not(.link){margin-top:var(--s2)}.course-secs .course-note{color:var(--accent)}.course-more summary{cursor:pointer;color:var(--link);padding:10px 0}
+.course-secs .course-in{display:flex;align-items:center;gap:6px;min-height:40px;margin-top:var(--s2)}.course-in>.icon{color:var(--link)}
+.course-when{list-style:none;margin:0 0 var(--s1);padding:0}.course-when li{display:grid;grid-template-columns:112px 1fr;padding:3px 0;font-size:15px}.course-when strong{font-weight:600}.course-side section>p{margin:0}.course-side .course-planned:not(:empty){margin-top:var(--s2)}.course-side .plan-it{margin-top:var(--s3)}
+.course .course-profs{margin-top:var(--s5)!important}.course-profs table{width:100%;max-width:68ch;font-size:15px}.course-profs :is(th,td){padding:7px 0;vertical-align:baseline;text-align:left}.course-profs :is(td,th:nth-child(2)){text-align:right;white-space:nowrap;padding-left:var(--s4)}.course-profs tbody th{font-size:15px;font-weight:550;color:var(--ink)}.course-profs tbody span{display:block;font-size:14px;font-weight:400;color:var(--muted)}
+.course-mine .input{max-width:640px}
+@media(max-width:900px){.course-cols{grid-template-columns:minmax(0,1fr);gap:var(--s5)}.course .course-cols>:is(.course-side,section){grid-area:auto}.course section{margin-top:var(--s5)}}

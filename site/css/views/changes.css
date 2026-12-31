@@ -1,6 +1,6 @@
 /* changes */
 .changes-page.changes-page > * { max-width: 860px; }
-.changes-when { margin-bottom: var(--s4); }
+.changes-page .changes-end { margin: var(--s5) 0 0; }
 .changes-notice { padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
 .changes-filters { display: flex; gap: var(--s2); margin-block: var(--s4); }
 .changes-filters input { flex: 1; }

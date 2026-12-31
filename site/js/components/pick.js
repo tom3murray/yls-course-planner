@@ -29,7 +29,7 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
   };
   let term = x.term ?? firstDraft(), shown = 30, hits = [], close;
   const terms = h('div.plan-when', { role: 'group', 'aria-label': 'Term' }), have = h('div'), head = h('p.muted.small'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' });
-  const q = h('input.input', { type: 'search', placeholder: 'Search courses, such as crim pro or fed courts', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; draw(); sayHits(q, hits.length); },
+  const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; draw(); sayHits(q, hits.length); },
     onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (q.value.trim() && hits.length) { ul.querySelector('button:not([aria-disabled])')?.click(); q.value = ''; draw(); q.focus(); } } });
   const refresh = () => {
     const l = list(term), here = `${termLabel(term)} has ${l.length ? P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)) : 'no courses yet'}`;
@@ -51,7 +51,7 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
   const inTerm = (g) => () => list(term).some((e) => e.g === g);
   function course({ g, p, placed }) { // a later term: what past terms suggest
     const season = seasonOf(term), who = likelyTeacher(g, season, D), u = P.unitsOf({ g: g.id }, term, D), off = placed?.filter((t) => t !== term) ?? [];
-    return line({ title: g.title, tag: off.length ? 'In ' + off.map(termLabel).join(', ') : P.isSaved(store.get(), g.id) && 'Saved', entry: P.makeEntry(g.id, term, D), done: inTerm(g.id),
+    return line({ title: g.title, tag: off.length ? 'In ' + off.map(termLabel).join(', ') : P.isSaved(store.get(), g.id) && 'In your plan', entry: P.makeEntry(g.id, term, D), done: inTerm(g.id),
       facts: [P.rangeText(u.lo, u.hi), `${chance(p).toLowerCase()} in ${season}`, who && `likely ${who.name}`].filter(Boolean).join(', ') });
   }
   function section(o) { // next semester: real classes, which go on the schedule

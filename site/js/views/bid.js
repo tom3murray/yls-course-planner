@@ -52,8 +52,8 @@ export function mount(el, { D, store }) {
   const gone = new Map(); // crn -> title of a section removed from the catalog
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
   const edit = (what, fn) => store.update(what, (s) => { const b = bidsOf(s, term); fn(b); s.bids[term] = b; });
-  const link = (o) => h('button.btn.link.bid-title', { type: 'button', onClick: () => openOffering(o, { D, store }) }, o.title);
-  const facts = (o, more) => h('div.small.muted', [o.prof.join(', ') || 'Professor not posted', meets(o.m), units(o), 'CRN ' + o.crn, o.req.includes('nodrop') && 'No-drop policy', more].filter(Boolean).join(' · '));
+  const link = (o) => h('button.offer-title.bid-title', { type: 'button', onClick: () => openOffering(o, { D, store }) }, o.title);
+  const facts = (o, more) => [h('p', o.prof.join(', ') || 'Professor not posted'), h('p.small.muted', [meets(o.m), units(o), 'CRN ' + o.crn, o.req.includes('nodrop') && 'no-drop policy', more].filter(Boolean).join(', '))];
   const warn = (text) => h('p.bid-warn', icon('warn'), h('span', text));
 
   // Move one choice, keep the keyboard where it was and say where the course landed.
@@ -109,8 +109,8 @@ export function mount(el, { D, store }) {
           marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + o.title }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
           lost && h('div.bid-alts', h('h3', 'Replacements that still fit'),
             !alts.length ? h('p.small.muted', 'Nothing with open enrollment or an open waitlist fits around the classes you are in.')
-              : h('ul', alts.map((a) => h('li', h('div.grow', link(a), facts(a, a.en === 'open' ? 'Open enrollment' : 'Waitlist open')),
-                h('button.btn', { type: 'button', 'aria-label': 'Add ' + a.title + ' to my schedule', onClick: () => { if (!store.picksOf(term).includes(a.crn)) togglePick(term, a.crn); toast('Added to your schedule.'); } }, 'Add to schedule'))))));
+              : h('ul', alts.map((a) => h('li', h('div.grow', link(a), facts(a, a.en === 'open' ? 'open enrollment' : 'waitlist open')),
+                h('button.btn', { type: 'button', 'aria-label': 'Add ' + a.title + ' to my schedule', onClick: () => { if (!store.picksOf(term).includes(a.crn)) togglePick(term, a.crn); toast('Added to your schedule.'); } }, 'Add'))))));
       })));
   }
   function ranking(s, list) {

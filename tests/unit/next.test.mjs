@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { NONE, cleanFilters, askedFor, keeps, byTitle, countFilters } from '../../site/js/lib/filters.js';
+import { NONE, askedFor, keeps, byTitle, bySize, countFilters } from '../../site/js/lib/filters.js';
 import { unitLine } from '../../site/js/views/next.js';
 import { nameOf, workOf, limitOf, sizeText, howIn } from '../../site/js/components/offer.js';
 import { honorsWords } from '../../site/js/lib/honors.js';
-import { tones } from '../../site/js/components/week.js';
+import { tones, shortTitle } from '../../site/js/components/week.js';
 const o = (x) => ({ id: x.crn, t: '202701', sec: '01', g: x.crn, title: 'T' + x.crn, prof: ['Ann Lee'], u: 3, en: 'open', ev: 'Exam Required', gm: 1, hl: 2, cap: 100, req: [], m: [[1, 600, 700]], ...x });
 const f = (x) => ({ ...NONE, ...x });
 test('first-term courses show only when searched for or already picked', () => {
@@ -23,9 +23,15 @@ test('units, work, Honors limit and requirements', () => {
   assert.equal(keeps(p, f({ nocap: true })), true); assert.equal(keeps(opt, f({ nocap: true })), false);
   assert.equal(keeps(p, f({ req: ['exp', 'pr'] })), true); assert.equal(keeps(opt, f({ req: ['pr'] })), false);
 });
-test('saved filters without a control are dropped', () => {
-  assert.deepEqual(cleanFilters({ q: 'tax', interest: 'must', nofri: true, bl: true, from: 600, first: true, req: true, units: [5, 2], work: 'unposted', days: 'x', en: ['open', 'junk'], fit: true }), f({ fit: true, units: [2], en: ['open'] }));
-  assert.deepEqual(cleanFilters(null), NONE); assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, days: [1, 2] })), 2);
+test('filters that are on are counted', () => {
+  assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, days: [1, 2] })), 2);
+});
+test('by size: largest or smallest first, never counted after those, add-ons last', () => {
+  const l = [o({ crn: '1', title: 'B', n: 5 }), o({ crn: '2', title: 'C', n: null }), o({ crn: '3', title: 'A', n: 90 }), o({ crn: '4', title: 'Aid: Fieldwork', n: 99 })], ids = (x) => x.map((y) => y.crn).join('');
+  assert.equal(ids(bySize(l, (x) => x.n)), '3124'); assert.equal(ids(bySize(l, (x) => x.n, true)), '1324');
+});
+test('names for a narrow week are the ones students use, and no word is cut', () => {
+  assert.deepEqual(['Criminal Law and Administration', 'Evidence', 'Property and Regulation', 'Business Organizations', 'Criminal Procedure: Investigation', 'Wills, Trusts and Estates', '[The] Burden of Proof: Appreciating'].map(shortTitle), ['Crim Law', 'Evidence', 'Property', 'Biz Orgs', 'Crim Pro', 'Wills, Trusts & Estates', 'Burden of Proof']);
 });
 test('a link can ask for one filter', () => {
   assert.deepEqual(askedFor('pr'), { req: ['pr'] }); assert.deepEqual(askedFor('writing'), { work: 'noexam' }); assert.equal(askedFor('junk'), null); assert.equal(askedFor(undefined), null);

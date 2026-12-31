@@ -1,5 +1,5 @@
-// Who usually teaches a course and how many people are usually in it. Used by the course page and by Course ideas, so both say the same.
-import { termLabel, lastName } from './format.js';
+// Who usually teaches a course and how many people are usually in it. Used by the course page and the long-term list, so both say the same.
+import { termLabel } from './format.js';
 import { teachers } from './profhist.js';
 import { sizeOf, usualOff } from './sizes.js';
 
@@ -12,27 +12,18 @@ export function usualTeachers(g, D) {
   if (top.length > 1 && !g.off.some((o) => top.every((t) => o.prof.includes(t.name)))) return null;
   return { list: top, usual: list.length > top.length || top[0].times < terms };
 }
-/** "Carter 121 to 123 (2 terms), Kahan 21 to 34 (2 terms)": how many people shared the curve with each professor.
- *  Next term's professors come first, then the most recent. Two people who teach together count as one. '' without data. */
-export function usualEnrollment(g, D) {
-  const last = new Map(); for (const n of new Set(g.off.flatMap((o) => o.prof))) last.set(lastName(n), (last.get(lastName(n)) ?? 0) + 1);
-  const short = (n) => (last.get(lastName(n)) > 1 ? n : lastName(n)), by = new Map(), who = (o) => [...o.prof].sort().join('|');
-  for (const o of [...usualOff(g, D)].sort((a, b) => b.t.localeCompare(a.t))) {
-    const n = sizeOf(o, D)?.n; if (!n || !o.prof.length) continue;
-    const x = by.get(who(o)) ?? { prof: o.prof, ns: [], terms: new Set() }; x.ns.push(n); x.terms.add(o.t); by.set(who(o), x);
+/** With whom, and how many people shared the curve: [{prof: [names], terms, lo, hi}], next term's professors first, then the most recent.
+ *  People who teach together count as one. lo and hi are null without enrollment data. */
+export function byProfessor(g, D) {
+  const by = new Map(), who = (o) => [...o.prof].sort().join('|'), first = (o) => o.t !== D.next;
+  for (const o of [...usualOff(g, D)].sort((a, b) => first(a) - first(b) || b.t.localeCompare(a.t))) {
+    if (!o.prof.length) continue; const x = by.get(who(o)) ?? { prof: o.prof, terms: [], ns: [] }, n = sizeOf(o, D)?.n;
+    if (!x.terms.includes(o.t)) x.terms.push(o.t); if (n) x.ns.push(n); by.set(who(o), x);
   }
-  const now = new Set(g.off.filter((o) => o.t === D.next).map(who)), all = [...by].sort((a, b) => now.has(b[0]) - now.has(a[0])).map(([, x]) => x);
-  const say = (name, xs) => {
-    const ns = xs.flatMap((x) => x.ns), lo = Math.min(...ns), hi = Math.max(...ns), k = new Set(xs.flatMap((x) => [...x.terms])).size;
-    return `${name} ${lo === hi ? lo : `${lo} to ${hi}`} (${k} ${k === 1 ? 'term' : 'terms'})`;
-  };
-  // Nobody chooses a class by professor where three or more teach together, as in most clinics.
-  if (all.some((x) => x.prof.length > 2)) return say('', all).trim();
-  const top = all.length > 5 ? all.slice(0, 4) : all, rest = all.slice(top.length);
-  return [...top.map((x) => say(x.prof.map(short).join(' and '), [x])), ...(rest.length ? [say('others', rest)] : [])].join(', ');
+  return [...by.values()].map(({ prof, terms, ns }) => ({ prof, terms: terms.sort(), lo: ns.length ? Math.min(...ns) : null, hi: ns.length ? Math.max(...ns) : null }));
 }
-/** The latest professors, for a course that no one usually teaches. */
-export const lastTeachers = (g) => [...g.off].reverse().find((o) => o.prof.length)?.prof.slice(0, 2) ?? [];
+/** Who taught it the last time it ran, for a course that no one usually teaches. */
+export const lastTeachers = (g, D) => { const l = g.off.filter((o) => o.prof.length); return (l.filter((o) => !D || o.t < D.next).at(-1) ?? l.at(-1))?.prof.slice(0, 2) ?? []; };
 const RECENT = 4;
 /** How big its classes were in the last four terms it ran: "Usually 34 to 121", or "73 enrolled in Fall 2025" when it ran once. '' without data. */
 export function enrollmentRange(g, D) {

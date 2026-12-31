@@ -30,7 +30,7 @@ export function namesOf(rows, catalog) {
 }
 
 // ---- titles
-export const cleanTitle = (t) => baseTitle(t.replace(/^\[(The|An?)\]\s*/i, '$1 ').replace(/\s+\/\s+/g, '/'));
+export const cleanTitle = (t) => baseTitle(t.replace(/^\[(The|An?)\]\s*/i, '$1 ').replace(/\s+\/\s+/g, '/').replace(/\s+\[[^\]]+\]$/, ''));
 const text = (t) => plain(t.replace(/\d+/g, (d) => d.replace(/\d/g, (c) => 'abcdefghij'[c]) + 'q').replace(/\bU\.?S\.?(?=\W|$)|\bUnited States\b/g, 'usa').replace(/[-–/]/g, ' ')); // a year in a title counts as a word
 const SKIP = new Set('the a an of and in to for on at with its law legal seminar clinic course topics part issues current selected at'.split(' '));
 // Words that make another course of it, however alike the rest is.
@@ -72,8 +72,14 @@ export const RENAMED = {
   'research-methods-in-regulatory-and-administrative-law': 'research-methods-in-statutory-and-regulatory-law',
   'research-methods-in-american-legal-history': 'research-methods-in-united-states-legal-history',
   'legal-theory-colloquium': 'legal-theory-workshop-colloquium',
+  'community-lawyering': 'community-lawyering-clinic',
   'strategic-advocacy-clinic': 'civil-rights-advocacy-clinic', 'advanced-strategic-advocacy-clinic': 'advanced-civil-rights-advocacy-clinic-seminar',
 };
+// Courses that only look like one of today's: read in the bulletins and found to be another class. Never joined to a course of the catalog.
+const ENDED = new Set([
+  'community-lawyering-clinic', // 2004 to 2008, Solomon and Lucht: legal aid at two New Haven non-profits. Parkin's clinic began in 2025 with a new number.
+  'legal-issues-in-corporate-finance', // 2008, Choi: the law of debt and preferred stock, after Business Organizations. Number 20507 later went to a finance course of the School of Management.
+]);
 
 /** Which course each printed class belongs to. bulletins: [{term, rows}], groups: Map(id -> {title}), offerings: the catalog's, to know its numbers.
  *  A shared number never joins two courses by itself: their titles must be alike too, and two courses of the catalog are never joined. */
@@ -84,7 +90,7 @@ export function coursesOf(bulletins, groups, offerings, people = new Map()) {
   for (const [id, g] of groups) nodes.set(id, { id, title: g.title, live: true, last: '9' });
   for (const { term, rows } of bulletins) for (const r of rows) {
     let id = groupId(cleanTitle(r.title)); id = RENAMED[id] ?? id;
-    if (!groups.has(id) && groups.has(id + '-seminar')) id += '-seminar'; // "X Clinic" is now listed as "X Clinic: Seminar" and "X Clinic: Fieldwork"
+    if (!groups.has(id) && !ENDED.has(id) && groups.has(id + '-seminar')) id += '-seminar'; // "X Clinic" is now listed as "X Clinic: Seminar" and "X Clinic: Fieldwork"
     if (!groups.has(id) && /-i$/.test(id) && [...(numbers.get(r.num) ?? [])].includes(id.slice(0, -2))) id = id.slice(0, -2); // first-year "Torts and Regulation I"
     r.node = id; note(r.num, id); ran(id, term, 'b' + r.num); const n = nodes.get(id);
     for (const p of r.prof) staff(id, splitName(people.get(p) ?? p).last);
@@ -101,6 +107,7 @@ export function coursesOf(bulletins, groups, offerings, people = new Map()) {
   pairs.sort((x, y) => x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || x[2].localeCompare(y[2]));
   for (const [num, x, y] of pairs) {
     const a = root(x), b = root(y), h = how(x, y); if (a === b || h === 'no' || (nodes.get(x).live && nodes.get(y).live)) continue;
+    const ended = (k) => parts.get(k).some((p) => ENDED.has(p)); if ((ended(a) && nodes.get(b).live) || (ended(b) && nodes.get(a).live)) continue;
     if (h === 'unsure' || apart(x, y, num) || (far(x, y) && !shared(x, y) && alike(nodes.get(x).title, nodes.get(y).title, false) !== 'same') || (nodes.get(a).live && nodes.get(b).live) || parts.get(a).some((p) => parts.get(b).some((q) => how(p, q) === 'no'))) { unsure.push([num, nodes.get(x).title, nodes.get(y).title]); continue; }
     const [keep, drop] = nodes.get(b).live || (!nodes.get(a).live && nodes.get(b).last > nodes.get(a).last) ? [b, a] : [a, b];
     up.set(drop, keep); parts.get(keep).push(...parts.get(drop)); merges.push([num, nodes.get(keep).title, nodes.get(drop).title]);

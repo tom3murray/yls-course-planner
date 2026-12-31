@@ -51,11 +51,11 @@ function schedule(el, { D, store, data }) {
   }
   function copy(i) {
     const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)); x.list[i].picks = list.map((o) => o.crn); x.active = i; });
-    toast(`Copied into your schedule ${store.schedOf(term).list[i].name}`, { label: 'Undo', onClick: undo });
+    toast(`Copied into ${store.schedLabel(term, i)}`, { label: 'Undo', onClick: undo });
   }
   function choose() { // an empty schedule is used without asking
     const l = store.schedOf(term).list, i = l.findIndex((x) => !x.picks.length); if (i >= 0) return copy(i);
-    dialog('Which schedule should it replace?', (close) => h('div.stack', l.map((x, k) => h('button.btn', { type: 'button', onClick: () => { close(); copy(k); } }, `${x.name}, ${x.picks.length} ${x.picks.length === 1 ? 'class' : 'classes'}`))));
+    dialog('Which schedule should it replace?', (close) => h('div.stack', l.map((x, k) => h('button.btn', { type: 'button', onClick: () => { close(); copy(k); } }, `${store.schedLabel(term, k)}, ${x.picks.length} ${x.picks.length === 1 ? 'class' : 'classes'}`))));
   }
   mountIn(el, h('div.page.shared.next',
     h('header.next-head', h('div.next-title', h('h1', `A classmate’s ${L} schedule`), h('p.next-sum', h('strong', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), ` in ${list.length} ${list.length === 1 ? 'class' : 'classes'}`)),
@@ -91,7 +91,7 @@ function plan(el, { D, store, data }) {
       for (const t of terms) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
       if (crns.length && slot >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[slot].picks = crns;
     });
-    toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in your schedule ${store.schedOf(next).list[slot].name}.` : ''}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); view.focus();
+    toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in ${store.schedLabel(next, slot)}.` : ''}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); view.focus();
   };
   const mine = own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',

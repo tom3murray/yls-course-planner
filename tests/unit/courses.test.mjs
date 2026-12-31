@@ -3,8 +3,8 @@ import { barLine, ranWords, expectWords } from '../../site/js/views/courses.js';
 import { enrollHow } from '../../site/js/components/offer.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'], long = [...Array.from({ length: 22 }, (_, i) => [`${2001 + i}03`, `${2002 + i}01`]).flat(), ...codes];
 test('the schedule bar says where you stand', () => {
-  assert.equal(barLine({ lo: 13, hi: 13, count: 4 }, 'A'), 'Schedule A, 13 units, 4 classes'); assert.equal(barLine({ lo: 1, hi: 1, count: 1 }, 'B'), 'Schedule B, 1 unit, 1 class');
-  assert.equal(barLine({ lo: 9, hi: 11, count: 3 }, 'Light'), 'Light, 9 to 11 units, 3 classes'); assert.equal(barLine({ lo: 0, hi: 0, count: 0 }, 'A'), 'Schedule A, no classes yet');
+  assert.equal(barLine({ lo: 13, hi: 13, count: 4 }, 'Schedule A'), 'Schedule A, 13 units, 4 classes'); assert.equal(barLine({ lo: 1, hi: 1, count: 1 }), '1 unit, 1 class');
+  assert.equal(barLine({ lo: 9, hi: 11, count: 3 }, 'Light'), 'Light, 9 to 11 units, 3 classes'); assert.equal(barLine({ lo: 0, hi: 0, count: 0 }, 'Schedule A'), 'Schedule A, no classes yet');
 });
 test('when a course has run: the coming term does not count yet', () => {
   assert.deepEqual(ranWords(new Set(['202303', '202503', '202701']), codes, '202701'), ['Fall 2025', '2 of the last 7 terms']);
@@ -13,7 +13,7 @@ test('when a course has run: the coming term does not count yet', () => {
 });
 test('when to expect a course: a posted class is a fact, the rest is our estimate', () => {
   const D = { next: '202701' }, on = new Set(['202503']);
-  assert.deepEqual(expectWords({ fc: { fall: 1 } }, new Set(['202701']), D), ['Runs in Spring 2027', '']); assert.deepEqual(expectWords({ fc: { fall: 0.2, spring: 0.7 } }, on, D), ['Likely Spring 2028', 'our estimate']);
+  assert.deepEqual(expectWords({ fc: { fall: 1 }, off: [{ t: '202603', prof: ['Akhil Reed Amar'] }, { t: '202701', prof: ['Garrett West'] }] }, new Set(['202701']), D), ['Spring 2027', 'with West']); assert.deepEqual(expectWords({ fc: { fall: 0.2, spring: 0.7 } }, on, D), ['Likely Spring 2028', 'our estimate']);
   assert.deepEqual(expectWords({ fc: { fall: 0.3, spring: 0.1 } }, on, D), ['Maybe Fall 2027', 'our estimate']); assert.deepEqual(expectWords({}, on, D), ['Not expected soon', 'our estimate']);
 });
 test('how to enroll, short enough for a table', () => {

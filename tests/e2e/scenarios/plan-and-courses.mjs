@@ -42,10 +42,10 @@ export default {
     const spring = s.page.getByRole('region', { name: data.nextTerm.label });
     await spring.getByRole('link', { name: `Make your ${data.nextTerm.label} schedule` }).click(); await s.page.waitForFunction(() => location.hash === '#/'); await t.ready(s.page);
     await nav(s.page, 'next'); await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(a.title);
-    await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to schedule A/ }).click();
+    await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to my schedule/ }).click();
     await nav(s.page, 'plan');
     assert.ok((await spring.innerText()).includes(a.title), 'the board shows what is on the schedule'); assert.ok(titles((await byTerm(s.page))[next]).includes(a.g));
-    assert.match(await spring.innerText(), /From schedule A/); assert.ok(await spring.getByRole('link', { name: 'Change it' }).isVisible());
+    assert.match(await spring.innerText(), /From my schedule/); assert.ok(await spring.getByRole('link', { name: 'Change it' }).isVisible());
   },
   async 'a requirement opens the courses that meet it, and one click adds one, now or later'(t) {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
@@ -99,21 +99,21 @@ export default {
       assert.equal((await stateOf(s.page)).plan['202503'].length, 5, 'one click brings them back');
     }
   },
-  async 'a star saves a course, old ratings read as saved, and saved courses come first'(t) {
+  async 'courses saved in older versions are in the plan without a term, and one can be placed, set aside and removed'(t) {
     const old = { evidence: 'maybe', antitrust: 'must', 'family-law': 'no' }, s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, interest: old } });
-    await s.goto('courses'); const rows = s.page.locator('article'); await rows.first().waitFor();
-    assert.deepEqual((await rows.evaluateAll((l) => l.slice(0, 2).map((x) => x.dataset.gid))).sort(), ['antitrust', 'evidence']);
+    await s.goto('courses'); const row = s.page.locator('article[data-gid="evidence"]'), dlg = s.page.getByRole('dialog'); await row.waitFor(); assert.match(await row.innerText(), /In your plan, term not decided/);
     const typed = () => s.page.evaluate(() => document.activeElement?.type === 'search');
-    await s.page.locator('main h1').focus(); for (const k of ['/', 'j', 's']) await s.page.keyboard.press(k);
-    assert.ok(!(await typed()), 'single keys do nothing outside the list'); assert.deepEqual((await stateOf(s.page)).interest, old);
-    await rows.first().focus(); await s.page.keyboard.press('/'); assert.ok(await typed(), '/ in the list goes to the search');
-    for (const k of ['ArrowDown', 'j', 'j', 's']) await s.page.keyboard.press(k);
-    const id = await s.page.evaluate(() => document.activeElement?.closest('[data-gid]')?.dataset.gid), row = s.page.locator(`article[data-gid="${id}"]`);
-    assert.deepEqual((await stateOf(s.page)).interest, { ...old, [id]: 'want' }, 'only the new star is written');
-    assert.equal(await row.locator('.save-btn').getAttribute('aria-pressed'), 'true');
-    await row.locator('.save-btn').click(); assert.deepEqual((await stateOf(s.page)).interest, old);
-    await row.locator('h2 a').focus(); await s.page.keyboard.press('Enter'); await s.page.waitForFunction(() => location.hash.startsWith('#/course/'));
-    await nav(s.page, 'plan'); assert.match(await s.page.locator('.plan-saved').innerText(), /Antitrust[\s\S]*Evidence/);
+    await s.page.locator('main h1').focus(); for (const k of ['/', 'j']) await s.page.keyboard.press(k); assert.ok(!(await typed()), 'single keys do nothing outside the list');
+    await s.page.locator('article').first().focus(); await s.page.keyboard.press('/'); assert.ok(await typed(), '/ in the list goes to the search');
+    const press = async (name) => { await row.getByRole('button').click(); await dlg.getByRole('button', { name }).click(); await closed(s.page); }, now = async () => { const x = await stateOf(s.page); return [x.interest.evidence, (x.plan['202703'] ?? []).some((e) => e.g === 'evidence')]; };
+    await press(/^Fall 2027/); assert.deepEqual(await now(), [undefined, true]); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await now(), ['maybe', false], 'Undo brings the old mark back');
+    await press(/^Fall 2027/); await press(/^Decide later/); assert.deepEqual(await now(), ['want', false]); await press('Remove from plan'); assert.deepEqual(await now(), [undefined, false]);
+    await nav(s.page, 'plan'); assert.match(await s.page.locator('.plan-saved').innerText(), /Antitrust/); assert.equal((await stateOf(s.page)).interest['family-law'], 'no');
+  },
+  async 'adding a course before giving a class year asks for it once, then places the course'(t) {
+    const s = await t.open({ width: 390, height: 844 }); await s.goto('course/evidence'); const dlg = s.page.getByRole('dialog');
+    await s.page.getByRole('button', { name: 'Add to plan: Evidence' }).click(); await dlg.getByRole('button', { name: /^2L/ }).click(); await dlg.getByRole('button', { name: /^Fall 2027/ }).click(); await closed(s.page);
+    const x = await stateOf(s.page); assert.equal(x.profile.start, '202503'); assert.ok(x.plan['202703'].some((e) => e.g === 'evidence')); assert.match(await mainText(s.page), /In your plan for Fall 2027/);
   },
   async 'every past offering shows all its facts, on the course page and in the details'(t) {
     const g = data.groups.map((x) => data.group.get(x.id)).filter((x) => x.off.filter((o) => o.t === next).length === 1 && x.off.some((o) => sizes[o.t]?.[o.crn]?.[0] > 15 && o.t >= '202503' && o.ev && o.prof.length)).sort((x, y) => y.off.length - x.off.length)[0];
@@ -161,13 +161,13 @@ export default {
     await s.goto('course/' + other.id);
     assert.equal(await s.page.locator('h1').innerText(), other.title);
     assert.equal(await main.locator('.btn.primary').count(), 1, 'one primary button');
-    await main.getByRole('button', { name: 'Add to long-term plan' }).click(); await s.page.waitForTimeout(200);
+    await main.getByRole('button', { name: /^Add to plan/ }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click(); await closed(s.page);
     assert.ok(Object.entries((await stateOf(s.page)).plan).some(([k, l]) => k > next && l.some((e) => e.g === other.id)), 'saved to a later term');
     await nav(s.page, 'course/' + listed.id);
     assert.equal(await main.locator('.btn.primary').count(), 1, 'one primary button');
-    await main.getByRole('button', { name: `Add to ${data.nextTerm.label} schedule` }).click(); await s.page.waitForTimeout(200);
+    await main.getByRole('button', { name: 'Add to schedule' }).click(); await s.page.waitForTimeout(200);
     assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [listed.off.at(-1).crn]);
-    assert.match(await mainText(s.page), new RegExp(`In your ${data.nextTerm.label} schedule`));
+    assert.match(await mainText(s.page), /On your schedule/);
   },
   async 'professor page is reachable from the professor list'(t) {
     const { prof } = sample(), name = data.profs.find((p) => p.id === prof).name;

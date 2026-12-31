@@ -28,11 +28,11 @@ test('a shared number alone never joins courses, and the catalog wins where both
   const [o] = past.group.get('antitrust').off; assert.deepEqual([o.t, o.ev, o.en, o.m, o.req, o.past], ['200103', 'Exam Required', 'permission', [], [], true]); assert.match(o.href, /law-2001\.pdf#page=9$/);
 });
 test('the line under the title names a missing term', () => {
-  assert.equal(spanWords(['202203', '202301', '202303']), 'Every course from Fall 2022 to Fall 2023.');
-  assert.equal(spanWords(['202203', '202303']), 'Every course from Fall 2022 to Fall 2023, except Spring 2023.');
+  assert.equal(spanWords(['202203', '202301', '202303']), 'Fall 2022 to Fall 2023');
+  assert.equal(spanWords(['202203', '202303']), 'Fall 2022 to Fall 2023, except Spring 2023');
 });
 test('the committed rows are facts only, in every term from Fall 2001', async () => {
-  const files = (await readdir(at('data/bulletins'))).filter((f) => /^\d{6}\.json$/.test(f)); assert.equal(files.length, 52); assert.match(spanWords(files.map((f) => f.slice(0, 6))), /^Every course from Fall 2001 to Spring 2027\.$/);
+  const files = (await readdir(at('data/bulletins'))).filter((f) => /^\d{6}\.json$/.test(f)); assert.equal(files.length, 52); assert.match(spanWords(files.map((f) => f.slice(0, 6))), /^Fall 2001 to Spring 2027$/);
   for (const f of files) {
     const b = JSON.parse(await readFile(at('data/bulletins/' + f))); assert.match(b.source, /^https:\/\/bulletin\.yale\.edu\/.*\.pdf$/); assert.ok(b.rows.length > 50, f);
     for (const r of b.rows) { assert.ok(/^\d{5}$/.test(r.num) && r.title && r.title.length < 200 && r.page > 0, f + JSON.stringify(r)); assert.deepEqual(Object.keys(r).filter((k) => !['num', 'title', 'sec', 'prof', 'u', 'u2', 'ev', 'en', 'page'].includes(k)), []); }
