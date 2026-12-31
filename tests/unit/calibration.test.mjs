@@ -21,3 +21,7 @@ test('every course: the estimate is the one its shown record gives, and the list
   }
 });
 test('a professor called Probably teaches the course nine times in ten', () => { const p = mean(called(rows, 'Probably'), right); assert.ok(p >= 0.9, String(p)); });
+test('the frozen copy that publishing tests against has the same estimates: copy site/data/core.json over it when the rule changes', () => {
+  const F = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
+  for (const g of F.groups) { const r = regularity(g, F); for (const s of ['fall', 'spring']) assert.equal(g.fc[s], seasonChance(r[s].ran, r[s].of), g.id); }
+});
