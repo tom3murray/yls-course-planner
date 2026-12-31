@@ -2,7 +2,7 @@
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { meets, units, time, date, DAYS, ENROLL, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll } from '../lib/data.js';
-import { honorsWords } from '../lib/honors.js';
+import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
 import { clashesWith, examIssues, totals, withUnits } from '../lib/schedule.js';
@@ -23,8 +23,8 @@ export function nameOf(o, D) {
 }
 // Exam or paper for a line of facts. '' when there is neither.
 export const workOf = (o) => { const w = workWords(o); return w === 'None' ? '' : w; };
-// The Honors limit where nothing else on the line names it. '' when the catalog does not say.
-export function limitOf(o) { const w = honorsWords(o); return w === 'Not stated' ? '' : w === 'Credit/fail' ? w : `Honors limit: ${w.replace(/^[A-Z]/, (c) => c.toLowerCase())}`; }
+// The Honors cap, for a line of facts. '' when the catalog does not say.
+export const limitOf = (o) => curve(o).short;
 
 // ---- actual enrollment of the last time a class ran (lib/sizes.js). Until it arrives, and for a new class, we show seats.
 let asked = false;

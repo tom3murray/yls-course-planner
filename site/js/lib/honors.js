@@ -1,3 +1,4 @@
+import { surnames, termLabel } from './format.js';
 // The 40% Honors limit ("curve"). Rule: Office of the Registrar, Fall 2025 onward.
 // What the catalog says for each class: hl 1 "Honors Limit Will Apply", 2 "If enrollment ≤ 15, Exempt From Honors Limit", 3 "Not Applicable", 0 nothing.
 /** The one wording for the limit, used on every page under the label "Honors limit". size: sizeOf(o) from lib/sizes.js, once final enrollment is known. */
@@ -20,3 +21,17 @@ const KINDS = { // kind, and one sentence for a detail view
   'Not stated': ['unknown', 'The catalog does not say whether the Honors limit applies.'],
 };
 export const honorsStatus = (o, size) => { const [k, long] = KINDS[honorsWords(o, size)]; return { k, long }; }; // k: 'none' | 'cap' | 'maybe' | 'unknown'
+
+/** The answer to "how many are on the curve", as far as the catalog and past enrollment can say. size: sizeOf(o), last: lastSize(o), seats: this term's.
+ *  Enrollment counts everyone in the class, graded or not, so neither text gives a number of students on the curve.
+ *  -> {short: two words or so for a row, '' when the catalog does not say, text: one plain line}. */
+export function curve(o, { size, last } = {}) {
+  const cap = size?.cap ?? o.cap, n = size?.n, w = honorsWords(o, size), like = last && !last.was ? last.n : null; // a past class of another kind says nothing about this one
+  const [short, rule] = w === 'Credit/fail' ? ['Credit/fail', 'Credit/fail, so there is no curve'] : w === 'None then' ? ['', 'The cap on Honors began in Fall 2025'] : w === 'None' ? ['No Honors cap', 'No Honors cap']
+    : w === '40%' ? ['40% Honors cap', 'Honors capped at 40%'] : w === 'Not stated' ? ['', 'The catalog does not say whether Honors are capped']
+    : n != null ? ['No Honors cap', 'No Honors cap, because 15 or fewer enrolled'] : cap <= 15 && !(like > 15) ? ['Usually no Honors cap', 'Usually no Honors cap, confirm on YLS:Courses'] : [like > 15 && !(cap <= 15) ? 'Likely 40% Honors cap' : 'Honors cap if over 15', `Honors capped at 40% if more than 15 enroll${like > 15 ? ' again' : ''}`];
+  const names = surnames(last?.prof ?? []), at = last && termLabel(last.term);
+  const count = n != null ? `${n} enrolled in ${termLabel(o.t)}` : !last ? (o.cap ? `No past enrollment, ${o.cap} seat${o.cap === 1 ? '' : 's'}` : 'No past enrollment')
+    : (last.newer ? `${last.n} enrolled when ${names} last taught it (${at})` : `${last.n} enrolled last time (${at}${last.sameProf || !names ? '' : `, with ${names}`})`) + (last.was ? `, in ${last.was}` : '');
+  return { short, text: `${count}. ${rule}.` };
+}

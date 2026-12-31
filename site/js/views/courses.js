@@ -6,7 +6,7 @@ import { makeSearch } from '../lib/search.js';
 import { NONE, COUNTS, SIZES, bucket, isClinic, askedFor, keeps, addOn as addOnClass, byTitle, bySize, countFilters, toAddress, fromAddress } from '../lib/filters.js';
 import { LONG, longFilters, countsFor, inSeason, seasonFor } from '../lib/longfilters.js';
 import { regularWords } from '../lib/regular.js';
-import { honorsWords } from '../lib/honors.js';
+import { curve } from '../lib/honors.js';
 import { n, totals, withUnits, unitLine, clashesWith } from '../lib/schedule.js';
 import { nextTeachers, lastTeachers, sizeRange, recentSizes, taughtByMany } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
@@ -77,7 +77,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['size', 'Class size', 'set', sizeOpts, 'Any size'],
     ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['en', 'How to enroll', 'set', [['open', 'Open to anyone'], ['limited', 'Limited, by bid rank'], ['permission', 'Instructor’s permission'], ['clinic', 'Clinic']], 'Any way'],
-    ['nocap', 'Usually no Honors limit', 'check'],
+    ['nocap', 'Usually no Honors cap', 'check'],
     ['fit', 'Fits my schedule', 'check'],
     ['plan', 'In my plan', 'check'],
   ] : [
@@ -148,20 +148,20 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const w = (t) => h('span.cw', t), sr = (t) => h('span.sr-only', t), cell = (cls, ...v) => h('div.' + cls, ...v);
   const opens = (fn) => (e) => { if (!e.target.closest('a,button') && !String(getSelection())) fn(); };
   function classRow(o) {
-    const limit = honorsWords(o), btn = h('button.btn.cadd', { type: 'button', onClick: () => toggle(o, ctx) }), note = h('p.cnote'), plan = h('p.c-plan'), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), wk = workOf(o), seats = o.cap ? `${n(o.cap, 'seat')} now` : '', times = o.m.length ? meets(o.m).split('; ') : [];
+    const btn = h('button.btn.cadd', { type: 'button', onClick: () => toggle(o, ctx) }), note = h('p.cnote'), plan = h('p.c-plan'), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), wk = workOf(o), what = [units(o).replace('–', ' to '), wk ? wk.toLowerCase() : 'no exam or paper'].join(', '), times = o.m.length ? meets(o.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': nameOf(o, D), onClick: opens(() => openOffering(o, ctx)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, o.title), onIt), h('p.c-prof', profLinks(o, D)), plan, note),
-      cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time', h('small', units(o).replace('–', ' to '))),
-      // On a wide screen each fact has its own column. On a phone the ones that decide are one line, and the rest is in the details (css/views/courses.css).
-      size, cell(wk ? 'c-work' : 'c-work.muted', sr('Exam or paper: '), wk || 'None'), cell(/^40/.test(limit) ? 'c-limit' : 'c-limit.muted', limit === 'Not stated' ? '' : [sr('Honors limit: '), limit]), facts, btn);
+      cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time', h('small', what)),
+      // Seats, and everything else that does not decide, are in the details. On a phone these facts are one line (css/views/courses.css).
+      size, facts, btn);
     row.refresh = () => {
       const on = store.picksOf(term).includes(o.crn), list = notesOf(o, ctx), last = lastSize(o, D);
       paintAdd(btn, o, store, nameOf(o, D)); plan.textContent = !on && inPlan(o) && whereInPlan(o.g).term !== term ? 'In my plan' : ''; row.classList.toggle('is-in', on); row.setAttribute('aria-label', nameOf(o, D) + (on ? ', on my schedule' : '')); onIt.textContent = on ? ', on my schedule' : ''; note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft); note.classList.toggle('is-ink', ['taken', 'twin'].includes(list[0]?.k));
-      const way = o.en === 'open' ? '' : enrollHow(o).replace(/^See .*/, ''); // open to anyone is the usual way, so only another one is worth a word
+      const way = o.en === 'open' ? '' : enrollHow(o).replace(/^See .*/, ''), entry = way && o.en === 'limited' && o.cap ? `${way}, ${n(o.cap, 'seat')}` : way, cap = curve(o, { last }).short; // open to anyone is the usual way, so only another one is worth a word
       // The students last time, and never the seats of that year: the seats here are this term's.
-      const past = last && sizeWords({ ...last, cap: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, '');
-      mountIn(size, past && [sr('Enrolled last time: '), past], (way || seats) && h('small', [way, seats].filter(Boolean).join(', ')));
-      facts.textContent = [units(o).replace('–', ' to '), wk.toLowerCase(), limit === '40%' ? '40% Honors limit' : /^40/.test(limit) && 'Honors 40% if over 15', past || seats].filter(Boolean).join(', ');
+      const past = last && sizeWords({ ...last, cap: null, newer: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, '');
+      mountIn(size, past ? [sr('Enrolled last time: '), past] : sizesLoaded() && h('span.muted', 'No past enrollment'), cap && h('small', cap), entry && h('small', entry));
+      mountIn(facts, h('span', [past ? `${past.replace(' in ', ' enrolled in ')}` : sizesLoaded() && 'No past enrollment', cap].filter(Boolean).join('. ')), h('span', [what, entry && entry[0].toLowerCase() + entry.slice(1)].filter(Boolean).join(', ')));
     };
     row.refresh(); track(row, ctx); return row;
   }
@@ -264,7 +264,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
 
   // ---- the page
   const listName = h('h2.sr-only', { id: 'course-list' }, next ? 'List of classes' : 'List of courses'); vl.el.setAttribute('aria-labelledby', 'course-list');
-  const cols = next ? ['Class', 'Days, times and units', 'Enrolled last time', 'Exam or paper', 'Honors limit', ''] : ['Course', 'Fall', 'Spring', 'When to expect it', ''];
+  const cols = next ? ['Class', 'When, units, exam or paper', 'Enrolled last time, Honors', ''] : ['Course', 'Fall', 'Spring', 'When to expect it', ''];
   const head = h('div.chead', { 'aria-hidden': 'true' }, cols.map((x) => h('span', x))), where = h('span'), bar = next && h('div.cbar.no-print', { role: 'region', 'aria-label': 'My schedule' }, where, h('a.btn.primary', { href: '#/' }, 'View schedule'));
   function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term])), store.shownScheds(term).length > 1 && store.schedLabel(term)); }
   function flash(id) { for (const x of [where, rowsIn().find((r) => idIn(r) === id)?.querySelector('.cadd')]) if (x) { x.classList.remove('is-hit'); void x.offsetWidth; x.classList.add('is-hit'); } } // says that it worked
