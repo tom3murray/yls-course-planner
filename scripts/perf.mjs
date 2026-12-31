@@ -1,88 +1,109 @@
-// Performance budget at phone speed: node scripts/perf.mjs
-// Serves site/ gzipped (as GitHub Pages does), loads home, next, plan and courses in Chrome with a 4x slower CPU and
-// a 4G-like network, and fails if a first load is over 200 KB or a filter response over 50 ms.
-import { createServer } from 'node:http';
+// How fast the site opens and answers.  node scripts/perf.mjs [runs, default 5] [--site <another copy of site/>]
+// Serves the site as GitHub Pages does (HTTP/2, gzip, ten minutes in the browser's cache) over one slow 4G line that the page
+// and the service worker share, to a phone-sized Chrome with a 4x slower processor. Prints the median of each step, and fails
+// over the limits below. Comparing two versions: run both on the same machine, one after the other.
+import { createSecureServer } from 'node:http2';
+import { execFileSync } from 'node:child_process';
+import { createHash, X509Certificate } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { launch } from '../scraper/browser.mjs';
 
-const BUDGET_KB = 200, BUDGET_MS = 50, CPU = 4, NET = { offline: false, latency: 100, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 };
-const root = fileURLToPath(new URL('../site/', import.meta.url));
+const LIMITS = { 'first visit: schedule usable': 1500, 'later visit: schedule usable': 600, 'search, slowest key': 100 }; // ms
+const CPU = 4, RTT = 150, BYTES_PER_MS = 1.6e6 / 8 / 1000, args = process.argv.slice(2), RUNS = Number(args.find((a) => /^\d+$/.test(a)) ?? 5);
+const root = args.includes('--site') ? resolve(args[args.indexOf('--site') + 1]) : fileURLToPath(new URL('../site/', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-let sent = new Map();
-const server = createServer(async (q, s) => {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- the line: every answer waits one round trip, then all share the bandwidth, the most urgent first
+let build = 0, down = false, bytes = 0, queue = [], sending = false;
+async function pump() {
+  if (sending) return; sending = true;
+  let free = performance.now();
+  while (queue.length) {
+    queue.sort((a, b) => a.urgency - b.urgency); const x = queue[0], part = x.body.subarray(x.at, x.at + 4096);
+    if (x.res.destroyed) { queue.shift(); continue; }
+    free = Math.max(free, performance.now() - 20) + part.length / BYTES_PER_MS; if (free > performance.now()) await wait(free - performance.now());
+    x.at += part.length; bytes += part.length;
+    if (x.at < x.body.length) x.res.write(part); else { x.res.end(part); queue.splice(queue.indexOf(x), 1); }
+  }
+  sending = false;
+}
+const zipped = new Map();
+async function answer(q, res) {
+  if (down) return q.stream.session.destroy();
   let p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (p.endsWith('/')) p += 'index.html';
+  await wait(RTT);
   try {
-    let body = await readFile(join(root, p)); const zip = !['.woff2', '.png'].includes(extname(p));
-    if (zip) body = gzipSync(body);
-    sent.set(p, body.length);
-    s.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream', ...(zip && { 'content-encoding': 'gzip' }) }); s.end(body);
-  } catch { s.writeHead(404); s.end(); }
-});
-await new Promise((r) => server.listen(Number(process.env.PORT ?? 0), '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+    if (!zipped.has(p)) { const b = await readFile(join(root, p)); zipped.set(p, ['.woff2', '.png'].includes(extname(p)) ? b : gzipSync(b)); }
+    const body = zipped.get(p), etag = createHash('sha1').update(body).digest('hex') + (p.includes('/data/') ? build : ''), head = { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream', 'cache-control': 'max-age=600', etag };
+    if (q.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
+    res.writeHead(200, { ...head, ...(!/woff2|png/.test(p) && { 'content-encoding': 'gzip' }) });
+    queue.push({ res, body, at: 0, urgency: Number(/u=(\d)/.exec(q.headers.priority ?? '')?.[1] ?? 3) }); pump();
+  } catch { res.writeHead(404); res.end(); }
+}
+const dir = mkdtempSync(join(tmpdir(), 'perf-'));
+execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', join(dir, 'key'), '-out', join(dir, 'cert'), '-subj', '/CN=localhost', '-days', '1'], { stdio: 'ignore' });
+const key = readFileSync(join(dir, 'key')), cert = readFileSync(join(dir, 'cert')), server = createSecureServer({ key, cert }, answer);
+const trusted = createHash('sha256').update(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64'); // ignoring the error altogether would turn off the browser's cache
+rmSync(dir, { recursive: true });
+const sessions = new Set(); server.on('session', (s) => { sessions.add(s); s.on('close', () => sessions.delete(s)); });
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `https://127.0.0.1:${server.address().port}/?sw`;
 
-const browser = await launch({ local: true }), rows = [], failures = [];
+// ---- in the page: `until(test)` is the time of the first frame drawn after test() holds; `act(do, test)` how long that took from do()
+const inPage = () => {
+  window.until = (test) => new Promise((done) => {
+    const look = () => { if (!test()) return false; mo.disconnect(); requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => done(performance.now()); c.port2.postMessage(0); }); return true; };
+    const mo = new MutationObserver(look); mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); look();
+  });
+  window.act = async (act, test) => { const t = performance.now(), end = window.until(test); act(); return (await end) - t; };
+  window.usable = window.until(() => document.querySelector('html.ready [data-view=home] .week, html.ready [data-view=home] .next-mine table'));
+};
+
+const core = JSON.parse(await readFile(join(root, 'data/core.json'), 'utf8')), sized = core.offerings.filter((o) => o.t === core.next && o.m.length && o.cap >= 60).slice(0, 4).map((o) => o.crn); // a student with four classes
+const student = JSON.stringify({ v: 1, sched: { [core.next]: { active: 0, list: [{ name: 'A', picks: sized }] } } });
+const browser = await launch({ local: true, args: ['--ignore-certificate-errors-spki-list=' + trusted] }), times = new Map(), problems = [];
+const note = (step, ms) => times.set(step, [...(times.get(step) ?? []), ms]);
+async function visit(context, name) {
+  const page = await context.newPage(), cdp = await context.newCDPSession(page); page.on('pageerror', (e) => problems.push(e.message));
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); await page.goto(base);
+  note(`${name}: schedule usable`, await page.evaluate(() => window.usable));
+  note(`${name}: first paint`, await page.evaluate(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime));
+  return page;
+}
 try {
-  for (const route of ['', 'next', 'plan', 'courses']) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-    const page = await context.newPage(), errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', NET); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
-    await page.addInitScript(() => {
-      window.__long = [];
-      new PerformanceObserver((l) => window.__long.push(...l.getEntries().map((e) => e.duration))).observe({ type: 'longtask', buffered: true });
-      new MutationObserver((_, o) => {
-        if (!document.querySelector('html.ready [data-view] h1')) return;
-        o.disconnect();
-        window.__ready = performance.now();
-        window.__first = new Set(['index.html', location.pathname, ...performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname)]);
-        window.__files = [...window.__first];
-      }).observe(document, { subtree: true, childList: true, attributes: true });
-    });
-    sent = new Map();
-    await page.goto(base + '#/' + route, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__ready, null, { timeout: 20000 });
-    const { ready, files, long } = await page.evaluate(() => ({ ready: window.__ready, files: window.__files, long: window.__long }));
-    const names = new Set(files.map((f) => (f === '/' || f === 'index.html' ? '/index.html' : f)));
-    const kb = [...names].reduce((n, f) => n + (sent.get(f) ?? 0), 0) / 1024;
-    await page.waitForTimeout(1500);
-
-    // Type into the view's first search box and time each key until the screen has caught up.
-    const times = await page.evaluate(async () => {
-      const input = document.querySelector('[data-view] input[type=search], [data-view] input[type=text], [data-view] input:not([type])');
-      if (!input) return null;
-      const out = [], frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
-      for (const value of ['a', 'ad', 'adm', 'admin', 'tax', 'crim pro', '']) {
-        await frame();
-        let changed = 0;
-        const seen = new MutationObserver(() => { document.body.offsetHeight; changed = performance.now(); });
-        seen.observe(document.querySelector('[data-view]'), { subtree: true, childList: true, attributes: true, characterData: true });
-        const start = performance.now();
-        input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
-        document.body.offsetHeight;
-        const sync = performance.now() - start;
-        await frame();
-        // A debounced view changes later: wait for it.
-        if (!changed) { await new Promise((r) => setTimeout(r, 300)); }
-        seen.disconnect();
-        out.push(Math.max(sync, changed ? changed - start : 0));
-        await new Promise((r) => setTimeout(r, 200));
-      }
-      return out;
-    });
-    const filter = times && Math.max(...times);
-    const name = route || 'home';
-    rows.push({ view: name, 'first load KB (gzip)': +kb.toFixed(1), files: names.size, 'interactive ms': Math.round(ready), 'filter ms (worst)': filter == null ? '-' : +filter.toFixed(1), 'long tasks': long.length, 'longest ms': Math.round(Math.max(0, ...long)) });
-    if (kb > BUDGET_KB) failures.push(`${name}: first load ${kb.toFixed(1)} KB is over ${BUDGET_KB} KB`);
-    if (filter > BUDGET_MS) failures.push(`${name}: filter response ${filter.toFixed(1)} ms is over ${BUDGET_MS} ms`);
-    if (errors.length) failures.push(`${name}: ${errors[0]}`);
+  for (let run = 0; run < RUNS; run++) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await context.addInitScript(([k, v]) => { localStorage.getItem(k) ?? localStorage.setItem(k, v); }, ['yls-planner.v1', student]); await context.addInitScript(inPage);
+    bytes = 0; const page = await visit(context, 'first visit'); note('first visit: KB before usable', bytes / 1024);
+    const step = async (name, act, test, arg) => note(name, await page.evaluate(([a, t, arg]) => window.act(() => (0, eval)(a)(arg), () => (0, eval)(t)(arg)), [String(act), String(test), arg]));
+    const tab = (to) => document.querySelector(`.tabs a[data-nav=${to}]`).click();
+    await step('Courses tab, at once', tab, () => document.querySelector('[data-view=next] .crow'), 'next');
+    await page.evaluate(() => navigator.serviceWorker.ready); await wait(4000);
+    let worst = 0; // each key until the list has answered and the screen shows it
+    for (const q of ['a', 'ad', 'adm', 'tax', 'crim pro', '']) { worst = Math.max(worst, await page.evaluate((v) => { const i = document.querySelector('.search input'), c = document.querySelector('.count').textContent, l = document.querySelector('.vlist'); let hit = false; const mo = new MutationObserver(() => { hit = true; }); mo.observe(l, { childList: true, subtree: true }); return window.act(() => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, () => hit || document.querySelector('.count').textContent !== c); }, q)); if (q === 'a') note('search, first key', worst); await wait(250); }
+    note('search, slowest key', worst);
+    await step('open a class', () => document.querySelector('.offer-title').click(), () => document.querySelector('dialog[open]'));
+    await page.keyboard.press('Escape'); await wait(500);
+    await step('Schedule tab', tab, () => document.querySelector('[data-view=home] .week, [data-view=home] .next-mine table'), 'home'); await wait(500);
+    await step('Courses tab', tab, () => document.querySelector('[data-view=next] .crow'), 'next'); await wait(500);
+    await step('all YLS courses', () => document.querySelector('[data-go=long]').click(), () => document.querySelector('[data-view=courses] .crow')); await wait(2500);
+    await step('open a course page', () => document.querySelector('.crow h2 a').click(), () => document.querySelector('[data-view=course] h1')); await wait(500);
+    await step('My plan tab', tab, () => document.querySelector('[data-view=plan] h1'), 'plan');
+    build++; // the site is built anew every few hours, so by the next visit the lists must be downloaded again
+    await page.close(); await (await visit(context, 'later visit')).waitForTimeout(3500);
+    for (const p of context.pages()) await p.close();
+    down = true; for (const s of sessions) s.destroy(); await visit(context, 'offline'); down = false;
     await context.close();
   }
 } finally { await browser.close(); server.close(); }
-console.table(rows);
-console.log(`CPU ${CPU}x slower, ${(NET.downloadThroughput * 8 / 1e6).toFixed(0)} Mbps, ${NET.latency} ms latency. Budgets: ${BUDGET_KB} KB, ${BUDGET_MS} ms.`);
+const median = (a) => a.toSorted((x, y) => x - y)[a.length >> 1];
+console.table(Object.fromEntries([...times].map(([k, v]) => [k, { median: Math.round(median(v)), lowest: Math.round(Math.min(...v)), highest: Math.round(Math.max(...v)) }])));
+console.log(`${RUNS} runs, CPU ${CPU}x slower, 1.6 Mbps, ${RTT} ms round trip. Times in ms.`);
+const failures = [...problems, ...Object.entries(LIMITS).filter(([k, max]) => median(times.get(k)) > max).map(([k, max]) => `${k}: ${Math.round(median(times.get(k)))} ms is over ${max} ms`)];
 if (failures.length) { console.error('FAILED\n' + failures.join('\n')); process.exitCode = 1; }
