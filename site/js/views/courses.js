@@ -65,7 +65,7 @@ const ethics = (r) => !r.part && /ethics|professional responsib|legal profession
 const PARTS = ['', 'Clinics, reading groups and workshops', 'Fieldwork and directed research', 'No longer offered'];
 
 // Remembered while the page stays open, for each view on its own.
-const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: { next: 'big', long: 'common' }, open: { next: false, long: false }, active: { next: null, long: null } };
+const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: { next: 'big', long: 'common' }, clash: null, open: { next: false, long: false }, active: { next: null, long: null } };
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
@@ -107,7 +107,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     if (location.hash !== to) try { history.replaceState(history.state, '', to); } catch { later = setTimeout(address, 1000); } // a browser may refuse many changes in a row
   };
   function set(patch) {
-    asked = true;
+    asked = true; if (next) kept.clash = clash = clashing();
     const { q = kept.q[view], ...f } = patch; kept.q[view] = q; F = kept[view] = { ...F, ...f, ...(next && { q }) }; // the class filters read the words too
     if (!next && 'when' in f) invalidateRows(); // a row names the term that was asked for
     paint(); if ('q' in patch) { clearTimeout(later); later = setTimeout(address, 400); } else address();
@@ -131,7 +131,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     panel.closest('dialog').addEventListener('close', () => { sheet = null; panel.hidden = true; toggleBtn.setAttribute('aria-expanded', 'false'); el.querySelector('.controls')?.after(panel); if (F !== was) scrollTo(0, 0); });
   }
   const reset = () => { input.value = ''; set({ ...empty, q: '' }); input.focus({ preventScroll: true }); };
-  const order = h('select', { onChange: () => { kept.sort[view] = order.value; paint(); address(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t))), sort = h('label.csort', 'Order', order);
+  const order = h('select', { onChange: () => { kept.sort[view] = order.value; if (next) kept.clash = clash = clashing(); paint(); address(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t))), sort = h('label.csort', 'Order', order);
   order.value = kept.sort[view];
   const count = h('p.count'), chips = h('span.cchips'), clear = h('button.btn.link', { type: 'button', onClick: reset }, 'Clear all'), none = h('div.cnone', { hidden: true });
   // Each filter that is on, by name. Pressing one takes it off.
@@ -201,9 +201,12 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // The enrollment to compare by: the last time, if that was the same kind of class.
   const usualSize = (o) => { const s = lastSize(o, D); return s && !s.was ? s.n : null; };
   // Ordinary classes, then those that clash with the schedule, then clinics, reading groups and workshops, then fieldwork and directed research. What was on
-  // the schedule when the page opened is above them all, and what clashed with it then keeps its place, so that nothing moves while the student adds.
+  // the schedule when the page opened is above them all. The clashes are sorted anew when the student changes the list or comes back to its top, never
+  // while adding or after a look at the schedule: the list must keep its place. The row itself always says what it clashes with.
   // By name the list is one alphabet, where a class is looked up: a clash does not move it.
-  const mineFirst = new Set(next ? picks().map((o) => o.id) : []), clash = new Set(mineFirst.size ? all.filter((o) => clashesWith(o, picks()).length).map((o) => o.id) : []), bySizes = () => kept.sort.next !== 'name' && sizesLoaded();
+  const mineFirst = new Set(next ? picks().map((o) => o.id) : []), bySizes = () => kept.sort.next !== 'name' && sizesLoaded();
+  const clashing = () => { const l = picks(); return new Set(l.length ? all.filter((o) => clashesWith(o, l).length).map((o) => o.id) : []); };
+  let clash = null; if (next) { const now = clashing(); clash = kept.clash = kept.clash ? new Set([...kept.clash].filter((id) => now.has(id))) : now; }
   const partOf = (o) => (mineFirst.has(o.id) ? -1 : addOnClass(o) ? 3 : bySizes() && (o.en === 'clinic' || NARROW.test(o.title)) ? 2 : kept.sort.next !== 'name' && clash.has(o.id) ? 1 : 0);
   const fits = (l, f) => { const c = { picks: picks(), size: usualSize }; return l.filter((o) => keeps(o, f, c)); };
   function classes(f) {
@@ -226,7 +229,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     for (const [k,,, opts] of GROUPS) for (const [i, x] of [...panel.querySelector(`[data-filter=${k}]`).options].entries()) if (x.value) x.textContent = x.value === F[k] ? opts[i][1] : `${opts[i][1]} (${t[k][x.value] ?? 0})`;
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
-    const of = next ? (o) => { const p = partOf(o); return p < 0 ? 'On my schedule' : p === 1 ? 'Clash with my schedule' : p ? PARTS[p - 1] : bySizes() && usualSize(o) == null ? 'Classes with no past enrollment to compare' : clash.size > mineFirst.size ? 'Fit my schedule' : mineFirst.size ? 'Other classes' : ''; } : (r) => PARTS[r.part];
+    const of = next ? (o) => { const p = partOf(o); return p < 0 ? 'On my schedule' : p === 1 ? 'Clash with my schedule' : p ? PARTS[p - 1] : bySizes() && usualSize(o) == null ? 'Classes with no past enrollment to compare' : mineFirst.size ? 'Other classes' : ''; } : (r) => PARTS[r.part];
     const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; out.push({ head: t }); } out.push(x); } return out;
   };
   // What a search found beyond titles. who: the professors it names. also: classes whose description has the words, read only when few titles do, a moment after the typing stops.
@@ -307,5 +310,5 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     since.replaceChildren(...optionsOf(opts)); sayLine(); invalidateRows(); paint();
   });
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && alive && !(next && scrollY > 80)) { sieve = null; for (const r of index?.rows ?? []) delete r.w; invalidateRows(); paint(); } }); // never moves the list under someone who is reading it
-  return { unmount() { alive = false; unsub(); clearTimeout(sayT); clearTimeout(later); removeEventListener('click', onClick, true); } };
+  return { unmount() { alive = false; if (next && scrollY < 200) kept.clash = null; unsub(); clearTimeout(sayT); clearTimeout(later); removeEventListener('click', onClick, true); } };
 }
