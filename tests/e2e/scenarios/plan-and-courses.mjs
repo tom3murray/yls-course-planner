@@ -112,7 +112,7 @@ export default {
       assert.equal((await stateOf(s.page)).plan['202503'].length, 5, 'the five required classes are there');
       await s.page.getByRole('button', { name: 'Add what I took in Spring 2026' }).click();
       const dlg = s.page.getByRole('dialog'), pick = data.byTerm.get('202601').filter((o) => !o.u2 && o.prof.length === 1 && data.byTerm.get('202601').filter((x) => x.g === o.g).length === 1).slice(0, 2);
-      await dlg.getByRole('searchbox').waitFor();
+      await dlg.getByRole('searchbox').waitFor(); if (width < 700) await dlg.getByRole('searchbox').tap(); // on a phone the keyboard waits for a tap
       for (const o of pick) { await s.page.keyboard.type(o.title); await s.page.keyboard.press('Enter'); await dlg.getByRole('button', { name: `Remove ${o.title}`, exact: true }).waitFor(); }
       const open = data.byTerm.get('202601').find((o) => o.u2 === o.u + 1 && !pick.includes(o) && data.byTerm.get('202601').filter((x) => x.g === o.g).length === 1);
       await dlg.getByRole('searchbox').fill(open.title); await dlg.getByRole('button', { name: `Add ${open.title}, ${open.prof.join(', ')}`, exact: true }).click();

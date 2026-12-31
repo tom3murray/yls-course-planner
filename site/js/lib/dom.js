@@ -124,7 +124,9 @@ export function dialog(title, body, { wide } = {}) {
   d.addEventListener('pointerdown', (e) => { down = e.target; });
   d.addEventListener('click', (e) => { if (e.target === d && down === d && performance.now() - now > 400) close(); }); // not on the second half of a double click
   d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
-  me.layer = layer(d); document.body.append(d); d.showModal(); stack.push(me); lock(); settle(); return close;
+  me.layer = layer(d); document.body.append(d);
+  if (matchMedia('(max-width:760px) and (pointer:coarse)').matches) for (const e of d.querySelectorAll('input[autofocus]')) { e.removeAttribute('autofocus'); const t = d.querySelector('h2'); t.tabIndex = -1; t.setAttribute('autofocus', ''); } // the keyboard waits until it is asked for
+  d.showModal(); stack.push(me); lock(); settle(); return close;
 }
 
 // ---- typing on a phone: html[data-typing] hides the fixed bars, which would sit on top of the keyboard.

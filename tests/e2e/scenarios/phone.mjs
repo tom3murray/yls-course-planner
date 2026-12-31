@@ -1,0 +1,36 @@
+// What only a phone does: css/phone.css and lib/phone.js.
+import { assert, nav, stateOf, next, seeded } from '../helpers.mjs';
+
+const touch = async (page) => { const c = await page.context().newCDPSession(page); return (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); };
+const tests = {
+  async 'a dialog is a sheet that a swipe closes, and Back still leaves the page alone'(t) {
+    const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); await p.locator('.crow .offer-title').first().tap();
+    const d = p.locator('dialog'); await d.waitFor(); await p.waitForTimeout(500); const box = await d.boundingBox(); assert.equal(Math.round(box.width), 390); assert.equal(Math.round(box.y + box.height), 664, 'it stands on the bottom edge');
+    const send = await touch(p), pull = async (by) => { await send('touchStart', 120, box.y + 24); for (let i = 1; i <= 6; i++) { await send('touchMove', 120, box.y + 24 + (by * i) / 6); await p.waitForTimeout(40); } await send('touchEnd'); };
+    await pull(30); await p.waitForTimeout(400); assert.equal(await d.count(), 1, 'a small pull springs back'); assert.equal(Math.round((await d.boundingBox()).y), Math.round(box.y));
+    await pull(260); await d.waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => location.hash), '#/next');
+  },
+  async 'filters open in a sheet, and the list below keeps its place unless a filter changed'(t) {
+    const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); const all = await p.locator('.count').innerText();
+    await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByRole('button', { name: 'Exam', exact: true }).tap(); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });
+    assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); assert.equal(await d.getByRole('button', { name: 'Exam', exact: true }).getAttribute('aria-pressed'), 'true', 'a second look shows what is on');
+  },
+  async 'the list keeps its place after a look at the schedule, and its own tab goes to the top'(t) {
+    const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); for (const y of [2300, 2500]) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(400); }
+    const seen = () => p.evaluate(() => [...document.querySelectorAll('.crow')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }).map((e) => e.dataset.id));
+    assert.ok(await p.evaluate(() => document.querySelector('.top').getBoundingClientRect().bottom) <= 0, 'the top row is out of the way'); const at = await seen();
+    const id = at[1]; await p.locator(`article[data-id="${id}"] .cadd`).tap(); await p.getByRole('link', { name: 'View schedule' }).tap(); await p.locator('.next-open').tap(); await p.locator(`article[data-id="${at[0]}"]`).waitFor(); await p.waitForTimeout(1200);
+    assert.ok((await seen()).some((x) => at.includes(x)), 'the same classes are on screen'); assert.equal((await stateOf(p)).sched[next].list[0].picks.length, 1);
+    await p.locator('.tabs [data-nav=next]').tap(); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => scrollY), 0);
+  },
+  async 'no small print in the week, no field that makes iOS zoom, no keyboard before a tap'(t) {
+    for (const width of [360, 430]) {
+      const state = seeded(); state.profile = { start: '202503', grad: '202801' }; const s = await t.open({ width, height: 740, state }), p = s.page;
+      const small = (sel, min) => p.evaluate(([sel, min]) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < min).map((e) => e.className + ' ' + getComputedStyle(e).fontSize), [sel, min]);
+      await s.goto(''); assert.deepEqual(await small('.week *', 12), []); assert.deepEqual(await small('input,select,textarea', 16), []);
+      for (const r of ['next', 'courses', 'plan', 'bid', 'data']) { await nav(p, r); assert.deepEqual(await small('input,select,textarea', 16), [], r); }
+      await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course/ }).first().tap(); await p.getByRole('dialog').getByRole('searchbox').waitFor(); assert.notEqual(await p.evaluate(() => document.activeElement.localName), 'input');
+    }
+  },
+};
+export default tests;

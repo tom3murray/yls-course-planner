@@ -71,10 +71,11 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
   const watch = () => { if (large && !watching) { watching = true; document.addEventListener('scroll', onScroll, { capture: true, passive: true }); } };
 
   // The first row on screen, so that it can be held in place.
-  function anchor() {
+  function anchor(still) {
     if (!el.isConnected || topOf(el) >= 0 || !el.children.length) return null;
     let lo = 0, hi = el.children.length - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; el.children[mid].getBoundingClientRect().bottom > edge() ? (hi = mid) : (lo = mid + 1); }
+    if (still) while (lo < el.children.length - 1 && el.children[lo].querySelector(':scope>.is-in,:scope>.cpart')) lo++; // a class just added moves to the top of the list the next time
     const node = el.children[lo], top = topOf(node);
     return node.vkey === undefined || top > (box?.().clientHeight ?? innerHeight) || top + node.offsetHeight <= 0 ? null : { key: node.vkey, top };
   }
@@ -105,7 +106,7 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
 
   // For the page router: which row is at the top of the screen, and putting it back there. restore() says how far off it was.
   el.vlist = {
-    save: anchor,
+    save: () => anchor(true),
     restore(a) {
       const i = keys.indexOf(a.key); if (i < 0) return null;
       if (i < from || i >= built) reach(i);

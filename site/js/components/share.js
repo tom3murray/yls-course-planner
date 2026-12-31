@@ -17,9 +17,10 @@ export async function copyText(text, input) {
 // Link field with Copy and, where the device has one, the system share sheet.
 export function linkBox(url, title) {
   const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, onFocus: (e) => e.target.select() });
-  return h('div.share-link', h('div.row',
-    h('button.btn.primary', { type: 'button', onClick: () => copyText(url, input) }, 'Copy link'),
-    navigator.share && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
+  const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
+  return h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share'),
+    h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: () => copyText(url, input) }, 'Copy link'),
+    navigator.share && !sys && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
 }
 
 function calendarBox(term, list, store) {

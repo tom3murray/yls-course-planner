@@ -30,7 +30,10 @@ const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { tim
 
 // Scroll position per history entry, so Back returns to the same place.
 history.scrollRestoration = 'manual';
-const places = new Map();
+const places = new Map(), isPhone = matchMedia('(max-width:760px)');
+// On a phone a tab returns to where you left it, as in an app: after a look at the schedule, the same place in the list.
+const left = new Map(); let tapped = null, viewing = '';
+addEventListener('click', (e) => { tapped = isPhone.matches && e.target.closest?.('.tabs a,.switch a,a.next-open') ? e.timeStamp : null; }, true);
 function entry() {
   let k = history.state?.vk;
   if (!k) { k = Math.random().toString(36).slice(2); history.replaceState({ ...history.state, vk: k }, ''); }
@@ -67,11 +70,12 @@ let whole = false; // are the earlier terms in? Saved classes are matched with t
 const everything = async (again) => { await loadAll(again); if (!whole || again) { whole = true; store.useCatalog(D); } };
 async function route(again) {
   const my = ++token; const [name = '', ...rest] = address(); const params = rest.map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
-  const first = shown === null; if (!first) places.set(shown, place());
-  const key = entry(), back = places.get(key); shown = key;
+  const first = shown === null; if (!first) { const at = place(); places.set(shown, at); left.set(viewing, at); }
+  const key = entry(), was = tapped !== null && performance.now() - tapped < 1000, back = places.get(key) ?? (was && /^(next|courses|plan)$/.test(name) && !params.length ? left.get(name) : undefined); shown = key; viewing = name; tapped = null;
   const known = Object.hasOwn(ROUTES, name), turned = enter(known && name ? name : 'home') && !first;
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
-  try { [mod] = await Promise.all([load(), light(name) || everything()]); } catch (e) { console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
+  const wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(h('div.wait')); }, 400), arrived = () => { clearTimeout(wait); document.querySelector('.wait')?.remove(); }; // a slow signal: say that the tap was heard
+  try { [mod] = await Promise.all([load(), light(name) || everything()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
   if (my !== token) return;
   current?.unmount?.(); current = null;
   const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
@@ -158,7 +162,7 @@ addEventListener('store-full', () => {
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
 addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
-offline();
+offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
 try {
   await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe(forgetUndo); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.

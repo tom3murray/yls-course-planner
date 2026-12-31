@@ -26,7 +26,8 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
   const q = h('input.input', { type: 'search', placeholder: 'Search by class or professor', 'aria-label': `Search classes offered in ${name}`, autocomplete: 'off', autofocus: true, onInput: () => { shown = 40; draw(); sayHits(q, hits.length); }, onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const o = q.value.trim() && hits[0]; if (o && at(o) < 0) add(o); } });
   function add(o) { // another section of a class already listed takes its place
     const typing = document.activeElement === q || !matchMedia('(pointer:coarse)').matches;
-    q.value = ''; shown = 40; edit((l) => { const e = l.find((x) => x.g === o.g); e ? (e.crn = o.crn) : l.push({ g: o.g, crn: o.crn }); }); announce(`Added ${o.title}.`);
+    const box = ul.closest('dialog'), was = ul.offsetTop; q.value = ''; shown = 40; edit((l) => { const e = l.find((x) => x.g === o.g); e ? (e.crn = o.crn) : l.push({ g: o.g, crn: o.crn }); }); announce(`Added ${o.title}.`);
+    if (!typing && matchMedia('(max-width:760px)').matches) box.scrollTop += ul.offsetTop - was; // the list above grew: the next button stays under the finger
     (typing ? q : [...ul.querySelectorAll('li:not(.plan-sep)')][hits.indexOf(o)]?.querySelector('button') ?? q).focus({ preventScroll: true }); // on a phone a tap must not open the keyboard
   }
   const twin = (o) => P.sections(o.g, term, D).filter((x) => x.prof.join() === o.prof.join()).length > 1 && !/(Group|Section) \w+$/.test(o.title) && `Section ${o.sec}`;

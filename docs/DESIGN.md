@@ -31,3 +31,9 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 - A class is a fill with a slim bar in its color, everywhere: the week, the exams, classes without a set time, the table.
 - In the dark, what floats is lighter than the page. The filled button and the chosen place are the only bright areas.
 - An empty page says what to do next. The schedule prints with its classes and exams, on one page for a usual load.
+
+## On a phone
+`css/phone.css`, `css/sheet.css` and `lib/phone.js` load on small and touch screens only, so a change there cannot reach a computer.
+- A dialog, and the filters, are a sheet from the bottom edge. Swipe its top down, tap outside or press Back to close it. It sits on top of the keyboard, and the keyboard opens only when a field is tapped.
+- The top row leaves while you scroll down and returns when you scroll up. The tabs stay. A tab returns to your place in its list; a tap on the tab you are on goes to the top.
+- No text under 12px, and fields use 16px, because iOS zooms into anything smaller.
