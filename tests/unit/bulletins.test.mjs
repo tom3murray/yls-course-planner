@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { alike, namesOf, packHistory } from '../../scripts/bulletins/match.mjs';
+import { alike, namesOf, packHistory, peopleOf, whoIs } from '../../scripts/bulletins/match.mjs';
 import { indexPast, spanWords } from '../../site/js/lib/past.js';
 
 const at = (p) => fileURLToPath(new URL('../../' + p, import.meta.url));
@@ -45,4 +45,12 @@ test('a build from a copy writes the history apart from the course list, and wor
   const run = (out) => { execFileSync(process.execPath, [at('scripts/build-data.mjs')], { env: { ...process.env, LAST_CHECKED: '', RAW_DIR: raw, OUT_DIR: join(root, out) }, stdio: 'pipe' }); return readFile(join(root, out, 'core.json'), 'utf8').then(JSON.parse); };
   const a = await run('a'); await cp(at('data/bulletins'), join(root, 'data/bulletins'), { recursive: true }); const b = await run('b');
   delete a.builtAt; delete b.builtAt; assert.deepEqual(a, b); assert.ok(JSON.parse(await readFile(join(root, 'b/history.json'))).rows.length > 5000);
+});
+test('the faculty list of the year turns initials into a name, and never joins two people', () => {
+  const lists = { 2010: ['Jonathan R. Macey', 'Lawrence J. Fox', 'John Reed', 'John Reed Jr.', 'G. Eric Brunstad Jr.', 'Anna Cole', 'Adam Cole'], 2016: ['Jonathan R. Macey', 'Joshua Macey', 'Alice M. Miller'], 2022: ['Alice M. Miller', 'Andrew Miller'] };
+  const people = peopleOf(lists, new Map([['Jonathan Macey', [2023]], ['Eric Brunstad', [2017]], ['Laura J. Fox', [2026]], ['Ali Miller', [2024]]])), who = (n, y) => whoIs(n, y, people)?.name ?? null;
+  assert.equal(who('J.R. Macey', 2010), 'Jonathan Macey', 'the catalog spelling wins'); assert.equal(who('J.R. Macey', 2016), 'Jonathan Macey', 'the middle initial decides'); assert.equal(who('J. Macey', 2016), null);
+  assert.equal(who('L.J. Fox', 2010), 'Lawrence J. Fox', 'not the Laura J. Fox who came later'); assert.equal(who('G.E. Brunstad Jr.', 2010), 'Eric Brunstad');
+  assert.equal(who('J. Reed', 2010), null, 'father and son'); assert.equal(who('J. Reed Jr.', 2010), 'John Reed Jr.'); assert.equal(who('A. Cole', 2010), null); assert.equal(who('A. Miller', 2022), null);
+  assert.equal(who('A.M. Miller', 2016), 'Ali Miller'); assert.equal(who('S. Nobody', 2010), null);
 });

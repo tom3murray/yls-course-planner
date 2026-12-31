@@ -35,7 +35,8 @@ export function openDates({ D, store, onDone }) {
   const num = (k, text, max) => h('label.dates-num', h('span', text), h('input.input', { name: k, type: 'number', inputmode: 'decimal', min: 0, max, step: 0.5, value: c0[k] ? String(c0[k]) : '' }));
 
   function draw() {
-    creditNote.textContent = transfer ? 'Enter what YLS accepted from your first law school.' : `Enter your totals through ${termLabel(before)}, including your first term. Courses listed in your plan are not counted twice.`;
+    jointBox.hidden = transfer && !joint; // transfer students cannot petition for a joint degree
+    creditNote.textContent = transfer ? 'Enter what YLS accepted from your first law school. At most 28 units transfer.' : `Enter your totals through ${termLabel(before)}, including your first term. Courses listed in your plan are not counted twice.`;
     const list = classCards(D, transfer);
     mountIn(cards, h('legend', transfer ? 'Which class did you join?' : 'Which class are you in?'), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: x.start === start, onChange: () => { start = x.start; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.text)))));
     rest.hidden = !start; if (!start) return;
@@ -48,15 +49,15 @@ export function openDates({ D, store, onDone }) {
   function drawAway() {
     awayBox.hidden = !joint; if (!joint) return;
     const ts = []; for (let t = P.addTerms(start, 1); t <= grad; t = P.addTerms(t, 1)) ts.push(t);
-    mountIn(awayBox, h('legend', 'Which terms will you spend at your other school?'), h('div', ts.map((t) => check(termLabel(t), away.has(t), (on) => { on ? away.add(t) : away.delete(t); }))), h('p.muted.small', 'Your plan leaves these terms empty. You need six terms at the Law School.'));
+    mountIn(awayBox, h('legend', 'Which terms will you spend at your other school?'), h('div', ts.map((t) => check(termLabel(t), away.has(t), (on) => { on ? away.add(t) : away.delete(t); }))), h('p.muted.small', 'Your plan leaves these terms empty. A joint degree can supply one of the six terms you need, so plan at least five at the Law School.'));
   }
-  const creditNote = h('p.muted.small');
+  const creditNote = h('p.muted.small'), jointBox = check('I am in a joint degree program', joint, (on) => { joint = on; grad = usual(); draw(); });
   mountIn(credit, h('summary', 'Count courses I already finished'), creditNote,
     h('div.dates-nums', num('units', 'Units finished', 83), num('graded', 'Of those, graded', 83), num('exp', 'Of those, experiential', 30)),
     h('fieldset', h('legend', 'Requirements you have already met'), REQ_KEYS.map(([k, t]) => check(t, !!c0[k], null, { name: k }))));
   mountIn(rest,
     h('label.dates-num', h('span', 'Last term before you graduate'), end),
-    check('I am in a joint degree program', joint, (on) => { joint = on; grad = usual(); draw(); }),
+    jointBox,
     awayBox, credit,
     h('details.dates-more', h('summary', 'I started in a different term'), h('label.dates-num', h('span', 'First term at YLS'), other)));
 

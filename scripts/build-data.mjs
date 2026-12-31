@@ -73,7 +73,7 @@ await writeFile(new URL('core.json', OUT), `{"v":1,"builtAt":${JSON.stringify(ne
 const BULLETINS = new URL('../bulletins/', RAW);
 if (existsSync(BULLETINS)) try {
   const printed = await Promise.all((await readdir(BULLETINS)).filter((f) => /^\d{6}\.json$/.test(f)).sort().map(async (f) => JSON.parse(await readFile(new URL(f, BULLETINS), 'utf8'))));
-  const { file } = (await import('./bulletins/match.mjs')).packHistory(printed, { groups, offerings, terms });
+  const { file } = (await import('./bulletins/match.mjs')).packHistory(printed, { groups, offerings, terms, faculty: existsSync(new URL('faculty.json', BULLETINS)) ? JSON.parse(await readFile(new URL('faculty.json', BULLETINS), 'utf8')) : {} });
   await writeFile(new URL('history.json', OUT), JSON.stringify(file) + '\n');
   console.log(file.rows.length, 'classes from the bulletins,', file.groups.length, 'courses');
 } catch (e) { console.log('WARNING the bulletin years were left out:', e.message); }

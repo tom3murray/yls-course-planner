@@ -2,7 +2,7 @@
 // catalog, and packs the years before the catalog for site/data/history.json. Facts only. Runs in every build, without the PDFs.
 import { baseTitle, groupId, slug } from '../titles.mjs';
 
-export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z]+/g, ' ').trim();
+export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/ı/g, 'i').replace(/[^a-z]+/g, ' ').trim();
 /** "J.L. Pottenger Jr." -> {first: 'J.L.', last: 'Pottenger'}; "Fiona Scott Morton" -> {first: 'Fiona', last: 'Scott Morton'}. */
 export function splitName(n) {
   const s = n.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|IV)$/, ''), m = /^(\S+)\s+(?:(?:[A-Z]\.|\([^)]*\))\s+)*(.+)$/.exec(s);
@@ -27,6 +27,58 @@ export function namesOf(rows, catalog) {
     if (from <= first && [...forms].every((n) => [...years.get(n)].every((y) => y >= from))) for (const n of forms) out.set(n, who[0]);
   }
   return out;
+}
+
+// ---- the faculty lists in the front pages, with full names (faculty.py)
+const lead = (a, b) => a === b || (a.length === 1 && b.startsWith(a)) || (b.length === 1 && a.startsWith(b)); // "j" and "jonathan"
+const inOrder = (a, b) => { let i = 0; for (const w of b) if (i < a.length && lead(a[i], w)) i++; return i === a.length; };
+const SHORT = { jim: 'james', rick: 'richard', dick: 'richard', nick: 'nicholas', mike: 'michael', bill: 'william', bob: 'robert', tom: 'thomas', marc: 'mark', kate: 'katherine', dan: 'daniel' };
+const first = (a, b) => lead(a, b) || (SHORT[a] ?? a) === (SHORT[b] ?? b) || (Math.min(a.length, b.length) > 2 && (a.startsWith(b) || b.startsWith(a))); // Doug and Douglas
+/** "John M. Walker Jr." -> {given: ['john', 'm'], last: ['walker'], tail: 'jr'}. size: how many words the surname has. */
+function nameParts(n, size = 1) {
+  const tail = plain(/\s(Jr\.?|Sr\.?|I{2,3}|IV)$/.exec(n)?.[1] ?? ''), w = plain(n.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|IV)$/, '').replace(/\./g, ' ').replace(/['’]/g, '')).split(' ');
+  return { given: w.slice(0, -size), last: w.slice(-size), tail };
+}
+const sameLast = (a, b) => a.length === b.length && a.every((w, i) => w === b[i]);
+const fit = (a, b) => a.given.length > 0 && b.given.length > 0 && first(a.given[0], b.given[0]) && (inOrder(a.given.slice(1), b.given.slice(1)) || inOrder(b.given.slice(1), a.given.slice(1)));
+const known = (x) => (x.given[0]?.length === 1 && x.given[1]?.length > 1 ? { ...x, given: x.given.slice(1) } : x); // "G. Eric Brunstad" goes by Eric
+const fits = (a, b) => fit(a, b) || fit(known(a), known(b));
+const real = (n) => nameParts(n).given.some((w) => w.length > 1); // more than initials
+/** The people of all the lists: [{name, names: Map(name -> last year), years: Set}]. Two spellings are one person only when nobody else could be meant.
+ *  name: the catalog's spelling when it has this person, otherwise the newest one with a first name. */
+export function peopleOf(faculty, catalog = new Map()) {
+  const seen = new Map(), all = [];
+  for (const [y, l] of Object.entries(faculty)) for (const n of l) seen.set(n, (seen.get(n) ?? new Set()).add(+y));
+  const put = (q, n, years, p) => { q.names.set(n, Math.max(...years)); q.p.push(p); years.forEach((y) => q.years.add(y)); if (p.tail) q.tails.add(p.tail); };
+  const like = (p) => all.filter((q) => sameLast(q.p[0].last, p.last) && q.p.every((x) => fits(x, p)) && (!q.tails.size || !p.tail || q.tails.has(p.tail)));
+  const fresh = (n, years, p) => { const q = { names: new Map(), p: [], years: new Set(), tails: new Set() }; put(q, n, years, p); all.push(q); return q; };
+  // The fullest names first, so that "Robert Gordon" can see whether "Robert W. Gordon" and "Robert J. Gordon" are two people.
+  const list = [...seen].map(([n, years]) => ({ n, years, p: nameParts(n) })).sort((a, b) => b.p.given.join('').length - a.p.given.join('').length || (a.n < b.n ? -1 : 1));
+  for (const { n, years, p } of list) {
+    const who = like(p), q = who[0], senior = q && !!p.tail !== q.tails.size > 0 && [...years].some((y) => q.years.has(y)); // "John Smith" and "John Smith Jr." in one list: father and son
+    if (who.length === 1 && !senior) put(q, n, years, p); else fresh(n, years, p);
+  }
+  for (const [n, y] of [...catalog].sort((a, b) => Math.max(...a[1]) - Math.max(...b[1]) || (a[0] < b[0] ? 1 : -1))) {
+    const p = nameParts(n), who = like(p).filter((q) => y.some((c) => [...q.years].some((f) => Math.abs(c - f) <= GAP)));
+    if (who.length === 1) { put(who[0], n, y, p); who[0].name = n; } else fresh(n, y, p).name = n;
+  }
+  for (const q of all) q.name ??= [...q.names].sort((a, b) => real(b[0]) - real(a[0]) || b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
+  return all;
+}
+const NEAR = 3; // years: a visitor may be listed the year before or after the class
+/** Printed name + year of the bulletin -> person, or null when nobody or more than one person fits. */
+export function whoIs(printed, year, people) {
+  const s = splitName(printed), size = plain(s.last).split(' ').length, p = nameParts(printed, size);
+  let all = people.map((q) => ({ q, f: [...q.names.keys()].map((n) => nameParts(n, size)).filter((x) => sameLast(x.last, p.last) && fits(p, x)) })).filter((x) => x.f.length && !(p.tail && x.q.tails.size && !x.q.tails.has(p.tail)));
+  if (p.tail && all.some((x) => x.q.tails.has(p.tail))) all = all.filter((x) => x.q.tails.has(p.tail)); // the son is printed as the son
+  const listed = all.filter((x) => x.q.years.has(year)); // the list of that very year settles it when it holds one person who fits
+  if (listed.length === 1) return !p.tail === !listed[0].q.tails.size || all.length === 1 ? listed[0].q : null;
+  // A printed middle initial decides when only one of them has it, and no middle name is known for the others.
+  const byMiddle = (l, others) => { const sure = l.filter((x) => p.given.length > 1 && x.f.some((f) => f.given.length > 1 && inOrder(p.given.slice(1), f.given.slice(1)))); return sure.length === 1 && others.every((x) => x === sure[0] || x.f.every((f) => f.given.length === 1)) ? sure[0].q : null; };
+  if (listed.length) return byMiddle(listed, all);
+  // Not in that list: one person of the years around it, and nobody else of that time.
+  const time = (d) => all.filter((x) => [...x.q.years].some((y) => Math.abs(y - year) <= d)), rivals = time(GAP), near = time(NEAR);
+  return rivals.length === 1 && near.length === 1 ? near[0].q : byMiddle(near, rivals);
 }
 
 // ---- titles
@@ -117,11 +169,14 @@ export function coursesOf(bulletins, groups, offerings, people = new Map()) {
 
 const EV = { exam: 1, paper: 2, either: 3, both: 4 }, EN = { permission: 1, limited: 2 }; // read back in site/js/lib/past.js
 /** The years before the first catalog term, packed. Catalog terms are left out: the catalog wins. */
-export function packHistory(bulletins, { groups, offerings, terms }) {
+export function packHistory(bulletins, { groups, offerings, terms, faculty = {} }) {
   const first = terms[0].code, rows = bulletins.flatMap((b) => b.rows.map((r) => ({ ...r, term: b.term }))), seen = new Map();
   for (const o of offerings) for (const n of o.prof) seen.set(n, (seen.get(n) ?? new Set()).add(+o.t.slice(0, 4)));
   const all = bulletins.map((b) => ({ term: b.term, rows: rows.filter((r) => r.term === b.term) }));
-  const people = namesOf(rows, new Map([...seen].map(([n, y]) => [n, [...y]]))), courses = coursesOf(all, groups, offerings, people);
+  const catalog = new Map([...seen].map(([n, y]) => [n, [...y]])), people = namesOf(rows, catalog), listed = peopleOf(faculty, catalog), named = new Map();
+  // The faculty list of the year says who is meant. One printed name can be two people in different years, so the answer goes by term.
+  const nameAt = (n, term) => { const y = +term.slice(0, 4) - (term.endsWith('01') ? 1 : 0), k = n + '|' + y; if (!named.has(k)) named.set(k, whoIs(n, y, listed)?.name ?? null); return named.get(k) ?? people.get(n) ?? n; };
+  const courses = coursesOf(all, groups, offerings, people);
   const table = () => { const m = new Map(); return { m, at: (x) => { if (!m.has(x)) m.set(x, m.size); return m.get(x); } }; }, G = table(), P = table(), T = table();
   const old = bulletins.filter((b) => b.term < first), list = [];
   old.forEach((b, t) => {
@@ -129,11 +184,11 @@ export function packHistory(bulletins, { groups, offerings, terms }) {
     for (const r of all.find((x) => x.term === b.term).rows) {
       const g = courses.root(r.node), title = cleanTitle(r.title), k = [r.num, g, r.sec, r.prof].join('|'); if (same.has(k)) continue; same.add(k);
       const en = r.en?.includes('permission') ? EN.permission : r.en?.length ? EN.limited : 0; // permission says more than limited
-      const row = [t, G.at(g), +r.num, r.page, r.prof.map((n) => P.at(people.get(n) ?? n)), r.u ?? 0, r.u2 ?? 0, EV[r.ev] ?? 0, en, r.sec ?? 0, slug(title) === slug(baseTitle(courses.nodes.get(g).title)) ? 0 : T.at(title) + 1];
+      const row = [t, G.at(g), +r.num, r.page, r.prof.map((n) => P.at(nameAt(n, b.term))), r.u ?? 0, r.u2 ?? 0, EV[r.ev] ?? 0, en, r.sec ?? 0, slug(title) === slug(baseTitle(courses.nodes.get(g).title)) ? 0 : T.at(title) + 1];
       while (row.at(-1) === 0) row.pop();
       list.push(row);
     }
   });
   const file = { v: 1, terms: old.map((b) => b.term), files: old.map((b) => b.source.split('/').at(-1)), groups: [...G.m.keys()].map((g) => (groups.has(g) ? g : [g, courses.nodes.get(g).title])), profs: [...P.m.keys()], titles: [...T.m.keys()], rows: list };
-  return { file, people, ...courses };
+  return { file, people, named, ...courses };
 }

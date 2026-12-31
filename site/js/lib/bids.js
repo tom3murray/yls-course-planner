@@ -5,9 +5,9 @@ import { yaleDay } from './format.js';
 import { picksOf } from './store.js';
 
 export const CATS = [
-  { id: 'limited', label: 'Limited enrollment', help: 'By default, filled by rank. A course description can set different rules.' },
+  { id: 'limited', label: 'Limited enrollment', help: 'By default, filled by rank, then to final-year students first. A course description can set different rules.' },
   { id: 'permission', label: 'Permission of the instructor', help: 'The instructor chooses. They may use your rank as a factor and may ask for extra materials.' },
-  { id: 'clinic', label: 'Clinic or practicum', help: 'The instructor chooses. They may use your rank as a factor and may ask for extra materials.' },
+  { id: 'clinic', label: 'Clinic or practicum', help: 'If the instructor asks for materials, they choose and may use your rank. Otherwise seats go by rank, then to final-year students first.' },
   { id: 'open', label: 'Open enrollment', help: 'These may still have a cap. They are filled after permission and clinic results.' },
 ];
 const S27 = 'https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf';
