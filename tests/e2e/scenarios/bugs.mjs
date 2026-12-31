@@ -70,4 +70,10 @@ export default {
     const s = await t.open(); await s.goto('plan'); await s.page.getByRole('button', { name: 'I am in a joint degree program' }).click(); const d = s.page.getByRole('dialog'), box = d.getByRole('checkbox', { name: 'I am in a joint degree program' }); await box.uncheck(); await box.check();
     await d.locator('.dates-card').nth(1).click(); await d.getByRole('button', { name: 'Show my plan' }).click(); await d.waitFor({ state: 'detached' }); const { profile } = await stateOf(s.page); assert.equal(profile.joint, true); assert.equal(+profile.grad.slice(0, 4) - profile.start.slice(0, 4), 4);
   },
+  async 'two classes pressed while the details load open one dialog, the last, and none on another page'(t) {
+    const { a } = sample(), b = nextOfferings.find((o) => o.g !== a.g), s = await t.open({ state: state({ sched: sched([a.crn, b.crn]) }) }), p = s.page; let free, held = new Promise((r) => { free = r; }); await p.route('**/details.js', async (r) => { await held; await r.continue(); });
+    await p.goto(t.base, { waitUntil: 'commit' }); const c = p.locator('.classes .offer-title'); await c.nth(1).waitFor(); await c.nth(0).click(); await c.nth(1).click(); free(); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(300);
+    assert.deepEqual(await p.locator('dialog[open] .dialog-head h2').allInnerTexts(), [b.title]);
+    const s2 = await t.open({ state: state({ sched: sched([a.crn]) }) }), q = s2.page; held = new Promise((r) => { free = r; }); await q.route('**/details.js', async (r) => { await held; await r.continue(); }); await q.goto(t.base, { waitUntil: 'commit' }); await q.locator('.classes .offer-title').click(); await q.evaluate(() => { location.hash = '#/about'; }); await q.locator('[data-view=about] h1').waitFor(); free(); await q.waitForTimeout(400); assert.equal(await q.locator('dialog[open]').count(), 0);
+  },
 };

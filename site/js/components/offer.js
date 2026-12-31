@@ -148,4 +148,5 @@ export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${da
 
 // The details dialog comes with its own file. It is fetched while the browser is idle, so that it opens at once.
 const details = () => Promise.all([import('./details.js'), loadAll()]).then(([m]) => m); // it lists the earlier terms too
-export const openOffering = (o, ctx) => details().then((m) => m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Check your connection and try again.'); });
+let wanted = 0; // the class asked for last. The first time the file takes a moment, and by then the student may have pressed another, or left the page
+export const openOffering = (o, ctx) => { const my = ++wanted, page = () => location.hash.split('/')[1], at = page(); return details().then((m) => my === wanted && page() === at && m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Check your connection and try again.'); }); };

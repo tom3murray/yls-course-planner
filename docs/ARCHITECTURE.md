@@ -39,6 +39,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 
 ## Checks
 Unit tests run in CI on the frozen `tests/fixtures/core.json`, so a new term can never fail them. After changing the shape of core.json: `cp site/data/core.json tests/fixtures/core.json`. `node tests/chaos/run.mjs` (catalog failures) and `node tests/chaos/offline.mjs` (service worker).
+`node tests/e2e/monkey.mjs --seeds=20 --steps=400` walks the site at random and checks its promises after each step (about 5 minutes, not part of `npm run check`). Run it after a change to focus, dialogs, lists or saving.
 `npm run build`, `npm test` (unit, node:test in `tests/unit/*.test.mjs`), `node tests/e2e/run.mjs` (Chrome). Serve: `node scripts/serve.mjs <port>`.
 
 ## Module interfaces (stubs exist; the owner fills them in without changing signatures)
