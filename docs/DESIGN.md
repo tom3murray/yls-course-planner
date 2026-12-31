@@ -16,6 +16,7 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 - **Order.** Long term starts with what most students take and what is likely to run again. Next semester lists classes that clash with the schedule after those that fit, except by name. In a search, a course that no longer runs comes after the current ones.
 - Ancillary, in the Menu: Bidding and add/drop, Professors, Evaluations and backup, How this works. Professor names link to their pages everywhere.
 
+- **The degree checklist** shows what is still open, each with what is missing in a few words, and folds what is done or planned. A line that gets planned while the page is open stays in its place. The date for the first paper stands once, under the two papers, because either one meets it.
 - **If there's room** is the one place for courses without a term. It sits under the terms in My plan as one list, first choice on top, and an empty one is a single line. It counts toward no units or requirements, and never shows labels, stars or numbers. Drag to reorder or to give a course a term; the course's dialog does the same with Move up, Move down and Move to. A term with space offers the top of the list first. A plan card names the professor the student hopes for, or nobody; the likely professor is in the dialog.
 
 ## Rules

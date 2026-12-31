@@ -18,7 +18,7 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
   const spring1 = firstTerm ? false : P.addTerms(store.get().profile.start, 1) === term && !P.isTransfer(store.get());
   function usual() {
     const seen = new Set(), had = P.takenMap(store.get(), D), size = (o) => { const x = sizeOf(o, D); return x?.n ?? x?.cap ?? 0; }, crim = (o) => +(spring1 && /^criminal law and administration/i.test(o.title));
-    return pool.filter((o) => size(o) >= 25 && !P.NARROW.test(o.title) && (firstTerm || !P.REQUIRED.some((r) => r.startsWith(o.g))) && !(had.has(o.g) && had.get(o.g) < term) && o.req.includes('first') === firstTerm).sort((a, b) => crim(b) - crim(a) || size(b) - size(a)).filter((o) => crim(o) || (!seen.has(o.g) && seen.add(o.g))).slice(0, 12);
+    return pool.filter((o) => size(o) >= 25 && !P.NARROW.test(o.title) && (firstTerm || !P.requiredOf(store.get().profile.start).some((r) => r.startsWith(o.g))) && !(had.has(o.g) && had.get(o.g) < term) && o.req.includes('first') === firstTerm).sort((a, b) => crim(b) - crim(a) || size(b) - size(a)).filter((o) => crim(o) || (!seen.has(o.g) && seen.add(o.g))).slice(0, 12);
   }
   let top = usual(); loadSizes().then(() => { top = usual(); if (ul.isConnected && !q.value.trim()) draw(); });
   const at = (o) => list(term).findIndex((e) => e.g === o.g && P.offeringOf(e, term, D)?.crn === o.crn), edit = (fn) => { store.update('plan', (s) => N.edit(s, term, D, fn)); draw(); };

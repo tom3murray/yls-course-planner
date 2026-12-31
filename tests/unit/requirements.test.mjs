@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js';
+import * as P from '../../site/js/lib/planops.js';
 import { audit, assign, gaps, effectiveTerm, takenMap } from '../../site/js/lib/requirements.js';
 
 const T = ['202503', '202601', '202603', '202701', '202703', '202801'];
@@ -157,6 +158,14 @@ test('Fall 2024: Criminal Law or Torts in the first term, and the other one late
   assert.equal(c({ 202403: f24(), 202501: [{ g: 'torts-and-regulation' }] }).status, 'done'); assert.equal(c({ 202403: f24(), 202501: [{ g: 'criminal-law-and-administration' }] }).status, 'done');
   const t = c({ 202403: f24(true) }); assert.deepEqual([t.title, t.status], ['Torts and Regulation', 'short'], 'Criminal Law in the first term leaves Torts');
   const told = c({}, { credit: { crim: true } }); assert.equal(told.status, 'done'); assert.match(told.text, /check that you took both/); assert.deepEqual(gaps(st({}, p), Y).map((g) => g.key)[0], 'torts');
+});
+test('the first term is filled in with the courses of that year, and an old list of today’s five is told apart from a choice of Torts', () => {
+  const ids = (s) => P.prefill(Y, s).map((e) => e.g); assert.deepEqual(ids('202503'), FIRST); assert.deepEqual(ids('202403'), FIRST.filter((g) => g !== FIRST[3])); assert.deepEqual(ids('202303').sort(), ['constitutional-law-i', 'contracts-i', 'criminal-law-and-administration', 'procedure-i']);
+  const four = P.prefill(Y, '202403'), p = { start: '202403' }; assert.ok(P.wrongFirst('202403', f24())); assert.ok(P.wrongFirst('202303', f24())); assert.ok(!P.wrongFirst('202503', f24())); assert.ok(!P.wrongFirst('202403', four)); assert.ok(P.asksEither('202403', four));
+  const a = on({ 202403: four }, p); assert.equal(a.get('units').have, 17, 'the units of either course count'); assert.equal(a.get('crim').fit, 'either');
+  const torts = [...four, { g: FIRST[3] }], b = on({ 202403: torts }, p); assert.ok(!P.wrongFirst('202403', torts)); assert.equal(b.get('crim').title, 'Criminal Law and Administration'); assert.equal(b.get('units').have, 17);
+  assert.equal(P.prefill(Y, '202403', { 202501: [{ g: 'criminal-law-and-administration' }] }).at(-1).g, FIRST[3], 'Criminal Law later means Torts came first'); assert.equal(P.prefill(Y, '202403', { 202501: [{ g: 'torts-and-regulation' }] }).at(-1).g, 'criminal-law-and-administration');
+  assert.equal(on({ 202303: P.prefill(Y, '202303') }, { start: '202303', grad: '202801' }).get('units').have, 16);
 });
 test('Fall 2025 and later: Torts in the first term, Criminal Law after it', () => { const a = on({}); assert.equal(a.get('crim').title, 'Criminal Law and Administration'); assert.equal(a.get('crim').fit, undefined); assert.equal(a.get('afterfirst').need, 66); });
 

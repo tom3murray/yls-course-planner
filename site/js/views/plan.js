@@ -21,7 +21,7 @@ const COUNTS_SHORT = { saw: 'Counts as SAW', sp: 'Counts as Substantial Paper', 
 export function mount(el, { D, store }) {
   const page = h('div.page.plan'); el.append(page);
   let search = null; const loadSearch = async () => (search ??= (await import('../lib/search.js')).makeSearch(D)); setTimeout(() => loadSearch().catch(() => {}), 300);
-  let closeDlg = null, reqs = null; const opened = new Set(), offered = new Set(); // finished terms opened on a phone
+  let closeDlg = null, reqs = null, wordOpen = false; const opened = new Set(), offered = new Set(); // finished terms opened on a phone
   // A term is a code such as 202703. ROOM is the list of courses without a term, which is edited like one.
   const ROOM = 'room', placeName = (t) => (t === ROOM ? P.ROOM : termLabel(t)), S = () => store.get(), terms = () => store.termsOf(), list = (t) => (t === ROOM ? P.roomOf(S(), D) : N.entriesOf(S(), t, D)), whole = () => N.whole(S(), terms(), D);
   const live = { ...store, get: whole }; // for parts that read state.plan: next semester filled in from the schedule
@@ -78,11 +78,11 @@ export function mount(el, { D, store }) {
     if (!e.g || term === ROOM || firstTerm(term)) return [];
     const half = P.isFieldwork(e, term, D) && P.partners(e, term, D, list(term))[0]; // counts only with its seminar
     if (half) return [{ text: 'Needs its seminar', long: `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.`, add: half }];
-    if (term === D.next) return e.crn ? [] : [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
+    if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
     const st = P.status(e, term, terms(), D), as = { ...P.listingOf(e, term, D), t: term }, out = [];
     if (st.k === 'gone') return [{ text: 'No longer in the catalog', long: st.warn }];
-    const rep = repeatOf(as, all, D); if (rep) out.push({ text: `Repeats ${termLabel(rep)}`, long: `You already have this course in ${termLabel(rep)}. Most courses count only once.` });
-    if (term < D.next) return out;
+    const rep = repeatOf(as, all, D); if (rep) out.push({ text: `Repeats ${termLabel(rep)}. Ask the registrar`, long: `You already have this course in ${termLabel(rep)}. We count both, so ask the registrar whether the repeat earns units.` });
+    if (term <= D.next) return out;
     if (st.warn) out.push({ text: /usually been offered in (\w+)/.test(st.warn) ? `Usually offered in ${RegExp.$1}` : `May not be offered in ${seasonOf(term)}`, long: st.warn, to: st.to > D.next && !P.isAway(S(), st.to) ? st.to : null });
     const pre = missingPre(as, all, D).map((g) => g.title); if (pre.length) out.push({ text: `Needs ${pre[0]} first`, long: `The catalog asks for ${pre.join(' and ')} in an earlier term.` });
     return out;
@@ -107,30 +107,33 @@ export function mount(el, { D, store }) {
   // ---- the one place to edit a course
   let evalBadge = () => null; // the student's own evaluations, if any, loaded with the first card
   function openCard(term, i) {
-    const first = list(term)[i]; if (!first) return; const title = P.titleOf(first, D), room = term === ROOM, g = D.group.get(first.g), body = h('div.stack.plan-edit'); let close, undos = [];
+    const first = list(term)[i]; if (!first) return; const title = P.titleOf(first, D), room = term === ROOM, g = D.group.get(first.g), body = h('div.stack.plan-edit'); let close, undos = [], more = false;
     const now = () => list(term)[i], keep = (fn) => { undos.push(change(term, i, fn)); }, save = (fn) => { keep(fn); draw(); }; // a typed field only keeps: drawn again as it loses the focus, the button being pressed would be gone
     const place = () => (close(), 0);
     function draw() {
       const e = now(); if (!e || e.g !== first.g) return close?.();
       const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), ns = notes(e, term, whole()), next = term === D.next, key = document.activeElement?.dataset?.k;
-      const guess = g && !secs.length && ahead && likelyTeacher(g, seasonOf(term), D), past = g ? teachers(g, D) : [], others = past.filter((x) => x.name !== guess?.name).slice(0, 4).map((x) => x.name);
+      const guess = g && !secs.length && ahead && likelyTeacher(g, seasonOf(term), D), past = g ? teachers(g, D) : [];
       const why = { exp: last && !last.req.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'Ask the instructor to agree before you rely on this.', saw: 'You need a faculty supervisor and approval.' }[e.tag];
-      mountIn(body,
+      const when = [
         (!e.g || !next) && (targets(term, e).length > 0 || leaves(term)) && h('div', h('h3', 'Move to'), termChoices(e.g, [...targets(term, e), ...(!room && (leaves(term) || next) ? [ROOM] : [])], (t) => { place(); moveTo(term, i, t); })),
         room && list(ROOM).length > 1 && h('div.row', ['up', 'down'].map((k) => { const to = i + (k === 'up' ? -1 : 1), off = to < 0 || to >= list(ROOM).length; return btn('', `Move ${k}`, () => { const undo = !off && rank(i, to); if (undo) { undos.push(undo); i = to; draw(); } }, { 'data-k': k, 'aria-disabled': off ? 'true' : null }); }), h('span.muted.small', `${i + 1} of ${list(ROOM).length}`)),
+      ];
+      const hope = g && !secs.length && term > D.next && past.length > 0 && h('label', 'Professor you hope for', h('select.input', { 'data-k': 'prof', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.prof = v) : delete x.prof; }); } }, h('option', { value: '' }, 'No preference'), past.map((x) => h('option', { value: x.name, selected: e.prof === x.name }, `${x.name} (taught ${x.times === 1 ? 'once' : x.times + ' terms'}, last ${termLabel(x.last)})`)), e.prof && !past.some((x) => x.name === e.prof) && h('option', { value: e.prof, selected: true }, e.prof)));
+      const fields = !(room && g) && h('div.plan-pair',
+        !e.g ? h('label', 'Units', h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: String(u.v), 'data-k': 'u', onChange: (ev) => keep((x) => { x.u = Math.min(16, Math.max(0, +ev.target.value || 0)); }) }))
+          : u.lo !== u.hi && h('label', 'Units', h('select.input', { 'data-k': 'u', onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }) }, unitOptions(e, u, 'Not decided: '))),
+        !room && h('label', 'Counts for', h('select.input', { 'data-k': 'tag', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.tag = v) : delete x.tag; }); } }, h('option', { value: '' }, 'Best fit for my degree'), Object.entries(COUNTS).map(([k, t]) => h('option', { value: k, selected: e.tag === k }, t)))));
+      const st = g && ahead ? P.status(e, term, terms(), D) : {}, set = [P.hopeText(e), !room && e.tag && COUNTS_SHORT[e.tag], e.u != null && u.lo !== u.hi && P.rangeText(u.v)].filter(Boolean).join(', '); // what the student has chosen shows while the options are closed
+      mountIn(body,
         ns.map((n) => h('div.plan-note', h('p', n.long), n.to && btn('', `Move to ${termLabel(n.to)}`, () => { place(); moveTo(term, i, n.to); }), n.add && btn('', `Add ${n.add.title}`, () => { place(); act(`Added ${n.add.title} to ${termLabel(term)}.`, dropIn(term, term === D.next ? { g: n.add.g, crn: n.add.crn } : P.makeEntry(n.add.g, term, D))); }))),
         g && secs.length > 1 && !next && h('fieldset.plan-secs', h('legend', 'Professor and section'), secs.map((s) => h('label', h('input', { type: 'radio', name: 'plan-sec', 'data-k': 's' + s.crn, checked: s.crn === e.crn, onChange: () => save((x) => { x.crn = s.crn; }) }), h('span', h('strong', s.prof.join(', ') || `Section ${s.sec}, professor not posted`), h('span.muted.small', [part(s), meets(s.m)].filter(Boolean).join(' · ')), evalBadge(s))))),
         g && o && (next || secs.length === 1) && h('p', h('strong', o.prof.join(', ') || 'Professor not posted'), h('br'), h('span.muted', meets(o.m)), evalBadge(o) && [' ', evalBadge(o)]),
-        g && !secs.length && term > D.next && h('div', !ns.length && ahead && h('p', `${P.likelyText(first, term, D)}.`), guess && h('p', `Likely professor: ${guess.name} (estimate). ${guess.why}.`), others.length > 0 && h('p.muted.small', `${guess ? 'Also taught' : 'Taught'} by ${others.join(', ')}.`),
-          past.length > 0 && h('label', 'Professor you hope for', h('select.input', { 'data-k': 'prof', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.prof = v) : delete x.prof; }); } }, h('option', { value: '' }, 'No preference'), past.map((x) => h('option', { value: x.name, selected: e.prof === x.name }, `${x.name} (taught ${x.times === 1 ? 'once' : x.times + ' terms'}, last ${termLabel(x.last)})`)), e.prof && !past.some((x) => x.name === e.prof) && h('option', { value: e.prof, selected: true }, e.prof)))),
+        ahead && g && !secs.length && h('p', !st.warn && `${P.likelyText(first, term, D)}. `, guess && `Likely professor: ${guess.name}${st.warn ? ' (estimate)' : ''}.`),
         !e.g && h('label', 'Title', h('input.input', { value: e.custom ?? '', maxlength: 120, 'data-k': 'title', onChange: (ev) => { const v = ev.target.value.trim(); if (v) keep((x) => { x.custom = v; }); } })),
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
-        !(room && g) && h('div.plan-pair',
-          !e.g ? h('label', 'Units', h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: String(u.v), 'data-k': 'u', onChange: (ev) => keep((x) => { x.u = Math.min(16, Math.max(0, +ev.target.value || 0)); }) }))
-            : u.lo !== u.hi && h('label', 'Units', h('select.input', { 'data-k': 'u', onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }) }, unitOptions(e, u, 'Not decided: '))),
-          !room && h('label', 'Counts for', h('select.input', { 'data-k': 'tag', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.tag = v) : delete x.tag; }); } }, h('option', { value: '' }, 'Best fit for my degree'), Object.entries(COUNTS).map(([k, t]) => h('option', { value: k, selected: e.tag === k }, t))))),
-        why && !room && h('p.muted.small', why),
-        g && h('p', h('a', { href: '#/course/' + encodeURIComponent(first.g) }, 'Past classes and professors')),
+        ...when,
+        g ? h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', set && h('span.muted.small', set)), h('div.stack', hope, fields, why && !room && h('p.muted.small', why), h('p', h('a', { href: '#/course/' + encodeURIComponent(first.g) }, 'Past classes and professors')))) : [fields, why && !room && h('p.muted.small', why)],
         h('div.plan-edit-foot', next && e.g && toSchedule(`Change ${schedName()}`), !(next && e.crn) && btn('', 'Remove', () => { undos = []; place(); removeAt(term, i); }), h('span.grow'), btn('.primary', 'Done', () => close())));
       if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
     }
@@ -165,9 +168,10 @@ export function mount(el, { D, store }) {
       i.status === 'short' && can() && h('p', btn('.primary', 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
     draw(); close = open(nameOf(was), body); const off = store.subscribe(draw); body.closest('dialog').addEventListener('close', off);
   }
-  const missing = (term) => (firstTerm(term) ? P.REQUIRED.filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);
+  const missing = (term) => (firstTerm(term) ? P.requiredOf(term).filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);
+  const either = (term) => firstTerm(term) && P.asksEither(term, list(term)) && [h('p.muted.small.plan-low', 'Which one did you take that term?'), h('div.row.plan-either.no-print', P.EITHER.map((g) => btn('', g === P.EITHER[0] ? 'Criminal Law' : 'Torts', () => act(`Added to ${termLabel(term)}.`, (s) => N.edit(s, term, D, (l) => { l.push({ g }); })), { 'data-f': `${term}|${g}` })))];
   const addFirst = (term) => store.update('plan', (s) => N.edit(s, term, D, (l) => l.unshift(...missing(term).map((g) => P.makeEntry(g, term, D)))));
-  const firstText = (term) => { const n = missing(term).length; return n === P.REQUIRED.length ? 'Add the five required classes' : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
+  const firstText = (term) => { const n = missing(term).length; return n === P.requiredOf(term).length ? `Add the ${n === 5 ? 'five' : 'four'} required classes` : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
   function openCustom(term) {
     const title = h('input.input', { required: true, maxlength: 120 }), kind = h('select.input', Object.entries(P.KINDS).map(([k, t]) => h('option', { value: k }, t))), u = h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: '3' });
     const all = free(), at = term ?? all.find((t) => t >= D.next) ?? all.at(-1), when = h('select.input', all.map((t) => h('option', { value: t, selected: t === at }, termLabel(t))), h('option', { value: ROOM, selected: term === ROOM }, P.ROOM));
@@ -180,13 +184,14 @@ export function mount(el, { D, store }) {
     const l = all.plan[term] ?? [], ph = P.phase(term, D), name = termLabel(term), first = firstTerm(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D), head = (...x) => h('header', h('h3', name), x);
     if (P.isAway(S(), term)) return h('section.plan-term.away' + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'aria-label': name }, head(h('span.plan-sum', 'At your other school')));
     const need = !first && l.length > 0 && hi < P.LOW, over = ph !== 'taken' && !first && lo > P.HIGH && `${lo} units is over the 16-unit maximum.`, low = ph === 'taken' && need;
-    const msgs = ph === 'next' ? [over].filter(Boolean) : [over, ...warns.map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have|listed twice/.test(w) && !(ph === 'taken' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats
-    if (ph === 'taken' && lo !== hi && !offered.has(term)) { offered.add(term); opened.add(term); } // a choice of units is waiting there
+    const msgs = ph === 'next' ? [over].filter(Boolean) : [over, ...warns.map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w) && !(ph === 'taken' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats
+    const ask = either(term); if (ph === 'taken' && (lo !== hi || (ask && l.length)) && !offered.has(term)) { offered.add(term); opened.add(term); } // a choice of units is waiting there
     const props = (label) => ({ 'data-f': term + '|add', 'aria-label': `${label} ${name}` });
     return h('section.plan-term.' + ph + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'data-term': term, 'data-empty': !l.length, 'data-open': ph !== 'taken' || opened.has(term), 'aria-label': name },
-      head(h('span.plan-sum', l.length > 0 && [P.rangeText(lo, hi), need && ph !== 'taken' && `, ${P.LOW} needed`])),
+      head(h('span.plan-sum', l.length > 0 && [P.rangeText(lo, hi), need && ph !== 'taken' && `, add ${lo === hi ? P.LOW - lo : `${P.LOW - hi}–${P.LOW - lo}`}`])),
       ph === 'taken' && l.length > 0 && btn('.link.plan-peek.no-print', opened.has(term) ? 'Hide courses' : `Show ${count(l.length, 'course')}`, () => { opened.has(term) ? opened.delete(term) : opened.add(term); render(); }, { 'data-f': term + '|peek', 'aria-expanded': String(opened.has(term)) }),
       l.length > 0 && h('ul.plan-cards', l.map((e, i) => card(e, i, term, all))),
+      l.length > 0 && ask,
       low && h('p.muted.small.plan-low', 'Under 12 units. Is anything missing?'),
       ph === 'next' ? h('p.plan-go.no-print', l.length > 0 && `From ${schedName()}. `, toSchedule(l.length ? 'Change it' : `Make your ${NEXT} schedule`, { 'data-f': term + '|add' }))
         : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn') + '.no-print', l.length ? 'Edit' : 'Add what I took', () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
@@ -230,7 +235,7 @@ export function mount(el, { D, store }) {
     mountIn(page, pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my class or dates' })),
       h('div.plan-actions.no-print', oldPlans(), !phone && share())),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
-    word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('span', word.text)),
+    word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('div', word.lead ?? word.text, word.more && h('details', { open: wordOpen, onToggle: (e) => { wordOpen = e.currentTarget.open; } }, h('summary', { 'data-f': 'top|word' }, 'More about this'), word.more))),
     h('div.plan-main', reqs.el, h('div', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.plan-year', h('h2', y.label), y.terms.map((t) => column(t, all, rows.get(t) ?? []))))), room(all), phone && h('p.plan-share.no-print', share()))));
     if (key && !document.querySelector('dialog[open]')) focusKeyQuiet(key);
   }
@@ -240,7 +245,8 @@ export function mount(el, { D, store }) {
     N.settle(copy, D); if (JSON.stringify([copy.plan[D.next], copy.sched[D.next]]) === before) return false;
     store.update('next semester', (x) => N.settle(x, D)); return true;
   }
-  { const { start } = S().profile; if (start && !P.isTransfer(S()) && start !== D.next && !S().plan[start]) store.update('plan', (s) => { s.plan[start] = P.prefill(D); }); }
+  { const { start } = S().profile, boards = (s) => [s.plan, ...s.plans.list.map((x) => x.plan)].filter((p) => P.wrongFirst(start, p?.[start])); // fills in the first term, and puts right what an older version filled in
+    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start]) || boards(S()).length)) store.update('plan', (s) => { s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
   tidy(); render(); const off = store.subscribe(() => { if (!tidy()) render(); });
   return { unmount() { off(); undrag(); closeDlg?.(); }, refresh: render };
 }
