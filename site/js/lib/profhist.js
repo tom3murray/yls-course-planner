@@ -9,7 +9,8 @@ export const TUNING = {
   shrink: 0.25,   // pulls p down when there is little history
   idle: 0.8,      // multiplier if the person taught nothing at YLS in the last `window` terms
   window: 2,
-  floor: 0.4,     // below this p, likelyTeacher says nothing
+  floor: 0.5,     // below this p, likelyTeacher says nothing: such names were right less than half the time
+  sure: 0.7,      // from here on the name is "Probably", below it "Maybe" (scripts/backtest.mjs shows how often each is right)
 };
 
 const cache = new WeakMap();
@@ -61,6 +62,10 @@ function rank(group, season, D, T = TUNING) {
   }).sort((a, b) => b.p - a.p || a.name.localeCompare(b.name));
 }
 
+/** Everyone we know to have taught it, the likeliest for this season first. For when no one stands out. */
+export const recentTeachers = (group, season, D) => rank(group, season, D);
+/** The word before the name that likelyTeacher() gives. */
+export const likelyWord = (who) => (who.p >= TUNING.sure ? 'Probably' : 'Maybe');
 const plural = (season, n) => (n === 1 ? season : season + 's');
 function explain(group, season, D, name) {
   const hist = byTerm(group), codes = index(D).codes;
@@ -89,9 +94,9 @@ function teamOf(group, ranked) {
 const teamName = (l) => (l.length === 1 ? l[0] : l.length === 2 ? l.join(' and ') : l.length === 3 ? `${l[0]}, ${l[1]}, and ${l[2]}` : `${l[0]}, ${l[1]}, and ${l.length - 2} others`);
 
 // name is ready to print: one person or the whole team. id and p belong to the first of them; names lists everyone.
-export function likelyTeacher(group, season, D) {
+export function likelyTeacher(group, season, D, floor = TUNING.floor) {
   const ranked = rank(group, season, D);
-  if (!ranked.length || ranked[0].p < TUNING.floor) return null;
+  if (!ranked.length || ranked[0].p < floor) return null;
   const team = teamOf(group, ranked); if (!team) return null; // co-teachers tie with each other; other ties mean we cannot say
   const names = team.map((x) => x.name);
   return { id: team[0].id, name: teamName(names), names, p: team[0].p, why: explain(group, season, D, names[0]) };

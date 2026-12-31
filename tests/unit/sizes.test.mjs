@@ -1,11 +1,12 @@
 // All names and numbers in these tests are invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import * as sz from '../../site/js/lib/sizes.js';
 import { honorsWords, honorsStatus } from '../../site/js/lib/honors.js';
 import { workWords, lastName } from '../../site/js/lib/format.js';
-import { byProfessor, enrollmentRange } from '../../site/js/lib/usual.js';
+import { byProfessor, enrollmentRange, sizeText, sizeWith, usualSize } from '../../site/js/lib/usual.js';
 import { merge, readRows } from '../../scripts/update-enrollment.mjs';
 
 const off = (crn, t, prof, more) => ({ id: t + '-' + crn, t, crn, sec: '01', g: 'teapots', prof: [prof], gm: 1, hl: 2, ...more });
@@ -42,8 +43,9 @@ test('a past figure names other teachers, and says what the class was when it wa
   assert.equal(sz.sizeWords(sz.lastSize(at(5), X), ''), '30 in Fall 2026 with Eye', 'an upper-level class says more than the professor\'s own first-year one');
   sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] } }); assert.match(sz.sizeWords(sz.lastSize(at(5), X), ''), /^(16|51) in Spring 2026, in a (first-year small group|required first-year class)$/);
   sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] }, 202603: { 5: [30, 40] } });
-  assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['5', '6'], 'required first-year classes are not mixed with later ones');
-  at(4).req = at(5).req = ['first']; assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['4', '5', '6'], 'small groups are left out of a first-year course');
+  const crim = X.group.get('crim'); assert.equal(usualSize(crim, X), 30, 'the size to filter by never mixes required first-year classes with later ones'); assert.equal(enrollmentRange(crim, X), '16 to 51', 'a range leaves nothing out');
+  assert.equal(sizeText(crim, X), '16 to 51 enrolled in a class since Spring 2026: 51 in required first-year classes, 30 in upper-level classes, 16 in first-year small groups.');
+  at(4).req = at(5).req = ['first']; assert.equal(usualSize(crim, X), 40.5, 'nor small groups with lectures'); assert.equal(sizeText(crim, X), '16 to 51 enrolled in a class since Spring 2026: 30 to 51 in large classes, 16 in first-year small groups.');
   assert.deepEqual(['Fiona Scott Morton', 'Scott Shapiro', 'Federica Du Pasquier', 'Akhil Reed Amar', 'Ann Able, Jr.', 'Staff'].map(lastName), ['Scott Morton', 'Shapiro', 'Du Pasquier', 'Amar', 'Able', 'Staff']);
 });
 test('a half of a divided class starts from the whole one, and a clinic follows its newest team', () => {
@@ -53,11 +55,12 @@ test('a half of a divided class starts from the whole one, and a clinic follows 
   assert.equal(sz.sizeWords(sz.lastSize(at(2), X)), '14 enrolled, 8 seats in Fall 2026, in the class before it was split');
   const s = sz.lastSize(at(5), X); assert.deepEqual([s.n, s.term, s.newer], [8, '202603', null]); sz.useSizes(null);
 });
-test('usual enrollment is given per professor, next term\'s first, and skipped without data', () => {
+test('enrollment is given per professor, next term\'s first, and skipped without data', () => {
   const g = D.group.get('teapots');
   sz.useSizes(null); assert.ok(byProfessor(g, D).every((x) => x.lo === null));
   sz.useSizes({ 202503: { 90001: [28, 30] }, 202601: { 90002: [41, 50] }, 202603: { 90003: [52, 60] } });
-  assert.deepEqual(byProfessor(g, D).map((x) => [x.prof.join(), x.lo, x.hi]), [['Test Alpha', 28, 28], ['Test Beta', 41, 52]]); assert.equal(enrollmentRange(g, D), 'Usually 28 to 52');
+  assert.deepEqual(byProfessor(g, D).map((x) => [x.prof.join(), x.lo, x.hi]), [['Test Alpha', 28, 28], ['Test Beta', 41, 52]]); assert.equal(enrollmentRange(g, D), '28 to 52');
+  assert.equal(sizeWith(g, ['Test Beta'], D), '41 to 52 enrolled'); assert.equal(sizeWith(g, ['Test Alpha', 'Test Beta'], D), '28 to 52 enrolled'); assert.equal(sizeWith(g, ['Test Alpha'], D), '28 enrolled in Fall 2025'); assert.equal(sizeWith(g, ['Someone New'], D), '');
   sz.useSizes({ 202601: { 90002: [41, 50] } }); assert.equal(enrollmentRange(g, D), '41 enrolled in Spring 2026');
 });
 test('Honors limit and exam words', () => {
@@ -94,4 +97,13 @@ test('who has taught a course: earlier years add terms, never enrollment, and a 
   const l = byProfessor(g, D, [old('200103', ['Old One', 'Old Two']), old('200201', ['Old One', 'Old Two']), old('200203', [])]);
   assert.deepEqual(l.at(-2), { prof: ['Old One', 'Old Two'], terms: ['200103', '200201'], sizes: {}, lo: null, hi: null }); assert.deepEqual(l.at(-1), { prof: [], terms: ['200203'], sizes: {}, lo: null, hi: null });
   assert.equal(byProfessor(g, D).at(-1).prof.length > 0, true); sz.useSizes(null);
+});
+test('on real data every range agrees with the table of past classes, and a professor\'s with theirs', () => {
+  const core = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))); sz.useSizes(JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms);
+  for (const g of core.groups) {
+    const ns = g.off.map((o) => sz.sizeOf(o, core)?.n).filter((n) => n > 0), lo = Math.min(...ns), hi = Math.max(...ns), said = enrollmentRange(g, core), start = lo === hi ? `${lo}` : `${lo} to ${hi}`;
+    assert.ok(ns.length ? said === start || said.startsWith(start + ' enrolled in ') : said === '', `${g.id}: ${said}`); assert.ok(sizeText(g, core).startsWith(said), g.id);
+    for (const x of byProfessor(g, core)) if (x.prof.length && x.lo) assert.ok(sizeWith(g, x.prof, core).startsWith(x.lo === x.hi ? `${x.lo} ` : `${x.lo} to ${x.hi} `), g.id + x.prof);
+  }
+  sz.useSizes(null);
 });

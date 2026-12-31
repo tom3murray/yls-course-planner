@@ -3,7 +3,7 @@
 import { h, icon, toast, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, meets, chance } from '../lib/format.js';
 import * as P from '../lib/planops.js';
-import { likelyTeacher } from '../lib/profhist.js';
+import { likelyTeacher, likelyWord } from '../lib/profhist.js';
 import { resolve, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
 import { clashesWith } from '../lib/schedule.js';
 import { byTitle } from '../lib/filters.js';
@@ -62,7 +62,7 @@ export function openPick(x, { D, store, search, open, list, ROOM, whole, later, 
     if (term === ROOM) { const u = P.unitsOf({ g: g.id }, term, D), at = ['fall', 'spring'].filter((k) => (g.fc?.[k] ?? 0) >= 0.5); return line({ title: g.title, entry: { g: g.id }, done: inTerm(g.id), facts: [P.rangeText(u.lo, u.hi), at.length ? `likely in ${at.join(' and ')}` : 'not offered often'].join(', ') }); }
     const season = seasonOf(term), who = likelyTeacher(g, season, D), u = P.unitsOf({ g: g.id }, term, D), off = placed?.filter((t) => t !== term) ?? [];
     return line({ title: g.title, tag: off.length ? 'In ' + off.map(termLabel).join(', ') : !top.has(g.id) && P.whereIn(store.get(), D)(g.id)?.room && P.ROOM, entry: P.makeEntry(g.id, term, D), done: inTerm(g.id),
-      facts: [P.rangeText(u.lo, u.hi), `${chance(p).toLowerCase()} in ${season}`, who && `likely ${who.name}`].filter(Boolean).join(', ') });
+      facts: [P.rangeText(u.lo, u.hi), `${chance(p).toLowerCase()} in ${season}`, who && `${likelyWord(who).toLowerCase()} ${who.name}`].filter(Boolean).join(', ') });
   }
   function section(o) { // next semester: real classes, which go on the schedule
     const mine = list(term).map((e) => P.offeringOf(e, term, D)).filter((y) => y && y.g !== o.g), hit = clashesWith(o, mine)[0];

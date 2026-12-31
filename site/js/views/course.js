@@ -1,7 +1,7 @@
 // One course: should I take it, with whom, and when? What it is about, beside the next chances to take it and who teaches
 // it; then every past class side by side.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
-import { meets, units, chance, lastName, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
+import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { historyTable, pastTable } from '../components/history.js';
 import { planButton, planWords } from '../components/addplan.js';
@@ -10,9 +10,9 @@ import { loadPast, pastLoaded } from '../lib/past.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
-import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
-import { likelyTeacher, profId } from '../lib/profhist.js';
-import { byProfessor, enrollmentRange } from '../lib/usual.js';
+import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
+import { likelyTeacher, likelyWord, recentTeachers, profId } from '../lib/profhist.js';
+import { byProfessor, enrollmentRange, sizeText, sizeWith, taughtByMany } from '../lib/usual.js';
 import { yearsTable } from '../components/years.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
@@ -32,14 +32,6 @@ export function patternText(g, D) {
     if (mine.length === n && n > 2) return `Offered in ${n} of the last ${all.length} ${s} terms.`;
   }
   return n === 2 ? `Offered twice in the last ${codes.length} terms, in ${termLabel(on[0])} and ${termLabel(on[1])}.` : `Offered in ${n} of the last ${codes.length} terms.`;
-}
-/** How many people share the curve: "Usually 34 to 121 enrolled", or per professor when that is what decides it: "116 to 123 enrolled with Carter, 16 to 34 with Kahan". '' without data. */
-export function sizeText(g, D) {
-  const usual = enrollmentRange(g, D), l = byProfessor(g, D).filter((x) => x.lo), by = [...l].sort((a, b) => a.lo - b.lo), last = g.off.filter((o) => o.t < D.next).at(-1)?.t;
-  // Only when one professor's classes are clearly bigger than another's, there are few of them, and none is long gone.
-  if (l.length === 2 || l.length === 3) if (by.every((x, i) => !i || x.lo > by[i - 1].hi) && by.at(-1).lo >= by[0].hi * 1.5 && l.every((x) => x.prof.length < 3 && x.terms.some((t) => +t >= +last - 200)))
-    return l.map((x, i) => `${x.lo === x.hi ? x.lo : `${x.lo} to ${x.hi}`}${i ? '' : ' enrolled'} with ${x.prof.map(lastName).join(' and ')}`).join(', ') + '.';
-  return usual && (/enrolled/.test(usual) ? usual : usual + ' enrolled') + '.';
 }
 const codesOf = (D) => [...(pastLoaded()?.terms ?? []), ...D.terms.map((t) => t.code)];
 const whoTeaches = (table) => table && h('section.course-profs', h('h2', 'Who has taught it'), table);
@@ -100,14 +92,22 @@ export async function mount(el, { D, store, params }) {
 
   // ---- later: our estimate for the two terms after next semester
   const ahead = [nextTermCode(next), nextTermCode(nextTermCode(next))], fc = (t) => g.fc?.[seasonOf(t)] ?? 0;
-  const guess = (t) => { const p = fc(t), who = p >= 0.25 && likelyTeacher(g, seasonOf(t), D); return h('li', h('span', termLabel(t)), h('span', h('strong', chance(p)), who && [h('br'), `Probably ${who.name}`])); };
+  // Each name with the size of that professor's own past classes, because the size follows the professor more than the course.
+  const howBig = (names) => sizeWith(g, names, D) || (sizesLoaded() ? 'Enrollment not known yet' : '');
+  const guess = (t) => {
+    const p = fc(t), s = seasonOf(t), many = p >= 0.25 && taughtByMany(g, D), who = p >= 0.25 && !many && likelyTeacher(g, s, D), l = p >= 0.25 && !many && !who ? recentTeachers(g, s, D) : [];
+    return h('li', h('span', termLabel(t)), h('div', h('strong', chance(p)), who && h('p', `${likelyWord(who)} ${who.name}`, h('span.course-size', howBig(who.names))),
+      many && h('p', 'Several professors, each with their own class', h('span.course-size', enrollmentRange(g, D) && `${enrollmentRange(g, D)} enrolled`)),
+      p >= 0.25 && !many && !who && h('p', 'Who will teach it is not clear.', l.length > 0 && ' Recent teachers, with enrollment:'), l.slice(0, 3).map((x) => { const n = howBig([x.name]).replace(' enrolled', ''); return h('p', x.name, n && ', ', h('b', /^E/.test(n) ? 'not known yet' : n)); })));
+  };
+  const when = h('ul.course-when'), drawWhen = () => mountIn(when, !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess));
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
   // ---- with whom
   const profs = h('div'), drawProfs = () => { if (!profs.contains(document.activeElement)) mountIn(profs, whoTeaches(yearsTable(byProfessor(g, D, past), { D, codes: codesOf(D) }))); };
-  const size = h('p'), drawSize = () => mountIn(size, sizeText(g, D).split(/(\d+(?: to \d+)?)(?= enrolled| with)/).map((x, i) => (i % 2 ? h('strong', x) : x)));
-  drawProfs(); drawSize(); sized.then(() => { drawProfs(); drawSize(); paint(); }); olds.then(drawProfs);
+  const size = h('p'), drawSize = () => mountIn(size, sizeText(g, D).split(/(\d+(?: to \d+)?)(?= enrolled)/).map((x, i) => (i % 2 ? h('strong', x) : x)));
+  drawProfs(); drawSize(); drawWhen(); sized.then(() => { drawProfs(); drawSize(); drawWhen(); paint(); }); olds.then(drawProfs);
 
   // ---- note
   let timer, typed = false; const note = h('textarea.input', { id: 'course-note', rows: 3, placeholder: 'Only you can see this.', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(saveNote, 400); }, onChange: () => saveNote() });
@@ -134,7 +134,7 @@ export async function mount(el, { D, store, params }) {
     h('div.course-cols',
       h('div.course-side',
         listed.length > 0 && h('section', h('h2', nextName), h('ul.course-secs', secs.slice(0, 3)), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3)))),
-        h('section', h('h2', listed.length ? `After ${nextName}` : 'When you could take it'), h('ul.course-when', !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess)), h('p.small.muted', 'Our estimate from past terms.'), planSays, planBtn)),
+        h('section', h('h2', listed.length ? `After ${nextName}` : 'When you could take it'), when, h('p.small.muted', 'Our estimate from past terms. Each size is from that professor’s past classes here.'), planSays, planBtn)),
       h('section', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses')), profs)),
     h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D }), before),
     h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'Your note')), note)));

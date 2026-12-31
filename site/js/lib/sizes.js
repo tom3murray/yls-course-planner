@@ -20,9 +20,7 @@ export function sizeOf(o, D = coreD) {
 }
 const count = (o, D) => { const s = sizeOf(o, D); return s?.n ?? s?.cap ?? 0; }, first = (o) => !!o.req?.includes('first');
 // A first-year small group, in a course that also has large first-year classes.
-const smallGroup = (o, D) => { const n = count(o, D); return first(o) && n > 0 && n <= 22 && D.group.get(o.g).off.some((x) => first(x) && count(x, D) >= 40); };
-/** The offerings that tell how big a course usually is: never small groups together with lectures, or required first-year classes together with later ones. */
-export const usualOff = (g, D = coreD) => { const later = g.off.filter((o) => !first(o)); return later.length ? later : g.off.filter((o) => !smallGroup(o, D)); };
+export const smallGroup = (o, D) => { const n = count(o, D); return first(o) && n > 0 && n <= 22 && D.group.get(o.g).off.some((x) => first(x) && count(x, D) >= 40); };
 const audience = (x, o, D) => first(x) !== first(o) || smallGroup(x, D) !== smallGroup(o, D);
 // What a past class was, when it was not the same kind of class as o. '' when the two can be compared.
 function otherKind({ x, n, cap }, o, D) {
