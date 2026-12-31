@@ -9,7 +9,7 @@ const T = ['202503', '202601', '202603', '202701', '202703', '202801'];
 const mk = (rows) => { // [group, {offering fields}]
   const offerings = rows.map(([g, x], i) => ({ id: `${x.t ?? '202701'}-${i}`, crn: String(i), t: '202701', g, title: g, u: 3, en: 'limited', ev: '', gm: 1, req: [], ...x }));
   const ids = [...new Set(rows.map((r) => r[0]))];
-  return indexCore({ next: '202701', terms: T.map((code) => ({ code })), offerings, profs: [], groups: ids.map((id) => ({ id, title: id, offered: offerings.filter((o) => o.g === id).map((o) => o.id) })) });
+  return indexCore({ next: '202701', terms: [...new Set([...T, ...offerings.map((o) => o.t)])].sort().map((code) => ({ code })), offerings, profs: [], groups: ids.map((id) => ({ id, title: id, offered: offerings.filter((o) => o.g === id).map((o) => o.id) })) });
 };
 const D = mk([['both', { req: ['pr', 'exp'] }], ['clinic', { u: 4, req: ['exp'], en: 'clinic' }], ['ethics', { u: 2, req: ['pr'] }], ['crim', { req: ['crim'] }], ['paper', { ev: 'Paper Required' }], ['cf', { gm: 3 }], ['tiny', { u: 1, req: ['pr'] }], ['flex', { u: 2, u2: 4, gm: 2 }], ['culture', { req: ['ccc'] }], ['clinicB', { u: 4, req: ['exp'], en: 'clinic' }], ['cfbig', { u: 12, gm: 3 }], ['big', { u: 14 }], ['nine', { u: 9 }]]);
 const run = (plan, profile = { start: '202503' }) => { const s = blank(); Object.assign(s.profile, profile); s.plan = plan; const a = audit(s, D); return { ...a, get: (id) => a.items.find((i) => i.id === id), term: (c) => a.terms.find((t) => t.code === c) }; };
@@ -53,8 +53,10 @@ test('real data: fast, and every item has text and an official source', () => {
 
 const st = (plan, profile, more) => { const s = blank(); Object.assign(s.profile, { start: '202503' }, profile); s.plan = plan; return Object.assign(s, more); };
 const pick = (...picks) => ({ active: 0, list: [{ name: 'A', picks }] }), item = (s, id) => audit(s, D).items.find((i) => i.id === id);
-test('a repeated course counts once and the term says so', () => {
-  const s = st({ 202601: [{ g: 'crim' }], 202703: [{ g: 'crim' }] }), a = audit(s, D); assert.equal(a.items[0].have + a.items[0].planned, 20); assert.match(a.terms.find((t) => t.code === '202703').warnings.join(), /already have crim in Spring 2026/);
+test('a course repeated in another term counts, with a note to ask; listed twice in one term it counts once', () => {
+  const s = st({ 202601: [{ g: 'crim' }], 202703: [{ g: 'crim' }] }), a = audit(s, D); assert.equal(a.items[0].have + a.items[0].planned, 23); assert.match(a.terms.find((t) => t.code === '202703').warnings.join(), /already have crim in Spring 2026\. We count both, so ask the registrar/);
+  assert.match(a.items.find((i) => i.id === 'graded').courses.find((c) => c.term === '202703').why, /Repeats Spring 2026\. Ask the registrar/);
+  assert.equal(audit(st({ 202703: [{ g: 'crim' }, { g: 'crim' }] }), D).items[0].planned, 3);
 });
 test('only one SAW counts, and the second is flagged', () => {
   const a = run({ 202603: [{ g: 'paper', tag: 'saw' }], 202703: [{ g: 'crim', tag: 'saw' }] }), i = a.get('saw'); assert.deepEqual([i.have, i.planned], [3, 0]); assert.match(i.text, /crim does not count/); assert.match(a.term('202703').warnings.join(), /Only one Supervised/);
@@ -84,7 +86,7 @@ test('unmet items say which courses fix them, and gaps fit the student', () => {
   assert.deepEqual(gaps(st({}), D).map((g) => g.key), ['crim', 'writing', 'pr', 'exp', 'ccc']);
 });
 test('a student near the end is told what blocks graduation and whether it fits', () => {
-  const p = { start: '202403' }, line = (s) => audit(s, D).headline; assert.match(line(st({}, p)).text, /Add the courses you took/);
+  const p = { start: '202403' }, line = (s) => audit(s, D).headline; assert.match(line(st({}, p)).text, /^Add what you took in Spring 2025, Fall 2025, Spring 2026, and Fall 2026 to see/);
   const c = { ...p, credit: { units: 72, crim: true, exp: 6, saw: true, sp: true, graded: 51 } }; assert.match(line(st({ 202603: [{ g: 'culture' }] }, c)).text, /To graduate in Spring 2027 you still need 11 more units and a professional responsibility course\. This can fit in Spring 2027, your last term/);
   assert.match(line(st({}, { ...c, credit: { ...c.credit, units: 50 } })).text, /does not fit/); assert.equal(line(st({}, { start: '202603' })), null);
   assert.equal(line(st({ 202701: [{ g: 'ethics' }, { g: 'nine' }, { g: 'culture' }] }, c)).tone, 'ok');
@@ -123,7 +125,7 @@ test('a course that does not count says why', () => {
   const go = (plan) => { const s = blank(); s.profile.start = '202503'; s.plan = plan; const { items } = audit(s, F); return (id) => items.find((i) => i.id === id); }, why = (i) => i.courses.filter((c) => !c.on).map((c) => c.why).join();
   const a = go({ 202603: [{ g: 'field' }], 202701: [{ g: 'sem' }] }); assert.equal(a('exp').have + a('exp').planned, 2); assert.match(why(a('exp')), /only with its seminar in the same term/); assert.equal(a('units').have, 19, 'its units still count');
   assert.equal(go({ 202701: [{ g: 'field' }, { g: 'sem' }] })('exp').planned, 4);
-  assert.match(why(go({ 202603: [{ g: 'sem' }, { g: 'field' }], 202701: [{ g: 'sem' }] })('exp')), /Repeats Fall 2026/); assert.match(why(go({ 202603: [{ g: 'cf' }] })('graded')), /Credit\/fail/); assert.match(why(go({ 202603: [{ g: 'tiny' }] })('pr')), /Only 1 unit, and this needs 2/);
+  assert.equal(go({ 202603: [{ g: 'sem' }, { g: 'field' }], 202701: [{ g: 'sem' }] })('exp').planned, 2, 'a clinic may run on for another term'); assert.match(why(go({ 202603: [{ g: 'cf' }] })('graded')), /Credit\/fail/); assert.match(why(go({ 202603: [{ g: 'tiny' }] })('pr')), /Only 1 unit, and this needs 2/);
   assert.match(why(go({ 202603: [{ custom: 'Law journal', u: 3, tag: 'saw' }] })('saw')), /Ungraded work cannot count/);
 });
 test('the headline never offers room that is not there', () => {
@@ -133,4 +135,78 @@ test('the headline never offers room that is not there', () => {
   assert.match(line({ 202701: [{ g: 'full' }] }, { units: 60 }), /16 is the most a term allows, so more units do not fit/);
   assert.match(line({ 202701: [{ g: 'range' }] }), /room for 0 to 3 more units\. It depends on the units you choose for range/);
   const s = blank(); s.profile = { start: '202403', grad: '202701', joint: false, credit: { ...base, pr: true, units: 60, asOf: '202603' } }; s.plan = { 202603: [{ g: 'old' }] }; assert.match(audit(s, E).headline.text, /Choosing the units you took in past classes can supply up to 3 of them\. This can fit/);
+});
+
+// ---- the 2026-27 bulletin, rule by rule
+const own = (custom, u, kind, tag) => ({ custom, u, kind, ...(tag && { tag }) });
+const FIRST = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
+const Y = mk([...FIRST.map((g) => [g, { t: '202403', u: g[0] === 'i' ? 1 : 4, gm: 3, req: ['first'], title: g === FIRST[3] ? 'Torts and Regulation I' : g }]), ['criminal-law-and-administration', { t: '202403', u: 4, gm: 3, req: ['first'], title: 'Criminal Law and Administration' }], ['criminal-law-and-administration', { t: '202701', u: 4, req: ['crim'], title: 'Criminal Law and Administration' }], ['torts-and-regulation', { u: 4, req: ['torts'], title: 'Torts and Regulation' }],
+  ['sem', { title: 'Tax Clinic: Seminar', u: 2, req: ['pr', 'exp'], en: 'clinic', pair: ['9'] }], ['field', { title: 'Tax Clinic: Fieldwork', u: 2, req: ['exp'], en: 'clinic', pair: ['8'] }], ['sim', { u: 3, req: ['exp'] }], ['ethics', { u: 2, req: ['pr'] }], ['some', { t: '202501', u: 3, req: [] }], ['some', { u: 3, req: ['pr'] }], ['nine', { u: 9 }], ['small', { u: 4 }]]);
+const on = (plan, profile, more) => { const a = audit(st(plan, profile, more), Y); return { ...a, get: (id) => a.items.find((i) => i.id === id), warn: (c) => a.terms.find((t) => t.code === c).warnings.join(' ') }; };
+const f24 = (swap) => FIRST.map((g) => ({ g: swap && g === FIRST[3] ? 'criminal-law-and-administration' : g }));
+
+test('Fall 2023: four first-term courses, 16 units, 67 units after them, and Torts later', () => {
+  const p = { start: '202303', grad: '202801', away: ['202503', '202601', '202603'] };
+  for (const plan of [{}, { 202303: f24() }]) { const a = on(plan, p); assert.equal(a.get('first').need, 16); assert.equal(a.get('units').have, 16, 'the list we filled in for everyone is not theirs'); assert.equal(a.get('afterfirst').need, 67); assert.equal(a.get('crim'), undefined); assert.deepEqual([a.get('torts').status, a.get('torts').need_key], ['short', 'torts']); }
+  assert.equal(on({ 202701: [{ g: 'torts-and-regulation' }] }, p).get('torts').status, 'ontrack');
+  assert.equal(on({}, { ...p, credit: { crim: true } }).get('torts').status, 'short', 'Criminal Law marked as done says nothing about Torts');
+});
+test('Fall 2024: Criminal Law or Torts in the first term, and the other one later', () => {
+  const p = { start: '202403' }, c = (plan, more) => on(plan, { ...p, ...more }).get('crim');
+  for (const plan of [{}, { 202403: f24() }]) { const i = c(plan); assert.deepEqual([i.title, i.status, i.fit], ['Criminal Law or Torts', 'short', 'either']); assert.equal(on(plan, p).get('units').have, 17); }
+  assert.equal(c({ 202403: f24(), 202501: [{ g: 'torts-and-regulation' }] }).status, 'done'); assert.equal(c({ 202403: f24(), 202501: [{ g: 'criminal-law-and-administration' }] }).status, 'done');
+  const t = c({ 202403: f24(true) }); assert.deepEqual([t.title, t.status], ['Torts and Regulation', 'short'], 'Criminal Law in the first term leaves Torts');
+  const told = c({}, { credit: { crim: true } }); assert.equal(told.status, 'done'); assert.match(told.text, /check that you took both/); assert.deepEqual(gaps(st({}, p), Y).map((g) => g.key)[0], 'torts');
+});
+test('Fall 2025 and later: Torts in the first term, Criminal Law after it', () => { const a = on({}); assert.equal(a.get('crim').title, 'Criminal Law and Administration'); assert.equal(a.get('crim').fit, undefined); assert.equal(a.get('afterfirst').need, 66); });
+
+test('the seminar and fieldwork of one clinic meet one requirement a term', () => {
+  const clinic = [{ g: 'sem' }, { g: 'field' }], a = on({ 202701: [{ g: 'sem', tag: 'pr' }, { g: 'field' }, { g: 'sim' }] }); assert.deepEqual([a.get('pr').status, a.get('exp').planned], ['ontrack', 3]);
+  assert.match(a.get('exp').courses.find((c) => /Fieldwork/.test(c.title)).why, /other half counts for professional responsibility/); assert.deepEqual(a.get('exp').courses.find((c) => /Fieldwork/.test(c.title)).to, [], 'the seminar moves both halves');
+  const b = on({ 202701: [{ g: 'sem', tag: 'exp' }, { g: 'field' }] }); assert.deepEqual([b.get('pr').status, b.get('exp').planned], ['short', 4]);
+  const w = on({ 202701: [{ g: 'sem', tag: 'sp' }, { g: 'field' }] }); assert.deepEqual([w.get('sp').status, w.get('exp').planned], ['ontrack', 0]);
+  const two = on({ 202701: clinic.map((e, i) => (i ? e : { ...e, tag: 'pr' })), 202703: clinic }); assert.deepEqual([two.get('pr').status, two.get('exp').planned], ['ontrack', 4], 'another term may serve another requirement');
+});
+test('joint-degree units stay out of the 64 in scheduled classes, and in the 83', () => {
+  const p = { joint: true, away: ['202603'], grad: '202803', credit: { units: 57 } }, a = on({}, p); assert.equal(a.get('units').have, 57); assert.equal(a.get('classroom').have, 45); assert.match(a.get('classroom').text, /left out 12 units/);
+  assert.equal(on({}, { ...p, away: [] , joint: false }).get('classroom').have, 57);
+});
+test('research is left out of the 64 because the Bulletin is silent, not because it says so', () => { const i = on({ 202701: [own('Supervised research', 2, 'research'), own('Law journal', 1, 'student')] }).get('classroom'); assert.match(i.text, /does not say whether supervised research/); assert.deepEqual(i.courses.filter((c) => !c.on).map((c) => /does not say/.test(c.why)), [true, false]); });
+test('reading groups, journals and competitions do not make a Substantial Paper; one paper over two terms does', () => {
+  const i = on({ 202601: [own('Reading group A', 1, 'group', 'sp')], 202701: [own('Reading group B', 1, 'group', 'sp')] }).get('sp'); assert.equal(i.status, 'short'); assert.match(i.text, /cannot count/); assert.match(i.courses[0].why, /reading group cannot count/);
+  assert.equal(on({ 202701: [own('Law journal', 2, 'student', 'sp')] }).get('sp').status, 'short');
+  const two = on({ 202601: [own('Research one', 1, 'research', 'sp')], 202701: [own('Research two', 1, 'research', 'sp')] }).get('sp'); assert.equal(two.status, 'ontrack'); assert.match(two.text, /only if they are parts of the same paper/);
+});
+test('the SAW needs a Pass or higher', () => { assert.match(on({}).get('saw').text, /Pass or higher/); assert.match(on({ 202701: [own('SAW', 3, 'research', 'saw')] }).get('saw').text, /certified with a grade of Pass or higher/); });
+test('a second outside course is ordinarily not allowed', () => assert.match(on({ 202701: [own('Economics', 4, 'outside'), own('Finance', 4, 'outside')] }).warn('202701'), /Ordinarily only one/));
+test('more than 3 units of research with one professor needs permission, before the term only', () => {
+  const four = [own('Supervised research', 4, 'research')]; assert.match(on({ 202701: four }).warn('202701'), /with one professor/); assert.doesNotMatch(on({ 202603: four }).warn('202603'), /with one professor/); assert.doesNotMatch(on({ 202701: [own('Supervised research', 3, 'research')] }).warn('202701'), /with one professor/);
+});
+test('an Intensive Semester brings no false research warnings, and has its own limits', () => {
+  const x = (u) => [own('Intensive Semester', u, 'research')], a = on({ 202703: x(12) }); assert.equal(a.warn('202703'), ''); assert.equal(a.get('units').planned, 12); assert.equal(a.get('research').planned, 0); assert.equal(a.get('graded').planned, 3); assert.ok(a.notes.some((n) => n.title === 'Intensive Semester'));
+  assert.match(on({ 202801: x(12) }).warn('202801'), /never in the last/); assert.match(on({ 202601: x(12) }).warn('202601'), /fourth or fifth/); assert.match(on({ 202703: x(14) }).warn('202703'), /at most 12/); assert.equal(on({ 202703: x(14) }).get('units').planned, 12); assert.match(on({ 202701: x(12), 202703: x(12) }).warn('202703'), /Only one Intensive/);
+  assert.match(on({ 202703: [own('Supervised research', 12, 'research')] }).warn('202703'), /put “Intensive Semester” in its title/); assert.ok(!on({}).notes.length, 'a rare rule shows only to whom it applies');
+});
+test('ethics is only possible when the course has not always counted', () => {
+  assert.equal(on({ 202703: [{ g: 'some' }] }).get('pr').word, 'Possible'); assert.equal(on({ 202701: [{ g: 'some' }] }).get('pr').word, undefined, 'the listing for that term settles it'); assert.equal(on({ 202703: [{ g: 'ethics' }] }).get('pr').word, undefined);
+  assert.equal(on({ 202603: [{ g: 'small', tag: 'pr' }] }).get('pr').word, 'Check'); assert.match(on({ 202703: [{ g: 'some' }, { g: 'ethics' }] }).get('pr').text, /Planned: ethics/, 'a sure course comes first');
+});
+test('reading groups over the limit say what counts', () => assert.match(on({ 202701: [own('Reading group', 5, 'group')] }).get('groups').text, /Only 4 count toward the 83, so 1 unit does not/));
+
+const DONE = { units: 74, crim: true, pr: true, exp: 6, saw: true, sp: true, ccc: true, graded: 51 };
+test('nothing blocks graduation only with 12 units in the last term, 9 graded units in the second, and no incomplete work', () => {
+  const last = { start: '202403', grad: '202701' }, line = (plan, profile) => on(plan, profile).headline;
+  assert.match(line({ 202701: [{ g: 'nine' }] }, { ...last, credit: DONE }).text, /cover the degree by Spring 2027, but Spring 2027 has 9 units\. Every term needs at least 12, including the last/);
+  const ok = line({ 202701: [{ g: 'nine' }, { g: 'small' }] }, { ...last, credit: DONE }); assert.equal(ok.tone, 'ok'); assert.match(ok.text, /leave no work incomplete/); assert.ok(on({}, { ...last, credit: DONE }).notes.some((n) => /incomplete/.test(n.text)));
+  const list = (first) => ({ 202501: [own('A', first, 'class'), own('Journal', 1, 'student')], 202503: [{ g: 'nine' }], 202601: [{ g: 'nine' }], 202603: [{ g: 'nine' }], 202701: [{ g: 'nine' }, { g: 'small' }] });
+  const E = list(4); E[202501][0] = { g: 'small' }; assert.match(line(E, last).text, /Spring 2025 shows 4 graded units, and the rule is 9/);
+});
+test('a verdict comes before every past term is entered', () => {
+  const p = { start: '202403', grad: '202701' }, full = [{ g: 'nine' }, { g: 'small' }, { g: 'ethics' }], line = (plan) => on(plan, p).headline;
+  assert.deepEqual(line({ 202501: full, 202503: [...full, own('SAW', 3, 'research', 'saw')], 202603: full }), { tone: 'ok', text: 'On track so far, with Spring 2026 not entered.' });
+  assert.match(line({ 202501: full, 202503: full, 202603: [...full, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, August 1, 2026, unless/);
+  assert.equal(line({ 202501: full, 202503: full, 202603: full }).text, 'On track for units so far, with Spring 2026 not entered. Mark your first paper too.');
+  const young = on({ 202601: full }, { start: '202503' }).headline; assert.deepEqual(young, { tone: 'ok', text: 'On track so far, with Fall 2026 not entered.' });
+  assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /Even with 16 units in every open term, you would be \d+ units short\. Fall 2026 is not entered/);
+  assert.match(line({}).text, /^Add what you took/);
 });

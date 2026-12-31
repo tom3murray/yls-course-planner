@@ -15,16 +15,16 @@ const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const has = (k) => (x) => x.req.includes(k), paper = (u) => (x) => x.paper && x.gm !== 3 && x.kind !== 'outside' && x.hi >= u;
 const isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
-export const FITS = { crim: (x) => x.crim, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper(RULES.saw), sp: paper(RULES.sp), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
+export const FITS = { crim: (x) => x.crim, torts: (x) => x.torts, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper(RULES.saw), sp: paper(RULES.sp), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
 // The course a requirement is about, by title, comes before others that also happen to count.
-const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /^criminal law/i, ccc: /cross-cultural|\brac(e|ism|ial)\b/i };
+const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /^(criminal law|torts and)/i, torts: /^torts and/i, ccc: /cross-cultural|\brac(e|ism|ial)\b/i };
 const PAPER = { saw: ['Supervised Analytic Writing', `${PAPERS.saw} Ask a professor to agree before you rely on it.`, 'Paper courses of 3 units or more, if the professor agrees to supervise'],
   sp: ['Substantial Paper', `${PAPERS.sp} It can be written for a course. Ask the instructor to agree before you rely on it.`, 'Paper courses'] };
 
 // x: {term} from a term, or {need: requirement id}. ctx comes from views/plan.js.
 export function openPick(x, { D, store, search, open, list, whole, later, nextOpen, dropIn, change, openCustom, sayHits, say, schedName, move, mark }) {
   const need = x.need, view = () => reqsView(store.get(), D), itemOf = (v = view()) => [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === need), item = need && itemOf();
-  const fits = FITS[need] ?? (() => true), asPaper = PAPER[need], open_ = [...(nextOpen ? [D.next] : []), ...later], soonEnough = item?.by ? open_.filter((t) => t <= item.by) : open_, when = soonEnough.length ? soonEnough : open_; // by: a course after that term would not count
+  const fits = item?.fit ? (x) => x.torts || (item.fit === 'either' && x.crim) : FITS[need] ?? (() => true), asPaper = PAPER[need], open_ = [...(nextOpen ? [D.next] : []), ...later], soonEnough = item?.by ? open_.filter((t) => t <= item.by) : open_, when = soonEnough.length ? soonEnough : open_; // by: a course after that term would not count
   const firstDraft = () => { // the soonest term with room; a paper goes in the last term before its deadline
     const { pen } = view();
     const by = asPaper && pen && when.filter((t) => t < pen).at(-1); return by || when.find((t) => P.totalUnits(list(t), t, D) < P.LOW) || when[0];
@@ -73,10 +73,10 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
       const undo = change(t, i, (e) => { e.tag = need; }); close(); toast(`${r.title} counts as your ${asPaper[0]}.`, { label: 'Undo', onClick: undo }); }, { 'aria-label': `Count ${r.title}` }))))]);
   }
   // While browsing. For a requirement: courses that are about it, then ordinary ones by how regular and large they are, then clinics
-  // and the like. What needs an earlier course comes last in its part.
+  // and the like (for ethics, everything experiential). What needs an earlier course comes last in its part.
   function sorted(l, soon) {
     const all = whole(), about = ABOUT[need], g = (v) => (soon ? D.group.get(v.g) : v.g), o = (v) => (soon ? v : v.g.off.at(-1));
-    const rank = (v) => { const x = o(v), narrow = x.en === 'clinic' || P.NARROW.test(x.title) || x.req.includes('nodrop'); return [need ? (narrow ? 2 : about?.test(x.title) ? 0 : 1) : soon ? x.req.filter((r) => r !== 'nybar').length : 0, soon ? 0 : +(missingPre({ ...x, t: term }, all, D).length > 0), need && soon ? -P.standing(g(v), D) : 0]; };
+    const rank = (v) => { const x = o(v), narrow = x.en === 'clinic' || P.NARROW.test(x.title) || x.req.includes('nodrop') || (need === 'pr' && x.req.includes('exp')); return [need ? (narrow ? 2 : about?.test(x.title) || (need === 'pr' && x.req.includes('nybar')) ? 0 : 1) : soon ? x.req.filter((r) => r !== 'nybar').length : 0, soon ? 0 : +(missingPre({ ...x, t: term }, all, D).length > 0), need && soon ? -P.standing(g(v), D) : 0]; };
     return l.map((v) => [rank(v), v]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(([, v]) => v);
   }
   function draw() {
