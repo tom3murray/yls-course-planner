@@ -76,7 +76,7 @@ export default {
       await s.goto('next'); await s.page.waitForTimeout(500); assert.equal(asked.length, 0, 'next semester never needs it');
       await nav(s.page, 'courses'); await s.page.getByText('Fall 2001 to').waitFor(); assert.equal(asked.length, 1);
       assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) > data.groups.length + 500);
-      await search(s).fill('capital punishment clinic'); const row = s.page.locator('.crow', { hasText: 'Capital Punishment Clinic' }).filter({ hasText: 'Spring 2019' }).first(); await s.page.waitForTimeout(400); await row.waitFor(); assert.match(await row.innerText(), /Spring 2019[\s\S]*Not listed since/); assert.equal(await row.getByRole('button', { name: /Add/ }).count(), 0);
+      await search(s).fill('capital punishment clinic'); const row = s.page.locator('.crow', { hasText: 'Capital Punishment Clinic' }).filter({ hasText: 'Spring 2019' }).first(); await s.page.waitForTimeout(400); await row.waitFor(); assert.match(await row.innerText(), /Not listed since (then|Spring 2019)/); assert.equal(await row.getByRole('button', { name: /Add/ }).count(), 0);
       await row.getByRole('link', { name: /Capital Punishment Clinic/ }).click(); await s.page.getByText('Not listed since Spring 2019.').waitFor(); assert.match(await s.page.locator('.hist-past tbody a').first().getAttribute('href'), /^https:\/\/bulletin\.yale\.edu\/.*#page=\d+$/);
       for (const to of ['course/administrative-law', 'prof/judith-resnik']) {
         await nav(s.page, to); const more = s.page.getByText('Show earlier years (bulletin)'); await more.click(); await s.page.locator('.hist-past tbody tr').first().waitFor();
