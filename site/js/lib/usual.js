@@ -13,7 +13,7 @@ export function usualTeachers(g, D) {
   return { list: top, usual: list.length > top.length || top[0].times < terms };
 }
 /** With whom, and how many people shared the curve: [{prof: [names], terms, lo, hi}], next term's professors first, then the most recent.
- *  People who only ever taught it together are one line. past: its rows from lib/past.js. lo and hi are null without enrollment data.
+ *  People who only ever taught it together are one line. past: its rows from lib/past.js. lo and hi are null without enrollment data. sizes: {term: [enrolled]} of the terms we know.
  *  Terms in which no professor was named come last, with prof: []. */
 export function byProfessor(g, D, past = []) {
   const by = new Map(), all = [...past, ...g.off], usual = new Set(usualOff(g, D)), named = new Set(all.filter((o) => o.prof.length).map((o) => o.t)), now = (x) => x.terms.includes(D.next);
@@ -21,9 +21,10 @@ export function byProfessor(g, D, past = []) {
   const lines = new Map(); for (const [n, l] of by) { const k = l.map((o) => o.id).join(), x = lines.get(k); x ? x.prof.push(n) : lines.set(k, { prof: [n], l }); }
   const termsOf = (l) => [...new Set(l.map((o) => o.t))].sort(), out = [...lines.values()].map(({ prof, l }) => {
     const main = l.filter((o) => usual.has(o)), ns = (main.length ? main : l).filter((o) => !o.past).map((o) => sizeOf(o, D)?.n).filter((n) => n > 0);
-    return { prof, terms: termsOf(l), lo: ns.length ? Math.min(...ns) : null, hi: ns.length ? Math.max(...ns) : null };
+    const sizes = {}; for (const o of l) { const n = !o.past && sizeOf(o, D)?.n; if (n > 0) (sizes[o.t] ??= []).push(n); }
+    return { prof, terms: termsOf(l), sizes, lo: ns.length ? Math.min(...ns) : null, hi: ns.length ? Math.max(...ns) : null };
   }).sort((a, b) => now(b) - now(a) || b.terms.filter((t) => t < D.next).at(-1)?.localeCompare(a.terms.filter((t) => t < D.next).at(-1) ?? '') || b.terms.length - a.terms.length);
-  const bare = termsOf(all.filter((o) => !named.has(o.t))); return bare.length ? [...out, { prof: [], terms: bare, lo: null, hi: null }] : out;
+  const bare = termsOf(all.filter((o) => !named.has(o.t))); return bare.length ? [...out, { prof: [], terms: bare, sizes: {}, lo: null, hi: null }] : out;
 }
 /** Next term's professors, in the order of its sections. They lead wherever a course says who teaches it: on its page and in the list of all courses. */
 export const nextTeachers = (g, D) => [...new Set(g.off.filter((o) => o.t === D.next).flatMap((o) => o.prof))];

@@ -186,6 +186,14 @@ export default {
       assert.ok(sideways <= 1, `nothing is cut off at the side, ${label}: ${sideways}px`);
     }
   },
+  async 'the time line of professors says its terms by touch and by keyboard'(t) {
+    for (const width of [390, 1280]) {
+      const s = await t.open({ width, height: 844 }); await s.goto('course/evidence'); const line = s.page.getByRole('button', { name: 'Terms with Dan Kahan' }); await line.waitFor();
+      if (width < 500) { await line.evaluate((e) => e.scrollIntoView({ block: 'center' })); const b = await line.boundingBox(); await s.page.touchscreen.tap(b.x + 20, b.y + 6); } else { await line.focus(); await s.page.keyboard.press('Enter'); }
+      assert.equal(await line.getAttribute('aria-expanded'), 'true'); assert.match(await s.page.locator('.years-told').innerText(), /Fall 20.*Spring 20.*Enrolled: \d+ in (Fall|Spring) 20/s);
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await line.press('Enter'); assert.equal(await s.page.locator('.years-told').count(), 0);
+    }
+  },
   async 'course page adds to the schedule when listed, and to the plan when not'(t) {
     const all = data.groups.map((x) => data.group.get(x.id)), here = (x) => x.off.filter((o) => o.t === next).length;
     const listed = all.find((x) => here(x) === 1 && !x.off.at(-1).pair?.length), other = all.find((x) => !here(x) && x.off.length > 2);

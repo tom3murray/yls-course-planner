@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { assert, seeded, next, stateOf, mainText } from '../helpers.mjs';
+import { assert, seeded, next, nextOfferings, stateOf, mainText } from '../helpers.mjs';
+import { encodeShare } from '../../../site/js/lib/share.js';
 
 async function shareLink(s) {
   const input = s.page.getByRole('dialog').locator('input[readonly]').first();
@@ -19,9 +20,19 @@ export default {
     const b = await t.open();
     await b.page.goto(url); await t.ready(b.page);
     assert.match(await b.page.locator('h1').innerText(), /classmate.s Spring 2027 schedule/i);
-    await b.page.getByRole('button', { name: 'Copy to mine' }).click();
+    await b.page.getByRole('button', { name: 'Copy to my schedule' }).click();
     assert.deepEqual(activePicks(await stateOf(b.page)), activePicks(seeded()));
     assert.deepEqual((await stateOf(b.page)).notes, {});
+  },
+  async 'a shared schedule says what the site is to someone new, and never replaces your own classes without asking'(t) {
+    const link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: nextOfferings.slice(0, 2).map((o) => o.crn), name: 'A' }), old = seeded(), lists = async (s) => (await stateOf(s.page)).sched[next].list.map((x) => x.picks);
+    const n = await t.open({ width: 390, height: 844 }); await n.goto(link); assert.match(await n.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await n.page.getByRole('button', { name: 'Compare' }).count(), 0, 'nothing to compare with yet');
+    await n.page.getByRole('button', { name: 'Copy to my schedule' }).click(); await n.page.locator('main').getByRole('link', { name: 'Open my schedule' }).click(); await n.page.waitForFunction(() => location.hash === '#/');
+    const s = await t.open({ state: old }), copy = s.page.getByRole('button', { name: 'Copy to my schedule' }), mine = old.sched[next].list[0].picks, theirs = nextOfferings.slice(0, 2).map((o) => o.crn);
+    await s.goto(link); assert.doesNotMatch(await s.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await s.page.getByRole('button', { name: 'Compare' }).count(), 1);
+    await copy.click(); assert.deepEqual(await lists(s), [mine, theirs, []], 'an empty schedule takes the copy'); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await lists(s), [mine, [], []]);
+    const full = structuredClone(old); full.sched[next].list = full.sched[next].list.map((x, i) => ({ ...x, picks: [nextOfferings[5 + i].crn] })); const f = await t.open({ state: full }); await f.goto(link); const before = await lists(f);
+    await f.page.getByRole('button', { name: 'Copy to my schedule' }).click(); await f.page.getByRole('dialog', { name: 'Which schedule should it replace?' }).waitFor(); assert.deepEqual(await lists(f), before, 'nothing changes before the choice');
   },
   async 'plan share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
@@ -30,7 +41,7 @@ export default {
     assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
     const b = await t.open();
     await b.page.goto(url); await t.ready(b.page);
-    assert.match(await b.page.locator('h1').innerText(), /shared course plan/i);
+    assert.match(await b.page.locator('h1').innerText(), /classmate.s course plan/i);
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click();
     const plan = (await stateOf(b.page)).plan, want = (await stateOf(a.page)).plan;
     assert.ok(want[next]?.length >= seeded().plan[next].length, 'next semester is in the plan and in the link');
