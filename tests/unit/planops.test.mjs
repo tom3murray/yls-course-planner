@@ -40,8 +40,8 @@ test('a course on the list keeps its place while it is on the schedule, and one 
 });
 test('where a course is: a term ahead, a term taken, or a place on the list', () => {
   const s = state({ interest: { biz: 'want', springy: 'want' }, plan: { 202603: [{ g: 'constitutional-law-i' }], 202703: [{ g: 'fallonly' }] } }), at = P.whereIn(s, D);
-  assert.deepEqual(['constitutional-law-i', 'fallonly', 'biz', 'springy', 'nothing'].map(at), [{ term: '202603', taken: true }, { term: '202703' }, { want: true, room: true, season: 'either', rank: 1 }, { want: true, room: true, season: 'spring', rank: 1 }, null]);
-  S.replaceAll(s); assert.equal(P.whereInPlan('biz'), null, 'no catalog yet'); S.useCatalog(D); assert.deepEqual(P.whereInPlan('biz'), { want: true, room: true, season: 'either', rank: 1 });
+  assert.deepEqual(['constitutional-law-i', 'fallonly', 'biz', 'springy', 'nothing'].map(at), [{ term: '202603', taken: true }, { term: '202703' }, { want: true, room: true, season: 'spring', rank: 1 }, { want: true, room: true, season: 'spring', rank: 2 }, null]);
+  S.replaceAll(s); assert.equal(P.whereInPlan('biz'), null, 'no catalog yet'); S.useCatalog(D); assert.deepEqual(P.whereInPlan('biz'), { want: true, room: true, season: 'spring', rank: 1 });
   S.update('x', (x) => { x.plan['202801'] = [{ g: 'biz' }]; }); assert.deepEqual(P.whereInPlan('biz'), { term: '202801' }); assert.deepEqual(P.whereInPlan('springy'), { want: true, room: true, season: 'spring', rank: 1 }); S.undo(); assert.equal(P.whereInPlan('biz').room, true);
 });
 test('Want to take: three groups by semester, the catalog decides first, a choice stays through a term and an older tab', () => {

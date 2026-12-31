@@ -76,7 +76,7 @@ export function openPlan(g, { D, store, extra }) {
     mountIn(body, seasonChoice(g, D, season, want), 
       h('div', h('h3', 'Pick the year'), !s.profile.start ? h('p.muted', 'This needs your class year. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Choose your class')) : [
         !any && h('p', `No ${season && season !== 'either' ? season + ' ' : ''}term is left for it in your plan. `, h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')),
-        any && h('div.plan-when', choice('Decide later', '', at.room, () => (at.terms.length ? want(season) : close())),
+        any && h('div.plan-when', choice('Decide later', '', at.room, () => { if (at.terms.length) want(season); close(); }),
           some.map((o) => choice(termLabel(D.next), o.prof.length ? `With ${o.prof.length > 2 ? `${o.prof[0]} and others` : o.prof.join(' and ')}` : `Section ${o.sec}`, now?.crn === o.crn, () => put(D.next, o.crn))),
           secs.length > some.length && choice(termLabel(D.next), `${secs.length} sections`, !!now, () => put(D.next)),
           fc.map((t) => choice(termLabel(t), `${chance(P.chanceIn(g.id, t, D))} (estimate)`, at.terms.includes(t), () => put(t))))]),
