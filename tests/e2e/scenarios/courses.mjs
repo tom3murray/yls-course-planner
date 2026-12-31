@@ -14,7 +14,7 @@ export default {
       const bar = s.page.getByRole('region', { name: 'My schedule' }), row = (o) => s.page.locator(`article[data-id="${o.id}"]`);
       assert.match(await bar.innerText(), /No classes yet/);
       await search(s).fill(a.title); await row(a).getByRole('button', { name: /^Add / }).click();
-      assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /^\d.*units? of at least 12/);
+      if (a.u2) await s.page.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click(); assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /^\d.*units? of at least 12/);
       assert.equal((await row(a).locator('.cadd').innerText()).trim(), 'Remove');
       await search(s).fill(b.title); await row(b).getByText(`Clashes with ${a.title}`).waitFor();
       await row(b).locator('.offer-title').click(); await s.page.getByRole('dialog', { name: b.title }).waitFor(); await s.page.keyboard.press('Escape');
@@ -24,12 +24,13 @@ export default {
   },
   async 'filters narrow the list, have names, stay while the page is open, and come off one by one'(t) {
     const s = await t.open({ state: sched() }); await s.goto('next'); const count = async () => parseInt(await s.page.locator('main .count').innerText(), 10), all = await count();
-    await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByRole('button', { name: 'Exam', exact: true }).click(); const exam = await count();
-    await s.page.getByRole('button', { name: '3 units', exact: true }).click(); const both = await count(); assert.ok(both < exam && exam < all);
+    await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByLabel('Exam or paper').selectOption('exam'); const exam = await count();
+    await s.page.getByLabel('Units').selectOption('3'); const both = await count(); assert.ok(both < exam && exam < all);
     await nav(s.page, ''); await nav(s.page, 'next'); assert.equal(await count(), both, 'kept on the way back');
     await s.page.getByRole('button', { name: 'Remove filter: 3 units' }).click(); assert.equal(await count(), exam);
     await s.page.getByRole('button', { name: 'Remove filter: Exam' }).click(); assert.equal(await count(), all);
     await nav(s.page, 'next/pr'); assert.ok(await s.page.getByRole('button', { name: 'Remove filter: Professional responsibility' }).isVisible()); assert.equal(await s.page.evaluate(() => location.hash), '#/next/req=pr');
+    await nav(s.page, 'next/units=2.3&small=1'); assert.equal(await s.page.locator('[data-filter=units]').inputValue(), 'more'); assert.equal(await s.page.getByRole('button', { name: /^Remove filter/ }).count(), 3, 'an old link with two units still works'); assert.equal(await s.page.evaluate(() => location.hash), '#/next/units=2.3&small=1');
   },
   async 'each view keeps its own words, and no match in next term leads to all years'(t) {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
@@ -61,7 +62,7 @@ export default {
   },
   async 'next term: no Fridays in one click, and what clashes comes after what fits'(t) {
     const [a, b] = clashingPair(), s = await t.open({ state: sched(a.crn) }), p = s.page; await s.goto('next');
-    await p.getByRole('heading', { name: 'Clash with my schedule' }).waitFor({ state: 'attached' }); const heads = await p.locator('.cpart').evaluateAll((l) => l.map((e) => e.textContent)); assert.equal(heads[0], 'On my schedule'); assert.ok(heads.indexOf('Clash with my schedule') > heads.indexOf('Other classes'));
+    await p.getByRole('heading', { name: 'Clash with my schedule' }).waitFor({ state: 'attached' }); const heads = await p.locator('.cpart').evaluateAll((l) => l.map((e) => e.textContent)); assert.equal(heads[0], 'On my schedule (1)'); assert.ok(heads.indexOf('Clash with my schedule') > heads.indexOf('Other classes'));
     await p.getByLabel('Order').selectOption('name'); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'by name it is one alphabet'); await p.locator(`article[data-id="${b.id}"]`).waitFor({ state: 'attached' });
     await p.getByRole('button', { name: 'Filters' }).click(); await p.getByRole('button', { name: /^Fri/ }).click(); await p.getByRole('button', { name: 'Remove filter: No class on Friday' }).waitFor();
     const left = new Set(await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))); for (const o of nextOfferings) if (o.m.some((m) => m[0] === 5) && !o.req.includes('first')) assert.ok(!left.has(o.id), o.title);
@@ -87,8 +88,24 @@ export default {
   },
   async 'units: a class of several units is settled when it is added, and later in My classes'(t) {
     const o = data.offerings.find((x) => x.t === data.next && x.u2 && !x.pair?.length && !x.hid), s = await t.open({ width: 1280, height: 800 }), p = s.page; await s.goto('next');
-    await search(s).fill(String(o.crn)); await p.locator('.cadd').first().click(); await p.getByRole('button', { name: 'Choose units' }).click(); await p.locator('dialog .row button').last().click(); await p.locator('.cbar', { hasText: `${o.u2} units` }).waitFor(); await p.waitForFunction(() => !history.state?.dlg);
+    await search(s).fill(String(o.crn)); await p.locator('.cadd').first().click(); await p.locator('.cbar', { hasText: 'Choose units for 1 class' }).waitFor(); await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: `${o.u2} units` }).click(); await p.locator('.cbar', { hasText: `${o.u2} units` }).waitFor(); await p.waitForFunction(() => !history.state?.dlg);
     await nav(p, ''); assert.equal(await p.locator('.unit-pick').inputValue(), String(o.u2)); await p.locator('.unit-pick').selectOption(String(o.u)); await p.waitForFunction((n) => document.querySelector('.next-sum strong').textContent === n, `${o.u} unit${o.u === 1 ? '' : 's'}`); assert.deepEqual(s.problems, []); await s.close();
+  },
+  async 'my classes are one line, and a class moves there and back at once'(t) {
+    const [a, b] = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.u2 && !o.pair?.length && !o.req.includes('first')), s = await t.open({ state: sched(a.crn) }), p = s.page; await s.goto('next');
+    const mine = p.getByRole('button', { name: /^On my schedule/ }), row = (o) => p.locator(`article[data-id="${o.id}"]`), ids = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id));
+    await row(b).waitFor({ state: 'attached' }); assert.equal(await row(a).count(), 0); const at = (await ids()).indexOf(b.id), after = (await ids())[at + 1];
+    await row(b).locator('.cadd').focus(); const y = (await row(b).boundingBox()).y; await p.keyboard.press('Enter'); await p.getByRole('button', { name: 'On my schedule (2)' }).waitFor(); assert.equal(await row(b).count(), 0);
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.id), after, 'the focus is on the class that took its place'); assert.ok(Math.abs((await p.locator(`article[data-id="${after}"]`).boundingBox()).y - y) < 60, 'the list did not jump, beyond a clash that is now said');
+    await p.waitForTimeout(450); await mine.click(); await row(b).locator('.cadd').click(); await p.getByRole('button', { name: 'On my schedule (1)' }).waitFor(); assert.ok((await ids()).indexOf(b.id) > 0, 'back among the others');
+    await p.waitForTimeout(450); await row(b).locator('.cadd').dblclick(); await p.waitForTimeout(300); assert.deepEqual((await stateOf(p)).sched[next].list[0].picks, [a.crn, b.crn], 'a double click adds one class');
+  },
+  async 'class details stand beside the list, and another class takes their place'(t) {
+    const s = await t.open({ width: 1440, height: 900, state: sched() }), p = s.page; await s.goto('next'); const at = (i) => p.locator('.crow .offer-title').nth(i), first = await at(0).innerText(), second = await at(2).innerText();
+    await at(0).click(); await p.getByRole('dialog', { name: first }).waitFor(); await p.waitForTimeout(400); assert.ok(await p.evaluate(() => document.querySelector('.cadd').getBoundingClientRect().right <= document.querySelector('dialog').getBoundingClientRect().left), 'nothing is covered');
+    await at(2).click(); await p.getByRole('dialog', { name: second }).waitFor(); assert.equal(await p.locator('dialog[open]').count(), 1);
+    await p.goBack(); await p.locator('dialog').waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => location.hash), '#/next');
+    await at(0).click(); await p.locator('dialog[open]').waitFor(); await p.locator('.tabs').getByRole('link', { name: 'Schedule' }).click(); await p.waitForFunction(() => location.hash === '#/'); assert.equal(await p.locator('dialog[open]').count(), 0); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => location.hash), '#/next', 'one step back');
   },
   async 'every year: the bulletins load only for the long term, and a course that stopped says when it last ran'(t) {
     for (const width of [1280, 360]) {

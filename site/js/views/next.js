@@ -1,13 +1,12 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
-import { DAYS_LONG, termLabel, date } from '../lib/format.js';
+import { DAYS_LONG, termLabel, date, yaleDay } from '../lib/format.js';
 import { n, unitLine, conflicts, examIssues, totals, withUnits } from '../lib/schedule.js';
-import { honorsWords } from '../lib/honors.js';
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair, repeatOf } from '../lib/relations.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, nameOf, addPair, pairWord, pairAction, classTable, examWhen, hasExam } from '../components/offer.js';
+import { openOffering, nameOf, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, examWhen, hasExam } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
@@ -35,7 +34,7 @@ function menu(label, items) { // a button with a short list of actions. items() 
 }
 export function mount(el, { D, store }) {
   const term = D.next, ctx = { D, store, term }, wide = matchMedia('(min-width:1000px)');
-  let alive = true, gone = new Map();
+  let alive = true, gone = new Map(), seat = null; // seat: what a class still needs (lib/bids.js), once that is loaded
   const picks = () => store.picksOf(term).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
@@ -104,9 +103,9 @@ export function mount(el, { D, store }) {
     }
     return out;
   }
-  function fit() { // the whole week on one screen, as long as the hours stay readable, with the title of what follows in sight
-    const top = wk.el.getBoundingClientRect().top + scrollY, under = wk.el.offsetHeight - wk.el.firstChild.offsetHeight, bar = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
-    wk.set({ fill: Math.min(wide.matches ? 1e4 : 640, innerHeight - bar - top - (wide.matches ? 66 : 54) - (wide.matches ? under + (picks().length ? 40 : 0) : 0)) });
+  function fit() { // the whole week on one screen, as long as the hours stay readable, with the first of my classes in sight
+    const top = wk.el.getBoundingClientRect().top + scrollY, bar = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    wk.set({ fill: Math.min(wide.matches ? 1e4 : 640, innerHeight - bar - top - (wide.matches ? (picks().length ? 170 : 66) : 54)) });
   }
   let at = null; // the schedule on screen
   function paint() {
@@ -121,7 +120,8 @@ export function mount(el, { D, store }) {
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
       mineBox.hidden = !mine.length;
-      mountIn(mineBox, mine.length > 0 && [h('h2', 'My classes'), classTable(mine, { D, store, tones: tones(mine), onRemove: (o) => { const i = mine.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }), mine.some((o) => /^40/.test(honorsWords(o))) && h('p.muted.small', 'Honors limit: at most 40% of the class can receive Honors.')]);
+      const rows = byExam(mine), when = examPeriod(mine);
+      mountIn(mineBox, mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })]);
     }, () => heading);
     wk.set({ offerings: mine, empty: emptyWeek() }); fit();
   }
@@ -134,6 +134,7 @@ export function mount(el, { D, store }) {
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});
   import('./bid.js').then((m) => { const text = m.nextStep(term); if (text) mountIn(step, h('a', { href: '#/bid' }, text)); else step.remove(); }).catch(() => {});
+  import('../lib/bids.js').then((m) => { const { id } = m.phaseFor(term, yaleDay()); seat = (o) => m.seatStep(o, id, m.bidsOf(store.get(), term).status[o.crn], enrollHow(o)); if (alive) paint(); }).catch(() => {});
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
   let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());

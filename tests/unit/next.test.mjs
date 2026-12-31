@@ -60,7 +60,7 @@ test('Honors limit in the shared words', () => {
 });
 test('unit total in words', () => {
   const r = (lo, hi, count = 2) => unitLine({ lo, hi, count }).join('');
-  assert.equal(r(0, 0, 0), 'No classes yet'); assert.equal(r(9, 9), '9 units of at least 12'); assert.equal(r(1, 1, 1), '1 unit of at least 12'); assert.equal(r(12, 14), '12 to 14 units in 2 classes'); assert.equal(r(18, 18), '18 units, over the maximum of 16');
+  assert.equal(r(0, 0, 0), 'No classes yet'); assert.equal(r(9, 9), '9 units of at least 12'); assert.equal(r(1, 1, 1), '1 unit of at least 12'); assert.equal(r(12, 14), '12 to 14 units in 2 classes'); assert.equal(r(18, 18), '18 units, over the maximum of 16'); assert.equal(unitLine({ lo: 15, hi: 18, count: 5, open: 2 }).join(''), '15 to 18 units, maximum 16. Choose units for 2 classes');
 });
 test('sections of one course are told apart by professor and time', () => {
   const a = o({ crn: '1', g: 'x', title: 'Evidence' }), b = o({ crn: '2', g: 'x', title: 'Evidence', prof: ['Bo Cole Jr.'], m: [[2, 855, 960]] }), c = o({ crn: '3' }), D = { byTerm: new Map([['202701', [a, b, c]]]) };

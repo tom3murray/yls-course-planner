@@ -123,7 +123,7 @@ export default {
     for (const m of await audit.semantics(p)) t.note(m);
   },
   async 'high contrast: the current place, tab and choice stand out without our colors'(t) {
-    const s = await t.open({ state: seeded(), forcedColors: 'active' }), p = s.page; await s.goto('next'); await p.getByRole('button', { name: /^Filters/ }).click(); await p.getByRole('button', { name: 'Exam', exact: true }).click();
+    const s = await t.open({ state: seeded(), forcedColors: 'active' }), p = s.page; await s.goto('next'); await p.getByRole('button', { name: /^Filters/ }).click(); await p.getByRole('button', { name: /^Fri/ }).click();
     const bg = (sel) => p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
     for (const [on, off] of [['.switch [aria-current]', '.switch a:not([aria-current])'], ['.tabs [aria-current=page]', '.tabs[data-for=next] a:not([aria-current])'], ['.copts [aria-pressed=true]', '.copts [aria-pressed=false]']]) assert.notEqual(await bg(on), await bg(off), on);
   },

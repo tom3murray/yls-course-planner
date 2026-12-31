@@ -1,7 +1,7 @@
 // Actual enrollment and seat caps of past classes, from data/enrollment.json. The maintainer refreshes that file with
 // scripts/update-enrollment.mjs. It holds {terms: {term: {crn: [enrolled, seats or 0]}}} and never the coming term.
 import { D as coreD, loadJSON } from './data.js';
-import { lastName, termLabel } from './format.js';
+import { surnames, termLabel } from './format.js';
 
 let terms = null, loading = null;
 export const useSizes = (t) => { terms = t; }; // tests
@@ -46,6 +46,6 @@ export function lastSize(o, D = coreD) {
 }
 /** "73 enrolled in Fall 2025 with Romano", from lastSize(). The professor is named when it was someone else, or when someone else has taught it since. word: '' where a heading already says "Enrolled". */
 export function sizeWords(s, word = ' enrolled') {
-  const who = s.sameProf && !s.newer ? [] : s.prof.map(lastName), over = s.cap && s.n > s.cap, names = who.length > 3 ? `${who[0]}, ${who[1]} and ${who.length - 2} others` : who.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const over = s.cap && s.n > s.cap, names = s.sameProf && !s.newer ? '' : surnames(s.prof);
   return `${s.n}${over ? ` enrolled, ${s.cap} seats` : word} in ${termLabel(s.term)}${names && ` with ${names}`}${s.was && !(over && /seats/.test(s.was)) ? `, in ${s.was}` : ''}`;
 }

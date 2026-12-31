@@ -44,7 +44,7 @@ export function announce(text) {
 let hideToast = null, last = null, hinted = false;
 export const forgetUndo = () => { last = null; }, undoLast = () => { const f = last; last = null; f?.(); return !!f; };
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
-globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(); });
+globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(); while (stack.at(-1)?.side) stack.at(-1).close(); });
 export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
   hideToast?.(); let timer, held = 0;
   const undo = action?.label === 'Undo', act = () => { action.onClick(); hide(); if (undo) announce('Undone.'); }, hint = undo && !hinted; if (undo) { last = act; hinted = true; }
@@ -76,7 +76,7 @@ if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
   });
   if (depth()) setTimeout(settle);
   addEventListener('click', (e) => { // a link inside a dialog takes the place of the dialog's entry
-    const a = e.target.closest?.(backing ? 'a[href^="#/"]' : 'dialog a[href^="#/"]'); // while the entry of a closed dialog is coming off, a new page would be lost with it
+    const a = e.target.closest?.(backing || stack.at(-1)?.side ? 'a[href^="#/"]' : 'dialog a[href^="#/"]'); // while the entry of a closed dialog is coming off, a new page would be lost with it. Beside a panel the page's own links work too
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); navigate(a.getAttribute('href').slice(2));
   });
@@ -101,33 +101,41 @@ function refocus(opener) {
     to.focus({ preventScroll: true });
   });
 }
-function lock() { // the page beneath stays still, and keeps the width of its scroll bar
-  const r = document.documentElement, on = stack.length > 0;
+function lock(from) { // the page beneath stays still, and keeps the width of its scroll bar
+  const r = document.documentElement, on = stack.some((x) => !x.side), beside = stack.some((x) => x.side);
+  if (beside !== r.classList.contains('beside')) { // a list gets narrower beside a panel: the row that was opened, or else the one in the middle, stays where it is
+    const row = (beside && from?.closest('.vlist-row')) || document.elementFromPoint(40, innerHeight / 2)?.closest('.vlist-row'), y = row?.getBoundingClientRect().top;
+    r.classList.toggle('beside', beside); if (row) scrollBy(0, row.getBoundingClientRect().top - y);
+  }
   if (on === r.classList.contains('locked')) return;
   if (on && innerWidth > r.clientWidth) r.classList.add('gutter');
   if (!on) r.classList.remove('gutter');
   r.classList.toggle('locked', on);
 }
-// Accessible modal. body: node or (close)=>node. Returns close().
-export function dialog(title, body, { wide } = {}) {
-  const now = performance.now(), last = stack.at(-1); if (last?.title === title && now - last.at < 600) return last.close; // a double click asks twice while the first dialog is still loading
-  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, f: from.dataset.f, name: nameOf(from) } : null; clearToast();
-  const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, title, at: now };
+// Accessible modal. body: node or (close, side)=>node. Returns close().
+// side: on a computer it stands beside the page instead, which stays in use; opening another one takes its place. key: what it is about, when the title does not say.
+export function dialog(title, body, { wide, side, key = title } = {}) {
+  side &&= matchMedia('(min-width:1100px) and (min-height:481px)').matches;
+  const now = performance.now(), last = stack.at(-1); if (last?.key === key && (last.side || now - last.at < 600)) return last.close; // a double click asks twice while the first dialog is still loading
+  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, f: from.dataset.f, name: nameOf(from) } : null; clearToast(); if (side) while (stack.at(-1)?.side) stack.at(-1).close();
+  const d = h('dialog.dialog' + (side ? '.side' : wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, key, side, at: now };
   function gone() { // runs once, however the dialog was closed
     const i = stack.indexOf(me); if (i < 0) return;
     stack.splice(i, 1); lock(); setTimeout(settle);
     if (me.layer.box.firstChild) top().box.append(...me.layer.box.childNodes);
   }
   function close() { gone(); d.close(); }
-  d.append(h('header.dialog-head', h('h2', title), h('button.btn.icon-btn', { type: 'button', 'aria-label': 'Close', onClick: close }, icon('x'))), h('div.dialog-body', typeof body === 'function' ? body(close) : body));
+  d.append(h('header.dialog-head', h('h2', title), h('button.btn.icon-btn', { type: 'button', 'aria-label': 'Close', onClick: close }, icon('x'))), h('div.dialog-body', typeof body === 'function' ? body(close, side) : body));
   let down = null; // a drag that starts inside, such as selecting text, and ends outside must not close it
   d.addEventListener('pointerdown', (e) => { down = e.target; });
-  d.addEventListener('click', (e) => { if (e.target === d && down === d && performance.now() - now > 400) close(); }); // not on the second half of a double click
+  d.addEventListener('click', (e) => { if (!side && e.target === d && down === d && performance.now() - now > 400) close(); }); // not on the second half of a double click
   d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
   me.layer = layer(d); document.body.append(d);
   if (matchMedia('(max-width:760px) and (pointer:coarse)').matches) for (const e of d.querySelectorAll('input[autofocus]')) { e.removeAttribute('autofocus'); const t = d.querySelector('h2'); t.tabIndex = -1; t.setAttribute('autofocus', ''); } // the keyboard waits until it is asked for
-  d.showModal(); stack.push(me); lock(); settle(); return close;
+  side ? d.show() : d.showModal(); stack.push(me); lock(from); settle(); return close;
 }
+
+globalThis.document?.addEventListener?.('keydown', (e) => { const x = stack.at(-1); if (e.key === 'Escape' && x?.side && !e.defaultPrevented) { e.preventDefault(); x.close(); } });
 
 // ---- typing on a phone: html[data-typing] hides the fixed bars, which would sit on top of the keyboard.
 if (typeof document !== 'undefined' && document.addEventListener) {

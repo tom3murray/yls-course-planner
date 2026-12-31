@@ -147,7 +147,7 @@ export default {
     await s.page.getByRole('button', { name: 'Add to plan: Evidence' }).click(); await dlg.getByRole('button', { name: /^2L/ }).click(); await dlg.getByRole('button', { name: /^Fall 2027/ }).click(); await closed(s.page);
     const x = await stateOf(s.page); assert.equal(x.profile.start, '202503'); assert.ok(x.plan['202703'].some((e) => e.g === 'evidence')); assert.match(await mainText(s.page), /In your plan for Fall 2027/);
   },
-  async 'every past offering shows all its facts, on the course page and in the details'(t) {
+  async 'every past offering shows all its facts on the course page, and the details name each term, professor and enrollment'(t) {
     const g = data.groups.map((x) => data.group.get(x.id)).filter((x) => x.off.filter((o) => o.t === next).length === 1 && x.off.some((o) => sizes[o.t]?.[o.crn]?.[0] > 15 && o.t >= '202503' && o.ev && o.prof.length)).sort((x, y) => y.off.length - x.off.length)[0];
     const offer = g.off.find((o) => o.t === next), past = g.off.filter((o) => sizes[o.t]?.[o.crn]);
     assert.ok(past.length > 2, 'the data has a course with a past');
@@ -159,6 +159,9 @@ export default {
         await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(g.title);
         await s.page.locator(`article[data-id="${offer.id}"]`).getByRole('button', { name: offer.title, exact: true }).click();
         root = s.page.getByRole('dialog', { name: offer.title });
+      }
+      if (where === 'details') { // who and how many, and the rest is one press away
+        const list = root.locator('.offer-past'), size = sizes[past.at(-1).t][past.at(-1).crn][0]; await list.getByText(new RegExp(`^${size} enrolled`)).first().waitFor(); assert.match(await list.innerText(), /(Fall|Spring) \d{4}/); assert.ok(await root.getByRole('link', { name: 'Course page' }).isVisible()); await s.close(); continue;
       }
       const table = root.getByRole('table', { name: 'Past offerings' }); await table.waitFor();
       const heads = (await table.locator('thead th').allTextContents()).map((x) => x.trim());

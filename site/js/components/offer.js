@@ -1,25 +1,25 @@
-// What each page says about one offering, a table of classes (classTable) and the full dialog (openOffering, in details.js).
+// What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
-import { meets, units, time, date, DAYS, ENROLL, termLabel, lastName, workWords, yaleDay } from '../lib/format.js';
+import { meets, units, time, date, DAYS, ENROLL, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll } from '../lib/data.js';
 import { honorsWords } from '../lib/honors.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
-import { clashesWith, totals, withUnits } from '../lib/schedule.js';
+import { TERM_DATES } from '../lib/dates.js';
+import { clashesWith, examIssues, totals, withUnits } from '../lib/schedule.js';
 import { missingPre, missingPair, repeatOf } from '../lib/relations.js';
 
 const slugs = new WeakMap(); // D -> Map(name -> prof id)
 const slugOf = (D, name) => { let m = slugs.get(D); if (!m) slugs.set(D, (m = new Map(D.profs.map((p) => [p.name, p.id])))); return m.get(name); };
 export function profLinks(o, D) {
   if (!o.prof.length) return ['Professor not posted'];
-  return o.prof.flatMap((n, i) => { const id = slugOf(D, n); return [i ? ', ' : null, id ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n]; });
+  return o.prof.flatMap((n, i) => { const id = slugOf(D, n); return [sep(i, o.prof.length), id ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n]; });
 }
 export const picksIn = (o, D, store) => store.picksOf(o.t).map((c) => D.offering.get(o.t + '-' + c)).filter(Boolean);
-const andList = (l) => (l.length < 3 ? l.join(' and ') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1));
 
 // The course title, plus professor and first meeting when the term has more than one section of it.
 export function nameOf(o, D) {
   const many = D.byTerm.get(o.t).filter((x) => x.g === o.g).length > 1; if (!many) return o.title;
-  return `${o.title} (${[o.prof.length ? o.prof.map(lastName).join(' and ') : `section ${o.sec}`, o.m[0] && `${DAYS[o.m[0][0]]} ${time(o.m[0][1])}`].filter(Boolean).join(', ')})`;
+  return `${o.title} (${[o.prof.length ? surnames(o.prof) : `section ${o.sec}`, o.m[0] && `${DAYS[o.m[0][0]]} ${time(o.m[0][1])}`].filter(Boolean).join(', ')})`;
 }
 // Exam or paper for a line of facts. '' when there is neither.
 export const workOf = (o) => { const w = workWords(o); return w === 'None' ? '' : w; };
@@ -58,10 +58,10 @@ export const pairAction = (l) => `${l.length === 1 ? 'Add' : 'Choose'} ${pairWor
 // Adds the other half of a clinic. When several sections would do, the student chooses one.
 export function addPair(o, pair, ctx) {
   const { D, store } = ctx;
-  const add = (x) => { if (!store.picksOf(x.t).includes(x.crn)) store.togglePick(x.t, x.crn); announce(`Added ${x.title}.`); sayNext(o, ctx); };
+  const add = (x) => { if (!store.picksOf(x.t).includes(x.crn)) store.togglePick(x.t, x.crn); announce(`Added ${x.title}.`); const then = () => sayNext(o, ctx); x.u2 && !chosenUnits(x, store) ? askUnits(x, ctx, '', then) : then(); };
   if (pair.length === 1) return add(pair[0]);
   dialog(`Choose the ${pairWord(pair)}`, (close) => h('div.stack', h('p', `${o.title} is taken together with one of these.`),
-    h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${x.prof.join(', ') || 'Professor not posted'}. ${meets(x.m)}. ${units(x)}`)),
+    h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${andList(x.prof) || 'Professor not posted'}. ${meets(x.m)}. ${units(x)}`)),
       h('button.btn', { type: 'button', 'aria-label': `Add ${nameOf(x, D)}`, onClick: () => { close(); add(x); } }, 'Add'))))));
 }
 export function notesOf(o, { D, store }, all) { // all: also what matters only once a student looks closely
@@ -87,7 +87,7 @@ const unitChoices = (o) => Array.from({ length: Math.floor(o.u2 - o.u) + 1 }, (_
 const setUnits = async (o, n, { D, store }) => { const { edit } = await import('../lib/nextterm.js'); store.update('units', (s) => edit(s, o.t, D, (l) => { const e = l.find((x) => x.crn === o.crn); if (e) n ? (e.u = n) : delete e.u; })); };
 export function unitPick(o, ctx, props) {
   const now = chosenUnits(o, ctx.store);
-  return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2}`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, String(n))));
+  return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2} units`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, unitWord(n))));
 }
 /** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. */
 export function nextFor(o, { id, dates }, how = enrollHow(o)) {
@@ -97,13 +97,17 @@ export function nextFor(o, { id, dates }, how = enrollHow(o)) {
   const permission = /permission/i.test(how), apply = /application/i.test(how), when = early ? 'and rank it when you bid' : id === 'adddrop' ? 'now' : `before ${day}`;
   return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} ${when}.` : 'Its description on YLS:Courses says how to apply.';
 }
-/** Right after a class is added: what it needs next, and how many units when there is a choice. undo: given when the page may not show that it was added. */
+/** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes after an answer. */
+function askUnits(o, ctx, more, then) {
+  dialog('How many units?', (close) => { const done = (n) => { close(); if (n) { setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } then?.(); };
+    return h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units.`), h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => done(n) }, unitWord(n))), h('button.btn.link', { type: 'button', onClick: () => done() }, 'Decide later')), more && h('p.muted', more)); });
+}
+/** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. */
 async function sayNext(o, ctx, undo) {
-  const { store } = ctx, at = location.hash, next = await import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(o.t, yaleDay())), () => '');
+  const { store } = ctx, at = location.hash, text = await import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(o.t, yaleDay())), () => '');
   if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; // the student moved on
-  const range = o.u2 && o.t === ctx.D.next && !chosenUnits(o, store) && `It counts for ${o.u} to ${o.u2} units.`, text = [next, range].filter(Boolean).join(' ');
-  if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, !range ? undo && { label: 'Undo', onClick: undo } : { label: 'Choose units', onClick: () => dialog('How many units?', (close) => h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units. You can change this later under My classes.`),
-    h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => { close(); setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } }, unitWord(n)))))) });
+  if (o.u2 && o.t === ctx.D.next && !chosenUnits(o, store)) return askUnits(o, ctx, text);
+  if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, undo && { label: 'Undo', onClick: undo });
 }
 
 /** ctx.said: say it in words too, where the page may not show that the class was added. */
@@ -116,7 +120,8 @@ export function toggle(o, ctx) {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.
     const { lo, hi } = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t]));
     announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units.`, ...before.map((n) => n.text + '.')].join(' '));
-    if (pair.length) toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
+    const half = () => toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
+    if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
     else sayNext(o, ctx, said && undo);
   }
   onChange?.(o, !had);
@@ -128,23 +133,27 @@ export function paintAdd(btn, o, store, name, long) {
   btn.textContent = long ? `${does} ${where}` : does; btn.setAttribute('aria-label', long ? `${does} ${where}: ${name}` : `${does} ${name} ${where}`); // the name starts with the words on the button
 }
 
-// The classes on a schedule, in one table. On a phone each class becomes a small card (css/views/next.css).
-export function classTable(list, { D, store, tones, onRemove, label = 'My classes' }) {
-  wantSizes(); wantTexts(D); const td = (name, ...v) => h('td', { role: 'cell', 'data-label': name }, ...v), dash = () => h('span.muted', 'Not stated');
-  const head = ['Class', 'Professor', 'Meets', 'Units', 'Exam or paper', 'Honors limit', 'Enrolled'];
-  return h('table.classes', { role: 'table', 'aria-label': label },
-    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, head.map((x) => h('th', { role: 'columnheader', scope: 'col' }, x)), onRemove && h('th.classes-x', { role: 'columnheader', scope: 'col' }, h('span.sr-only', 'Remove')))),
-    h('tbody', { role: 'rowgroup' }, list.map((o) => { const l = honorsWords(o);
-      return h('tr', { role: 'row' },
-        h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title)),
-        td('Professor', o.prof.join(', ') || 'Not posted'), td('Meets', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span.classes-when', h('span', d), ' ', h('span', t)); }) : 'No set time'), td('Units', !o.u2 ? String(o.u) : onRemove ? unitPick(o, { D, store }, { 'data-f': 'u' + o.crn }) : `${o.u} to ${o.u2}`), td('Exam or paper', workOf(o) || h('span.muted', 'None')), td('Honors limit', l === 'Not stated' ? dash() : l),
-        td('Enrolled', sizeText(o, D, '') || dash()),
-        onRemove && h('td.classes-x', { role: 'cell' }, h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));
-    })));
-}
 export const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? ''));
-const SHORT = { month: 'short', day: 'numeric' };
+const SHORT = { month: 'short', day: 'numeric' }, FAR = { month: 'long', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
+/** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". */
+export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : ''}` : workOf(o) || 'No exam or paper');
+/** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
+export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
+/** "Exam period: May 5 to 19", when the schedule has an exam. */
+export function examPeriod(list) { const [a, b] = (list.some(hasExam) && TERM_DATES[list[0].t]?.exams) || []; return a ? `Exam period: ${date(a, FAR)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : date(b, FAR)}` : ''; }
+
+// The classes on a schedule, a calm row each: what the week above does not say. step: (o) -> what it still needs, if anything.
+export function classTable(list, { D, store, tones, onRemove, step, label = 'My classes' }) {
+  wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
+  return h('ul.classes', { role: 'list', 'aria-label': label }, list.map((o) => { const s = lastSize(o, D), todo = step?.(o);
+    return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
+      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title), h('p', (andList(o.prof) || 'Professor not posted') + (o.m.length ? '' : ', no set time'))),
+      h('div.classes-u', o.u2 && onRemove ? unitPick(o, { D, store }, { 'data-f': 'u' + o.crn }) : units(o).replace('–', ' to ')),
+      h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o)), h('p', s ? sizeWords({ ...s, was: '', newer: null }) : seats(o))),
+      h('p.classes-do', todo), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));
+  }));
+}
 
 // The details dialog comes with its own file. It is fetched while the browser is idle, so that it opens at once.
 const details = () => Promise.all([import('./details.js'), loadAll()]).then(([m]) => m); // it lists the earlier terms too

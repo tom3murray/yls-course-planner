@@ -43,15 +43,15 @@ export function examIssues(list) {
 // Classes with the units the student chose for them, where the catalog gives a range. entries: state.plan[term].
 export const withUnits = (list, entries) => list.map((o) => { const u = o.u2 && entries?.find((e) => e.crn === o.crn)?.u; return u ? { ...o, u, u2: undefined } : o; });
 export function totals(list) {
-  let lo = 0, hi = 0, graded = 0, exams = 0, papers = 0; const days = new Set();
+  let lo = 0, hi = 0, open = 0, graded = 0, exams = 0, papers = 0; const days = new Set();
   for (const o of list) {
-    lo += o.u ?? 0; hi += o.u2 ?? o.u ?? 0;
+    lo += o.u ?? 0; hi += o.u2 ?? o.u ?? 0; if (o.u2) open++; // open: how many units is still to be chosen
     if (o.gm === 1 || o.gm === 2) graded++;
     if (o.ex || /^Exam/.test(o.ev ?? '')) exams++;
     else if (/Paper/.test(o.ev ?? '')) papers++;
     for (const m of meetings(o)) days.add(m[0]);
   }
-  return { lo, hi, count: list.length, graded, days, exams, papers };
+  return { lo, hi, open, count: list.length, graded, days, exams, papers };
 }
 
 // Weekdays (1 = Monday) with no class meeting.
@@ -74,8 +74,8 @@ export function gaps(list) {
 
 export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 /** -> [total, what is worth knowing about it]. Terms need 12 to 16 units. */
-export function unitLine({ lo, hi, count }) {
+export function unitLine({ lo, hi, count, open }) {
   if (!count) return ['No classes yet', ''];
   const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
-  return [total, hi < 12 ? ' of at least 12' : lo > 16 ? ', over the maximum of 16' : ` in ${n(count, 'class')}`];
+  return [total, (hi < 12 ? ' of at least 12' : lo > 16 ? ', over the maximum of 16' : hi > 16 ? ', maximum 16' : ` in ${n(count, 'class')}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
 }

@@ -27,7 +27,7 @@ export default {
   async 'schedules are separate, only those in use show, and removal can be undone'(t) {
     const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) });
     await s.goto();
-    const tabs = s.page.getByRole('group', { name: 'My schedules' }).getByRole('button'), shown = () => s.page.locator('.classes tbody .offer-title').allInnerTexts();
+    const tabs = s.page.getByRole('group', { name: 'My schedules' }).getByRole('button'), shown = () => s.page.locator('.classes .offer-title').allInnerTexts();
     assert.equal(await tabs.count(), 2); assert.deepEqual(await shown(), [a.title]);
     await tabs.nth(1).click(); assert.deepEqual(await shown(), [b.title]);
     await s.page.getByRole('button', { name: /^Remove / }).click(); assert.deepEqual([await picks(s.page, 0), await picks(s.page, 1)], [[a.crn], []]);
@@ -101,7 +101,7 @@ export default {
     const l = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && o.u >= 3), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), full = [];
     for (const o of l) if (full.reduce((k, x) => k + x.u, 0) + o.u <= 16 && !full.some((x) => x.g === o.g || hit(x, o))) full.push(o);
     const s = await t.open({ state: on(full.map((o) => o.crn)) });
-    await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ (enrolled, \d+ seats )?in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
+    await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ enrolled(, \d+ seats)? in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
     await more(s.page, 'Build a schedule for me'); const d = s.page.getByRole('dialog');
     assert.equal((await d.locator('.sg p').first().innerText()).trim(), 'Your schedule is already full. Remove a class or raise the most units.'); assert.deepEqual(await d.locator('.sg button').allInnerTexts(), ['Change what we use']);
     await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: 'Try another version' }).click();
@@ -123,8 +123,9 @@ export default {
     const add = async (o) => { await s.page.getByRole('searchbox').fill(o.title); await s.page.locator(`[data-id="${o.id}"] .cadd`).click(); };
     await add(ask); await toast.getByText(/^Added\. Ask the instructor for permission/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
     await add(half); await toast.getByText('Added. It is taken together with its fieldwork.').waitFor(); await toast.getByRole('button', { name: 'Add fieldwork' }).click(); assert.ok((await picks(s.page)).includes(half.pair[0]));
-    await s.page.getByRole('searchbox').fill(open.title); await s.page.locator(`[data-id="${open.id}"] .offer-title`).click(); await s.page.locator('.offer-main').click();
-    await s.page.getByRole('dialog').waitFor({ state: 'hidden' }); await toast.getByText('Added to my schedule').waitFor(); assert.ok((await picks(s.page)).includes(open.crn));
+    if (data.offering.get(`${next}-${half.pair[0]}`).u2) await s.page.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click();
+    await s.page.getByRole('searchbox').fill(open.title); await s.page.locator(`[data-id="${open.id}"] .offer-title`).click(); await s.page.locator('.offer-main').click(); await s.page.getByRole('button', { name: /^Remove from my schedule/ }).waitFor(); // the panel stays and says so
+    assert.ok((await picks(s.page)).includes(open.crn));
   },
   async 'a class can be exchanged, and sharing names the schedule'(t) {
     const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) }); await s.goto();
