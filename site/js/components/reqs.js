@@ -1,8 +1,8 @@
 // The degree as a short checklist: the units, then what is still open, each with what is missing in a few words. What is done or planned
 // waits in a fold. A line opens what counts for it (components/pick.js). The rules that follow from ordinary course loads sit in one fold until one needs attention.
 import { h, icon, mountIn } from '../lib/dom.js';
-import { audit, SOURCES, ONE_OF } from '../lib/requirements.js';
-import { isTransfer, rangeText } from '../lib/planops.js';
+import { audit, resolve, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
+import { isTransfer, rangeText, roomOf } from '../lib/planops.js';
 import { nextTermCode, termLabel } from '../lib/format.js';
 
 const link = (s, text = s.label) => h('a', { href: s.url, target: '_blank', rel: 'noopener' }, text);
@@ -22,6 +22,32 @@ export function missing(i) {
   if (i.id === 'graded2' && i.have) return `${n} of ${i.need} units listed`;
   if (i.id === 'ccc') return i.by ? `One more course, by ${termLabel(i.by)}` : 'One more course';
   return { crim: i.fit === 'either' ? 'The one you have not taken' : 'One course', torts: 'One course', pr: 'One ethics course, 2 units or more', saw: !n && 'One graded paper, 3 units', sp: !n && 'One more paper, 2 units' }[i.id] || more;
+}
+// Does a course count for a requirement? The same facts that lib/requirements.js reads.
+const has = (k) => (x) => x.req.includes(k), paper = (u) => (x) => x.paper && x.gm !== 3 && x.kind !== 'outside' && x.hi >= u, isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
+export const FITS = { crim: (x) => x.crim, torts: (x) => x.torts, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper(RULES.saw), sp: paper(RULES.sp), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
+export const fitsFor = (i, id = i?.id) => (i?.fit ? (x) => x.torts || (i.fit === 'either' && x.crim) : FITS[id] ?? (() => true));
+export const PAPER_IDS = ['saw', 'sp'];
+// The seminar, the fieldwork and the "Advanced" version of one clinic share a key.
+export const clinicKey = (title) => title.toLowerCase().replace(/^advanced /, '').replace(/:? *\b(fieldwork|seminar)\b.*$/, '').replace(/ clinic$/, '').trim();
+/** The courses in "Want to take" that would meet requirement i: [{title, u, hi, shared}]. A clinic with its fieldwork is one. A paper is lined up only when the student said the course is for it.
+ *  shared: it would also meet the professional responsibility or the experiential requirement, and one course can meet only one of them. */
+export function linedUp(state, D, i) {
+  const at = nextTermCode(D.next), out = new Map(), fits = fitsFor(i);
+  for (const e of roomOf(state, D)) {
+    const r = resolve(e, at, D), id = i.id; if (e.tag ? e.tag !== id && (PAPER_IDS.includes(id) || ['pr', 'exp'].includes(id)) : false) continue;
+    if (e.tag !== id && (!e.g || PAPER_IDS.includes(id) || !fits(r))) continue;
+    const k = r.clinic || /fieldwork/i.test(r.title) ? clinicKey(r.title) : e.g ?? r.title, x = out.get(k), shared = !e.tag && ['pr', 'exp'].includes(id) && FITS.pr(r) && FITS.exp(r);
+    x ? Object.assign(x, { u: x.u + r.u, hi: x.hi + r.hi, shared: x.shared || shared, title: x.title.replace(/:? *\b(fieldwork|seminar)$/i, '') }) : out.set(k, { title: r.title, u: r.u, hi: r.hi, shared });
+  }
+  return [...out.values()];
+}
+const BY_UNITS = ['exp', 'classroom', 'afterfirst', 'graded', 'graded2'];
+/** "Trial Practice lined up", "2 courses lined up, 5 units. That would be enough." '' when nothing is. */
+export function linedText(i, l) {
+  if (!l.length) return ''; const lo = l.reduce((n, x) => n + x.u, 0), hi = l.reduce((n, x) => n + x.hi, 0), gap = i.need - i.have - i.planned, byUnits = BY_UNITS.includes(i.id);
+  const what = l.length === 1 ? `${l[0].title} lined up` : `${l.length} courses lined up`; if (!byUnits) return what;
+  return `${what}, ${rangeText(lo, hi)}. ${lo >= gap ? 'That would be enough' : hi >= gap ? 'That could be enough' : `${gap - hi} more would be needed`}`;
 }
 const settledRow = (i) => ['done', 'ontrack'].includes(i.status) && !i.check && !i.word;
 
@@ -56,10 +82,11 @@ export function courseList(i, onMove) {
 export function reqsPanel({ D, store, onOpen, all: whole = false }) { // all: no fold on a phone
   const el = h('section.reqs', { 'aria-label': 'Degree requirements' }); let last = null, fold = false, shown = whole, met = whole, span = ''; const stay = new Set(); // stay: what was open when the page came up keeps its place once it is planned // shown: the whole list on a phone, where at first only what is urgent shows
   const says = (i) => missing(i) || ((i.check || i.word) && progress(i));
-  const row = (i) => h('li', h('button.reqs-row', { type: 'button', 'data-s': i.check || i.word ? 'check' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
-    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.check || i.word ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', nameOf(i), says(i) && [' ', h('span' + (i.id === 'writingdeadline' ? '.is-late' : ''), says(i))]), !says(i) && h('span.reqs-note', progress(i)), (i.check || i.word || i.status === 'short') && icon('right')));
+  const lined = (i) => (i.status === 'short' && MAIN.includes(i.id) ? linedText(i, linedUp(store.get(), D, i)) : '');
+  const row = (i, up = lined(i)) => h('li', h('button.reqs-row', { type: 'button', 'data-s': i.check || i.word ? 'check' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
+    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.check || i.word ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', nameOf(i), says(i) && [' ', h('span' + (i.id === 'writingdeadline' ? '.is-late' : ''), says(i))], up && [' ', h('span.reqs-up', up)]), !says(i) && h('span.reqs-note', progress(i)), (i.check || i.word || i.status === 'short') && icon('right')));
   function refresh() {
-    const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, isTransfer(s), shown, met]);
+    const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
     if (key === last) return; last = key;
     const { units: u, totals, left, over, settled, rows, blank, headline, notes, papers } = reqsView(s, D), all = u.have + u.planned, others = [...totals, ...settled].filter((i) => !MAIN.includes(i.id)), open = shown;
     const now = [s.profile.start, s.profile.grad, isTransfer(s)].join(); if (now !== span) { span = now; stay.clear(); } for (const i of rows) if (!settledRow(i)) stay.add(i.id);
@@ -74,7 +101,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false }) { // all: no
       !whole && h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, left.length + over.length ? `${left.length + over.length} still to plan` : 'All planned', icon('down')),
       h('div.reqs-body', h('ul', list),
         folded.length > 0 && list.length > 0 && h('button.btn.link.reqs-fold.no-print', { type: 'button', 'data-f': 'req|met', 'aria-expanded': String(met), onClick: () => { met = !met; refresh(); el.querySelector('.reqs-fold').focus(); } }, [count('done', 'done'), count('ontrack', 'planned')].filter(Boolean).join(', '), icon('down')),
-        folded.length > 0 && h('ul', { class: met || !list.length ? null : 'reqs-shut' }, folded.map(row)),
+        folded.length > 0 && h('ul', { class: met || !list.length ? null : 'reqs-shut' }, folded.map((i) => row(i))),
         h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Other rules'), icon('down')),
           h('ul.reqs-rules', others.map((i) => h('li', h('p', i.courses?.length ? h('button.btn.link', { type: 'button', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) }, nameOf(i)) : h('strong', nameOf(i)), h('span.reqs-note', progress(i))), h('p', i.text))), notes.map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text)))),
           h('p.small.muted', 'Rules: ', link(SOURCES.bulletin, 'YLS Bulletin'), ' and ', link(SOURCES.writing, 'writing requirements'), '.')),
