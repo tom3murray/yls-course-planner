@@ -76,4 +76,10 @@ export default {
     assert.deepEqual(await p.locator('dialog[open] .dialog-head h2').allInnerTexts(), [b.title]);
     const s2 = await t.open({ state: state({ sched: sched([a.crn]) }) }), q = s2.page; held = new Promise((r) => { free = r; }); await q.route('**/details.js', async (r) => { await held; await r.continue(); }); await q.goto(t.base, { waitUntil: 'commit' }); await q.locator('.classes .offer-title').click(); await q.evaluate(() => { location.hash = '#/about'; }); await q.locator('[data-view=about] h1').waitFor(); free(); await q.waitForTimeout(400); assert.equal(await q.locator('dialog[open]').count(), 0);
   },
+  async 'on a slow device, closing a dialog or reloading with one open never leaves the page'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page; await p.addInitScript(() => { const go = History.prototype.go; History.prototype.go = function (n) { setTimeout(() => go.call(this, n), 900); }; }); await p.goto(t.base + '#/next'); await t.ready(p);
+    const here = async (what) => { await p.waitForTimeout(2600); assert.equal(await p.evaluate(() => [location.hash, document.querySelector('main .view')?.dataset.view, history.state?.dlg ?? 0].join()), '#/next,next,0', what); };
+    await p.locator('.crow .offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.keyboard.press('Escape'); await here('closed');
+    await p.locator('.crow .offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.evaluate(() => location.reload()); await here('reloaded');
+  },
 };
