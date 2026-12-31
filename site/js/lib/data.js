@@ -1,6 +1,6 @@
 // Loads and indexes site/data. See docs/ARCHITECTURE.md for record shapes.
 export let D = null;
-const j = async (f) => { const r = await fetch(new URL('../../data/' + f, import.meta.url)); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
+const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
 const HOUR = 3600e3, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
 /** "3 hours ago". */
 export function ago(iso, now = Date.now()) {
@@ -37,7 +37,15 @@ export function indexCore(core) {
   Object.defineProperty(d, 'freshness', { get: () => freshnessOf(d) });
   return d;
 }
-export async function loadCore() { return (D = indexCore(await j('core.json'))); }
+/** Only the coming term, a sixth of the download: enough for the Schedule tab to open. loadAll() adds the earlier terms to the same D. */
+export async function loadNext() { if (!D) { const d = indexCore(await j('next.json')); D ??= d; } return D; }
+let all = null;
+/** Every term. again: read the list anew, into a new D. */
+export function loadAll(again) {
+  if (again) all = null;
+  return (all ??= j('core.json').then((core) => { const d = indexCore(core); return (D = D && !again ? Object.assign(D, d) : d); }).catch((e) => { all = null; throw e; }));
+}
 const descs = new Map();
-export const loadDesc = (term) => { if (!descs.has(term)) descs.set(term, j(`desc-${term}.json`).catch((e) => { descs.delete(term); throw e; })); return descs.get(term); };
-export const loadJSON = j;
+// Mostly read ahead of need, and large: it lets everything else pass.
+export const loadDesc = (term) => { if (!descs.has(term)) descs.set(term, j(`desc-${term}.json`, { priority: 'low' }).catch((e) => { descs.delete(term); throw e; })); return descs.get(term); };
+export const loadJSON = (f) => j(f);

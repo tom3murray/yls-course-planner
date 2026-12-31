@@ -26,6 +26,12 @@ for (const t of core.terms) if (t.code.endsWith('02')) fail('terms', 'a summer t
 for (const k of ['checkedAt', 'examsCheckedAt', 'builtAt']) if (!(Date.parse(core[k]) <= Date.now() + 6e5)) fail('terms', `${k} is not a past time: ${core[k]}`);
 const sizes = raws.map((r) => r.courses.length).sort((a, b) => a - b);
 if (core.offerings.filter((o) => o.t === core.next).length < sizes[sizes.length >> 1] * 0.35) fail('terms', `${core.next} lists too few courses to plan with`);
+// next.json, which the first page opens with, must say exactly what core.json says about the coming term.
+{
+  const first = await json('site/data/next.json'), { offerings, groups, profs, ...rest } = core, coming = offerings.filter((o) => o.t === core.next), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const want = { ...rest, offerings: coming, groups: groups.filter((g) => coming.some((o) => o.g === g.id)), profs: profs.filter((p) => coming.some((o) => o.prof.includes(p.name))) };
+  for (const k of new Set([...Object.keys(want), ...Object.keys(first)])) if (!same(first[k], want[k])) fail('next', `next.json and core.json differ in ${k}`);
+}
 // core.json leaves out ids and course/professor lists; rebuild them here independently.
 const sorted = (f) => core.offerings.filter(f).map((o) => o.id).sort();
 for (const o of core.offerings) { if (o.id) fail('size', 'core.json repeats ids'); o.id = o.t + '-' + o.crn; }

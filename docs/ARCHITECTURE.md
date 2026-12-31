@@ -13,6 +13,12 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - `D.groups[]` one per course across terms: `id` `title` `offered`[ids oldest->newest] `off`[records] `fc`{fall:0-1, spring:0-1} = OUR ESTIMATE of the chance it is offered in a future fall/spring. `D.profs[]` {id,name,offered,off}. Maps: `D.offering D.group D.prof D.byTerm D.term`.
 - Descriptions: `await loadDesc(term)` -> {crn: html}. The html is untrusted: render through `descNode()` in `js/lib/desc.js` only.
 
+## What loads when
+- `data/next.json` is the coming term cut out of core.json by the build. The Schedule tab opens with it. Then `loadAll()` fetches core.json, adds the earlier terms to the same `D`, and `sizes-changed` fires so the page fills in past enrollment. Every other page, the class details and the schedule builder wait for `loadAll()`. On the Schedule tab, code must cope with a `D` that has only the coming term.
+- `index.html` preloads the modules of the Schedule tab. After changing an import, run `node scripts/preload.mjs`; a unit test fails until you do.
+- Repeat visits open from the saved copy (`site/sw.js`, docs/RESILIENCE.md). `scripts/font.py` made the font file.
+- `node scripts/perf.mjs` measures all of this at phone speed.
+
 ## Front-end contracts
 - `js/lib/dom.js`: `h('tag.class', props, ...kids)`, `icon`, `toast(msg,{label,onClick})`, `dialog`, `mountIn`. `js/lib/format.js`: all wording. `js/lib/store.js`: all student state; change ONLY through `update()` or its helpers, react through `subscribe()` (unsubscribe in `unmount`).
 - A view is `export function mount(el, {D, store, params, go})`, may return `{unmount}`. Must render exactly one `h1` in a `div.page`. Routes are in `js/app.js`.
@@ -28,7 +34,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - Degree rules (Bulletin 2026-27): see `js/lib/requirements.js`. Always point to the registrar / Degree Audit for the final word.
 - Copy: plain full sentences, sentence case, no slogans, no em dashes, no emoji. Buttons say what they do. Errors say what to do.
 - Accessibility: real buttons/labels, keyboard operable, visible focus, 44px targets on phones, no color-only meaning. Nothing may widen a 360px screen.
-- Speed: first load under 200 KB gzipped, filter/search response under 50 ms on a phone, no long lists without windowing (`js/components/vlist.js`).
+- Speed: first load under 120 KB gzipped (`scripts/check.mjs`), filter/search response under 50 ms on a phone, no long lists without windowing (`js/components/vlist.js`).
 
 ## Checks
 Unit tests run in CI on the frozen `tests/fixtures/core.json`, so a new term can never fail them. After changing the shape of core.json: `cp site/data/core.json tests/fixtures/core.json`. `node tests/chaos/run.mjs` (catalog failures) and `node tests/chaos/offline.mjs` (service worker).

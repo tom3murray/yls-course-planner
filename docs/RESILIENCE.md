@@ -24,6 +24,9 @@ Courses and exams have separate check times (`parts` in `data/raw/_status.json`)
 ## Publishing (.github/workflows/)
 `site.yml` reads and builds in a scratch folder, checks it with `tests/data-integrity.mjs`, and deploys exactly those files. If the check fails, the last committed data is published. Unit tests gate code pushes, never data. Saving (`scripts/save-data.sh`) starts from the newest main on each try and never merges.
 
+## In the browser (site/sw.js)
+A course list saved within the last day opens the page at once while the newest is downloaded. If that says something else, or was checked later, it takes its place, or, once the student has touched the page, a note offers a reload when classes changed. The page always shows the check time of the list it is showing. An older saved list waits up to 2.5 seconds for the network first. A broken answer is never saved.
+
 ## Alerts
 One GitHub issue labelled `catalog-update` opens on failure, gets a comment only if the cause changes, and closes on recovery. Causes and advice are in `scraper/causes.mjs`. A failed read does not mark the run red. `health.yml` checks the live site weekly.
 

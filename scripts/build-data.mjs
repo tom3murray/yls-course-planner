@@ -68,7 +68,10 @@ catch (e) { console.log('WARNING relations skipped:', e.message); }
 // `id` and `offered` are derived again by site/js/lib/data.js, which keeps the first load small.
 const slim = (a, k) => a.map((x) => { const y = { ...x }; delete y[k]; return y; });
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
-await writeFile(new URL('core.json', OUT), `{"v":1,"builtAt":${JSON.stringify(new Date().toISOString())},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},"posting":${JSON.stringify(posting)},"next":"${next}",\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},"posting":${JSON.stringify(posting)},"next":"${next}",\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m) => new Map([...m].filter(([, x]) => x.offered.some((id) => ahead(byId.get(id)))));
+await write('core.json', { terms, offerings, groups, profs });
+await write('next.json', { terms, offerings: offerings.filter(ahead), groups: some(groups), profs: some(profs) }); // the coming term alone: what the first page needs
 // The years before the catalog, from the printed bulletins (scripts/bulletins). An extra: a problem here leaves the last file in place.
 const BULLETINS = new URL('../bulletins/', RAW);
 if (existsSync(BULLETINS)) try {
