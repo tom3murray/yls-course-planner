@@ -1,10 +1,11 @@
 // The requirement picker: one line per course, regular ones first, and what is lined up (site/js/components/pick.js, reqs.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
-import { lines, inOrder, bySemester } from '../../site/js/components/pick.js'; import { linedUp, linedText, clinicKey } from '../../site/js/components/reqs.js';
+import { lines, inOrder, bySemester } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, tally, clinicKey } from '../../site/js/components/reqs.js';
+import { audit, wantedFor } from '../../site/js/lib/requirements.js'; import { regularity } from '../../site/js/lib/regular.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'], falls = ['202303', '202403', '202503', '202603'], springs = ['202401', '202501', '202601', '202701'];
 const defs = { 'housing-seminar': ['Housing Clinic: Seminar', springs, { u: 2, en: 'clinic' }], 'housing-field': ['Housing Clinic: Fieldwork', springs, { u: 2, en: 'clinic' }], 'adv-housing': ['Advanced Housing Clinic: Seminar', springs, { u: 1, en: 'clinic' }],
-  'adv-only': ['Advanced Appeals Project', falls, { u: 3, en: 'clinic' }], trial: ['Trial Practice', falls, { u: 2 }], once: ['Moot Skills', ['202403'], { u: 3 }] };
+  'adv-only': ['Advanced Appeals Project', falls, { u: 3, en: 'clinic' }], trial: ['Trial Practice', falls, { u: 2 }], ethics: ['Legal Ethics', falls, { u: 2, req: ['pr'] }], both: ['Ethics Bureau', falls, { u: 3, req: ['pr', 'exp'] }], once: ['Moot Skills', ['202403'], { u: 3 }] };
 let n = 0; const offerings = Object.entries(defs).flatMap(([g, [title, ts, x]]) => ts.map((t) => ({ id: `${t}-${++n}`, t, crn: String(n), g, title, prof: ['Ann Bell'], req: ['exp'], m: [], gm: 1, cap: 20, ...x })));
 const D = indexCore({ next: '202701', terms: codes.map((code) => ({ code, label: code })), offerings, groups: Object.entries(defs).map(([id, [title]]) => ({ id, title, offered: offerings.filter((o) => o.g === id).map((o) => o.id), fc: { fall: .5, spring: .5 } })), profs: [] });
 const want = (...room) => ({ ...blank(), profile: { start: '202603', grad: '202901', joint: false }, interest: Object.fromEntries(room.filter((e) => e.g).map((e) => [e.g, 'want'])), prefs: { room } }), exp = { id: 'exp', need: 6, have: 2, planned: 0, status: 'short' };
@@ -19,9 +20,25 @@ test('titles of one clinic share a key', () => {
   for (const t of ['Worker Rights Clinic: Seminar', 'Worker Rights: Fieldwork', 'Advanced Worker Rights Clinic Fieldwork: Direct Representation']) assert.equal(clinicKey(t), 'worker rights');
 });
 test('the professor is told by semester', () => { assert.deepEqual(bySemester(D.group.get('trial'), D), ['Fall: Ann Bell']); });
-test('what is lined up is told apart from what is scheduled, and says if it would be enough', () => {
-  const one = linedUp(want({ g: 'trial' }), D, exp); assert.equal(linedText(exp, one), 'Trial Practice lined up, 2 units. 2 more would be needed');
-  assert.equal(linedText(exp, linedUp(want({ g: 'trial' }, { g: 'housing-seminar' }, { g: 'housing-field' }), D, exp)), '2 courses lined up, 6 units. That would be enough');
-  assert.equal(linedText({ id: 'crim' }, one), 'Trial Practice lined up'); assert.equal(linedText(exp, []), '');
-  const saw = { id: 'saw', need: 3, have: 0, planned: 0 }; assert.equal(linedUp(want({ g: 'trial' }), D, saw).length, 0); assert.equal(linedUp(want({ g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' }), D, saw).length, 1);
+const wanted = (...room) => { const s = want(...room); return wantedFor(s, D, audit(s, D).items); }, up = (i, ...room) => linedUp(wanted(...room), i);
+test('what is lined up is told in one line, with what is still needed', () => {
+  assert.equal(linedText(exp, up(exp, { g: 'trial' })), 'Trial Practice lined up, 2 more units needed'); assert.equal(covered(exp, up(exp, { g: 'trial' })), false);
+  const two = up(exp, { g: 'trial' }, { g: 'housing-seminar' }, { g: 'housing-field' }); assert.equal(linedText(exp, two), '2 courses lined up'); assert.equal(covered(exp, two), true); assert.match(linedText(exp, two, (l) => l.join(' and ')), /Trial Practice/);
+  assert.equal(linedText({ id: 'ccc', by: '202801' }, [{ title: 'A', u: 2, hi: 2 }]), 'A lined up, needed by Spring 2028'); assert.equal(linedText(exp, []), '');
+  const saw = { id: 'saw', need: 3, have: 0, planned: 0 }; assert.equal(up(saw, { g: 'trial' }).length, 0); assert.equal(up(saw, { g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' }).length, 1);
+});
+test('a course that is only wanted counts for one requirement, so that the most are covered', () => {
+  const pr = { id: 'pr', need: 2, have: 0, planned: 0 }, t = (i, ...room) => up(i, ...room).map((x) => x.title);
+  assert.deepEqual([t(pr, { g: 'ethics' }, { g: 'both' }), t(exp, { g: 'ethics' }, { g: 'both' })], [['Legal Ethics'], ['Ethics Bureau']]);
+  assert.deepEqual([t(pr, { g: 'both' }), t(exp, { g: 'both' })], [['Ethics Bureau'], []], 'it meets ethics, and only starts the six units');
+  assert.deepEqual(t(exp, { g: 'both', tag: 'saw' }), [], 'nor beside a paper'); assert.deepEqual(t(exp, { g: 'both', tag: 'exp' }), ['Ethics Bureau'], 'the student decides');
+  const s = want({ g: 'both' }); s.plan = { 202703: [{ g: 'ethics' }] }; assert.deepEqual(linedUp(wantedFor(s, D, audit(s, D).items), exp).map((x) => x.title), ['Ethics Bureau'], 'ethics is planned already');
+});
+test('the summary counts every line once', () => {
+  const l = (n) => Array.from({ length: n }, () => ({ title: 'A', u: 2, hi: 2 })), row = (status, x) => ({ id: 'exp', need: 6, have: 0, planned: 0, status, ...x });
+  assert.equal(tally([row('done'), row('ontrack'), row('short', { lined: l(3) }), row('short', { lined: l(1) }), row('short')]), '1 done, 1 planned, 1 lined up, 2 open');
+});
+test('regular means a semester one can count on', () => {
+  const of = (...ts) => regularity({ off: ts.map((t) => ({ t })) }, D).regular;
+  assert.equal(of('202401', '202503', '202701'), false, 'three years, but no semester to plan for'); assert.equal(of('202503', '202603'), true, 'the last two falls'); assert.equal(of('202303', '202403', '202503'), true); assert.equal(of('202303', '202501', '202601', '202603'), true, 'every year'); assert.equal(of('202601'), false);
 });

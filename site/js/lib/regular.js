@@ -10,8 +10,9 @@ export const expectedIn = (g, season) => (g.fc?.[season] ?? 0) >= 0.25;
 export function regularity(g, D) {
   const ran = new Set((g.off ?? []).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length }; };
   const fall = side('fall'), spring = side('spring'), all = [...new Set(D.terms.map((t) => year(t.code)))].sort(), on = new Set([...ran].map(year)), years = all.filter((y) => on.has(y)).length;
-  // Regular: three school years or more, or both of the last two, which is all that a newer course can show.
-  const regular = years >= 3 || all.slice(-2).every((y) => on.has(y)) && all.length > 1;
+  // Regular: every school year, or the same semester three times or both of the last two times, which is all that a newer course can show.
+  const lately = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s).slice(-2); return l.length > 1 && l.every((t) => ran.has(t.code)); };
+  const regular = all.length > 1 && years === all.length || fall.ran >= 3 || spring.ran >= 3 || lately('fall') || lately('spring');
   const season = !spring.ran || fall.ran - spring.ran >= 2 ? (fall.ran ? 'fall' : 'either') : !fall.ran || spring.ran - fall.ran >= 2 ? 'spring' : 'either';
   return { fall, spring, years, of: all.length, last: [...ran].sort().at(-1) ?? '', regular, season };
 }
