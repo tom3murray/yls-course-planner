@@ -73,11 +73,11 @@ Limits: no forecast in this test had four terms of one season behind it, so "3 o
 A course that began recently is judged by the whole record, so it looks weaker than it may be. The curve was fitted on these same terms. Leave and visiting plans are not in the data.
 
 ### The professor (`site/js/lib/profhist.js`)
-Two forms only: "Likely Stephen Carter", or that it is not clear yet, with up to three recent teachers. "Right" means that one of the people we named taught it.
+Two forms only: "Probably Stephen Carter", or that it is not clear yet, with up to three recent teachers. "Right" means that one of the people we named taught it.
 
 | Estimate | On the site | n | We said | Right |
 |---|---|---|---|---|
-| 0.7 and up | "Likely Stephen Carter" | 823 | 87% | 94% |
+| 0.7 and up | "Probably Stephen Carter" | 823 | 87% | 94% |
 | 0.4 to 0.7 | "Not clear yet", with recent teachers | 137 | 59% | 63% |
 
 The list of all courses says "Usually" only of the people named this way in every season the course is expected in (`usualTeachers`).

@@ -14,10 +14,10 @@ test('a better record in a season never gets a weaker number, and every fall is 
   assert.deepEqual([4, 3, 2, 1, 0].map((n) => chance(seasonChance(n, 4))), ['Likely', 'Likely', 'Possible', 'Unlikely', 'Unlikely']);
   for (let of = 2; of <= 12; of++) assert.equal(seasonChance(of, of), 0.8);
 });
-test('every course: the estimate is the one its shown record gives, and the list names as usual only whom the other pages call likely', () => {
+test('every course: the estimate is the one its shown record gives, and the list names as usual only whom the other pages call probable', () => {
   for (const g of D.groups) {
     const r = regularity(g, D), u = usualTeachers(g, D); for (const s of ['fall', 'spring']) assert.equal(g.fc[s], seasonChance(r[s].ran, r[s].of), g.id);
     if (u) for (const s of ['fall', 'spring']) if (g.fc[s] >= 0.25) { const l = likelyTeacher(g, s, D); if (r[s].ran && l) assert.deepEqual(u.list.map((t) => t.name), l.names, g.id); }
   }
 });
-test('a professor called Likely teaches the course nine times in ten', () => { const p = mean(called(rows, 'Likely'), right); assert.ok(p >= 0.9, String(p)); });
+test('a professor called Probably teaches the course nine times in ten', () => { const p = mean(called(rows, 'Probably'), right); assert.ok(p >= 0.9, String(p)); });

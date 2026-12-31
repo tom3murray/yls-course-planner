@@ -2,6 +2,7 @@
 // goes on "Want to take", in the semester that suits it. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
 import { h, icon, toast, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, lastName, andList, nextTermCode } from '../lib/format.js';
+import { likelyTeacher } from '../lib/profhist.js';
 import * as P from '../lib/planops.js';
 import { regularity, regularWords } from '../lib/regular.js';
 import { resolve, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
@@ -44,7 +45,7 @@ export function bySemester(g, D) {
   const say = (s) => {
     const off = g.off.filter((o) => seasonOf(o.t) === s && !o.req.includes('first')), terms = new Set(off.map((o) => o.t)), n = new Map(); if (!off.length) return null;
     for (const t of terms) for (const p of new Set(off.filter((o) => o.t === t).flatMap((o) => o.prof))) n.set(p, (n.get(p) ?? 0) + 1);
-    const most = Math.max(0, ...n.values()), usual = most * 2 >= terms.size && (most > 1 || terms.size === 1) ? [...n].filter(([, k]) => k === most).map(([p]) => p) : [];
+    const usual = likelyTeacher(g, s, D)?.names ?? (n.size === 1 ? [...n.keys()] : []); // the names the plan and the course page give
     const who = !usual.length ? 'professor varies' : usual.length > 3 ? `${lastName(usual[0])} and ${usual.length - 1} others` : andList(usual.length === 1 ? usual : usual.map(lastName));
     return { who, size: sizeRange(off, D) };
   };

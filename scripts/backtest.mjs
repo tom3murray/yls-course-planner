@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { indexCore } from '../site/js/lib/data.js';
-import { likelyTeacher, TUNING } from '../site/js/lib/profhist.js';
+import { likelyTeacher, likelyWord, TUNING } from '../site/js/lib/profhist.js';
 import { chance } from '../site/js/lib/format.js';
 import { forecastAll } from './forecast.mjs';
 
@@ -32,9 +32,9 @@ export function backtest(core) {
   return rows;
 }
 export const BANDS = ['Likely', 'Possible', 'Unlikely'], mean = (l, f) => (l.length ? l.reduce((s, x) => s + f(x), 0) / l.length : NaN);
-/** The forecasts whose course ran with a professor named, by the word the site puts before our name: 'Likely', or '' where it says that who will teach is not clear yet.
+/** The forecasts whose course ran with a professor named, by the word the site puts before our name: 'Probably', or '' where it says that who will teach is not clear yet.
  *  right: it was one of the people we named. */
-export const called = (rows, word) => rows.filter((r) => r.who && r.names.length && (r.who.p < TUNING.floor ? '' : 'Likely') === word), right = (r) => +r.who.names.some((n) => r.names.includes(n));
+export const called = (rows, word) => rows.filter((r) => r.who && r.names.length && (r.who.p < TUNING.floor ? '' : likelyWord()) === word), right = (r) => +r.who.names.some((n) => r.names.includes(n));
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const core = indexCore(JSON.parse(readFileSync(new URL('../site/data/core.json', import.meta.url), 'utf8'))), all = backtest(core), pct = (x) => (Number.isNaN(x) ? '-' : (100 * x).toFixed(0) + '%');
@@ -49,7 +49,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     line('seen only once', rows.filter((r) => r.once));
   }
   console.log('\n== The professor we name, when the course ran with a professor named\nword                             n  we said   right');
-  for (const [word, name] of [['Likely', 'Likely'], ['', 'not clear yet (never shown)']]) {
+  for (const [word, name] of [['Probably', 'Probably'], ['', 'not clear yet (never shown)']]) {
     const l = called(all, word), say = (t, x) => x.length && console.log(t.padEnd(28), String(x.length).padStart(5), pct(mean(x, (r) => r.who.p)).padStart(10), pct(mean(x, right)).padStart(8));
     say(name, l); for (const a of [1, 2]) say(`    ${a} term${a > 1 ? 's' : ''} ahead`, l.filter((r) => r.ahead === a)); for (const b of BANDS.slice(0, 2)) say('    course ' + b.toLowerCase(), l.filter((r) => chance(r.p) === b));
     // Many courses have only ever had one teacher, which makes the name easy. These are the others.

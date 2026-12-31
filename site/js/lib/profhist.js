@@ -63,8 +63,8 @@ function rank(group, season, D, T = TUNING) {
 
 /** Everyone we know to have taught it, the likeliest for this season first. For when no one stands out. */
 export const recentTeachers = (group, season, D) => rank(group, season, D);
-/** The word before the name that likelyTeacher() gives. There is only one: a name is likely, or it is not clear yet. */
-export const likelyWord = () => 'Likely';
+/** The word before the name that likelyTeacher() gives. There is only one: we name someone, or it is not clear yet. Not "Likely", which speaks of the course. */
+export const likelyWord = () => 'Probably';
 const plural = (season, n) => (n === 1 ? season : season + 's');
 function explain(group, season, D, name) {
   const hist = byTerm(group), codes = index(D).codes;
