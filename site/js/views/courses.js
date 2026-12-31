@@ -8,9 +8,9 @@ import { LONG, longFilters, countsFor, inSeason, seasonFor } from '../lib/longfi
 import { regularWords } from '../lib/regular.js';
 import { honorsWords } from '../lib/honors.js';
 import { n, totals, withUnits, unitLine, clashesWith } from '../lib/schedule.js';
-import { nextTeachers, lastTeachers, sizeRange, recentSizes, taughtByMany } from '../lib/usual.js';
+import { recentSizes, whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
-import { profId, likelyTeacher, likelyWord } from '../lib/profhist.js';
+import { profId } from '../lib/profhist.js';
 import { NARROW, standing, whereInPlan } from '../lib/planops.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
@@ -179,11 +179,9 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // Fall and Spring stand side by side, because a student picks the semester by who teaches it and how many enroll.
   function sideCell(g, s) {
     const half = inSeason(g, s), name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason(), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) return cell(cls + '.is-not', w(name + ': '), 'Not offered');
-    const here = seasonOf(term) === s && half.off.some((o) => o.t === term), lead = here ? nextTeachers(g, D) : [], l = here || taughtByMany(half, D) ? null : likelyTeacher(g, s, D), last = here || l ? [] : lastTeachers(half, D);
-    // Enrollment goes with the professor it is named beside. When they have none of their own here, it is that of the others, and says so.
-    const names = here ? lead : l?.names ?? [], counted = half.off.filter((o) => sizeRange([o], D)), own = counted.filter((o) => o.prof.some((p) => names.includes(p))), said = own.length ? own : counted, range = sizeRange(said, D), size = range && (/enrolled/.test(range) ? range : range + ' enrolled') + (names.length && !own.length ? ', with others' : ''), fitting = sizeAsked(g, s, said);
-    const who = here ? [profLinks({ prof: lead.slice(0, 2) }, D), lead.length > 2 && ` and ${n(lead.length - 2, 'other')}`] : l ? [likelyWord(l) + ' ', profLinks({ prof: l.names }, D)] : taughtByMany(half, D) ? 'Several professors' : last.length ? ['Varies, last ', profLinks({ prof: last }, D)] : 'Professor not known';
-    return cell(cls, w(name + ': '), who, w(', '), h('small', size || 'enrollment not known', fitting && `, ${fitting}`));
+    const x = whoIn(g, s, D), l = x.people.map((y) => y.names), names = l.flat(), fitting = sizeAsked(g, s, x.off), link = (prof) => profLinks({ prof }, D); // the same answer as in My plan and on the course page
+    const who = x.kind === 'many' ? 'Several professors' : !names.length ? (x.listed ? 'Professor not posted' : 'Professor not known') : [x.word && x.word + ' ', x.kind === 'unclear' && l.every((y) => y.length === 1) ? l.map((y, i) => [i ? ' or ' : '', link(y)]) : [link(names.slice(0, 2)), names.length > 2 && ` and ${n(names.length - 2, 'other')}`]];
+    return cell(cls, w(name + ': '), who, w(', '), h('small', x.size || 'enrollment not known', fitting && `, ${fitting}`));
   }
   function courseRow(r) {
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), here = r.terms.has(term);

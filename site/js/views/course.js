@@ -11,8 +11,8 @@ import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
-import { likelyTeacher, likelyWord, recentTeachers, profId } from '../lib/profhist.js';
-import { enrollmentRange, sizeText, sizeWith, taughtByMany } from '../lib/usual.js';
+import { profId } from '../lib/profhist.js';
+import { sizeText, whoIn } from '../lib/usual.js';
 import { regularWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
@@ -60,13 +60,12 @@ export async function mount(el, { D, store, params }) {
 
   // ---- later: our estimate for the two terms after next semester
   const ahead = [nextTermCode(next), nextTermCode(nextTermCode(next))], fc = (t) => g.fc?.[seasonOf(t)] ?? 0;
-  // Each name with the size of that professor's own past classes, because the size follows the professor more than the course.
-  const howBig = (names) => sizeWith(g, names, D) || (sizesLoaded() ? 'Enrollment not known yet' : '');
+  // Each name with the size of that professor's own classes in that semester (lib/usual.js), because the size follows the professor more than the course.
   const guess = (t) => {
-    const p = fc(t), s = seasonOf(t), many = p >= 0.25 && taughtByMany(g, D), who = p >= 0.25 && !many && likelyTeacher(g, s, D), l = p >= 0.25 && !many && !who ? recentTeachers(g, s, D) : [];
-    return h('li', h('span', termLabel(t)), h('div', h('strong', chance(p)), who && h('p', `${likelyWord(who)} ${who.name}`, h('span.course-size', howBig(who.names))),
-      many && h('p', 'Several professors, each with their own class', h('span.course-size', enrollmentRange(g, D) && `${enrollmentRange(g, D)} enrolled`)),
-      p >= 0.25 && !many && !who && h('p', 'Who will teach it is not clear yet.', l.length > 0 && ' Recent teachers, with enrollment:'), l.slice(0, 3).map((x) => { const n = howBig([x.name]).replace(' enrolled', ''); return h('p', x.name, n && ', ', h('b', /^E/.test(n) ? 'not known yet' : n)); })));
+    const p = fc(t), w = p >= 0.25 && whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], unsure = w && w.kind !== 'many' && l.length !== 1, big = (x) => h('span.course-size', x || (sizesLoaded() ? 'Enrollment not known yet' : ''));
+    return h('li', h('span', termLabel(t)), h('div', h('strong', chance(p)), w && l.length === 1 && h('p', `${w.word} ${l[0].text}`, big(w.size)),
+      w && w.kind === 'many' && h('p', 'Several professors, each with their own class', big(w.size)),
+      unsure && h('p', 'Who will teach it is not clear yet.', l.length > 0 && ' Recent teachers, with enrollment:'), unsure && l.map((x) => h('p', x.text, ', ', h('b', x.size.replace(' enrolled', '') || 'not known yet')))));
   };
   const when = h('ul.course-when'), drawWhen = () => mountIn(when, !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess));
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');

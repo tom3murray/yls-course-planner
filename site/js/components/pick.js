@@ -2,11 +2,10 @@
 // goes on "Want to take", in the semester that suits it. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
 import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, lastName, andList, nextTermCode } from '../lib/format.js';
-import { likelyTeacher } from '../lib/profhist.js';
 import * as P from '../lib/planops.js';
 import { regularity, regularWords } from '../lib/regular.js';
 import { resolve, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
-import { sizeRange } from '../lib/usual.js';
+import { whoIn } from '../lib/usual.js';
 import { loadSizes } from '../lib/sizes.js';
 import { nameOf, reqsView, courseList, missing, fitsFor, linedText, covered, clinicKey, PAPER_IDS } from './reqs.js';
 export { FITS } from './reqs.js';
@@ -41,17 +40,15 @@ export function lines(gs, D, { need = '', keepAdvanced = false, taken = () => fa
 }
 export const inOrder = (l) => [...l].sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.title.localeCompare(b.title));
 
-/** Who teaches it and how many enroll, by semester: ["Fall: Yaffe, 45 to 82 enrolled", "Spring: …"], or one line when both are the same. */
-export function bySemester(g, D) {
+/** Who teaches it and how many enroll, by semester: ["Fall: Gideon Yaffe, 45 to 82 enrolled", "Spring: …"], from the one rule in lib/usual.js. hist: the record of a renamed clinic, for a semester that its newest name has not run in. */
+export function bySemester(g, D, hist = g) {
   const say = (s) => {
-    const off = g.off.filter((o) => seasonOf(o.t) === s && !o.req.includes('first')), terms = new Set(off.map((o) => o.t)), n = new Map(); if (!off.length) return null;
-    for (const t of terms) for (const p of new Set(off.filter((o) => o.t === t).flatMap((o) => o.prof))) n.set(p, (n.get(p) ?? 0) + 1);
-    const usual = likelyTeacher(g, s, D)?.names ?? (n.size === 1 ? [...n.keys()] : []); // the names the plan and the course page give
-    const who = !usual.length ? 'professor varies' : usual.length > 3 ? `${lastName(usual[0])} and ${usual.length - 1} others` : andList(usual.length === 1 ? usual : usual.map(lastName));
-    return { who, size: sizeRange(off, D) };
+    const w = whoIn(g, s, D) ?? whoIn(hist, s, D); if (!w) return ''; const names = (x) => (x.names.length > 3 ? `${lastName(x.names[0])} and ${x.names.length - 1} others` : andList(x.names.length === 1 && w.people.length === 1 ? x.names : x.names.map(lastName)));
+    const who = w.kind === 'many' ? 'several professors' : w.people.length ? (w.word === 'Last with' ? 'last with ' : '') + w.people.map(names).join(w.kind === 'unclear' ? ' or ' : '; ') : 'professor not known';
+    if (w.kind === 'listed' && w.people.length > 1) return `${s === 'fall' ? 'Fall' : 'Spring'}: ${w.people.map((x) => [names(x), x.short].filter(Boolean).join(', ')).join('; ')}${w.off.length ? ' enrolled' : ''}`; // classes to choose between, each with its own size
+    return `${s === 'fall' ? 'Fall' : 'Spring'}: ${[who, w.size].filter(Boolean).join(', ')}`;
   };
-  const f = say('fall'), s = say('spring'), text = (x) => [x.who, x.size && (/enrolled/.test(x.size) ? x.size : `${x.size} enrolled`)].filter(Boolean).join(', ');
-  return [f && `Fall: ${text(f)}`, s && `Spring: ${text(s)}`].filter(Boolean);
+  return ['fall', 'spring'].map(say).filter(Boolean);
 }
 const access = (g) => ({ permission: 'Needs the instructor’s permission', clinic: 'May need an application' })[last(g).en] ?? '';
 
@@ -96,7 +93,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
       };
       const act = toWant && on.want ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done ? (toWant ? null : btn('.plan-added', [icon('check'), 'Added'], null, { 'aria-disabled': 'true', 'aria-label': `Added ${title}` })) : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
       mountIn(li, h('div.grow', h('strong', title), on.text && on.text !== 'Added' && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
-        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...bySemester(hist, D), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t)))), act);
+        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...bySemester(g, D, hist), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t)))), act);
       if (focus) li.querySelector('button')?.focus();
     };
     paint(); rows.push(() => li.isConnected && paint()); return li;

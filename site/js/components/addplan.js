@@ -4,9 +4,8 @@ import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { get as read } from '../lib/store.js';
 import { termLabel, seasonOf, lastName } from '../lib/format.js';
 import { regularity, regularWords } from '../lib/regular.js';
-import { likelyTeacher, likelyWord, recentTeachers } from '../lib/profhist.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
-import { sizeRange, taughtByMany } from '../lib/usual.js';
+import { whoIn, neverRan } from '../lib/usual.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
 
@@ -32,29 +31,18 @@ function addNow(g, ctx) {
   toast(`Added to ${P.ROOM}, ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]}. ${regularWords(g, D)}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
 }
 
-/** Who teaches it in a fall or a spring, and how many enroll with them: null when it has not run then, else
- *  {kind: 'listed' | 'many' | 'likely' | 'unclear', word, people: [{names, text, size}]}. Professors with a class of their own are apart, a team is one.
- *  term: a year later than the catalog, for which next semester's listing says nothing. */
-export function whoTeaches(g, s, D, term) {
-  if (!regularity(g, D)[s].ran) return null;
-  const and = (l) => (l.length > 2 ? `${l[0]} and others` : l.join(' and ')), off = g.off.filter((o) => seasonOf(o.t) === s);
-  const size = (names) => { const team = (l) => l.filter((o) => names.every((n) => o.prof.includes(n))); return sizeRange(team(off), D) || sizeRange(team(g.off), D) || sizeRange(g.off.filter((o) => o.prof.some((n) => names.includes(n))), D); };
-  const one = (names, text = and(names)) => ({ names, text, size: size(names).replace(/^([\d to]+)$/, '$1 enrolled') });
-  const listed = !term && seasonOf(D.next) === s ? P.sections(g.id, D.next, D) : [];
-  if (listed.length) { const teams = [...new Map(listed.filter((o) => o.prof.length).map((o) => [[...o.prof].sort().join(), o.prof])).values()]; return teams.length > 3 ? { kind: 'many', listed: true, people: [] } : { kind: 'listed', people: teams.map((l) => one(l)) }; }
-  if (taughtByMany(g, D)) return { kind: 'many', people: [] };
-  const l = likelyTeacher(g, s, D); if (l) return { kind: 'likely', word: likelyWord(l), people: [one(l.names, l.name)] };
-  const here = new Set(off.flatMap((o) => o.prof)), all = recentTeachers(g, s, D), then = all.filter((x) => here.has(x.name)), people = (then.length ? then : all).slice(0, 2).map((x) => one([x.name])); return { kind: people.length > 1 ? 'unclear' : 'likely', word: 'Last with', people };
-}
+/** Who teaches it in a fall or a spring, and how many enroll with them: lib/usual.js whoIn(), which every page asks. term: a year later than the catalog. */
+export const whoTeaches = (g, s, D, term) => whoIn(g, s, D, term);
 /** The same in a few words for a card, one text for each semester: ["Stephen Carter, 116 to 123"], or for Either ["Fall: Kahan, 16 to 34.", "Spring: Carter, 116 to 123"]. */
 export function whoLine(g, season, D, term) {
-  const say = (s, short) => {
-    const w = whoTeaches(g, s, D, term); if (!w) return ''; if (w.kind === 'many') return 'Several professors'; short ||= w.people.length > 1;
-    const each = w.people.map((x) => [short ? (x.names.length > 2 ? `${lastName(x.names[0])} and others` : x.names.map(lastName).join(' and ')) : x.text, x.size.replace(/ enrolled.*/, '')].filter(Boolean).join(', '));
-    if (w.kind === 'unclear' && season === 'either') { const n = w.people.flatMap((x) => (x.size.match(/^\d+( to \d+)?(?= enrolled)/)?.[0] ?? '').match(/\d+/g) ?? []).map(Number), lo = Math.min(...n), hi = Math.max(...n); return w.people.map((x) => lastName(x.names[0])).join(' or ') + (n.length ? `, ${lo === hi ? lo : `${lo} to ${hi}`}` : ''); } // the sheet has who drew how many
-    return w.kind === 'unclear' ? each.join(each.some((x) => x.includes(',')) ? ', or ' : ' or ') : each.join('; ');
+  const say = (s, brief) => {
+    const w = whoTeaches(g, s, D, term); if (!w) return ''; const add = (...l) => l.filter(Boolean).join(', '); if (w.kind === 'many') return add('Several professors', w.short); brief ||= w.people.length > 1;
+    const name = (x) => (brief ? (x.names.length > 2 ? `${lastName(x.names[0])} and others` : x.names.map(lastName).join(' and ')) : x.text), last = w.word === 'Last with' ? 'Last with ' : '';
+    if (w.people.length < 2) return add(w.people.length ? last + name(w.people[0]) : 'Professor not known', w.short);
+    if (w.kind === 'unclear' && season === 'either') return add(w.people.map(name).join(' or '), w.short); // the sheet has who drew how many
+    const each = w.people.map((x) => add(name(x), x.short)); return w.kind === 'unclear' ? each.join(each.some((x) => x.includes(',')) ? ', or ' : ' or ') : each.join('; ');
   };
-  if (season !== 'either') return [say(season) || (term ? '' : `Not offered in ${season} lately`)].filter(Boolean);
+  if (season !== 'either') return [say(season) || (term ? '' : `No ${season} class on record`)].filter(Boolean);
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
   return [f && `Fall: ${f}`, s && `Spring: ${s}`].filter(Boolean).map((x, i, l) => (i < l.length - 1 ? x + '.' : x));
 }
@@ -65,11 +53,12 @@ export function whenChoice(g, D, { on, terms, secs = [], crn, any, put }) {
   const r = regularity(g, D), next = termLabel(D.next);
   const say = (s) => {
     const ran = r[s], w = whoTeaches(g, s, D);
-    if (!w) return [h('span', `Has not been offered in ${s} since ${termLabel(D.terms.find((t) => seasonOf(t.code) === s)?.code ?? D.terms[0].code)}.`)];
+    if (!w) return [h('span', `${neverRan(s, D)}.`)];
     const often = h('span.muted', ran.ran === ran.of ? `Offered every ${s}` : `Offered ${ran.ran} of the last ${ran.of} ${s}s`), row = (x) => h('span', h('b', x.text), x.size && `, ${x.size}`);
-    if (w.kind === 'many') return [h('span', w.listed ? `Listed for ${next} with several professors` : 'Several professors, each with their own class'), often];
-    if (w.people.length === 1) { const [x] = w.people; return [h('span', w.kind === 'listed' ? `${next}: ` : `${w.word} `, h('b', x.text)), x.size && h('span', x.size), often]; }
-    if (w.kind === 'listed') return [h('span', w.people.length ? `${next}, separate classes:` : `Listed for ${next}`), ...w.people.map(row), often];
+    if (w.kind === 'many') return [h('span', w.listed ? `Listed for ${next} with several professors` : 'Several professors, each with their own class'), w.size && h('span', w.size), often];
+    if (w.people.length === 1) { const [x] = w.people; return [h('span', w.kind === 'listed' ? `${next}: ` : `${w.word} `, h('b', x.text)), w.size && h('span', w.size), often]; }
+    if (!w.people.length) return [h('span', w.listed ? `Listed for ${next}, professor not posted` : 'Professor not known'), w.size && h('span', w.size), often];
+    if (w.kind === 'listed') return [h('span', `${next}, separate classes:`), ...w.people.map(row), often];
     return [...w.people.map(row), h('span', 'It is not clear who is next'), often];
   };
   const one = (k, text, is, onClick, small) => h('button.btn', { type: 'button', 'aria-pressed': String(is), 'data-k': k, onClick }, h('span', text, small && h('span.small', small)), icon('check'));
