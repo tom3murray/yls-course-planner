@@ -54,3 +54,7 @@ test('a plan link carries what the degree checklist needs, and nothing private',
   const profile = { start: '202603', transfer: true, credit: { units: 28, graded: 20, crim: true, ccc: true, note: 'secret' }, away: ['202703', 'x'], email: 'secret' }, d = await decodeShare(await encodeShare({ kind: 'plan', start: '202603', grad: '202801', plan: { 202701: [{ g: 'evidence' }] }, profile, notes: { evidence: 'secret' } }));
   assert.deepEqual(d.profile, { transfer: true, away: ['202703'], credit: { units: 28, graded: 20, crim: true, ccc: true } }); assert.ok(!JSON.stringify(d).includes('secret')); assert.equal(d.name, undefined);
 });
+test('a shared plan carries the list If there is room in order, and an older link without one still opens', async () => {
+  const room = [{ g: 'evidence', prof: 'A B' }, { custom: 'My paper', kind: 'research', u: 3 }], plan = { 202703: [{ g: 'antitrust' }] }, there = async (o) => decodeShare(await encodeShare({ kind: 'plan', start: '202603', grad: '202901', ...o }));
+  assert.deepEqual((await there({ plan, room: [...room, null, { u: 2 }] })).room, room); assert.deepEqual((await there({ plan: {}, room })).room, room); assert.equal((await there({ plan })).room, undefined); assert.equal((await there({ plan, room, name: 'Tax', profile: { joint: true } })).profile.joint, true);
+});
