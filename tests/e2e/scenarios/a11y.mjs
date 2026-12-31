@@ -25,7 +25,7 @@ const dialogs = {
   'class details': ['', (p) => p.locator('.week-block').first().click()],
   'share': ['', (p) => p.locator('.next-share').click()],
   'schedule builder': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); }],
-  'builder choices': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); await p.getByRole('button', { name: 'Change what we use' }).click(); }],
+  'builder when nothing fits': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await p.getByRole('button', { name, exact: true }).click(); }],
   'add to plan': ['courses', (p) => p.locator('.plan-it').first().click()],
   'plan card': ['plan', (p) => p.locator(`[data-f="${later}|0"]`).click()],
   'add a course': ['plan', (p) => p.locator(`[data-f="${later}|add"]`).click()],

@@ -1,74 +1,51 @@
-// The schedule builder's dialog for one posted term (openScheduleBuilder), and the small week it shares with Compare.
+// The schedule builder's dialog (openScheduleBuilder), and the small week it shares with Compare.
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, time, meets, termLabel, units as unitText } from '../lib/format.js';
-import { buildSchedules, needsNow, DEFAULTS } from '../lib/suggest.js';
-import { makeSearch } from '../lib/search.js';
-import { loadEvals, evalsLoaded } from '../lib/evals.js';
+import { DAYS, DAYS_LONG, GRADE, lastName, meets, termLabel, units as unitText } from '../lib/format.js';
+import { buildSchedules, openWith, groupsOf, UNITS, LARGE, SMALL } from '../lib/suggest.js';
+import { classChoices } from '../lib/planops.js';
+import { loadEvals } from '../lib/evals.js';
 import { withUnits } from '../lib/schedule.js';
 import { schedOf, schedLabel, picksOf } from '../lib/store.js';
-import { tones } from './week.js';
+import { openOffering, wantSizes, sizeText, workOf, hasExam, examWhen } from './offer.js';
+import { tones, shortTitle } from './week.js';
 
-const count = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
-const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
+const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, joined = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')}, and ${a.at(-1)}`);
 let uid = 0;
 
-const select = (label, value, opts, onPick) => { // opts: [value, text]; null is allowed as a value
-  const id = 'sg' + ++uid, i = opts.findIndex(([v]) => v === value);
-  const el = h('select.input', { id, onChange: () => onPick(opts[el.selectedIndex][0]) }, opts.map(([, t]) => h('option', t))); el.selectedIndex = Math.max(0, i);
-  return h('div.sg-field', h('label.small', { for: id }, label), el);
-};
-const check = (label, on, onPick) => { const el = h('input', { type: 'checkbox', checked: on, onChange: () => onPick(el.checked) }); return h('label.sg-check', el, h('span', label)); };
-const range = (a, b, step) => { const o = []; for (let x = a; x <= b; x += step) o.push(x); return o; };
-
-const joined = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')}, and ${a.at(-1)}`);
 // A week small enough to compare at a glance. The list beneath it says the same in words.
 export function miniWeek(os) {
   const color = tones(os, false), m = os.flatMap((o) => (o.m ?? []).filter((x) => x[0] < 6).map((x) => [x, o])), lo = Math.min(540, ...m.map(([x]) => x[1])), hi = Math.max(1080, ...m.map(([x]) => x[2])), y = (t) => ((t - lo) / (hi - lo)) * 100 + '%';
   return h('div.sg-week', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((d) => h('div', h('span', DAYS[d]), h('div.sg-day', m.filter(([x]) => x[0] === d).map(([x, o]) => h('i.week-block.week-t' + color.get(o.g), { title: o.title, style: { top: y(x[1]), height: `calc(${((x[2] - x[1]) / (hi - lo)) * 100}% - 1px)` } }))))));
 }
 
-// Three schedules at once, built around what is already chosen. "Change what we use" holds the few things a student may want to set.
-export function openScheduleBuilder({ D, store, term = D.next }) {
-  const saved = store.get().prefs.suggest ?? {}, offered = new Map(); for (const o of D.byTerm.get(term) ?? []) offered.has(o.g) ? offered.get(o.g).push(o) : offered.set(o.g, [o]);
-  // Only limits that have a control here are remembered, so nothing works in the background unseen.
-  const base = { ...DEFAULTS, black: null }, KEEP = ['min', 'max', 'off', 'early', 'late', 'noPerm', 'plain'];
-  let c = { ...base, ...Object.fromEntries(Object.entries(saved.c ?? {}).filter(([k]) => KEEP.includes(k))) }, close, showing = false; const own = Object.fromEntries(Object.entries(saved.roles?.[term] ?? {}).filter(([, v]) => v !== 'skip')); // own: courses added or left out here. What was left out is not remembered, because nothing shows it
-  const L = termLabel(term), title = (g) => D.group.get(g)?.title ?? g, search = makeSearch(D);
-  const now = picksOf(term, undefined, store.get()).map((crn) => D.offering.get(`${term}-${crn}`)).filter(Boolean), dropped = new Set(); // dropped: classes on the schedule that may be left out
-  const kept = () => now.filter((o) => !dropped.has(o.g));
-  const roles = () => { // group -> 'must' | 'want', in a stable order: courses added here, and courses marked in the long-term plan
-    const m = new Map(), k = new Set(kept().map((o) => o.g)); for (const [g, v] of Object.entries({ ...(c.plain ? {} : store.get().interest), ...own })) if ((v === 'must' || v === 'want' || v === 'maybe') && offered.has(g) && !k.has(g)) m.set(g, v);
-    return m;
-  };
-  const uses = () => { // what shapes the options without being on this screen
-    const s = store.get(); return [Object.entries(s.interest ?? {}).some(([g, v]) => v && offered.has(g)) && 'your list “If there’s room”', Object.values(s.prefs?.profs ?? {}).some((v) => v === 'like' || v === 'avoid') && 'the professors you follow or avoid', evalsLoaded() && 'the evaluations you loaded', needsNow(s, D).length > 0 && 'what your degree still needs'].filter(Boolean);
-  };
-  const save = () => store.update('suggest settings', (s) => { s.prefs.suggest = { ...s.prefs.suggest, c: Object.fromEntries(KEEP.map((k) => [k, c[k]])), roles: { ...s.prefs.suggest?.roles, [term]: own } }; });
-  const body = h('div.sg', { tabindex: '-1' }), set = (patch) => { c = { ...c, ...patch, shown: [] }; };
+// A few questions with an answer already given, and up to three schedules that follow every change at once.
+export function openScheduleBuilder({ D, store }) {
+  const term = D.next, saved = store.get().prefs.suggest ?? {}, now = picksOf(term, undefined, store.get()).filter((x) => D.offering.has(`${term}-${x}`)), of = (crn) => D.offering.get(`${term}-${crn}`);
+  // Only what the student chose is remembered, so that a good first answer can change with their plan. An older version saved its settings in `c`.
+  const own = { ...(saved.own ?? (saved.c?.off?.length ? { off: saved.c.off } : {})) }, asks = !store.get().profile.start, years = classChoices(term); let year = asks ? saved.year ?? null : null;
+  const state = () => { const s = store.get(), y = years.find((x) => x.start === year); return y ? { ...s, profile: { ...s.profile, start: y.start, grad: y.grad } } : s; };
+  let { keep, choices: c, fresh } = openWith({ D, state: state(), keep: now, own }), shown = [], close, asked = false;
+  const save = () => { if (asked) store.update('suggest settings', (s) => { s.prefs.suggest = { ...s.prefs.suggest, own, ...(year && { year }) }; }); };
 
-  // ---- what we use
-  const list = h('ul.sg-courses'), hits = h('ul.sg-hits'), box = h('input.input', { type: 'search', id: 'sg-q', placeholder: 'Add another class', autocomplete: 'off', onInput: () => drawHits(), onKeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); hits.querySelector('button')?.click(); } else if (e.key === 'Escape' && box.value) { e.preventDefault(); box.value = ''; drawHits(); } } });
-  function drawHits() {
-    const found = search.offerings(term, box.value), seen = new Set([...kept().map((o) => o.g), ...roles().keys()]), top = [];
-    for (const o of found ?? []) if (!seen.has(o.g)) { seen.add(o.g); top.push(o); if (top.length === 5) break; }
-    mountIn(hits, top.map((o) => h('li', h('button.sg-hit', { type: 'button', onClick: () => { dropped.delete(o.g); own[o.g] = 'must'; box.value = ''; drawCourses(); drawHits(); box.focus(); announce(`${o.title} added.`); } }, icon('plus'), h('span', h('strong', o.title), h('span.muted.small', offered.get(o.g).map((x) => x.prof.join(', ')).filter(Boolean).join('; ')))))),
-      found && !top.length && h('li.muted.small', found.length ? 'Already in the list.' : `Nothing in ${L} matches.`));
-  }
-  function drawCourses() {
-    const all = [...kept().map((o) => o.g), ...roles().keys()];
-    mountIn(list, [...new Set(all)].map((g, i) => h('li', h('span.sg-name', title(g)), btn('.icon-btn', icon('x'), () => { if (now.some((o) => o.g === g)) dropped.add(g); own[g] = 'skip'; drawCourses(); (list.children[Math.min(i, list.children.length - 1)]?.querySelector('button') ?? box).focus(); }, { 'aria-label': `Leave out ${title(g)}` }))));
-  }
-  function setup() {
-    showing = false; drawCourses(); drawHits(); const none = [null, 'Any time'], hours = (a, b) => range(a, b, 60).map((x) => [x, time(x)]);
-    mountIn(body, h('section', h('h3', 'Classes to include'), list, h('label.sr-only', { for: 'sg-q' }, 'Include another class'), box, hits),
-      h('fieldset', h('legend', 'Keep these days free'), h('div.sg-days', [1, 2, 3, 4, 5].map((d) => h('button.btn', { type: 'button', 'aria-label': DAYS_LONG[d], 'aria-pressed': String(c.off.includes(d)), onClick: (e) => { const on = !c.off.includes(d); e.currentTarget.setAttribute('aria-pressed', String(on)); set({ off: on ? [...c.off, d].sort() : c.off.filter((x) => x !== d) }); } }, DAYS[d])))),
-      h('div.sg-pair', select('Start no earlier than', c.early, [none, ...hours(540, 720)], (early) => set({ early })), select('End no later than', c.late, [none, ...hours(840, 1140)], (late) => set({ late }))),
-      h('div.sg-pair', select('Fewest units', c.min, range(9, 16, 1).map((x) => [x, String(x)]), (min) => { set({ min, max: Math.max(min, c.max) }); setup(); }), select('Most units', c.max, range(10, 18, 1).map((x) => [x, String(x)]), (max) => { set({ max, min: Math.min(max, c.min) }); setup(); })),
-      check('Skip classes that need permission or an application', c.noPerm, (noPerm) => set({ noPerm })),
-      h('div.sg-foot.row', btn('.primary', 'Show schedules', () => results(true))));
-  }
+  // ---- the questions
+  const syncs = [], change = (patch) => { c = { ...c, ...patch }; Object.assign(own, patch); asked = true; again(); };
+  const ask = (label, opts, isOn, onPick) => { // opts: [value, text, spoken text?]
+    const bs = opts.map(([v, text, spoken]) => h('button', { type: 'button', 'aria-label': spoken, onClick: () => onPick(v) }, text)); syncs.push(() => bs.forEach((b, i) => b.setAttribute('aria-pressed', String(isOn(opts[i][0])))));
+    return h('div.sg-q', { role: 'group', 'aria-label': label }, h('span', { 'aria-hidden': 'true' }, label), h('div.seg', bs));
+  };
+  const skipBox = h('input', { type: 'checkbox', onChange: () => change({ noPerm: skipBox.checked }) }); syncs.push(() => { skipBox.checked = c.noPerm; });
+  const reopen = () => { ({ choices: c } = openWith({ D, state: state(), keep, own })); };
+  const questions = h('div.sg-ask',
+    asks && ask('Which class are you in?', years.map((y) => [y.start, y.label]), (v) => v === year, (v) => { year = v; asked = true; reopen(); again(); }),
+    now.length > 0 && ask('Keep from my schedule', now.map((x) => [x, shortTitle(of(x).title), of(x).title]), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v) !== keep.includes(x)); fresh = false; again(); }),
+    ask('Units', UNITS.map((u) => [u, `${u[0]}–${u[1]}`, `${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
+    ask('Most exams', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [null, 'Any']], (v) => v === c.exams, (exams) => change({ exams })),
+    ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })),
+    ask('Graded classes to add', [[null, 'Any size'], ['large', `Large (${LARGE}+)`, `Large, ${LARGE} or more students last time`], ['small', `Small (to ${SMALL})`, `Small, ${SMALL} or fewer students`]], (v) => v === c.size, (size) => change({ size })),
+    h('label.sg-check', skipBox, h('span', 'Skip classes that need permission or an application')));
 
   // ---- the schedules
+  const results = h('div.sg-out'), body = h('div.sg', questions, results);
   function use(r) {
     save(); close(); let at, was;
     const undo = store.update('schedule', (s) => { // an empty schedule is used first, so nothing is lost
@@ -77,32 +54,30 @@ export function openScheduleBuilder({ D, store, term = D.next }) {
     });
     toast(was == null ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}. ${schedLabel(term, was)} is still there.`, { label: 'Undo', onClick: undo });
   }
-  function card(r, i) {
-    const os = r.crns.map((x) => D.offering.get(`${term}-${x}`)), hid = 'sg' + ++uid, color = tones(os, false), free = [1, 2, 3, 4, 5].filter((d) => !os.some((o) => o.m.some((m) => m[0] === d))).map((d) => DAYS_LONG[d]), chosen = store.get().plan[term];
-    const stay = new Set(kept().map((o) => o.crn)), added = os.filter((o) => !stay.has(o.crn)), old = os.length - added.length;
-    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('h3', { id: hid }, `Option ${i + 1}`), h('p.sg-sum', h('strong', count(r.units, 'unit')), `, ${count(r.exams, 'exam')}`, h('span.muted', free.length ? `Free on ${joined(free)}` : 'Class every weekday')), miniWeek(os),
-      old > 0 && added.length > 0 && h('p.small.muted', `Your ${old === 1 ? 'class' : `${old} classes`}, plus:`),
-      h('ul.sg-picks', (added.length ? added : os).map((o) => h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', h('strong', o.title), h('span.small.muted', `${o.prof.join(', ') || 'Professor not posted'}. ${unitText(o)}${o.u2 ? `, counted as ${withUnits([o], chosen)[0].u}` : ''}. ${meets(o.m)}`))))),
-      r.tradeoffs.length > 0 && h('p.sg-con.small', r.tradeoffs[0]),
-      btn('', 'Use this schedule', () => use(r), { 'aria-describedby': hid })));
+  function card(r) {
+    const os = r.crns.map(of), hid = 'sg' + ++uid, color = tones(os, false), chosen = store.get().plan[term];
+    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('h3', { id: hid }, r.label),
+      h('p.sg-sum', h('strong', n(r.units, 'unit')), `, ${r.exams ? n(r.exams, 'exam') : 'no exams'}`, h('span.muted', r.free.length ? `No class on ${joined(r.free.map((d) => DAYS_LONG[d]))}` : 'Class every weekday')), miniWeek(os),
+      h('p.small', r.why.join(' ')), r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text)))),
+      h('ul.sg-picks', os.map((o) => h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', h('button.offer-title', { type: 'button', onClick: () => openOffering(o, { D, store }) }, o.title), keep.includes(o.crn) && h('span.small.muted', 'On your schedule'),
+        h('span.small.muted', `${o.prof.map(lastName).join(', ') || 'Professor not posted'}. ${unitText(o)}${o.u2 ? `, counted as ${withUnits([o], chosen)[0].u}` : ''}. ${meets(o.m) || 'No set time'}`),
+        h('span.small.muted', [`${GRADE[o.gm] ?? 'Grading not stated'}, ${sizeText(o, D) || 'class size not known'}`, hasExam(o) ? `${/paper/i.test(o.ev ?? '') ? workOf(o) : 'Exam'}: ${examWhen(o)}` : workOf(o)].filter(Boolean).join('. ')))))),
+      h('button.btn', { type: 'button', 'aria-describedby': hid, onClick: () => use(r) }, 'Use this schedule')));
   }
-  function applyFix(f) {
-    if (f.patch) set(f.patch); else { const g = f.drop ?? f.demote; if (f.drop && now.some((o) => o.g === g)) dropped.add(g); own[g] = f.drop ? 'skip' : 'want'; }
-    results(true);
+  const says = () => joined([`${c.units[0]} to ${c.units[1]} units`, c.exams === 0 ? 'no exams' : c.exams != null && `at most ${n(c.exams, 'exam')}`, c.off.length > 0 && `no class on ${joined(c.off.map((d) => DAYS_LONG[d]))}`, c.size && `${c.size} graded classes`].filter(Boolean));
+  function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(x)); fresh = false; } shown = []; f.patch ? change(f.patch) : paint(true); results.querySelector('p').focus({ preventScroll: true }); }
+  function again() { shown = []; paint(true); }
+  function paint(speak) {
+    for (const f of syncs) f(); const gone = groupsOf(now, D).filter((g) => !groupsOf(keep, D).includes(g)), out = buildSchedules({ D, state: state(), choices: c, keep, skip: gone, shown }), { who } = out;
+    const lead = out.length ? `${out.length === 1 ? 'One schedule' : `${out.length} different schedules`} with ${says()}.` : `Nothing fits ${keep.length ? `around ${keep.length === 1 ? 'the class' : 'the classes'} you keep ` : ''}with ${says()}.${out.fixes.length ? ` ${out.fixes.length > 1 ? 'Any one of these changes is' : 'This change is'} enough:` : ''}`;
+    mountIn(results, h('p', { tabindex: '-1' }, h('strong', lead), fresh && ` Little or nothing fits around your current classes, so ${keep.length ? 'we kept only what you need' : 'these are alternatives'}. Press a class above to keep it.`),
+      who.unknown && h('p.small.muted', 'My plan has no classes for some of your earlier terms, so we may count something you already did as still needed. ', h('a', { href: '#/plan', onClick: () => close() }, 'Add them in My plan')),
+      out.length ? h('ol.sg-list', out.map(card)) : out.fixes.length > 0 && h('div.row', out.fixes.map((f) => h('button.btn', { type: 'button', onClick: () => fix(f) }, f.label))),
+      out.length > 0 && out.out.length > 0 && h('p.small.muted', `Not in any of these: ${out.out.slice(0, 5).map((x) => `${x.title} (${x.why})`).join('; ')}.`),
+      out.length === 3 && h('div', h('button.btn', { type: 'button', onClick: () => { shown = [...new Set([...shown, ...out.flatMap((r) => r.chosen)])]; paint(true); results.querySelector('p').focus({ preventScroll: true }); results.scrollIntoView({ block: 'start' }); } }, 'Show others')));
+    if (speak) announce(lead);
   }
-  function results(focus) {
-    showing = true; const r = roles(), pick = (v) => [...r].filter(([, x]) => x === v).map(([g]) => g), skip = Object.keys(own).filter((g) => own[g] === 'skip' && !r.has(g));
-    const out = buildSchedules({ D, term, state: store.get(), must: pick('must'), want: pick('want'), keep: kept().map((o) => o.crn), skip, constraints: c }), k = kept().length, stay = new Set(kept().map((o) => o.crn)), adds = k ? out.filter((x) => x.crns.some((crn) => !stay.has(crn))) : out, three = adds.slice(0, 3), again = three.flatMap((x) => x.added);
-    const load = withUnits(kept(), store.get().plan[term]).reduce((u, o) => u + o.u, 0), full = k > 0 && !adds.length && (out.length > 0 || load + 2 > c.max);
-    const clash = adds.length > 0 && kept().some((o) => !adds[0].crns.includes(o.crn)), lead = full ? (load + 2 > c.max ? 'Your schedule is already full. Remove a class or raise the most units.' : 'No other class fits around yours within these limits.') : !out.length ? 'Nothing fits yet. Changing one of these may be enough.' : clash ? 'We kept the classes that fit together and added others around them.' : k ? `${k === 1 ? 'Your class stays' : `Your ${k} classes stay`}. We added classes that fit around ${k === 1 ? 'it' : 'them'}.` : r.size ? 'Built from the courses you marked, with no time clashes.' : 'Ideas to start from, with no time clashes. Swap anything you like.';
-    const used = uses();
-    mountIn(body, h('div.sg-top', h('p', { tabindex: '-1' }, lead), btn('', 'Change what we use', () => { setup(); body.focus(); body.closest('dialog').scrollTop = 0; })),
-      !full && used.length > 0 && h('p.sg-note.small.muted', c.plain ? 'Not used: ' : 'Also used: ', joined(used), '. ', btn('.link', c.plain ? 'Use this too' : 'Do not use this', () => { set({ plain: !c.plain }); results(true); })),
-      full ? null : adds.length ? h('ol.sg-list', three.map(card)) : h('ul.sg-blocks', out.blocked.map((b) => h('li', h('span', b.text), b.fix && btn('', b.fix.label, () => applyFix(b.fix))))),
-      again.length > 0 && h('div', btn('', 'Show three others', () => { c = { ...c, shown: [...new Set([...c.shown, ...again])] }; results(true); })));
-    if (focus) { body.closest('dialog').scrollTop = 0; body.querySelector('p').focus({ preventScroll: true }); }
-  }
-  results(false); close = dialog(`Schedules for ${L}`, body, { wide: true });
-  body.closest('dialog').addEventListener('close', save);
-  loadEvals().then((ok) => { if (ok && body.isConnected && showing) results(false); }).catch(() => {});
+  paint(); close = dialog(`Build a schedule for ${termLabel(term)}`, body, { wide: true });
+  const more = () => body.isConnected && paint(); wantSizes(); addEventListener('sizes-changed', more); loadEvals().then((ok) => ok && more()).catch(() => {});
+  body.closest('dialog').addEventListener('close', (e) => { if (e.target !== e.currentTarget) return; removeEventListener('sizes-changed', more); save(); });
 }

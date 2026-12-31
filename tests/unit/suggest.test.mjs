@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js';
-import { conflicts } from '../../site/js/lib/schedule.js';
+import { conflicts, examIssues } from '../../site/js/lib/schedule.js';
+import { useSizes, lastSize } from '../../site/js/lib/sizes.js';
 import { relate } from '../../scripts/relations.mjs';
 import { missingPre } from '../../site/js/lib/relations.js';
-import { buildSchedules } from '../../site/js/lib/suggest.js';
+import { buildSchedules, openWith, defaultsFor, standing, UNITS } from '../../site/js/lib/suggest.js';
 
 const T = '202701';
 let crn = 100;
@@ -24,83 +25,88 @@ const small = () => world([
   off('Tax', 'Clark', [[2, 600, 700]]), off('Tax', 'Davis', [[4, 600, 700]]),
   off('History', 'Evans', [[2, 800, 900]]), off('Jury', 'Frank', [[4, 800, 900]]), off('Trade', 'Gomez', [[5, 600, 700]]),
 ]);
-const run = (D, must, want, constraints = {}) => buildSchedules({ D, term: T, state: blank(), must, want, constraints: { black: null, ...constraints } });
-const os = (D, r) => r.crns.map((c) => D.offering.get(`${T}-${c}`));
+const open = { units: [12, 16], exams: null, off: [], size: null, noPerm: false }, wants = (...l) => ({ ...blank(), interest: Object.fromEntries(l.map((g) => [g, 'want'])) });
+const run = (D, state, choices = {}, x = {}) => buildSchedules({ D, state, choices: { ...open, ...choices }, ...x });
+const os = (D, r) => r.crns.map((c) => D.offering.get(`${D.next}-${c}`)), crnOf = (D, g) => D.byTerm.get(T).find((o) => o.g === g).crn;
 
-test('schedules hold every must, stay in the unit range, never clash and differ', () => {
-  const D = small(), r = run(D, ['evidence'], ['tax', 'history', 'jury', 'trade']);
-  assert.ok(r.length >= 3);
-  for (const x of r) { const l = os(D, x); assert.ok(l.some((o) => o.g === 'evidence')); assert.equal(conflicts(l).length, 0); const u = l.reduce((k, o) => k + o.u, 0); assert.ok(u >= 12 && u <= 16); assert.ok(x.reasons.length); }
-  assert.equal(new Set(r.map((x) => [...x.crns].sort().join())).size, r.length);
+test('a day off picks the other section, and a course that cannot fit is named with the reason', () => {
+  const D = small(), r = run(D, wants('tax', 'evidence'), { off: [2] });
+  assert.ok(r.length); for (const x of r) for (const o of os(D, x)) assert.ok(o.m.every((m) => m[0] !== 2));
+  assert.ok(r.some((x) => os(D, x).some((o) => o.g === 'tax' && o.prof[0] === 'Davis')));
+  assert.match(run(D, wants('evidence'), { off: [1] }).out[0].why, /meets on Monday/);
 });
-test('units count as chosen or at the least, never over the maximum; plain ignores ratings and professors', () => {
-  const D = world([off('Var', 'A', [[1, 600, 700]], { u: 2, u2: 6 }), off('Two', 'B', [[2, 600, 700]]), off('Six', 'C', [[3, 600, 700]]), off('Seven', 'D', [[4, 600, 700]])]), v = D.byTerm.get(T)[0].crn, go = (u) => run2(D, u);
-  function run2(D, u) { return buildSchedules({ D, term: T, state: { ...blank(), plan: u ? { [T]: [{ g: 'var', crn: v, u }] } : {} }, must: ['var', 'two', 'six'], want: ['seven'], constraints: { black: null, min: 9, max: 14 } }); }
-  assert.equal(go()[0].units, 14); assert.ok(go(6).every((r) => r.units === 14 && r.crns.length === 3));
-  const s = { ...blank(), interest: { two: 'must' } }; assert.ok(buildSchedules({ D, term: T, state: { ...s, prefs: { profs: { b: 'like' } } }, constraints: { black: null, plain: true } }).every((r) => !Object.values(r.why).some((w) => /saved|asked|follow/.test(w))));
+test('kept classes stay, one of two that clash gives way, and courses the student clashes with are named', () => {
+  const D = small(), r = run(D, wants('admin'), {}, { keep: [crnOf(D, 'evidence')] });
+  assert.ok(r.length && r.every((x) => x.crns.includes(crnOf(D, 'evidence')))); assert.deepEqual(r.out, [{ title: 'Admin', why: 'clashes with Evidence' }]);
+  const two = run(D, blank(), {}, { keep: [crnOf(D, 'evidence'), crnOf(D, 'admin')] }); assert.ok(two.length); for (const x of two) assert.equal(conflicts(os(D, x)).length, 0); assert.equal(two.out[0].why, 'clashes with Evidence');
 });
-test('two musts at the same time are named', () => {
-  const r = run(small(), ['evidence', 'admin'], ['tax', 'history']);
-  assert.equal(r.length, 0); assert.match(r.blocked[0].text, /Evidence and Admin meet at the same time \(Monday/); assert.equal(r.blocked[0].fix.demote, 'admin');
+test('when nothing fits, each fix is enough by itself and changes as little as possible', () => {
+  const D = small(), choices = { ...open, units: [15, 16], off: [2, 4] }, r = run(D, blank(), choices); assert.equal(r.length, 0);
+  assert.ok(r.fixes.length); assert.ok(r.fixes.every((f) => Object.keys(f.patch).length === 1), 'one choice at a time');
+  for (const f of r.fixes) assert.ok(run(D, blank(), { ...choices, ...f.patch }).length, f.label);
+  const keep = [crnOf(D, 'evidence')], k = run(D, blank(), { off: [1] }, { keep }); assert.equal(k.length, 0); assert.ok(k.fixes.some((f) => f.drop?.[0] === keep[0]) || k.fixes.some((f) => f.patch?.off?.length === 0));
 });
-test('a day off picks the other section and says why, and blocks when nothing is left', () => {
-  const D = small(), r = run(D, ['tax'], ['evidence', 'jury', 'trade'], { off: [2] });
-  assert.ok(r.every((x) => os(D, x).find((o) => o.g === 'tax').prof[0] === 'Davis')); assert.ok(r[0].reasons.some((t) => /Clark's section meets on Tuesday/.test(t)));
-  const b = run(D, ['evidence'], ['tax'], { off: [1] }); assert.match(b.blocked[0].text, /Evidence meets on Monday/); assert.deepEqual(b.blocked[0].fix.patch, { off: [] });
+test('variable units count as chosen or at the least', () => {
+  const D = world([off('Var', 'A', [[1, 600, 700]], { u: 2, u2: 6 }), off('Two', 'B', [[2, 600, 700]]), off('Six', 'C', [[3, 600, 700]]), off('Seven', 'D', [[4, 600, 700]])]), crn = crnOf(D, 'var');
+  assert.equal(run(D, blank(), { units: [12, 14] }, { keep: [crn] })[0].units, 14);
+  const r = run(D, { ...blank(), sched: { [T]: { active: 0, list: [{ name: 'A', picks: [crn] }] } }, plan: { [T]: [{ g: 'var', crn, u: 6, live: 1 }] } }, { units: [12, 14] }, { keep: [crn] }); assert.ok(r.length && r.every((x) => x.units === 14 && x.crns.length === 3));
 });
-test('professor preference decides between sections', () => {
-  const D = small(); const pick = (c) => os(D, run(D, ['tax'], ['evidence', 'history', 'jury', 'trade'], c)[0]).find((o) => o.g === 'tax').prof[0];
-  assert.equal(pick({ prefer: ['clark'] }), 'Clark'); assert.equal(pick({ avoid: ['clark'] }), 'Davis');
-});
-test('a missing course, too many units and a short list are explained', () => {
-  const D = small();
-  assert.match(run(D, ['nothing'], []).blocked[0].text, /not offered in Spring 2027/);
-  assert.match(run(D, ['evidence', 'tax', 'history', 'jury', 'trade'], []).blocked[0].text, /at least 20 units, over your limit of 16/);
-  const f = run(D, ['evidence'], [], { fill: false }); assert.equal(f.length, 0); assert.ok(f.blocked.some((b) => b.fix?.patch?.fill === true));
+test('exams on the same or the next day are named, and never overlap', () => {
+  const ex = (s, at) => ({ ev: 'Exam Required', ex: { k: 'SE', s, ...(at && { at }) } }), D = world([off('Contracts', 'A', [[1, 600, 700]], ex('2027-05-05', 540)), off('Property', 'B', [[2, 600, 700]], ex('2027-05-05')), off('Remedies', 'C', [[3, 600, 700]], ex('2027-05-06', 540)), off('Antitrust', 'D', [[4, 600, 700]], ex('2027-05-06', 600))]);
+  const r = run(D, blank()); assert.ok(r.length); for (const x of r) { assert.ok(!examIssues(os(D, x)).some((e) => e.k === 'overlap')); assert.equal(x.notes.filter((y) => y.exam).length, examIssues(os(D, x)).length); }
+  assert.match(r[0].notes.map((x) => x.text).join(' '), /both have exams on/); assert.match(r[0].notes.map((x) => x.text).join(' '), /back-to-back days/);
 });
 
 const read = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), core = read('core.json'), desc = new Map();
 for (const t of core.terms) for (const [c, d] of Object.entries(read(`desc-${t.code}.json`))) desc.set(`${t.code}-${c}`, d);
-relate(core.groups, core.offerings, desc); const real = indexCore(core);
-test('real data: under 150 ms and clash free', () => {
-  const l = real.byTerm.get(real.next).filter((o) => o.en === 'open' && o.u >= 3 && o.m.length), g = [...new Set(l.map((o) => o.g))], state = blank();
-  g.slice(0, 1).forEach((x) => (state.interest[x] = 'must')); g.slice(1, 16).forEach((x) => (state.interest[x] = 'want'));
-  buildSchedules({ D: real, state }); const t = performance.now(), r = buildSchedules({ D: real, state }), ms = performance.now() - t;
-  assert.ok(r.length >= 3); assert.ok(ms < 150, `${ms} ms`);
-  for (const x of r) assert.equal(conflicts(x.crns.map((c) => real.offering.get(`${real.next}-${c}`))).length, 0);
-});
+relate(core.groups, core.offerings, desc); const real = indexCore(core), N = real.next; useSizes(read('enrollment.json').terms);
+const terms = core.terms.map((t) => t.code).filter((t) => t < N && /0[13]$/.test(t)), y = +N.slice(0, 4) - (N.endsWith('01') ? 1 : 0), student = (year, x = {}) => Object.assign(blank(), { profile: { start: `${y - year + 1}03`, grad: `${y - year + 4}01`, joint: false } }, x);
+const exam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? ''));
+const past = (year, g) => Object.fromEntries(terms.filter((t) => t > `${y - year + 1}03`).map((t, i) => [t, [{ g: g[i % g.length] }]]));
 
-const student = (start, grad, x = {}) => Object.assign(blank(), { profile: { start, grad, joint: false } }, x), at = (r) => r.crns.map((c) => real.offering.get(`${real.next}-${c}`));
-test('added courses are never ones the student could not or should not just add', () => {
-  const s = student('202403', '202701', { plan: { '202603': [{ g: 'evidence' }, { g: 'international-taxation' }] }, interest: { 'first-amendment': 'want' } });
-  for (const r of buildSchedules({ D: real, term: '202701', state: s })) for (const g of r.added) {
-    const o = at(r).find((x) => x.g === g); assert.ok(['open', 'limited'].includes(o.en) && !o.yl && !o.req.includes('nodrop') && !o.req.includes('rg'), o.title); assert.equal(missingPre(o, s, real).length, 0, o.title);
-    assert.ok(!['evidence', 'us-international-taxation'].includes(g)); assert.ok(r.why[o.crn], 'says why it is there');
+test('300 random choices: every suggestion obeys every choice, has no clash, meets the unit limits and is clearly different', () => {
+  let seed = 7, found = 0, none = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = (l) => l[Math.floor(rnd() * l.length)], all = real.byTerm.get(N), groups = [...new Set(all.map((o) => o.g))];
+  for (let i = 0; i < 300; i++) {
+    const c = { units: any(UNITS), exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
+    const state = year ? student(year, { plan: rnd() < 0.5 ? past(year, ['criminal-law-and-administration', 'evidence', 'administrative-law', 'federal-courts']) : {} }) : blank(); for (let k = Math.floor(rnd() * 5); k > 0; k--) state.interest[any(groups)] = 'want';
+    const keep = []; for (let k = any([0, 0, 0, 1, 2]); k > 0; k--) { const o = any(all); if (!conflicts([...keep, o]).length && !keep.some((x) => x.g === o.g)) keep.push(o); }
+    const r = buildSchedules({ D: real, state, choices: c, keep: keep.map((o) => o.crn) }), say = JSON.stringify({ i, c, year, keep: keep.map((o) => o.title) }); r.length ? found++ : none++;
+    for (const x of r) {
+      const l = os(real, x), units = l.reduce((k, o) => k + o.u, 0), added = l.filter((o) => !keep.includes(o));
+      assert.equal(units, x.units, say); assert.ok(units >= c.units[0] && units <= c.units[1], say); assert.equal(conflicts(l).length, 0, say); assert.equal(new Set(l.map((o) => o.g)).size, l.length, say); assert.ok(keep.every((o) => l.includes(o)), say); assert.ok(added.length, say);
+      assert.equal(l.filter(exam).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]))), say);
+      if (c.noPerm) assert.ok(added.every((o) => o.en === 'open' || o.en === 'limited'), say);
+      for (const o of c.size ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
+      assert.ok(x.why.length && x.label, say); assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
+    }
+    r.forEach((a, k) => r.slice(k + 1).forEach((b) => assert.ok(a.chosen.filter((g) => b.chosen.includes(g)).length <= 1, 'near copies ' + say))); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
+    if (!r.length) for (const f of r.fixes) assert.ok(buildSchedules({ D: real, state, choices: { ...c, ...f.patch }, keep: keep.map((o) => o.crn).filter((x) => !f.drop?.includes(x)), skip: f.drop ? keep.filter((o) => f.drop.includes(o.crn)).map((o) => o.g) : [] }).length, `${f.label} is not enough: ${say}`);
+    if (!r.length) assert.ok(r.fixes.length, 'no way out: ' + say);
   }
+  assert.ok(found > 100 && none > 5, `${found} found, ${none} without`);
 });
-test('a first-year spring includes Criminal Law in the open section, or says why not', () => {
-  const s = student('202603', '202901'), r = buildSchedules({ D: real, term: '202701', state: s });
-  const o = at(r[0]).find((x) => x.g === 'criminal-law-and-administration'); assert.ok(o); assert.equal(o.en, 'open');
-  const no = buildSchedules({ D: real, term: '202701', state: s, skip: ['criminal-law-and-administration'] }); assert.ok(no[0].tradeoffs.some((t) => /Leaves out Criminal Law and Administration, because you left it out/.test(t)));
+test('fast enough to follow every press', () => {
+  const s = student(3); buildSchedules({ D: real, state: s }); const t = performance.now(); buildSchedules({ D: real, state: s }); assert.ok(performance.now() - t < 150);
 });
-test('a clinic seminar brings its fieldwork, and a missing prerequisite is named when the student asked for the course', () => {
-  const s = student('202603', '202901', { interest: { 'veterans-legal-services-clinic-seminar': 'must', 'corporate-taxation': 'must' } }), r = buildSchedules({ D: real, term: '202701', state: s });
-  assert.ok(r.length); for (const x of r) assert.ok(['seminar', 'fieldwork'].every((k) => at(x).some((o) => o.g === `veterans-legal-services-clinic-${k}`)));
-  assert.ok(r[0].tradeoffs.some((t) => /Corporate Taxation asks for Federal Income Taxation first/.test(t)));
-  assert.equal(r[0].units, at(r[0]).reduce((k, o) => k + o.u, 0));
+test('good first answers: three schedules for a 1L, 2L and 3L, with what they still need', () => {
+  for (const year of [1, 2, 3]) { const state = student(year, { plan: past(year, ['evidence', 'criminal-law-and-administration', 'administrative-law']) }), o = openWith({ D: real, state }), r = buildSchedules({ D: real, state, choices: o.choices }); assert.equal(r.length, 3, 'year ' + year); if (year > 1) assert.ok(r.some((x) => x.covers), 'year ' + year); }
+  if (!N.endsWith('01')) return;
+  const s = student(1), r = buildSchedules({ D: real, state: s, choices: defaultsFor(s, real) }); assert.ok(standing(s, real).second);
+  for (const x of r) { const o = os(real, x).find((y) => y.g === 'criminal-law-and-administration'); assert.ok(o); assert.equal(o.en, 'open'); assert.ok(os(real, x).reduce((k, y) => k + (y.gm !== 3 ? y.u : 0), 0) >= 9); }
+  assert.match(buildSchedules({ D: real, state: s, skip: ['criminal-law-and-administration'] })[0].notes.map((x) => x.text).join(), /Leaves out Criminal Law/);
+  assert.ok(standing(student(2), real).unknown, 'an empty record is said to be unknown'); assert.ok(!standing(student(2), real).needs.some((x) => x.key === 'crim'));
 });
-test('the least units count toward the minimum, paper options are not exams, kept sections stay', () => {
-  const D = world([off('Var', 'A', [[1, 600, 700]], { u: 2, u2: 6 }), off('Two', 'B', [[2, 600, 700]], { ev: 'Exam with Paper Option' }), off('Six', 'C', [[3, 600, 700]], { ev: 'Exam Required' }), off('Tax', 'D', [[4, 600, 700]]), off('Tax', 'E', [[5, 600, 700]])]);
-  assert.equal(run(D, ['var', 'two', 'six'], [], { fill: false }).length, 0); // 2 to 6, 4 and 4 units: only 10 for sure
-  const r = run(D, ['two', 'six', 'tax'], [], { fill: false, exams: 1 }); assert.ok(r.length); assert.equal(r[0].exams, 1);
-  const last = D.byTerm.get(T).at(-1).crn, k = buildSchedules({ D, term: T, state: blank(), must: [], want: ['two', 'six'], keep: [last], constraints: { black: null, off: [5] } }); assert.ok(k.length && k.every((x) => x.crns.includes(last)));
+test('added courses are never ones the student could not or should not just add', () => {
+  const s = student(3, { plan: past(3, ['evidence', 'international-taxation']) });
+  for (const x of buildSchedules({ D: real, state: s })) for (const o of os(real, x)) { assert.ok(['open', 'limited'].includes(o.en) && !o.yl && !o.req.includes('nodrop') && !o.req.includes('rg'), o.title); assert.equal(missingPre(o, s, real).length, 0, o.title); assert.ok(!['evidence', 'us-international-taxation'].includes(o.g)); }
 });
-test('three options have different one-line headlines and mostly different added courses', () => {
-  const r = buildSchedules({ D: real, term: '202701', state: student('202403', '202701') }).slice(0, 3); assert.equal(r.length, 3); assert.equal(new Set(r.map((x) => x.label)).size, 3);
-  assert.match(r[0].label, /^(No|One|Two|Three|Four) exams?, .*units?/); assert.ok(new Set(r.flatMap((x) => x.added)).size >= 5);
+test('a clinic on the list brings its other half and turns the permission choice off', () => {
+  const g = real.byTerm.get(N).find((o) => o.en === 'clinic' && o.pair?.length === 1 && o.m.length && !/^advanced/i.test(o.title) && o.m.every((m) => m[0] < 6)); if (!g) return;
+  const s = student(3); s.interest[g.g] = 'want'; const c = defaultsFor(s, real); assert.equal(c.noPerm, false);
+  const r = buildSchedules({ D: real, state: s, choices: { ...c, units: [12, 16], exams: null } }).filter((x) => x.crns.includes(g.crn)); assert.ok(r.length); for (const x of r) assert.ok(x.crns.includes(g.pair[0]));
 });
-test('two clashing courses in the current schedule do not block everything: the less wanted one gives way', () => {
-  const D = small(), id = (g) => D.byTerm.get(T).find((o) => o.g === g).crn, s = blank(); s.interest = { admin: 'must', evidence: 'no' };
-  const r = buildSchedules({ D, term: T, state: s, must: ['admin'], want: ['history', 'jury'], keep: [id('evidence'), id('admin')], constraints: { black: null } });
-  assert.ok(r.length && r.every((x) => x.crns.includes(id('admin')) && !x.crns.includes(id('evidence')))); assert.match(r[0].tradeoffs[0], /Leaves out Evidence, because it clashes with Admin/);
+test('a full schedule opens with alternatives, one with space keeps its classes', () => {
+  const s = student(2), full = os(real, buildSchedules({ D: real, state: s, choices: { units: [15, 16], exams: null } })[0]).map((o) => o.crn), o = openWith({ D: real, state: s, keep: full }); assert.ok(o.fresh);
+  assert.deepEqual(openWith({ D: real, state: s, keep: full.slice(0, 1) }), { keep: full.slice(0, 1), choices: defaultsFor(s, real, full.slice(0, 1)), fresh: false });
+  assert.deepEqual(openWith({ D: real, state: s, own: { off: [5] } }).choices.off, [5]);
 });

@@ -4,11 +4,11 @@
 .dialog.dialog.dialog{margin:auto 0 var(--kb,0px);width:100%;max-width:100%;max-height:calc(var(--seen,100dvh) - 28px - env(safe-area-inset-top));border-radius:18px 18px 0 0;scrollbar-width:none;overflow-anchor:none}
 .dialog.dialog.dialog:has(input[type=search],.dates){height:calc(var(--seen,100dvh) - 28px)}/* one height, so that nothing jumps while a list gets shorter */
 .dialog .dialog-head{padding:18px 8px 6px 16px;touch-action:none;z-index:3}.dialog-head::before{content:"";position:absolute;top:7px;left:calc(50% - 18px);width:36px;height:4px;border-radius:2px;background:var(--edge);opacity:.55}.dialog-head .btn{border:0;background:none}
-.dialog .dialog-body{padding:0 16px max(20px,env(safe-area-inset-bottom))}.offer-foot,.plan-pickfoot,.plan-edit-foot,.sg-foot{--gap:max(12px,env(safe-area-inset-bottom))}
+.dialog .dialog-body{padding:0 16px max(20px,env(safe-area-inset-bottom))}.offer-foot,.plan-pickfoot,.plan-edit-foot{--gap:max(12px,env(safe-area-inset-bottom))}
 .dialog .offer-foot{margin:0 -16px calc(-1*max(20px,env(safe-area-inset-bottom)));padding:10px 16px calc(var(--gap) - 6px)}.plan-dlg :is(.plan-pickfoot,.plan-edit-foot).stack,.plan-dlg .plan-pickfoot.plan-pickfoot,.plan-dlg .plan-edit-foot.plan-edit-foot{margin-bottom:calc(-1*max(20px,env(safe-area-inset-bottom)));padding:10px 0 var(--gap);z-index:2}
 .plan-pickfoot.plan-pickfoot{flex-wrap:nowrap}.plan-pickfoot>strong{font-size:14px;line-height:1.3}.plan-pickfoot .btn{flex:none}
 .dialog.dialog.dialog .toasts{bottom:calc(var(--kb,0px) + 84px + env(safe-area-inset-bottom))}
-.dialog.dialog.dialog:not(:has(.offer-foot,.plan-pickfoot,.plan-edit-foot,.sg-foot,.cdone)) .toasts{bottom:calc(var(--kb,0px) + 12px + env(safe-area-inset-bottom))}/* over the end of a short sheet, never over its Close button */
+.dialog.dialog.dialog:not(:has(.offer-foot,.plan-pickfoot,.plan-edit-foot,.cdone)) .toasts{bottom:calc(var(--kb,0px) + 12px + env(safe-area-inset-bottom))}/* over the end of a short sheet, never over its Close button */
 .dialog .unit-pick.unit-pick{min-height:44px}details.offer-why summary{padding-block:10px;margin-block:-8px;min-height:44px}.offer-clip{max-height:7.5em}.offer-full{gap:20px}.share-link .btn{flex:1}
 html[data-kb] .plan-pickfoot.plan-pickfoot{display:none}/* above a keyboard the list needs the room */
 .next-compare.next-compare{grid-template-columns:1fr 1fr;gap:20px 14px}.next-compare.next-compare ul{font-size:14px;line-height:1.35}
