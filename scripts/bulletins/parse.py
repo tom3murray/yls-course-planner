@@ -25,6 +25,9 @@ def lines_of(pdf):
         for f in sorted(frags, key=lambda a: a[:2]):
             if rows and abs(rows[-1][0] - f[0]) <= 6: rows[-1][1].append(f)
             else: rows.append((f[0], [f]))
+        for i in range(len(rows) - 1, 0, -1): # a line that opens with a small raised fraction stands a little higher than the bold title on its left
+            (y, up), (z, low) = rows[i - 1], rows[i]
+            if z - y <= 10 and min(f[1] for f in up) >= max(f[1] + f[2] for f in low) - 2 and up[0][3] < low[0][3]: rows[i - 1:i + 1] = [(z, low + up)]
         for bottom, fs in rows:
             fs.sort(key=lambda a: a[1])
             runs, end = [], None
@@ -80,14 +83,15 @@ def entries(lines):
         if l['y'] < 86 and re.search(r'Yale Law School|(Fall|Spring) (Term )?Courses', l['text']) or re.match(r'(Course O.{1,3}erings|Fall Courses|Spring Courses)\s+\d+$', l['text']): continue
         runs = [r for r in l['runs']]
         while runs and not runs[0][1].strip(' *\u2020\u2021+'): runs.pop(0)
-        if len(runs) > 1 and runs[1][0] and re.fullmatch('[A-Z]', runs[0][1]): runs[0] = (True, runs[0][1]) # one light letter in a bold title
+        if len(runs) > 1 and runs[1][0] and re.fullmatch(r'[A-Z\[]', runs[0][1]): runs[0] = (True, runs[0][1]) # one light letter, or the bracket of "[The]", in a bold title
         starts = bool(runs) and runs[0][0] and not (cur and not cur['rest'])
         if starts: cur = {'season': season, 'page': l['page'], 'title': [], 'rest': []}; out.append(cur)
         if not cur: continue
         for part in ('title', 'rest'): cur[part].append('') if part == 'title' or cur['rest'] else None
         for b, t in runs:
             if b and not any(x.strip() for x in cur['rest']): cur['title'][-1] += t
-            elif t.strip() or cur['rest']:
+            elif not t.strip() and not cur['rest']: cur['title'][-1] += t # a light space inside a bold title
+            else:
                 if not cur['rest']: cur['rest'].append('')
                 cur['rest'][-1] += t
         cur['title'] = [t for t in cur['title'] if t.strip()]
@@ -99,9 +103,17 @@ WORDS = {w: i for i, w in enumerate('zero one two three four five six seven eigh
 def number(s): return WORDS[s.lower()] if s.lower() in WORDS else float(s) if '.' in s else int(s)
 
 N = r'(\d+(?:\.\d+)?|(?<![\d.])\.\d+|one|two|three|four|five|six)'
-def units(rest):
-    """(lowest, highest) or None when the entry does not state it."""
-    s = re.sub(r'(?<!\d)1/2(?!\d)', '0.5', rest[:160]); s = re.sub(r'(\d) (0)\.5', r'\1.5', s)
+def units(rest, season=None, title=''):
+    """(lowest, highest) for one term, or None when the entry does not state it. title tells the seminar from the fieldwork when one entry lists both."""
+    s = re.sub(r'(?<!\d)1\s*[/\u2044]\s*2(?!\d)', '0.5', rest[:160]); s = re.sub(r'(\d) (0)\.5', r'\1.5', s)
+    year = re.search(rf'{N}(?: units?)?(?: in(?: the)?)? fall,? {N}(?: units?)?(?: in(?: the)?)? spring', s, re.I) # a full-year class: "4 units (2 fall, 2 spring)"
+    if year and season: v = number(year[1 if season == 'fall' else 2]); return v, v
+    each = re.search(rf'units? \({N} units? (?:per term|for each component)(, with an additional unit)?', s, re.I)
+    if each: v = number(each[1]); return v, v + bool(each[2])
+    part = re.search(r'\b(seminar|fieldwork)$', title, re.I)
+    if part and re.search(r'\bseminar\b.*\bfieldwork\b', s, re.I):
+        own = re.search(rf'{N}(?:\s*(?:to|or|[-{DASH}])\s*{N})? units?(?:, (?:graded|credit/fail))?,? ?(?:\(|for (?:the )?)?{part[1]}\b|{part[1]}(?: section)? is {N}(?:\s*(?:to|or|[-{DASH}])\s*{N})? units?', s, re.I)
+        if own: v = [number(x) for x in own.groups() if x]; return min(v), max(v)
     m = re.search(rf'{N}(?:\s*(?:,|or|to|and|[-{DASH}])\s*{N})?(?:,? or {N})? (?:graded )?(?:units?\b|credits?\b)', s, re.I)
     if not m: return None
     more = re.search(rf'credit/fail,? or {N} graded units', s) # "2 units, credit/fail, or 3 graded units"
@@ -124,8 +136,12 @@ def teachers(rest):
     """[(name, section)] from the signature that ends an entry. Empty when it has none."""
     s = re.sub(r'\s+', ' ', re.sub(r'\[[^\]]*\]\s*$', '', rest)).strip()
     s = re.sub(r'\b([A-Z]\.[A-Z])(?= [A-Z][a-z])', r'\1.', s.replace(' .', '.'))
-    m = re.search(rf"(?:^|(?<=[.;:)\]\"\u201d'?!])|(?<=\d)|(?<=units)|(?<=unit)|(?<=fail)|(?<=graded))\s*({TAIL})\s*\.?$", s)
-    if not m: return []
+    m = re.search(rf"(?:^|(?<=[.;:)\]\"\u201d'?!])(?<!\b[A-Z]\.)|(?<=\d)|(?<=\d[ab])|(?<=units)|(?<=unit)|(?<=fail)|(?<=graded))\s*({TAIL})\s*\.?$", s)
+    if not m:
+        t = re.sub(r'(?<=\w) Note: .*$', '', re.sub(r'(?<=\. )([A-Z]) (?=[A-Z][a-z]+\.?$)', r'\1. ', s)) # a note after the name, or "K Stith"
+        if t != s: return teachers(t)
+        m = re.search(rf"[a-z,] ({TAIL})\s*\.?$", s) # no full stop before the name
+        if not m: return []
     return [(tidy_name(x[0]), str(WORDS.get(x[1], x[1]))) for x in re.findall(rf"({NAME})(?:{SEC})?", m[1])]
 
 # ---------------------------------------------------------------- exam or paper, permission or limited: only in plain statements
@@ -147,6 +163,7 @@ def entry(text):
 def tidy_title(t):
     t = re.sub(r'\s+', ' ', t).strip(' *\u2020\u2021+.,;')
     t = re.sub(r'^\[The\]\s*', 'The ', t); t = re.sub(r'\s+([,:;)?])', r'\1', t); t = re.sub(r'\(\s+', '(', t)
+    t = re.sub(r'^u(?=[a-z])|(?<= )u(?=nited States|nfair\b|se$)', 'U', t) # one font's capital U reads as a small one
     t = re.sub(r'\b(Contracts|Law|Procedure|Torts) 1$', r'\1 I', t)
     t = re.sub(r'(?<=[a-z])(?=I{1,3}$)|(?<=\b[A-Z]{2})(?=[A-Z][a-z]{3})|(?<=[A-Z]\.)(?=(?:and|or|in)\b)', ' ', t) # a space the page only shows
     return re.sub(r'(?<=[a-z]):(?=[A-Z])', ': ', t).strip()
@@ -190,17 +207,17 @@ def read(pdf, year, J, lines, report):
         term = f'{year}03' if e['season'] == 'fall' else f'{year + 1}01'
         where = f"{term} p.{e['page']}"
         if not titles: report.append((where, 'no number', bold[:80] + ' | ' + rest[:60])); continue
-        u, who = units(rest), teachers(rest)
+        us, who = [units(rest, e['season'], t) for t, _, _ in titles], teachers(rest)
         # From 2018 the list has no descriptions, so it does not say how a class is graded or entered.
         w, en = (work(rest), entry(rest)) if year < 2018 else (None, [])
-        if not u: report.append((where, 'no units', bold[:60] + ' | ' + rest[:80]))
+        if None in us: report.append((where, 'no units', bold[:60] + ' | ' + rest[:80]))
         if not who: report.append((where, 'no teacher', bold[:60] + ' | ' + rest[-90:]))
         if re.search(r'\bnot (?:be )?offered\b|\bcancell?ed\b', rest, re.I) : report.append((where, 'NOT OFFERED?', bold[:60] + ' | ' + rest[-160:]))
         secs = collections.OrderedDict()
         for name, sec in who: secs.setdefault(sec, []).append(name)
         if len(secs) > 1 and '' in secs:  # "A and B (Section A)" is one class
             first = next(k for k in secs if k); secs[first] = secs.pop('') + secs[first]
-        for title, num, own in titles:
+        for (title, num, own), u in zip(titles, us):
             for sec, names in (secs or {'': []}).items():
                 sec = sec or own
                 r = {'num': num, 'title': title, **({'sec': sec} if sec else {}), 'prof': names, **({'u': u[0]} if u else {}), **({'u2': u[1]} if u and u[1] > u[0] else {}),

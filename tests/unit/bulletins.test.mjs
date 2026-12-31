@@ -4,6 +4,7 @@ import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { alike, namesOf, packHistory, peopleOf, whoIs } from '../../scripts/bulletins/match.mjs';
 import { indexPast, spanWords } from '../../site/js/lib/past.js';
+import { review } from '../../scripts/bulletins/review.mjs';
 
 const at = (p) => fileURLToPath(new URL('../../' + p, import.meta.url));
 const row = (num, title, prof, more = {}) => ({ num, title, prof, u: 3, page: 9, ...more });
@@ -53,4 +54,23 @@ test('the faculty list of the year turns initials into a name, and never joins t
   assert.equal(who('L.J. Fox', 2010), 'Lawrence J. Fox', 'not the Laura J. Fox who came later'); assert.equal(who('G.E. Brunstad Jr.', 2010), 'Eric Brunstad');
   assert.equal(who('J. Reed', 2010), null, 'father and son'); assert.equal(who('J. Reed Jr.', 2010), 'John Reed Jr.'); assert.equal(who('A. Cole', 2010), null); assert.equal(who('A. Miller', 2022), null);
   assert.equal(who('A.M. Miller', 2016), 'Ali Miller'); assert.equal(who('S. Nobody', 2010), null);
+});
+test('rows that were once misread say what the bulletin prints', async () => {
+  const term = new Map(), at_ = async (t, num) => { if (!term.has(t)) term.set(t, JSON.parse(await readFile(at(`data/bulletins/${t}.json`))).rows); return term.get(t).filter((r) => r.num === num); };
+  for (const [t, num, want] of [
+    ['202301', '21380', { title: 'The Jurisprudence of Sports', prof: ['G. Yaffe', 'S.J. Shapiro'], u: 2 }], ['202301', '21486', { prof: ['N. Mignanelli'] }], ['200303', '20107', { prof: ['F.X. Dineen'] }], ['200603', '20107', { prof: ['F.X. Dineen'] }],
+    ['200303', '20008', { prof: ['K. Stith'], u: 0.5, u2: 1 }], ['200603', '20008', { u: 0.5, u2: undefined }], ['200803', '20215', { prof: ['J.G. Deutsch'] }], ['200303', '20344', { title: 'Administrative Law II: Regulation, Public Interest, and Capture' }],
+    ['200701', '21100', { title: 'U.S. International Taxation' }], ['200903', '20264', { title: 'Urban Legal History: New Haven' }], ['201001', '21211', { title: 'Political and Civil Rights in Canada and the United States' }], ['200201', '21229', { prof: ['A.K. Klevorick'] }],
+  ]) { const [r, more] = await at_(t, num); assert.ok(r && !more, t + num); for (const [k, v] of Object.entries(want)) assert.deepEqual(r[k], v, `${t} ${num} ${k}`); }
+});
+test('joined, kept apart and named as the bulletins were read', async () => {
+  const j = JSON.parse(await readFile(at('site/data/history.json'))), core = JSON.parse(await readFile(at('site/data/core.json'))), D = { group: new Map(core.groups.map((g) => [g.id, g])) }, P = indexPast(j, D), of = (t, num) => [...P.group.values()].filter((g) => g.off.some((o) => o.t === t && o.num === num)).map((g) => g.id);
+  const deutsch = [...P.group.values()].find((g) => g.off.some((o) => o.num === '21181')); assert.ok(deutsch.gone, 'Deutsch on the philosophy of law is not the course of today');
+  assert.ok(P.group.get('constitutional-litigation').gone); assert.ok(P.group.get('specialized-legal-research').gone); assert.deepEqual(of('200301', '21027'), ['advanced-legal-research-methods-and-sources']);
+  for (const n of ['A. Van Cleave', 'J.L. Pottenger', 'H. Smith', 'Hunter Smith']) assert.ok(!P.prof.has(n), n); for (const n of ['Anna VanCleave', 'J.L. Pottenger Jr.']) assert.ok(P.prof.has(n), n);
+});
+test('the review flags a wrong join, a wrong split, a broken title and a doubled name', () => {
+  const core = { groups: [{ id: 'tax', title: 'Taxation' }], offerings: [{ t: '202303', g: 'tax', num: '20001', title: 'Taxation', prof: ['Ann Able'] }] }, row_ = (g, num, p, title = 0) => [0, g, num, 1, p, 3, 0, 0, 0, 0, title];
+  const flags = review(core, { terms: ['202203'], groups: ['tax', ['water-law', 'Water Law'], ['water-law-and-policy', 'Water Law and Policy-']], profs: ['B. Boe', 'Cy Dee', 'Cy X. Dee'], titles: ['Maritime Salvage'], rows: [row_(0, 30009, [0], 1), row_(1, 20002, [1]), row_(2, 20002, [1, 2])] });
+  assert.deepEqual(flags.map((f) => f.kind), ['join', 'split', 'title', 'name', 'name']);
 });
