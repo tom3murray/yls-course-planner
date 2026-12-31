@@ -1,0 +1,81 @@
+// Pure helpers for the scraper: row validation, and "what changed" between two reads of one term.
+import { clean, groupId } from './titles.mjs';
+import { meets, date, time, REQ, ENROLL, GRADE, termLabel } from '../site/js/lib/format.js';
+
+export const people = (s) => clean(s).split(/\s*,\s*and\s+|\s+and\s+|\s*,\s*(?!Jr|Sr|II|III|IV)/).map(clean).filter(Boolean);
+
+const DAY = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
+const str = (v) => typeof v === 'string';
+const num = (v) => Number.isFinite(v) && v >= 0;
+const hhmm = (v) => /^\d\d:\d\d$/.test(v);
+const CHECKS = {
+  crn: (v) => str(v) && /^\d+$/.test(v), num: (v) => str(v) && v !== '' && v !== 'undefined', sec: str, title: (v) => str(v) && clean(v) !== '',
+  instructors: str, uLo: (v) => num(v) && v <= 40, uHi: (v) => num(v) && v <= 40, enroll: (v) => str(v) && v !== '', evalType: str,
+  gradeMode: num, honors: num, cap: num, status: num, desc: str,
+  reqs: (v) => Array.isArray(v) && v.every(str),
+  meets: (v) => Array.isArray(v) && v.every((m) => (m.day === '' || m.day in DAY) && hhmm(m.start) && hhmm(m.end)),
+};
+/** Returns a list of problems; empty means every row is usable. */
+export function checkCourses(courses) {
+  if (!Array.isArray(courses)) return ['course list is not an array'];
+  const bad = [], seen = new Set();
+  for (const [i, c] of courses.entries()) {
+    const fields = Object.keys(CHECKS).filter((k) => !CHECKS[k](c?.[k]));
+    if (fields.length) bad.push(`row ${i} (CRN ${c?.crn}): bad ${fields.join(', ')}`);
+    else if (seen.has(c.crn)) bad.push(`row ${i}: duplicate CRN ${c.crn}`);
+    seen.add(c?.crn);
+  }
+  return bad;
+}
+/** True when a new read is so much smaller than the stored one that it is probably broken. */
+export const collapsed = (before, after) => before > 0 && after < before * 0.7;
+
+const flat = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+const units = (c) => (c.uHi > c.uLo ? `${c.uLo}–${c.uHi}` : String(c.uLo));
+const profs = (c) => people(c.instructors).sort().join(', ') || 'not named';
+const when = (c) => meets(c.meets.map((m) => [DAY[m.day] ?? 0, mins(m.start), mins(m.end)]).filter((m) => m[0] && m[2] > m[1]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) || 'no meeting time';
+const enroll = (c) => ENROLL[{ 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' }[c.enroll]] ?? clean(c.enroll);
+const REQ_RE = [[/Experiential/i, 'exp'], [/Professional Responsibility/i, 'pr'], [/No Drop/i, 'nodrop'], [/Cross-Cultural/i, 'ccc'], [/^First Term/i, 'first'], [/Reading Group/i, 'rg'], [/Criminal Law/i, 'crim'], [/Torts/i, 'torts'], [/New York Bar/i, 'nybar'], [/remote/i, 'remote']];
+const reqs = (c) => [...new Set(c.reqs.map((r) => REQ[REQ_RE.find(([x]) => x.test(r))?.[1]] ?? clean(r)))].sort().join(', ') || 'none';
+const honors = (c) => ({ 1: 'limit applies at any size', 2: 'may be exempt at 15 or fewer students', 3: 'limit not applicable' }[c.honors] ?? 'not stated');
+const examDay = (e) => {
+  if (!e || !(e.start > '2000')) return 'not posted';
+  const long = { month: 'short', day: 'numeric', year: 'numeric' };
+  if (e.end > e.start) return `${date(e.start, long)} to ${date(e.end, long)}`;
+  return date(e.start, long) + (e.time > '00:00:00' ? ' at ' + time(mins(e.time)) : '');
+};
+// [field, value shown to students]; a change is recorded when the value differs.
+const FIELDS = [
+  ['title', (c) => clean(c.title)], ['prof', profs], ['meets', when], ['units', units],
+  ['cap', (c) => (c.showCap && c.cap ? String(c.cap) : 'not shown')], ['enroll', enroll], ['eval', (c) => clean(c.evalType) || 'not stated'],
+  ['exam', (c, e) => examDay(e)], ['req', reqs], ['grading', (c) => GRADE[c.gradeMode] ?? 'not stated'], ['honors', honors],
+];
+
+/** Compares two raw term files. `prev` is null for a term seen for the first time. */
+export function diffTerm(prev, next, at) {
+  const t = next.term;
+  if (!prev) return [{ at, t, crn: null, g: null, title: `${next.label || termLabel(t)} courses are now listed`, kind: 'added', field: 'term', was: null, now: `${next.courses.length} sections` }];
+  const old = new Map(prev.courses.map((c) => [c.crn, c]));
+  const exams = (r) => new Map((r.exams ?? []).map((e) => [e.crn, e]));
+  const oldEx = exams(prev), newEx = exams(next), out = [];
+  const entry = (c, kind, field = null, was = null, now = null) => out.push({ at, t, crn: c.crn, g: groupId(c.title), title: clean(c.title), kind, field, was, now });
+  for (const c of next.courses) {
+    const o = old.get(c.crn);
+    old.delete(c.crn);
+    if (!o) { entry(c, 'added', null, null, `${profs(c)}; ${when(c)}`); continue; }
+    for (const [field, show] of FIELDS) {
+      const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
+      if (flat(was) !== flat(now)) entry(c, 'changed', field, was, now);
+    }
+    if (flat(o.desc) !== flat(c.desc)) entry(c, 'changed', 'desc');
+  }
+  for (const c of old.values()) entry(c, 'removed', null, `${profs(c)}; ${when(c)}`, null);
+  return out;
+}
+
+/** What gets published: only the two newest terms, newest first. */
+export function publishedChanges(log, termCodes, max = 400) {
+  const keep = new Set([...termCodes].sort().slice(-2));
+  return log.filter((e) => keep.has(e.t)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, max);
+}

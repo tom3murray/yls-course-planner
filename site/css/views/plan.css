@@ -1,1 +1,26 @@
-/* plan */
+/* All of law school: board, picker, shelf */
+.plan .plan-head{display:flex;gap:var(--s4);align-items:flex-start;flex-wrap:wrap;margin-bottom:var(--s3)}.plan .plan-head h1,.plan .plan-head p{margin-bottom:var(--s1)}.plan .plan-head .btn.link{min-height:28px}
+.plan .plan-ask{max-width:640px;display:grid;gap:var(--s4)}.plan .plan-ask h2{margin:0}.plan .plan-years{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}.plan .plan-years .btn{flex-direction:column;gap:0;padding:14px 8px;font-size:18px}.plan .plan-ask summary{cursor:pointer;padding:10px 0;color:var(--link)}.plan .plan-ask form{max-width:360px;padding-top:var(--s2)}
+.plan .plan-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:var(--s5);align-items:start}.plan .plan-board,.plan .plan-side{display:grid;gap:var(--s5)}
+.plan .plan-yhead{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3);margin-bottom:var(--s2)}.plan .plan-yhead h2{margin:0}
+.plan .plan-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
+.plan .plan-term{background:var(--panel);border-radius:12px;padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2);border:2px solid transparent}.plan .plan-term.over{border-color:var(--link)}.plan .plan-term>header{display:flex;justify-content:space-between;align-items:center}.plan .plan-term>header .tag{background:var(--raise)}
+.plan .plan-term.next>header .tag{background:var(--blue);color:#fff}.plan .plan-term>footer{margin-top:auto;padding-top:var(--s2);display:grid;gap:6px}.plan .plan-none{margin:var(--s2) 0}
+.plan .plan-cards,.plan .plan-shelf ul,.plan-dlg .plan-pick,.plan-dlg .plan-terms{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.plan .plan-card{background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px 4px;display:grid;gap:4px;cursor:grab}.plan .plan-card.dragging{opacity:.5}.plan .plan-title{line-height:1.3;font-weight:600;overflow-wrap:anywhere}.plan .plan-title a{color:inherit;text-decoration:none}.plan .plan-title a:hover{text-decoration:underline}
+.plan-tags{display:flex;flex-wrap:wrap;gap:4px}.plan-tags:empty{display:none}.plan-tags .tag{white-space:normal}
+.plan .plan-sec{min-height:36px;font-size:14px;padding:0 8px;text-overflow:ellipsis}.plan .plan-acts{display:flex;align-items:center;margin:0 -6px}.plan .plan-acts .btn{min-height:32px;font-size:14px;font-weight:450}.plan .plan-acts .icon-btn{width:32px;color:var(--muted)}
+.plan .plan-warn{display:flex;gap:6px;color:var(--accent);font-size:14px;line-height:1.4;max-width:none}.plan .plan-fix{justify-self:start;min-height:34px;font-size:14px}
+.plan .plan-units{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap}.plan .plan-meter{height:6px;border-radius:3px;overflow:hidden;background:linear-gradient(90deg,var(--line) 60%,color-mix(in srgb,var(--ok) 35%,var(--line)) 60% 80%,var(--line) 80%)}.plan .plan-meter i{display:block;height:100%;border-radius:3px;background:var(--muted)}.plan .plan-meter i.good{background:var(--ok)}.plan .plan-meter i.over{background:var(--accent)}
+.plan .plan-sync{display:flex;gap:6px;align-items:center}.plan .plan-sync.differs{display:grid;background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}.plan .plan-sync .btn{font-size:14px;min-height:34px}
+.plan .plan-shelf li{padding:var(--s2) 0;border-top:1px solid var(--line);display:grid;gap:4px;cursor:grab}.plan .plan-shelf li .btn{font-size:14px;min-height:34px}.plan .plan-shelf p{margin:0}
+.plan .plan-tabs{display:none}
+.plan label,.plan-dlg label{display:grid;gap:4px}.plan .plan-check,.plan-dlg .plan-check{display:flex;gap:var(--s2);align-items:flex-start;padding:6px 0}.plan-check input{width:20px;height:20px;margin:2px 0 0;flex:none}
+.plan-dlg fieldset{border:1px solid var(--line);border-radius:var(--r);margin:0;padding:var(--s2) var(--s3)}.plan-dlg fieldset p{margin:0}
+.plan-dlg .plan-pick li{display:flex;gap:var(--s3);align-items:center;padding:10px 0;border-top:1px solid var(--line)}.plan-dlg .plan-pick .grow{display:grid;gap:4px}.plan-dlg .plan-pick .btn{min-width:72px}
+.plan-dlg .plan-note{position:sticky;top:64px;background:var(--ok-bg);color:var(--ok);border-radius:var(--r);padding:4px 12px;z-index:1}.plan-dlg .plan-note:empty{display:none}.plan-dlg .plan-note .btn{min-height:32px;color:inherit}
+.plan-dlg .plan-terms .btn{width:100%;justify-content:space-between;text-align:left;padding:8px 12px;flex-wrap:wrap}
+@media(max-width:1000px){.plan .plan-layout{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:700px){.plan .plan-tabs{display:grid;gap:var(--s2);margin-bottom:var(--s3)}.plan .plan-tabs .seg{display:flex}.plan .plan-tabs .seg .btn{flex:1;border-radius:0;padding:0 4px}.plan .plan-tabs .seg .btn[aria-pressed=true]{background:var(--blue);color:#fff}
+.plan .plan-year:not([data-on]),.plan .plan-term:not([data-on]){display:none}.plan .plan-cols{grid-template-columns:minmax(0,1fr)}.plan .plan-acts .btn,.plan .plan-fix,.plan .plan-sec,.plan .plan-sync .btn,.plan .plan-shelf li .btn{min-height:44px}.plan .plan-acts .icon-btn{width:44px}.plan .plan-card,.plan .plan-shelf li{cursor:auto}.plan-dlg .plan-check{min-height:44px;align-items:center}}
+@media print{.plan .plan-layout{display:block}.plan .plan-term,.plan .plan-year{break-inside:avoid}.plan .plan-year,.plan .plan-side{margin-bottom:16px}.plan .plan-sync{display:none}.plan .plan-term{border:1px solid #999}}

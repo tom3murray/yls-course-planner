@@ -1,1 +1,57 @@
-/* courses */
+/* Interest picker (used by several views) */
+.interest{display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--raise);width:100%;max-width:340px}
+.interest button{border:0;border-left:1px solid var(--line);background:none;min-height:40px;padding:0 4px;cursor:pointer;font-size:14px;white-space:nowrap}
+.interest button:first-child{border-left:0}.interest button:hover{background:var(--panel)}.interest button:focus-visible{outline-offset:-3px}
+.interest button[aria-checked=true]{background:var(--blue);color:#fff;font-weight:700}
+.interest button[aria-checked=true]::before{content:"✓ ";content:"✓ " / ""}
+.interest button[data-v=no][aria-checked=true]{background:var(--ink);color:var(--bg)}
+/* Term strip: letter F or S in each slot; filled means offered, dashed means not */
+.strip{display:inline-flex;gap:3px;flex:none}
+.strip .slot{width:29px;text-align:center;font-size:11px;line-height:18px;border:1px dashed var(--line);border-radius:4px;color:var(--muted)}
+.strip .slot.on{border:1px solid var(--link);background:var(--link);color:var(--bg);font-weight:700}
+.page.courses{max-width:1100px}
+.courses .progress{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin-bottom:var(--s3)}
+.courses .progress progress{width:160px;accent-color:var(--link)}
+.courses .progress .levels{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.courses .controls{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s2)}
+.courses .search{flex:1 1 280px;position:relative}.courses .search .icon{position:absolute;left:11px;top:50%;translate:0 -50%;color:var(--muted)}.courses .search .input{padding-left:36px}
+.courses .controls select{flex:0 1 280px}
+.courses summary{cursor:pointer;min-height:40px;display:list-item;padding:8px 0;font-weight:600}
+.courses .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--s3)}
+.courses .chip{min-height:36px;font-size:14px;padding:0 10px}
+.courses .firstterm{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:14px}
+.courses kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--raise);color:var(--ink)}
+.courses .count{margin:0;font-weight:600}
+.courses .crow{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--s2) var(--s4);align-items:center;padding:14px 10px;border-bottom:1px solid var(--line);border-left:4px solid transparent}
+.courses .crow.is-active{background:var(--panel);border-left-color:var(--link)}
+.courses .crow h2{font-size:19px;margin:0}.courses .crow h2 a{color:var(--ink);text-decoration:none}.courses .crow h2 a:hover{text-decoration:underline}
+.courses .cprofs{margin:2px 0 8px;font-size:15px;max-width:none}
+.courses .cmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* Course page */
+.page.course{max-width:1100px}
+.course .lede{margin-bottom:var(--s2)}
+.course .facts,.course .bl{margin:var(--s3) 0}
+.course section{margin-top:var(--s5)}
+.course .cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:var(--s5);align-items:start}
+.course aside{margin-top:var(--s5)}.course aside section{margin:0}
+.course .desc{max-width:68ch;overflow-wrap:anywhere}
+.course .planbox select{width:auto;flex:1}.course .planbox p{margin:var(--s2) 0 0}
+.course .estimates{list-style:none;padding:0;margin:0 0 var(--s3)}.course .estimates li{margin-bottom:var(--s3)}
+.course table{font-size:15px}.course tbody th{color:var(--ink);white-space:nowrap}
+.course .related{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--s4)}.course .related ul{padding-left:18px}.course .related li{margin-bottom:6px}
+@media(max-width:900px){.course .cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+.interest{max-width:none}.interest button{min-height:44px}
+.courses .crow{grid-template-columns:minmax(0,1fr);padding:14px 4px 14px 8px}
+.courses .chip,.courses .firstterm,.courses summary{min-height:44px}
+.courses .hint{display:none}
+.courses .progress progress{flex:1}
+.course table.stacked,.course table.stacked tbody,.course table.stacked tr,.course table.stacked th,.course table.stacked td{display:block;border:0}
+.course table.stacked thead{display:none}
+.course table.stacked tr{border-bottom:1px solid var(--line);padding:var(--s2) 0}
+.course table.stacked th,.course table.stacked td{padding:2px 0}
+.course table.stacked td{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}
+.course table.stacked td::before{content:attr(data-label);color:var(--muted);font-size:14px}
+}
+.courses [hidden]{display:none}
+@media(max-width:700px){.courses .crow{scroll-margin-bottom:72px}}

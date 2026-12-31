@@ -1,0 +1,140 @@
+// Independent checks that site/data is a faithful copy of data/raw.  node tests/data-integrity.mjs [--live[=N]]
+// Deliberately does not reuse the build script's parsing, so a bug there cannot hide itself.
+import { readFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join, extname } from 'node:path';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const json = async (p) => JSON.parse(await readFile(join(root, p), 'utf8'));
+const fails = [], warns = [];
+const fail = (check, msg) => fails.push([check, msg]);
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const min = (s) => Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]);
+const squash = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+const core = await json('site/data/core.json');
+const termFiles = (await readdir(join(root, 'data/raw'))).filter((f) => /^\d{6}\.json$/.test(f)).sort();
+const raws = await Promise.all(termFiles.map((f) => json('data/raw/' + f)));
+// core.json leaves out ids and course/professor lists; rebuild them here independently.
+const sorted = (f) => core.offerings.filter(f).map((o) => o.id).sort();
+for (const o of core.offerings) { if (o.id) fail('size', 'core.json repeats ids'); o.id = o.t + '-' + o.crn; }
+for (const g of core.groups) g.offered = sorted((o) => o.g === g.id);
+for (const p of core.profs) p.offered = sorted((o) => o.prof.includes(p.name));
+const byId = new Map();
+for (const o of core.offerings) { if (byId.has(o.id)) fail('once', 'duplicate offering ' + o.id); byId.set(o.id, o); }
+
+let rawCount = 0;
+for (const r of raws) {
+  const desc = await json(`site/data/desc-${r.term}.json`);
+  const seen = new Set();
+  for (const c of r.courses) {
+    rawCount++;
+    const id = `${r.term}-${c.crn}`, o = byId.get(id);
+    if (seen.has(c.crn)) fail('once', 'raw data lists CRN twice: ' + id);
+    seen.add(c.crn);
+    if (!o) { fail('once', 'missing from core.json: ' + id); continue; }
+    if (o.title !== squash(c.title)) fail('title', `${id}: ${JSON.stringify(o.title)} vs ${JSON.stringify(c.title)}`);
+    if (o.u !== c.uLo || (o.u2 ?? o.u) !== Math.max(c.uLo, c.uHi)) fail('units', `${id}: ${o.u}-${o.u2} vs ${c.uLo}-${c.uHi}`);
+    const want = c.meets.filter((m) => DAYS.includes(m.day) && min(m.end) > min(m.start)).map((m) => [DAYS.indexOf(m.day) + 1, min(m.start), min(m.end)]);
+    if (JSON.stringify(o.m) !== JSON.stringify(want)) fail('times', `${id}: ${JSON.stringify(o.m)} vs ${JSON.stringify(c.meets)}`);
+    if (want.length !== c.meets.length) warns.push(['times', `${id}: ${c.meets.length - want.length} meeting(s) dropped: ${JSON.stringify(c.meets)}`]);
+    if (o.ev !== squash(c.evalType)) fail('evaltype', id);
+    if (o.hl !== c.honors) fail('honors', id);
+    if (!(id.slice(0, 6) === o.t && o.crn === c.crn && o.sec === c.sec && o.num === c.num)) fail('ids', id);
+    if (!(c.crn in desc)) fail('desc', 'no description entry for ' + id);
+    checkNames(id, o, c.instructors);
+  }
+  for (const e of r.exams) {
+    const o = byId.get(`${r.term}-${e.crn}`);
+    if (o?.ex && o.ex.s !== e.start) fail('exams', `${o.id}: exam start ${o.ex.s} vs ${e.start}`);
+  }
+}
+if (core.offerings.length !== rawCount) fail('once', `core has ${core.offerings.length} offerings, raw has ${rawCount}`);
+
+function checkNames(id, o, raw) {
+  for (const n of o.prof) {
+    if (/,(?!\s*(Jr|Sr|II|III|IV)\b)|;|&|\//.test(n)) fail('names', `${id}: unsplit name ${JSON.stringify(n)}`);
+    if (/(^|\s)and(\s|$)/.test(n)) fail('names', `${id}: "and" left in ${JSON.stringify(n)}`);
+    if (/^(Jr|Sr|II|III|IV|and)\.?$/i.test(n) || !/\s/.test(n)) fail('names', `${id}: fragment ${JSON.stringify(n)} from ${JSON.stringify(raw)}`);
+  }
+  const words = (s) => String(s).split(/[\s,]+/).filter((w) => w && w !== 'and').join(' ');
+  if (words(o.prof.join(' ')) !== words(raw)) fail('names', `${id}: ${JSON.stringify(o.prof)} does not rebuild ${JSON.stringify(raw)}`);
+}
+
+// Groups and professors must be a consistent index of the offerings.
+const inGroup = new Map();
+for (const g of core.groups) {
+  if (!g.offered.length) fail('groups', 'empty group ' + g.id);
+  for (const id of g.offered) { if (inGroup.has(id)) fail('groups', id + ' is in two groups'); inGroup.set(id, g.id); }
+  if (g.offered.some((id, i) => i && id.slice(0, 6) < g.offered[i - 1].slice(0, 6))) fail('groups', g.id + ': offered not oldest to newest');
+  for (const k of ['fall', 'spring']) if (!(g.fc?.[k] >= 0 && g.fc[k] <= 1)) fail('groups', g.id + ': bad estimate ' + JSON.stringify(g.fc));
+}
+for (const o of core.offerings) if (inGroup.get(o.id) !== o.g) fail('groups', `${o.id}: g=${o.g} but listed under ${inGroup.get(o.id)}`);
+const loose = new Map();
+for (const g of core.groups) {
+  const k = g.title.toLowerCase().replace(/&/g, 'and').replace(/\b(the|a|an|of|and|in|on|to|seminar)\b/g, '').replace(/[^a-z0-9]/g, '');
+  loose.set(k, [...(loose.get(k) ?? []), g.title]);
+}
+for (const t of loose.values()) if (t.length > 1) warns.push(['groups', 'possibly the same course: ' + t.join(' | ')]);
+// One CRN twice in the same group and term with identical times would show as a duplicate in the UI.
+const profIds = new Set(core.profs.map((p) => p.id));
+if (profIds.size !== core.profs.length) fail('profs', 'duplicate professor ids');
+const lastFirst = new Map();
+for (const p of core.profs) {
+  const w = p.name.replace(/,?\s+(Jr|Sr|II|III|IV)\.?$/, '').split(' ');
+  const k = (w[0] + ' ' + w.at(-1)).toLowerCase();
+  lastFirst.set(k, [...(lastFirst.get(k) ?? []), p.name]);
+}
+for (const v of lastFirst.values()) if (v.length > 1) warns.push(['profs', 'possibly the same person: ' + v.join(' | ')]);
+const nextTerm = core.terms.at(-1)?.code;
+if (core.next !== nextTerm) fail('terms', `next=${core.next} but newest term is ${nextTerm}`);
+
+// Nothing from behind Yale sign-in may be published: no evaluation or enrollment-count fields.
+const BANNED = /^(evals?|evaluations?|rating|ratings|avg_?rating|recommend\w*|workload|responses?|respondents|enrolled|enrolled_?count|enroll(ment)?_?(count|total|num|size)|num_?enrolled|actual_?enroll\w*|wait_?list(ed)?_?(count|num|size)|seats(_?(left|taken|avail\w*))?|demand|bids?)$/i;
+const listAll = async (d) => { const out = []; for (const e of await readdir(join(root, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) out.push(...await listAll(p)); else out.push(p); } return out; };
+for (const f of [...await listAll('site'), ...await listAll('data')]) {
+  if (/\.(csv|tsv|xlsx?|pdf|numbers|sqlite|db)$/i.test(f)) fail('private', 'unexpected file type: ' + f);
+  if (extname(f) !== '.json') continue;
+  const keys = new Set();
+  JSON.parse(await readFile(join(root, f), 'utf8'), (k, v) => { if (k) keys.add(k); return v; });
+  const bad = [...keys].filter((k) => BANNED.test(k));
+  if (bad.length) fail('private', `${f}: keys ${bad.join(', ')}`);
+}
+
+// Optional: compare random offerings with the public catalog page (at most 10 page loads).
+const live = process.argv.find((a) => a.startsWith('--live'));
+if (live) {
+  const { launch } = await import('../scraper/browser.mjs');
+  const n = Math.min(10, Number(live.split('=')[1]) || 10);
+  const pool = [...core.offerings], picks = [];
+  while (picks.length < n) picks.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
+  const browser = await launch();
+  const page = await (await browser.newContext({ ignoreHTTPSErrors: false })).newPage();
+  for (const o of picks) {
+    const url = `https://courses.law.yale.edu/CourseDetailPage?TermCode=${o.t}&CRN=${o.crn}`;
+    try {
+      await page.goto(url, { timeout: 30000, waitUntil: 'networkidle' }).catch(() => {});
+      await page.waitForFunction((t) => document.body.innerText.includes(t), o.title.slice(0, 20), { timeout: 10000 }).catch(() => {});
+      const text = squash(await page.evaluate(() => document.body.innerText));
+      console.log(`live ${o.id} ${o.title}: ${o.prof.join(', ')}; ${o.u} units; ${o.m.length} meetings`);
+      if (!text.includes(squash(o.title))) fail('live', `${o.id}: title not on page ${url}`);
+      for (const p of o.prof) if (!text.includes(p)) fail('live', `${o.id}: professor ${p} not on page ${url}`);
+      const clock = (n) => `${((Math.floor(n / 60) + 11) % 12) + 1}:${String(n % 60).padStart(2, '0')} ${n < 720 ? 'AM' : 'PM'}`;
+      for (const [d, s, e] of o.m) {
+        const re = new RegExp(`${DAYS[d - 1].slice(0, 3)}[a-z]*\\s*${clock(s)}\\s*-\\s*${clock(e)}`);
+        if (!re.test(text)) fail('live', `${o.id}: meeting ${DAYS[d - 1]} ${clock(s)}-${clock(e)} not on page ${url}`);
+      }
+      const onPage = (text.match(/\d{1,2}:\d{2} [AP]M\s*-\s*\d{1,2}:\d{2} [AP]M/g) ?? []).length;
+      if (onPage !== o.m.length) fail('live', `${o.id}: page lists ${onPage} meeting times, core has ${o.m.length} ${url}`);
+      if (!new RegExp(`Units?: ${o.u}(\\D|$)`).test(text)) fail('live', `${o.id}: units ${o.u} not on page: ${text.match(/Units?:.{0,20}/)?.[0]} ${url}`);
+      if (o.ev && !text.includes(o.ev)) fail('live', `${o.id}: exam/paper type ${o.ev} not on page ${url}`);
+    } catch (e) { fail('live', `${o.id}: ${e.message.split('\n')[0]}`); }
+  }
+  await browser.close();
+}
+
+const group = (list) => list.reduce((m, [k, v]) => m.set(k, [...(m.get(k) ?? []), v]), new Map());
+for (const [k, v] of group(warns)) console.log(`warn ${k} (${v.length}):\n  ` + v.slice(0, 8).join('\n  '));
+for (const [k, v] of group(fails)) console.log(`FAIL ${k} (${v.length}):\n  ` + v.slice(0, 8).join('\n  '));
+console.log(`data integrity: ${rawCount} offerings, ${core.groups.length} courses, ${core.profs.length} professors, ${fails.length} failures, ${warns.length} warnings`);
+process.exit(fails.length ? 1 : 0);

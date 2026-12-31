@@ -10,6 +10,47 @@ export function baseTitle(title) {
 }
 export const slug = (s) => clean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90);
-// Known renames: old slug -> current slug. Add a line here when the registrar renames a course.
-export const ALIASES = {};
+// Known renames: old slug -> current slug. Add a line here when the registrar renames a course (reasons in docs/FORECAST.md).
+// Students' saved picks refer to group ids: never delete a line, and keep targets one hop (no chains).
+export const ALIASES = {
+  'corruption-accountable-government-and-democracy': 'democracy-corruption-and-accountable-government',
+  'litigating-state-constitutional-law': 'litigating-state-constitutional-rights',
+  'federal-income-taxation-business-and-financial-basics': 'federal-income-taxation-business-and-finance-basics',
+  'theory-and-practice-of-crafting-memos-briefs-and-sentences': 'theory-and-practice-of-crafting-memos-and-briefs',
+  'international-trade-law-and-policy-seminar': 'international-trade-law-and-policy',
+  'originalism-and-the-living-constitution': 'advanced-constitutional-law-originalism-and-the-living-constitution',
+  'brain-injury-medical-ethics-and-disability-rights-directed-research': 'brain-injury-medical-ethics-disability-rights-directed-research',
+  'advanced-legal-assistance-reentry-clinic': 'advanced-legal-assistance-reentry-clinic-fieldwork',
+  'advanced-civil-rights-advocacy-clinic': 'advanced-civil-rights-advocacy-clinic-seminar',
+  'normative-legal-and-empirical-analyses-of-discrimination': 'equal-protection-and-discrimination-legal-normative-and-empirical-analyses',
+  'department-of-justice': 'department-of-justice-the-president-and-the-rule-of-law',
+  'reproductive-rights-and-justice-project-fieldwork': 'gender-and-reproductive-justice-clinic-fieldwork',
+  'reproductive-rights-and-justice-project-seminar': 'gender-and-reproductive-justice-clinic-seminar',
+  'advanced-reproductive-rights-and-justice-project-fieldwork': 'advanced-gender-and-reproductive-justice-clinic-fieldwork',
+  'advanced-reproductive-rights-and-justice-project-seminar': 'advanced-gender-and-reproductive-justice-clinic-seminar',
+  'history-of-the-common-law-procedure-and-institutions': 'history-of-the-common-law',
+  'advanced-international-law-and-foreign-relations-in-practice': 'advanced-foreign-relations-and-international-law-in-practice',
+  'reading-group-poetry-and-the-law': 'reading-group-law-and-poetry',
+  'criminal-law-and-administration-i': 'criminal-law-and-administration',
+  'criminal-law': 'criminal-law-and-administration',
+  'reconsideration-of-the-administrative-state-by-the-courts': 'reconsideration-of-the-administrative-state',
+  'employment-discrimination-law': 'theory-and-practice-of-workplace-discrimination-law',
+  'intellectual-property-working-with-patents-and-trade-secrets': 'advanced-intellectual-property-litigation-patents-and-trade-secrets',
+  'advanced-intellectual-property-working-with-patents-and-trade-secrets': 'advanced-intellectual-property-litigation-patents-and-trade-secrets',
+  'litigating-civil-rights-policing-and-imprisonment': 'litigating-civil-rights',
+  'workplace-theory-and-policy-workshop-ai-and-the-workplace': 'workplace-theory-and-policy-workshop',
+  'negotiating-professionally-how-to-make-elegant-trades': 'negotiating-professionally',
+  'essentials-of-research-and-writing': 'writing-and-research-for-legal-practice',
+  'property-seminar': 'property',
+  'criminal-procedure-investigations': 'criminal-procedure-investigation',
+  'criminal-procedure-investigations-seizures-and-the-constitutional-constraints-on-the-polic': 'criminal-procedure-investigation',
+  'criminal-procedure-adjudication-and-right-to-counsel': 'criminal-procedure-adjudication',
+  'reading-group-conservative-legal-thought': 'reading-group-conservative-legal-thought-in-the-roberts-court',
+  'reading-group-national-security': 'reading-group-challenges-in-national-security',
+  'reading-group-green-haven-prison': 'reading-group-green-haven-prison-project-perspectives-on-current-issues-in-law-and-policy',
+  'human-rights-workshop-current-issues-and-events': 'human-rights-workshop',
+  'human-rights-workshop-labor-and-leisure': 'human-rights-workshop',
+  'human-rights-workshop-crossing-the-line-human-rights-at-through-and-after-borders': 'human-rights-workshop',
+  'human-rights-workshop-practicing-human-rights-in-an-age-of-populist-authoritarianism': 'human-rights-workshop',
+};
 export const groupId = (title) => { const s = slug(baseTitle(title)); return ALIASES[s] ?? s; };

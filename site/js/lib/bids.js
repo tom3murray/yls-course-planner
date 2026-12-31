@@ -1,1 +1,91 @@
-export const bidPlan = () => [];
+// Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
+import { clashesWith } from './schedule.js';
+import { picksOf } from './store.js';
+
+export const CATS = [
+  { id: 'limited', label: 'Limited enrollment', help: 'Filled strictly by rank. A third choice never beats a first or second choice. Ties go to final-year students, then it is random.' },
+  { id: 'permission', label: 'Permission of the instructor', help: 'The instructor chooses. They may use your rank as a factor and may ask for extra materials.' },
+  { id: 'clinic', label: 'Clinic or practicum', help: 'The instructor chooses. They may use your rank as a factor and may ask for extra materials.' },
+  { id: 'open', label: 'Open enrollment', help: 'These may still have a cap. They are filled after permission and clinic results.' },
+];
+const S27 = 'https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf';
+const F26 = 'Office of the Registrar, Course Selection slides, Fall 2026';
+const d = (term, id, label, start, end, source, approx) => ({ term, id, label, start, ...(end && { end }), ...(approx && { approx }), source });
+export const KEY_DATES = [
+  d('202603', 'bidding', 'Submit ranked selections', '2026-06-25', '2026-07-09', F26),
+  d('202603', 'review', 'Faculty review and lotteries', '2026-07-13', '2026-07-17', F26, true),
+  d('202603', 'results', 'Results and waitlist offers', '2026-07-27', null, F26, true),
+  d('202603', 'confirm', 'Confirm clinics with late-drop policies', '2026-08-07', null, F26, true),
+  d('202603', 'adddrop', 'Add/drop on Yale Hub', '2026-08-24', '2026-08-31', F26, true),
+  d('202701', 'bidding', 'Submit ranked selections', '2026-10-22', '2026-10-29', S27),
+  d('202701', 'review', 'Faculty review and lotteries', '2026-11-09', '2026-11-20', S27, true),
+  d('202701', 'results', 'Results and waitlist offers', '2026-11-23', null, S27, true),
+  d('202701', 'confirm', 'Confirm courses with late-drop policies', '2026-12-07', null, S27),
+  d('202701', 'classes', 'Classes begin', '2027-01-19', null, S27),
+  d('202701', 'adddrop', 'Add/drop on Yale Hub, first week', '2027-01-19', '2027-01-26', S27, true),
+];
+export function datesFor(term) {
+  const known = KEY_DATES.filter((x) => x.term === term);
+  if (known.length) return known;
+  const y = +term.slice(0, 4), src = 'Usual timing in past cycles';
+  const rows = term.endsWith('03')
+    ? [['bidding', 'Submit ranked selections', `${y}-06-25`, `${y}-07-09`], ['results', 'Results and waitlist offers', `${y}-07-27`], ['confirm', 'Confirm courses with late-drop policies', `${y}-08-07`], ['adddrop', 'Add/drop on Yale Hub', `${y}-08-24`, `${y}-08-31`]]
+    : [['bidding', 'Submit ranked selections', `${y - 1}-10-22`, `${y - 1}-10-29`], ['results', 'Results and waitlist offers', `${y - 1}-11-23`], ['confirm', 'Confirm courses with late-drop policies', `${y - 1}-12-07`], ['adddrop', 'Add/drop on Yale Hub', `${y}-01-20`, `${y}-01-27`]];
+  return rows.map(([id, label, start, end]) => d(term, id, label, start, end, src, true));
+}
+const iso = (t) => (typeof t === 'string' ? t.slice(0, 10) : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+const PHASE = { before: 'Bidding has not opened yet', bidding: 'Bidding is open', review: 'Bidding has closed and results are pending', results: 'Results are out: waitlists and confirmations', adddrop: 'Add/drop week', done: 'Add/drop has ended' };
+export function phaseFor(term, today = new Date()) {
+  const dates = datesFor(term), t = iso(today), at = (id) => dates.find((x) => x.id === id);
+  const bid = at('bidding'), res = at('results'), add = at('adddrop');
+  const id = t < bid.start ? 'before' : t <= bid.end ? 'bidding' : t < res.start ? 'review' : t < add.start ? 'results' : t <= add.end ? 'adddrop' : 'done';
+  return { id, label: PHASE[id], estimate: dates.every((x) => x.source === 'Usual timing in past cycles'), dates };
+}
+export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
+const RANK = { must: 0, want: 1 };
+// Picks from the active schedule, then courses marked must or want (first listed section).
+export function candidates(D, state, term) {
+  const all = (D.byTerm.get(term) ?? []).filter((o) => !o.hid), byCrn = new Map((D.byTerm.get(term) ?? []).map((o) => [o.crn, o]));
+  const out = picksOf(term, undefined, state).map((c) => byCrn.get(String(c))).filter(Boolean);
+  const have = new Set(out.map((o) => o.g));
+  for (const [g] of Object.entries(state.interest).filter(([, v]) => v in RANK).sort((a, b) => RANK[a[1]] - RANK[b[1]])) {
+    const o = all.find((x) => x.g === g);
+    if (o && !have.has(g)) { out.push(o); have.add(g); }
+  }
+  // Courses the student added from a replacement list and then marked stay listed.
+  for (const c of Object.keys(bidsOf(state, term).status)) { const o = byCrn.get(c); if (o && !out.includes(o)) out.push(o); }
+  return out;
+}
+export function bidPlan(list, bids) {
+  return CATS.map((c) => {
+    const order = bids.order[c.id] ?? [], pos = (o) => { const i = order.indexOf(o.crn); return i < 0 ? Infinity : i; };
+    return { ...c, items: list.filter((o) => (o.en in { limited: 1, permission: 1, clinic: 1 } ? o.en : 'open') === c.id && !bids.skip[o.crn]).map((o, i) => [o, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map((x) => x[0]) };
+  });
+}
+export const move = (arr, from, to) => { const a = [...arr]; if (from < 0 || to < 0 || to >= a.length) return a; a.splice(to, 0, ...a.splice(from, 1)); return a; };
+const interestScore = { must: 50, want: 30, maybe: 15 };
+// Courses that could stand in for `target`: no time clash with `keep`, not already listed.
+export function alternatives({ D, state, term, target, keep, listed, after = false, max = 3 }) {
+  const taken = new Set(listed.map((o) => o.crn)), groups = new Set(keep.map((o) => o.g));
+  return (D.byTerm.get(term) ?? [])
+    .filter((o) => !o.hid && !taken.has(o.crn) && !groups.has(o.g) && state.interest[o.g] !== 'no' && (after ? o.en === 'open' || o.wl : o.en === 'open' || o.en === 'limited') && !clashesWith(o, keep).length)
+    .map((o) => ({ o, s: (o.g === target.g ? 100 : 0) + (interestScore[state.interest[o.g]] ?? 0) + (o.u === target.u ? 3 : 0) + (clashesWith(o, [target]).length ? 2 : 0) - (o.req.includes('first') ? 20 : 0) }))
+    .sort((a, b) => b.s - a.s || a.o.title.localeCompare(b.o.title)).slice(0, max).map((x) => x.o);
+}
+const WANTS = [['statement', /statement|short paragraph|brief paragraph|paragraph (about|of|explaining)/i], ['resume or CV', /r[eé]sum[eé]|\bC\.?V\b\.?/i], ['application', /submit (an? )?application|application materials|\binterview\b/i], ['writing sample', /writing sample/i], ['transcript', /transcript/i]];
+// Looks for extra materials in a description. Returns {needs:[...], quote} or null. A detection, not a listing.
+export function detectMaterials(text) {
+  const t = String(text ?? '');
+  const i = t.search(/Course Application( Information)?\s*:/i);
+  const part = i >= 0 ? t.slice(i).split(/Late Drop Policy|Note:/i)[0] : t.split(/(?<=[.!?])\s+/).filter((s) => /\b(submit|send|upload|email)\b/i.test(s)).join(' ');
+  const hits = WANTS.map(([k, re]) => [k, part.match(re)]).filter((x) => x[1]);
+  if (!hits.length) return null;
+  const at = Math.min(...hits.map((x) => x[1].index));
+  const quote = part.slice(at).split(/[.;](\s|$)|,\s/)[0].split(/\s+/).slice(0, 8).join(' ');
+  return { needs: hits.map((x) => x[0]), quote };
+}
+export function listText(plan, termName) {
+  const out = [`My YLS course selections, ${termName}`];
+  for (const c of plan) if (c.items.length) out.push('', c.label, ...c.items.map((o, i) => `${i + 1}. ${o.title} (${o.prof.join(', ') || 'instructor not posted'}), section ${o.sec}, CRN ${o.crn}`));
+  return out.join('\n');
+}

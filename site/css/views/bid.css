@@ -1,1 +1,21 @@
-/* bid */
+.bid .bid-phase{margin-bottom:var(--s4)}.bid .bid-phase ul{margin:0 0 var(--s3);padding-left:20px}
+.bid .bid-tabs{margin-bottom:var(--s4);max-width:100%;flex-wrap:wrap}
+.bid .bid-cols{display:grid;gap:var(--s5);grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.bid .bid-cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
+.bid .bid-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.bid .bid-item{display:flex;gap:var(--s3);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}
+.bid .bid-item[draggable]{cursor:grab}
+.bid .bid-rank{font-weight:700;font-size:20px;min-width:1.4em}
+.bid .bid-body{flex:1;display:grid;gap:4px;justify-items:start;overflow-wrap:anywhere}
+.bid .bid-title{min-height:28px;padding:0;text-align:left;justify-content:flex-start}
+.bid .bid-arrows{display:grid;gap:4px;align-content:start}.bid .bid-up .icon{transform:rotate(180deg)}
+.bid .bid-warn{display:grid;gap:var(--s2);margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--accent-bg);color:var(--accent);border-radius:var(--r)}
+.bid .bid-warn li,.bid p.bid-warn{display:flex;gap:var(--s2);align-items:flex-start}
+.bid .bid-check,.bid .bid-alts ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.bid .bid-check label{display:flex;gap:var(--s3);align-items:flex-start;min-height:44px}.bid .bid-check input{width:20px;height:20px;flex:none;margin-top:2px}
+.bid .bid-alts{justify-self:stretch;margin-top:var(--s2)}
+.bid .bid-alts li{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center;padding-top:var(--s2);border-top:1px solid var(--line)}.bid .bid-alts .grow{min-width:200px}
+.bid textarea{font-size:14px}
+@media(max-width:700px){.bid .bid-title,.bid .btn.link{min-height:44px}}
+.bid .bid-body .small .bid-title{display:inline;min-height:0}
+@media(max-width:700px){.bid .bid-body .small .bid-title{display:inline-block;min-height:44px;line-height:44px}.bid .bid-body .small .bid-title{line-height:1.4;padding:11px 0}}

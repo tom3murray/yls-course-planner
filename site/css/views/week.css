@@ -1,1 +1,52 @@
-/* week */
+/* Week grid (components/week.js). Every selector starts with .week. */
+.week{container-type:inline-size;position:relative}
+.week-grid{display:grid;grid-template-columns:48px repeat(var(--days),minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);background:var(--raise);padding:0 2px 10px 0}
+.week-day{font-size:14px;font-weight:600;text-align:center;padding:6px 0;color:var(--muted);border-bottom:1px solid var(--line);margin-bottom:8px}
+.week-corner{border-bottom:1px solid var(--line);margin-bottom:8px}
+.week-hours{position:relative}.week-hours span{position:absolute;right:6px;transform:translateY(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.week-col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hour))}
+.week-block{position:absolute;container-type:inline-size;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;margin:0 1px;padding:3px 0;overflow:hidden;text-align:left;font-size:13px;line-height:15px;border:1px solid var(--edge);border-left-width:3px;border-radius:5px;background:var(--fill);color:var(--text);cursor:pointer}
+.week-block:hover{filter:brightness(1.04);z-index:2}.week-block:focus-visible{z-index:3;outline-offset:0}
+.week-block>span{padding:0 4px}
+.week-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,2);overflow:hidden;font-weight:600;overflow-wrap:normal;word-break:normal;text-overflow:ellipsis;flex:none}
+.week-title.week-short,.week-title.week-tiny{display:none}
+.week-meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.week-flag{display:flex;align-items:center;gap:2px;font-size:11px;font-weight:700;white-space:nowrap;flex:none}.week-flag .icon{width:12px;height:12px}
+@container (max-width:110px){
+  .week-block>span{padding:0 2px}
+  .week-title{font-size:11.5px;line-height:14px}
+  .week-title.week-full{display:none}.week-title.week-short{display:-webkit-box}
+  .week-meta{display:none}
+}
+@container (max-width:44px){
+  .week-block>span{padding:0}
+  .week-title{font-size:9.5px;letter-spacing:-.03em;text-align:center}
+  .week-title.week-short{display:none}.week-title.week-tiny{display:block;white-space:nowrap;text-overflow:clip}
+  .week-flag{flex-direction:column;font-size:8.5px;line-height:10px;letter-spacing:-.03em;gap:0}.week-flag .icon{width:9px;height:9px}
+}
+.week-compact .week-title.week-full,.week-compact .week-meta,.week-compact .week-title.week-tiny{display:none}
+.week-compact .week-title.week-short{display:-webkit-box}
+@container (max-width:520px){
+  .week-grid{grid-template-columns:30px repeat(var(--days),minmax(0,1fr));padding-right:0}
+  .week-day{font-size:12px}
+  .week-hours span{right:2px;font-size:9.5px;letter-spacing:-.03em}
+}
+/* Course tones: dark text on a light fill, light text on a dark fill (all above 7:1). */
+.week-t0{--fill:light-dark(#e3eefb,#17324f);--edge:light-dark(#3b76b8,#6da7e6);--text:light-dark(#0c2d52,#e0eefd)}
+.week-t1{--fill:light-dark(#e2f2e6,#163824);--edge:light-dark(#3b8553,#69bd85);--text:light-dark(#0f3a1f,#def4e5)}
+.week-t2{--fill:light-dark(#f1e9fa,#32254c);--edge:light-dark(#7a57a8,#ad8ce0);--text:light-dark(#33205a,#ede3fc)}
+.week-t3{--fill:light-dark(#fbf0d4,#3b2f0e);--edge:light-dark(#96700f,#d1a83c);--text:light-dark(#46340a,#fbefc9)}
+.week-t4{--fill:light-dark(#dcf2f3,#0f363b);--edge:light-dark(#1d7f88,#4fbcc6);--text:light-dark(#08393e,#d6f3f6)}
+.week-t5{--fill:light-dark(#fbe6ef,#47202f);--edge:light-dark(#b0456f,#e183a9);--text:light-dark(#561531,#fde1ed)}
+.week-t6{--fill:light-dark(#eaeefc,#242a52);--edge:light-dark(#5563b8,#8f9cec);--text:light-dark(#1e2660,#e3e7fd)}
+.week-t7{--fill:light-dark(#edf0e0,#2d3418);--edge:light-dark(#6d7a2c,#a9b95a);--text:light-dark(#2e360c,#eef3d3)}
+.week-block.week-clash{--fill:var(--accent-bg);--edge:var(--accent);--text:var(--ink);border-width:2px}
+.week-clash .week-flag{color:var(--accent)}
+.week-block.week-ghost,.week-chip.week-ghost{border-style:dashed;border-width:2px}
+.week-block.week-ghost:not(.week-clash){--fill:var(--raise);--text:var(--ink)}
+.week-untimed{margin-top:var(--s3)}.week-untimed h3{font-size:14px;color:var(--muted);margin-bottom:var(--s1)}
+.week-untimed ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2)}
+.week-chip{min-height:40px;padding:4px 10px;text-align:left;border:1px solid var(--edge);border-left-width:4px;border-radius:6px;background:var(--fill);color:var(--text);cursor:pointer;font-size:14px}
+.week-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:700px){.week-chip{min-height:44px}}
+@media print{.week-grid,.week-block,.week-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}.week-grid{break-inside:avoid}.week-ghost{display:none!important}}

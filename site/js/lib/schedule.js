@@ -1,4 +1,71 @@
-export const clashesWith = (o, list) => list.filter((x) => x.id !== o.id && x.m.some((a) => o.m.some((b) => a[0] === b[0] && a[1] < b[2] && b[1] < a[2])));
-export const conflicts = (l) => l.flatMap((a, i) => clashesWith(a, l.slice(i + 1)).map((b) => [a, b]));
-export const examIssues = () => [];
-export const totals = (l) => ({ lo: l.reduce((s, o) => s + o.u, 0), hi: l.reduce((s, o) => s + (o.u2 ?? o.u), 0), count: l.length, graded: 0, days: new Set(l.flatMap((o) => o.m.map((m) => m[0]))), exams: 0, papers: 0 });
+// Schedule engine: meeting clashes, exam issues and totals. Pure functions, no DOM.
+import { date, time } from './format.js';
+
+const meetings = (o) => o.m ?? [];
+const sameTerm = (a, b) => !a.t || !b.t || a.t === b.t;
+// Touching (one ends at the minute the other starts) is not a clash.
+const overlaps = (a, b) => a[0] === b[0] && a[1] < b[2] && b[1] < a[2];
+
+export const clashesWith = (o, list) => list.filter((x) => x.id !== o.id && sameTerm(o, x) && meetings(x).some((a) => meetings(o).some((b) => overlaps(a, b))));
+export const conflicts = (list) => list.flatMap((a, i) => clashesWith(a, list.slice(i + 1)).map((b) => [a, b]));
+
+// Exam kinds in the catalog. Scheduled: SE, BS (EBB blocked), US (EBB unblocked), SR (remote).
+// Self-scheduled windows: SS, RS, SB, SU (the student picks when, so they never clash).
+// SD is a one-day exam and OR an oral exam: a known day but no fixed hour.
+const WINDOW = new Set(['SS', 'RS', 'SB', 'SU']);
+const TIMED = new Set(['SE', 'BS', 'US', 'SR']);
+const DEFAULT_MINUTES = 180; // used when the catalog gives no length
+
+const dayNumber = (iso) => Math.round(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 864e5);
+const span = (e) => (TIMED.has(e.k) && e.at >= 300 ? [e.at, e.at + (e.h ? e.h * 60 : DEFAULT_MINUTES)] : null);
+
+export function examList(list) {
+  return list.filter((o) => o.ex?.s).map((o) => {
+    const e = o.ex, window = WINDOW.has(e.k);
+    return { o, k: e.k, label: e.d || 'Exam', date: e.s, end: window ? e.e ?? null : null, at: span(e)?.[0] ?? null, h: e.h ?? null, window };
+  }).sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 1e4) - (b.at ?? 1e4) || a.o.title.localeCompare(b.o.title));
+}
+
+export function examIssues(list) {
+  const fixed = examList(list).filter((x) => !x.window), out = [];
+  for (let i = 0; i < fixed.length; i++) for (let j = i + 1; j < fixed.length; j++) {
+    const x = fixed[i], y = fixed[j], a = x.o, b = y.o;
+    if (a.id === b.id || !sameTerm(a, b)) continue;
+    const gap = dayNumber(y.date) - dayNumber(x.date);
+    const p = span(a.ex), q = span(b.ex);
+    if (gap === 0 && p && q && p[0] < q[1] && q[0] < p[1]) out.push({ k: 'overlap', a, b, text: `The exams for ${a.title} and ${b.title} overlap on ${date(x.date)}${x.at === y.at ? ' at ' + time(x.at) : ''}.` });
+    else if (gap === 0) out.push({ k: 'sameday', a, b, text: `${a.title} and ${b.title} both have exams on ${date(x.date)}.` });
+    else if (gap === 1) out.push({ k: 'backtoback', a, b, text: `${a.title} and ${b.title} have exams on back-to-back days (${date(x.date)} and ${date(y.date)}).` });
+  }
+  return out;
+}
+
+export function totals(list) {
+  let lo = 0, hi = 0, graded = 0, exams = 0, papers = 0; const days = new Set();
+  for (const o of list) {
+    lo += o.u ?? 0; hi += o.u2 ?? o.u ?? 0;
+    if (o.gm === 1 || o.gm === 2) graded++;
+    if (o.ex || /^Exam/.test(o.ev ?? '')) exams++;
+    else if (/Paper/.test(o.ev ?? '')) papers++;
+    for (const m of meetings(o)) days.add(m[0]);
+  }
+  return { lo, hi, count: list.length, graded, days, exams, papers };
+}
+
+// Weekdays (1 = Monday) with no class meeting.
+export function freeDays(list) {
+  const { days } = totals(list);
+  return [1, 2, 3, 4, 5].filter((d) => !days.has(d));
+}
+
+// Breaks between classes on the same day: [{day, start, end, minutes}].
+export function gaps(list) {
+  const all = list.flatMap(meetings).sort((a, b) => a[0] - b[0] || a[1] - b[1]), out = [];
+  let day = 0, end = 0;
+  for (const [d, a, b] of all) {
+    if (d !== day) { day = d; end = b; continue; }
+    if (a > end) out.push({ day, start: end, end: a, minutes: a - end });
+    end = Math.max(end, b);
+  }
+  return out;
+}

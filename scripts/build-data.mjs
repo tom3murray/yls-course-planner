@@ -1,19 +1,29 @@
 // data/raw/*.json  ->  site/data/*.json   (see docs/ARCHITECTURE.md for the output format)
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { clean, baseTitle, groupId, slug } from './titles.mjs';
 import { forecastAll } from './forecast.mjs';
-const RAW = new URL('../data/raw/', import.meta.url), OUT = new URL('../site/data/', import.meta.url);
+import { people, publishedChanges } from './diff.mjs';
+export { people };
+// RAW_DIR and OUT_DIR let tests build from a scratch copy.
+const dir = (env, rel) => (env ? pathToFileURL(resolve(env) + '/') : new URL(rel, import.meta.url));
+const RAW = dir(process.env.RAW_DIR, '../data/raw/'), OUT = dir(process.env.OUT_DIR, '../site/data/');
 await mkdir(OUT, { recursive: true });
 const files = (await readdir(RAW)).filter((f) => /^\d{6}\.json$/.test(f)).sort();
 const raws = await Promise.all(files.map(async (f) => JSON.parse(await readFile(new URL(f, RAW), 'utf8'))));
 const status = JSON.parse(await readFile(new URL('_status.json', RAW), 'utf8'));
+// CI passes the live site's checkedAt after a failed or unchanged read, so it never moves backwards.
+const checkedAt = [status.checkedAt, process.env.LAST_CHECKED].filter((d) => d && !Number.isNaN(Date.parse(d))).sort().at(-1);
+const n = status.notice, now = Date.now();
+const notice = n?.text && !(Date.parse(n.from) > now) && !(Date.parse(n.to) < now) ? n.text : null;
+const changelog = await readFile(new URL('../changelog.json', RAW), 'utf8').then(JSON.parse, (e) => { if (e.code === 'ENOENT') return []; throw e; });
 const DAY = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 const ENROLL = { 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' };
 const REQ = [[/Experiential/i, 'exp'], [/Professional Responsibility/i, 'pr'], [/No Drop/i, 'nodrop'], [/Cross-Cultural/i, 'ccc'], [/^First Term/i, 'first'], [/Reading Group/i, 'rg'], [/Criminal Law/i, 'crim'], [/Torts/i, 'torts'], [/New York Bar/i, 'nybar'], [/remote/i, 'remote']];
 const unknownReqs = new Set();
 const reqTags = (l) => l.map((r) => { const m = REQ.find(([x]) => x.test(r)); if (!m) unknownReqs.add(r); return m?.[1] ?? slug(r); });
-export const people = (s) => clean(s).split(/\s*,\s*and\s+|\s+and\s+|\s*,\s*(?!Jr|Sr|II|III|IV)/).map(clean).filter(Boolean);
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
 for (const r of raws) {
@@ -39,7 +49,10 @@ for (const r of raws) {
 const byId = new Map(offerings.map((o) => [o.id, o]));
 const next = terms.at(-1).code;
 forecastAll([...groups.values()], byId, terms);
+// `id` and `offered` are derived again by site/js/lib/data.js, which keeps the first load small.
+const slim = (a, k) => a.map((x) => { const y = { ...x }; delete y[k]; return y; });
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
-await writeFile(new URL('core.json', OUT), `{"v":1,"builtAt":${JSON.stringify(new Date().toISOString())},"checkedAt":${JSON.stringify(status.checkedAt)},"next":"${next}",\n"terms":${line(terms)},\n"offerings":${line(offerings)},\n"groups":${line([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)))},\n"profs":${line([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)))}}\n`);
+await writeFile(new URL('core.json', OUT), `{"v":1,"builtAt":${JSON.stringify(new Date().toISOString())},"checkedAt":${JSON.stringify(checkedAt)},"notice":${JSON.stringify(notice)},"next":"${next}",\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+await writeFile(new URL('changes.json', OUT), `{"entries":${line(publishedChanges(changelog, terms.map((t) => t.code)))}}\n`);
 if (unknownReqs.size) console.log('NOTE unknown requirement labels:', [...unknownReqs]);
 console.log(terms.length, 'terms,', offerings.length, 'offerings,', groups.size, 'courses,', profs.size, 'professors; next =', next);

@@ -1,0 +1,73 @@
+// Everything that must pass before shipping, run in parallel.  npm run check
+// Add --live to also compare 10 random offerings with the public catalog (needs the network).
+import { spawn } from 'node:child_process';
+import { readFile, readdir } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const run = (args) => new Promise((done) => {
+  const p = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+  const timer = setTimeout(() => { out += '\ntimed out after 85s'; p.kill('SIGKILL'); }, 85000);
+  p.on('close', (code) => { clearTimeout(timer); done({ ok: code === 0, out: out.trim() }); });
+});
+const walk = async (d) => { const out = []; for (const e of await readdir(join(root, d), { withFileTypes: true })) out.push(...(e.isDirectory() ? await walk(`${d}/${e.name}`) : [`${d}/${e.name}`])); return out; };
+const read = (f) => readFile(join(root, f));
+
+async function syntax() {
+  const files = [...await walk('site'), ...await walk('scripts'), ...await walk('scraper'), ...await walk('tests')].filter((f) => /\.m?js$/.test(f));
+  const bad = (await Promise.all(files.map((f) => run(['--check', f])))).filter((r) => !r.ok);
+  return { ok: !bad.length, out: bad.length ? bad.map((r) => r.out).join('\n') : `${files.length} files parse` };
+}
+
+// Product rules that can be read straight from the source.
+async function rules() {
+  const bad = [];
+  for (const f of (await walk('site')).filter((f) => /\.(js|css|html)$/.test(f) && !f.startsWith('site/tools/'))) { // tools/ runs on Yale's pages, not ours
+    const src = (await read(f)).toString();
+    src.split('\n').forEach((line, i) => {
+      const at = `${f}:${i + 1}`, code = line.replace(/^\s*(\/\/|\/\*|\*).*/, '');
+      if (f.endsWith('.js')) {
+        if (/(^|[^.\w])(alert|confirm|prompt)\s*\(|window\.(alert|confirm|prompt)\s*\(/.test(code) && !/function\s+(alert|confirm|prompt)/.test(code)) bad.push(`${at}: alert/confirm/prompt`);
+        if (/\.(innerHTML|outerHTML)\s*\+?=|insertAdjacentHTML|document\.write\(/.test(code) && !f.endsWith('lib/desc.js')) bad.push(`${at}: writes HTML from a string`);
+        for (const m of code.matchAll(/(?:^\s*(?:import|export)\b[^'"]*?\bfrom\s*|^\s*import\s*|\bimport\(\s*)['"]([^'"]+)['"]/g)) if (!/^\.\.?\//.test(m[1])) bad.push(`${at}: imports ${m[1]} (no dependencies in site/)`);
+      }
+      if (/—/.test(code.replace(/\[[^\]'"`]*—[^\]'"`]*\]/g, ''))) bad.push(`${at}: em dash in copy`);
+    });
+  }
+  return { ok: !bad.length, out: bad.length ? bad.slice(0, 20).join('\n') : 'no rule violations' };
+}
+
+// First load must stay under 200 KB gzipped: the shell, the start page's scripts and the course list.
+async function size() {
+  const html = (await read('site/index.html')).toString();
+  const seen = new Set(), queue = ['site/index.html', 'site/data/core.json', 'site/js/views/home.js'];
+  for (const m of html.matchAll(/(?:href|src)="((?:css|js|fonts)\/[^"]+)"/g)) queue.push('site/' + m[1]);
+  let total = 0;
+  while (queue.length) {
+    const f = queue.pop(); if (seen.has(f)) continue; seen.add(f);
+    let buf; try { buf = await read(f); } catch { return { ok: false, out: 'first load refers to a missing file: ' + f }; }
+    total += f.endsWith('.woff2') ? buf.length : gzipSync(buf).length;
+    if (f.endsWith('.js')) for (const m of buf.toString().matchAll(/^\s*(?:(?:import|export)\b[^'"`;()=]*?\bfrom\s*|import\s*)['"](\.[^'"]+)['"]/gm)) queue.push(join(f, '..', m[1]));
+  }
+  return { ok: total < 200 * 1024, out: `first load ${(total / 1024).toFixed(0)} KB gzipped in ${seen.size} files (limit 200)` };
+}
+
+const started = Date.now();
+const live = process.argv.includes('--live');
+const jobs = {
+  syntax: syntax(), rules: rules(), size: size(),
+  unit: run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
+  data: run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
+  e2e: run(['tests/e2e/run.mjs']),
+};
+let failed = 0;
+for (const [name, job] of Object.entries(jobs)) {
+  const r = await job; if (!r.ok) failed++;
+  const lines = r.out.split('\n');
+  console.log(`\n== ${name}: ${r.ok ? 'ok' : 'FAILED'}\n${(r.ok ? lines.slice(-1) : lines.slice(-60)).join('\n')}`);
+}
+console.log(`\ncheck: ${failed ? failed + ' failed' : 'all passed'} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+process.exit(failed ? 1 : 0);

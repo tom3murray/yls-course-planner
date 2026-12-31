@@ -1,0 +1,67 @@
+# Course identity and recurrence estimates
+
+## Course identity (`scripts/titles.mjs`)
+A course is identified by its normalised title, because course numbers are not reliable across terms.
+`ALIASES` maps an old slug to the slug used now. Students' saved picks store group ids, so the rules are:
+never delete an alias line, and point every alias straight at the final id (one hop, checked by a test).
+Each group with old ids carries `aliases: [old ids]` in `core.json`, so the site can map a saved or shared
+old id forward.
+
+Candidates were found by comparing titles, descriptions, instructors and course numbers, then judged by hand.
+
+| Merged | Why |
+|---|---|
+| Corruption / democracy (words reordered); state constitutional law / rights; tax "financial" / "finance" basics; memos, briefs (and sentences); international trade seminar / course | Same instructors and number or description; wording change only |
+| Originalism and the Living Constitution (now "Advanced Constitutional Law: ...") | Same number, instructors, description |
+| Brain injury directed research (punctuation); advanced foreign relations and international law (word order); poetry and law reading group | Same instructor, only the title differs |
+| Advanced reentry clinic with and without "Fieldwork" | Same number and instructor |
+| Advanced civil rights advocacy clinic into its seminar | Keeps the number; the fieldwork became a new separate course |
+| Reproductive Rights and Justice Project into Gender and Reproductive Justice Clinic (all four parts) | Clinic renamed; fieldwork, seminar and advanced parts kept apart |
+| Discrimination analyses; Department of Justice; litigating civil rights; reconsideration of the administrative state | Retitled, same instructor, number and description |
+| Employment Discrimination Law into Theory and Practice of Workplace Discrimination Law | Same number, instructor, description |
+| Trade secrets and patents (three titles) | Same number and instructor |
+| History of the common law | Same number and description (new instructor) |
+| Essentials of Research and Writing into Writing and Research for Legal Practice | Same number and description |
+| Property "seminar" (one term) into Property | Same number and description |
+| Criminal Law, and Criminal Law and Administration I, into Criminal Law and Administration | Same basic course |
+| Criminal procedure investigation(s) titles; adjudication with right to counsel | Same subject taught by different professors, so students can compare them |
+| Workplace workshop, human rights workshop, negotiating professionally, Green Haven and two other reading groups | A yearly subtitle on a continuing course |
+
+Deliberately kept apart: seminar, fieldwork, advanced and directed research versions; clinic fieldwork that
+split into separate tracks (housing, veterans, worker and immigrant rights, rule of law, mass incarceration);
+federal criminal justice clinic and the older criminal justice advocacy clinic; securities regulation and the
+differently numbered securities markets course; secured transactions and its drafting add-ons.
+
+## Recurrence estimates (`scripts/forecast.mjs`)
+`g.fc.fall` and `g.fc.spring` estimate the chance of a listing in a future fall or spring. They are guesses,
+never listings. `g.fcWhy` gives one sentence of evidence for each.
+
+The model is a ridge-regularised logistic regression refit at every build on "what was known before term k,
+was it listed in term k?". Inputs: listed last time the season came round; share of past same seasons
+(recent years count more); share of the other season; listed in the past year; seen only once; possible
+alternate-year pattern; how established the latest instructor is; clinic; reading group; required first-term
+course. With fewer than three terms it falls back to the season share.
+
+## Backtest (`node scripts/backtest.mjs`, after `npm run build`)
+Rolling origin: each of Spring 2025 to Spring 2027 is predicted from earlier terms only.
+2,411 course-term forecasts, 30% listed.
+
+| Method | Brier (lower is better) | Precision at 0.75+ | Precision at 0.5+ |
+|---|---|---|---|
+| Model | 0.126 | 83% | 77% |
+| Listed same season last year | 0.242 | 57% | 57% |
+| Weighted season share (old) | 0.149 | 79% | 68% |
+| Base rate | 0.209 | none | none |
+
+| Wording | Forecasts | Mean estimate | Actually listed |
+|---|---|---|---|
+| Very likely (0.75+) | 409 | 86% | 83% |
+| Likely (0.5 to 0.75) | 190 | 60% | 64% |
+| Possible (0.25 to 0.5) | 404 | 36% | 30% |
+| Unlikely (under 0.25) | 1408 | 10% | 10% |
+
+Courses seen once: mean estimate 13%, listed 13%.
+
+Limits: only four falls and four springs exist, and the inputs and the merged titles were chosen while
+looking at this backtest, so treat the figures as somewhat optimistic. The estimates are one term ahead;
+courses two or three years out are less certain. Leave and visiting plans are not in the data.

@@ -1,0 +1,31 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText } from '../../site/js/lib/bids.js';
+import { blank } from '../../site/js/lib/store.js';
+const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
+const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
+const D = { byTerm: new Map([['202701', list]]) };
+
+test('phases for Spring 2027 and an estimated term', () => {
+  const p = (d) => phaseFor('202701', d).id;
+  assert.deepEqual(['2026-10-01', '2026-10-29', '2026-11-05', '2026-12-31', '2027-01-20', '2027-03-01'].map(p), ['before', 'bidding', 'review', 'results', 'adddrop', 'done']);
+  assert.equal(phaseFor('202703', '2026-12-31').estimate, true);
+  assert.ok(KEY_DATES.every((x) => x.term && x.id && x.label && x.start && x.source));
+});
+test('candidates, ordering and list text', () => {
+  const s = blank(); s.sched['202701'] = { active: 0, list: [{ picks: ['1', '2'] }] }; s.interest = { g4: 'must', g3: 'maybe' };
+  const c = candidates(D, s, '202701'); assert.deepEqual(c.map((x) => x.crn), ['1', '2', '4']);
+  s.bids['202701'] = { order: { limited: ['2', '1'] } };
+  const plan = bidPlan(c, bidsOf(s, '202701'));
+  assert.deepEqual(plan[0].items.map((x) => x.crn), ['2', '1']);
+  assert.match(listText(plan, 'Spring 2027'), /1\. C2 .*CRN 2/);
+  assert.deepEqual(move([1, 2, 3], 2, 0), [3, 1, 2]); assert.deepEqual(move([1, 2], 0, -1), [1, 2]);
+});
+test('replacements do not clash and respect enrollment after results', () => {
+  const r = alternatives({ D, state: blank(), term: '202701', target: list[1], keep: [list[0]], listed: [list[0], list[1]], after: true, max: 9 });
+  assert.deepEqual(r.map((x) => x.crn).sort(), ['4', '5']);
+});
+test('detects materials with a short quote', () => {
+  const m = detectMaterials('About the course. Course Application Information: Students should submit a statement of interest and a CV by Friday.');
+  assert.deepEqual(m.needs, ['statement', 'resume or CV']); assert.ok(m.quote.split(' ').length <= 8);
+  assert.equal(detectMaterials('We study financial statements and applications of law.'), null);
+});

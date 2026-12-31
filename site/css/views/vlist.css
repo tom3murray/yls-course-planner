@@ -1,1 +1,8 @@
-/* vlist */
+/* Long lists (components/vlist.js): rows out of view skip layout and paint but stay findable. */
+.vlist-row { content-visibility: auto; contain-intrinsic-size: auto var(--vlist-est, 88px); }
+.vlist-row:focus-within { content-visibility: visible; }
+.vlist-empty { padding: 1rem 0; }
+/* App shell (js/app.js): focus moves to main after navigation without drawing a ring around the whole page. */
+#main:focus { outline: none; }
+.update-note { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border: 1px solid; border-radius: 10px; background: Canvas; color: CanvasText; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
+.update-note button { min-height: 44px; }

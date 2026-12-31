@@ -1,0 +1,76 @@
+import { readFile } from 'node:fs/promises';
+import { assert, seeded, next, stateOf, mainText } from '../helpers.mjs';
+
+async function shareLink(s) {
+  await s.page.getByRole('button', { name: /^Share/ }).first().click();
+  const input = s.page.getByRole('dialog').locator('input[readonly]').first();
+  await input.waitFor();
+  await s.page.waitForFunction(() => document.querySelector('dialog input[readonly]')?.value.includes('#/s/'));
+  return input.inputValue();
+}
+const activePicks = (st) => [...st.sched[next].list[st.sched[next].active].picks].sort();
+
+export default {
+  async 'schedule share link opens in a fresh browser and copies'(t) {
+    const a = await t.open({ state: seeded() });
+    await a.goto('next');
+    const url = await shareLink(a);
+    assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
+    assert.ok(!url.includes('Ask around'), 'notes are not in the link');
+    const b = await t.open();
+    await b.page.goto(url); await t.ready(b.page);
+    assert.match(await b.page.locator('h1').innerText(), /shared .*schedule/i);
+    await b.page.getByRole('button', { name: /Copy into my schedule A/ }).click();
+    assert.deepEqual(activePicks(await stateOf(b.page)), activePicks(seeded()));
+    assert.deepEqual((await stateOf(b.page)).notes, {});
+  },
+  async 'plan share link opens in a fresh browser and copies'(t) {
+    const a = await t.open({ state: seeded() });
+    await a.goto('plan');
+    const url = await shareLink(a);
+    assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
+    const b = await t.open();
+    await b.page.goto(url); await t.ready(b.page);
+    assert.match(await b.page.locator('h1').innerText(), /shared course plan/i);
+    await b.page.getByRole('button', { name: 'Copy into my plan' }).click();
+    const plan = (await stateOf(b.page)).plan, want = seeded().plan;
+    for (const [term, list] of Object.entries(want)) assert.equal(plan[term]?.length, list.length, `term ${term} copied completely`);
+  },
+  async 'backup file restores everything in another browser'(t) {
+    const a = await t.open({ state: seeded() });
+    await a.goto('data');
+    const [dl] = await Promise.all([a.page.waitForEvent('download'), a.page.getByRole('button', { name: 'Download backup' }).click()]);
+    const buffer = await readFile(await dl.path());
+    assert.ok(!/eval/i.test(buffer.toString().replace(/"evals?[A-Za-z]*":(\{\}|null|false)/g, '')), 'backup holds no evaluations');
+    const b = await t.open();
+    await b.goto('data');
+    const pick = (file) => b.page.getByLabel('Load a backup file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: file });
+    await pick(Buffer.from('this is not a backup'));
+    await b.page.waitForTimeout(300);
+    assert.equal(await stateOf(b.page), null, 'a bad file changes nothing');
+    await pick(buffer);
+    await b.page.waitForTimeout(300);
+    const confirm = b.page.locator('.data-confirm button').first();
+    if (await confirm.count()) await confirm.click();
+    await b.page.waitForTimeout(300);
+    const got = await stateOf(b.page), want = seeded();
+    for (const k of ['profile', 'interest', 'notes', 'plan', 'sched']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
+  },
+  async 'second visit works with the server gone'(t) {
+    const own = await t.startServer();
+    try {
+      const s = await t.open({ base: own.base, state: seeded() });
+      await s.page.goto(own.base + '?sw'); await t.ready(s.page);
+      const sw = await s.page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 4000))]));
+      assert.ok(sw, 'no service worker is registered, so the site cannot open offline');
+      await s.page.reload(); await t.ready(s.page);
+      await s.page.waitForTimeout(800);
+      await own.stop();
+      s.problems.length = 0;
+      for (const route of ['', 'next', 'plan', 'courses']) {
+        await s.page.goto(own.base + '?sw#/' + route); await s.page.reload(); await t.ready(s.page);
+        assert.ok(!/did not load|went wrong/i.test(await mainText(s.page)), `#/${route} offline: ` + (await mainText(s.page)).slice(0, 120));
+      }
+    } finally { await own.stop(); }
+  },
+};

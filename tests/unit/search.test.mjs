@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { makeSearch } from '../../site/js/lib/search.js';
+import { indexCore } from '../../site/js/lib/data.js';
+
+const D = indexCore(JSON.parse(await readFile(new URL('../../site/data/core.json', import.meta.url))));
+const S = makeSearch(D);
+const top = (q, n = 3) => S.groups(q).slice(0, n).map((g) => g.title);
+
+test('empty queries return null and nonsense returns nothing', () => {
+  for (const q of ['', '  ', '!!']) assert.equal(S.groups(q), null);
+  assert.equal(S.offerings(D.next, ''), null);
+  assert.equal(S.profs(''), null);
+  assert.deepEqual(S.groups('zzqxv'), []);
+});
+
+test('student shorthand finds the course first', () => {
+  const cases = {
+    'crim pro': /^Criminal Procedure/, 'crim law': /^Criminal Law/, 'biz orgs': /^Business Organizations$/, bizorg: /^Business Organizations$/,
+    corporations: /^Business Organizations$/, admin: /^Administrative Law$/, 'con law': /Constitutional Law/, 'fed courts': /^Federal Courts/,
+    'fed income tax': /^Federal Income Tax/, tax: /Tax/, IP: /^Intellectual Property/, 'T&E': /Trusts and Estates|Estate and Gift/, PR: /^Professional Responsibility$/,
+    'prof resp': /^Professional Responsibility$/, ethics: /Professional Responsibility|Ethic/, evidence: /^Evidence$/, 'civ pro': /^Procedure I$/,
+    'stat interp': /Statutory Interpretation/, antitrust: /^Antitrust$/, natsec: /National Security|NatlSecurity|Nat'lSecurity/, SCOTUS: /Supreme Court/,
+    mfia: /^Media Freedom/, wirac: /Worker and Immigrant Rights/,
+  };
+  for (const [q, re] of Object.entries(cases)) assert.match(top(q, 1)[0] ?? '(nothing)', re, q);
+});
+
+test('prefixes, typos, accents, several words, professor and numbers', () => {
+  assert.equal(top('busin organ')[0], 'Business Organizations');
+  assert.equal(top('evidnece')[0], 'Evidence');
+  assert.equal(top('administratve law')[0], 'Administrative Law');
+  assert.equal(top('Évidence')[0], 'Evidence');
+  const o = D.byTerm.get(D.next).find((x) => x.prof.length);
+  const last = o.prof[0].split(' ').at(-1);
+  assert.ok(S.offerings(D.next, `${o.title} ${last}`).includes(o));
+  assert.ok(S.offerings(D.next, o.crn).includes(o));
+  assert.ok(S.offerings(D.next, o.num).includes(o));
+  assert.ok(S.profs(last.slice(0, 4)).some((p) => p.name === o.prof[0]));
+  assert.ok(S.offerings(D.next, o.title).every((x) => x.t === D.next));
+});
+
+test('each keystroke is fast', () => {
+  const S2 = makeSearch(D);
+  S2.groups('a'); S2.offerings(D.next, 'a'); S2.profs('a');
+  let n = 0, total = 0, worst = 0;
+  for (const q of ['crim pro', 'business organizations', 'administratve', 'federal income tax', 'gluck', 'constitutionl law']) {
+    for (let i = 1; i <= q.length; i++) for (const run of [(s) => S2.groups(s), (s) => S2.offerings(D.next, s), (s) => S2.profs(s)]) {
+      const t = performance.now(); run(q.slice(0, i)); const d = performance.now() - t;
+      n++; total += d; worst = Math.max(worst, d);
+    }
+  }
+  assert.ok(total / n < 5, `mean ${(total / n).toFixed(2)} ms`);
+  assert.ok(worst < 40, `worst ${worst.toFixed(1)} ms`); // generous: shared CI machines stall
+  console.log(`search per keystroke: mean ${(total / n).toFixed(2)} ms, worst ${worst.toFixed(1)} ms`);
+});

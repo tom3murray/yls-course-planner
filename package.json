@@ -8,6 +8,7 @@
     "build": "node scripts/build-data.mjs",
     "test": "node --test \"tests/unit/*.test.mjs\"",
     "e2e": "node tests/e2e/run.mjs",
+    "check": "node scripts/check.mjs",
     "serve": "node scripts/serve.mjs"
   },
   "devDependencies": { "playwright": "1.63.0" }

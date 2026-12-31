@@ -1,1 +1,134 @@
-export const encodeShare = async (o) => ''; export const decodeShare = async (s) => null;
+// Share links, device transfer and backup validation. Payload: '1' + base64url(deflate-raw(JSON)), or '0' + base64url(JSON).
+// Share links carry only a schedule or a plan. Notes, bids, interest ratings and evaluations are never read here.
+import { blank } from './store.js';
+
+const MAX_TEXT = 200000, MAX_SHARE = 16000, MAX_BACKUP = 150000;
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);
+const crn = (x) => typeof x === 'string' && /^\d{4,6}$/.test(x);
+const gid = (x) => typeof x === 'string' && /^[\w.&-]{1,160}$/.test(x) && !BAD.has(x);
+const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field'];
+const TAGS = ['saw', 'sp', 'pr', 'exp'];
+
+function entry(e) {
+  if (!isObj(e)) return null;
+  const out = {};
+  if (gid(e.g)) out.g = e.g;
+  if (crn(e.crn)) out.crn = e.crn;
+  if (Number.isFinite(e.u) && e.u > 0 && e.u <= 30) out.u = e.u;
+  if (TAGS.includes(e.tag)) out.tag = e.tag;
+  if (KINDS.includes(e.kind)) out.kind = e.kind;
+  if (str(e.custom, 120).trim()) out.custom = str(e.custom, 120);
+  return out.g || out.custom ? out : null;
+}
+export function cleanPlan(plan) {
+  const out = {}; let n = 0;
+  if (!isObj(plan)) return out;
+  for (const [t, list] of Object.entries(plan).slice(0, 24)) {
+    if (!term(t) || !Array.isArray(list)) continue;
+    const l = list.slice(0, 20).map(entry).filter(Boolean);
+    if (l.length && (n += l.length) <= 120) out[t] = l;
+  }
+  return out;
+}
+
+// compact array form <-> object form
+function pack(o) {
+  if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? ''];
+  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map((e) => {
+    const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
+  })]))];
+  if (o.kind === 'backup') return ['b', o.state];
+  throw new Error('Unknown kind of link');
+}
+function unpack(a) {
+  if (!Array.isArray(a)) return null;
+  if (a[0] === 's') {
+    if (!term(a[1]) || !Array.isArray(a[2]) || !a[2].length || a[2].length > 30 || !a[2].every(crn)) return null;
+    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40) };
+  }
+  if (a[0] === 'p') {
+    if (!isObj(a[3])) return null;
+    const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, Array.isArray(l) ? l.map((e) => Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5] } : null) : null]));
+    const plan = cleanPlan(raw);
+    return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan } : null;
+  }
+  if (a[0] === 'b') { const state = sanitizeState(a[1]); return state && { kind: 'backup', state }; }
+  return null;
+}
+
+const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function pipe(bytes, stream, limit) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if ((n += value.length) > limit) { reader.cancel().catch(() => {}); throw new Error('too large'); }
+    parts.push(value);
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+export async function encodeShare(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(pack(obj)));
+  try {
+    const small = await pipe(bytes, new CompressionStream('deflate-raw'), MAX_TEXT * 2);
+    if (small.length < bytes.length) return '1' + b64(small);
+  } catch { /* no CompressionStream: send it uncompressed */ }
+  return '0' + b64(bytes);
+}
+// -> object, or null for anything damaged, oversized or unrecognised.
+export async function decodeShare(s) {
+  try {
+    if (typeof s !== 'string' || s.length > MAX_BACKUP || !/^[01][\w-]+$/.test(s)) return null;
+    let bytes = unb64(s.slice(1));
+    if (s[0] === '1') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_TEXT);
+    const a = JSON.parse(new TextDecoder().decode(bytes));
+    if (a?.[0] !== 'b' && s.length > MAX_SHARE) return null;
+    return unpack(a);
+  } catch { return null; }
+}
+
+// Free-form data (prefs, bids): keep plain JSON, bounded, no prototype keys.
+function plain(x, depth = 0) {
+  if (x === null || typeof x === 'boolean') return x;
+  if (typeof x === 'number') return Number.isFinite(x) ? x : null;
+  if (typeof x === 'string') return x.slice(0, 5000);
+  if (depth > 6) return null;
+  if (Array.isArray(x)) return x.slice(0, 500).map((v) => plain(v, depth + 1));
+  if (!isObj(x)) return null;
+  return Object.fromEntries(Object.entries(x).slice(0, 2000).filter(([k]) => !BAD.has(k)).map(([k, v]) => [k, plain(v, depth + 1)]));
+}
+// Turns untrusted JSON into a safe state object, or null if it is not planner data at all.
+export function sanitizeState(s) {
+  if (!isObj(s) || s.v !== 1) return null;
+  const out = blank(), each = (x) => (isObj(x) ? Object.entries(x).slice(0, 3000).filter(([k]) => !BAD.has(k)) : []);
+  const p = isObj(s.profile) ? s.profile : {};
+  out.profile = { start: term(p.start) ? p.start : null, grad: term(p.grad) ? p.grad : null, joint: p.joint === true };
+  for (const [k, v] of each(s.interest)) if (gid(k) && ['must', 'want', 'maybe', 'no'].includes(v)) out.interest[k] = v;
+  for (const [k, v] of each(s.notes)) if (gid(k) && typeof v === 'string') out.notes[k] = v.slice(0, 5000);
+  for (const [t, x] of each(s.sched)) {
+    if (!term(t) || !Array.isArray(x?.list)) continue;
+    const list = x.list.slice(0, 6).map((l, i) => ({ name: str(l?.name, 40) || 'ABCDEF'[i], picks: Array.isArray(l?.picks) ? l.picks.filter(crn).slice(0, 40) : [] }));
+    while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
+    out.sched[t] = { active: Number.isInteger(x.active) && x.active >= 0 && x.active < list.length ? x.active : 0, list };
+  }
+  for (const [t, v] of each(s.bids)) if (term(t) && isObj(v)) out.bids[t] = plain(v);
+  out.plan = cleanPlan(s.plan);
+  out.prefs = plain(isObj(s.prefs) ? s.prefs : {});
+  return out;
+}
+export const BACKUP_APP = 'yls-course-planner';
+export const makeBackup = (state, now = new Date()) => JSON.stringify({ app: BACKUP_APP, saved: now.toISOString(), state }, null, 1);
+export function readBackup(text) {
+  try {
+    if (typeof text !== 'string' || text.length > 3e6) return null;
+    const j = JSON.parse(text);
+    if (j?.app !== BACKUP_APP) return null;
+    const state = sanitizeState(j.state);
+    return state && { saved: str(j.saved, 30), state };
+  } catch { return null; }
+}
