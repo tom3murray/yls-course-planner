@@ -179,8 +179,8 @@ export function mount(el, { D, store }) {
       l.length > 0 && h('ul.plan-cards', l.map((e, i) => card(e, i, term, all))),
       low && h('p.muted.small.plan-low', 'Under 12 units. Is anything missing?'),
       ph === 'next' ? h('p.plan-go.no-print', l.length > 0 && `From ${schedName()}. `, toSchedule(l.length ? 'Change it' : `Make your ${NEXT} schedule`, { 'data-f': term + '|add' }))
-        : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn') + '.no-print', l.length ? 'Edit' : [icon('plus'), 'Add what I took'], () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
-          : !first && btn('.link.plan-add.no-print', [icon('plus'), 'Add a course'], () => openPicker({ term }), props('Add a course to')),
+        : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn') + '.no-print', l.length ? 'Edit' : 'Add what I took', () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
+          : !first && btn('.link.plan-add.no-print', 'Add a course', () => openPicker({ term }), props('Add a course to')),
       msgs.length > 0 && h('footer', msgs.map((w) => h('p', icon('warn'), h('span', w)))));
   }
 
@@ -200,7 +200,7 @@ export function mount(el, { D, store }) {
       btn('', 'Delete this plan', () => { const undo = store.removePlan(p.active); toast(`Deleted ${name}.`, { label: 'Undo', onClick: undo }); }, { 'data-f': 'top|delete' })];
   }
 
-  const share = () => btn('', [icon('share'), 'Share plan'], async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
+  const share = () => btn('', 'Share plan', async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
   function render() {
     const st = S(), phone = matchMedia('(max-width:760px)').matches; if (!st.profile.start) { reqs = null; return setup(); }
     const ts = terms(), key = document.activeElement?.dataset?.f, all = whole(), years = P.yearsOf(ts, P.isTransfer(st));

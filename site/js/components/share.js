@@ -18,8 +18,8 @@ export async function copyText(text, input) {
 export function linkBox(url, title) {
   const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, onFocus: (e) => e.target.select() });
   return h('div.share-link', h('div.row',
-    h('button.btn.primary', { type: 'button', onClick: () => copyText(url, input) }, icon('link'), 'Copy link'),
-    navigator.share && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share')), input);
+    h('button.btn.primary', { type: 'button', onClick: () => copyText(url, input) }, 'Copy link'),
+    navigator.share && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
 }
 
 function calendarBox(term, list, store) {
