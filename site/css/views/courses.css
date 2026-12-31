@@ -25,7 +25,7 @@
 .cadd.btn{min-height:34px;padding:0 var(--s3);font-size:15px}@media(min-width:1081px){.crow .cadd.btn{margin-block:-6px}}.cadd.is-on{background:none;border-color:transparent;color:var(--muted)}.cadd.is-on:hover{border-color:var(--line);color:var(--ink)}
 .cacts .cadd{width:100%}.cfoot{margin:var(--s4) 0 0}
 .cw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.courses .cpart{margin:0;padding:var(--s6) 0 var(--s2);border-bottom:1px solid var(--line);font-size:16px}.vlist-row:first-child>.cpart{padding-top:var(--s4)}.courses .cpart.is-mine{padding-block:0}.is-mine button{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:44px;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}.is-mine .icon{width:14px;height:14px}.is-mine button:hover{color:var(--link)}.is-mine [aria-expanded=true] .icon{rotate:180deg}
+.courses .cpart{margin:0;padding:var(--s6) 0 var(--s2);border-bottom:1px solid var(--line);font-size:16px}.vlist-row:first-child>.cpart{padding-top:var(--s4)}
 /* Where the schedule stands, while choosing classes */
 .cbar{position:sticky;bottom:var(--bar-h);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:auto;padding:8px 0;font-weight:600}.cbar::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);background:var(--panel);border-top:1px solid var(--line)}.cbar .btn{flex:none}.is-long{padding-bottom:var(--s6)!important}
 @media(prefers-reduced-motion:no-preference){.is-hit{border-radius:6px;animation:hit .9s ease-out}@keyframes hit{0%,35%{background:var(--ok-bg);color:var(--ok);box-shadow:0 0 0 6px var(--ok-bg)}}}
@@ -67,3 +67,6 @@ body:has(.cbar) .toasts{bottom:calc(var(--bar-h) + 72px)}html[data-typing] .cbar
 @media(max-width:900px){.course-cols{grid-template-columns:minmax(0,1fr);gap:var(--s5)}.course .course-cols>:is(.course-side,section){grid-area:auto}.course section{margin-top:var(--s5)}}
 /* With a mouse too, a title and the professor under it are each 24px high to the pointer, without moving anything. */
 @media(min-width:761px){.crow h2 .offer-title{padding-block:3px 1px;margin-block:-3px -1px}.crow :is(.c-prof,.c-who) a{padding-block:1px 4px;outline-offset:0}}
+
+/* My own classes, on top of the list: the same blue as the page, so that they stand apart without a heading */
+.is-next .vlist-row:has(>.crow.is-in){background:color-mix(in srgb,var(--link) 9%,transparent)}.is-next .vlist-row:has(>.crow.is-in:hover){background:color-mix(in srgb,var(--link) 14%,transparent)}.is-next .crow.is-in .cadd.is-on{color:var(--link)}

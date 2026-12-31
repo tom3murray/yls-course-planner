@@ -62,7 +62,7 @@ export default {
   },
   async 'next term: no Fridays in one click, and what clashes comes after what fits'(t) {
     const [a, b] = clashingPair(), s = await t.open({ state: sched(a.crn) }), p = s.page; await s.goto('next');
-    await p.getByRole('heading', { name: 'Clash with my schedule' }).waitFor({ state: 'attached' }); const heads = await p.locator('.cpart').evaluateAll((l) => l.map((e) => e.textContent)); assert.equal(heads[0], 'On my schedule (1)'); assert.ok(heads.indexOf('Clash with my schedule') > heads.indexOf('Other classes'));
+    await p.getByRole('heading', { name: 'Clash with my schedule' }).waitFor({ state: 'attached' }); const heads = await p.locator('.cpart').evaluateAll((l) => l.map((e) => e.textContent)); assert.ok(!heads.some((x) => /^(On my schedule|Other classes)/.test(x)));
     await p.getByLabel('Order').selectOption('name'); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'by name it is one alphabet'); await p.locator(`article[data-id="${b.id}"]`).waitFor({ state: 'attached' });
     await p.getByRole('button', { name: 'Filters' }).click(); await p.getByRole('button', { name: /^Fri/ }).click(); await p.getByRole('button', { name: 'Remove filter: No class on Friday' }).waitFor();
     const left = new Set(await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))); for (const o of nextOfferings) if (o.m.some((m) => m[0] === 5) && !o.req.includes('first')) assert.ok(!left.has(o.id), o.title);
@@ -91,13 +91,13 @@ export default {
     await search(s).fill(String(o.crn)); await p.locator('.cadd').first().click(); await p.locator('.cbar', { hasText: 'Choose units for 1 class' }).waitFor(); await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: `${o.u2} units` }).click(); await p.locator('.cbar', { hasText: `${o.u2} units` }).waitFor(); await p.waitForFunction(() => !history.state?.dlg);
     await nav(p, ''); assert.equal(await p.locator('.unit-pick').inputValue(), String(o.u2)); await p.locator('.unit-pick').selectOption(String(o.u)); await p.waitForFunction((n) => document.querySelector('.next-sum strong').textContent === n, `${o.u} unit${o.u === 1 ? '' : 's'}`); assert.deepEqual(s.problems, []); await s.close();
   },
-  async 'my classes are one line, and a class moves there and back at once'(t) {
+  async 'my classes are on top without a heading, and a class moves there and back at once'(t) {
     const [a, b] = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.u2 && !o.pair?.length && !o.req.includes('first')), s = await t.open({ state: sched(a.crn) }), p = s.page; await s.goto('next');
-    const mine = p.getByRole('button', { name: /^On my schedule/ }), row = (o) => p.locator(`article[data-id="${o.id}"]`), ids = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id));
-    await row(b).waitFor({ state: 'attached' }); assert.equal(await row(a).count(), 0); const at = (await ids()).indexOf(b.id), after = (await ids())[at + 1];
-    await row(b).locator('.cadd').focus(); const y = (await row(b).boundingBox()).y; await p.keyboard.press('Enter'); await p.getByRole('button', { name: 'On my schedule (2)' }).waitFor(); assert.equal(await row(b).count(), 0);
-    assert.equal(await p.evaluate(() => document.activeElement.dataset.id), after, 'the focus is on the class that took its place'); assert.ok(Math.abs((await p.locator(`article[data-id="${after}"]`).boundingBox()).y - y) < 60, 'the list did not jump, beyond a clash that is now said');
-    await p.waitForTimeout(450); await mine.click(); await row(b).locator('.cadd').click(); await p.getByRole('button', { name: 'On my schedule (1)' }).waitFor(); assert.ok((await ids()).indexOf(b.id) > 0, 'back among the others');
+    const row = (o) => p.locator(`article[data-id="${o.id}"]`), ids = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id));
+    await row(b).waitFor({ state: 'attached' }); assert.equal((await ids())[0], a.id); assert.equal(await p.locator('.cpart', { hasText: /schedule$|Other/ }).filter({ hasNotText: 'Clash' }).count(), 0, 'no heading'); assert.match(await row(a).getAttribute('aria-label'), /on my schedule$/); const at = (await ids()).indexOf(b.id), after = (await ids())[at + 1];
+    await row(b).locator('.cadd').focus(); const y = (await row(b).boundingBox()).y; await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+    assert.ok([after, b.id].includes(await p.evaluate(() => document.activeElement.closest('.crow')?.dataset.id)), 'the focus stays with the class, or goes to the next one when it moves up'); assert.ok(Math.abs((await p.locator(`article[data-id="${after}"]`).boundingBox()).y - y) < 60, 'the list did not jump, beyond a clash that is now said');
+    await p.waitForTimeout(450); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); assert.deepEqual((await ids()).slice(0, 2).sort(), [a.id, b.id].sort()); await row(b).locator('.cadd').click(); await p.waitForTimeout(300); assert.ok((await ids()).indexOf(b.id) > 1, 'back among the others');
     await p.waitForTimeout(450); await row(b).locator('.cadd').dblclick(); await p.waitForTimeout(300); assert.deepEqual((await stateOf(p)).sched[next].list[0].picks, [a.crn, b.crn], 'a double click adds one class');
   },
   async 'class details stand beside the list, and another class takes their place'(t) {

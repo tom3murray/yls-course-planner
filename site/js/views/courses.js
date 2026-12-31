@@ -62,7 +62,7 @@ const ethics = (r) => !r.part && /ethics|professional responsib|legal profession
 const PARTS = ['', 'Clinics, reading groups and workshops', 'Fieldwork and directed research', 'Not listed in recent years'];
 
 // Remembered while the page stays open, for each view on its own.
-const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: { next: 'big', long: 'common' }, clash: null, open: { next: false, long: false }, mine: false, active: { next: null, long: null } };
+const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: { next: 'big', long: 'common' }, clash: null, open: { next: false, long: false }, active: { next: null, long: null } };
 // A new or different schedule starts with the whole list of next term's classes: an old search would hide what the student came to add.
 let watched = false, moved = false, wrote = ''; // moved: since the list was last open. wrote: the address it last gave itself
 function watch(store, term) {
@@ -160,15 +160,15 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const w = (t) => h('span.cw', t), sr = (t) => h('span.sr-only', t), cell = (cls, ...v) => h('div.' + cls, ...v);
   const opens = (fn) => (e) => { if (!e.target.closest('a,button') && !String(getSelection())) fn(); };
   function classRow(o) {
-    const limit = honorsWords(o), btn = h('button.btn.cadd', { type: 'button', onClick: () => toggle(o, ctx) }), note = h('p.cnote'), size = cell('c-size'), facts = h('p.c-facts'), wk = workOf(o), seats = o.cap ? `${n(o.cap, 'seat')} now` : '', times = o.m.length ? meets(o.m).split('; ') : [];
+    const limit = honorsWords(o), btn = h('button.btn.cadd', { type: 'button', onClick: () => toggle(o, ctx) }), note = h('p.cnote'), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), wk = workOf(o), seats = o.cap ? `${n(o.cap, 'seat')} now` : '', times = o.m.length ? meets(o.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': nameOf(o, D), onClick: opens(() => openOffering(o, ctx)) },
-      cell('c-title', h('h2', { 'aria-level': '3' }, h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, o.title)), h('p.c-prof', profLinks(o, D)), note),
+      cell('c-title', h('h2', { 'aria-level': '3' }, h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, o.title), onIt), h('p.c-prof', profLinks(o, D)), note),
       cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time', h('small', units(o).replace('–', ' to '))),
       // On a wide screen each fact has its own column. On a phone the ones that decide are one line, and the rest is in the details (css/views/courses.css).
       size, cell(wk ? 'c-work' : 'c-work.muted', sr('Exam or paper: '), wk || 'None'), cell(/^40/.test(limit) ? 'c-limit' : 'c-limit.muted', limit === 'Not stated' ? '' : [sr('Honors limit: '), limit]), facts, btn);
     row.refresh = () => {
       const on = store.picksOf(term).includes(o.crn), list = notesOf(o, ctx), last = lastSize(o, D);
-      paintAdd(btn, o, store, nameOf(o, D)); row.classList.toggle('is-in', on); note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft); note.classList.toggle('is-ink', ['taken', 'twin'].includes(list[0]?.k));
+      paintAdd(btn, o, store, nameOf(o, D)); row.classList.toggle('is-in', on); row.setAttribute('aria-label', nameOf(o, D) + (on ? ', on my schedule' : '')); onIt.textContent = on ? ', on my schedule' : ''; note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft); note.classList.toggle('is-ink', ['taken', 'twin'].includes(list[0]?.k));
       const way = o.en === 'open' ? '' : enrollHow(o).replace(/^See .*/, ''); // open to anyone is the usual way, so only another one is worth a word
       // The students last time, and never the seats of that year: the seats here are this term's.
       const past = last && sizeWords({ ...last, cap: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, '');
@@ -208,7 +208,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     row.refresh(); return row;
   }
   const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 104 : 190) : 74,
-    render: (r) => { if (r.mine) return h('h2.cpart.is-mine', h('button', { type: 'button', 'aria-expanded': String(kept.mine), onClick: () => { kept.mine = !kept.mine; paint(); } }, `${r.head} (${r.mine})`, icon('down'))); if (r.head) return h('h2.cpart', r.head); if (!next) return courseRow(r); let x = drawnRows.get(r.id); if (!x) drawnRows.set(r.id, (x = classRow(r))); return x; } });
+    render: (r) => { if (r.head) return h('h2.cpart', r.head); if (!next) return courseRow(r); let x = drawnRows.get(r.id); if (!x) drawnRows.set(r.id, (x = classRow(r))); return x; } });
   if (fresh) vl.el.vlist.restore = () => (scrollTo(0, 0), 0); // and from its top, not from the old place
 
   // ---- what the list holds
@@ -244,8 +244,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     for (const [k,,, opts] of GROUPS) for (const [i, x] of [...panel.querySelector(`[data-filter=${k}]`).options].entries()) if (x.value) x.textContent = x.value === F[k] ? opts[i][1] : `${opts[i][1]} (${t[k][x.value] ?? 0})`;
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
-    const of = next ? (o) => { const p = partOf(o); return p < 0 ? 'On my schedule' : p === 1 ? 'Clash with my schedule' : p ? PARTS[p - 1] : bySizes() && usualSize(o) == null ? 'Classes with no past enrollment to compare' : mineFirst.size ? 'Other classes' : ''; } : (r) => PARTS[r.part];
-    const out = []; let at = ''; for (const x of list) { const t = of(x), my = next && mineFirst.has(x.id); if (t !== at) { at = t; out.push({ head: t, mine: my && list.filter((y) => mineFirst.has(y.id)).length }); } if (!my || kept.mine) out.push(x); } return out; // my own classes are one line until it is opened
+    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 1 ? 'Clash with my schedule' : p ? PARTS[p - 1] : bySizes() && usualSize(o) == null ? 'Classes with no past enrollment to compare' : ''; } : (r) => PARTS[r.part];
+    const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; if (t) out.push({ head: t }); } out.push(x); } return out; // my own classes are on top, marked by their rows and not by a heading
   };
   // What a search found beyond titles. who: the professors it names. also: classes whose description has the words, read only when few titles do, a moment after the typing stops.
   const found = { who: [], q: '', also: null }, people = h('div.cpeople', { hidden: true }), S = () => (next ? search : index.search); let readT;
@@ -315,15 +315,15 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // Before a link leads away, the address gets the last words typed. The tab one is on goes to the top and keeps the filters.
   const onClick = (e) => { address(); if (e.target.closest?.('a')?.getAttribute('href') === key && location.hash !== key && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button)) { e.preventDefault(); scrollTo(0, 0); } };
   addEventListener('click', onClick, true);
-  // A class that was added goes under "On my schedule" at once, and one that was removed goes back. The place on the page and the focus stay.
+  // A class that was added goes to the top at once, and one that was removed goes back. The place on the page and the focus stay.
   let shifted = 0; const twice = (e) => { if (e.detail && e.target.closest('.cadd') && performance.now() - shifted < 400) { e.preventDefault(); e.stopPropagation(); } }; // the second half of a double click would land on the next class
   if (next) vl.el.addEventListener('click', twice, true);
   function regroup() {
     const now = picks().map((o) => o.id); if (now.length === mineFirst.size && now.every((id) => mineFirst.has(id))) return F.fit && paint();
-    const went = new Set([...now, ...mineFirst].filter((id) => !(now.includes(id) && mineFirst.has(id)))), hold = rowsIn().find((r) => r.getBoundingClientRect().top > 0 && !went.has(idIn(r))), y = hold?.getBoundingClientRect().top, row = document.activeElement?.closest?.('.crow'), at = row && vl.el.contains(row) ? items.findIndex((x) => x.id === idIn(row)) : -1, id = items[at]?.id, still = clashing();
-    mineFirst = new Set(now); kept.clash = clash = new Set([...clash].filter((x) => still.has(x))); paint(); if (kept.q.next.trim()) return;
-    shifted = performance.now(); const same = hold && rowsIn().find((r) => idIn(r) === idIn(hold)); if (same && scrollY > 0) scrollBy(0, same.getBoundingClientRect().top - y); // what is being read stays where it is
-    if (at >= 0 && items[at]?.id !== id) { const to = items[Math.min(at, items.length - 1)], r = to && rowsIn().find((x) => idIn(x) === to.id); if (r) { r.focus({ preventScroll: true }); mark(to.id); } }
+    const went = new Set([...now, ...mineFirst].filter((id) => !(now.includes(id) && mineFirst.has(id)))), hold = rowsIn().find((r) => r.getBoundingClientRect().top > 0 && !went.has(idIn(r))), y = hold?.getBoundingClientRect().top, row = document.activeElement?.closest?.('.crow'), at = row && vl.el.contains(row) ? items.findIndex((x) => x.id === idIn(row)) : -1, id = items[at]?.id, below = at < 0 ? null : (items.slice(at + 1).find((x) => x.id && !went.has(x.id)) ?? items.slice(0, at).reverse().find((x) => x.id && !went.has(x.id)))?.id, still = clashing(), was = scrollY;
+    mineFirst = new Set(now); kept.clash = clash = new Set([...clash].filter((x) => still.has(x))); if (at >= 0 && !kept.q.next.trim()) document.activeElement.blur(); paint(); if (kept.q.next.trim()) return; // a row that moves to the top must not take the page along
+    shifted = performance.now(); const same = hold && rowsIn().find((r) => idIn(r) === idIn(hold)); if (same && (was > 0 || scrollY > 0)) scrollBy(0, same.getBoundingClientRect().top - y); // what is being read stays where it is
+    if (at >= 0 && items[at]?.id === id) rowsIn().find((x) => idIn(x) === id)?.querySelector('.cadd')?.focus({ preventScroll: true }); else if (at >= 0) { const r = rowsIn().find((x) => idIn(x) === below); if (r) { r.focus({ preventScroll: true }); mark(below); } }
   }
   const unsub = store.subscribe((_, what) => {
     if (what === 'filters' || what === 'note') return; drawBar(); wheres.clear(); sieve?.forget();

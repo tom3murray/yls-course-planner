@@ -134,9 +134,9 @@ export default {
   },
   async 'my classes say what needs permission or has limited enrollment'(t) {
     const of = (en) => nextOfferings.find((o) => o.en === en && !o.req.includes('first')), l = ['permission', 'limited', 'open', 'clinic'].map(of), s = await t.open({ state: on(l.map((o) => o.crn)) }); await s.goto();
-    const row = (o) => s.page.locator('.classes > li').filter({ has: s.page.locator(`[data-f="o${o.crn}"]`) }).locator('.classes-do');
-    assert.match(await row(l[0]).innerText(), /permission/i); assert.match(await row(l[1]).innerText(), /limited|bid/i); assert.doesNotMatch(await row(l[2]).innerText(), /permission|limited/i);
-    await row(l[3]).getByText(/./).waitFor({ timeout: 8000 });
+    const row = (o) => s.page.locator('.classes > li').filter({ has: s.page.locator(`[data-f="o${o.crn}"]`) });
+    assert.match(await row(l[0]).innerText(), /Needs permission/); assert.match(await row(l[1]).innerText(), /Limited enrollment/); assert.doesNotMatch(await row(l[2]).innerText(), /permission|limited/i);
+    await row(l[3]).locator('.classes-do').getByText(/./).waitFor({ timeout: 8000 });
   },
   async 'a full schedule gets alternatives, another version starts from a copy, and a new page leaves nothing behind'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && o.u >= 3), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), full = [];
