@@ -1,0 +1,33 @@
+// A filter that takes several values: one button that says the choice in words, and a short list of checkboxes that stays open while ticking.
+import { h, icon, mountIn } from '../lib/dom.js';
+
+let open = null; // one list at a time
+const away = (e) => { if (open && !open.el.contains(e.target)) open.show(false); };
+/** opts: [value, words]; a value named in `only` narrows by itself and stands apart. value() -> the values that are on. counts() -> {value: number}, asked for only while the list is open. */
+export function ticks({ key, legend, opts, any, only, value, counts, onChange }) {
+  const id = 'f-' + key, words = h('span.tick-words'), name = h('span', { id: id + '-name' }, legend), sum = h('span.sr-only', { id: id + '-now' });
+  const btn = h('button.input.tick-btn', { type: 'button', 'data-filter': key, 'aria-expanded': 'false', 'aria-controls': id, 'aria-labelledby': `${id}-name ${id}-now`, onClick: () => show(list.hidden) }, words, icon('down'), sum);
+  const rows = opts.map(([v, text]) => {
+    const box = h('input', { type: 'checkbox', value: v, onChange: () => { const on = opts.map(([x]) => x).filter((x) => (x === v ? box.checked : value().includes(x))); onChange(on); } }), num = h('span.tick-n');
+    return { v, box, num, el: h('label' + (v === only ? '.is-only' : ''), box, h('span', text), num) };
+  });
+  const list = h('div.tick-list', { id, role: 'group', 'aria-labelledby': id + '-name', hidden: true }, rows.map((r) => r.el));
+  const el = h('div.cpick.ticks', name, btn, list), me = { el, show };
+  function show(on) {
+    if (on) { if (open && open !== me) open.show(false); open = me; addEventListener('pointerdown', away, true); } else if (open === me) { open = null; removeEventListener('pointerdown', away, true); }
+    list.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) { sync(); list.scrollIntoView?.({ block: 'nearest' }); }
+  }
+  el.addEventListener('focusout', (e) => { if (e.relatedTarget && !el.contains(e.relatedTarget)) show(false); });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); e.stopPropagation(); show(false); return btn.focus(); } // the list closes, and not the sheet it stands in
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return; e.preventDefault(); if (list.hidden) show(true);
+    const at = rows.findIndex((r) => r.box === document.activeElement); rows[Math.min(rows.length - 1, Math.max(0, at + step))].box.focus();
+  });
+  function sync() {
+    const on = value(), said = opts.filter(([v]) => on.includes(v)).map(([, t], i) => (i ? t.replace(/^(Offered|Listed)/, (x) => x.toLowerCase()) : t)).join(', ');
+    words.textContent = sum.textContent = said || any; btn.value = on.join('.'); btn.classList.toggle('is-on', on.length > 0);
+    const n = list.hidden ? null : counts();
+    for (const r of rows) { r.box.checked = on.includes(r.v); if (n) { const k = n[r.v] ?? 0; mountIn(r.num, String(k)); r.el.classList.toggle('is-none', !k); } }
+  }
+  return { el, sync, close: () => show(false) };
+}

@@ -19,13 +19,14 @@ test('units, work, Honors limit and requirements', () => {
   const v = o({ crn: '1', u: 2, u2: 4 }); assert.equal(keeps(v, f({ units: [3] })), true); assert.equal(keeps(v, f({ units: [4] })), true); assert.equal(keeps(v, f({ units: [1] })), false);
   assert.equal(keeps(o({ crn: '2', u: 0.5 }), f({ units: [1] })), true); assert.equal(keeps(o({ crn: '2', u: 5 }), f({ units: [4] })), true);
   const opt = o({ crn: '3', ev: 'Exam with Paper Option' }), both = o({ crn: '4', ev: 'Exam and Paper Required' }), p = o({ crn: '5', ev: 'Paper Required', cap: 12, req: ['pr'] });
-  assert.deepEqual([opt, both, p].map((x) => keeps(x, f({ work: 'exam' }))), [true, true, false]); assert.deepEqual([opt, both, p].map((x) => keeps(x, f({ work: 'noexam' }))), [true, false, true]);
+  assert.deepEqual([opt, both, p].map((x) => keeps(x, f({ work: ['exam'] }))), [true, true, false]); assert.deepEqual([opt, both, p].map((x) => keeps(x, f({ work: ['noexam'] }))), [true, true, true]); assert.equal(keeps(p, f({ work: ['exam', 'noexam'] })), true, 'either will do');
   assert.equal(keeps(p, f({ nocap: true })), true); assert.equal(keeps(opt, f({ nocap: true })), false);
   assert.equal(keeps(p, f({ req: ['exp', 'pr'] })), true); assert.equal(keeps(opt, f({ req: ['pr'] })), false);
 });
 test('filters that are on are counted', () => {
-  const small = f({ small: true, q: 'x' }), size = (n) => ({ size: () => n }), c = { t: '202701', crn: '9', title: 'C', m: [], req: [], u: 2, cap: 150 };
+  const small = f({ size: ['small'], q: 'x' }), size = (n) => ({ size: () => n }), c = { t: '202701', crn: '9', title: 'C', m: [], req: [], u: 2, cap: 150 };
   assert.equal(keeps(c, small, size(15)), true); assert.equal(keeps(c, small, size(16)), false); assert.equal(keeps(c, small, size(null)), false); assert.equal(keeps({ ...c, cap: 12 }, small, size(null)), true); assert.equal(keeps({ ...c, cap: undefined }, small), false);
+  const two = f({ size: ['small', 'mid'] }); assert.deepEqual([15, 16, 40, 41, null].map((n) => keeps(c, two, size(n))), [true, true, true, false, false], 'two sizes widen');
   assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, off: [1, 2] })), 2);
 });
 test('by size: largest or smallest first, never counted after those, add-ons last', () => {
@@ -46,7 +47,7 @@ test('what to do next for a class that is not open to all, by the time of year',
   assert.equal(say('clinic', 'adddrop', 'Permission and application'), 'Ask the instructor for permission, with an application, now.'); assert.equal(say('clinic', 'adddrop', 'See YLS:Courses'), 'Its description on YLS:Courses says how to apply.');
 });
 test('a link can ask for one filter', () => {
-  assert.deepEqual(askedFor('pr'), { req: ['pr'] }); assert.deepEqual(askedFor('writing'), { work: 'noexam' }); assert.equal(askedFor('junk'), null); assert.equal(askedFor(undefined), null);
+  assert.deepEqual(askedFor('pr'), { req: ['pr'] }); assert.deepEqual(askedFor('writing'), { work: ['noexam'] }); assert.equal(askedFor('junk'), null); assert.equal(askedFor(undefined), null);
 });
 test('titles sort without a leading article', () => assert.deepEqual(byTitle([o({ crn: '1', title: 'The Zoo' }), o({ crn: '2', title: 'A Bar' }), o({ crn: '3', title: 'Cat' })]).map((x) => x.crn), ['2', '3', '1']));
 test('add-on listings come after ordinary classes', () => assert.deepEqual(byTitle([o({ crn: '1', title: 'Aid Clinic: Fieldwork' }), o({ crn: '2', title: 'Bail: Directed Research' }), o({ crn: '3', title: 'Zoning' }), o({ crn: '4', title: 'Advanced Aid Clinic', m: [] })]).map((x) => x.crn), ['3', '4', '1', '2']));
@@ -76,9 +77,10 @@ test('classes on one schedule get different colors, and keep them when more are 
   assert.equal(new Set(all.values()).size, 6); for (const [g, t] of some) assert.equal(all.get(g), t);
 });
 test('the address holds the filters, and nothing that is not one', () => {
-  const x = f({ q: 'tax & trade/50%', fit: true, off: [5], units: [2, 3], work: 'exam' }), to = (y) => '#/next/' + toAddress(y, NONE), ok = (k, v) => ({ off: [1, 2, 3, 4, 5], units: [1, 2, 3, 4], work: ['exam', 'noexam'] })[k]?.includes(v) ?? false;
+  const x = f({ q: 'tax & trade/50%', fit: true, off: [5], units: [2, 3], work: ['exam'] }), to = (y) => '#/next/' + toAddress(y, NONE), ok = (k, v) => ({ off: [1, 2, 3, 4, 5], units: [1, 2, 3, 4], work: ['exam', 'noexam'], size: ['small', 'mid'] })[k]?.includes(v) ?? false;
   assert.equal(toAddress(NONE, NONE), ''); assert.equal(to(f({ off: [5], fit: true })), '#/next/fit=1&off=5'); assert.deepEqual(fromAddress(to(x), NONE, ok), x);
   assert.equal(fromAddress('#/next', NONE, ok), null); assert.equal(fromAddress('#/next/pr', NONE, ok), null); assert.deepEqual(fromAddress('#/next/off=9.5.x&work=drop&__proto__=1&zz=1&en=open', NONE, ok), f({ off: [5] }));
+  assert.deepEqual(fromAddress('#/next/units=2.3&small=1', NONE, ok), f({ units: [2, 3], size: ['small'] }), 'as older links say it');
 });
 
 test('another class at this time meets when the class does and fits the rest', () => {

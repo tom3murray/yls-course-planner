@@ -2,17 +2,22 @@
 import { honorsStatus } from './honors.js';
 import { clashesWith } from './schedule.js';
 
-export const NONE = { q: '', fit: false, off: [], units: [], work: '', small: false, nocap: false, en: [], req: [], at: '' };
+export const NONE = { q: '', fit: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '' };
 export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural', crim: 'Criminal law' };
 // A link from another page can ask for one thing, such as #/next/pr.
-export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: 'noexam' } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
+export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
 export const UNITS = [1, 2, 3, 4]; // 4 stands for 4 or more
 export const inUnits = (o, u) => (u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1);
-/** What a class can be finished with: ['exam', 'paper'] when the student may choose. */
-export const works = (ev = '') => [/exam/i.test(ev) && 'exam', /paper/i.test(ev) && !/exam (and paper )?required|exam and paper/i.test(ev) && 'paper'].filter(Boolean);
-/** size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. */
-const SMALL = 15;
+/** What a class is finished with: ['exam', 'paper'] when the student may choose, and when both are required. */
+export const works = (ev = '') => [/exam/i.test(ev) && 'exam', /paper/i.test(ev) && 'paper'].filter(Boolean);
+/** The four class sizes one can ask for. */
+export const SIZES = [['small', '15 or fewer'], ['mid', '16 to 40'], ['large', '41 to 80'], ['huge', 'Over 80']];
+export const bucket = (n) => (n <= 15 ? 'small' : n <= 40 ? 'mid' : n <= 80 ? 'large' : 'huge');
+// The catalog enrolls simulations the way it enrolls clinics, but they have no clients.
+const SIMULATION = /trial practice|pretrial litigation|simulat|crisis management|negotiating and drafting|advocacy in international arbitration|nonprofit organizational defense/i;
+export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)) && !SIMULATION.test(o.title);
+/** size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
 export function keeps(o, f, { picks = [], size, swap } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
   if (f.at && swap && (o.id === swap.id || !clashesWith(o, [swap]).length || clashesWith(o, picks.filter((p) => p.id !== swap.id)).length)) return false;
@@ -20,10 +25,10 @@ export function keeps(o, f, { picks = [], size, swap } = {}) {
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   if (f.off.length && o.m.some((m) => f.off.includes(m[0]))) return false; // a class with no set time keeps every day free
   if (f.fit && clashesWith(o, picks).length) return false;
-  if (f.small && !(o.cap <= SMALL || (size?.(o) ?? Infinity) <= SMALL)) return false;
+  if (f.size.length) { const n = size?.(o), at = o.cap <= 15 ? 'small' : n != null ? bucket(n) : null; if (!f.size.includes(at)) return false; }
   if (f.units.length && !f.units.some((u) => inUnits(o, u))) return false;
   if (f.en.length && !f.en.includes(o.en)) return false;
-  if (f.work && !works(o.ev).includes(f.work === 'noexam' ? 'paper' : f.work)) return false;
+  if (f.work.length && !works(o.ev).some((w) => f.work.includes(w === 'paper' ? 'noexam' : w))) return false;
   if (f.nocap && !['none', 'maybe'].includes(honorsStatus(o).k)) return false;
   return !f.req.length || f.req.some((k) => counts(o, k));
 }
@@ -43,7 +48,8 @@ export function toAddress(f, empty) {
 }
 /** The filters in an address, or null when it names none. Anything that is not a choice here is left out. valid: (key, value) -> is it one? */
 export function fromAddress(hash, empty, valid) {
-  const text = hash.split('/')[2] ?? ''; if (!text.includes('=')) return null; const out = {};
+  const text = (hash.split('/')[2] ?? '').replace(/\bplan=room\b/, 'plan=in').replace(/\bsmall=1\b/, 'size=small'); // as older links say it
+  if (!text.includes('=')) return null; const out = {};
   for (const [k, v] of new URLSearchParams(text)) if (Object.hasOwn(empty, k)) {
     const none = empty[k]; if (k === 'q') out.q = v.slice(0, 200); else if (none === false) out[k] = v === '1';
     else if (Array.isArray(none)) out[k] = [...new Set(v.split('.'))].map((x) => (/^\d+$/.test(x) ? +x : x)).filter((x) => valid(k, x)); else if (valid(k, v)) out[k] = v;
