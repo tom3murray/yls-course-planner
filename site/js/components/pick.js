@@ -73,7 +73,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     if (when) { const p = (s.prefs.season = { ...s.prefs.season }); for (const e of entries) if (e.g) p[e.g] = when; }
   });
   const seasonIn = (g, r) => { const e = P.roomOf(store.get(), D).find((y) => y.g === g.id); return e?.season ?? store.get().prefs?.season?.[g.id] ?? r.season; };
-  let used = new Map(); const usedElse = (g) => ONE_OF[need] && used.get(g) !== need && used.get(g); // a course on the list that is used for another requirement
+  let used = new Map(), rows = []; const uses = () => new Map(view().wanted.map(([x, job]) => [x.g, job])), usedElse = (g) => ONE_OF[need] && used.get(g) !== need && used.get(g); // a course on the list that is used for another requirement
   const status = (g, r) => { // where the course is: {text, done, want}
     if (!toWant && list(term).some((e) => e.g === g.id)) return { text: 'Added', done: true };
     const w = where()(g.id); if (!w) return {}; if (w.room) return { text: `In ${WANT}, ${SEASON[seasonIn(g, r ?? regularity(g, D))]}${usedElse(g.id) ? `. Counts for ${ONE_OF[usedElse(g.id)]}` : ''}`, done: toWant, want: true };
@@ -98,19 +98,19 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
         h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...bySemester(hist, D), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t)))), act);
       if (focus) li.querySelector('button')?.focus();
     };
-    paint(); return li;
+    paint(); rows.push(() => li.isConnected && paint()); return li;
   }
   const part = (title, l) => l.length > 0 && [title && h('h3', title), h('ul.plan-pick', l.map(line))];
   const fold = (key, title, l) => l.length > 0 && h('details.pick-fold', { open: folds.has(key), onToggle: (e) => { const d = e.currentTarget; d.open ? folds.add(key) : folds.delete(key); if (d.open && !d.querySelector('ul')) d.append(h('ul.plan-pick', l.map(line))); } }, h('summary', h('span', `${title} (${l.length})`), icon('down')), folds.has(key) && h('ul.plan-pick', l.map(line)));
 
   function draw() {
-    const text = q.value.trim(), w = where(), opt = { need, taken: (g) => !!w(g)?.taken };
+    rows = []; if (need) used = uses(); const text = q.value.trim(), w = where(), opt = { need, taken: (g) => !!w(g)?.taken };
     let n = 0; const more = (l) => l.length > shown && h('p', btn('', 'Show more', () => { const was = shown; shown += 60; draw(); body.querySelectorAll('.plan-pick>li')[was]?.querySelector('button')?.focus(); }));
     if (text) { // everything that matches is in the open, and what is rarely offered still stands apart
       const ok = new Set(pool), l = lines((search.groups(text) ?? []).filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: /\badv/i.test(text) }), reg = l.filter((v) => v.regular || v.listed), rare = l.filter((v) => !v.regular && !v.listed); n = l.length;
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
     } else {
-      const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(lines(pool.filter((g) => { const y = w(g.id); return !y || (y.room && !(asPaper && wasWanted.has(g.id))) || (!toWant && y.term === term); }), D, opt)); n = l.length;
+      const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(lines(pool.filter((g) => { const y = w(g.id); return !y || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term); }), D, opt)); n = l.length;
       const rest = l.filter((v) => !wanted(v)), listed = toWant && nextOpen ? rest.filter((v) => !v.regular && v.listed) : [], rare = rest.filter((v) => !v.regular && !listed.includes(v)), reg = rest.filter((v) => v.regular);
       const suits = (v) => toWant || v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0), here = reg.filter(suits), other = reg.filter((v) => !suits(v)), name = season === 'fall' ? 'spring' : 'fall';
       if (need) here.sort((a, b) => wasWanted.has(b.g.id) - wasWanted.has(a.g.id)); // what is lined up comes first
@@ -123,7 +123,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
   function refresh() {
     if (!need) return say(total, toWant ? '' : `${termLabel(term)} has ${list(term).length ? P.rangeText(P.totalUnits(list(term), term, D), P.maxUnits(list(term), term, D)) : 'no courses yet'}.`);
     const v = view(), i = itemOf(v) ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), up = linedText(i, i.lined ?? [], andList), ok = covered(i);
-    used = new Map(v.wanted.map(([x, job]) => [x.g, job]));
+    const was = JSON.stringify([...used]); used = uses(); if (JSON.stringify([...used]) !== was) for (const f of rows) f(); // one more course can change what another is used for
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };
     say(where_, i.help || (up ? `${up}.` : i.status === 'short' ? `Still needed: ${(missing(i) || nameOf(i)).replace(/^One/, 'one')}.` : `${nameOf(i)} is planned.`)); where_.toggleAttribute('data-ok', ok && !i.help);
     mountIn(intro, asPaper && h('p.muted', PAPER[need][1], i.sub && !i.help && ` ${i.sub}.`),
