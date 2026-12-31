@@ -106,18 +106,12 @@ export function classTable(list, { D, store, tones, onRemove, label = 'My classe
     h('tbody', { role: 'rowgroup' }, list.map((o) => { const l = honorsWords(o);
       return h('tr', { role: 'row' },
         h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title)),
-        td('Professor', o.prof.join(', ') || 'Not posted'), td('Meets', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span.classes-when', h('span', d), ' ', h('span', t)); }) : 'No set time'), td('Units', o.u2 ? `${o.u} to ${o.u2}` : String(o.u)), td('Exam or paper', workOf(o) || dash()), td('Honors limit', l === 'Not stated' ? dash() : l),
+        td('Professor', o.prof.join(', ') || 'Not posted'), td('Meets', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span.classes-when', h('span', d), ' ', h('span', t)); }) : 'No set time'), td('Units', o.u2 ? `${o.u} to ${o.u2}` : String(o.u)), td('Exam or paper', workOf(o) || h('span.muted', 'None')), td('Honors limit', l === 'Not stated' ? dash() : l),
         td('Enrolled', sizeText(o, D, '') || dash()),
         onRemove && h('td.classes-x', { role: 'cell' }, h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));
     })));
 }
 export const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? ''));
-// Exams in the order they happen. Exams with no date yet come last and say so.
-export function examList(list) {
-  const dated = list.filter((o) => o.ex).sort((a, b) => a.ex.s.localeCompare(b.ex.s) || (a.ex.at ?? 1e4) - (b.ex.at ?? 1e4)), undated = list.filter((o) => !o.ex && hasExam(o));
-  if (!dated.length && !undated.length) return null;
-  return h('ul.exams', [...dated, ...undated].map((o) => h('li', h('span' + (o.ex ? '' : '.muted'), examWhen(o)), h('span', o.title, o.ex?.e && h('span.muted', ', you choose the day')))));
-}
 const SHORT = { month: 'short', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
 

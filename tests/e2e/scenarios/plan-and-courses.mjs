@@ -95,7 +95,7 @@ export default {
       assert.equal(await s.page.getByRole('button', { name: 'Add what I took in Fall 2025' }).count(), 0, 'a complete first term asks for nothing');
       const first = s.page.getByRole('region', { name: 'Fall 2025' }); if (width < 700) await first.getByRole('button', { name: 'Show 5 courses' }).click();
       await first.getByRole('button', { name: /^Contracts I/ }).click(); await s.page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click(); await closed(s.page);
-      await first.getByRole('button', { name: 'Add the required class not listed yet' }).click();
+      await first.getByRole('button', { name: 'Add 1 required class' }).click();
       assert.equal((await stateOf(s.page)).plan['202503'].length, 5, 'one click brings them back');
     }
   },
@@ -143,7 +143,7 @@ export default {
         assert.equal((await cell('Meets')).replace(/;\s*/g, '; '), o.m.length ? meets(o.m) : 'No set time', 'meets ' + at);
         assert.match(await cell('Exam or paper'), !o.ev ? /Not posted|Exam/ : /exam/i.test(o.ev) ? /exam/i : /paper/i.test(o.ev) ? /paper/i : /./, 'work ' + at);
         assert.ok((await cell('Enrollment type')).startsWith(ENROLL[o.en]), 'type ' + at);
-        assert.match(await cell('Honors limit'), o.gm === 3 ? /Credit\/fail/ : o.t < '202503' ? /None then/ : o.hl === 1 || n > 15 ? /40%/ : /Usually none|Not stated/, 'limit ' + at);
+        assert.match(await cell('Honors limit'), o.gm === 3 ? /Credit\/fail/ : o.t < '202503' ? /^((Honors limit: )?None)?$/ : o.hl === 1 || n > 15 ? /40%/ : /Usually none|Not stated/, 'limit ' + at);
         assert.equal((await cell('Enrolled')).match(/\d+/)?.[0], String(n), 'enrolled ' + at);
         if (seats) assert.equal((await cell('Seats')).match(/\d+/)?.[0], String(seats), 'seats ' + at);
       }

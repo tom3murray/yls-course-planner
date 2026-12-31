@@ -48,3 +48,4 @@ test('profile extras are cleaned, and transfers and terms away change the span',
   const s = S.migrate({ profile: { start: '202603', transfer: true, away: ['202703', 'x'], credit: { units: '29', crim: 1, junk: 2, exp: -1 } } });
   assert.deepEqual([s.profile.away, s.profile.credit], [['202703'], { units: 29, crim: true }]); assert.deepEqual(S.termsOf(s), ['202603', '202701', '202703', '202801', '202803']); assert.equal(S.isTransfer({ profile: {}, prefs: { plan: { transfer: true } } }), true);
 });
+test('a later save that works says so', () => { reset(); const was = globalThis.dispatchEvent, seen = []; globalThis.dispatchEvent = (e) => { seen.push(e.type); return true; }; broken = true; add(A, 'x'); add(A, 'y'); broken = false; add(A, 'z'); add(A, 'w'); globalThis.dispatchEvent = was; assert.deepEqual(seen, ['store-full', 'store-full', 'store-ok']); });

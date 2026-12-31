@@ -13,7 +13,7 @@ export const logReadAt = () => load().then((j) => j.logAt ?? null);
 export function matcher(state, D) {
   const picks = new Set(), plan = new Set(), groups = new Set(), planned = new Set(), picked = new Set();
   for (const [t, s] of Object.entries(state.sched ?? {})) for (const l of s.list ?? []) for (const crn of l.picks ?? []) { picks.add(`${t}-${crn}`); const g = D.offering?.get(`${t}-${crn}`)?.g; if (g) picked.add(g); }
-  for (const [t, list] of Object.entries(state.plan ?? {})) for (const e of list ?? []) { if (e.crn) plan.add(`${t}-${e.crn}`); if (e.g) planned.add(e.g); }
+  for (const [t, list] of Object.entries(state.plan ?? {})) for (const e of list ?? []) { if (e.live && !picks.has(`${t}-${e.crn}`)) continue; if (e.crn) plan.add(`${t}-${e.crn}`); if (e.g) planned.add(e.g); }
   for (const [g, v] of Object.entries(state.interest ?? {})) if (v && v !== 'no') groups.add(g);
   return (e) => {
     const id = `${e.t}-${e.crn}`;

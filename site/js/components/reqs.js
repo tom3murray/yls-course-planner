@@ -25,7 +25,7 @@ export function reqsView(state, D) {
   // A second term with nothing entered says nothing about graded units. The line at the top asks for its courses.
   const hide = (i) => totals.includes(i) || i === quiet || (i.id === 'graded2' && blank.length > 0 && none('graded2'));
   const gone = quiet && quiet.pen <= D.next, soon = quiet && quiet.pen <= nextTermCode(D.next);
-  const dress = (i) => ({ ...i, urgent: i.status === 'short' && !blank.length && (near || (i.id === 'saw' && soon)), sub: quiet && i.id === 'saw' ? (gone ? `First paper was due by ${quiet.due}` : `First paper due ${quiet.due.replace(/^the /, '')}`) : '' });
+  const dress = (i) => ({ ...i, late: (i.id === 'saw' && soon) || (i.id === 'writingdeadline' && i.status === 'short'), urgent: i.status === 'short' && !blank.length && (near || (i.id === 'saw' && soon)), sub: quiet && i.id === 'saw' ? (gone ? `First paper was due by ${quiet.due}` : `First paper due ${quiet.due.replace(/^the /, '')}`) : '' });
   const left = short.filter((i) => !hide(i)).map(dress), over = rest.filter((i) => i.status === 'over');
   return { units, totals, left, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
      over, settled: rest.filter((i) => i.status === 'done' || i.status === 'ontrack' || (i.status === 'info' && i.have + i.planned > 0)), headline,
@@ -35,7 +35,7 @@ export function reqsView(state, D) {
 export function reqsPanel({ D, store, onOpen }) {
   const el = h('section.reqs', { 'aria-label': 'Degree requirements' }); let last = null, fold = false, shown = false; // shown: the whole list on a phone, where at first only what is urgent shows
   const row = (i) => h('li', h('button.reqs-row', { type: 'button', 'data-s': i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
-    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.status === 'done' && icon('check')), h('span.reqs-name', nameOf(i), i.sub && h('span', i.sub)), h('span.reqs-note', progress(i)), i.status === 'short' && icon('right')));
+    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.status === 'done' && icon('check')), h('span.reqs-name', nameOf(i), i.sub && h('span' + (i.late ? '.is-late' : ''), i.sub)), h('span.reqs-note' + (i.late && !i.sub ? '.is-late' : ''), progress(i)), i.status === 'short' && icon('right')));
   function refresh() {
     const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, isTransfer(s), shown]);
     if (key === last) return; last = key;
@@ -48,7 +48,7 @@ export function reqsPanel({ D, store, onOpen }) {
       blank.length > 0 && h('p.reqs-blank', `Not counted yet: ${blank.map(termLabel).join(', ')}.`),
       h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, left.length + over.length ? `${left.length + over.length} still to plan` : 'All planned', icon('down')),
       h('div.reqs-body', h('ul', rows.map(row)),
-        h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, 'Other rules', icon('down')),
+        h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Other rules'), h('span.reqs-note', totals.length > 0 && `${totals.length} still to plan`), icon('down')),
           h('ul.reqs-rules', others.map((i) => h('li', h('p', h('strong', nameOf(i)), h('span.reqs-note', progress(i))), h('p', i.text)))),
           h('p.small.muted', 'Rules: ', link(SOURCES.bulletin, 'YLS Bulletin'), ' and ', link(SOURCES.writing, 'writing requirements'), '.')),
         h('p.small.muted.reqs-final', 'A planning aid. The registrar and ', link(SOURCES.degreeAudit), ' have the final word.')));

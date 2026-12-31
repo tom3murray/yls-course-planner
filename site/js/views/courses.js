@@ -9,11 +9,11 @@ import { totals, withUnits } from '../lib/schedule.js';
 import { isBlackLetter } from '../lib/blackletter.js';
 import { usualTeachers, lastTeachers, enrollmentRange } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
+import { profId } from '../lib/profhist.js';
 import { NARROW, standing } from '../lib/planops.js';
 import { loadPast, pastLoaded, spanWords } from '../lib/past.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
-import { openOffering, nameOf, notesOf, paintAdd, profLinks, picksIn, toggle, track, workOf, enrollHow } from '../components/offer.js';
 
 const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 const has = (o, k) => (o.req ?? []).includes(k); // years taken from printed bulletins do not say what a class counts for
@@ -24,6 +24,9 @@ export function barLine({ lo, hi, count }, name) { // "Schedule A, 13 units, 4 c
   const s = name ? name + ', ' : '';
   return count ? `${s}${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}, ${n(count, 'class')}` : name ? `${s}no classes yet` : 'No classes yet';
 }
+
+// Names, each a link to the professor's page.
+const profLinks = ({ prof }, D) => (!prof.length ? 'Professor not posted' : prof.map((p, i) => { const id = profId(p, D); return [i ? ', ' : '', D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, p) : p]; }));
 
 // ---- all years: what each course says about itself, worked out once
 const RECENT = 8, cache = new WeakMap();
@@ -73,8 +76,10 @@ const PARTS = ['', 'Clinics, reading groups and workshops', 'Fieldwork and direc
 const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: 'big', open: { next: false, long: false }, active: { next: null, long: null } };
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
-  const next = view === 'next'; if (next && !sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order needs them
-  const term = D.next, name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term }, phone = matchMedia('(max-width:760px)').matches;
+  const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
+  if (next && !sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order needs them
+  const { openOffering, nameOf, notesOf, paintAdd, picksIn, toggle, track, workOf, enrollHow } = await offer;
+  const term = D.next, name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id) }, phone = matchMedia('(max-width:760px)').matches;
   let index = next ? null : courseIndex(D, pastLoaded()); const search = next ? makeSearch(D) : null;
   const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses';
   const want = next ? askedFor(params[0]) : Object.hasOwn(NEEDS, params[0] ?? '') ? NEEDS[params[0]] : null;
@@ -128,21 +133,20 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const w = (t) => h('span.cw', t), cell = (cls, ...v) => h('div.' + cls, ...v);
   const opens = (fn) => (e) => { if (!e.target.closest('a,button') && !String(getSelection())) fn(); };
   function classRow(o) {
-    const limit = honorsWords(o), btn = h('button.btn.cadd', { type: 'button', onClick: () => toggle(o, ctx) }), note = h('p.cnote'), how = cell('c-how'), size = cell('c-size'), wk = workOf(o), season = termLabel(term).split(' ')[0].toLowerCase();
+    const limit = honorsWords(o), btn = h('button.btn.cadd', { type: 'button', onClick: () => toggle(o, ctx) }), note = h('p.cnote'), how = cell('c-how'), size = cell('c-size'), facts = h('p.c-facts'), wk = workOf(o), seats = o.cap ? `${n(o.cap, 'seat')} this ${termLabel(term).split(' ')[0].toLowerCase()}` : '', times = o.m.length ? meets(o.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': nameOf(o, D), onClick: opens(() => openOffering(o, ctx)) },
       cell('c-title', h('h2', h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, o.title)), h('p.c-prof', profLinks(o, D)), note),
-      // Three groups. On a wide screen each fact has its own column; on a phone a group is a line (css/views/courses.css).
-      cell('cg', cell('c-when', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time'),
-      cell('c-units', o.u2 ? `${o.u} to ${o.u2}` : String(o.u), w(o.u === 1 && !o.u2 ? ' unit' : ' units'))),
-      cell('cg.is-soft', size, cell('c-seats', o.cap ? [String(o.cap), w(`${o.cap === 1 ? ' seat' : ' seats'} this ${season}`)] : '')),
-      cell('cg.is-soft', cell(wk ? 'c-work' : 'c-work.is-none.muted', wk || 'None'), how, cell('c-limit', limit === 'Not stated' ? '' : [limit !== 'Credit/fail' && w('Honors limit: '), limit])), btn);
+      cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time'),
+      // On a wide screen each fact has its own column. On a phone the ones that decide are one line, and the rest is in the details (css/views/courses.css).
+      cell('c-units', o.u2 ? `${o.u} to ${o.u2}` : String(o.u)), size, cell(wk ? 'c-work' : 'c-work.muted', wk || 'None'), how, cell(/^40/.test(limit) ? 'c-limit' : 'c-limit.muted', limit === 'Not stated' ? '' : limit), facts, btn);
     row.refresh = () => {
       const on = store.picksOf(term).includes(o.crn), list = notesOf(o, ctx), last = lastSize(o, D);
-      paintAdd(btn, o, store, nameOf(o, D)); row.classList.toggle('is-in', on); note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft);
-      const way = enrollHow(o); how.classList.toggle('is-low', !/^See/.test(way)); mountIn(how, /^See/.test(way) && w('Enrollment: '), way, w({ open: ' enrollment', limited: ' enrollment', permission: ' needed' }[o.en] ?? (/^(Perm|App)/.test(way) ? ' needed' : '')));
+      paintAdd(btn, o, store, nameOf(o, D)); row.classList.toggle('is-in', on); note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft); note.classList.toggle('is-ink', ['taken', 'twin'].includes(list[0]?.k));
+      const way = enrollHow(o); how.textContent = way;
       // The students last time, and never the seats of that year: the seats here are this term's.
-      const [, many, when] = (last && /^(\d+) in (.*)$/.exec(sizeWords({ ...last, cap: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, ''))) || [];
-      mountIn(size, last && [w('Last time: '), many, w(many === '1' ? ' student ' : ' students '), h('small', w('('), when, w(')'))]);
+      const past = last && sizeWords({ ...last, cap: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, '');
+      mountIn(size, past, seats && h('small', seats));
+      facts.textContent = [units(o).replace('–', ' to '), wk.toLowerCase(), limit === '40%' ? '40% Honors limit' : /^40/.test(limit) && 'Honors 40% if over 15', past || seats].filter(Boolean).join(', ');
     };
     row.refresh(); track(row, ctx); return row;
   }
@@ -150,10 +154,13 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function goneRow({ g, terms }) { // only when it ran and who taught it: it cannot be planned
     const [ran, often] = ranWords(terms, index.codes, term), usual = usualTeachers(g, D), names = usual?.list.map((t) => t.name) ?? lastTeachers(g, D), row = h('article.crow', { 'data-gid': g.id, tabindex: '-1', 'aria-label': g.title, onClick: opens(() => go('course/' + encodeURIComponent(g.id))) },
       cell('c-title', h('h2', h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title)), g.off.at(-1).u != null && h('p.muted', units(g.off.at(-1)))),
-      cell('c-who', names.length > 0 && [usual ? w(terms.size > 1 ? 'Usually ' : 'Taught by ') : 'Varied, last ', profLinks({ prof: names }, D)]), cell('c-size'),
+      cell('c-who', names.length > 0 && [usual ? w(terms.size > 1 ? 'Usually ' : 'Taught by ') : 'Varied, last ', profLinks({ prof: names }, D)]), cell('c-size'), cell('c-line', `Last listed ${ran}. No longer offered`),
       cell('c-ran', 'Last listed ', ran, w(', '), h('small', often)), cell('c-soon.muted', 'No longer offered'), h('div.cacts'));
     row.refresh = () => {}; return row;
   }
+  const phoneLine = (size, then) => { // "34 to 121 enrolled, runs Spring 2027"
+    const many = size.replace('Usually ', ''), l = [many && (/enrolled/.test(many) ? many : many + ' enrolled'), then].filter(Boolean).join(', '); return l && l[0].toUpperCase() + l.slice(1);
+  };
   function courseRow(r) {
     if (r.gone) return goneRow(r);
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, usual = usualTeachers(g, D), now = usual ? usual.list.map((t) => t.name) : lastTeachers(g, D), [ran, often] = ranWords(r.terms, index.codes, term), [when, est] = expectWords(g, r.terms, D), size = enrollmentRange(g, D);
@@ -163,19 +170,26 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
       cell('c-who', now.length > 0 && [usual ? w(r.terms.size > 1 ? 'Usually ' : 'Taught by ') : 'Varies, last ', profLinks({ prof: now }, D)]),
       cell('c-size', size, size && !/enrolled/.test(size) && w(' enrolled')),
       cell('c-ran', ran && [w('Last ran '), ran, w(', '), h('small', often)]),
+      cell('c-line', phoneLine(size, here ? `runs ${when}` : /^Not/.test(when) ? ran && `last ran ${ran}` : `${when[0].toLowerCase()}${when.slice(1)} (estimate)`)),
       cell('c-soon', here && w('Runs in '), when, est && [w(here ? ' ' : ', '), h('small', est)]),
       h('div.cacts', btn));
     row.refresh = () => { btn.refresh(); note.textContent = planWords(id, ctx); };
     row.refresh(); return row;
   }
-  const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 170 : 190) : 74,
+  const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 104 : 190) : 74,
     render: (r) => { if (r.head) return h('h2.cpart', r.head); if (!next) return courseRow(r); let x = drawnRows.get(r.id); if (!x) drawnRows.set(r.id, (x = classRow(r))); return x; } });
 
   // ---- what the list holds
   const often = (a, b) => b.w - a.w || b.n - a.n || b.terms.size - a.terms.size || a.g.title.localeCompare(b.g.title); // what most students take, in most years, comes first
   // The enrollment to compare by: the last time, if that was the same kind of class.
   const usualSize = (o) => { const s = lastSize(o, D); return s && !s.was ? s.n : null; };
-  function classes(f) { const hits = search.offerings(term, f.q), c = { picks: picks() }, l = (hits ?? all).filter((o) => keeps(o, f, c)); return hits ? l : kept.sort === 'name' || !sizesLoaded() ? byTitle(l) : bySize(l, usualSize, kept.sort === 'small'); }
+  // Ordinary classes, then clinics, reading groups and workshops, then fieldwork and directed research. What was on the schedule when the page opened is above them all.
+  const mineFirst = new Set(next ? picks().map((o) => o.id) : []), bySizes = () => kept.sort !== 'name' && sizesLoaded();
+  const partOf = (o) => (mineFirst.has(o.id) ? -1 : addOnClass(o) ? 2 : bySizes() && (o.en === 'clinic' || NARROW.test(o.title)) ? 1 : 0);
+  function classes(f) {
+    const hits = search.offerings(term, f.q), c = { picks: picks() }, l = (hits ?? all).filter((o) => keeps(o, f, c)); if (hits) return l;
+    return (bySizes() ? bySize(l, usualSize, kept.sort === 'small') : byTitle(l)).sort((a, b) => partOf(a) - partOf(b));
+  }
   function courses(f, q) {
     const s = store.get(), found = index.search.groups(q); let l = found ? found.map((g) => index.byId.get(g.id)).filter(Boolean) : index.rows.filter((r) => !r.first);
     for (const [k, t] of Object.entries(TESTS)) if (f[k]) l = l.filter((r) => t[f[k]](r, s, term));
@@ -187,7 +201,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     return l.sort((a, b) => a.part - b.part || fit(b) - fit(a) || often(a, b));
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
-    const of = next ? (o) => (addOnClass(o) ? 'Fieldwork, directed research and advanced clinic work' : kept.sort !== 'name' && sizesLoaded() && usualSize(o) == null ? 'No past enrollment to compare' : '') : (r) => PARTS[r.part];
+    const of = next ? (o) => { const p = partOf(o); return p < 0 ? 'On my schedule' : p ? PARTS[p] : bySizes() && usualSize(o) == null ? 'Classes with no past enrollment to compare' : mineFirst.size ? 'Other classes' : ''; } : (r) => PARTS[r.part];
     const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; out.push({ head: t }); } out.push(x); } return out;
   };
   function paint() {
@@ -198,14 +212,16 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     none.hidden = list.length > 0; if (list.length) return;
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q)).length : 0, quoted = `“${q.trim()}”`;
     mountIn(none, h('p', q.trim() ? `Nothing${next ? ` in ${name}` : ''} matches ${quoted}${on ? ' with these filters' : ''}.` : `No ${w1} passes every filter.`),
-      free > 0 ? h('button.btn', { type: 'button', onClick: () => set({ ...empty, q }) }, `Show ${free === 1 ? 'the 1 match' : `all ${free} matches`}`) : on > 0 ? h('button.btn', { type: 'button', onClick: reset }, 'Clear all')
-        : next && h('a.btn', { href: '#/courses', onClick: () => { kept.q.long = q; kept.long = { ...LONG }; } }, `Look for ${quoted} in all years`));
+      free > 0 ? h('button.btn', { type: 'button', onClick: () => set({ ...empty, q }) }, `Show ${free === 1 ? 'the 1 match' : `all ${free} matches`}`) : null,
+      h('div.row', h('button.btn', { type: 'button', onClick: reset }, !q.trim() ? 'Clear filters' : on ? 'Clear search and filters' : 'Clear search'),
+        next && q.trim() && h('a.btn', { href: '#/courses', onClick: () => { kept.q.long = q; kept.long = { ...LONG }; } }, 'Search all years')));
   }
 
   // ---- the page
-  const cols = next ? ['Class', 'Days and times', 'Units', 'Enrolled last time', 'Seats', 'Exam or paper', 'How to enroll', 'Honors limit', ''] : ['Course', 'Usually taught by', 'Enrollment', 'Last ran', 'When to expect it', ''];
+  const cols = next ? ['Class', 'Days and times', 'Units', 'Enrolled last time', 'Exam or paper', 'How to enroll', 'Honors limit', ''] : ['Course', 'Usually taught by', 'Enrollment', 'Last ran', 'When to expect it', ''];
   const head = h('div.chead', { 'aria-hidden': 'true' }, cols.map((x) => h('span', x))), where = h('span'), bar = next && h('div.cbar.no-print', { role: 'region', 'aria-label': 'My schedule' }, where, h('a.btn.primary', { href: '#/' }, 'View schedule'));
   function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term])), store.shownScheds(term).length > 1 && store.schedLabel(term)); }
+  function flash(id) { for (const x of [where, rowsIn().find((r) => idIn(r) === id)?.querySelector('.cadd')]) if (x) { x.classList.remove('is-hit'); void x.offsetWidth; x.classList.add('is-hit'); } } // says that it worked
   const { text, note } = D.freshness, line = h('p.muted');
   const foot = h('p.muted.small.cfoot', { hidden: true });
   const sayLine = (failed) => { // the years we cover; where the oldest come from is said at the end of the list

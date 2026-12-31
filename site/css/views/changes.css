@@ -7,24 +7,20 @@
 .changes-filters select.input { width: auto; flex: none; max-width: 50%; }
 .changes-list h2 { font-size: 16px; margin: var(--s5) 0 0; padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
 .changes-list ul { list-style: none; padding: 0; margin: 0; }
-.changes-list li { display: grid; grid-template-columns: 124px 1fr; gap: 4px var(--s4); padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.changes-list li { padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .changes-list li p { margin: 0; }
 .changes-list .is-open { cursor: pointer; }
 .changes-list .is-open:hover { background: color-mix(in srgb, var(--bg), var(--ink) 3%); }
 .changes-page .changes-list li a.changes-title { display: inline; font-weight: 650; text-decoration: none; }
 .changes-page .changes-list li a.changes-title:hover { text-decoration: underline; }
-.changes-kind { justify-self: start; align-self: start; font-size: 13px; font-weight: 600; line-height: 1.3; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--line); white-space: nowrap; }
-.changes-kind.is-added { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
-.changes-kind.is-removed { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
-.changes-kind.is-other { color: var(--muted); font-weight: 500; }
-.changes-new { background: var(--btn); color: #fff; font-weight: 600; }
-.changes-list .changes-mine { margin-top: var(--s4); padding: var(--s4) var(--s4) 0; border: 1px solid var(--line); border-left: 4px solid var(--link); border-radius: var(--r); }
-.changes-mine h2 { display: flex; gap: 6px; align-items: center; margin-top: 0; }
-.changes-mine li:last-child { border-bottom: 0; }
-.changes-none { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.changes-new { color: var(--link); }
+.changes-texts a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.changes-page .changes-none { display: flex; gap: 8px; align-items: center; margin: 0 0 var(--s4); font-weight: 600; }
+.changes-none .icon { color: var(--ok); }
+.changes-list .changes-mine { margin-bottom: var(--s5); }
+.changes-mine h2 { margin-top: 0; }
 .changes-empty { margin-top: var(--s5); }
 @media (max-width: 760px) {
-  .changes-list li { grid-template-columns: 1fr; }
   .changes-filters { flex-wrap: wrap; }
   .changes-filters input { flex: 1 0 100%; }
   .changes-filters select.input { width: 100%; max-width: none; }

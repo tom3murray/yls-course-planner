@@ -17,8 +17,8 @@ const quiet = (text) => h('span.hist-quiet', text);
 
 function row(o, { D, current, multi, rated, slugs, loading, prof, gid }) {
   const s = sizeOf(o, D), n = s?.n, cap = s?.cap, wait = loading && o.t < D.next, // an empty cell of the right height until the number arrives
-    limit = honorsWords(o, o.t < D.next ? s : null), coming = o.t >= D.next;
-  const curve = limit.startsWith('40%'), on = current && o.id === current;
+    said = honorsWords(o, o.t < D.next ? s : null), old = said === 'None then', limit = old ? 'None' : said, coming = o.t >= D.next;
+  const on = current && o.id === current;
   const names = (list) => list.map((n, i, l) => [i ? ' ' : '', h('span.hist-name', slugs.has(n) ? h('a', { href: '#/prof/' + encodeURIComponent(slugs.get(n)) }, n) : n, i < l.length - 1 && ',')]);
   const term = [termLabel(o.t), multi && h('span.hist-sec', ` Section ${o.sec}`), gid && o.g !== gid && h('span.hist-sec', ' Before the split')], others = prof && o.prof.filter((n) => n !== prof);
   const rating = rated && evalFor(o)?.rating;
@@ -29,8 +29,8 @@ function row(o, { D, current, multi, rated, slugs, loading, prof, gid }) {
     cell('hist-meets', o.m.length ? meets(o.m).split('; ').map((p, i, l) => [i ? ' ' : '', h('span', p + (i < l.length - 1 ? ';' : ''))]) : quiet('No set time')),
     cell('hist-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None')] : workWords(o)),
     cell('hist-type', ENROLL[o.en] ?? o.en, o.en !== 'clinic' && extra(' enrollment')),
-    cell('hist-limit', extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
-    n != null || wait ? h('td.hist-n' + (curve ? '.is-curve' : ''), { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('hist-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
+    cell('hist-limit' + (old ? '.is-none' : ''), extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
+    n != null || wait ? h('td.hist-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('hist-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
     cell('hist-cap' + (cap || (n == null && !wait) ? '' : '.is-none'), wait && !cap ? '' : cap ? [String(cap), extra(cap === 1 ? ' seat' : ' seats')] : [extra('Seats: '), quiet('Not posted')]),
     rated && cell('hist-rate', rating != null && rating !== false ? [extra('Rated '), rating.toFixed(1), extra(' of 5')] : [extra('Rating: '), quiet('None')]));
 }

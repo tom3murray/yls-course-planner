@@ -2,7 +2,7 @@
 import * as dom from '../lib/dom.js';
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { loadChanges } from '../lib/changes.js';
-import { meets, units, date, termLabel, nextTermCode } from '../lib/format.js';
+import { meets, units, date, termLabel, nextTermCode, yaleDay } from '../lib/format.js';
 import { togglePick } from '../lib/store.js';
 import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
@@ -13,7 +13,6 @@ import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alter
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
 // "Tuesday, January 26", or "about January 26" when the date is not firm.
 const day = (x, iso = x.start) => (x.approx ? 'about ' + date(iso, far) : date(iso, near));
-const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** What to do now and by when: {text, more, used: ids of the dates it already gives}. */
 export function nowText(phase, name, today) {
@@ -32,7 +31,7 @@ export function nowText(phase, name, today) {
   }
 }
 /** The next dated step in a few words, for the schedule page. '' when none is left this term. */
-export function nextStep(term, today = isoToday()) {
+export function nextStep(term, today = yaleDay()) {
   const { id, dates } = phaseFor(term, today), at = (k) => dates.find((x) => x.id === k), d = (iso) => date(iso, far), about = (x) => (x.approx ? 'about ' : '');
   const span = (x) => about(x) + d(x.start) + ' to ' + (x.start.slice(0, 7) === x.end.slice(0, 7) ? +x.end.slice(8) : d(x.end)), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
   switch (id) {
@@ -125,7 +124,7 @@ export function mount(el, { D, store }) {
   }
   function render() {
     const s = store.get(), key = document.activeElement?.dataset?.key, list = candidates(D, s, term), lost = cancelled(D, s, term);
-    const today = isoToday(), phase = phaseFor(term, today), now = nowText(phase, name, today);
+    const today = yaleDay(), phase = phaseFor(term, today), now = nowText(phase, name, today);
     const follow = nextTermCode(term), next = datesFor(follow).find((x) => x.id === 'bidding'), open = phaseFor(follow, today).id === 'bidding';
     const guess = () => next.approx && [' ', h('span.tag.guess', 'Estimate')];
     const dates = phase.dates.filter((x) => (x.end ?? x.start) >= today && !now.used.includes(x.id)).sort((a, b) => a.start.localeCompare(b.start));

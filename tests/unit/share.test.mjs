@@ -44,3 +44,9 @@ test('backups keep alternative plans, terms away, earlier credit and the plan na
   assert.deepEqual(s.plans.list[0].plan, a);
   assert.equal((await decodeShare(await encodeShare({ kind: 'plan', plan: b, name: 'Two' }))).name, 'Two');
 });
+test('large schedules and terms arrive whole', async () => {
+  const crns = Array.from({ length: 60 }, (_, i) => String(20000 + i)); assert.deepEqual((await decodeShare(await encodeShare({ kind: 'schedule', term: '202701', crns, name: 'A' })))?.crns, crns);
+  const title = (t, i) => `${t} ${i} ` + Array.from({ length: 40 }, (_, k) => ((i * 7919 + k * 104729 + +t) % 46656).toString(36)).join(''), plan = Object.fromEntries(['202603', '202701', '202703', '202801', '202803', '202901', '202903', '203001'].map((t) => [t, Array.from({ length: 22 }, (_, i) => ({ u: 3, custom: title(t, i).slice(0, 100) }))]));
+  const d = await decodeShare(await encodeShare({ kind: 'plan', plan })); assert.deepEqual(d?.plan, plan);
+  const s = blank(); s.plan['202701'] = plan['202701']; s.sched['202701'] = { active: 0, list: [{ name: 'A', picks: crns }] }; const b = readBackup(makeBackup(s)).state; assert.equal(b.plan['202701'].length, 22); assert.deepEqual(b.sched['202701'].list[0].picks, crns);
+});

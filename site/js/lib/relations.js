@@ -6,11 +6,11 @@ const half = /[:,]?\s*(clinic)?[:,]?\s*\b(seminar|fieldwork)\b.*$/i;
 const stem = (t) => t.replace(half, '').replace(/\s+clinic$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 const away = (s, t) => (s.profile?.away ?? []).includes(t);
 
-// Every course in the plan, and every section picked for a posted term the plan leaves empty: [{g, t}].
+// Every course in the plan and on the active schedules, without those the student took off a schedule: [{g, t}].
 export function coursesIn(state, D) {
-  const out = [];
-  for (const [t, l] of Object.entries(state.plan ?? {})) if (!away(state, t)) for (const e of l ?? []) if (e.g) out.push({ g: e.g, t });
-  for (const t of Object.keys(state.sched ?? {})) if (!state.plan?.[t]?.length && !away(state, t)) for (const c of picksOf(t, undefined, state)) { const o = D.offering.get(`${t}-${c}`); if (o) out.push({ g: o.g, t }); }
+  const out = [], on = (t, crn) => !state.sched?.[t] || state.sched[t].done || picksOf(t, undefined, state).includes(crn);
+  for (const [t, l] of Object.entries(state.plan ?? {})) if (!away(state, t)) for (const e of l ?? []) if (e.g && (!e.live || on(t, e.crn))) out.push({ g: e.g, t });
+  for (const [t, x] of Object.entries(state.sched ?? {})) if (!x.done && !away(state, t)) for (const c of picksOf(t, undefined, state)) { const o = D.offering.get(`${t}-${c}`); if (o && !out.some((y) => y.t === t && y.g === o.g)) out.push({ g: o.g, t }); }
   return out;
 }
 const family = (g, D) => { // the course itself and, for a clinic, its other half

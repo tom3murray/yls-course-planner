@@ -1,0 +1,52 @@
+// Ways a student could lose work or get a wrong record. The rules themselves are in tests/unit/rollover.test.mjs.
+import { assert, data, next, sample, seeded, stateOf, nextOfferings } from '../helpers.mjs';
+import { encodeShare } from '../../../site/js/lib/share.js';
+import { nextTermCode, termLabel } from '../../../site/js/lib/format.js';
+const prior = data.terms.map((t) => t.code).filter((t) => t < next).sort().at(-1), sched = (picks) => ({ [next]: { active: 0, list: [{ name: 'A', picks }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } });
+const state = (x) => ({ v: 1, profile: { start: null, grad: null, joint: false }, interest: {}, notes: {}, sched: {}, bids: {}, plan: {}, prefs: {}, ...x });
+const noStore = () => (m) => { const block = () => { throw new DOMException('no', 'QuotaExceededError'); }; if (m === 'blocked') Object.defineProperty(window, 'localStorage', { get: block }); else { window.full = true; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && window.full) block(); return set.call(this, k, v); }; } };
+export default {
+  async 'a browser that cannot save says so on every page, with a backup to download'(t) {
+    const { a } = sample();
+    for (const [mode, width] of [['full', 1280], ['blocked', 390]]) {
+      const s = await t.open({ width }); await s.context.addInitScript(noStore(), mode); await s.goto('next'); const note = s.page.getByRole('alert').filter({ hasText: 'not saving' });
+      await s.page.getByRole('button', { name: /^Add .* to my schedule/ }).first().click(); await note.waitFor(); assert.equal(await note.count(), 1);
+      for (const r of ['plan', 'courses', 'data', '']) { await t.nav(s.page, r); assert.equal(await note.count(), 1, r); assert.ok(await note.isVisible()); assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); }
+      const got = s.page.waitForEvent('download'); await note.getByRole('button', { name: 'Download a backup' }).click(); const f = await got; assert.match(f.suggestedFilename(), /^yls-planner-backup-\d{4}-\d\d-\d\d\.json$/);
+      if (mode === 'full') { await s.page.evaluate(() => { window.full = false; }); await t.nav(s.page, 'next'); await s.page.getByRole('button', { name: /^Add .* to my schedule/ }).first().click(); await note.waitFor({ state: 'detached' }); assert.ok((await stateOf(s.page)).sched[next].list[0].picks.length === 2, 'both are saved now'); }
+    }
+    assert.ok(a);
+  },
+  async 'nothing is copied into a finished term'(t) {
+    const old = data.offerings.filter((o) => o.t === prior).slice(0, 3), s = await t.open({ state: state({ profile: { start: '202503', grad: '202801', joint: false }, plan: { 202503: [{ g: 'x', custom: 'Mine' }] } }) });
+    await s.goto('s/' + await encodeShare({ kind: 'schedule', term: prior, crns: old.map((o) => o.crn), name: 'A' })); assert.equal(await s.page.getByRole('button', { name: /Copy|Compare/ }).count(), 0); assert.match(await t.mainText(s.page), /is over/);
+    const own = nextOfferings[0]; await t.nav(s.page, 's/' + await encodeShare({ kind: 'plan', plan: { [prior]: [{ g: old[0].g, crn: old[0].crn }], [next]: [{ g: own.g, crn: own.crn }] } })); await s.page.getByRole('button', { name: 'Copy into my plan' }).click();
+    const st = await stateOf(s.page); assert.equal(st.plan[prior], undefined); assert.ok(st.sched[next].list[0].picks.includes(own.crn));
+  },
+  async 'add to plan offers only terms the student can use, and says when none is left'(t) {
+    const spring = next.endsWith('01'), t1 = nextTermCode(next), t2 = nextTermCode(t1), g = data.groups.find((x) => !x.off.some((o) => o.t === next) && x.off.length > 2);
+    const ask = async (profile) => { const s = await t.open({ state: state({ profile }) }); await s.goto('course/' + g.id); await s.page.getByRole('button', { name: /^Add to plan/ }).first().click(); const d = s.page.getByRole('dialog'); await d.waitFor(); return d; };
+    let d = await ask({ start: '202403', grad: t2, joint: true, away: [t1] }); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t1)) }).count(), 0); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t2)) }).count(), 1); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(nextTermCode(t2))) }).count(), 0);
+    d = await ask({ start: t1, grad: null, joint: false }); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t1)) }).count(), 0, 'the school assigns the first term');
+    d = await ask({ start: spring ? '202403' : '202501', grad: next, joint: false }); assert.match(await d.innerText(), new RegExp(`No term is left for this course[^]*not offered in ${termLabel(next)}, the last term`)); await d.getByRole('button', { name: 'Change my dates' }).click(); await d.page().getByRole('dialog', { name: 'Your time at YLS' }).waitFor();
+    d = await ask({ start: '202203', grad: prior, joint: false }); assert.match(await d.innerText(), new RegExp(`Your plan ends in ${termLabel(prior)}`));
+  },
+  async 'a double click opens one dialog, and it stays open'(t) {
+    const { a } = sample(), s = await t.open({ state: state({ sched: sched([a.crn]) }) }); await s.page.route('**/details.js', async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });
+    await s.page.goto(t.base); const b = s.page.locator('.classes .offer-title').first(); await b.waitFor(); await b.dblclick(); await s.page.waitForTimeout(900); assert.equal(await s.page.locator('dialog[open]').count(), 1);
+    await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(300); assert.equal(await s.page.locator('dialog[open]').count(), 0); await b.dblclick({ delay: 20 }); await s.page.waitForTimeout(400); assert.equal(await s.page.locator('dialog[open]').count(), 1);
+  },
+  async 'deadlines do not move with the time zone of the device'(t) {
+    const words = []; for (const timezoneId of ['Asia/Tokyo', 'America/New_York', 'Pacific/Honolulu']) { const s = await t.open({ timezoneId }); await s.page.clock.setFixedTime(new Date('2026-10-30T03:30:00Z')); await s.goto('bid'); words.push((await t.mainText(s.page)).match(/Submit your ranked list[^.]*/)?.[0]); }
+    assert.ok(words[0]); assert.equal(new Set(words).size, 1, words.join(' | '));
+  },
+  async 'the record of a finished term is the final schedule'(t) { // the reported steps, then the next course list
+    const pick = (c) => data.offering.get(`${next}-${c}`); if (!pick('21997') || !pick('22038')) return t.note('the classes of the report left the catalog: choose others');
+    const s = await t.open({ state: state({ profile: { start: '202503', grad: '202801', joint: false }, sched: sched(['21997', '22034']) }) }); await s.goto('plan');
+    await s.page.locator('.plan-card').filter({ hasText: pick('21997').title }).first().click(); const d = s.page.getByRole('dialog'), u = d.locator('[data-k=u]'); if (await u.count()) await u.selectOption({ index: 1 }); else await d.locator('[data-k=tag]').selectOption('sp'); await d.getByRole('button', { name: 'Done' }).click();
+    await s.page.waitForFunction(() => !history.state?.dlg); await t.nav(s.page, ''); await s.page.getByRole('button', { name: `Remove ${pick('22034').title}` }).click(); await s.page.evaluate(async (n) => { const S = await import('/js/lib/store.js'); S.togglePick(n, '22000'); S.togglePick(n, '22038'); }, next);
+    const later = nextTermCode(next); await s.page.route('**/core.json', async (r) => { const j = await (await r.fetch()).json(), o = j.offerings.filter((x) => x.t === next).slice(0, 20); j.terms.push({ ...j.terms.find((x) => x.code === next), code: later, label: termLabel(later) }); j.offerings.push(...o.map((x) => ({ ...x, id: undefined, t: later }))); j.next = later; await r.fulfill({ json: j }); });
+    await s.page.reload(); await t.ready(s.page); assert.deepEqual((await stateOf(s.page)).plan[next].map((e) => e.crn).sort(), ['21997', '22000', '22038']);
+    await t.nav(s.page, 'plan'); const box = await s.page.locator(`[data-term="${next}"]`).innerText(); for (const c of ['21997', '22000', '22038']) assert.ok(box.includes(pick(c).title), c); assert.ok(!box.includes(pick('22034').title));
+  },
+};

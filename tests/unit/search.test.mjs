@@ -56,3 +56,6 @@ test('each keystroke is fast', () => {
   assert.ok(worst < 40, `worst ${worst.toFixed(1)} ms`); // generous: shared CI machines stall
   console.log(`search per keystroke: mean ${(total / n).toFixed(2)} ms, worst ${worst.toFixed(1)} ms`);
 });
+test('a pasted page does not freeze the search', () => {
+  const text = Array.from({ length: 4000 }, (_, i) => 'constitutionz' + i.toString(36)).join(' '), t0 = performance.now(); S.offerings(D.next, text); S.groups(text); S.profs(text); assert.ok(performance.now() - t0 < 500, `${performance.now() - t0} ms`);
+});

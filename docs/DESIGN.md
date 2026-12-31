@@ -17,7 +17,7 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 ## Rules
 1. One question per page. If something does not help answer it, it goes elsewhere or away.
 2. One way to do each thing. No control repeats another.
-3. The week is the hero of the Schedule tab. It fills the page. Its one main button is "Add classes", which opens the Courses tab. While choosing there, a slim bar says where you stand ("13 units, 4 classes", with the schedule's name once there are two) and leads back.
+3. The week is the hero of the Schedule tab. It fills the page, with exam dates in a strip under it. Its one main button is "Add classes", which opens the Courses tab. While choosing there, a slim bar says where you stand ("13 units, 4 classes", with the schedule's name once there are two) and leads back.
 4. Class size is always visible, with its term, because students choose graded classes by how many share the curve.
 5. Facts are plain. Our estimates say so, in words.
 6. Every past offering shows professor, units, meets, exam or paper, enrollment type, Honors limit, enrolled, seats. What a source does not say is left out or "Not recorded", never guessed.

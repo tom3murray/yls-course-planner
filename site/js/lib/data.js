@@ -7,7 +7,7 @@ export function ago(iso, now = Date.now()) {
   const m = Math.max(0, Math.floor((now - Date.parse(iso)) / 60000));
   return m < 2 ? 'just now' : m < 60 ? plural(m, 'minute') : m < 48 * 60 ? plural(Math.floor(m / 60), 'hour') : plural(Math.floor(m / 1440), 'day');
 }
-const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
 /** How current the listings are, for any view: {at, examsAt, stale, examsStale, text, note, examsNote}. `note` and `examsNote` are null when all is well. */
 export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at }, now = Date.now()) {
   const old = (iso) => !(now - Date.parse(iso) < 24 * HOUR), known = !Number.isNaN(Date.parse(at)), stale = old(at), examsStale = !stale && old(examsAt);

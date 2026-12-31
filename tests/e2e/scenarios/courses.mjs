@@ -35,7 +35,7 @@ export default {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
     const s = await t.open({ state: mine }); await s.goto('courses'); await search(s).fill('tax');
     await nav(s.page, 'next'); assert.equal(await search(s).inputValue(), ''); await nav(s.page, 'courses'); assert.equal(await search(s).inputValue(), 'tax'); await nav(s.page, 'next'); await search(s).fill(old.title + ' zzzz');
-    await s.page.getByRole('link', { name: /in all years$/ }).click(); await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
+    await s.page.getByRole('link', { name: 'Search all years' }).click(); await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
     assert.equal(await search(s).inputValue(), old.title + ' zzzz'); assert.equal(await s.page.locator('h1').innerText(), 'All YLS courses');
   },
   async 'long term: add to the plan, take it out, and only courses taught lately'(t) {

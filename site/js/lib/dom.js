@@ -74,7 +74,7 @@ if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
   });
   if (depth()) setTimeout(settle);
   addEventListener('click', (e) => { // a link inside a dialog takes the place of the dialog's entry
-    const a = e.target.closest?.('dialog a[href^="#/"]');
+    const a = e.target.closest?.(backing ? 'a[href^="#/"]' : 'dialog a[href^="#/"]'); // while the entry of a closed dialog is coming off, a new page would be lost with it
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); navigate(a.getAttribute('href').slice(2));
   });
@@ -108,8 +108,9 @@ function lock() { // the page beneath stays still, and keeps the width of its sc
 }
 // Accessible modal. body: node or (close)=>node. Returns close().
 export function dialog(title, body, { wide } = {}) {
+  const now = performance.now(), last = stack.at(-1); if (last?.title === title && now - last.at < 600) return last.close; // a double click asks twice while the first dialog is still loading
   const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, name: nameOf(from) } : null; clearToast();
-  const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null };
+  const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, title, at: now };
   function gone() { // runs once, however the dialog was closed
     const i = stack.indexOf(me); if (i < 0) return;
     stack.splice(i, 1); lock(); setTimeout(settle);
@@ -119,7 +120,7 @@ export function dialog(title, body, { wide } = {}) {
   d.append(h('header.dialog-head', h('h2', title), h('button.btn.icon-btn', { type: 'button', 'aria-label': 'Close', onClick: close }, icon('x'))), h('div.dialog-body', typeof body === 'function' ? body(close) : body));
   let down = null; // a drag that starts inside, such as selecting text, and ends outside must not close it
   d.addEventListener('pointerdown', (e) => { down = e.target; });
-  d.addEventListener('click', (e) => { if (e.target === d && down === d) close(); });
+  d.addEventListener('click', (e) => { if (e.target === d && down === d && performance.now() - now > 400) close(); }); // not on the second half of a double click
   d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
   me.layer = layer(d); document.body.append(d); d.showModal(); stack.push(me); lock(); settle(); return close;
 }

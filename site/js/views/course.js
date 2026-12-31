@@ -6,13 +6,14 @@ import { backLink } from '../components/back.js';
 import { historyTable, pastTable } from '../components/history.js';
 import { planButton, planWords } from '../components/addplan.js';
 import { notesOf, limitOf } from '../components/offer.js';
-import { loadPast } from '../lib/past.js';
+import { loadPast, pastLoaded } from '../lib/past.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
 import { likelyTeacher, profId } from '../lib/profhist.js';
 import { byProfessor } from '../lib/usual.js';
+import { yearsTable } from '../components/years.js';
 import { missingPair } from '../lib/relations.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
@@ -32,17 +33,22 @@ export function patternText(g, D) {
   }
   return n === 2 ? `Offered twice in the last ${codes.length} terms, in ${termLabel(on[0])} and ${termLabel(on[1])}.` : `Offered in ${n} of the last ${codes.length} terms.`;
 }
+const codesOf = (D) => [...(pastLoaded()?.terms ?? []), ...D.terms.map((t) => t.code)];
+const whoTeaches = (table) => table && h('section.course-profs', h('h2', 'Who has taught it'), table);
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A course that only the printed bulletins list. It cannot be planned, so the page says when it was listed, where to read about it, and what its professors teach now. */
 function gonePage(el, back, g, D) {
   const terms = [...new Set(g.off.map((o) => o.t))].sort(), last = g.off.filter((o) => o.t === terms.at(-1)), lately = [...new Set([...g.off].reverse().flatMap((o) => o.prof))].slice(0, 4), year = +last[0].t.slice(0, 4) - (last[0].t.endsWith('01') ? 1 : 0);
   const profs = lately.map((n) => D.profs.find((p) => p.name === n)).filter(Boolean).map((p) => [p, [...new Set(p.off.filter((o) => o.t === D.next).map((o) => o.g))].map((id) => D.group.get(id)).filter((x) => x && x.title)]).filter(([, l]) => l.length);
+  const once = g.off.length === 1 && last[0], names = once && once.prof.map((n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; });
+  const said = once && [once.u && units(once), once.ev && workWords(once).toLowerCase(), once.en && `${ENROLL[once.en].toLowerCase()} enrollment`].filter(Boolean).join(', ');
   el.append(h('div.page.course', back, h('h1', g.title),
-    h('div.course-lede', h('p', h('strong', 'No longer offered.'), terms.length === 1 ? ` Listed once, in ${termLabel(terms[0])}.` : ` Listed in ${terms.length} terms from ${termLabel(terms[0])} to ${termLabel(terms.at(-1))}.`),
+    h('div.course-lede', h('p', h('strong', 'No longer offered.'), terms.length === 1 ? ` Listed once, in ${termLabel(terms[0])}` : ` Listed in ${terms.length} terms from ${termLabel(terms[0])} to ${termLabel(terms.at(-1))}`, names?.length > 0 && [', with ', list(names)], '.', said && ` ${said[0].toUpperCase()}${said.slice(1)}.`),
       h('p', h('a', { href: last[0].href, target: '_blank', rel: 'noopener' }, `${last[0].t < '201803' ? 'Read its description' : 'See it'} in the ${year}–${year + 1} bulletin (PDF)`)),
-      profs.map(([p, l]) => h('p', `In ${termLabel(D.next)}, `, h('a', { href: '#/prof/' + p.id }, p.name), ' teaches ', list(l.slice(0, 3).map(courseLink))))),
-    h('section', h('h2', 'Every time it was listed'), pastTable(g.off, { D, open: true }))));
+      profs.map(([p, l]) => h('p', `In ${termLabel(D.next)}, `, h('a', { href: '#/prof/' + p.id }, p.name), ' teaches ', list(l.slice(0, 3).map(courseLink)), '.'))),
+    whoTeaches(yearsTable(byProfessor({ ...g, off: [] }, D, g.off), { D, codes: codesOf(D) })),
+    !once && h('section', h('h2', 'Every time it was listed'), pastTable(g.off, { D, open: true }))));
 }
 
 export async function mount(el, { D, store, params }) {
@@ -51,8 +57,8 @@ export async function mount(el, { D, store, params }) {
   if (!g) { el.append(h('div.page.course', back, h('h1', 'Course not found'), h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return; }
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1), listed = g.off.filter((o) => o.t === next), ctx = { D, store, term: next };
   // Enrollment, earlier years, and evaluations saved in this browser. A short wait keeps the page from changing under the reader.
-  const before = h('div'), since = h('span');
-  const sized = loadSizes(), olds = old.then((P) => { const off = P?.group.get(g.id)?.off, t = pastTable(off, { D }); if (t) { before.append(t); since.textContent = ` First listed in ${termLabel(off.map((o) => o.t).sort()[0])}.`; } });
+  let past; const before = h('div'), since = h('span');
+  const sized = loadSizes(), olds = old.then((P) => { const off = past = P?.group.get(g.id)?.off, t = pastTable(off, { D }); if (t) { before.append(t); since.textContent = ` First listed in ${termLabel(off.map((o) => o.t).sort()[0])}.`; } });
   await Promise.race([Promise.all([loadEvals(), sized, olds]), soon(300)]);
 
   // ---- short facts
@@ -79,7 +85,7 @@ export async function mount(el, { D, store, params }) {
       mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')),
         last && h('p.muted', sizeWords(last), o.cap && !/seats/.test(sizeWords(last)) && `, ${o.cap} seats this time`), note && h('p.course-note', note.text),
         on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn.link', { type: 'button', onClick: () => { const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
-          : h('button.btn' + (any || close || listed.length > 3 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 || close ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => { close?.(); addToSchedule(o); } }, 'Add to schedule'));
+          : h('button.btn' + (any || close || listed.length > 1 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 || close ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => { close?.(); addToSchedule(o); } }, 'Add to schedule'));
       if (had) box.querySelector('button')?.focus();
     };
     box.paint(); return box;
@@ -89,18 +95,12 @@ export async function mount(el, { D, store, params }) {
   // ---- later: our estimate for the two terms after next semester
   const ahead = [nextTermCode(next), nextTermCode(nextTermCode(next))], fc = (t) => g.fc?.[seasonOf(t)] ?? 0;
   const guess = (t) => { const p = fc(t), who = p >= 0.25 && likelyTeacher(g, seasonOf(t), D); return h('li', h('span', termLabel(t)), h('span', h('strong', chance(p)), who && [h('br'), `Probably ${who.name}`])); };
-  const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change'), planSays = h('p.course-planned');
+  const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
   // ---- with whom
-  const FEW = 5, profs = h('div');
-  function drawProfs() {
-    const all = byProfessor(g, D), known = all.some((x) => x.lo), few = all.length > FEW + 1 ? all.slice(0, FEW) : all; if (all.length < 2) return; // one professor: the table of past classes says it all
-    const range = (x) => (x.lo == null ? '' : x.lo === x.hi ? String(x.lo) : `${x.lo} to ${x.hi}`), when = (x) => { const past = x.terms.filter((t) => t < next); const now = x.terms.includes(next), l = past.length === 1 ? termLabel(past[0]) : past.length ? `${past.length} ${now ? 'earlier terms' : `terms, last ${termLabel(past.at(-1))}`}` : ''; return now ? nextName + (l && ` and ${l}`) : l; };
-    mountIn(profs, h('section.course-profs', h('h2', 'Who teaches it'), h('table', h('thead', h('tr', h('th', { scope: 'col' }, `Since ${termLabel(D.terms[0].code)}`), known && h('th', { scope: 'col' }, 'Enrolled'))),
-      h('tbody', few.map((x) => h('tr', h('th', { scope: 'row' }, x.prof.length > 4 ? [list(x.prof.slice(0, 3).map(profLink).concat(`${x.prof.length - 3} others`))] : list(x.prof.map(profLink)), h('span', when(x))), known && h('td', range(x)))))), few.length < all.length && h('p.muted.small', `And ${all.length - few.length} more, listed below.`)));
-  }
-  drawProfs(); sized.then(drawProfs);
+  const profs = h('div'), drawProfs = () => { if (!profs.contains(document.activeElement)) mountIn(profs, whoTeaches(yearsTable(byProfessor(g, D, past), { D, codes: codesOf(D) }))); };
+  drawProfs(); sized.then(drawProfs); olds.then(drawProfs);
 
   // ---- note
   let timer, typed = false; const note = h('textarea.input', { id: 'course-note', rows: 3, placeholder: 'Only you can see this.', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(saveNote, 400); }, onChange: () => saveNote() });

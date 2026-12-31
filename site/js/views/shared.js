@@ -30,7 +30,7 @@ export async function mount(el, { D, store, params }) {
 }
 
 function schedule(el, { D, store, data }) {
-  const { term, crns, name } = data, L = termLabel(term);
+  const { term, crns } = data, L = termLabel(term), over = term < D.next; // a finished term is a record of what the student took, so nothing is copied into it
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
   const gone = crns.length - list.length;
   if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
@@ -59,7 +59,8 @@ function schedule(el, { D, store, data }) {
   }
   mountIn(el, h('div.page.shared.next',
     h('header.next-head', h('div.next-title', h('h1', `A classmate’s ${L} schedule`), h('p.next-sum', h('strong', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), ` in ${list.length} ${list.length === 1 ? 'class' : 'classes'}`)),
-      h('div.next-acts', h('button.btn', { type: 'button', onClick: compare }, 'Compare with mine'), h('button.btn.primary', { type: 'button', onClick: choose }, 'Copy to mine'))),
+      h('div.next-acts', !over && h('button.btn', { type: 'button', onClick: compare }, 'Compare with mine'), !over && h('button.btn.primary', { type: 'button', onClick: choose }, 'Copy to mine'))),
+    over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
     (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${a.title} and ${b.title} meet at the same time.`)))),
     wk.el, h('section.next-mine', h('h2', 'Classes'), table)));
   drawTable();
@@ -68,7 +69,7 @@ function schedule(el, { D, store, data }) {
 }
 
 function plan(el, { D, store, data }) {
-  const terms = Object.keys(data.plan).sort(), next = D.next;
+  const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
   const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m)].filter(Boolean).join(' · '); };
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
@@ -76,7 +77,7 @@ function plan(el, { D, store, data }) {
   const intoMine = () => {
     let added = 0;
     const undo = store.update('plan', (s) => {
-      for (const t of terms) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
+      for (const t of open) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
       s.profile.start ??= data.start; s.profile.grad ??= data.grad;
     });
     toast(added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : 'Your plan already has all of these.', added ? { label: 'Undo', onClick: undo } : undefined); view.focus();
@@ -93,11 +94,12 @@ function plan(el, { D, store, data }) {
     });
     toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in ${store.schedLabel(next, slot)}.` : ''}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); view.focus();
   };
-  const mine = own() && store.get().profile.start;
+  const mine = open.length > 0 && own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',
     h('h1', 'A shared course plan'),
     h('p', data.name ? `Named “${data.name}”. ` : '', 'This is a copy to read. Your own plan stays as it is unless you choose a button below.'),
-    h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
+    h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), open.length > 0 && h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
+    terms[0] < next && h('p.small.muted', open.length ? 'Terms that are over are not copied, because your plan records what you took yourself.' : 'These terms are over, so this plan can be read but not copied.'),
     mine && h('p.small.muted', 'A new plan lets you compare theirs with yours. Copying into your plan adds the courses you do not have yet.'),
     h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),

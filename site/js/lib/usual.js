@@ -13,14 +13,17 @@ export function usualTeachers(g, D) {
   return { list: top, usual: list.length > top.length || top[0].times < terms };
 }
 /** With whom, and how many people shared the curve: [{prof: [names], terms, lo, hi}], next term's professors first, then the most recent.
- *  People who teach together count as one. lo and hi are null without enrollment data. */
-export function byProfessor(g, D) {
-  const by = new Map(), who = (o) => [...o.prof].sort().join('|'), first = (o) => o.t !== D.next;
-  for (const o of [...usualOff(g, D)].sort((a, b) => first(a) - first(b) || b.t.localeCompare(a.t))) {
-    if (!o.prof.length) continue; const x = by.get(who(o)) ?? { prof: o.prof, terms: [], ns: [] }, n = sizeOf(o, D)?.n;
-    if (!x.terms.includes(o.t)) x.terms.push(o.t); if (n) x.ns.push(n); by.set(who(o), x);
-  }
-  return [...by.values()].map(({ prof, terms, ns }) => ({ prof, terms: terms.sort(), lo: ns.length ? Math.min(...ns) : null, hi: ns.length ? Math.max(...ns) : null }));
+ *  People who only ever taught it together are one line. past: its rows from lib/past.js. lo and hi are null without enrollment data.
+ *  Terms in which no professor was named come last, with prof: []. */
+export function byProfessor(g, D, past = []) {
+  const by = new Map(), all = [...past, ...g.off], usual = new Set(usualOff(g, D)), named = new Set(all.filter((o) => o.prof.length).map((o) => o.t)), now = (x) => x.terms.includes(D.next);
+  for (const o of all) for (const n of o.prof) by.get(n)?.push(o) ?? by.set(n, [o]);
+  const lines = new Map(); for (const [n, l] of by) { const k = l.map((o) => o.id).join(), x = lines.get(k); x ? x.prof.push(n) : lines.set(k, { prof: [n], l }); }
+  const termsOf = (l) => [...new Set(l.map((o) => o.t))].sort(), out = [...lines.values()].map(({ prof, l }) => {
+    const main = l.filter((o) => usual.has(o)), ns = (main.length ? main : l).filter((o) => !o.past).map((o) => sizeOf(o, D)?.n).filter((n) => n > 0);
+    return { prof, terms: termsOf(l), lo: ns.length ? Math.min(...ns) : null, hi: ns.length ? Math.max(...ns) : null };
+  }).sort((a, b) => now(b) - now(a) || b.terms.filter((t) => t < D.next).at(-1)?.localeCompare(a.terms.filter((t) => t < D.next).at(-1) ?? '') || b.terms.length - a.terms.length);
+  const bare = termsOf(all.filter((o) => !named.has(o.t))); return bare.length ? [...out, { prof: [], terms: bare, lo: null, hi: null }] : out;
 }
 /** Who taught it the last time it ran, for a course that no one usually teaches. */
 export const lastTeachers = (g, D) => { const l = g.off.filter((o) => o.prof.length); return (l.filter((o) => !D || o.t < D.next).at(-1) ?? l.at(-1))?.prof.slice(0, 2) ?? []; };

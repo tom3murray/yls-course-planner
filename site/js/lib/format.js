@@ -12,6 +12,9 @@ export const units = (o) => (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u ===
 export const ENROLL = { open: 'Open', limited: 'Limited', permission: 'Permission', clinic: 'Clinic / practicum' };
 export const REQ = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural competency', crim: 'Criminal law', torts: 'Torts', nybar: 'NY bar ethics', nodrop: 'No-drop policy', first: 'First term', rg: 'Reading group', remote: 'Taught remotely' };
 export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail' };
+/** "2026-10-29": the day it is at Yale, wherever the student is. Pass undefined as the zone for the day on this device. */
+export const dayIn = (at, timeZone) => { const [m, d, y] = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at).split('/'); return `${y}-${m}-${d}`; };
+export const yaleDay = (at = new Date()) => dayIn(at, 'America/New_York');
 export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[code.slice(4)] + ' ' + code.slice(0, 4));
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');

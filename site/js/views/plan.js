@@ -134,7 +134,7 @@ export function mount(el, { D, store }) {
   }
   const missing = (term) => (firstTerm(term) ? P.REQUIRED.filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);
   const addFirst = (term) => store.update('plan', (s) => N.edit(s, term, D, (l) => l.unshift(...missing(term).map((g) => P.makeEntry(g, term, D)))));
-  const firstText = (term) => { const n = missing(term).length; return n === P.REQUIRED.length ? 'Add the five required classes' : `Add the ${n === 1 ? 'required class' : `${n} required classes`} not listed yet`; };
+  const firstText = (term) => { const n = missing(term).length; return n === P.REQUIRED.length ? 'Add the five required classes' : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
   function openCustom(term) {
     const title = h('input.input', { required: true, maxlength: 120 }), kind = h('select.input', Object.entries(P.KINDS).map(([k, t]) => h('option', { value: k }, t))), u = h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: '3' });
     const all = free(), at = term ?? all.find((t) => t >= D.next) ?? all.at(-1), when = h('select.input', all.map((t) => h('option', { value: t, selected: t === at }, termLabel(t))));
@@ -147,7 +147,7 @@ export function mount(el, { D, store }) {
     const l = all.plan[term] ?? [], ph = P.phase(term, D), name = termLabel(term), first = firstTerm(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D), head = (...x) => h('header', h('h3', name), x);
     if (P.isAway(S(), term)) return h('section.plan-term.away' + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'aria-label': name }, head(h('span.plan-sum', 'At your other school')));
     const need = !first && l.length > 0 && hi < P.LOW, over = ph !== 'taken' && !first && lo > P.HIGH && `${lo} units is over the 16-unit maximum.`, low = ph === 'taken' && need;
-    const msgs = ph === 'next' ? [over].filter(Boolean) : [over, ...warns.map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|No courses entered|already have|listed twice/.test(w) && !(ph === 'taken' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats
+    const msgs = ph === 'next' ? [over].filter(Boolean) : [over, ...warns.map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have|listed twice/.test(w) && !(ph === 'taken' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats
     const takes = (x) => x && ph === 'future' && !first && x.term !== term;
     const drop = (ev) => { ev.preventDefault(); ev.currentTarget.classList.remove('over'); const x = drag; drag = null; if (takes(x)) x.g ? addTo(term, x.g) : moveTo(x.term, x.i, term); };
     const props = (label) => ({ 'data-f': term + '|add', 'aria-label': `${label} ${name}` });

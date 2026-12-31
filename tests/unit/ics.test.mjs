@@ -27,3 +27,7 @@ test('an exam stamped just after midnight becomes an all-day event', () => {
   assert.match(out, /DTSTART;VALUE=DATE:20270503/);
   assert.doesNotMatch(out, /T000100/);
 });
+test('weekend classes skip the weekends of a recess, not of a single holiday', () => {
+  const c = { id: '1', crn: '1', title: 'T', prof: [], m: [[6, 600, 700], [7, 600, 700]] }, out = (t) => makeICS([c], t).replace(/\r\n /g, '').match(/EXDATE;[^:]*:(.*)/)?.[1].split(',').map((x) => x.slice(0, 8));
+  assert.deepEqual(out('202701'), ['20270313', '20270314', '20270320', '20270321']); assert.deepEqual(out('202603'), ['20261128', '20261129']);
+});

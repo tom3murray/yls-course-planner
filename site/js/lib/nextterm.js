@@ -6,11 +6,15 @@ import { schedOf } from './store.js';
 
 export const { readNext } = P;
 export function writeNext(s, D, list) { // call inside store.update
-  const t = D.next, sc = (s.sched[t] ??= schedOf(t, s)), slot = sc.list[sc.active], known = (c) => D.offering.has(`${t}-${c}`);
-  const l = list.map(({ live, ...e }) => { const o = P.offeringOf(e, t, D); if (!o) return e;
+  const t = D.next, sc = (s.sched[t] ??= schedOf(t, s)), slot = sc.list[sc.active], known = (c) => D.offering.has(`${t}-${c}`), was = s.plan[t] ?? [];
+  const l = list.map(({ live, ...e }) => {
+    if (e.crn && !known(e.crn) && slot.picks.includes(e.crn)) return { ...e, live: 1 }; // left the catalog: only the student replaces or removes it
+    const o = P.offeringOf(e, t, D); if (!o) return e;
     const x = { ...e, crn: o.crn, live: 1 }; if (!o.u2) delete x.u; return x; });
   slot.picks = [...new Set([...slot.picks.filter((c) => !known(c)), ...l.filter((e) => e.live).map((e) => e.crn)])];
-  if (l.some((e) => !e.live || e.tag || e.u != null)) s.plan[t] = l; else delete s.plan[t];
+  // What the student noted about a class that is only on another of their schedules waits here until that one is open again.
+  const wait = was.filter((e) => e.live && (e.tag || e.u != null) && !slot.picks.includes(e.crn) && sc.list.some((x) => x.picks.includes(e.crn)));
+  if (wait.length || l.some((e) => !e.live || e.tag || e.u != null)) s.plan[t] = [...l, ...wait]; else delete s.plan[t];
 }
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
@@ -22,7 +26,7 @@ export const entriesOf = (s, term, D) => (term === D.next && !P.isAway(s, term) 
 export function edit(s, term, D, fn) {
   const l = structuredClone(entriesOf(s, term, D)); fn(l);
   if (term === D.next) return writeNext(s, D, l);
-  s.plan[term] = l; if (!l.length && s.sched[term]) s.sched[term].list[s.sched[term].active].picks = [];
+  s.plan[term] = l; if (term < D.next && s.sched[term]) s.sched[term].done = 1;
   if (term < D.next) (s.plans?.list ?? []).forEach((p, i) => { if (i !== s.plans.active && p.plan) p.plan[term] = structuredClone(l); });
 }
 export const whole = (s, terms, D) => ({ ...s, plan: { ...s.plan, ...Object.fromEntries(terms.map((t) => [t, entriesOf(s, t, D)])) } }); // for helpers that read state.plan

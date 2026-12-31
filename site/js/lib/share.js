@@ -2,7 +2,7 @@
 // Share links carry only a schedule or a plan. Notes, bids, interest ratings and evaluations are never read here.
 import { blank } from './store.js';
 
-const MAX_TEXT = 200000, MAX_SHARE = 16000, MAX_BACKUP = 150000;
+const MAX_TEXT = 200000, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above any real schedule or term
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);
 const crn = (x) => typeof x === 'string' && /^\d{4,6}$/.test(x);
@@ -12,7 +12,7 @@ const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
-function entry(e) {
+function entry(e, own) { // own: the student's own backup, which also keeps `live` (lib/nextterm.js)
   if (!isObj(e)) return null;
   const out = {};
   if (gid(e.g)) out.g = e.g;
@@ -22,15 +22,16 @@ function entry(e) {
   if (KINDS.includes(e.kind)) out.kind = e.kind;
   if (str(e.custom, 120).trim()) out.custom = str(e.custom, 120);
   if (str(e.prof, 80).trim()) out.prof = str(e.prof, 80);
+  if (own && e.live && out.crn) out.live = 1;
   return out.g || out.custom ? out : null;
 }
-export function cleanPlan(plan) {
+export function cleanPlan(plan, own) {
   const out = {}; let n = 0;
   if (!isObj(plan)) return out;
   for (const [t, list] of Object.entries(plan).slice(0, 24)) {
     if (!term(t) || !Array.isArray(list)) continue;
-    const l = list.slice(0, 20).map(entry).filter(Boolean);
-    if (l.length && (n += l.length) <= 120) out[t] = l;
+    const l = list.slice(0, MAX_CLASSES).map((e) => entry(e, own)).filter(Boolean);
+    if (l.length && (n += l.length) <= 600) out[t] = l;
   }
   return out;
 }
@@ -41,13 +42,13 @@ function pack(o) {
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map((e) => {
     const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
   })])), ...(o.name ? [o.name] : [])];
-  if (o.kind === 'backup') return ['b', o.state];
+  if (o.kind === 'backup') return ['b', o.state, FORMAT];
   throw new Error('Unknown kind of link');
 }
 function unpack(a) {
   if (!Array.isArray(a)) return null;
   if (a[0] === 's') {
-    if (!term(a[1]) || !Array.isArray(a[2]) || !a[2].length || a[2].length > 30 || !a[2].every(crn)) return null;
+    if (!term(a[1]) || !Array.isArray(a[2]) || !a[2].length || a[2].length > MAX_CLASSES || !a[2].every(crn)) return null;
     return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40) };
   }
   if (a[0] === 'p') {
@@ -56,7 +57,7 @@ function unpack(a) {
     const plan = cleanPlan(raw);
     return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }) } : null;
   }
-  if (a[0] === 'b') { const state = sanitizeState(a[1]); return state && { kind: 'backup', state }; }
+  if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state }; }
   return null;
 }
 
@@ -104,7 +105,7 @@ function plain(x, depth = 0) {
   return Object.fromEntries(Object.entries(x).slice(0, 2000).filter(([k]) => !BAD.has(k)).map(([k, v]) => [k, plain(v, depth + 1)]));
 }
 // Turns untrusted JSON into a safe state object, or null if it is not planner data at all.
-export function sanitizeState(s) {
+export function sanitizeState(s, old) { // old: made before backups kept `live`
   if (!isObj(s) || s.v !== 1) return null;
   const out = blank(), each = (x) => (isObj(x) ? Object.entries(x).slice(0, 3000).filter(([k]) => !BAD.has(k)) : []);
   const p = isObj(s.profile) ? s.profile : {};
@@ -113,33 +114,36 @@ export function sanitizeState(s) {
   for (const [k, v] of each(s.notes)) if (gid(k) && typeof v === 'string') out.notes[k] = v.slice(0, 5000);
   for (const [t, x] of each(s.sched)) {
     if (!term(t) || !Array.isArray(x?.list)) continue;
-    const list = x.list.slice(0, 6).map((l, i) => ({ name: str(l?.name, 40) || 'ABCDEF'[i], picks: Array.isArray(l?.picks) ? l.picks.filter(crn).slice(0, 40) : [] }));
+    const list = x.list.slice(0, 6).map((l, i) => ({ name: str(l?.name, 40) || 'ABCDEF'[i], picks: Array.isArray(l?.picks) ? l.picks.filter(crn).slice(0, MAX_CLASSES) : [], ...(l?.open && { open: true }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    out.sched[t] = { active: Number.isInteger(x.active) && x.active >= 0 && x.active < list.length ? x.active : 0, list };
+    out.sched[t] = { active: Number.isInteger(x.active) && x.active >= 0 && x.active < list.length ? x.active : 0, list, ...(isObj(x.g) && { g: Object.fromEntries(each(x.g).filter(([c, g]) => crn(c) && gid(g))) }), ...(x.done && { done: 1 }) };
   }
   for (const [t, v] of each(s.bids)) if (term(t) && isObj(v)) out.bids[t] = plain(v);
-  out.plan = cleanPlan(s.plan);
+  out.plan = cleanPlan(s.plan, true);
   // Terms away, earlier credit and alternative plans. `plan` is always the active alternative.
   if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 12);
   if (isObj(p.credit)) out.profile.credit = plain(p.credit);
   if (Array.isArray(s.plans?.list) && s.plans.list.length) {
-    const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, plan: cleanPlan(x?.plan) }));
+    const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, plan: cleanPlan(x?.plan, true) }));
     const active = Number.isInteger(s.plans.active) && list[s.plans.active] ? s.plans.active : 0;
     list[active].plan = out.plan;
     out.plans = { active, list };
   } else if (out.plans) out.plans.list[0].plan = out.plan;
+  // The last term with a schedule was next semester then. A section in its plan had been on the schedule, so it counts only if it still is.
+  const next = old && Object.keys(out.sched).filter((t) => out.sched[t].list.some((l) => l.picks.length)).sort().at(-1);
+  if (next) for (const x of [{ plan: out.plan }, ...out.plans.list]) for (const e of x.plan[next] ?? []) if (e.crn) e.live = 1;
   if (p.transfer === true) out.profile.transfer = true;
   out.prefs = plain(isObj(s.prefs) ? s.prefs : {});
   return out;
 }
-export const BACKUP_APP = 'yls-course-planner';
-export const makeBackup = (state, now = new Date()) => JSON.stringify({ app: BACKUP_APP, saved: now.toISOString(), state }, null, 1);
+export const BACKUP_APP = 'yls-course-planner', FORMAT = 2;
+export const makeBackup = (state, now = new Date()) => JSON.stringify({ app: BACKUP_APP, format: FORMAT, saved: now.toISOString(), state }, null, 1);
 export function readBackup(text) {
   try {
     if (typeof text !== 'string' || text.length > 3e6) return null;
     const j = JSON.parse(text);
     if (j?.app !== BACKUP_APP) return null;
-    const state = sanitizeState(j.state);
+    const state = sanitizeState(j.state, !j.format);
     return state && { saved: str(j.saved, 30), state };
   } catch { return null; }
 }

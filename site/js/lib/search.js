@@ -142,8 +142,8 @@ export function makeSearch(D) {
   // Build the index before the first keystroke.
   globalThis.requestIdleCallback?.(() => { offDocs(); grpDocs(); profDocs(); }, { timeout: 1500 });
 
-  const blank = (q) => !norm(q);
-  return {
+  const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
+  const api = {
     offerings: (term, q) => (blank(q) ? null : run(offDocs().get(term) ?? [], q)),
     groups: (q) => (blank(q) ? null : run(grpDocs(), q, (g) => (g.offered.at(-1)?.startsWith(D.next) ? 3 : 0))),
     profs: (q) => (blank(q) ? null : run(profDocs(), q)),
@@ -159,4 +159,5 @@ export function makeSearch(D) {
       return out.sort((a, b) => b[1] - a[1]).map((r) => r[0]);
     },
   };
+  return { offerings: (t, q) => api.offerings(t, cut(q)), groups: (q) => api.groups(cut(q)), profs: (q) => api.profs(cut(q)), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
 }

@@ -1,6 +1,6 @@
 // #/data: evaluations, then backup. #/data/backup opens at the backup part. #/data/<payload> receives a move link.
 import { h, mountIn, toast } from '../lib/dom.js';
-import { date } from '../lib/format.js';
+import { date, dayIn } from '../lib/format.js';
 import { encodeShare, decodeShare, makeBackup, readBackup } from '../lib/share.js';
 import { evalsPanel } from '../components/evals.js';
 import { removeEvals } from '../lib/evals.js';
@@ -29,19 +29,19 @@ async function wipe(store) {
   location.hash = '#/data'; location.reload();
 }
 
+export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get())); toast('Backup downloaded'); }
+
 export async function mount(el, { store, params }) {
   const load = (state) => { const undo = store.replaceAll(state); toast('Your data was loaded', { label: 'Undo', onClick: undo }); };
-  const incoming = h('div'), full = h('div.data-full', { role: 'alert' }), restoreSlot = h('div'), moveSlot = h('div'), wipeSlot = h('div');
-  const warnFull = () => mountIn(full, h('p.tag.warn.data-wrap', 'This browser could not save your latest change. Its storage is full or blocked. Download a backup now, then free some space or leave private browsing.'));
+  const incoming = h('div'), restoreSlot = h('div'), moveSlot = h('div'), wipeSlot = h('div');
 
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Backup file', onChange: async () => {
     const f = file.files[0]; if (!f) return;
     const b = f.size < 3e6 ? readBackup(await f.text().catch(() => '')) : null;
     file.value = '';
     if (!b) return mountIn(restoreSlot, h('p.tag.warn.data-wrap', { role: 'alert' }, 'That is not a planner backup file, or it is damaged. Choose the .json file you downloaded from this page.'));
-    confirmBox(restoreSlot, `This backup${/^\d{4}-\d\d-\d\d/.test(b.saved) ? ` from ${date(b.saved, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''} has ${summary(b.state)}. Loading it replaces what is saved in this browser.`, 'Replace with this backup', () => load(b.state));
+    confirmBox(restoreSlot, `This backup${Date.parse(b.saved) ? ` from ${date(dayIn(new Date(b.saved)), { month: 'long', day: 'numeric', year: 'numeric' })}` : ''} has ${summary(b.state)}. Loading it replaces what is saved in this browser.`, 'Replace with this backup', () => load(b.state));
   } });
-  const download = () => { saveFile(`yls-planner-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', makeBackup(store.get())); toast('Backup downloaded'); };
   const makeLink = async () => {
     const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: store.get() });
     if (url.length > 60000) return mountIn(moveSlot, h('p', 'You have too much saved to fit in a link. Download a backup file and load it on the other device.'));
@@ -50,14 +50,13 @@ export async function mount(el, { store, params }) {
 
   const backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup');
   mountIn(el, h('div.page.data',
-    h('h1', 'Evaluations and backup'), full, incoming, evalsPanel(),
+    h('h1', 'Evaluations and backup'), incoming, evalsPanel(),
     h('section', backup,
       h('p', 'Your schedule, plan, saved courses and notes are saved in this browser only. Download a backup to keep a copy. It does not include evaluations.'),
-      h('div.row', h('button.btn', { type: 'button', onClick: download }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
+      h('div.row', h('button.btn', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
       file, restoreSlot, moveSlot,
       h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => confirmBox(wipeSlot, `This deletes ${summary(store.get())}, and any evaluations. It cannot be undone.`, 'Delete everything on this device', () => wipe(store)) }, 'Delete everything on this device')), wipeSlot)));
-  if (!canSave()) warnFull();
-  addEventListener('store-full', warnFull);
+  if (!canSave()) dispatchEvent(new Event('store-full')); // app.js shows the warning, on every page
 
   if (params[0] === 'backup') setTimeout(() => { if (backup.isConnected) { backup.focus({ preventScroll: true }); backup.scrollIntoView(); } }, 60); // after the router has set the scroll position
   else if (params[0]) {
@@ -66,5 +65,4 @@ export async function mount(el, { store, params }) {
     if (data?.kind !== 'backup') mountIn(incoming, h('p.tag.warn.data-wrap', { role: 'alert' }, 'That link could not be read. It may have been cut off. Make a new one on your other device.'));
     else confirmBox(incoming, `This link has ${summary(data.state)}. Loading it replaces what is saved in this browser.`, 'Load it on this device', () => load(data.state));
   }
-  return { unmount() { removeEventListener('store-full', warnFull); } };
 }

@@ -5,17 +5,17 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist{display:block;container:hist/inline-size}
 .hist table{font-size:15px;line-height:1.4}
 .hist th,.hist td{padding:12px 20px 12px 0;vertical-align:baseline}
-.hist thead th{padding-block:8px;font-size:13px;white-space:nowrap;border-bottom-color:var(--edge)}
+.hist thead th{padding-block:8px;font-size:14px;white-space:nowrap;border-bottom-color:var(--edge)}
 .hist tbody th{color:var(--ink);font-size:15px;font-weight:600}.hist-term{white-space:nowrap}
 .hist-with{display:block;font-size:14px;font-weight:400;color:var(--muted)}.hist .hist-with a{color:inherit}.hist-class{min-width:200px}
-.hist-sec{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.hist-sec{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .hist :is(td,tbody th) a{color:var(--ink);text-decoration-color:var(--edge);text-underline-offset:3px}.hist :is(td,tbody th) a:hover{color:var(--link);text-decoration-color:currentColor}
 .hist-prof{min-width:140px}.hist-name{white-space:nowrap}.hist-meets span,.hist-work,.hist-type,.hist-limit,.hist-n,.hist-cap{white-space:nowrap}
 .hist-card{display:none}
 .hist :is(.hist-units,.hist-n,.hist-cap,.hist-rate){text-align:right}
 .hist .hist-n{padding-right:0;padding-left:8px}.hist .hist-cap{padding-left:16px;padding-right:12px}.hist .hist-rate{padding-right:12px}
 .hist thead .hist-n{color:var(--ink);font-weight:700}
-.hist-n strong{display:inline-block;min-width:2ch;font-size:21px;line-height:1;font-weight:500}.hist-n.is-curve strong{font-weight:700}
+.hist-n strong{font-weight:600}
 .hist .is-current>*{background:var(--panel)}
 .hist-more{margin-top:var(--s3)}.hist-more[hidden]{display:none}
 .hist-quiet{color:var(--muted)}
@@ -27,7 +27,7 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist.hist tbody tr>*{display:block;order:9;padding:0;border:0;text-align:left;min-width:0;white-space:normal;color:var(--muted)}
 .hist-card{display:inline}
 .hist.hist tbody .hist-term{order:1;flex:1 1 auto;color:var(--ink);font-size:16px}.hist-sec{display:inline}
-.hist.hist tbody .hist-n{order:2;color:var(--ink)}.hist-n strong{font-size:22px;min-width:0}
+.hist.hist tbody .hist-n{order:2;color:var(--ink)}
 .hist.hist tbody .hist-cap{order:3}.hist.hist .hist-n:not(.is-none)+.hist-cap{margin-left:-9px}.hist.hist tbody .is-none{display:none}
 .hist.hist tbody .hist-prof{order:4;flex:1 0 100%;color:var(--ink)}.hist.hist tbody .hist-units{order:5}
 .hist.hist tbody .hist-meets{order:6;flex:1 1 calc(100% - 76px)}.hist .hist-meets span{display:inline-block;white-space:normal}

@@ -22,7 +22,9 @@ export const planButton = (g, ctx, cls = '', inPlan = 'In plan') => {
   b.refresh(); return b;
 };
 
+let opening = false; // a double click must not open it twice
 export function openPlan(g, { D, store }) {
+  if (opening) return; opening = true;
   const S = () => store.get(), body = h('div.stack'); let close;
   const without = (s, keep) => { // takes it out of every term but one, and from the courses without a term
     if (P.isSaved(s, g.id)) delete s.interest[g.id];
@@ -44,12 +46,14 @@ export function openPlan(g, { D, store }) {
     }
     const s = S(), terms = store.termsOf().filter((t) => t >= D.next && !P.isAway(s, t) && !(t === s.profile.start && !P.isTransfer(s))), secs = terms.includes(D.next) ? P.sections(g.id, D.next, D) : [], fc = terms.filter((t) => t > D.next);
     const now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id), some = secs.length <= 4 ? secs : [];
-    mountIn(body, h('h3', 'When will you take it?'), h('div.plan-when',
+    const L = termLabel(terms.at(-1) ?? store.termsOf().at(-1)), any = secs.length + fc.length > 0;
+    mountIn(body, h('h3', any ? 'When will you take it?' : 'No term is left for this course'), !any && h('p', terms.length ? `It is not offered in ${L}, the last term in your plan. ` : `Your plan ends in ${L}. `,
+      h('button.btn.link', { type: 'button', onClick: async () => { const m = await import('./dates.js'); close(); m.openDates({ D, store, onDone: () => openPlan(g, { D, store }) }); } }, 'Change my dates')), h('div.plan-when',
       some.map((o) => choice(termLabel(D.next), o.prof.length ? `With ${o.prof.length > 2 ? `${o.prof[0]} and others` : o.prof.join(' and ')}` : `Section ${o.sec}`, now?.crn === o.crn, () => put(D.next, o.crn))),
       secs.length > some.length && choice(termLabel(D.next), `${secs.length} sections`, !!now, () => put(D.next)),
-      fc.map((t) => choice(termLabel(t), chance(P.chanceIn(g.id, t, D)), at.terms.includes(t), () => put(t))), undecided),
+      fc.map((t) => choice(termLabel(t), chance(P.chanceIn(g.id, t, D)), at.terms.includes(t), () => put(t))), (any || at.later) && undecided),
     fc.length > 0 && h('p.muted.small', `Terms after ${termLabel(D.next)} are our estimates from past terms.`),
     (at.terms.length > 0 || at.later) && h('p', h('button.btn', { type: 'button', onClick: () => done(`${g.title} removed`, (x) => without(x)) }, at.terms[0] === D.next ? 'Remove from my schedule and plan' : 'Remove from plan')));
   }
-  draw().then(() => { close = dialog(g.title, body); body.closest('dialog').classList.add('plan-dlg'); (body.querySelector('[aria-pressed=true]') ?? body.querySelector('button')).focus(); });
+  draw().finally(() => { opening = false; }).then(() => { close = dialog(g.title, body); body.closest('dialog').classList.add('plan-dlg'); (body.querySelector('[aria-pressed=true]') ?? body.querySelector('button')).focus(); });
 }

@@ -1,7 +1,7 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
-import { isTransfer, isAway, termsOf, picksOf } from './store.js';
+import { isTransfer, isAway, termsOf, scheduled, tookIn } from './store.js';
 import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
@@ -43,25 +43,14 @@ export const totalUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + u
 export const maxUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + unitsOf(e, term, D).max, 0);
 // What a term really holds. The plan's entries come first. A term that has started or is next and has none uses the picks of its active schedule.
 // origin: 'plan' | 'schedule' | 'away' | 'before' (earlier than the student's start) | 'none'
-export function readNext(s, D) { // the entries of next semester, for the board
-  const t = D.next, picks = picksOf(t, undefined, s), left = (s.plan[t] ?? []).filter((e) => !(e.live && e.crn && !picks.includes(e.crn)));
-  const out = [];
-  for (const crn of picks) {
-    const o = D.offering.get(`${t}-${crn}`); if (!o) continue;
-    let i = left.findIndex((e) => e.g === o.g && e.crn === crn); if (i < 0) i = left.findIndex((e) => e.g === o.g && !picks.includes(e.crn));
-    out.push({ ...(i < 0 ? {} : left.splice(i, 1)[0]), g: o.g, crn, live: 1 });
-  }
-  return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
-}
+export const readNext = (s, D) => scheduled(s, D.next, D); // the entries of next semester, for the board
 export function effectiveTerm(state, term, D) {
   const none = (origin) => ({ entries: [], origin }), { start } = state.profile;
   if (isAway(state, term)) return none('away');
   if (start && term < start) return none('before');
   if (term === D.next) { const entries = readNext(state, D); return entries.length ? { entries, origin: state.plan[term]?.length ? 'plan' : 'schedule' } : none('none'); }
-  if (state.plan[term]?.length) return { entries: state.plan[term], origin: 'plan' };
-  if (term > D.next) return none('none');
-  const entries = picksOf(term, undefined, state).map((crn) => ({ crn, g: D.offering.get(`${term}-${crn}`)?.g })).filter((e) => e.g);
-  return entries.length ? { entries, origin: 'schedule' } : none('none');
+  const entries = term > D.next ? state.plan[term] ?? [] : tookIn(state, term, D);
+  return entries.length ? { entries, origin: state.plan[term]?.length ? 'plan' : 'schedule' } : none('none');
 }
 export function termUnits(state, term, D) { const { entries, origin } = effectiveTerm(state, term, D), lo = totalUnits(entries, term, D), hi = maxUnits(entries, term, D); return { entries, origin, lo, hi, text: rangeText(lo, hi) }; }
 export const canonical = (g, D) => D.group.get(g)?.id ?? g; // an old id of a renamed course gives the current one

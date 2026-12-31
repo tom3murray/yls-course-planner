@@ -34,7 +34,7 @@ export default {
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click();
     const plan = (await stateOf(b.page)).plan, want = (await stateOf(a.page)).plan;
     assert.ok(want[next]?.length >= seeded().plan[next].length, 'next semester is in the plan and in the link');
-    for (const [term, list] of Object.entries(want)) assert.equal(plan[term]?.length, list.length, `term ${term} copied completely`);
+    for (const [term, list] of Object.entries(want)) assert.equal(plan[term]?.length, term < next ? undefined : list.length, `term ${term}: finished terms are not copied, the others completely`);
   },
   async 'backup file restores everything in another browser'(t) {
     const a = await t.open({ state: seeded() });
@@ -54,7 +54,8 @@ export default {
     if (await confirm.count()) await confirm.click();
     await b.page.waitForTimeout(300);
     const got = await stateOf(b.page), want = seeded();
-    for (const k of ['profile', 'interest', 'notes', 'plan', 'sched']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
+    for (const [term, x] of Object.entries(want.sched)) { const { g, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
+    for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
   },
   async 'second visit works with the server gone'(t) {
     const own = await t.startServer();

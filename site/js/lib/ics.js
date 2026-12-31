@@ -31,6 +31,13 @@ const VTIMEZONE = ['BEGIN:VTIMEZONE', 'TZID:America/New_York',
   'END:VTIMEZONE'];
 const local = (name, list) => `${name};TZID=America/New_York:${list.join(',')}`;
 
+// A recess of several days takes the weekends beside it: [weekday, date]. A holiday on a single Monday does not.
+function recessDays(t) {
+  const off = new Set(t.noClass ?? []), day = (ms) => new Date(ms).toISOString().slice(0, 10), out = [];
+  for (let sat = utc(t.start) + ((6 - weekday(utc(t.start)) + 7) % 7) * DAY; sat <= utc(t.end); sat += 7 * DAY)
+    if ([-3, -2, -1].every((n) => off.has(day(sat + n * DAY))) || [2, 3, 4].every((n) => off.has(day(sat + n * DAY)))) out.push([6, day(sat)], [7, day(sat + DAY)]);
+  return out;
+}
 function classEvents(o, t, stamp) {
   const slots = new Map();
   for (const [d, a, b] of o.m) { const k = a + '-' + b; (slots.get(k) ?? slots.set(k, { a, b, days: new Set() }).get(k)).days.add(d); }
@@ -41,6 +48,7 @@ function classEvents(o, t, stamp) {
     if (first > end) continue;
     const skip = new Set(), extra = [];
     for (const d of t.noClass ?? []) if (days.has(weekday(utc(d)))) skip.add(d);
+    for (const [d, on] of recessDays(t)) if (days.has(d)) skip.add(on);
     for (const [d, as] of t.swaps ?? []) {
       const real = days.has(weekday(utc(d))), meets = days.has(as);
       if (real && !meets) skip.add(d); else if (!real && meets) extra.push(d);

@@ -125,9 +125,22 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
   const b = document.querySelector('.toast button'); if (b?.textContent === 'Undo') { e.preventDefault(); b.click(); }
 });
+// The browser cannot save (storage full, blocked, or private browsing). The warning stays on every page until a change is saved again.
+let unsaved = null;
+addEventListener('store-full', () => {
+  if (unsaved) return;
+  unsaved = h('div.no-print', { role: 'alert', style: { position: innerHeight > 480 ? 'sticky' : 'static', top: 'var(--top-h)', zIndex: 19, background: 'var(--panel)', borderBottom: '1px solid var(--edge)' } },
+    h('div', { style: { maxWidth: '1400px', margin: 'auto', padding: '8px 16px', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' } },
+      h('p', { style: { margin: 0, flex: '1 1 260px', maxWidth: 'none' } }, h('strong', 'This browser is not saving your changes.'), ' Its storage is full or blocked, so they will be gone when you close this tab.'),
+      h('button.btn', { type: 'button', onClick: async () => (await import('./views/mydata.js')).downloadBackup(store) }, 'Download a backup')));
+  main.before(unsaved); idle(() => import('./views/mydata.js').catch(() => {})); noteFits(); dispatchEvent(new Event('resize'));
+});
+const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
+addEventListener('resize', noteFits);
+addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 offline();
 try {
-  const D = await loadCore(); store.applyAliases(D); document.documentElement.classList.add('ready');
+  const D = await loadCore(); store.useCatalog(D); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));

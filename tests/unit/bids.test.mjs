@@ -35,3 +35,7 @@ test('add/drop periods follow the official calendar', () => {
   assert.equal(phaseFor('202603', '2026-09-03').id, 'adddrop');
   assert.equal(phaseFor('202603', '2026-09-04').id, 'done');
 });
+test('deadlines follow the day at Yale, not on the device', async () => {
+  const { yaleDay } = await import('../../site/js/lib/format.js'), late = new Date('2026-10-30T03:30:00Z'); // 11:30 PM on October 29 in New Haven
+  assert.equal(yaleDay(late), '2026-10-29'); assert.equal(phaseFor('202701', late).id, 'bidding'); assert.equal(phaseFor('202701', new Date('2026-10-30T04:30:00Z')).id, 'review');
+});

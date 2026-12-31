@@ -16,6 +16,8 @@ const has = (k) => (x) => x.req.includes(k), paper = (u) => (x) => x.paper && x.
 const isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
 export const FITS = { crim: (x) => x.crim, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper(RULES.saw), sp: paper(RULES.sp), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
+// The course a requirement is about, by title, comes before others that also happen to count.
+const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /^criminal law/i, ccc: /cross-cultural|\brac(e|ism|ial)\b/i };
 const PAPER = { saw: ['Supervised Analytic Writing', 'A graded 3-unit research paper that one professor supervises closely and approves. Ask a professor to agree before you rely on it.', 'Paper courses of 3 units or more, if the professor agrees to supervise'],
   sp: ['Substantial Paper', 'A 2-unit paper, for a course or as supervised research, that a professor accepts for this requirement. Ask the instructor to agree before you rely on it.', 'Paper courses'] };
 
@@ -63,15 +65,19 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
     mountIn(have, mine.length > 0 && [h('h3', 'Already in your plan'), h('ul.plan-pick.plan-have', mine.map(({ t, i, r }) => h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${termLabel(t)}, ${count(r.u, 'unit')}, has a paper`)), btn('', 'Count it', () => {
       const undo = change(t, i, (e) => { e.tag = need; }); close(); toast(`${r.title} counts as your ${asPaper[0]}.`, { label: 'Undo', onClick: undo }); }, { 'aria-label': `Count ${r.title}` }))))]);
   }
+  // While browsing. For a requirement: courses that are about it, then ordinary ones by how regular and large they are, then clinics
+  // and the like. What needs an earlier course comes last in its part.
+  function sorted(l, soon) {
+    const all = whole(), about = ABOUT[need], g = (v) => (soon ? D.group.get(v.g) : v.g), o = (v) => (soon ? v : v.g.off.at(-1));
+    const rank = (v) => { const x = o(v), narrow = x.en === 'clinic' || P.NARROW.test(x.title) || x.req.includes('nodrop'); return [need ? (narrow ? 2 : about?.test(x.title) ? 0 : 1) : soon ? x.req.filter((r) => r !== 'nybar').length : 0, soon ? 0 : +(missingPre({ ...x, t: term }, all, D).length > 0), need && soon ? -P.standing(g(v), D) : 0]; };
+    return l.map((v) => [rank(v), v]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(([, v]) => v);
+  }
   function draw() {
     const text = q.value.trim(), soon = term === D.next;
     if (need && when.length > 1) mountIn(terms, when.map((t) => btn('', termLabel(t), () => { term = t; shown = 30; draw(); terms.children[when.indexOf(t)].focus(); }, { 'aria-pressed': String(t === term) })));
     if (soon) { const o = text ? search.offerings(term, text) ?? [] : byTitle(D.byTerm.get(term)); hits = o.filter((y) => D.group.has(y.g) && !y.req.includes('first') && fits(resolve({ g: y.g, crn: y.crn }, term, D))); }
     else hits = P.rankFor(term, whole(), D, (text && search.groups(text)) || undefined).filter(({ g }) => !need || fits(resolve({ g: g.id }, term, D)));
-    if (!text) { // plain courses before clinics that count for many things, and what needs an earlier course last
-      const all = whole(), late = soon ? (o) => o.req.filter((r) => r !== 'nybar').length : ({ g }) => +(missingPre({ ...g.off.at(-1), t: term }, all, D).length > 0);
-      hits = hits.map((v) => [late(v), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
-    }
+    if (!text) hits = sorted(hits, soon);
     say(head, soon ? `${count(hits.length, 'class', 'classes')} in ${termLabel(term)}. Adding one puts it on ${schedName()}.` : `The ${termLabel(term)} list is not out yet. Chances and professors are our estimates from past terms.`);
     const own = asPaper && !text && line({ title: 'A paper without a course', facts: `Supervised research, ${count(RULES[need], 'unit')}`, entry: { g: null, custom: asPaper[0], kind: 'research', u: RULES[need] }, done: () => list(term).some((e) => !e.g && e.tag === need) });
     ul.replaceChildren(...(own ? [own, h('li.plan-sep', h('h3', asPaper[2]))] : []), ...hits.slice(0, shown).map(soon ? section : course));

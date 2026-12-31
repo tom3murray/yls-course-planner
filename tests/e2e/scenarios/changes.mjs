@@ -8,19 +8,19 @@ async function start(t, list, o) { const s = await t.open(o); await s.page.route
 
 export default {
   async 'my classes first, filter, search, open, and New marks'(t) {
-    const s = await start(t, entries, { state: state(at(5)) }), rows = s.page.locator('.changes-list li');
+    const many = [...entries, ...Array.from({ length: 25 }, () => mk(b, 10, { kind: 'changed', field: 'desc' }))], s = await start(t, many, { state: state(at(5)) }), rows = s.page.locator('.changes-list li');
     assert.equal(await rows.count(), 3); assert.match(await rows.first().innerText(), new RegExp('moved to Tue, Thu 10:10 AM\\. It was Mon, Wed 2:10 PM\\.'));
-    assert.match(await s.page.locator('.changes-list section').first().innerText(), /^In your schedule/); assert.equal(await s.page.locator('.changes-new').count(), 2);
+    assert.match(await s.page.locator('.changes-list section').first().innerText(), /^In your schedule/); assert.match(await s.page.locator('.changes-texts').innerText(), /^New descriptions/); assert.equal(await s.page.locator('.changes-new').count(), 2);
     assert.match(await s.page.locator('.changes-end').innerText(), /The oldest entry is from .*was read 2 hours ago\./);
     await s.page.getByLabel('Kind of change').selectOption('removed'); assert.equal(await rows.count(), 1); assert.match(await rows.innerText(), /was canceled/);
-    await s.page.getByLabel('Search the changes').fill('zzzz'); assert.match(await s.page.locator('.changes-list').innerText(), /No changes match/);
+    await s.page.getByLabel('Search the changes').fill('zzzz'); assert.match(await s.page.locator('.changes-list').last().innerText(), /No changes match/);
     await s.page.getByRole('button', { name: 'Show all changes' }).click(); assert.equal(await rows.count(), 3);
     await rows.first().getByRole('link').click(); await s.page.locator('dialog[open]').waitFor(); assert.match(await s.page.locator('dialog[open] h2').first().innerText(), new RegExp(a.title.slice(0, 12).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.ok((await stateOf(s.page)).prefs.changes.seen > at(1));
   },
   async 'nothing changed, and a first visit marks nothing as new'(t) {
     const s = await start(t, [], { state: state() }); assert.match(await s.page.locator('main').innerText(), /Nothing has changed in .* so far/);
-    const f = await start(t, entries, { width: 360 }); assert.equal(await f.page.locator('.changes-new').count(), 0); assert.equal(await f.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    const f = await start(t, entries, { width: 360 }); assert.equal(await f.page.getByLabel('Search the changes').count(), 0, 'a short list needs no search'); assert.equal(await f.page.locator('.changes-new').count(), 0); assert.equal(await f.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   },
   async 'a list that does not load says so'(t) { const s = await start(t, null, {}); assert.match(await s.page.locator('main').innerText(), /did not load/); s.problems.length = 0; },
 };

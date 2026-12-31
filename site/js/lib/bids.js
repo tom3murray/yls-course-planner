@@ -1,6 +1,7 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
 import { clashesWith } from './schedule.js';
 import * as planops from './planops.js';
+import { yaleDay } from './format.js';
 import { picksOf } from './store.js';
 
 export const CATS = [
@@ -35,7 +36,7 @@ export function datesFor(term) {
     : [['bidding', 'Submit ranked selections', `${y - 1}-10-22`, `${y - 1}-10-29`], ['results', 'Results and waitlist offers', `${y - 1}-11-23`], ['confirm', 'Confirm courses with late-drop policies', `${y - 1}-12-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-01-14`, `${y}-01-26`]];
   return rows.map(([id, label, start, end]) => d(term, id, label, start, end, src, true));
 }
-const iso = (t) => (typeof t === 'string' ? t.slice(0, 10) : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+const iso = (t) => (typeof t === 'string' ? t.slice(0, 10) : yaleDay(t));
 const PHASE = { before: 'Bidding has not opened yet', bidding: 'Bidding is open', review: 'Bidding has closed and results are pending', results: 'Results are out: waitlists and confirmations', adddrop: 'It is the add/drop period', done: 'Add/drop has ended' };
 export function phaseFor(term, today = new Date()) {
   const dates = datesFor(term), t = iso(today), at = (id) => dates.find((x) => x.id === id);

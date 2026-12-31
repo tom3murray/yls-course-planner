@@ -106,7 +106,7 @@ export default {
     const st = seeded(), { a, b, group } = sample(), title = data.group.get(group).title, s = await t.open({ state: st });
     await s.goto();
     const problems = (x) => x.page.getByRole('list', { name: 'Problems' });
-    const text = await problems(s).innerText(); assert.ok(text.includes(a.title) && text.includes(b.title) && /meet at the same time/.test(text), text);
+    const text = await problems(s).innerText(); assert.ok(text.includes(a.title) && text.includes(b.title) && /meet at the same time|clash, in class/.test(text), text); assert.ok(await problems(s).getByRole('listitem').count() <= 3, 'two problems, then the number of others');
     st.sched[next].list[0].picks.push('99999'); st.plan[next] = [{ g: group, crn: '99999' }];
     const s2 = await t.open({ state: st }); await s2.goto();
     const gone = problems(s2).getByRole('listitem').filter({ hasText: 'no longer in the YLS catalog' });
