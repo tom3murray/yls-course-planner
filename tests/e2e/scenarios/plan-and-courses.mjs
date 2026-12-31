@@ -148,7 +148,7 @@ export default {
   async 'Add to plan asks nothing: the course goes to its semester, Change shows both semesters, and Undo takes it back'(t) {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844 }), dlg = s.page.getByRole('dialog'), add = s.page.getByRole('button', { name: 'Add to plan: Evidence' }), at = async () => { const x = await stateOf(s.page); return x.interest.evidence ? x.prefs.season.evidence : null; }; await s.goto('course/evidence');
-      await add.click(); assert.equal(await s.page.locator('dialog[open]').count(), 0); assert.equal(await at(), 'either'); await s.page.getByText('Added to Fall or spring in Want to take.').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal(await at(), null);
+      await add.click(); assert.equal(await s.page.locator('dialog[open]').count(), 0); assert.equal(await at(), 'either'); await s.page.getByText('Added to Want to take, Fall or spring.').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal(await at(), null);
       await add.click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); await dlg.getByRole('button', { name: /^Fall .*enrolled/ }).waitFor(); await dlg.getByRole('button', { name: new RegExp(`^Spring ${data.nextTerm.label}: .*enrolled`) }).click();
       await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.equal(await at(), 'spring'); assert.equal((await stateOf(s.page)).profile.start, null, 'no class year is asked');
       await nav(s.page, 'plan'); assert.match(await s.page.getByRole('region', { name: 'Want to take: Spring' }).innerText(), /Evidence/);

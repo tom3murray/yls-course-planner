@@ -3,13 +3,13 @@ import { h, icon, mountIn } from '../lib/dom.js';
 
 let open = null; // one list at a time
 const away = (e) => { if (open && !open.el.contains(e.target)) open.show(false); };
-/** opts: [value, words]; a value named in `only` narrows by itself and stands apart. value() -> the values that are on. counts() -> {value: number}, asked for only while the list is open. */
-export function ticks({ key, legend, opts, any, only, value, counts, onChange }) {
+/** opts: [value, words]. value() -> the values that are on. counts() -> {value: number}, asked for only while the list is open. */
+export function ticks({ key, legend, opts, any, value, counts, onChange }) {
   const id = 'f-' + key, words = h('span.tick-words'), name = h('span', { id: id + '-name' }, legend), sum = h('span.sr-only', { id: id + '-now' });
   const btn = h('button.input.tick-btn', { type: 'button', 'data-filter': key, 'aria-expanded': 'false', 'aria-controls': id, 'aria-labelledby': `${id}-name ${id}-now`, onClick: () => show(list.hidden) }, words, icon('down'), sum);
   const rows = opts.map(([v, text]) => {
     const box = h('input', { type: 'checkbox', value: v, onChange: () => { const on = opts.map(([x]) => x).filter((x) => (x === v ? box.checked : value().includes(x))); onChange(on); } }), num = h('span.tick-n');
-    return { v, box, num, el: h('label' + (v === only ? '.is-only' : ''), box, h('span', text), num) };
+    return { v, box, num, el: h('label', box, h('span', text), num) };
   });
   const list = h('div.tick-list', { id, role: 'group', 'aria-labelledby': id + '-name', hidden: true }, rows.map((r) => r.el));
   const el = h('div.cpick.ticks', name, btn, list), me = { el, show };

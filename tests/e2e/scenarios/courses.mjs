@@ -44,12 +44,12 @@ export default {
       if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction((r) => location.hash === `#/${r}/size=small.mid`, route); await p.getByRole('button', { name: 'Remove filter: 16 to 40 students' }).click(); assert.equal(await count(), one); assert.deepEqual(s.problems, []); await s.close();
     }
   },
-  async 'long term: when to expect it comes first, its rows agree, and "regularly" narrows'(t) {
+  async 'long term: when to expect it comes first, its rows agree, "regularly" narrows, and Spring shows and judges by spring classes'(t) {
     const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await p.locator('.cfilter-btn').click(); assert.equal(await p.locator('#course-filters .ticks').first().locator('> span').first().innerText(), 'When to expect it');
     const count = async () => parseInt(await p.locator('main .count').innerText(), 10); await tick(p, 'when', 'Fall'); const fall = await count(); for (const x of await p.locator('.crow .c-soon').allTextContents()) assert.match(x, /fall/i);
-    await tick(p, 'when', 'Offered regularly'); const often = await count(); assert.ok(often < fall && often > 0); await tick(p, 'when', 'Spring'); assert.ok(await count() > often); await p.waitForFunction(() => location.hash === '#/courses/when=fall.spring.reg');
+    const reg = p.getByRole('checkbox', { name: 'Only if offered regularly' }); await reg.check(); const often = await count(); assert.ok(often < fall && often > 0); await tick(p, 'when', 'Spring'); assert.ok(await count() > often); await p.waitForFunction(() => location.hash === '#/courses/when=fall.spring&reg=1'); await nav(p, 'courses/when=spring.reg&size=large.huge'); assert.ok(await reg.isChecked(), 'an older link'); assert.ok(await count() > 0); assert.equal(await p.locator('.crow').count(), await p.locator('.crow .c-side.is-asked').count()); assert.match(await p.locator('.crow .c-side.is-asked').first().innerText(), /\d+.* enrolled/);
     await p.getByRole('button', { name: 'Clear all' }).click(); await p.getByLabel('Order').selectOption('big'); await p.waitForFunction(() => location.hash === '#/courses/sort=big');
-    const most = await p.locator('.crow .c-size').evaluateAll((l) => l.slice(0, 5).map((e) => Math.max(...e.textContent.match(/\d+/g).map(Number)))); assert.ok(most[0] >= 80, String(most));
+    const most = await p.locator('.crow').evaluateAll((l) => l.slice(0, 5).map((e) => Math.max(...[...e.querySelectorAll('.c-side small')].flatMap((x) => x.textContent.replace(/(Fall|Spring) \d+/g, '').match(/\d+/g) ?? [0]).map(Number)))); assert.ok(most[0] >= 80, String(most));
   },
   async 'each view keeps its own words, and no match in next term leads to all years'(t) {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
@@ -63,7 +63,7 @@ export default {
     await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
     assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
     await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
-    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await tick(s.page, 'when', 'Offered regularly');
+    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByLabel('Only if offered regularly').check();
     assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
   },
   async 'long term filters: my plan, counts beside each choice, the address, Back and a shared link'(t) {
@@ -84,6 +84,11 @@ export default {
     await p.getByLabel('Order').selectOption('name'); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'by name it is one alphabet'); await p.locator(`article[data-id="${b.id}"]`).waitFor({ state: 'attached' });
     await p.getByRole('button', { name: 'Filters' }).click(); await p.getByRole('button', { name: /^Fri/ }).click(); await p.getByRole('button', { name: 'Remove filter: No class on Friday' }).waitFor();
     const left = new Set(await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))); for (const o of nextOfferings) if (o.m.some((m) => m[0] === 5) && !o.req.includes('first')) assert.ok(!left.has(o.id), o.title);
+  },
+  async 'next term: what is in my plan says so, can be listed alone, and a class that starts to clash stays where it is'(t) {
+    const [a, b] = clashingPair(), s = await t.open({ state: { ...sched(), interest: { [b.g]: 'want' } } }), p = s.page, row = (o) => p.locator(`article[data-id="${o.id}"]`); await s.goto('next');
+    await p.getByRole('button', { name: 'Filters' }).click(); await p.getByLabel('In my plan').check(); await row(b).getByText('In my plan').waitFor(); assert.ok((await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))).every((id) => nextOfferings.find((o) => o.id === id).g === b.g)); assert.equal(await p.evaluate(() => location.hash), '#/next/plan=1');
+    await p.getByRole('button', { name: 'Remove filter: In my plan' }).click(); await search(s).fill(a.title); await row(a).locator('.cadd').click(); if (a.u2) await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click(); await search(s).fill(''); await p.waitForTimeout(200); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'nothing moves until the list is opened again');
   },
   async 'a very long list with missing facts stays small in the page and keeps its place'(t) {
     const core = structuredClone({ v: 1, next: data.next, checkedAt: data.checkedAt, examsCheckedAt: data.examsCheckedAt, terms: data.terms, offerings: data.offerings, groups: data.groups.map(({ off, ...g }) => g), profs: data.profs.map(({ off, ...p }) => p) });

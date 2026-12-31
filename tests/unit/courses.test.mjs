@@ -1,15 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { barLine, ranWords, expectWords, runsWords } from '../../site/js/views/courses.js';
+import { barLine, expectWords, runsWords } from '../../site/js/views/courses.js';
 import { enrollHow } from '../../site/js/components/offer.js';
-const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'], long = [...Array.from({ length: 22 }, (_, i) => [`${2001 + i}03`, `${2002 + i}01`]).flat(), ...codes];
+const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'];
 test('the schedule bar says where you stand', () => {
   assert.equal(barLine({ lo: 13, hi: 13, count: 4 }, 'Schedule A'), 'Schedule A: 13 units in 4 classes'); assert.equal(barLine({ lo: 1, hi: 1, count: 1 }), '1 unit of at least 12');
   assert.equal(barLine({ lo: 9, hi: 11, count: 3 }, 'Light'), 'Light: 9 to 11 units of at least 12'); assert.equal(barLine({ lo: 0, hi: 0, count: 0 }, 'Schedule A'), 'Schedule A: no classes yet');
-});
-test('when a course has run: the coming term does not count yet', () => {
-  assert.deepEqual(ranWords(new Set(['202303', '202503', '202701']), codes, '202701'), ['Fall 2025', '2 of the last 7 terms']);
-  assert.deepEqual(ranWords(new Set(['202701']), codes, '202701'), ['', '']); assert.deepEqual(ranWords(new Set(['202401']), codes, '202701'), ['Spring 2024', 'once']);
-  assert.deepEqual(ranWords(new Set(['200503', '200901', '201103']), long, '202701'), ['Fall 2011', '3 terms, from Fall 2005']); assert.deepEqual(ranWords(new Set(['200503', '202503', '202601']), long, '202701'), ['Spring 2026', '2 of the last 8 terms']);
 });
 test('when to expect a course: a posted class is a fact, the rest is our estimate', () => {
   const D = { next: '202701' }, on = new Set(['202503']);

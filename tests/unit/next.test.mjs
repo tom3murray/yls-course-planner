@@ -80,7 +80,7 @@ test('the address holds the filters, and nothing that is not one', () => {
   const x = f({ q: 'tax & trade/50%', fit: true, off: [5], units: [2, 3], work: ['exam'] }), to = (y) => '#/next/' + toAddress(y, NONE), ok = (k, v) => ({ off: [1, 2, 3, 4, 5], units: [1, 2, 3, 4], work: ['exam', 'noexam'], size: ['small', 'mid'] })[k]?.includes(v) ?? false;
   assert.equal(toAddress(NONE, NONE), ''); assert.equal(to(f({ off: [5], fit: true })), '#/next/fit=1&off=5'); assert.deepEqual(fromAddress(to(x), NONE, ok), x);
   assert.equal(fromAddress('#/next', NONE, ok), null); assert.equal(fromAddress('#/next/pr', NONE, ok), null); assert.deepEqual(fromAddress('#/next/off=9.5.x&work=drop&__proto__=1&zz=1&en=open', NONE, ok), f({ off: [5] }));
-  assert.deepEqual(fromAddress('#/next/units=2.3&small=1', NONE, ok), f({ units: [2, 3], size: ['small'] }), 'as older links say it');
+  assert.deepEqual(fromAddress('#/next/units=2.3&small=1', NONE, ok), f({ units: [2, 3], size: ['small'] }), 'as older links say it'); assert.deepEqual(fromAddress('#/courses/when=fall.reg&size=mid', { when: [], reg: false, size: [] }, (_, v) => ['fall', 'mid'].includes(v)), { when: ['fall'], reg: true, size: ['mid'] }); assert.deepEqual([keeps({ m: [], req: [] }, f({ plan: true }), { planned: () => true }), keeps({ m: [], req: [] }, f({ plan: true }))], [true, false]);
 });
 
 test('another class at this time meets when the class does and fits the rest', () => {

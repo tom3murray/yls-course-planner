@@ -2,8 +2,8 @@
 import { honorsStatus } from './honors.js';
 import { clashesWith } from './schedule.js';
 
-export const NONE = { q: '', fit: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '' };
-export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural', crim: 'Criminal law' };
+export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '' };
+export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural', crim: 'Criminal law' };
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
@@ -17,13 +17,14 @@ export const bucket = (n) => (n <= 15 ? 'small' : n <= 40 ? 'mid' : n <= 80 ? 'l
 // The catalog enrolls simulations the way it enrolls clinics, but they have no clients.
 const SIMULATION = /trial practice|pretrial litigation|simulat|crisis management|negotiating and drafting|advocacy in international arbitration|nonprofit organizational defense/i;
 export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)) && !SIMULATION.test(o.title);
-/** size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
-export function keeps(o, f, { picks = [], size, swap } = {}) {
+/** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
+export function keeps(o, f, { picks = [], size, swap, planned } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
   if (f.at && swap && (o.id === swap.id || !clashesWith(o, [swap]).length || clashesWith(o, picks.filter((p) => p.id !== swap.id)).length)) return false;
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   if (f.off.length && o.m.some((m) => f.off.includes(m[0]))) return false; // a class with no set time keeps every day free
+  if (f.plan && !planned?.(o)) return false;
   if (f.fit && clashesWith(o, picks).length) return false;
   if (f.size.length) { const n = size?.(o), at = o.cap <= 15 ? 'small' : n != null ? bucket(n) : null; if (!f.size.includes(at)) return false; }
   if (f.units.length && !f.units.some((u) => inUnits(o, u))) return false;
@@ -48,7 +49,7 @@ export function toAddress(f, empty) {
 }
 /** The filters in an address, or null when it names none. Anything that is not a choice here is left out. valid: (key, value) -> is it one? */
 export function fromAddress(hash, empty, valid) {
-  const text = (hash.split('/')[2] ?? '').replace(/\bplan=room\b/, 'plan=in').replace(/\bsmall=1\b/, 'size=small'); // as older links say it
+  const text = (hash.split('/')[2] ?? '').replace(/\bplan=room\b/, 'plan=in').replace(/\bsmall=1\b/, 'size=small').replace(/\bwhen=([a-z.]*)\breg\b/, 'reg=1&when=$1'); // as older links say it
   if (!text.includes('=')) return null; const out = {};
   for (const [k, v] of new URLSearchParams(text)) if (Object.hasOwn(empty, k)) {
     const none = empty[k]; if (k === 'q') out.q = v.slice(0, 200); else if (none === false) out[k] = v === '1';
