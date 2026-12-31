@@ -112,7 +112,7 @@ export default {
     const old = { v: 1, profile: { start: '202403', grad: '202705' }, plan: { 202503: [{ g: 'capital-punishment-clinic' }] }, interest: { 'capital-punishment-clinic': 'want' } }, link = 's/' + await encodeShare({ kind: 'plan', start: '202403', grad: '202701', plan: { 202503: [{ g: 'capital-punishment-clinic' }] } });
     for (const width of [1280, 360]) {
       const s = await t.open({ width, height: 844, state: mine }), asked = []; s.page.on('request', (r) => { if (r.url().includes('old-courses.json')) asked.push(r.url()); });
-      for (const to of ['next', 'courses', 'plan', 'course/evidence']) await nav(s.page, to); await s.page.waitForTimeout(400); assert.equal(asked.length, 0, 'nobody else needs it'); await s.close();
+      await s.goto(''); for (const to of ['next', 'courses', 'plan', 'course/evidence']) await nav(s.page, to); await s.page.waitForTimeout(400); assert.equal(asked.length, 0, 'nobody else needs it'); await s.close();
       for (const [state, to] of [[old, 'plan'], [undefined, link], [undefined, 'course/capital-punishment-clinic']]) {
         const x = await t.open({ width, height: 844, state }); await x.goto(to); await x.page.getByText('Capital Punishment Clinic').first().waitFor({ state: 'attached' }); assert.deepEqual(x.problems, []);
         if (to.startsWith('course')) { assert.match(await x.page.locator('main').innerText(), /This site covers Fall 2023 on/); await x.page.getByRole('link', { name: 'See the course list' }).click(); await x.page.getByRole('heading', { level: 1, name: 'All YLS courses' }).waitFor(); }
