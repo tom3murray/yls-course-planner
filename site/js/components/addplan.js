@@ -44,14 +44,14 @@ export function whoTeaches(g, s, D, term) {
   if (listed.length) { const teams = [...new Map(listed.filter((o) => o.prof.length).map((o) => [[...o.prof].sort().join(), o.prof])).values()]; return teams.length > 3 ? { kind: 'many', listed: true, people: [] } : { kind: 'listed', people: teams.map((l) => one(l)) }; }
   if (taughtByMany(g, D)) return { kind: 'many', people: [] };
   const l = likelyTeacher(g, s, D); if (l) return { kind: 'likely', word: likelyWord(l), people: [one(l.names, l.name)] };
-  const people = recentTeachers(g, s, D).slice(0, 2).map((x) => one([x.name])); return { kind: people.length > 1 ? 'unclear' : 'likely', word: 'Last with', people };
+  const here = new Set(off.flatMap((o) => o.prof)), all = recentTeachers(g, s, D), then = all.filter((x) => here.has(x.name)), people = (then.length ? then : all).slice(0, 2).map((x) => one([x.name])); return { kind: people.length > 1 ? 'unclear' : 'likely', word: 'Last with', people };
 }
 /** The same in a few words for a card, one text for each semester: ["Stephen Carter, 116 to 123"], or for Either ["Fall: Kahan, 16 to 34.", "Spring: Carter, 116 to 123"]. */
 export function whoLine(g, season, D, term) {
   const say = (s, short) => {
     const w = whoTeaches(g, s, D, term); if (!w) return ''; if (w.kind === 'many') return 'Several professors'; short ||= w.people.length > 1;
     const each = w.people.map((x) => [short ? (x.names.length > 2 ? `${lastName(x.names[0])} and others` : x.names.map(lastName).join(' and ')) : x.text, x.size.replace(/ enrolled.*/, '')].filter(Boolean).join(', '));
-    if (w.kind === 'unclear' && season === 'either') return w.people.map((x) => lastName(x.names[0])).join(' or '); // the sheet has the rest
+    if (w.kind === 'unclear' && season === 'either') { const n = w.people.flatMap((x) => (x.size.match(/^\d+( to \d+)?(?= enrolled)/)?.[0] ?? '').match(/\d+/g) ?? []).map(Number), lo = Math.min(...n), hi = Math.max(...n); return w.people.map((x) => lastName(x.names[0])).join(' or ') + (n.length ? `, ${lo === hi ? lo : `${lo} to ${hi}`}` : ''); } // the sheet has who drew how many
     return w.kind === 'unclear' ? each.join(each.some((x) => x.includes(',')) ? ', or ' : ' or ') : each.join('; ');
   };
   if (season !== 'either') return [say(season) || (term ? '' : `Not offered in ${season} lately`)].filter(Boolean);
