@@ -32,67 +32,55 @@ split into separate tracks (housing, veterans, worker and immigrant rights, rule
 federal criminal justice clinic and the older criminal justice advocacy clinic; securities regulation and the
 differently numbered securities markets course; secured transactions and its drafting add-ons.
 
-## Recurrence estimates (`scripts/forecast.mjs`)
-`g.fc.fall` and `g.fc.spring` estimate the chance of a listing in a future fall or spring. They are guesses,
-never listings.
+## Recurrence estimates (`seasonChance` in `site/js/lib/regular.js`)
+`g.fc.fall` and `g.fc.spring` estimate the chance of a listing in a future fall or spring. They are guesses, never listings.
 
-The model is a ridge-regularised logistic regression refit at every build on "what was known before term k,
-was it listed in term k?". Inputs: listed last time the season came round; share of past same seasons
-(recent years count more); share of the other season; listed in the past year; seen only once; possible
-alternate-year pattern; how established the latest instructor is; clinic; reading group; required first-term
-course; an unbroken streak in the season, and an unbroken streak for a course that runs only in that season (both
-grow with the length of the streak). With fewer than three terms it falls back to the season share.
+One rule: the share of that season's covered terms in which the course ran, and nothing else. `0.05 + 0.75 * share ^ 1.5`, where one past term alone
+counts as one of two. A student sees the same count beside the word ("Offered 3 of the last 4 falls"), so the two cannot contradict each other: more terms never
+give less, and the same record gives the same word in fall and spring. `scripts/forecast.mjs` stores the number at every build, and every page reads it there.
 
-## Backtest (`node scripts/backtest.mjs`, after `npm run build`)
-Each term from Spring 2025 to Spring 2027 is forecast from the terms before it only. The course page speaks of two terms, so
-both are tested: the first term after the newest one known, and the term after that. `tests/unit/calibration.test.mjs` fails when a word is no longer
-earned. Figures from December 2026:
+| Of the last 4 falls | Number | Word |
+|---|---|---|
+| 4 | 0.80 | Likely |
+| 3 | 0.54 | Likely |
+| 2 | 0.32 | Possible |
+| 1 | 0.14 | Unlikely |
+| 0 | 0.05 | Unlikely |
 
-| One term ahead: 2,382 forecasts, 30% listed | Brier (lower is better) |
-|---|---|
-| Model | 0.127 |
-| Listed same season last year | 0.244 |
-| Weighted season share | 0.150 |
-| Base rate | 0.212 |
+The filter "When to expect it" passes a course for a season when it is at least Possible there.
+
+### Backtest (`node scripts/backtest.mjs`, after `npm run build`)
+Each term from Spring 2025 to Spring 2027 is forecast from the terms before it only, one term ahead and two. Figures from December 2026:
+
+| | Next unlisted term (2,382) | The term after that (1,819) |
+|---|---|---|
+| Brier score (lower is better), this rule | 0.154 | 0.146 |
+| The regression used until December 2026 | 0.127 | 0.129 |
+| Listed same season last year | 0.244 | 0.244 |
+| Base rate | 0.212 | 0.215 |
 
 | Wording | Next unlisted term: n, we said, listed | The term after that: n, we said, listed |
 |---|---|---|
-| Very likely (0.75+) | 406, 87%, 84% | 344, 87%, 81% |
-| Likely (0.5 to 0.75) | 221, 63%, 63% | 184, 63%, 65% |
-| Possible (0.25 to 0.5) | 358, 35%, 27% | 243, 35%, 29% |
-| Unlikely (under 0.25) | 1397, 10%, 10% | 1048, 10%, 10% |
+| Likely (0.5+) | 387, 80%, 78% | 387, 80%, 78% |
+| Possible (0.25 to 0.5) | 663, 35%, 39% | 456, 36%, 32% |
+| Unlikely (under 0.25) | 1332, 9%, 12% | 976, 10%, 13% |
 
-Every word is earned, so these thresholds stayed. Known weakness: a course other than a clinic that was offered in every single term is
-listed again about nine times in ten, but gets about 0.79, and so is sometimes only "Likely". Seven extra inputs were tried for it. None improved
-the Brier score by more than 0.002, and the one that helped these courses most took far too much from courses that missed a single term, so none was kept.
+What it costs: the old regression was on the right side of one half in 83.5% of forecasts, this rule in 79.3%. It also used the other season, the
+professor and the kind of course, which a student could not see, and so it called a course offered every fall only "Possible".
+
+Limits: no forecast in this test had four terms of one season behind it, so "3 of 4" and "4 of 4" are untested. The nearest tested records are
+2 of 3 (listed 47% of the time, n = 270) and 3 of 3 (79%, n = 336). "Likely" for 3 of 4 is therefore an interpolation, and the weakest claim here.
+A course that began recently is judged by the whole record, so it looks weaker than it may be. The curve was fitted on these same terms. Leave and visiting plans are not in the data.
 
 ### The professor (`site/js/lib/profhist.js`)
-"Right" means that one of the people we named taught it, among courses that ran with a professor named (both horizons together).
+Two forms only: "Likely Stephen Carter", or that it is not clear yet, with up to three recent teachers. "Right" means that one of the people we named taught it.
 
 | Estimate | On the site | n | We said | Right |
 |---|---|---|---|---|
-| 0.7 and up | "Probably Stephen Carter" | 883 | 87% | 95% |
-| 0.5 to 0.7 | "Maybe Amy Kapczynski" | 101 | 60% | 58% |
-| under 0.5 | "Who will teach it is not clear", with up to three recent teachers | 15 (0.4 to 0.5) | 46% | 40% |
+| 0.7 and up | "Likely Stephen Carter" | 823 | 87% | 94% |
+| 0.4 to 0.7 | "Not clear yet", with recent teachers | 137 | 59% | 63% |
 
-Until December 2026 everything from 0.4 up read "Probably". Half of the "Probably" cases are easy, because the course has only ever had one
-teacher or team; for the others it is right 92% of the time. The two limits were chosen on these same terms.
-
-### Streaks
-Courses offered every time in one season and never in the other (the streak inputs, added in December 2026):
-
-| Streak so far | Forecasts | Mean estimate before | Mean estimate now | Actually listed |
-|---|---|---|---|---|
-| All streaks | 115 | 57% | 63% | 70% |
-| 2 of 2 | 72 | not measured | 57% | 65% |
-| 3 of 3 | 43 | not measured | 73% | 79% |
-
-A course offered in four of four springs and no fall now gets about 0.79 for spring, up from about 0.55. No four-term
-streak has been tested yet, because the fifth spring has not happened, so 0.79 rests on the three-term result.
-
-Limits: only four falls and four springs exist, and the inputs and the merged titles were chosen while
-looking at this backtest, so treat the figures as somewhat optimistic. The estimates are one term ahead;
-courses two or three years out are less certain. Leave and visiting plans are not in the data.
+The list of all courses says "Usually" only of the people named this way in every season the course is expected in (`usualTeachers`).
 
 ## Class sizes (`site/js/lib/usual.js`)
 One rule, wherever a range of class sizes is shown (list of courses, course page, table of professors, My plan): **the smallest and the largest of all the

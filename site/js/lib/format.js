@@ -33,4 +33,5 @@ export const andList = (l) => l.map((x, i) => sep(i, l.length) + x).join('');
 export const surnames = (l) => { const s = l.map(lastName); return andList(s.length > 3 ? [s[0], s[1], `${s.length - 2} others`] : s); };
 export const catalogURL = (o) => `https://courses.law.yale.edu/CourseDetailPage?TermCode=${o.t}&CRN=${o.crn}`;
 // Forecast wording. ALWAYS shown as an estimate, never as a listing.
-export const chance = (p) => (p >= 0.75 ? 'Very likely' : p >= 0.5 ? 'Likely' : p >= 0.25 ? 'Possible' : 'Unlikely');
+// Three words. The number behind them is seasonChance() in regular.js, which follows the record shown beside them: of four falls, 3 or 4 is Likely, 2 is Possible, fewer is Unlikely.
+export const chance = (p) => (p >= 0.5 ? 'Likely' : p >= 0.25 ? 'Possible' : 'Unlikely');

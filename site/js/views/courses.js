@@ -1,7 +1,7 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
 import { h, icon, announce, mountIn, dialog } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep } from '../lib/format.js';
+import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep, chance } from '../lib/format.js';
 import { makeSearch } from '../lib/search.js';
 import { NONE, COUNTS, SIZES, bucket, isClinic, askedFor, keeps, addOn as addOnClass, byTitle, bySize, countFilters, toAddress, fromAddress } from '../lib/filters.js';
 import { LONG, longFilters, countsFor } from '../lib/longfilters.js';
@@ -36,9 +36,9 @@ export function ranWords(terms, codes, next) {
 }
 /** When to expect it. A posted class is a fact, and the row names its professors; anything else is our estimate, and says so. season: 'fall' or 'spring' when the student asked for those terms. */
 export function expectWords(g, terms, D, season) {
-  const a = nextTermCode(D.next), ahead = [a, nextTermCode(a)], odds = (t) => g.fc?.[seasonOf(t)] ?? 0, likely = ahead.filter((t) => odds(t) >= 0.5), asked = likely.find((t) => seasonOf(t) === season), sure = asked ?? likely[0], maybe = odds(ahead[1]) > odds(a) ? ahead[1] : a;
-  if (terms.has(D.next)) return [termLabel(D.next), asked ? `likely ${termLabel(asked)}, our estimate` : ''];
-  return sure ? [`Likely ${termLabel(sure)}`, 'our estimate'] : odds(maybe) >= 0.25 ? [`Maybe ${termLabel(maybe)}`, 'our estimate'] : ['Not expected soon', 'our estimate'];
+  const a = nextTermCode(D.next), ahead = [a, nextTermCode(a)], odds = (t) => g.fc?.[seasonOf(t)] ?? 0, likely = ahead.filter((t) => odds(t) >= 0.5), asked = ahead.find((t) => seasonOf(t) === season && odds(t) >= 0.25), best = asked ?? likely[0] ?? (odds(ahead[1]) > odds(a) ? ahead[1] : a);
+  if (terms.has(D.next)) return [termLabel(D.next), asked ? `${chance(odds(asked)).toLowerCase()} ${termLabel(asked)}, our estimate` : ''];
+  return odds(best) >= 0.25 ? [`${chance(odds(best))} ${termLabel(best)}`, 'our estimate'] : ['Not expected soon', 'our estimate'];
 }
 /** How it has run, by the catalog alone: "Fall and spring, every year", "3 of the last 4 falls", "Once, in Fall 2024". */
 export const runsWords = (g, D) => { const t = regularWords(g, D).replace(/^Offered /, ''); return t === 'every fall and every spring' ? 'Fall and spring, every year' : t[0].toUpperCase() + t.slice(1); };

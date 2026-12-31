@@ -1,6 +1,11 @@
 // How regularly a course runs, by the catalog alone: in how many of the falls and springs we cover it was listed. Counts, not estimates.
 import { seasonOf, termLabel } from './format.js';
 const year = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // Fall 2025 and Spring 2026 are one school year
+/** THE RULE for a coming fall or spring, as a number from 0 to 1: only how many of that season's past terms had the course, so no word can contradict the record beside it.
+ *  More terms never give less. One past term alone counts as one of two. The build stores it as g.fc; the curve is fitted to what past terms led to (docs/FORECAST.md). */
+export const seasonChance = (ran, of) => (of ? +(0.05 + 0.75 * (ran / Math.max(2, of)) ** 1.5).toFixed(2) : 0.05);
+/** Is it at least Possible in a coming fall or spring? */
+export const expectedIn = (g, season) => (g.fc?.[season] ?? 0) >= 0.25;
 /** {fall: {ran, of}, spring: {ran, of}, years, of, last, regular, season: 'fall' | 'spring' | 'either'}. season: when to plan it. */
 export function regularity(g, D) {
   const ran = new Set((g.off ?? []).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length }; };

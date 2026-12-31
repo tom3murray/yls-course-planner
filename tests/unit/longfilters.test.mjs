@@ -2,10 +2,11 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { LONG, longFilters, countsFor } from '../../site/js/lib/longfilters.js';
 import { bucket, isClinic } from '../../site/js/lib/filters.js';
 import { isBlackLetter } from '../../site/js/lib/blackletter.js';
+import { regularity, seasonChance } from '../../site/js/lib/regular.js';
 import { useSizes } from '../../site/js/lib/sizes.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'];
 const D = { next: '202701', group: new Map(), terms: codes.map((code) => ({ code })) }, O = (t, crn, g, x) => ({ id: `${t}-${crn}`, t, crn, g, title: g, prof: [], u: 3, req: [], m: [], en: 'open', ev: 'Exam Required', cap: 60, ...x });
-const row = (id, off, x = {}) => { const g = { id, title: x.title ?? id, off }; if (!x.gone) D.group.set(id, g); return { key: id, g, latest: off.at(-1), saysWork: off.findLast((o) => o.ev) ?? off.at(-1), terms: new Set(off.map((o) => o.t)), ...x }; };
+const row = (id, off, x = {}) => { const g = { id, title: x.title ?? id, off }, r = regularity(g, D); g.fc = { fall: seasonChance(r.fall.ran, 4), spring: seasonChance(r.spring.ran, 4) }; if (!x.gone) D.group.set(id, g); return { key: id, g, latest: off.at(-1), saysWork: off.findLast((o) => o.ev) ?? off.at(-1), terms: new Set(off.map((o) => o.t)), ...x }; };
 const falls = (g, x) => ['202303', '202403', '202503', '202603'].map((t, i) => O(t, `${g}${i}`, g, x)), springs = (g, x) => ['202401', '202501', '202601', '202701'].map((t, i) => O(t, `${g}s${i}`, g, x)), by = (l) => l.sort((a, b) => (a.t < b.t ? -1 : 1));
 const rows = [
   row('both', by([...falls('both', { u: 4 }), ...springs('both', { u: 4 })])), row('fall', falls('fall', { ev: 'Exam and Paper Required', req: ['pr'] })), row('spring', springs('spring', { ev: 'Paper Required' })),
@@ -20,8 +21,8 @@ test('size groups', () => assert.deepEqual([1, 15, 16, 40, 41, 80, 81].map(bucke
 test('no filter: every course but the assigned first-term ones, which a search finds', () => { assert.equal(ids({})[0], 'both fall spring once parts'); assert.equal(ids({}, true)[0], 'both fall spring once first parts'); });
 test('my plan: in a term or without one yet; what was taken is apart', () => { assert.deepEqual(ids({ plan: ['in'] }), ['both fall spring', '']); assert.deepEqual(ids({ plan: ['taken'] }), ['first', '']); assert.deepEqual(ids({ plan: ['out'] }), ['once parts', '']); assert.equal(ids({ plan: ['in', 'taken'] })[0], 'both fall spring first'); });
 test('when: a course that runs in both seasons fits either, and "regularly" narrows', () => {
-  assert.equal(ids({ when: ['fall'] })[0], 'both fall once parts'); assert.equal(ids({ when: ['spring'] })[0], 'both spring'); assert.equal(ids({ when: ['next'] })[0], 'both spring');
-  assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring once parts'); assert.equal(ids({ when: ['fall', 'reg'] })[0], 'both fall'); assert.equal(ids({ when: ['reg'] })[0], 'both fall spring');
+  assert.equal(ids({ when: ['fall'] })[0], 'both fall parts', 'once in four falls is not something to expect'); assert.equal(ids({ when: ['spring'] })[0], 'both spring'); assert.equal(ids({ when: ['next'] })[0], 'both spring');
+  assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring parts'); assert.equal(ids({ when: ['fall', 'reg'] })[0], 'both fall'); assert.equal(ids({ when: ['reg'] })[0], 'both fall spring');
 });
 test('two values in one filter widen, two filters narrow', () => {
   assert.equal(ids({ size: ['mid'] })[0], 'both fall parts'); assert.equal(ids({ size: ['huge'] })[0], 'fall parts', 'taught to 16 and to 120: found under both'); assert.equal(ids({ size: ['small', 'mid'] })[0], 'both fall once parts'); assert.equal(ids({ size: ['small', 'mid'], units: [1, 2] })[0], 'once parts');

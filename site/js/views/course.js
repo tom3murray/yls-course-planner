@@ -13,25 +13,12 @@ import { loadEvals } from '../lib/evals.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { likelyTeacher, likelyWord, recentTeachers, profId } from '../lib/profhist.js';
 import { enrollmentRange, sizeText, sizeWith, taughtByMany } from '../lib/usual.js';
+import { regularWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
 const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', x]);
 
-/** "Offered every fall." Facts from the listings only. */
-export function patternText(g, D) {
-  const codes = D.terms.map((t) => t.code).sort().slice(-8), on = codes.filter((c) => g.off.some((o) => o.t === c)), n = on.length;
-  if (!n) return 'Not offered in recent years.';
-  if (n === codes.length) return 'Offered every term.';
-  if (n === 1 && on[0] === D.next) return `Offered in ${termLabel(on[0])}, for the first time in ${codes.length} terms.`;
-  if (n === 1) return `Offered once in the last ${codes.length} terms, in ${termLabel(on[0])}.`;
-  for (const s of ['fall', 'spring']) {
-    const all = codes.filter((c) => seasonOf(c) === s), mine = on.filter((c) => seasonOf(c) === s);
-    if (mine.length === n && n === all.length && n > 2) return `Offered every ${s}.`;
-    if (mine.length === n && n > 2) return `Offered in ${n} of the last ${all.length} ${s} terms.`;
-  }
-  return n === 2 ? `Offered twice in the last ${codes.length} terms, in ${termLabel(on[0])} and ${termLabel(on[1])}.` : `Offered in ${n} of the last ${codes.length} terms.`;
-}
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function mount(el, { D, store, params }) {
@@ -79,7 +66,7 @@ export async function mount(el, { D, store, params }) {
     const p = fc(t), s = seasonOf(t), many = p >= 0.25 && taughtByMany(g, D), who = p >= 0.25 && !many && likelyTeacher(g, s, D), l = p >= 0.25 && !many && !who ? recentTeachers(g, s, D) : [];
     return h('li', h('span', termLabel(t)), h('div', h('strong', chance(p)), who && h('p', `${likelyWord(who)} ${who.name}`, h('span.course-size', howBig(who.names))),
       many && h('p', 'Several professors, each with their own class', h('span.course-size', enrollmentRange(g, D) && `${enrollmentRange(g, D)} enrolled`)),
-      p >= 0.25 && !many && !who && h('p', 'Who will teach it is not clear.', l.length > 0 && ' Recent teachers, with enrollment:'), l.slice(0, 3).map((x) => { const n = howBig([x.name]).replace(' enrolled', ''); return h('p', x.name, n && ', ', h('b', /^E/.test(n) ? 'not known yet' : n)); })));
+      p >= 0.25 && !many && !who && h('p', 'Who will teach it is not clear yet.', l.length > 0 && ' Recent teachers, with enrollment:'), l.slice(0, 3).map((x) => { const n = howBig([x.name]).replace(' enrolled', ''); return h('p', x.name, n && ', ', h('b', /^E/.test(n) ? 'not known yet' : n)); })));
   };
   const when = h('ul.course-when'), drawWhen = () => mountIn(when, !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess));
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
@@ -110,7 +97,7 @@ export async function mount(el, { D, store, params }) {
 
   el.append(h('div.page.course',
     back, h('h1', g.title),
-    h('div.course-lede', h('p', h('strong', patternText(g, D))), size, facts),
+    h('div.course-lede', h('p', h('strong', `${regularWords(g, D)}.`)), size, facts),
     h('div.course-cols',
       h('div.course-side',
         listed.length > 0 && h('section', h('h2', nextName), h('ul.course-secs', secs.slice(0, 3)), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3)))),

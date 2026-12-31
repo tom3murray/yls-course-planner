@@ -1,15 +1,16 @@
 // Who usually teaches a course and how many people are usually in it. Used by the course page and the long-term list, so both say the same.
-import { lastName, termLabel } from './format.js';
-import { teachers } from './profhist.js';
+import { lastName, seasonOf, termLabel } from './format.js';
+import { likelyTeacher, teachers } from './profhist.js';
+import { expectedIn } from './regular.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
-/** Who usually teaches it: {list, usual}. null when no one stands out. */
+/** Who usually teaches it: {list, usual}. null when no one stands out. The same people that likelyTeacher() names on the course page and in My plan, in every season
+ *  the course is expected in, so the list never says "usually" of someone the other pages leave out. */
 export function usualTeachers(g, D) {
-  const list = teachers(g, D), terms = new Set(g.off.filter((o) => o.prof.length).map((o) => o.t)).size;
-  const top = list.filter((t) => t.times === list[0].times);
-  if (!top.length || top.length > 4 || (terms > 1 && top[0].times * 2 < terms) || (terms > 1 && top[0].times === 1)) return null;
-  // Several people at the top count only when they teach it as a team, not in sections of their own.
-  if (top.length > 1 && !g.off.some((o) => top.every((t) => o.prof.includes(t.name)))) return null;
+  if (taughtByMany(g, D)) return null;
+  const all = ['fall', 'spring'], ran = all.filter((s) => g.off.some((o) => seasonOf(o.t) === s && o.prof.length)), soon = ran.filter((s) => expectedIn(g, s));
+  const said = (soon.length ? soon : ran).map((s) => likelyTeacher(g, s, D)); if (!said.length || said.some((x) => !x || x.name !== said[0].name)) return null;
+  const list = teachers(g, D), top = said[0].names.map((n) => list.find((t) => t.name === n)), terms = new Set(g.off.filter((o) => o.prof.length).map((o) => o.t)).size;
   return { list: top, usual: list.length > top.length || top[0].times < terms };
 }
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0);

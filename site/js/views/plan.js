@@ -141,7 +141,7 @@ undos = [], more = false;
         g && o && (next || secs.length === 1) && h('p', h('strong', o.prof.join(', ') || 'Professor not posted'), h('br'), h('span.muted', meets(o.m)), evalBadge(o) && [' ', evalBadge(o)]),
         ahead && g && !secs.length && h('p', !st.warn && `${P.likelyText(first, term, 
 D)}.`), guess && h('p', `${likelyWord(guess)} ${withSize(guess.name, guess.names)} (estimate).`),
-        !guess && many && h('p', 'Several professors teach it at once, each with their own class.'), !guess && !many && ahead && past.length > 0 && h('p', `Who will teach it is not clear. Recent teachers: ${recentTeachers(g, seasonOf(term), D).slice(0, 3).map((x) => withSize(x.name, [x.name])).join('; ')}.`),
+        !guess && many && h('p', 'Several professors teach it at once, each with their own class.'), !guess && !many && ahead && past.length > 0 && h('p', `Who will teach it is not clear yet. Recent teachers: ${recentTeachers(g, seasonOf(term), D).slice(0, 3).map((x) => withSize(x.name, [x.name])).join('; ')}.`),
         !e.g && h('label', 'Title', h('input.input', { value: e.custom ?? '', maxlength: 120, 'data-k': 'title', onChange: (ev) => { const v = ev.target.value.trim(); if (v) keep((x) => { x.custom = v; }); } })),
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
         ...when,

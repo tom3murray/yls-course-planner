@@ -1,7 +1,7 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
 import { bucket, COUNTS, counts, isClinic, UNITS, inUnits, works } from './filters.js';
-import { regularity } from './regular.js';
+import { expectedIn, regularity } from './regular.js';
 import { recentSizes } from './usual.js';
 
 // Several values in one filter widen the list, different filters narrow it. One value of `when` narrows by itself: 'reg', only what is offered regularly.
@@ -14,7 +14,7 @@ export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' 
 // Each filter gives the answers a course fits. With null among them our record does not say it all, so the course might fit another one too.
 // r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan()}.
 const OF = {
-  when: (r, { D }) => { const s = regularity(r.g, D).season; return [r.terms.has(D.next) && 'next', ['fall', 'either'].includes(s) && 'fall', ['spring', 'either'].includes(s) && 'spring']; },
+  when: (r, { D }) => [r.terms.has(D.next) && 'next', expectedIn(r.g, 'fall') && 'fall', expectedIn(r.g, 'spring') && 'spring'],
   often: (r, { D }) => [regularity(r.g, D).regular && 'reg'],
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
   req: (r) => Object.keys(COUNTS).filter((k) => countsFor(r.g, k)),

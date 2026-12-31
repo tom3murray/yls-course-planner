@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { forecastAll } from '../../scripts/forecast.mjs';
 
 const terms = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701']
@@ -28,12 +27,4 @@ test('very little history still gives an answer', () => {
   const g = course('new', ['202303'], 'Z');
   forecastAll([g], byId, terms.slice(0, 1));
   assert.ok(g.fc.fall < 0.75 && g.fc.spring >= 0);
-});
-
-test('an unbroken streak in one season is called very likely there and unlikely in the other', () => {
-  assert.ok(fall.fc.fall >= 0.75, String(fall.fc.fall));
-  const real = JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url))), offs = new Map(real.offerings.map((o) => [`${o.t}-${o.crn}`, o])), by = new Map(real.groups.map((g) => [g.id, { id: g.id, offered: [] }]));
-  for (const [id, o] of offs) by.get(o.g).offered.push(id); for (const g of by.values()) g.offered.sort();
-  forecastAll([...by.values()], offs, real.terms); const x = by.get('corporate-finance-in-modern-society');
-  if (new Set(x.offered.map((i) => i.slice(0, 6))).size === 4) assert.ok(x.fc.spring >= 0.75 && x.fc.fall < 0.25, JSON.stringify(x.fc));
 });

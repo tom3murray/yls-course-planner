@@ -9,8 +9,7 @@ export const TUNING = {
   shrink: 0.25,   // pulls p down when there is little history
   idle: 0.8,      // multiplier if the person taught nothing at YLS in the last `window` terms
   window: 2,
-  floor: 0.5,     // below this p, likelyTeacher says nothing: such names were right less than half the time
-  sure: 0.7,      // from here on the name is "Probably", below it "Maybe" (scripts/backtest.mjs shows how often each is right)
+  floor: 0.7,     // below this p, likelyTeacher names no one and the page says it is not clear yet: such names were right little more than half the time (scripts/backtest.mjs)
 };
 
 const cache = new WeakMap();
@@ -64,8 +63,8 @@ function rank(group, season, D, T = TUNING) {
 
 /** Everyone we know to have taught it, the likeliest for this season first. For when no one stands out. */
 export const recentTeachers = (group, season, D) => rank(group, season, D);
-/** The word before the name that likelyTeacher() gives. */
-export const likelyWord = (who) => (who.p >= TUNING.sure ? 'Probably' : 'Maybe');
+/** The word before the name that likelyTeacher() gives. There is only one: a name is likely, or it is not clear yet. */
+export const likelyWord = () => 'Likely';
 const plural = (season, n) => (n === 1 ? season : season + 's');
 function explain(group, season, D, name) {
   const hist = byTerm(group), codes = index(D).codes;
