@@ -19,10 +19,12 @@ export const structure = (page, width) => page.evaluate(([helpers, width]) => {
   return out;
 }, [helpers, width]);
 
-export const touchTargets = (page) => page.evaluate((helpers) => {
-  const { tag, visible } = eval(helpers), small = [];
+export const touchTargets = (page, least = 39.5) => page.evaluate(([helpers, least]) => {
+  const { tag, visible } = eval(helpers), small = [], all = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=radio],[role=checkbox]';
+  // WCAG 2.5.8 lets a small target pass when a circle of 24px on its middle touches no other target.
+  const alone = (el) => { const q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return ![...top.querySelectorAll(all)].some((o) => { if (o === el || o.contains(el) || el.contains(o) || !visible(o)) return false; const r = o.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) < 12; }); };
   const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document; // a modal dialog covers the page beneath
-  for (const el of top.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=radio],[role=checkbox]')) {
+  for (const el of top.querySelectorAll(all)) {
     if (!visible(el) || el.disabled || el.classList.contains('skip')) continue;
     // Links inside a run of text are exempt (WCAG inline exception).
     if (el.localName === 'a' && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim().length > el.textContent.trim().length + 3) continue;
@@ -30,11 +32,11 @@ export const touchTargets = (page) => page.evaluate((helpers) => {
     let r = box.getBoundingClientRect(), w = r.width, h = r.height;
     if (el.labels?.length) for (const l of el.labels) { const q = l.getBoundingClientRect(); w = Math.max(w, q.width); h = Math.max(h, q.height); }
     // A calendar block's size is its time slot (WCAG essential exception); hold it to the 24px AA minimum.
-    const min = el.classList.contains('week-block') ? 24 : 39.5;
-    if (w < min || h < min) small.push(`${tag(el)} ${Math.round(w)}x${Math.round(h)}`);
+    const min = el.classList.contains('week-block') ? 24 : least;
+    if ((w < min || h < min) && !(min < 24 && alone(el))) small.push(`${tag(el)} ${Math.round(w)}x${Math.round(h)}`);
   }
-  return small.length ? [`${small.length} touch targets under 40px: ${[...new Set(small)].slice(0, 5).join('; ')}`] : [];
-}, helpers);
+  return small.length ? [`${small.length} targets under ${Math.ceil(least)}px: ${[...new Set(small)].slice(0, 5).join('; ')}`] : [];
+}, [helpers, least]);
 
 export const contrast = (page) => page.evaluate((helpers) => {
   const { tag, visible } = eval(helpers), bad = new Map();
@@ -95,4 +97,38 @@ export async function focusVisible(page, stops = 25) {
     if (r) bad.add(r);
   }
   return bad.size ? [`no visible focus on: ${[...bad].slice(0, 5).join('; ')}`] : [];
+}
+
+// What the page says without being seen: heading levels, names on elements that may have one, and ids that labels point to.
+export const semantics = (page) => page.evaluate((helpers) => {
+  const { tag } = eval(helpers), out = [], top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
+  let was = top === document ? 0 : 1;
+  for (const e of top.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')) {
+    if (!e.checkVisibility()) continue; const level = +(e.getAttribute('aria-level') ?? e.localName.slice(1));
+    if (!e.textContent.trim()) out.push(`empty heading ${tag(e)}`); if (level > was + 1) out.push(`heading level jumps from ${was} to ${level} at ${tag(e)}`); was = level;
+  }
+  const ids = [...document.querySelectorAll('[id]')].map((e) => e.id), twice = ids.filter((x, i) => ids.indexOf(x) !== i); if (twice.length) out.push(`ids used twice: ${twice.slice(0, 3)}`);
+  for (const e of top.querySelectorAll('[aria-labelledby],[aria-describedby],[aria-controls]')) for (const a of ['aria-labelledby', 'aria-describedby', 'aria-controls']) for (const id of (e.getAttribute(a) ?? '').split(' ').filter(Boolean)) if (!document.getElementById(id)) out.push(`${a} of ${tag(e)} points nowhere`);
+  for (const e of top.querySelectorAll(':is(span,p,b,i,strong,small,div)[aria-label]:not([role])')) out.push(`aria-label on a plain ${tag(e)}, where screen readers ignore it`);
+  // Voice control: the words on a control are in its name (WCAG 2.5.3).
+  const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, ' ').trim();
+  for (const e of top.querySelectorAll(':is(a,button)[aria-label]')) if (e.checkVisibility() && !e.matches('.week-block')) { const c = e.cloneNode(true); c.querySelectorAll('.sr-only,.cw,svg').forEach((x) => x.remove()); const seen = plain(c.textContent); if (seen && !plain(e.getAttribute('aria-label')).includes(seen)) out.push(`the name of ${tag(e)} lacks the words on it: ${c.textContent}`); }
+  if (top.querySelector('[tabindex]:not([tabindex="0"],[tabindex="-1"])')) out.push('a positive tabindex');
+  for (const e of top.querySelectorAll('[aria-hidden=true] :is(a[href],button,input,select,textarea)')) if (e.checkVisibility()) out.push(`focusable but hidden from assistive technology: ${tag(e)}`);
+  return [...new Set(out)].slice(0, 6);
+}, helpers);
+
+// Tab forward, then back: what has the focus must never be wholly under a bar that stays in place (WCAG 2.4.11).
+export async function focusInSight(page, stops = 40) {
+  const bad = new Set(); await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
+  for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < stops; i++) {
+    await page.keyboard.press(key);
+    const r = await page.evaluate((helpers) => {
+      const { tag } = eval(helpers), el = document.activeElement; if (!el || el === document.body) return '';
+      for (const b of el.getClientRects()) for (const fx of [0.1, 0.5, 0.9]) for (const fy of [0.15, 0.5, 0.85]) { const x = document.elementFromPoint(b.left + b.width * fx, b.top + b.height * fy); if (x && (el.contains(x) || x.contains(el) || [...(el.labels ?? [])].some((l) => l.contains(x)))) return ''; }
+      return tag(el);
+    }, helpers);
+    if (r) bad.add(`${key}: ${r}`);
+  }
+  return bad.size ? [`focus out of sight: ${[...bad].slice(0, 5).join('; ')}`] : [];
 }

@@ -1,4 +1,5 @@
-import { h, mountIn, navigate } from './lib/dom.js';
+import { h, mountIn, 
+navigate, announce, nameOf, undoLast, forgetUndo } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
@@ -36,10 +37,11 @@ function entry() {
   return k;
 }
 const lists = () => [...main.querySelectorAll('.vlist')].filter((e) => e.vlist);
-const place = () => ({ y: scrollY, rows: lists().map((e) => e.vlist.save()) });
+// What had the focus when the student left, so that Back returns the keyboard to it, and not only the scroll position.
+const place = () => { const e = document.activeElement, on = main.contains(e) && e.matches('a,button,article'); return { y: scrollY, rows: lists().map((e) => e.vlist.save()), on: on && [e.localName, nameOf(e)] }; };
 // Rows of a long list get their real heights only once they are near the screen, so a scroll offset alone can miss by
 // many rows. A list says which row was at the top instead, and it is held there until the page has settled.
-function restore({ y = 0, rows = [] } = {}, my) {
+function restore({ y = 0, rows = [], on } = {}, my) {
   const until = performance.now() + 1500; let calm = 0, taken = false;
   const mine = () => { taken = true; }, kinds = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
   for (const k of kinds) addEventListener(k, mine, { once: true, passive: true });
@@ -52,7 +54,10 @@ function restore({ y = 0, rows = [] } = {}, my) {
     calm = Math.abs(off) <= 2 ? calm + 1 : 0;
     if (calm < (at >= 0 ? 8 : 2) && performance.now() < until) requestAnimationFrame(step); else done();
   };
-  const done = () => { for (const k of kinds) removeEventListener(k, mine); };
+  const done = () => {
+    for (const k of kinds) removeEventListener(k, mine);
+    if (on && !taken && my === token && document.activeElement?.localName === 'h1') [...main.querySelectorAll(on[0])].find((e) => nameOf(e) === on[1])?.focus({ preventScroll: true });
+  };
   step();
 }
 
@@ -75,7 +80,10 @@ async function route(again) {
   if (my !== token) { view?.unmount?.(); return; }
   current = view; if (view?.space) enter(name, view.space);
   document.title = (el.querySelector('h1')?.textContent ?? 'Course planner') + ' · YLS Course Planner';
-  if (!first && !again && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+  if (!first && !again && !main.contains(document.activeElement)) { // the heading says which page this is. A change of place also changes the tabs above it, so that is said too
+    const to = el.querySelector('h1') ?? main; to.tabIndex = -1; to.focus({ preventScroll: true });
+    if (turned) announce(`${root.dataset.space === 'long' ? 'Long term' : 'Next semester'} pages.`);
+  }
   restore(back, my);
   idle(() => { if (Object.hasOwn(LIKELY, name)) LIKELY[name].forEach(ahead); });
 }
@@ -117,10 +125,10 @@ function offline() {
     const text = { data: 'The course list was updated.', code: 'A new version of this site is ready.' }[e.data?.type];
     if (!text || notes.has(e.data.type)) return;
     notes.add(e.data.type); document.querySelector('.update-note')?.remove();
-    const note = h('div.update-note', { role: 'status' }, h('span', text),
+    const note = h('div.update-note', { role: 'group', 'aria-label': 'Update' }, h('span', text),
       h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'),
       h('button.btn', { type: 'button', onClick: () => note.remove() }, 'Not now'));
-    document.body.append(note);
+    document.body.append(note); announce(text + ' A reload button is at the end of the page.');
   });
   sw.startMessages?.();
   const register = () => sw.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).catch((e) => console.warn(e));
@@ -132,10 +140,10 @@ function offline() {
   });
 }
 
-// Undo from the keyboard, while the message that offers it is on screen.
+// Undo from the keyboard: the change that a message last offered to undo, also once the message is gone, until something else changes.
 addEventListener('keydown', (e) => {
   if (e.key !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
-  const b = document.querySelector('.toast button'); if (b?.textContent === 'Undo') { e.preventDefault(); b.click(); }
+  if (undoLast()) e.preventDefault();
 });
 // The browser cannot save (storage full, blocked, or private browsing). The warning stays on every page until a change is saved again.
 let unsaved = null;
@@ -152,7 +160,7 @@ addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 offline();
 try {
-  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); document.documentElement.classList.add('ready');
+  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe(forgetUndo); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));

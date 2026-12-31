@@ -5,6 +5,14 @@ import { termLabel, seasonOf } from '../lib/format.js';
 import { profId } from '../lib/profhist.js';
 
 const SHOWN = 7, SPARE = 2;
+/** The marks in words, short enough to listen to: "Fall 2001, 2003, 2010 to 2026. Spring 2012". */
+export function termWords(terms) {
+  return ['03', '02', '01'].map((s) => {
+    const ys = [...new Set(terms.filter((t) => t.endsWith(s)).map((t) => +t.slice(0, 4)))].sort((a, b) => a - b), runs = [];
+    for (const y of ys) runs.at(-1)?.at(-1) === y - 1 ? runs.at(-1).push(y) : runs.push([y]);
+    return ys.length && `${termLabel(ys[0] + s).split(' ')[0]} ${runs.flatMap((r) => (r.length > 2 ? `${r[0]} to ${r.at(-1)}` : r)).join(', ')}`;
+  }).filter(Boolean).join('. ');
+}
 const slot = (t) => +t.slice(0, 4) * 2 + (seasonOf(t) === 'fall' ? 1 : 0);
 
 export function yearsTable(rows, { D, codes }) {
@@ -20,7 +28,7 @@ export function yearsTable(rows, { D, codes }) {
   };
   const known = rows.some((x) => x.lo), body = h('tbody'), more = h('button.btn', { type: 'button', onClick: () => { const k = body.children.length; draw(rows.length); body.children[k]?.querySelector('a')?.focus(); } });
   const row = (x) => h('tr', h('th', { scope: 'row' }, x.prof.length ? x.prof.map((p, i, l) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', name(p)]) : h('span.years-none', 'No professor listed'), h('small', when(x))),
-    h('td.years-strip', h('div', { role: 'img', 'aria-label': x.terms.map(termLabel).join(', ') }, lines(), x.terms.map((t) => h('b', { title: termLabel(t), style: { left: at(slot(t)), width: `${78 / n}%` } })))),
+    h('td.years-strip', h('div', { role: 'img', 'aria-label': termWords(x.terms) }, lines(), x.terms.map((t) => h('b', { title: termLabel(t), style: { left: at(slot(t)), width: `${78 / n}%` } })))),
     known && h('td.years-n', x.lo == null ? '' : x.lo === x.hi ? String(x.lo) : `${x.lo} to ${x.hi}`));
   function draw(to) { mountIn(body, rows.slice(0, to).map(row)); more.hidden = to >= rows.length; more.textContent = `Show all ${rows.length}`; }
   draw(rows.length > SHOWN + SPARE ? SHOWN : rows.length);

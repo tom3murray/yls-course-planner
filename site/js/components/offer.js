@@ -4,7 +4,7 @@ import { meets, units, time, date, DAYS, ENROLL, termLabel, lastName, workWords 
 import { loadDesc, loadAll } from '../lib/data.js';
 import { honorsWords } from '../lib/honors.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
-import { clashesWith } from '../lib/schedule.js';
+import { clashesWith, totals, withUnits } from '../lib/schedule.js';
 import { missingPre, missingPair, repeatOf } from '../lib/relations.js';
 
 const slugs = new WeakMap(); // D -> Map(name -> prof id)
@@ -100,7 +100,8 @@ export function toggle(o, ctx) {
   if (had) toast(`${o.title} removed`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to decide.
-    announce([`Added ${o.title} to ${name}.`, ...before.map((n) => n.text + '.')].join(' '));
+    const { lo, hi } = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t]));
+    announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units.`, ...before.map((n) => n.text + '.')].join(' '));
     if (pair.length) toast(`${o.title} is taken together with ${pairText(pair)}.`, { label: pair.length === 1 ? 'Add both' : 'Choose', onClick: () => addPair(o, pair, ctx) });
     else askUnits(o, ctx);
   }
@@ -118,7 +119,7 @@ export function classTable(list, { D, store, tones, onRemove, label = 'My classe
   wantSizes(); wantTexts(D); const td = (name, ...v) => h('td', { role: 'cell', 'data-label': name }, ...v), dash = () => h('span.muted', 'Not stated');
   const head = ['Class', 'Professor', 'Meets', 'Units', 'Exam or paper', 'Honors limit', 'Enrolled'];
   return h('table.classes', { role: 'table', 'aria-label': label },
-    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, head.map((x) => h('th', { role: 'columnheader', scope: 'col' }, x)), onRemove && h('td', { role: 'cell' }))),
+    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, head.map((x) => h('th', { role: 'columnheader', scope: 'col' }, x)), onRemove && h('th', { role: 'columnheader', scope: 'col' }, h('span.sr-only', 'Remove')))),
     h('tbody', { role: 'rowgroup' }, list.map((o) => { const l = honorsWords(o);
       return h('tr', { role: 'row' },
         h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title)),

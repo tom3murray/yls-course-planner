@@ -49,6 +49,7 @@ export function mount(el, { D, store }) {
   const root = h('div.page.bid'); el.append(root);
   let desc = null, failed = false, drag = null;
   const gone = new Map(); // crn -> title of a section removed from the catalog
+  const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
   const edit = (what, fn) => store.update(what, (s) => { const b = bidsOf(s, term); fn(b); s.bids[term] = b; });
   const link = (o) => h('button.offer-title.bid-title', { type: 'button', onClick: () => openOffering(o, { D, store }) }, o.title);
@@ -59,9 +60,8 @@ export function mount(el, { D, store }) {
   function reorder(cat, items, from, to, dir) {
     const o = items[from];
     edit('rank', (b) => { b.order = { ...b.order, [cat]: move(items.map((x) => x.crn), from, to) }; });
-    const at = (d) => root.querySelector(`[data-key="${d}${o.crn}"]:not(:disabled)`);
-    (at(dir) ?? at(dir === 'up' ? 'down' : 'up') ?? root.querySelector('h1'))?.focus();
-    dom.announce?.(`${o.title} is now choice ${to + 1}`);
+    (at(dir + o.crn) ?? at((dir === 'up' ? 'down' : 'up') + o.crn) ?? root.querySelector('h1'))?.focus();
+    dom.announce(`${o.title} is now choice ${to + 1}`);
   }
 
   function ranked(c, s, list, listed) {
@@ -74,10 +74,10 @@ export function mount(el, { D, store }) {
         onDragover: (e) => { if (drag?.cat === c.id) e.preventDefault(); },
         onDrop: (e) => { if (drag?.cat !== c.id) return; e.preventDefault(); reorder(c.id, c.items, drag.i, i, 'up'); },
       },
-      h('span.bid-rank', { 'aria-label': 'Rank ' + (i + 1) }, String(i + 1)),
+      h('span.bid-rank', h('span.sr-only', 'Choice '), String(i + 1)),
       h('div.bid-body', link(o), facts(o),
         backups.length > 0 && h('div.small', 'Possible backup with no time clash: ', backups.map((b, k) => [k > 0 && ', ', link(b)])),
-        h('button.btn.link.small', { type: 'button', onClick: () => edit('leave out', (b) => { b.skip = { ...b.skip, [o.crn]: true }; }) }, 'Leave out of this list')),
+        h('button.btn.link.small', { type: 'button', 'data-key': 'out' + o.crn, 'aria-label': `Leave out of this list: ${o.title}`, onClick: () => { const l = c.items, near = l[i + 1] ?? l[i - 1]; edit('leave out', (b) => { b.skip = { ...b.skip, [o.crn]: true }; }); (at('out' + near?.crn) ?? root.querySelector('[data-key^=out]') ?? root.querySelector('h1')).focus(); dom.announce(`${o.title} left out. You can put it back below the list.`); } }, 'Leave out of this list')),
       h('div.bid-arrows', arrow('up', i - 1), arrow('down', i + 1)));
     }));
   }
@@ -97,7 +97,8 @@ export function mount(el, { D, store }) {
   function results(s, list, marks) {
     const b = bidsOf(s, term), live = list.filter((o) => !b.skip[o.crn]);
     const held = live.filter((o) => b.status[o.crn] === 'in'), t = totals(held);
-    const set = (o, v) => edit('result', (x) => { x.status = { ...x.status }; if (x.status[o.crn] === v) delete x.status[o.crn]; else x.status[o.crn] = v; });
+    const set = (o, v) => { edit('result', (x) => { x.status = { ...x.status }; if (x.status[o.crn] === v) delete x.status[o.crn]; else x.status[o.crn] = v; });
+      const n = v !== 'in' && at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length; if (n) dom.announce(`${n} replacement${n === 1 ? '' : 's'} listed below.`); }; // they appear without a word otherwise
     return h('section', h('h2', marks ? 'Your results' : `Your ${name} classes`),
       held.length > 0 && h('p', `You are in ${span(t)} ${word(t)} so far.`),
       conflicts(held).map(([x, y]) => warn(`You are in both ${x.title} and ${y.title}, which meet at the same time.`)),
@@ -117,7 +118,7 @@ export function mount(el, { D, store }) {
     return [
       conflicts(shown).map(([a, b]) => warn(`${a.title} and ${b.title} meet at the same time. You can keep only one of them.`)),
       plan.filter((c) => c.items.length).map((c) => h('section', h('h2', c.label), h('p.small.muted', c.help), ranked(c, s, shown, list))),
-      skipped.length > 0 && h('p.small', 'Left out: ', skipped.map((o) => h('button.btn.link.small', { type: 'button', onClick: () => edit('include', (b) => { b.skip = { ...b.skip }; delete b.skip[o.crn]; }) }, 'Put back ' + o.title))),
+      skipped.length > 0 && h('p.small', 'Left out: ', skipped.map((o) => h('button.btn.link.small', { type: 'button', onClick: () => { edit('include', (b) => { b.skip = { ...b.skip }; delete b.skip[o.crn]; }); at('out' + o.crn)?.focus(); dom.announce(`${o.title} is back on the list.`); } }, 'Put back ' + o.title))),
       shown.length > 0 && h('p.bid-copy', h('button.btn.primary', { type: 'button', onClick: () => copy(listText(plan, name)) }, 'Copy my list')),
       checklist(s, shown),
     ];
