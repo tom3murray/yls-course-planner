@@ -34,29 +34,27 @@
 <link rel="stylesheet" href="css/views/evals.css">
 <link rel="stylesheet" href="css/views/share.css">
 <link rel="stylesheet" href="css/views/changes.css">
-<link rel="stylesheet" href="css/views/home.css">
 <link rel="stylesheet" href="css/views/bid.css">
+<link rel="stylesheet" href="css/views/history.css">
 <link rel="stylesheet" href="css/views/vlist.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
-<a class="brand" href="#/" data-nav="home">YLS Course Planner</a>
-<nav aria-label="Main"><a href="#/next" data-nav="next bid">Next semester</a><a href="#/plan" data-nav="plan">All of law school</a><a href="#/courses" data-nav="courses course">Courses</a><a href="#/profs" data-nav="profs prof">Professors</a><a href="#/changes" data-nav="changes">What changed</a><a href="#/data" data-nav="data">My data</a></nav>
+<a class="brand" href="#/">YLS Course Planner</a>
+<nav aria-label="Main"><a href="#/" data-nav="home next">Next semester</a><a href="#/plan" data-nav="plan courses">Long-term plan</a></nav>
+<button class="top-menu" type="button" popovertarget="more"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 6h13M3.500 10h13M3.500 14h13"/></svg>Menu</button>
 </div></header>
 <main id="main" tabindex="-1"><div class="page"><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">How this works</a></div></footer>
 <nav class="bar" aria-label="Main, phone">
-<a href="#/next" data-nav="next bid"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13v11.500h-13zM3.5 8.500h13M7 3v3M13 3v3"/></svg><span>Next semester</span></a>
-<a href="#/plan" data-nav="plan"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg><span>All of law school</span></a>
-<a href="#/courses" data-nav="courses course"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.500C8.500 4 6 3.500 3 3.500v11.500c3 0 5.500.5 7 2 1.500-1.500 4-2 7-2V3.500c-3 0-5.500.5-7 2zM10 5.500V17"/></svg><span>Courses</span></a>
-<a href="#/profs" data-nav="profs prof"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 10a3.250 3.250 0 1 0 0-6.500 3.250 3.250 0 0 0 0 6.500zM3.500 17c.5-3 3-4.500 6.500-4.500s6 1.500 6.500 4.500"/></svg><span>Professors</span></a>
-<button type="button" popovertarget="more" data-nav="changes data about"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.500 10h.01M10 10h.01M15.500 10h.01"/></svg><span>More</span></button>
+<a href="#/" data-nav="home next"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13v11.500h-13zM3.5 8.500h13M7 3v3M13 3v3"/></svg><span>Next semester</span></a>
+<a href="#/plan" data-nav="plan courses"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg><span>Long-term plan</span></a>
 </nav>
-<nav class="more" id="more" popover aria-label="More pages"><a href="#/" data-nav="home">Home</a><a href="#/changes" data-nav="changes">What changed</a><a href="#/data" data-nav="data">My data</a><a href="#/about" data-nav="about">How this works</a></nav>
+<nav class="more" id="more" popover aria-label="Menu"><a href="#/bid" data-nav="bid">Bidding and add/drop</a><a href="#/profs" data-nav="profs">Professors</a><a href="#/changes" data-nav="changes">What changed in the catalog</a><a href="#/data" data-nav="data">Evaluations and backup</a><a href="#/about" data-nav="about">How this works</a></nav>
 <script>
-// The skip link must not touch the address, which the page router reads. The phone menu closes once a page is chosen.
+// The skip link must not touch the address, which the page router reads. The menu closes once a page is chosen.
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('main').focus(); });
 document.getElementById('more').addEventListener('click', (e) => { if (e.target.closest('a')) e.currentTarget.hidePopover?.(); });
 </script>

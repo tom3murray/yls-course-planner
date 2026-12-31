@@ -37,7 +37,8 @@ const unxml = (s) => s.replace(/&(#x?)?(\w+);/g, (m, num, x) => { if (!num) retu
 const texts = (s) => unxml([...s.matchAll(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g)].map((m) => m[1] ?? '').join(''));
 const attr = (s, k) => s.match(new RegExp('(?:^|\\s)' + k + '="([^"]*)"'))?.[1];
 
-export async function readPlanner(buf) {
+// cols: {name: column heading}. scripts/update-enrollment.mjs reads other columns of the same tab.
+export async function readPlanner(buf, wanted = COLS) {
   const zip = entries(buf);
   const book = await read(buf, zip, 'xl/workbook.xml');
   const sheet = [...book.matchAll(/<sheet\b([^>]*)>/g)].find((m) => unxml(attr(m[1], 'name') ?? '') === 'Courses');
@@ -57,7 +58,7 @@ export async function readPlanner(buf) {
     }
     if (!cols) {
       const found = Object.fromEntries(Object.entries(cells).map(([c, name]) => [name.trim(), c]));
-      if (found.CRN && found['Term Code']) cols = Object.entries(COLS).map(([k, name]) => [k, found[name]]);
+      if (found.CRN && found['Term Code']) cols = Object.entries(wanted).map(([k, name]) => [k, found[name]]);
       continue;
     }
     const r = {}; for (const [k, c] of cols) r[k] = cells[c];

@@ -1,14 +1,13 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
-import { h, mountIn, toast } from '../lib/dom.js';
+import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
 import { termLabel, timeRange, DAYS_LONG, meets } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
 import { totals, conflicts } from '../lib/schedule.js';
-import { week } from '../components/week.js';
-import { offeringRow } from '../components/offer.js';
+import { week, tones } from '../components/week.js';
+import { openOffering, classTable } from '../components/offer.js';
 
-const LETTERS = ['A', 'B', 'C'];
 // Weekday gaps of an hour or more, 8:30 AM to 6:30 PM, when neither list has class.
 function freeTime(list) {
   return [1, 2, 3, 4, 5].map((d) => {
@@ -24,59 +23,48 @@ const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 export async function mount(el, { D, store, params }) {
   const data = await decodeShare(params[0]);
   if (!data || data.kind === 'backup') {
-    mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/next' }, 'Plan next semester')));
+    mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
   return data.kind === 'schedule' ? schedule(el, { D, store, data }) : plan(el, { D, store, data });
 }
 
 function schedule(el, { D, store, data }) {
-  const { term, crns, name } = data;
+  const { term, crns, name } = data, L = termLabel(term);
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
   const gone = crns.length - list.length;
-  if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${termLabel(term)} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/courses' }, 'Browse courses'))); return; }
-  const t = totals(list);
-  const compare = h('div.shared-compare');
-  let open = false;
-  const toggle = h('button.btn', { type: 'button', 'aria-expanded': 'false', onClick: () => { open = !open; toggle.setAttribute('aria-expanded', String(open)); draw(); } }, 'Compare with mine');
-  function draw() {
-    if (!open) return compare.replaceChildren();
-    const x = store.schedOf(term);
-    const mine = (x.list[x.active]?.picks ?? []).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
-    if (!mine.length) return mountIn(compare, h('section.panel', h('h2', 'Compare with mine'), h('p', `You have no classes saved for ${termLabel(term)} yet. Copy this schedule or build your own, then compare.`)));
-    const theirs = new Map(list.map((o) => [o.g, o]));
-    const both = mine.filter((o) => theirs.has(o.g));
-    mountIn(compare, h('section.panel', h('h2', `Compared with your schedule ${x.list[x.active].name}`),
+  if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
+  const t = totals(list), clashes = conflicts(list), wide = matchMedia('(min-width:1000px)');
+  const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store }) });
+  const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 62 - (list.some((o) => !o.m.length) ? 48 : 0) : 0 });
+  const table = h('div'), drawTable = () => mountIn(table, classTable(list, { D, store, tones: tones(list), label: 'Classes' }));
+  function compare() {
+    const x = store.schedOf(term), cur = x.list[x.active], mine = cur.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
+    if (!mine.length) return toast('Your own schedule is still empty. Add classes to it, then compare.');
+    const theirs = new Map(list.map((o) => [o.g, o])), both = mine.filter((o) => theirs.has(o.g));
+    dialog('Compare with my schedule', h('div.stack',
       h('h3', 'Classes you share'),
-      both.length ? h('ul', both.map((o) => h('li', o.title, theirs.get(o.g).id === o.id ? ' (same section)' : ' (different sections)'))) : h('p', 'None.'),
+      both.length ? h('ul.exams', both.map((o) => h('li', h('span', o.title), h('span.muted', theirs.get(o.g).id === o.id ? 'Same section' : 'Different sections')))) : h('p.muted', 'None.'),
       h('h3', 'When you are both free'),
-      h('p.small.muted', 'Weekdays, 8:30 AM to 6:30 PM, gaps of an hour or more.'),
-      h('dl.shared-free', freeTime([...list, ...mine]).flatMap(([d, gaps]) => [h('dt', DAYS_LONG[d]), h('dd', gaps.length ? gaps.map(([a, b]) => timeRange(a, b)).join(', ') : 'No shared gap')]))));
+      h('dl.shared-free', freeTime([...list, ...mine]).flatMap(([d, gaps]) => [h('dt', DAYS_LONG[d]), h('dd', gaps.length ? gaps.map(([a, b]) => timeRange(a, b)).join(', ') : 'No shared time')])),
+      h('p.muted.small', 'Between 8:30 AM and 6:30 PM, an hour or more.')));
   }
-  const copy = (i) => {
-    const undo = store.update('schedule', (s) => {
-      const x = (s.sched[term] ??= store.schedOf(term, s));
-      x.list[i].picks = list.map((o) => o.crn); x.active = i;
-    });
-    toast(`Copied into your schedule ${LETTERS[i]}`, { label: 'Undo', onClick: undo });
-  };
-  const x = () => store.schedOf(term);
-  const buttons = h('div.row.shared-actions');
-  const drawButtons = () => mountIn(buttons, LETTERS.map((l, i) => {
-    const n = x().list[i]?.picks.length ?? 0;
-    return h('button.btn' + (i === 0 ? '.primary' : ''), { type: 'button', onClick: () => copy(i) }, `Copy into my schedule ${l}`, n ? h('span.small', ` (replaces ${n})`) : null);
-  }), toggle);
-  drawButtons();
-  const clashes = conflicts(list).length;
-  mountIn(el, h('div.page.shared',
-    h('h1', `A shared ${termLabel(term)} schedule`),
-    h('p', name ? `Named “${name}”. ` : '', 'This is a read-only copy. Nothing of yours changes unless you copy it.'),
-    buttons, compare,
-    h('p.shared-totals', `${list.length} ${list.length === 1 ? 'class' : 'classes'}, ${unitText(t)} units, ${t.days.size} days a week with class${clashes ? `, ${clashes} time ${clashes === 1 ? 'conflict' : 'conflicts'}` : ''}.`),
-    gone > 0 && h('p.tag.warn.shared-wrap', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`),
-    h('div.shared-grid', week({ offerings: list }).el, h('div.stack', list.map((o) => offeringRow(o, { D, store, term, onChange: () => {} }))))));
-  const off = store.subscribe(() => { drawButtons(); draw(); });
-  return { unmount: off };
+  function copy(i) {
+    const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)); x.list[i].picks = list.map((o) => o.crn); x.active = i; });
+    toast(`Copied into your schedule ${store.schedOf(term).list[i].name}`, { label: 'Undo', onClick: undo });
+  }
+  function choose() { // an empty schedule is used without asking
+    const l = store.schedOf(term).list, i = l.findIndex((x) => !x.picks.length); if (i >= 0) return copy(i);
+    dialog('Which schedule should it replace?', (close) => h('div.stack', l.map((x, k) => h('button.btn', { type: 'button', onClick: () => { close(); copy(k); } }, `${x.name}, ${x.picks.length} ${x.picks.length === 1 ? 'class' : 'classes'}`))));
+  }
+  mountIn(el, h('div.page.shared.next',
+    h('header.next-head', h('div.next-title', h('h1', `A classmate’s ${L} schedule`), h('p.next-sum', h('strong', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), ` in ${list.length} ${list.length === 1 ? 'class' : 'classes'}`)),
+      h('div.next-acts', h('button.btn', { type: 'button', onClick: compare }, 'Compare with mine'), h('button.btn.primary', { type: 'button', onClick: choose }, 'Copy to mine'))),
+    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${a.title} and ${b.title} meet at the same time.`)))),
+    wk.el, h('section.next-mine', h('h2', 'Classes'), table)));
+  drawTable();
+  fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
+  return { unmount() { removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); document.querySelector('.toast')?.remove(); } };
 }
 
 function plan(el, { D, store, data }) {

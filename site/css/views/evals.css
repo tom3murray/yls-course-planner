@@ -1,12 +1,9 @@
-/* evals */
-.evals{max-width:760px}
+/* Ratings, and the evaluations panel (components/evals.js) */
 .evals-badge{white-space:normal;position:relative}
 .evals-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.evals-steps{margin:0;padding-left:22px;display:grid;gap:var(--s2)}.evals-steps .row{margin-top:var(--s2)}
-.evals-drop{position:relative;display:grid;gap:var(--s2);justify-items:center;text-align:center;padding:var(--s5) var(--s4);border:2px dashed var(--line);border-radius:12px;background:var(--panel);cursor:pointer}
-.evals-drop.over{border-color:var(--link)}.evals-drop:focus-within{outline:3px solid var(--link);outline-offset:2px}
-.evals-file{max-width:100%;min-height:44px;font-size:14px}
-.evals-error{color:var(--accent);background:var(--accent-bg);padding:var(--s3);border-radius:var(--r);margin:0}.evals-error[hidden]{display:none}
-.evals-script{font:12px/1.4 ui-monospace,monospace}
-.evals-how summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}.evals-how p{margin:0 0 var(--s3)}
-@media(max-width:700px){.evals-file{font-size:16px}}
+.data section{margin-top:var(--s6)}.data h1+div:empty,.data h1+div+div:empty{display:none}.data h1{margin-bottom:0}.data h2:focus{outline:0}
+.data-wipe{margin:var(--s5) 0 0}.data-wipe .btn.link{padding:0;color:var(--muted)}
+.evals-say{color:var(--accent);margin:0 0 var(--s3)}.evals-say.is-busy{color:var(--muted)}.evals-say[hidden],.evals-script[hidden]{display:none}
+.evals-how{margin-top:var(--s4);max-width:68ch}.evals-how summary{cursor:pointer;color:var(--link);min-height:44px;padding-block:10px}
+.evals-how ol{margin:0;padding-left:22px;display:grid;gap:var(--s4)}.evals-how li .btn{display:flex;width:max-content;margin-top:var(--s2)}.evals-how .evals-say{margin-top:var(--s2)}
+.evals-script{margin-top:var(--s2);font:12px/1.4 ui-monospace,monospace}

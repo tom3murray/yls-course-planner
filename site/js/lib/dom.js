@@ -42,6 +42,7 @@ export function announce(text) {
   const { say } = top(); say.textContent = ''; clearTimeout(speaking); speaking = setTimeout(() => { say.textContent = text; }, 60);
 }
 let hideToast = null;
+globalThis.addEventListener?.('hashchange', () => hideToast?.());
 export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
   hideToast?.(); let timer, held = 0;
   const t = h('div.toast', h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); hide(); } }, action.label));

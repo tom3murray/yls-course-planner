@@ -1,7 +1,6 @@
 /* changes */
 .changes-page { max-width: 820px; }
-.changes-stale, .changes-notice { padding: var(--s3); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
-.changes-stale { background: var(--accent-bg); color: var(--accent); }
+.changes-notice { padding: var(--s3); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
 .changes-filters { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-block: var(--s4); }
 .changes-filters .input { width: auto; max-width: 100%; min-height: 44px; }
 .changes-mine { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-right: var(--s2); }

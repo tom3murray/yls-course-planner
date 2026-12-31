@@ -24,28 +24,12 @@ test('units respect the range and the chosen section', () => {
   assert.equal(P.unitsOf({ g: 'springy' }, '202701', D).v, 2); assert.equal(P.unitsOf({ g: 'springy', u: 9 }, '202701', D).v, 4);
   assert.equal(P.unitsOf({ g: 'biz', crn: '5' }, '202701', D).v, 4); assert.equal(P.unitsOf({ g: null, custom: 'x', u: 3 }, '202703', D).v, 3);
 });
-test('moving drops the old section and picks a lone new one', () => {
-  const s = state({ plan: { 202701: [{ g: 'springy', crn: '3', tag: 'sp' }], 202703: [{ g: 'biz' }] } });
-  P.move(s, '202701', 0, '202801', D); assert.deepEqual(s.plan['202801'], [{ g: 'springy', tag: 'sp' }]);
-  P.move(s, '202801', 0, '202701', D); assert.deepEqual(s.plan['202701'], [{ g: 'springy', tag: 'sp', crn: '3' }]);
+test('saved courses: every old rating but "no" counts, and placed courses leave the list', () => {
+  const s = state({ interest: { springy: 'must', fallonly: 'want', biz: 'maybe', x: 'no' }, plan: { 202703: [{ g: 'fallonly' }] } });
+  assert.deepEqual(P.shelf(s, terms, D), ['biz', 'springy']); assert.equal(P.isSaved(s, 'x'), false);
 });
-test('sync with the schedule works both ways and keeps own items', () => {
-  const mine = [{ g: 'biz', tag: 'sp' }, { g: null, custom: 'Journal', u: 1 }, { g: 'fallonly' }];
-  const d = P.syncDiff(mine, ['3', '5'], '202701', D); assert.equal(d.same, false); assert.equal(d.unchosen.length, 2);
-  const p = P.planFromSchedule(mine, ['3', '5'], '202701', D); assert.deepEqual(p, [{ g: 'springy', crn: '3' }, { g: 'biz', tag: 'sp', crn: '5' }, { g: null, custom: 'Journal', u: 1 }]);
-  assert.equal(P.syncDiff(p, ['5', '3'], '202701', D).same, true); assert.deepEqual(P.scheduleFromPlan(p, '202701', D), ['3', '5']);
-});
-test('shelf suggests a good term and skips placed courses', () => {
-  const s = state({ interest: { springy: 'must', fallonly: 'want', biz: 'maybe' }, plan: { 202703: [{ g: 'fallonly' }] } });
-  const r = P.shelf(s, terms, D); assert.deepEqual(r.map((x) => x.g), ['springy']); assert.equal(r[0].best.t, '202701');
-  assert.equal(P.bestTerm('fallonly', s, terms, D).t, '202703');
-});
-test('picker ranks interest and season, hides first-term courses and "no"', () => {
+test('picker ranks saved courses and season, hides first-term courses', () => {
   const r = P.rankFor('202703', state({ interest: { biz: 'must' } }), D).map((x) => x.g.id); assert.equal(r[0], 'biz'); assert.ok(!r.includes('constitutional-law-i')); assert.ok(!r.includes('springy'));
-});
-test('unit warnings', () => {
-  const s = state({}); assert.equal(P.termWarnings([{ g: 'biz' }], '202703', s, D).length, 1); assert.equal(P.termWarnings([], '202703', s, D).length, 0);
-  assert.match(P.termWarnings([{ g: null, custom: 'x', u: 17 }], '202703', s, D)[0], /over/); assert.equal(P.termWarnings([{ g: null, custom: 'x', u: 17 }], '202603', s, D).length, 0);
 });
 
 test('units prefer the listing of that term, and a choice of sections gives a range', () => {

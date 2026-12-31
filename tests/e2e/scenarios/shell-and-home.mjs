@@ -10,7 +10,7 @@ export default {
     const s = await t.open({ state: seeded() });
     await s.goto('courses'); await t.nav(s.page, 'next');
     const { a } = sample();
-    await s.page.getByRole('searchbox', { name: 'Search courses' }).fill(a.title);
+    await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(a.title);
     const opener = s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: a.title, exact: true });
     await opener.click(); await s.page.getByRole('dialog').waitFor();
     assert.deepEqual(await at(s.page), { hash: '#/next', open: 1, dlg: 1, locked: true });
@@ -61,34 +61,59 @@ export default {
       assert.equal(after.key, before.key, `same row at ${width}`); assert.ok(Math.abs(after.top - before.top) < 4, `same place at ${width}: ${before.top} and ${after.top}`);
     }
   },
-  async 'first run leads straight to planning, on a laptop and a phone'(t) {
+  async 'the front page works with no questions asked, on a laptop and a phone'(t) {
+    const { a } = sample();
     for (const [width, height] of [[1280, 720], [390, 760]]) {
-      const s = await t.open({ width, height });
+      const s = await t.open({ width, height }), at = `at ${width}`;
       await s.goto();
-      const choice = s.page.getByRole('button', { name: /1L in/ }); const box = await choice.boundingBox();
-      assert.ok(box.y + box.height < height, 'the question is on the first screen');
-      await choice.click();
-      const go = s.page.locator('main').getByRole('link', { name: `Plan ${data.nextTerm.label}` }); await go.waitFor();
-      assert.equal(await s.page.locator('main .btn.primary').count(), 1, 'one primary action');
-      const b = await go.boundingBox(); assert.ok(b.y + b.height < height, 'the action is on the first screen');
-      await go.click(); await s.page.waitForFunction(() => location.hash === '#/next');
+      assert.equal(await s.page.locator('h1').innerText(), `${data.nextTerm.label} schedule`);
+      assert.equal(await s.page.locator('dialog[open]').count(), 0, 'nothing in the way ' + at);
+      assert.doesNotMatch(await mainText(s.page), /which class are you in|when did you start/i);
+      const week = await s.page.locator('main .week').first().boundingBox();
+      assert.ok(week.y < height / 2, `the week starts on the first screen ${at}: ${week.y}`);
+      if (width < 1000) await s.page.getByRole('button', { name: 'Add classes' }).click();
+      await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(a.title);
+      await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to schedule A/ }).click();
+      await s.page.waitForTimeout(200);
+      const st = await stateOf(s.page);
+      assert.deepEqual(st.sched[next].list[0].picks, [a.crn]); assert.equal(st.profile.start, null, 'nothing had to be answered');
+      await s.page.reload(); await t.ready(s.page);
+      assert.ok(await s.page.getByRole('table', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true }).isVisible(), 'still there after a reload ' + at);
     }
   },
-  async 'a student who starts later is led to the whole plan'(t) {
-    const s = await t.open({ state: { v: 1, profile: { start: '203003', grad: '203301', joint: false } } });
-    await s.goto();
-    assert.equal(await s.page.locator('main .btn.primary').getAttribute('href'), '#/plan');
-    assert.match(await mainText(s.page), /You start in Fall 2030/);
+  async 'the header switches between the two spaces'(t) {
+    for (const [width, bar] of [[1280, 'Main'], [390, 'Main, phone']]) {
+      const s = await t.open({ width, state: seeded() }), nav = s.page.getByRole('navigation', { name: bar, exact: true });
+      const current = async () => (await nav.locator('[aria-current=page]').allInnerTexts()).map((x) => x.trim());
+      await s.goto();
+      assert.deepEqual((await nav.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Next semester', 'Long-term plan'], 'only the two spaces');
+      assert.deepEqual(await current(), ['Next semester']);
+      await nav.getByRole('link', { name: 'Long-term plan' }).click(); await s.page.waitForFunction(() => location.hash === '#/plan'); await t.ready(s.page);
+      assert.equal(await s.page.locator('h1').innerText(), 'Long-term plan'); assert.deepEqual(await current(), ['Long-term plan']);
+      await s.page.locator('main').getByRole('navigation', { name: 'Long-term plan' }).getByRole('link', { name: 'Course ideas' }).click();
+      await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
+      assert.deepEqual(await current(), ['Long-term plan'], 'Course ideas belongs to the plan');
+      await nav.getByRole('link', { name: 'Next semester' }).click(); await s.page.waitForFunction(() => location.hash === '#/'); await t.ready(s.page);
+      assert.match(await s.page.locator('h1').innerText(), /schedule$/);
+      await s.page.getByRole('button', { name: 'Menu' }).click();
+      const menu = s.page.getByRole('navigation', { name: 'Menu' });
+      assert.equal(await menu.getByRole('link').count(), 5); await menu.getByRole('link', { name: 'Professors' }).click();
+      await s.page.waitForFunction(() => location.hash === '#/profs'); assert.ok(!(await menu.isVisible()), 'the menu closes');
+    }
   },
-  async 'home names the clash, then the class that is gone'(t) {
-    const st = seeded(), s = await t.open({ state: st });
+  async 'the schedule names the clash and the class that is gone'(t) {
+    const st = seeded(), { a, b, group } = sample(), title = data.group.get(group).title, s = await t.open({ state: st });
     await s.goto();
-    assert.match(await s.page.locator('.home-step').innerText(), /Fix a time clash/);
-    st.sched[next].list[0].picks.push('99999'); st.plan[next] = [{ g: sample().group, crn: '99999' }];
+    const problems = (x) => x.page.getByRole('list', { name: 'Problems' });
+    const text = await problems(s).innerText(); assert.ok(text.includes(a.title) && text.includes(b.title) && /meet at the same time/.test(text), text);
+    st.sched[next].list[0].picks.push('99999'); st.plan[next] = [{ g: group, crn: '99999' }];
     const s2 = await t.open({ state: st }); await s2.goto();
-    const text = await s2.page.locator('.home-step').innerText();
-    assert.ok(text.includes(data.group.get(sample().group).title), text);
-    assert.equal((await stateOf(s2.page)).sched[next].list[0].picks.includes('99999'), true, 'the pick is kept until the student removes it');
+    const gone = problems(s2).getByRole('listitem').filter({ hasText: 'no longer in the YLS catalog' });
+    assert.ok((await gone.innerText()).includes(title), await problems(s2).innerText());
+    const kept = async () => (await stateOf(s2.page)).sched[next].list[0].picks.includes('99999');
+    assert.equal(await kept(), true, 'the pick is kept until the student removes it');
+    await gone.getByRole('button', { name: 'Remove it' }).click(); await s2.page.waitForTimeout(200);
+    assert.equal(await kept(), false); assert.equal(await gone.count(), 0);
   },
   async 'typing on a phone hides the bottom bar, and short windows fix nothing in place'(t) {
     const s = await t.open({ width: 390 });

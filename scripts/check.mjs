@@ -43,7 +43,7 @@ async function rules() {
 // First load must stay under 200 KB gzipped: the shell, the start page's scripts and the course list.
 async function size() {
   const html = (await read('site/index.html')).toString();
-  const seen = new Set(), queue = ['site/index.html', 'site/data/core.json', 'site/js/views/home.js'];
+  const seen = new Set(), queue = ['site/index.html', 'site/data/core.json', 'site/js/views/next.js'];
   for (const m of html.matchAll(/(?:href|src)="((?:css|js|fonts)\/[^"]+)"/g)) queue.push('site/' + m[1]);
   let total = 0;
   while (queue.length) {

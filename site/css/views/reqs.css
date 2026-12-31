@@ -1,14 +1,7 @@
-.reqs{display:grid;gap:var(--s2);align-content:start}.reqs h2,.reqs p{margin:0}
-.reqs .reqs-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
-.reqs .reqs-have{background:var(--ok)}.reqs .reqs-plan{background:repeating-linear-gradient(45deg,var(--link) 0 4px,transparent 4px 7px)}
-.reqs .reqs-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.reqs .reqs-k{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.reqs .reqs-key .reqs-k>span{width:14px;height:10px;border-radius:2px}.reqs .reqs-key .reqs-k+.reqs-k{margin-left:var(--s2)}
-
-.reqs summary{cursor:pointer;list-style:none;min-height:44px}.reqs summary::-webkit-details-marker{display:none}
-.reqs .reqs-item{border-bottom:1px solid var(--line)}.reqs .reqs-item summary{display:grid;grid-template-columns:20px 1fr auto 18px;gap:var(--s2);align-items:center;padding:6px 0}
-.reqs .reqs-ic{display:flex}.reqs .reqs-name{font-weight:550}.reqs .reqs-word{font-size:14px;color:var(--muted)}.reqs .reqs-item summary>.icon{color:var(--muted)}.reqs details[open]>summary>.icon:last-child{transform:rotate(180deg)}
-.reqs [data-status=done] .reqs-ic,.reqs [data-status=done] .reqs-word{color:var(--ok)}.reqs [data-status=ontrack] .reqs-ic{color:var(--link)}
-.reqs [data-status=short] .reqs-ic,.reqs [data-status=short] .reqs-word,.reqs [data-status=over] .reqs-ic,.reqs [data-status=over] .reqs-word{color:var(--accent)}
-.reqs .reqs-more{padding:0 0 var(--s3) 28px;display:grid;gap:4px;overflow-wrap:anywhere}.reqs .reqs-fold>summary{display:flex;align-items:center;gap:var(--s2);font-weight:550;padding:6px 0}.reqs .reqs-fold>summary>.icon{color:var(--muted)}.reqs .reqs-fold[open]>summary>.icon{transform:rotate(180deg)}
-.reqs .reqs-find{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 2px 28px;font-weight:550}
-.reqs .reqs-headline{display:flex;gap:var(--s2);align-items:flex-start;padding:var(--s3);border-radius:var(--r);background:var(--accent-bg);max-width:none}.reqs .reqs-headline[data-tone=ok]{background:var(--ok-bg)}.reqs .reqs-headline .icon{margin-top:3px;color:var(--accent)}.reqs .reqs-headline[data-tone=ok] .icon{color:var(--ok)}
-.reqs .reqs-count{display:block;font-size:14px;font-weight:400;color:var(--muted)}
+/* Degree requirements */
+.reqs{display:grid;align-content:start}.reqs :is(h2,h3,p){margin:0;max-width:none}.reqs h3{margin:var(--s5) 0 var(--s2)}
+.reqs .reqs-line{display:flex;gap:var(--s3);justify-content:space-between;align-items:baseline}.reqs .reqs-line>span{font-size:14px;color:var(--muted);white-space:nowrap}.reqs h2+.reqs-line{margin-top:var(--s2)}
+.reqs .reqs-bar{display:flex;height:8px;margin-top:6px;border-radius:4px;overflow:hidden;background:var(--line)}.reqs .reqs-have{background:var(--link)}.reqs .reqs-plan{background:color-mix(in srgb,var(--link),var(--bg) 55%)}
+.reqs .reqs-list{list-style:none;margin:0;padding:0}.reqs .reqs-list>li{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.reqs .reqs-list strong{font-weight:600}.reqs .reqs-list p+p{font-size:15px;line-height:1.45;color:var(--muted);max-width:62ch}.reqs .reqs-over .reqs-line>span{color:var(--accent)}.reqs .reqs-over{margin-top:var(--s4)}
+.reqs details{border-top:1px solid var(--line)}.reqs summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;justify-content:space-between}.reqs summary::-webkit-details-marker{display:none}.reqs summary .icon{color:var(--muted);width:16px;height:16px}.reqs details[open]>summary .icon{transform:rotate(180deg)}
+.reqs .reqs-headline{padding:var(--s3) var(--s4);border-radius:var(--r);background:var(--accent-bg);margin:var(--s2) 0 var(--s3)}.reqs .reqs-headline[data-tone=ok]{background:var(--ok-bg)}.reqs .reqs-final{border-top:1px solid var(--line);padding-top:var(--s3)}

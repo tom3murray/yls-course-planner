@@ -1,166 +1,91 @@
-// Every course offered in the recent terms, for quick triage into must / want / maybe / not for me.
-import { h, mountIn, icon, toast } from '../lib/dom.js';
+// "Course ideas": the courses that come back, for deciding what to take in law school. Saved courses come first.
+import { h, icon } from '../lib/dom.js';
+import { planTabs } from '../components/plantabs.js';
 import { termLabel, nextTermCode, seasonOf } from '../lib/format.js';
-import { interestPicker, LEVELS } from '../components/interest.js';
-import { vlist } from '../components/vlist.js';
+import { interestPicker } from '../components/interest.js';
+import { vlist, invalidateRows } from '../components/vlist.js';
 import { makeSearch } from '../lib/search.js';
-import { honorsStatus } from '../lib/honors.js';
 import { isBlackLetter } from '../lib/blackletter.js';
+import { teachers } from '../lib/profhist.js';
+import { loadSizes, sizeOf } from '../lib/sizes.js';
+import { isSaved } from '../lib/planops.js';
 import { setInterest } from '../lib/store.js';
 
 // Remembered while the tab stays open, so coming back from a course page keeps your place.
-const view = { q: '', on: new Set(), level: null, sort: 'recurs', first: false, active: null };
+const NONE = { season: '', counts: '', work: '', once: false };
+const view = { q: '', open: false, active: null, f: { ...NONE } };
 const cache = new WeakMap();
+const names = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
+const last = (p) => p.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|IV)$/, '').split(' ').at(-1);
 
-// Facts and patterns for every course, computed once.
-export function courseIndex(D) {
+// What a row says about each course, computed once.
+function courseIndex(D) {
   if (cache.has(D)) return cache.get(D);
-  const codes = D.terms.map((t) => t.code).sort().slice(-8), recent = new Set(codes.slice(-4));
-  const slots = { fall: codes.filter((c) => seasonOf(c) === 'fall').length, spring: codes.filter((c) => seasonOf(c) === 'spring').length };
+  const codes = D.terms.map((t) => t.code).sort().slice(-8), a = nextTermCode(D.next), ahead = [a, nextTermCode(a)];
   const rows = D.groups.map((g) => {
-    const terms = new Set(g.off.map((o) => o.t)), latest = g.off.at(-1);
-    let fall = 0, spring = 0; for (const c of codes) if (terms.has(c)) seasonOf(c) === 'fall' ? fall++ : spring++;
-    const profs = [...new Set([...g.off].reverse().flatMap((o) => o.prof))].slice(0, 3);
-    return {
-      g, terms, latest, fall, spring, n: fall + spring, profs,
-      recent: codes.some((c) => recent.has(c) && terms.has(c)), listed: terms.has(D.next),
-      usual: fall + spring < 2 ? null : fall >= 2 * spring ? 'fall' : spring >= 2 * fall ? 'spring' : 'either',
-      exp: g.off.some((o) => o.req.includes('exp')), pr: g.off.some((o) => o.req.includes('pr')),
-      clinic: latest.en === 'clinic', nocap: honorsStatus(latest).k === 'maybe', first: latest.req.includes('first'),
-      pattern: pattern([...terms].filter((c) => codes.includes(c)), fall, spring, slots, codes.length),
-    };
+    const terms = new Set(g.off.map((o) => o.t)), latest = g.off.at(-1), on = codes.filter((c) => terms.has(c)), fall = on.filter((c) => seasonOf(c) === 'fall').length, spring = on.length - fall;
+    // Whoever taught it in at least half of its terms. When no one did, the latest professor.
+    const led = new Set(g.off.filter((o) => o.prof.length).map((o) => o.t)).size, usual = teachers(g, D).filter((t) => t.times * 2 >= led).map((t) => t.name).slice(0, 3), now = [...g.off].reverse().find((o) => o.prof.length)?.prof.slice(0, 2) ?? [];
+    const odds = (t) => g.fc?.[seasonOf(t)] ?? 0, sure = ahead.find((t) => odds(t) >= 0.5), maybe = [...ahead].sort((x, y) => odds(y) - odds(x))[0];
+    return { g, latest, n: on.length, first: latest.req.includes('first'), usual, who: usual.length ? names(usual) : now.length ? `Varies, last ${names(now)}` : 'Not posted',
+      season: on.length < 2 ? null : fall >= 2 * spring ? 'fall' : spring >= 2 * fall ? 'spring' : 'either',
+      soon: terms.has(D.next) ? termLabel(D.next) : sure ? `Likely ${termLabel(sure)}` : odds(maybe) >= 0.25 ? `Maybe ${termLabel(maybe)}` : 'Not expected soon' };
   });
-  const index = { codes, rows, byId: new Map(rows.map((r) => [r.g.id, r])) };
+  const index = { rows, byId: new Map(rows.map((r) => [r.g.id, r])) };
   cache.set(D, index); return index;
 }
-function pattern(terms, fall, spring, slots, all) {
-  const n = fall + spring;
-  if (!n) return 'Not offered recently';
-  if (n === 1) return 'Once, ' + termLabel(terms[0]);
-  if (n === all) return 'Every term';
-  if (fall >= 3 && spring >= 3) return 'Most terms';
-  for (const [a, b, k, word] of [[spring, fall, 'spring', 'spring'], [fall, spring, 'fall', 'fall']]) {
-    if (!b) return a === slots[k] ? `Every ${word}` : a >= 3 ? `Most ${word}s` : `Twice, both in ${word}`;
-    if (a >= 3 && b <= 1) return `Most ${word}s`;
-  }
-  return `${n} times, fall and spring`;
+// "73 enrolled in Fall 2025": the latest class of a usual professor, else the latest class of anyone, who is then named.
+export function enrolledText(r, D) {
+  const past = [...r.g.off].reverse().map((o) => ({ o, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), x = past.find((y) => y.o.prof.some((p) => r.usual.includes(p))) ?? past[0];
+  return x ? `${x.n} enrolled in ${termLabel(x.o.t)}${r.usual.length && x.o.prof.length && !x.o.prof.some((p) => r.usual.includes(p)) ? ` with ${names(x.o.prof.map(last))}` : ''}` : '';
 }
 
-export function termStrip(codes, terms) {
-  const yes = codes.filter((c) => terms.has(c)).map(termLabel);
-  const label = `Offered in ${yes.length} of the last ${codes.length} terms: ${yes.join(', ') || 'none'}.`;
-  return h('span.strip', { role: 'img', 'aria-label': label, title: label },
-    codes.map((c) => h('span.slot' + (terms.has(c) ? '.on' : ''), { 'aria-hidden': 'true' }, (seasonOf(c) === 'fall' ? 'F' : 'S') + c.slice(2, 4))));
-}
-// One plain sentence for the next fall and spring together. Always an estimate.
-export function outlook(g, coming) {
-  const at = (min, max = 2) => coming.filter((t) => g.fc[t.season] >= min && g.fc[t.season] < max).map((t) => t.season).sort();
-  const likely = at(0.5), maybe = at(0.25, 0.5);
-  if (likely.length) return `Likely again in ${likely.join(' and ')} (estimate)`;
-  return maybe.length ? `Possibly again in ${maybe.join(' and ')} (estimate)` : 'Unlikely to return soon (estimate)';
-}
-export function comingTerms(D) { // the next unlisted fall and spring
-  const a = nextTermCode(D.next), b = nextTermCode(a);
-  return [a, b].map((code) => ({ code, season: seasonOf(code), label: termLabel(code) }));
-}
-
-const FILTERS = (D) => [
-  ['recent', 'Offered in last 4 terms', (r) => r.recent],
-  ['listed', 'Listed ' + D.nextTerm.label, (r) => r.listed],
-  ['recurs', 'Offered 3+ times', (r) => r.n >= 3],
-  ['fall', 'Usually fall', (r) => r.usual === 'fall'],
-  ['spring', 'Usually spring', (r) => r.usual === 'spring'],
-  ['either', 'Either season', (r) => r.usual === 'either'],
-  ['bl', 'Black letter (estimate)', (r, s) => isBlackLetter(r.g, s).v],
-  ['exp', 'Experiential', (r) => r.exp],
-  ['pr', 'Professional responsibility', (r) => r.pr],
-  ['clinic', 'Clinic', (r) => r.clinic],
-  ['nocap', 'Usually no Honors cap', (r) => r.nocap],
-  ['unset', 'Not rated yet', (r, s) => !s.interest[r.g.id]],
+// ---- the one filter panel. Each choice: [value, text, test(row, state)].
+const counts = (k) => (r) => r.g.off.some((o) => o.req.includes(k)), work = (re) => (r) => re.test(r.latest.ev ?? '');
+const CHOICES = [
+  ['counts', 'Kind of course', [['', 'Any kind'], ['bl', 'Black letter (estimate)', (r, s) => isBlackLetter(r.g, s).v], ['clinic', 'Clinic', (r) => r.latest.en === 'clinic'], ['exp', 'Counts as experiential', counts('exp')], ['pr', 'Counts for professional responsibility', counts('pr')], ['ccc', 'Counts for cross-cultural competency', counts('ccc')], ['crim', 'Counts for criminal law', counts('crim')]]],
+  ['season', 'Usually offered', [['', 'Any term'], ['fall', 'In fall', (r) => r.season === 'fall' || r.season === 'either'], ['spring', 'In spring', (r) => r.season === 'spring' || r.season === 'either']]],
+  ['work', 'Exam or paper', [['', 'Either'], ['exam', 'Exam', work(/exam/i)], ['paper', 'Paper', work(/paper/i)]]],
 ];
+// Links such as #/courses/exp come from a degree requirement and open the list with that filter on.
+const NEEDS = { exp: { counts: 'exp' }, pr: { counts: 'pr' }, ccc: { counts: 'ccc' }, crim: { counts: 'crim' }, writing: { work: 'paper' } };
 
-export function mount(el, { D, store, go }) {
-  const index = courseIndex(D), search = makeSearch(D), filters = FILTERS(D), coming = comingTerms(D);
-  const phone = matchMedia('(max-width:700px)').matches, estimate = phone ? 250 : 120;
+export function mount(el, { D, store, params = [], go }) {
+  const index = courseIndex(D), search = makeSearch(D), phone = matchMedia('(max-width:700px)').matches;
   let items = [];
+  if (Object.hasOwn(NEEDS, params[0] ?? '')) { Object.assign(view, { q: '', active: null, f: { ...NONE, ...NEEDS[params[0]] } }); history.replaceState(history.state, '', '#/courses'); }
 
   const row = (r) => {
-    const id = r.g.id, bl = isBlackLetter(r.g, store.get()).v;
-    return h('article.crow' + (view.active === id ? '.is-active' : ''), { 'data-gid': id, tabindex: '-1', 'aria-label': r.g.title, onFocusin: () => mark(id), onClick: () => mark(id) },
-      h('div.cmain',
-        h('h2', h('a', { href: '#/course/' + encodeURIComponent(id) }, r.g.title)),
-        h('p.cprofs', h('strong', r.pattern), r.profs.length ? ' · ' + r.profs.join(', ') : ''),
-        h('div.cmeta', termStrip(index.codes, r.terms),
-          r.listed && h('span.tag.ok', 'Listed ' + D.nextTerm.label),
-          h('span.tag.guess', { title: 'Our estimate, not a listing' }, outlook(r.g, coming)),
-          bl && h('span.tag.guess', 'Black letter (estimate)'),
-          r.clinic && h('span.tag', 'Clinic'), r.exp && !r.clinic && h('span.tag', 'Experiential'), r.pr && h('span.tag', 'Prof. responsibility'),
-          r.nocap && h('span.tag', 'Usually no Honors cap'))),
-      interestPicker(id, { store }));
+    const id = r.g.id;
+    const cell = (label, text) => h('p', text && [h('span.clab', label + ': '), text]);
+    return h('article.crow' + (view.active === id ? '.is-active' : ''), { 'data-gid': id, tabindex: '-1', 'aria-label': r.g.title, onFocusin: () => mark(id) },
+      h('h2', h('a', { href: '#/course/' + encodeURIComponent(id) }, r.g.title)), cell('Usually taught by', r.who), cell('Enrollment', enrolledText(r, D)), cell('Next', r.soon),
+      interestPicker(id, { title: r.g.title }));
   };
+  const vl = vlist({ items: [], render: row, key: (r) => r.g.id, estimate: phone ? 126 : 61, empty: 'No course matches. Clear the filters or try fewer words.' });
+  const count = h('p.count', { role: 'status' }), clear = h('button.btn.link', { type: 'button', onClick: () => { view.f = { ...NONE }; view.q = input.value = ''; drawPanel(); refresh(); input.focus(); } }, 'Clear');
+  const used = () => Object.values(view.f).filter(Boolean).length;
 
-  const vl = vlist({ items: [], render: row, key: (r) => r.g.id, estimate, empty: 'No courses match. Clear a filter or change your search.' });
-  const count = h('p.count', { role: 'status' });
-  const progress = h('div.progress');
-  const clear = h('button.btn.link', { type: 'button', onClick: () => { view.q = input.value = ''; view.on.clear(); view.level = null; refresh(); paint(); } }, 'Clear search and filters');
-
+  const often = (a, b) => b.n - a.n || (b.latest.cap ?? 0) - (a.latest.cap ?? 0) || a.g.title.localeCompare(b.g.title); // equally regular courses: the bigger class first
   function refresh() {
-    const s = store.get(), ranked = view.q.trim() ? search.groups(view.q) : null;
-    let list = ranked ? ranked.map((g) => index.byId.get(g.id)).filter(Boolean) : index.rows.filter((r) => view.first || !r.first);
-    for (const [k, , test] of filters) if (view.on.has(k)) list = list.filter((r) => test(r, s));
-    if (view.level) list = list.filter((r) => s.interest[r.g.id] === view.level);
-    if (!ranked) {
-      const title = (a, b) => a.g.title.localeCompare(b.g.title);
-      const by = {
-        recurs: (a, b) => b.n - a.n || title(a, b),
-        title,
-        next: (a, b) => b.listed - a.listed || b.g.fc[coming[0].season] - a.g.fc[coming[0].season] || b.g.fc[coming[1].season] - a.g.fc[coming[1].season] || title(a, b),
-      }[view.sort];
-      list = [...list].sort(by);
-    }
+    const s = store.get(), found = view.q.trim() ? search.groups(view.q) : null, { once, ...f } = view.f;
+    // A search looks through everything. Browsing shows courses that come back, without the fixed first-term courses.
+    let list = found ? found.map((g) => index.byId.get(g.id)).filter(Boolean) : index.rows.filter((r) => !r.first && (once || r.n >= 2 || isSaved(s, r.g.id)));
+    for (const [k, , opts] of CHOICES) { const test = opts.find(([v]) => v === f[k])?.[2]; if (test) list = list.filter((r) => test(r, s)); }
+    if (!found) list = [...list].sort((a, b) => isSaved(s, b.g.id) - isSaved(s, a.g.id) || often(a, b));
     items = list; vl.set(list); mark(view.active);
-    count.textContent = `${list.length} ${list.length === 1 ? 'course' : 'courses'}${ranked ? ', best match first' : ''}`;
-    clear.hidden = !(view.q || view.on.size || view.level);
-    sortSel.disabled = !!ranked;
-  }
-  // Counts only. The list stays put while you rate courses, so rows never jump under your finger.
-  let last = null;
-  function paint() {
-    const s = store.get(), pool = index.rows.filter((r) => view.first || !r.first), n = {};
-    let done = 0; for (const r of pool) { const v = s.interest[r.g.id]; if (v) { done++; n[v] = (n[v] ?? 0) + 1; } }
-    if (last != null && done > last && [1, 10, 25, 50, 100, 200].includes(done)) toast(done === 1 ? 'Saved. The planner will use your ratings.' : `${done} courses rated. Nice work.`);
-    last = done;
-    const focused = progress.contains(document.activeElement) ? document.activeElement.dataset.v : null;
-    mountIn(progress,
-      h('strong', `${done} of ${pool.length} rated`),
-      h('progress', { max: pool.length, value: done, 'aria-label': 'Courses rated' }),
-      done > 0 && h('span.levels', { role: 'group', 'aria-label': 'Show only one rating' }, LEVELS.filter(([v]) => n[v] || view.level === v).map(([v, label]) => h('button.btn.chip', { type: 'button', 'data-v': v, 'aria-pressed': String(view.level === v), onClick: () => { view.level = view.level === v ? null : v; refresh(); paint(); } }, `${label}: ${n[v] ?? 0}`))));
-    if (focused) progress.querySelector(`[data-v="${focused}"]`)?.focus();
+    count.textContent = `${list.length} ${list.length === 1 ? 'course' : 'courses'}`; clear.hidden = !(used() || view.q);
+    toggle.lastChild.textContent = used() ? `Filters (${used()})` : 'Filters';
   }
 
   const input = h('input.input', { type: 'search', placeholder: phone ? 'Search courses' : 'Search courses, such as crim pro or fed courts', 'aria-label': 'Search courses', value: view.q, autocomplete: 'off', onInput: (e) => { view.q = e.target.value; view.active = null; refresh(); } });
-  const sortSel = h('select.input', { 'aria-label': 'Sort by', onChange: (e) => { view.sort = e.target.value; refresh(); } },
-    [['recurs', 'Sort: how often it recurs'], ['title', 'Sort: title'], ['next', 'Sort: next chance to take it']].map(([v, t]) => h('option', { value: v, selected: view.sort === v }, t)));
-  const TOP = ['listed', 'bl', 'nocap'];
-  const chip = ([k, text]) => h('button.btn.chip', { type: 'button', 'data-f': k, 'aria-pressed': String(view.on.has(k)), onClick: (e) => { view.on.has(k) ? view.on.delete(k) : view.on.add(k); e.currentTarget.setAttribute('aria-pressed', String(view.on.has(k))); label(); refresh(); } }, text);
-  const summary = h('summary.btn.chip');
-  const label = () => { const n = [...view.on].filter((k) => !TOP.includes(k)).length; summary.textContent = n ? `More filters (${n} on)` : 'More filters'; };
-  const chips = h('div.chips',
-    TOP.map((k) => chip(filters.find((f) => f[0] === k))),
-    h('details.filters', summary, h('div.chips', filters.filter(([k]) => !TOP.includes(k)).map(chip),
-      h('label.firstterm', h('input', { type: 'checkbox', checked: view.first, onChange: (e) => { view.first = e.target.checked; refresh(); paint(); } }), 'Show first-term required courses'))));
-  clear.addEventListener('click', () => { for (const b of chips.querySelectorAll('.chip[data-f]')) b.setAttribute('aria-pressed', 'false'); label(); });
-  label();
-  const shortcuts = h('details.shortcuts', h('summary', 'Shortcuts'), h('p.small.muted', h('kbd', 'j'), ' ', h('kbd', 'k'), ' or arrows move. ', h('kbd', '1'), ' must, ', h('kbd', '2'), ' want, ', h('kbd', '3'), ' maybe, ', h('kbd', '4'), ' not for me, then on to the next. ', h('kbd', '0'), ' clears. ', h('kbd', 'Enter'), ' opens. ', h('kbd', '/'), ' searches.'));
+  const panel = h('div.cfilters.panel', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !view.open });
+  const toggle = h('button.btn.cfilter-btn', { type: 'button', 'aria-expanded': String(view.open), 'aria-controls': 'course-filters', onClick: () => { view.open = !view.open; panel.hidden = !view.open; toggle.setAttribute('aria-expanded', String(view.open)); } }, icon('filter'), h('span', 'Filters'));
+  const drawPanel = () => panel.replaceChildren(...CHOICES.map(([k, label, opts]) => h('label', h('span', label), h('select.input', { onChange: (e) => { view.f[k] = e.target.value; refresh(); } }, opts.map(([v, t]) => h('option', { value: v, selected: view.f[k] === v }, t))))),
+    h('label.ccheck', h('input', { type: 'checkbox', checked: view.f.once, onChange: (e) => { view.f.once = e.target.checked; refresh(); } }), h('span', 'Include courses offered only once')));
+  drawPanel();
 
-  el.append(h('div.page.courses',
-    h('h1', 'All courses'),
-    h('p.muted.lead', 'Rate courses Must, Want, Maybe or Not for me, and the planner suggests your favorites first.'),
-    progress,
-    h('div.controls', h('div.search', icon('search'), input), sortSel),
-    chips,
-    h('div.row.status', count, clear, shortcuts),
-    vl.el));
+  el.append(h('div.page.courses', planTabs('ideas'), h('div.cbody', h('div.controls', h('div.search', icon('search'), input), toggle), panel, h('div.cstatus', count, clear), h('div.chead', { 'aria-hidden': 'true' }, ['Course', 'Usually taught by', 'Enrollment', 'Next offered', ''].map((x) => h('span', x))), vl.el)));
 
   function mark(id) {
     view.active = id;
@@ -187,18 +112,15 @@ export function mount(el, { D, store, go }) {
     const at = items.findIndex((r) => r.g.id === view.active);
     const down = e.key === 'j' || e.key === 'ArrowDown', up = e.key === 'k' || e.key === 'ArrowUp';
     if (down || up) { e.preventDefault(); goTo(at < 0 ? firstVisible() : Math.min(items.length - 1, Math.max(0, at + (down ? 1 : -1)))); }
-    else if (/^[0-4]$/.test(e.key)) {
-      e.preventDefault();
-      if (at < 0) return goTo(firstVisible());
-      setInterest(view.active, e.key === '0' ? null : LEVELS[e.key - 1][0]);
-      if (e.key !== '0') goTo(Math.min(items.length - 1, at + 1));
+    else if (e.key === 's') {
+      e.preventDefault(); if (at < 0) return goTo(firstVisible());
+      setInterest(view.active, isSaved(store.get(), view.active) ? null : 'want');
     } else if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); }
     else if (e.key === 'Enter' && at >= 0 && t.matches?.('.crow, body')) { e.preventDefault(); go('course/' + encodeURIComponent(view.active)); }
   }
   document.addEventListener('keydown', onKey);
-  const off = store.subscribe(paint);
-  refresh(); paint();
+  refresh(); loadSizes().then((ok) => { if (ok && el.isConnected) { invalidateRows(); refresh(); } });
   // The router scrolls to the top after mounting, so restore your place just after that.
   const back = view.active ? setTimeout(() => { const i = items.findIndex((r) => r.g.id === view.active); if (i > 0) goTo(i); }, 30) : 0;
-  return { unmount() { off(); clearTimeout(back); document.removeEventListener('keydown', onKey); } };
+  return { unmount() { clearTimeout(back); document.removeEventListener('keydown', onKey); } };
 }

@@ -1,7 +1,13 @@
-import { assert, seeded, sample, next, data, stateOf, mainText } from '../helpers.mjs';
+import { readFile } from 'node:fs/promises';
+import { assert, seeded, sample, next, data, stateOf, mainText, nav } from '../helpers.mjs';
+import { meets, units, termLabel, ENROLL } from '../../../site/js/lib/format.js';
+
+const sizes = JSON.parse(await readFile(new URL('../../../site/data/enrollment.json', import.meta.url), 'utf8')).terms; // term -> crn -> [enrolled, seats]
 
 // Next semester's courses live in its active schedule, the other terms' in the plan.
 const byTerm = async (page) => { const s = await stateOf(page), x = s.sched[next]; return { ...s.plan, [next]: s.plan[next] ?? (x?.list[x.active].picks ?? []).map((crn) => ({ crn, g: data.offering.get(`${next}-${crn}`)?.g })) }; };
+// A closed dialog steps back in the history a moment later. A reload started before that would be canceled.
+const closed = async (page) => { await page.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.dlg); await page.waitForTimeout(100); };
 const titles = (list) => (list ?? []).map((e) => e.g);
 
 export default {
@@ -9,64 +15,140 @@ export default {
     const s = await t.open();
     await s.goto('plan');
     await s.page.getByRole('button', { name: /Fall 2026/ }).first().click();
-    await s.page.getByRole('button', { name: 'Add a course to Spring 2027' }).click();
+    await s.page.getByRole('button', { name: 'Add a course to Fall 2027' }).click();
     const dlg = s.page.getByRole('dialog');
     await dlg.getByRole('searchbox', { name: 'Search courses' }).fill('corporate taxation');
-    await dlg.getByRole('listitem').filter({ hasText: 'Corporate Taxation' }).first().getByRole('button', { name: 'Add Corporate Taxation' }).click();
-    await s.page.keyboard.press('Escape');
-    const g = 'corporate-taxation';
-    assert.ok(titles((await byTerm(s.page))['202701']).includes(g), 'added to spring 2027');
-    assert.ok((await stateOf(s.page)).sched['202701'].list[0].picks.length, 'the board and the active schedule are one thing');
-    const spring = s.page.getByRole('region', { name: 'Spring 2027' }), openCard = () => spring.getByRole('button', { name: /^Corporate Taxation/ }).click();
+    await dlg.getByRole('button', { name: 'Add Corporate Taxation', exact: true }).click();
+    await dlg.getByRole('button', { name: 'Done' }).click();
+    const g = 'corporate-taxation', fall = s.page.getByRole('region', { name: 'Fall 2027' }), openCard = () => fall.getByRole('button', { name: /^Corporate Taxation/ }).click();
+    assert.ok(titles((await byTerm(s.page))['202703']).includes(g), 'added to fall 2027');
     await openCard();
     await s.page.getByRole('button', { name: 'Move to another term' }).click();
-    await s.page.getByRole('dialog').getByRole('button', { name: /Fall 2027/ }).click();
+    await s.page.getByRole('dialog').getByRole('button', { name: /Spring 2028/ }).click();
     assert.match(await s.page.evaluate(() => document.activeElement.textContent), /Corporate Taxation/, 'focus follows the moved card');
     let p = await byTerm(s.page);
-    assert.ok(titles(p['202703']).includes(g) && !titles(p['202701']).includes(g), 'moved to fall 2027');
+    assert.ok(titles(p['202801']).includes(g) && !titles(p['202703']).includes(g), 'moved to spring 2028');
     await s.page.getByRole('button', { name: 'Undo' }).last().click();
     p = await byTerm(s.page);
-    assert.ok(titles(p['202701']).includes(g), 'undo moves it back');
+    assert.ok(titles(p['202703']).includes(g) && !titles(p['202801']).includes(g), 'undo moves it back');
     await openCard();
     await s.page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
-    assert.ok(!titles((await byTerm(s.page))['202701']).includes(g), 'removed');
-    await s.page.reload(); await t.ready(s.page);
-    assert.ok(!titles((await byTerm(s.page))['202701']).includes(g), 'removal survives reload');
+    assert.ok(!titles((await byTerm(s.page))['202703']).includes(g), 'removed');
+    await closed(s.page); await s.page.reload(); await t.ready(s.page);
+    assert.ok(!titles((await byTerm(s.page))['202703']).includes(g), 'removal survives reload');
   },
-  async 'interest triage on Courses works from the keyboard'(t) {
-    const s = await t.open();
-    await s.goto('courses');
-    await s.page.locator('article').first().waitFor();
+  async 'next semester on the plan is the schedule, and is edited there'(t) {
+    const { a } = sample(), s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' } } });
+    await s.goto('plan');
+    const spring = s.page.getByRole('region', { name: data.nextTerm.label });
+    await spring.getByRole('link', { name: `Make your ${data.nextTerm.label} schedule` }).click(); await s.page.waitForFunction(() => location.hash === '#/'); await t.ready(s.page);
+    await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(a.title);
+    await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to schedule A/ }).click();
+    await nav(s.page, 'plan');
+    assert.ok((await spring.innerText()).includes(a.title), 'the board shows what is on the schedule'); assert.ok(titles((await byTerm(s.page))[next]).includes(a.g));
+    assert.ok(await spring.getByRole('link', { name: 'Change schedule A' }).isVisible());
+  },
+  async 'on a phone a requirement leads to courses that meet it, and Clear restores the list'(t) {
+    const s = await t.open({ width: 390, height: 844, state: seeded() });
+    await s.goto('courses'); const count = async () => (await s.page.locator('main [role=status]').first().innerText()).trim(), all = await count();
+    await nav(s.page, 'plan');
+    const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), link = reqs.locator('a[href="#/courses/crim"]'); await link.waitFor({ state: 'attached' });
+    await link.evaluate((a) => { for (let e = a; e; e = e.parentElement) if (e.localName === 'details') e.open = true; }); await link.click();
+    await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
+    const few = await count(); assert.notEqual(few, all);
+    const on = s.page.getByRole('button', { name: 'Filters (1)' }), clear = s.page.getByRole('button', { name: 'Clear', exact: true });
+    for (const x of [on, clear]) { const b = await x.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= 390 && b.y + b.height <= 844, 'on the first screen'); }
+    await clear.click(); await s.page.waitForTimeout(200); assert.equal(await count(), all);
+  },
+  async 'a second-year student records a past year: search, Enter, the professor and the units'(t) {
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 800, state: { v: 1, profile: { start: '202503', grad: '202801' } } });
+      await s.goto('plan');
+      for (const term of ['Fall 2025', 'Spring 2026', 'Fall 2026']) assert.ok(await s.page.getByRole('button', { name: `Add what I took in ${term}` }).isVisible(), `${term} at ${width}`);
+      assert.equal((await stateOf(s.page)).plan['202503'].length, 5, 'the five required classes are there');
+      await s.page.getByRole('button', { name: 'Add what I took in Spring 2026' }).click();
+      const dlg = s.page.getByRole('dialog'), pick = data.byTerm.get('202601').filter((o) => !o.u2 && o.prof.length === 1 && data.byTerm.get('202601').filter((x) => x.g === o.g).length === 1).slice(0, 2);
+      await dlg.getByRole('searchbox').waitFor();
+      for (const o of pick) { await s.page.keyboard.type(o.title); await s.page.keyboard.press('Enter'); await dlg.getByRole('button', { name: `Remove ${o.title}`, exact: true }).waitFor(); }
+      const open = data.byTerm.get('202601').find((o) => o.u2 === o.u + 1 && !pick.includes(o) && data.byTerm.get('202601').filter((x) => x.g === o.g).length === 1);
+      await dlg.getByRole('searchbox').fill(open.title); await dlg.getByRole('button', { name: `Add ${open.title}, ${open.prof.join(', ')}`, exact: true }).click();
+      await dlg.getByLabel(`Units for ${open.title}`, { exact: true }).selectOption(String(open.u2));
+      await dlg.getByRole('button', { name: 'Done' }).click();
+      assert.deepEqual((await stateOf(s.page)).plan['202601'].map((e) => [e.crn, e.u]), [...pick.map((o) => [o.crn, undefined]), [open.crn, open.u2]]);
+      assert.ok((await s.page.getByRole('region', { name: 'Spring 2026' }).innerText()).includes(`${pick[0].u + pick[1].u + open.u2} units`), 'the units add up');
+      await s.page.getByRole('button', { name: 'Add what I took in Fall 2025' }).click();
+      for (const n of [5, 4, 3, 2, 1]) await s.page.getByRole('dialog').getByRole('button', { name: /^Remove / }).nth(n - 1).click();
+      await s.page.getByRole('dialog').getByRole('button', { name: 'Add the five required classes' }).click();
+      assert.equal((await stateOf(s.page)).plan['202503'].length, 5, 'one click brings them back');
+    }
+  },
+  async 'a star saves a course, old ratings read as saved, and saved courses come first'(t) {
+    const old = { evidence: 'maybe', antitrust: 'must', 'family-law': 'no' }, s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, interest: old } });
+    await s.goto('courses'); const rows = s.page.locator('article'); await rows.first().waitFor();
+    assert.deepEqual((await rows.evaluateAll((l) => l.slice(0, 2).map((x) => x.dataset.gid))).sort(), ['antitrust', 'evidence']);
     await s.page.keyboard.press('/');
     assert.equal(await s.page.evaluate(() => document.activeElement?.type), 'search', '/ focuses search');
-    await s.page.keyboard.press('ArrowDown');
-    const first = await s.page.evaluate(() => document.activeElement?.closest('[data-gid]')?.dataset.gid);
-    assert.ok(first, 'arrow down focuses the first course');
-    await s.page.keyboard.press('1');
-    await s.page.waitForTimeout(250);
-    assert.equal((await stateOf(s.page)).interest[first], 'must', 'key 1 marks must');
-    const second = await s.page.evaluate(() => document.activeElement?.closest('[data-gid]')?.dataset.gid);
-    assert.notEqual(second, first, 'focus moves on');
-    await s.page.keyboard.press('2');
-    await s.page.waitForTimeout(250);
-    assert.equal((await stateOf(s.page)).interest[second], 'want');
-    await s.page.keyboard.press('k');
-    await s.page.keyboard.press('0');
-    await s.page.waitForTimeout(250);
-    const st = (await stateOf(s.page)).interest;
-    assert.ok(Object.keys(st).length < 2, 'key 0 clears a mark: ' + JSON.stringify(st));
-    await s.page.keyboard.press('Enter');
-    await s.page.waitForFunction(() => location.hash.startsWith('#/course/'));
+    for (const k of ['ArrowDown', 'j', 'j', 's']) await s.page.keyboard.press(k);
+    const id = await s.page.evaluate(() => document.activeElement?.closest('[data-gid]')?.dataset.gid), row = s.page.locator(`article[data-gid="${id}"]`);
+    assert.deepEqual((await stateOf(s.page)).interest, { ...old, [id]: 'want' }, 'only the new star is written');
+    assert.equal(await row.getByRole('button').getAttribute('aria-pressed'), 'true');
+    await row.getByRole('button').click(); assert.deepEqual((await stateOf(s.page)).interest, old);
+    await row.getByRole('link').focus(); await s.page.keyboard.press('Enter'); await s.page.waitForFunction(() => location.hash.startsWith('#/course/'));
+    await nav(s.page, 'plan'); assert.match(await s.page.locator('.plan-rated').innerText(), /Antitrust[\s\S]*Evidence/);
   },
-  async 'course page shows history and adds to the plan'(t) {
-    const { group } = sample();
-    const s = await t.open({ state: { ...seeded(), plan: {} } });
-    await s.goto('course/' + group);
-    assert.equal(await s.page.locator('h1').innerText(), data.groups.find((g) => g.id === group).title);
-    assert.match(await mainText(s.page), /Who teaches it/);
-    await s.page.getByRole('button', { name: /^Add/ }).filter({ hasText: /Add/ }).and(s.page.locator('.btn.primary')).first().click();
-    await s.page.waitForTimeout(200);
-    assert.ok(Object.values((await stateOf(s.page)).plan).flat().some((e) => e.g === group), 'saved to the plan');
+  async 'every past offering shows all its facts, on the course page and in the details'(t) {
+    const g = data.groups.map((x) => data.group.get(x.id)).filter((x) => x.off.filter((o) => o.t === next).length === 1 && x.off.some((o) => sizes[o.t]?.[o.crn]?.[0] > 15 && o.t >= '202503' && o.ev && o.prof.length)).sort((x, y) => y.off.length - x.off.length)[0];
+    const offer = g.off.find((o) => o.t === next), past = g.off.filter((o) => sizes[o.t]?.[o.crn]);
+    assert.ok(past.length > 2, 'the data has a course with a past');
+    for (const [where, width] of [['page', 1280], ['page', 1100], ['details', 1280], ['page', 390], ['details', 390]]) {
+      const s = await t.open({ width, height: 900 }), label = `${where} at ${width}`; let root = s.page.locator('main');
+      if (where === 'page') await s.goto('course/' + g.id);
+      else {
+        await s.goto(); if (width < 1000) await s.page.getByRole('button', { name: 'Add classes' }).click();
+        await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(g.title);
+        await s.page.locator(`article[data-id="${offer.id}"]`).getByRole('button', { name: offer.title, exact: true }).click();
+        root = s.page.getByRole('dialog', { name: offer.title });
+      }
+      const table = root.getByRole('table', { name: 'Past offerings' }); await table.waitFor();
+      const heads = (await table.locator('thead th').allTextContents()).map((x) => x.trim());
+      assert.deepEqual(heads, ['Term', 'Professor', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats'], label);
+      const all = root.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
+      await s.page.waitForFunction((id) => /\d/.test(document.querySelector(`tr[data-id="${id}"] .hist-n`)?.textContent ?? ''), past[0].id);
+      assert.equal(await table.locator('tbody tr').count(), g.off.length, 'every offering is listed, ' + label);
+      for (const o of past) {
+        const tr = table.locator(`tr[data-id="${o.id}"]`), text = (await tr.innerText()).replace(/\s+/g, ' '), [n, cap] = sizes[o.t][o.crn], seats = o.cap ?? cap;
+        const cell = async (h) => (await tr.locator('th,td').nth(heads.indexOf(h)).innerText()).replace(/\s+/g, ' ').trim(), at = `${o.id}, ${label}: ${text}`;
+        assert.ok((await cell('Term')).startsWith(termLabel(o.t)), at);
+        for (const p of o.prof) assert.ok((await cell('Professor')).includes(p), 'professor ' + at);
+        assert.equal((await cell('Units')).replace(/ units?$/, ''), units(o).replace(/ units?$/, ''), 'units ' + at);
+        assert.equal((await cell('Meets')).replace(/;\s*/g, '; '), o.m.length ? meets(o.m) : 'No set time', 'meets ' + at);
+        assert.match(await cell('Exam or paper'), !o.ev ? /Not posted|Exam/ : /exam/i.test(o.ev) ? /exam/i : /paper/i.test(o.ev) ? /paper/i : /./, 'work ' + at);
+        assert.ok((await cell('Enrollment type')).startsWith(ENROLL[o.en]), 'type ' + at);
+        assert.match(await cell('Honors limit'), o.gm === 3 ? /Credit\/fail/ : o.t < '202503' ? /None then/ : o.hl === 1 || n > 15 ? /40%/ : /Usually none|Not stated/, 'limit ' + at);
+        assert.equal((await cell('Enrolled')).match(/\d+/)?.[0], String(n), 'enrolled ' + at);
+        if (seats) assert.equal((await cell('Seats')).match(/\d+/)?.[0], String(seats), 'seats ' + at);
+      }
+      // Two meeting times on one line need a space between them.
+      const joined = await table.locator('.hist-meets').evaluateAll((l) => l.filter((c) => /;\S/.test(c.innerText) && [...c.children].some((e, i) => i && Math.abs(e.getBoundingClientRect().y - c.children[i - 1].getBoundingClientRect().y) < 2)).map((c) => c.innerText));
+      if (joined.length) t.note(`meeting times run together, ${label}: ${joined[0]}`);
+      const sideways = await s.page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open] .dialog-body')].at(-1) ?? document.documentElement; return d.scrollWidth - d.clientWidth; });
+      assert.ok(sideways <= 1, `nothing is cut off at the side, ${label}: ${sideways}px`);
+    }
+  },
+  async 'course page adds to the schedule when listed, and to the plan when not'(t) {
+    const all = data.groups.map((x) => data.group.get(x.id)), here = (x) => x.off.filter((o) => o.t === next).length;
+    const listed = all.find((x) => here(x) === 1 && !x.off.at(-1).pair?.length), other = all.find((x) => !here(x) && x.off.length > 2);
+    const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' } } }), main = s.page.locator('main');
+    await s.goto('course/' + other.id);
+    assert.equal(await s.page.locator('h1').innerText(), other.title);
+    assert.equal(await main.locator('.btn.primary').count(), 1, 'one primary button');
+    await main.getByRole('button', { name: 'Add to long-term plan' }).click(); await s.page.waitForTimeout(200);
+    assert.ok(Object.entries((await stateOf(s.page)).plan).some(([k, l]) => k > next && l.some((e) => e.g === other.id)), 'saved to a later term');
+    await nav(s.page, 'course/' + listed.id);
+    assert.equal(await main.locator('.btn.primary').count(), 1, 'one primary button');
+    await main.getByRole('button', { name: `Add to ${data.nextTerm.label} schedule` }).click(); await s.page.waitForTimeout(200);
+    assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [listed.off.at(-1).crn]);
+    assert.match(await mainText(s.page), new RegExp(`In your ${data.nextTerm.label} schedule`));
   },
   async 'professor page is reachable from the professor list'(t) {
     const { prof } = sample(), name = data.profs.find((p) => p.id === prof).name;
@@ -75,7 +157,14 @@ export default {
     await s.page.getByRole('searchbox').first().fill(name);
     await s.page.getByRole('link', { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
     await s.page.waitForFunction((n) => document.querySelector('h1')?.textContent === n, name);
-    assert.match(await mainText(s.page), /Courses taught/);
+    const table = s.page.getByRole('table', { name: `Classes taught by ${name}` }); await table.waitFor();
+    const all = s.page.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
+    assert.equal(await table.locator('tbody tr').count(), data.prof.get(prof).off.length, 'every class they taught');
+    assert.deepEqual((await table.locator('thead th').allTextContents()), ['Class', 'Term', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats']);
+    assert.ok((await table.locator('tbody .hist-term').allTextContents()).every((x) => /\d{4}/.test(x)), 'the term is on every row');
+    await table.locator('tbody th > a').first().click(); await s.page.getByRole('table', { name: 'Past offerings' }).waitFor();
+    await s.page.locator('.hist-prof a').first().click(); await s.page.getByRole('table', { name: /^Classes taught by/ }).waitFor();
+    await s.page.getByRole('link', { name: 'Back' }).click(); await s.page.getByRole('table', { name: 'Past offerings' }).waitFor();
   },
   async 'changes page renders'(t) {
     const s = await t.open({ state: seeded() });
@@ -89,7 +178,7 @@ export default {
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }] } } });
     await s.goto('plan'); await s.page.locator('[data-f="202703|0"]').click();
     const box = s.page.getByLabel('Professor you hope for'); await box.selectOption({ index: 1 }); const name = await box.inputValue();
-    await s.page.getByRole('button', { name: 'Done' }).click(); await s.page.reload(); await t.ready(s.page);
+    await s.page.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await s.page.reload(); await t.ready(s.page);
     assert.match(await s.page.locator('[data-f="202703|0"]').innerText(), new RegExp('Hoping for ' + name));
   },
 };

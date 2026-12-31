@@ -40,14 +40,15 @@ function calendarBox(term, list, store) {
     saveFile(`yls-${termLabel(term).toLowerCase().replace(' ', '-')}.ics`, 'text/calendar', text);
     msg.textContent = 'Calendar file downloaded. Open it to add the classes to your calendar.';
   };
-  return h('section.share-cal', h('h3', 'Add to calendar'),
+  return h('section.share-cal',
     known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
       : h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
         h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
-    h('button.btn', { type: 'button', onClick: go }, 'Download calendar file'), msg);
+    h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
 }
+export const openCalendar = ({ store, term, list }) => dialog('Add to calendar', calendarBox(term, list, store));
 // Prints only the schedule, whatever page the button was on.
-function printSchedule(term, name, list) {
+export function printSchedule({ term, name, list }) {
   const sheet = h('div.share-print', h('h1', `${termLabel(term)} schedule ${name}`.trim()), week({ offerings: list }).el,
     h('table', h('thead', h('tr', h('th', 'Class'), h('th', 'Professor'), h('th', 'CRN'), h('th', 'Units'))),
       h('tbody', list.map((o) => h('tr', h('td', o.title), h('td', o.prof.join(', ')), h('td', o.crn), h('td', String(o.u)))))));
@@ -57,7 +58,7 @@ function printSchedule(term, name, list) {
   window.print();
 }
 
-async function openShare({ D, store, kind, term }) {
+export async function openShare({ D, store, kind, term }) {
   const s = store.get();
   let obj, list = [];
   if (kind === 'schedule') {
@@ -72,11 +73,8 @@ async function openShare({ D, store, kind, term }) {
   }
   const url = siteBase() + '#/s/' + await encodeShare(obj);
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
-  dialog(kind === 'schedule' ? 'Share this schedule' : 'Share your plan', (close) => h('div.share-body.stack',
-    linkBox(url, title),
-    h('p.small', `Anyone with the link sees ${kind === 'schedule' ? `these ${list.length === 1 ? 'class' : list.length + ' classes'}` : 'this plan'} as it is now. Your notes, bids, ratings and evaluations are never included.`),
-    kind === 'schedule' && h('details.share-more', h('summary.btn.link', 'Add to calendar or print'),
-      calendarBox(term, list, store),
-      h('button.btn', { type: 'button', onClick: () => { close(); printSchedule(term, obj.name, list); } }, 'Print schedule'))));
+  dialog(kind === 'schedule' ? 'Share this schedule' : 'Share your plan', h('div.share-body.stack',
+    h('p', `Anyone with this link sees ${kind === 'schedule' ? `the ${list.length === 1 ? 'class' : list.length + ' classes'} on this schedule` : 'this plan'} as it is now. They cannot change it, and your notes are not included.`),
+    linkBox(url, title)));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');

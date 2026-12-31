@@ -38,26 +38,26 @@ export async function mount(el, { D, store }) {
     const why = matcher(store.get(), D);
     const found = all.filter((e) => (!mineBox.checked || why(e)) && (!termSel.value || e.t === termSel.value) && (!kindSel.value || kindOf(e) === kindSel.value));
     if (!found.length) {
-      mountIn(list, h('p.changes-empty', !all.length ? 'No changes have been recorded yet. The site compares each new read of the catalog with the one before, and anything that differs will be listed here.'
-        : mineBox.checked ? 'None of the recorded changes touch your picks, plan or interests.' : 'No recorded changes match these filters.'));
+      mountIn(list, h('p.changes-empty', !all.length ? 'No changes yet. Classes that are added, removed or edited in the catalog will be listed here.'
+        : mineBox.checked ? 'None of your classes have changed.' : 'No changes match these filters.'));
       return;
     }
     const days = new Map();
     for (const e of found.slice(0, limit)) { const d = day(e.at); if (!days.has(d)) days.set(d, []); days.get(d).push(e); }
-    const WHY = { pick: 'In your schedule', plan: 'In your plan', interest: 'On your interest list' };
+    const WHY = { pick: 'in your schedule', plan: 'in your long-term plan', interest: 'in your course ideas' };
     mountIn(list,
       [...days].map(([d, entries]) => h('section', h('h2', d), h('ul', entries.map((e) => {
         const href = courseHref(e, D), w = why(e);
         return h('li',
           h('div.row', href ? h('a.changes-title', { href }, e.title) : h('span.changes-title', e.title),
-            h('span.muted.small', termLabel(e.t)), w && h('span.tag.ok', WHY[w]), seen && isNew(e, seen) && h('span.tag.warn', 'New')),
+            h('span.muted.small', termLabel(e.t) + (w ? `, ${WHY[w]}` : '')), seen && isNew(e, seen) && h('span.tag.warn', 'New')),
           h('p', describe(e)));
       })))),
       found.length > limit && h('button.btn', { type: 'button', onClick: () => { limit += PAGE; draw(); } }, `Show more changes (${found.length - limit} left)`));
   }
 
   mountIn(el, h('div.page.changes-page', head,
-    all.length > 0 && h('div.changes-filters', h('label.changes-mine', mineBox, ' My courses only'), termSel, kindSel),
+    all.length > 0 && h('div.changes-filters', h('label.changes-mine', mineBox, ' My classes only'), termSel, kindSel),
     list));
   draw();
 }

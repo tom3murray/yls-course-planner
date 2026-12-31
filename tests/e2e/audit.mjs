@@ -21,7 +21,8 @@ export const structure = (page, width) => page.evaluate(([helpers, width]) => {
 
 export const touchTargets = (page) => page.evaluate((helpers) => {
   const { tag, visible } = eval(helpers), small = [];
-  for (const el of document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=radio],[role=checkbox]')) {
+  const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document; // a modal dialog covers the page beneath
+  for (const el of top.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=radio],[role=checkbox]')) {
     if (!visible(el) || el.disabled || el.classList.contains('skip')) continue;
     // Links inside a run of text are exempt (WCAG inline exception).
     if (el.localName === 'a' && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim().length > el.textContent.trim().length + 3) continue;

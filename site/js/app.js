@@ -3,11 +3,11 @@ import { loadCore } from './lib/data.js';
 import * as store from './lib/store.js';
 // route -> lazy view module. Each exports mount(el, { D, store, params, go }) and may return { unmount(), refresh() }.
 const ROUTES = {
-  '': () => import('./views/home.js'), next: () => import('./views/next.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
+  '': () => import('./views/next.js'), next: () => import('./views/next.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
   course: () => import('./views/course.js'), profs: () => import('./views/profs.js'), prof: () => import('./views/prof.js'), bid: () => import('./views/bid.js'),
   changes: () => import('./views/changes.js'), data: () => import('./views/mydata.js'), about: () => import('./views/about.js'), s: () => import('./views/shared.js'),
 };
-const LIKELY = { '': ['next', 'plan', 'courses'], next: ['course', 'plan', 'bid'], plan: ['course', 'next'], courses: ['course', 'next'], course: ['prof', 'courses'], profs: ['prof'], prof: ['course'] };
+const LIKELY = { '': ['course', 'plan'], next: ['course', 'plan'], plan: ['course', 'courses'], courses: ['course', 'plan'], course: ['prof'], profs: ['prof'], prof: ['course'] };
 const main = document.getElementById('main'); let current = null, token = 0, shown = null;
 export const go = navigate;
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1200));

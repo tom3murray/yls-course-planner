@@ -1,39 +1,28 @@
-// How this works: status, sources, estimates, privacy, limits, contact.
+// How this works: who runs it, where the information comes from, what is a guess, privacy, contact. One screen.
 import { h } from '../lib/dom.js';
-const REPO = 'https://github.com/tom3murray/yls-course-planner';
+import { loadJSON } from '../lib/data.js';
+import { date } from '../lib/format.js';
+
+const REPO = 'https://github.com/tom3murray/yls-course-planner', LONG = { month: 'long', day: 'numeric', year: 'numeric' };
 const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
-const list = (...xs) => h('ul', xs.map((x) => h('li', x)));
+const part = (title, ...ps) => h('section', h('h2', title), ps.map((p) => h('p', p)));
+
 export function mount(el, { D }) {
-  const at = D.checkedAt && new Date(D.checkedAt).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const at = D.checkedAt && new Date(D.checkedAt).toLocaleString('en-US', { ...LONG, hour: 'numeric', minute: '2-digit' });
+  const sizes = h('span'); // the date comes with the numbers, so it stays right when they are refreshed
+  loadJSON('enrollment.json').then((j) => { if (j.asOf) sizes.textContent = `, as of ${date(j.asOf, LONG)}`; }).catch(() => {});
   el.append(h('div.page.about', h('h1', 'How this works'),
-    h('p', h('strong', 'This site is unofficial and run by students. '), 'Yale Law School does not run it and has not reviewed it. You cannot register or bid here. Do that in Yale’s own systems, and rely on the registrar and your Degree Audit for anything that affects your degree.'),
-
-    h('h2', 'Where the information comes from'),
-    h('p', 'Course listings come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), `. The planner holds ${D.terms.length} terms, from ${D.terms[0].label} through ${D.nextTerm.label}. Degree requirements come from the law school’s Bulletin.`),
-    h('p', 'The planner is set to read the catalog about every four hours. If a reading fails, the last good listing stays up.', at && ` The last successful check was ${at}.`, D.freshness.note && ` ${D.freshness.note}`, D.freshness.examsNote && ` ${D.freshness.examsNote}`, ' ', h('a', { href: '#/changes' }, 'What changed'), ' shows additions, removals and edits.'),
-
-    h('h2', 'What is a listing and what is an estimate'),
-    h('p', 'Only terms the catalog has published are listings. Anything about a later term is our estimate, and it is marked in purple: ', h('span.tag.guess', 'Estimate')),
-    h('dl', [
-      ['A course coming back', 'We look at how regularly a course has been offered, whether it was offered the last time that season came around, and who teaches it. Tested on past terms, about four in five courses marked “Very likely” were listed. The estimate cannot know about leaves, visitors or curriculum plans.'],
-      ['Who will teach it', 'This is based on who taught the course before, and how recently.'],
-      ['Black letter', 'There is no official list. The label is a judgment, and you can change it on any course.'],
-    ].map(([a, b]) => h('div', h('dt', a), h('dd', b)))),
-
-    h('h2', 'The Honors limit'),
-    h('p', 'Courses with more than 15 students are limited to 40% Honors. A course with 15 or fewer students at the end of add/drop can be exempt if the instructor chooses. In students’ experience, those courses usually are exempt. Some listings say that the limit applies at any size. Grades for Supervised Analytic Writing are exempt. Confirm on YLS:Courses.'),
-
-    h('h2', 'Privacy'),
-    list('There is no account. Your schedules, plans, marks and notes are saved in this browser on this device, and the planner does not send them to us.',
-      ['Clearing your browser data erases your plan. Save a backup in ', h('a', { href: '#/data' }, 'My data'), ' if you would miss it.'],
-      'A share link holds a copy of what you chose to share. Anyone who has the link can read it.',
-      'If you load course evaluations, they stay in your browser and are not published or added to share links.',
-      'The planner has no analytics, advertising or tracking cookies. GitHub hosts the site and, like any web host, can log visits, including IP addresses.'),
-
-    h('h2', 'What it does not know'),
-    list('Course evaluations and enrollment counts, which are behind Yale sign-in.', 'Your transcript, waivers, or anything on your Degree Audit.', 'Your chance of getting into a limited or permission course.', 'Courses in other Yale schools.'),
-
-    h('h2', 'Report a problem'),
-    h('p', 'If something is wrong or missing, ', out(REPO + '/issues', 'open an issue on GitHub'), '. Include the course title and term. Issues are public, so leave out personal details. You need a free GitHub account.'),
-    h('p', 'The code and the course data are ', out(REPO, 'open for anyone to read'), '.')));
+    h('p', h('strong', 'This site is unofficial and run by students. '), 'Yale Law School does not run it and has not reviewed it. You cannot register or bid here. For anything that affects your degree, rely on the Registrar and your Degree Audit.'),
+    h('div.about-parts',
+      part('Where the information comes from',
+        ['Classes come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), `, ${D.terms[0].label} through ${D.nextTerm.label}. The site reads it about every four hours.`, at && ` The last successful check was ${at}.`, [D.freshness.note, D.freshness.examsNote].filter(Boolean).map((x) => ' ' + x)],
+        ['Enrollment figures are from past terms', sizes, '. Degree requirements come from the law school’s Bulletin.']),
+      part('What is an estimate',
+        ['Anything about a term that is not in the catalog yet is our estimate from past terms, often marked ', h('span.tag.guess', 'Estimate'), '. In tests on past terms, more than four in five courses we called “Very likely” were offered. We cannot know about leaves, visitors or curriculum plans.']),
+      part('The Honors limit',
+        'In classes with more than 15 students, at most 40% can receive Honors. With 15 or fewer at the end of add/drop, the professor may choose an exemption, and those classes usually are exempt. Some classes have the limit at any size. Confirm on YLS:Courses.'),
+      part('Privacy',
+        ['There is no account and no tracking. What you save stays in this browser, and clearing your browser data erases it, so ', h('a', { href: '#/data' }, 'download a backup'), '. Anyone who has a link you shared can read what it holds. GitHub hosts the site and can log visits.']),
+      part('Report a problem',
+        [out(REPO + '/issues', 'Open an issue on GitHub'), ' with the class title and term. You need a free GitHub account. Issues are public, so leave out personal details.']))));
 }

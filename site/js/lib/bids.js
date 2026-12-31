@@ -44,7 +44,7 @@ export function phaseFor(term, today = new Date()) {
   return { id, label: PHASE[id], estimate: dates.every((x) => x.source === 'Usual timing in past cycles'), dates };
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
-const RANK = { must: 0, want: 1 };
+const RANK = { must: 0, want: 0, maybe: 0 };
 const takenBy = (state, D) => planops.takenMap?.(state, D) ?? new Map();
 // Scheduled, planned or ranked sections that are no longer in the catalog.
 export function cancelled(D, state, term) {
@@ -71,7 +71,7 @@ export function bidPlan(list, bids) {
   });
 }
 export const move = (arr, from, to) => { const a = [...arr]; if (from < 0 || to < 0 || to >= a.length) return a; a.splice(to, 0, ...a.splice(from, 1)); return a; };
-const interestScore = { must: 50, want: 30, maybe: 15 };
+const interestScore = { must: 30, want: 30, maybe: 30 };
 // Courses that could stand in for `target`: no time clash with `keep`, not already listed.
 export function alternatives({ D, state, term, target, keep, listed, after = false, max = 3 }) {
   const taken = new Set(listed.map((o) => o.crn)), groups = new Set([...keep.map((o) => o.g), ...takenBy(state, D).keys()]);

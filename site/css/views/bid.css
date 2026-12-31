@@ -1,18 +1,15 @@
-.bid .bid-phase{margin-bottom:var(--s4)}.bid .bid-phase ul{margin:0 0 var(--s3);padding-left:20px}
-.bid .bid-tabs{margin-bottom:var(--s4);width:100%;max-width:420px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bid .bid-tabs button{white-space:normal}
-.bid .bid-earlier summary{cursor:pointer;min-height:36px;padding-top:6px}
-.bid .bid-open{border:2px solid var(--link)}
-.bid .bid-cols{display:grid;gap:var(--s5);grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.bid .bid-cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
-.bid .bid-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
-.bid .bid-item{display:flex;gap:var(--s3);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}
-.bid .bid-item[draggable]{cursor:grab}
+/* Bidding and add/drop */
+.bid>*{max-width:820px}.bid .bid-now{font-size:19px;line-height:1.4;font-weight:600;max-width:820px;text-wrap:pretty}
+.bid section{margin-top:var(--s5)}.bid .bid-end{margin:var(--s5) 0 0}.bid .bid-dates{margin:0;padding-left:20px}
+.bid .bid-list{list-style:none;margin:0;padding:0}
+.bid .bid-item{display:flex;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}.bid .bid-item[draggable]{cursor:grab}
+.bid .bid-copy{margin-top:var(--s4)}.bid .bid-body>.btn.link{padding:0}
 .bid .bid-rank{font-weight:700;font-size:20px;min-width:1.4em}
 .bid .bid-body{flex:1;display:grid;gap:4px;justify-items:start;overflow-wrap:anywhere}
 .bid .bid-title{min-height:28px;padding:0;text-align:left;justify-content:flex-start}
 .bid .bid-arrows{display:grid;gap:4px;align-content:start}.bid .bid-up .icon{transform:rotate(180deg)}
-.bid .bid-warn{display:grid;gap:var(--s2);margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--accent-bg);color:var(--accent);border-radius:var(--r)}
-.bid .bid-warn li,.bid p.bid-warn{display:flex;gap:var(--s2);align-items:flex-start}
+.bid .bid-warn{display:grid;gap:var(--s2);margin:0 0 var(--s2);padding:var(--s2) var(--s3);background:var(--accent-bg);color:var(--accent);border-radius:var(--r)}
+.bid p.bid-warn{display:flex;gap:var(--s2);align-items:flex-start}
 .bid .bid-check,.bid .bid-alts ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
 .bid .bid-check label{display:flex;gap:var(--s3);align-items:flex-start;min-height:44px}.bid .bid-check input{width:20px;height:20px;flex:none;margin-top:2px}
 .bid .bid-alts{justify-self:stretch;margin-top:var(--s2)}
@@ -21,7 +18,6 @@
 @media(max-width:700px){.bid .bid-title,.bid .btn.link{min-height:44px}}
 .bid .bid-body .small .bid-title{display:inline;min-height:0}
 @media(max-width:700px){.bid .bid-body .small .bid-title{display:inline-block;min-height:44px;line-height:44px}.bid .bid-body .small .bid-title{line-height:1.4;padding:11px 0}}
-@media(min-width:701px){.bid .bid-result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s2) var(--s3);padding:var(--s2) var(--s3)}.bid .bid-result>.bid-alts{grid-column:1/-1}}
-@media(max-width:700px){.bid .bid-result{flex-direction:column}.bid .bid-earlier summary{min-height:44px}}
-
+@media(min-width:701px){.bid .bid-result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s2) var(--s3)}.bid .bid-result>.bid-alts{grid-column:1/-1}}
+@media(max-width:700px){.bid .bid-result{flex-direction:column}}
 .bid .bid-result .seg{justify-self:start;align-self:flex-start}.bid .bid-result .seg button+button{border-left:1px solid var(--line)}

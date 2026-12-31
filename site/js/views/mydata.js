@@ -1,16 +1,16 @@
-// #/data: where the student's data lives, evaluations, backup, moving devices, and deletion. #/data/<payload> receives a move link.
+// #/data: evaluations, then backup. #/data/backup opens at the backup part. #/data/<payload> receives a move link.
 import { h, mountIn, toast } from '../lib/dom.js';
 import { date } from '../lib/format.js';
 import { encodeShare, decodeShare, makeBackup, readBackup } from '../lib/share.js';
-import { evalsImportPanel } from '../components/evals.js';
-import * as evals from '../lib/evals.js';
+import { evalsPanel } from '../components/evals.js';
+import { removeEvals } from '../lib/evals.js';
 import { siteBase, linkBox, saveFile } from '../components/share.js';
 
 const summary = (s) => {
   const picks = Object.values(s.sched).reduce((n, x) => n + x.list.reduce((m, l) => m + l.picks.length, 0), 0);
   const planned = Object.values(s.plan).reduce((n, l) => n + l.length, 0);
   const n = (k, one) => `${k} ${k === 1 ? one : one.replace(/(class)$/, '$1e') + 's'}`;
-  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(Object.keys(s.interest).length, 'course rating')} and ${n(Object.keys(s.notes).length, 'note')}`;
+  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(Object.keys(s.interest).length, 'saved course')} and ${n(Object.keys(s.notes).length, 'note')}`;
 };
 // In-page confirmation in place of a browser popup.
 function confirmBox(slot, text, yes, onYes) {
@@ -21,7 +21,7 @@ function confirmBox(slot, text, yes, onYes) {
 }
 function canSave() { try { localStorage.setItem('yls-planner.probe', 'x'.repeat(2048)); localStorage.removeItem('yls-planner.probe'); return true; } catch { return false; } }
 async function wipe(store) {
-  try { await evals.removeEvals?.(); } catch {}
+  try { await removeEvals(); } catch {}
   try { for (const db of (await indexedDB.databases?.()) ?? []) if (/^yls/i.test(db.name)) indexedDB.deleteDatabase(db.name); } catch {}
   store.replaceAll(store.blank());
   try { for (const k of Object.keys(localStorage)) if (/^yls/i.test(k)) localStorage.removeItem(k); } catch {}
@@ -29,13 +29,12 @@ async function wipe(store) {
   location.hash = '#/data'; location.reload();
 }
 
-export async function mount(el, { D, store, params }) {
+export async function mount(el, { store, params }) {
   const load = (state) => { const undo = store.replaceAll(state); toast('Your data was loaded', { label: 'Undo', onClick: undo }); };
-  const incoming = h('div'), full = h('div.data-full', { role: 'alert' }), now = h('p.small.muted'), restoreSlot = h('div'), moveSlot = h('div'), wipeSlot = h('div');
+  const incoming = h('div'), full = h('div.data-full', { role: 'alert' }), restoreSlot = h('div'), moveSlot = h('div'), wipeSlot = h('div');
   const warnFull = () => mountIn(full, h('p.tag.warn.data-wrap', 'This browser could not save your latest change. Its storage is full or blocked. Download a backup now, then free some space or leave private browsing.'));
-  const refresh = () => { now.textContent = 'Saved here now: ' + summary(store.get()) + '.'; };
 
-  const file = h('input.input', { type: 'file', accept: '.json,application/json', style: { fontSize: '16px' }, onChange: async () => {
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Backup file', onChange: async () => {
     const f = file.files[0]; if (!f) return;
     const b = f.size < 3e6 ? readBackup(await f.text().catch(() => '')) : null;
     file.value = '';
@@ -46,30 +45,26 @@ export async function mount(el, { D, store, params }) {
   const makeLink = async () => {
     const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: store.get() });
     if (url.length > 60000) return mountIn(moveSlot, h('p', 'You have too much saved to fit in a link. Download a backup file and load it on the other device.'));
-    mountIn(moveSlot, h('p.tag.warn.data-wrap', 'This link holds everything, including your notes, bids and ratings. Send it only to yourself. It is not for classmates.'), linkBox(url, 'Link to move your data'));
+    mountIn(moveSlot, h('p.tag.warn.data-wrap', 'This link holds everything, including your notes, bids and saved courses. Send it only to yourself. It is not for classmates.'), linkBox(url, 'Link to move your data'));
   };
 
+  const backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup');
   mountIn(el, h('div.page.data',
-    h('h1', 'My data'),
-    h('p', 'What you save stays in this browser only. There is no account, so keep a backup.'),
-    now, full, incoming,
-    h('section.panel', h('h2', 'Back up and restore'), h('p', 'A backup holds your schedules, plan, ratings, notes and settings, but not evaluations.'),
-      h('p', h('button.btn.primary', { type: 'button', onClick: download }, 'Download backup')),
-      h('label.data-file', 'Load a backup file', file), restoreSlot,
-      h('p', h('button.btn.link', { type: 'button', onClick: makeLink }, 'Move to another device with a link')), moveSlot),
-    h('section.panel', evalsImportPanel({ D })),
-    h('section.panel', h('h2', 'Delete everything'), h('p', 'Removes your schedules, plan, notes, settings and evaluations from this browser. This cannot be undone.'),
-      h('button.btn', { type: 'button', onClick: () => confirmBox(wipeSlot, `Delete ${summary(store.get())} from this device?`, 'Delete everything on this device', () => wipe(store)) }, 'Delete everything…'), wipeSlot)));
-  refresh();
+    h('h1', 'Evaluations and backup'), full, incoming, evalsPanel(),
+    h('section', backup,
+      h('p', 'Your schedule, plan, saved courses and notes are saved in this browser only. Download a backup to keep a copy. It does not include evaluations.'),
+      h('div.row', h('button.btn', { type: 'button', onClick: download }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
+      file, restoreSlot, moveSlot,
+      h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => confirmBox(wipeSlot, `This deletes ${summary(store.get())}, and any evaluations. It cannot be undone.`, 'Delete everything on this device', () => wipe(store)) }, 'Delete everything on this device')), wipeSlot)));
   if (!canSave()) warnFull();
   addEventListener('store-full', warnFull);
-  const off = store.subscribe(refresh);
 
-  if (params[0]) {
+  if (params[0] === 'backup') setTimeout(() => { if (backup.isConnected) { backup.focus({ preventScroll: true }); backup.scrollIntoView(); } }, 60); // after the router has set the scroll position
+  else if (params[0]) {
     const data = await decodeShare(params[0]);
     history.replaceState(null, '', '#/data'); // keep the private link out of history
     if (data?.kind !== 'backup') mountIn(incoming, h('p.tag.warn.data-wrap', { role: 'alert' }, 'That link could not be read. It may have been cut off. Make a new one on your other device.'));
     else confirmBox(incoming, `This link has ${summary(data.state)}. Loading it replaces what is saved in this browser.`, 'Load it on this device', () => load(data.state));
   }
-  return { unmount() { off(); removeEventListener('store-full', warnFull); } };
+  return { unmount() { removeEventListener('store-full', warnFull); } };
 }

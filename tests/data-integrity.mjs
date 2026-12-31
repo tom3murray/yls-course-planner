@@ -104,7 +104,26 @@ for (const v of lastFirst.values()) if (v.length > 1) warns.push(['profs', 'poss
 const nextTerm = core.terms.at(-1)?.code;
 if (core.next !== nextTerm) fail('terms', `next=${core.next} but newest term is ${nextTerm}`);
 
-// Nothing from behind Yale sign-in may be published: no evaluation or enrollment-count fields.
+// Enrollment and seat caps are the one thing from behind sign-in that the owner chose to publish. The file may hold nothing else.
+const enrollment = await json('site/data/enrollment.json');
+{
+  const bad = (msg) => fail('enrollment', msg), keys = (o) => Object.keys(o ?? {}).join();
+  if (keys(enrollment) !== 'v,asOf,terms' || enrollment.v !== 1) bad(`fields are ${keys(enrollment)}, not v, asOf and terms`);
+  if (!/^20\d\d-\d\d-\d\d$/.test(enrollment.asOf) || !(Date.parse(enrollment.asOf) <= Date.now())) bad('asOf is not a past day: ' + enrollment.asOf);
+  if (!Object.keys(enrollment.terms ?? {}).length) bad('no terms');
+  const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
+  for (const [t, rows] of Object.entries(enrollment.terms ?? {})) {
+    if (!/^20\d\d0[1-3]$/.test(t)) bad('not a term: ' + t);
+    for (const [crn, x] of Object.entries(rows)) if (!/^\d{4,6}$/.test(crn) || !Array.isArray(x) || x.length !== 2 || !x.every(ok)) bad(`${t}-${crn}: ${JSON.stringify(x)}`);
+    if (!Object.values(rows).some((x) => x[0] > 0)) bad(`${t}: every count is 0`);
+    // The catalog can still change after this file was made, so a poor match is only worth a look.
+    if (t >= core.next) warns.push(['enrollment', `${t} is not finished, so the site does not show its enrollment`]);
+    const listed = core.offerings.filter((o) => o.t === t), miss = listed.filter((o) => !rows[o.crn]).length;
+    if (miss > listed.length * 0.1) warns.push(['enrollment', `${t}: ${miss} of ${listed.length} classes have no enrollment`]);
+  }
+}
+
+// Nothing else from behind Yale sign-in may be published: no evaluation fields, and no enrollment counts in any other file.
 const BANNED = /^(evals?|evaluations?|rating|ratings|avg_?rating|recommend\w*|workload|responses?|respondents|enrolled|enrolled_?count|enroll(ment)?_?(count|total|num|size)|num_?enrolled|actual_?enroll\w*|wait_?list(ed)?_?(count|num|size)|seats(_?(left|taken|avail\w*))?|demand|bids?)$/i;
 const listAll = async (d) => { const out = []; for (const e of await readdir(join(root, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) out.push(...await listAll(p)); else out.push(p); } return out; };
 for (const f of [...await listAll('site'), ...await listAll('data')]) {

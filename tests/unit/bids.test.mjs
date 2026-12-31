@@ -13,7 +13,7 @@ test('phases for Spring 2027 and an estimated term', () => {
 });
 test('candidates, ordering and list text', () => {
   const s = blank(); s.sched['202701'] = { active: 0, list: [{ picks: ['1', '2'] }] }; s.interest = { g4: 'must', g3: 'maybe' };
-  const c = candidates(D, s, '202701'); assert.deepEqual(c.map((x) => x.crn), ['1', '2', '4']);
+  const c = candidates(D, s, '202701'); assert.deepEqual(c.map((x) => x.crn).sort(), ['1', '2', '3', '4']);
   s.bids['202701'] = { order: { limited: ['2', '1'] } };
   const plan = bidPlan(c, bidsOf(s, '202701'));
   assert.deepEqual(plan[0].items.map((x) => x.crn), ['2', '1']);

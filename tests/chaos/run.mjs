@@ -2,7 +2,7 @@
 // Each scenario runs the real reader against a fake catalog, builds the site data, checks it, and asserts what is published.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,8 @@ const OLD = '2026-12-01T00:00:00.000Z';
 /** A folder holding the last good copy, and a way to read a catalog into it. */
 async function world() {
   const dir = await mkdtemp(join(tmpdir(), 'yls-chaos-')), raw = join(dir, 'data/raw'), out = join(dir, 'out');
-  await mkdir(raw, { recursive: true });
+  await mkdir(raw, { recursive: true }); await mkdir(out);
+  await copyFile(join(root, 'site/data/enrollment.json'), join(out, 'enrollment.json')); // public and static: no catalog read rewrites it
   for (const [t, d] of Object.entries(base)) await writeFile(join(raw, t + '.json'), JSON.stringify(d));
   const all = [T, '202603', '202601'].map((code) => ({ code, label: base[code].label }));
   await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: OLD, parts: { courses: { at: OLD }, exams: { at: OLD } }, terms: all }));

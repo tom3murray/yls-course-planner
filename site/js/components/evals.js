@@ -1,5 +1,4 @@
-import { h, toast } from '../lib/dom.js';
-import { date, termLabel } from '../lib/format.js';
+import { h, mountIn, toast } from '../lib/dom.js';
 import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, importFile, removeEvals, average } from '../lib/evals.js';
 
 loadEvals(); // fires `evals-changed` if this browser already holds evaluations
@@ -23,64 +22,40 @@ export function evalBadge(o) {
   return h('span.tag.evals-badge', { title: long }, h('span', { 'aria-hidden': 'true' }, (past ? 'Past average: ' : '') + short), h('span.evals-sr', long));
 }
 
-let scriptText = null;
-const script = () => (scriptText ??= fetch(new URL('../../tools/evals-export.js', import.meta.url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((e) => { scriptText = null; throw e; }));
+let text = null; // the script a signed-in student can run on Yale's evaluations page
+const script = () => (text ??= fetch(new URL('../../tools/evals-export.js', import.meta.url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((e) => { text = null; throw e; }));
 
-export function evalsImportPanel() {
-  script().catch(() => {}); // fetched early so copying happens directly on the click
-  const status = h('div.evals-status', { role: 'status' });
-  const error = h('p.evals-error', { role: 'alert', hidden: true });
-  const manual = h('textarea.input.evals-script', { readonly: true, rows: 6, hidden: true, 'aria-label': 'Export script' });
-  const fail = (msg) => { error.textContent = msg; error.hidden = !msg; };
-
-  const copy = h('button.btn', { type: 'button', onClick: async () => {
-    let text;
-    try { text = await script(); } catch { return fail('The script did not download. Check your connection and try again.'); }
-    fail('');
-    try { await navigator.clipboard.writeText(text); toast('Script copied'); }
-    catch { manual.value = text; manual.hidden = false; manual.focus(); manual.select(); fail('Your browser did not allow copying. The script is selected below; copy it yourself.'); }
-  } }, 'Copy script');
-
-  const take = async (file) => {
-    if (!file) return;
-    fail(''); status.replaceChildren(h('p', 'Reading the file…'));
-    try { await importFile(file); toast('Evaluations loaded'); } catch (e) { fail(e.friendly ? e.message : 'Something went wrong reading that file. Try again.'); }
-    render();
-  };
-  const input = h('input', { type: 'file', accept: '.json,.xlsx,application/json', class: 'evals-file', onChange: (e) => { take(e.target.files[0]); e.target.value = ''; } });
-  const drop = h('label.evals-drop', {
-    onDragover: (e) => { e.preventDefault(); drop.classList.add('over'); },
-    onDragleave: () => drop.classList.remove('over'),
-    onDrop: (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); },
-  }, h('strong', 'Upload your file'), h('span.muted.small', 'The planner spreadsheet (.xlsx) or the .json file from the steps below'), input);
-
+export function evalsPanel() {
+  const what = h('p'), say = h('p.evals-say', { role: 'alert', hidden: true }), row = h('div.row');
+  const tell = (msg, busy) => { say.textContent = msg; say.hidden = !msg; say.classList.toggle('is-busy', !!busy); };
+  const input = h('input', { type: 'file', accept: '.xlsx,.json,application/json', hidden: true, 'aria-label': 'Evaluations file', onChange: async () => {
+    const file = input.files[0]; input.value = ''; if (!file) return;
+    tell('Reading the file.', true); pick.disabled = true;
+    try { await importFile(file); tell(''); toast('Evaluations loaded.'); } catch (e) { tell(e.friendly ? e.message : 'That file could not be read. Try again.'); }
+    pick.disabled = false; render();
+  } });
+  const pick = h('button.btn', { type: 'button', onClick: () => input.click() });
+  const remove = h('button.btn.link', { type: 'button', onClick: async () => { await removeEvals(); toast('Evaluations removed.'); render(); pick.focus(); } }, 'Remove');
   function render() {
     const i = evalsInfo();
-    if (!i) return status.replaceChildren(h('p.muted', 'No evaluations are loaded.'));
-    status.replaceChildren(...[
-      h('p', h('strong', `Evaluations loaded ${date(i.loadedAt, { month: 'short', day: 'numeric', year: 'numeric' })}. `),
-        `${i.matched} of ${i.total} evaluated sections in your ${i.source} match courses in this planner` + (i.older ? `, and ${i.older} older ones count toward past averages.` : '.')),
-      !i.matched && !i.older && h('p', `None match yet. The planner's catalog starts in ${termLabel('202303')}, so export a recent file.`),
-      !i.saved && h('p', 'This browser would not save them, so they will be gone when you close this tab.'),
-      h('button.btn', { type: 'button', onClick: async () => { await removeEvals(); toast('Evaluations removed'); render(); } }, 'Remove evaluations')].filter(Boolean));
+    what.textContent = !i ? 'Yale does not make course evaluations public, so this site does not have them. If you have a file of evaluations, choose it here to see ratings beside each class. It stays in this browser.'
+      : `Evaluations of ${i.total.toLocaleString('en-US')} classes are loaded.${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}`;
+    pick.textContent = i ? 'Choose another file' : 'Choose a file'; pick.classList.toggle('primary', !i);
+    if (!!i !== remove.isConnected || !pick.isConnected) mountIn(row, pick, i && remove);
   }
-  const el = h('section.evals.stack', { 'aria-label': 'Course evaluations' },
-    h('h2', 'Course evaluations'),
-    h('p', 'Add your own copy of Yale’s course evaluations to see ratings here. It stays in this browser and is never shared.'),
-    status, drop, error,
-    h('details.evals-how',
-      h('summary', 'How to get the file from Yale'),
-      h('p', 'If you have the planner spreadsheet (.xlsx), upload it above and you are done. If not, use a computer with Chrome. It takes a few minutes.'),
-      h('ol.evals-steps',
-        h('li', 'Press this button to copy the export script.', h('div.row', copy)),
-        h('li', 'Open ', h('a', { href: 'https://oce.law.yale.edu/', target: '_blank', rel: 'noopener' }, 'oce.law.yale.edu'), ' and sign in until you see the search page.'),
-        h('li', 'On that page, press Command, Option and J together (on Windows: Control, Shift and J). A panel with a typing line opens. This is Chrome’s console.'),
-        h('li', 'Click the typing line, paste, and press Enter. If Chrome blocks the paste, type “allow pasting”, press Enter, then paste again.'),
-        h('li', 'A box appears on the page. Choose Quick (summary scores) or Full (slower, adds workload and response counts). Written comments are never collected.'),
-        h('li', 'Download the file and upload it here.')),
-      manual));
-  render();
-  const refresh = () => (el.isConnected ? render() : removeEventListener('evals-changed', refresh));
-  addEventListener('evals-changed', refresh);
+  const box = h('textarea.input.evals-script', { readonly: true, rows: 5, hidden: true, 'aria-label': 'Evaluations script' }), problem = h('p.evals-say', { role: 'alert', hidden: true });
+  const fail = (msg) => { problem.textContent = msg; problem.hidden = false; };
+  const copy = h('button.btn', { type: 'button', onPointerenter: () => script().catch(() => {}), onClick: async () => { // fetched early, so that copying happens directly on the click
+    problem.hidden = true; let t; try { t = await script(); } catch { return fail('The script did not download. Check your connection and try again.'); }
+    try { await navigator.clipboard.writeText(t); toast('Script copied.'); } catch { box.value = t; box.hidden = false; box.focus(); box.select(); fail('Your browser did not allow copying. The script is selected below, so copy it yourself.'); }
+  } }, 'Copy script');
+  const el = h('section', h('h2', 'Evaluations'), what, say, row, input,
+    h('details.evals-how', h('summary', 'How to get the file from Yale'),
+      h('ol',
+        h('li', 'On a computer, open ', h('a', { href: 'https://oce.law.yale.edu/', target: '_blank', rel: 'noopener' }, 'oce.law.yale.edu'), ' in Chrome and sign in until you see the search page.'),
+        h('li', 'Copy this script, which collects the evaluations you can already see there.', copy, problem, box),
+        h('li', 'On the search page, open Chrome’s console: Command, Option and J on a Mac, or Control, Shift and J on Windows. Paste the script and press Enter. If Chrome blocks the paste, type “allow pasting” first.'),
+        h('li', 'Download the file it makes, then choose it above.'))));
+  render(); loadEvals().then(render);
   return el;
 }

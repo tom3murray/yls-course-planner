@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { assert, seeded, next, stateOf, mainText } from '../helpers.mjs';
 
 async function shareLink(s) {
-  await s.page.getByRole('button', { name: /^Share/ }).first().click();
   const input = s.page.getByRole('dialog').locator('input[readonly]').first();
   await input.waitFor();
   await s.page.waitForFunction(() => document.querySelector('dialog input[readonly]')?.value.includes('#/s/'));
@@ -13,20 +12,20 @@ const activePicks = (st) => [...st.sched[next].list[st.sched[next].active].picks
 export default {
   async 'schedule share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
-    await a.goto('next');
+    await a.goto('next'); await a.page.getByRole('button', { name: 'Share', exact: true }).click();
     const url = await shareLink(a);
     assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
     assert.ok(!url.includes('Ask around'), 'notes are not in the link');
     const b = await t.open();
     await b.page.goto(url); await t.ready(b.page);
-    assert.match(await b.page.locator('h1').innerText(), /shared .*schedule/i);
-    await b.page.getByRole('button', { name: /Copy into my schedule A/ }).click();
+    assert.match(await b.page.locator('h1').innerText(), /classmate.s Spring 2027 schedule/i);
+    await b.page.getByRole('button', { name: 'Copy to mine' }).click();
     assert.deepEqual(activePicks(await stateOf(b.page)), activePicks(seeded()));
     assert.deepEqual((await stateOf(b.page)).notes, {});
   },
   async 'plan share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
-    await a.goto('plan');
+    await a.goto('plan'); await a.page.locator('main summary').filter({ hasText: 'More' }).click(); await a.page.getByRole('button', { name: 'Share this plan' }).click();
     const url = await shareLink(a);
     assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
     const b = await t.open();
@@ -45,7 +44,7 @@ export default {
     assert.ok(!/eval/i.test(buffer.toString().replace(/"evals?[A-Za-z]*":(\{\}|null|false)/g, '')), 'backup holds no evaluations');
     const b = await t.open();
     await b.goto('data');
-    const pick = (file) => b.page.getByLabel('Load a backup file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: file });
+    const pick = (file) => b.page.getByLabel('Backup file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: file });
     await pick(Buffer.from('this is not a backup'));
     await b.page.waitForTimeout(300);
     assert.equal(await stateOf(b.page), null, 'a bad file changes nothing');

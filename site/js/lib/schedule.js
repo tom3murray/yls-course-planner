@@ -40,6 +40,8 @@ export function examIssues(list) {
   return out;
 }
 
+// Classes with the units the student chose for them, where the catalog gives a range. entries: state.plan[term].
+export const withUnits = (list, entries) => list.map((o) => { const u = o.u2 && entries?.find((e) => e.crn === o.crn)?.u; return u ? { ...o, u, u2: undefined } : o; });
 export function totals(list) {
   let lo = 0, hi = 0, graded = 0, exams = 0, papers = 0; const days = new Set();
   for (const o of list) {

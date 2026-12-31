@@ -1,4 +1,4 @@
-// Pure helpers for the "All of law school" board. Nothing here touches the DOM or the store.
+// Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
 import { isTransfer, isAway, termsOf, picksOf } from './store.js';
@@ -6,9 +6,7 @@ export { isTransfer, isAway };
 
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
 export const KINDS = { outside: 'Course outside the Law School', research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', group: 'Reading group', field: 'Externship fieldwork', class: 'Law School course not in our list' };
-export const TAGS = { sp: 'Substantial Paper', saw: 'SAW (Supervised Analytic Writing)', pr: 'Professional responsibility', exp: 'Experiential' };
-export const TAG_SHORT = { sp: 'Substantial Paper', saw: 'SAW', pr: 'Professional responsibility', exp: 'Experiential' };
-export const LOW = 12, HIGH = 16, BL_PER_YEAR = 2;
+export const LOW = 12, HIGH = 16;
 const WEAK = 0.25;
 
 // ---- terms and years
@@ -105,67 +103,21 @@ export function status(e, term, terms, D) {
   if (!s.ok) { s.warn = q >= p + 0.25 ? `This course has usually been offered in ${other}, not ${season}.` : `This course may not be offered in ${season}.`; s.to = betterTerm(e.g, term, terms, D); }
   return s;
 }
-// Best open term for a course that is not placed yet: high chance first, then room under 16 units, then sooner.
-export function bestTerm(g, state, terms, D) {
-  let best = null; const open = terms.filter((t) => t >= D.next);
-  open.forEach((t, i) => {
-    const p = chanceIn(g, t, D); if (p < 0.05) return;
-    const u = totalUnits(state.plan[t], t, D) + unitsOf({ g }, t, D).v;
-    const score = p - Math.max(0, u - HIGH) * 0.12 - i * 0.04 - (t === terms[0] ? 1 : 0);
-    if (!best || score > best.score) best = { t, p, score, over: u > HIGH, listed: D.term.has(t) };
-  });
-  return best;
-}
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
-export function shelf(state, terms, D) { // must/want courses with no term yet
-  const placed = placedIn(state, terms), rank = { must: 0, want: 1 };
-  return Object.entries(state.interest).filter(([g, v]) => v in rank && D.group.has(g) && !placed.has(g)).map(([g, v]) => ({ g, v, best: bestTerm(g, state, terms, D) }))
-    .sort((a, b) => rank[a.v] - rank[b.v] || D.group.get(a.g).title.localeCompare(D.group.get(b.g).title));
+// One star per course. Older versions had four levels: all but "no" count as saved, and "no" only stays in storage.
+export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.interest[g]);
+export function shelf(state, terms, D) { // saved courses with no term yet
+  const placed = placedIn(state, terms);
+  return Object.keys(state.interest).filter((g) => isSaved(state, g) && D.group.has(g) && !placed.has(g)).sort((a, b) => D.group.get(a).title.localeCompare(D.group.get(b).title));
 }
-
-// ---- changes (mutate the state passed in; call inside store.update)
-export const add = (s, term, entry, at) => { const l = (s.plan[term] ??= []); at == null ? l.push(entry) : l.splice(at, 0, entry); };
-export const remove = (s, term, i) => { s.plan[term]?.splice(i, 1); };
-export function move(s, from, i, to, D) { // a section belongs to one term, so it is chosen again
-  const [e] = s.plan[from]?.splice(i, 1) ?? []; if (!e) return;
-  if (e.g && from !== to && s.plan[to]?.some((x) => x.g === e.g)) return; // already there: keep that one
-  const { crn, ...rest } = e; add(s, to, from === to ? e : e.g ? { ...rest, ...makeEntry(e.g, to, D) } : e);
-}
-
-// ---- keeping the next term in step with the "Next semester" page
-export function syncDiff(entries, picks, term, D) {
-  const mine = (entries ?? []).filter((e) => e.g), off = mine.map((e) => offeringOf(e, term, D)), have = new Set(off.filter(Boolean).map((o) => o.crn));
-  const real = picks.filter((c) => D.offering.has(term + '-' + c)), set = new Set(real);
-  return { same: off.every((o) => o && set.has(o.crn)) && real.every((c) => have.has(c)), onlySched: real.filter((c) => !have.has(c)), onlyPlan: mine.filter((e, i) => !off[i] || !set.has(off[i].crn)), unchosen: mine.filter((e, i) => !off[i]) };
-}
-export function planFromSchedule(entries, picks, term, D) { // schedule wins; own items and settings stay
-  const left = [...(entries ?? [])]; const out = [];
-  for (const c of picks) {
-    const o = D.offering.get(term + '-' + c); if (!o) continue;
-    let i = left.findIndex((e) => e.g === o.g && e.crn === c); if (i < 0) i = left.findIndex((e) => e.g === o.g && !picks.includes(e.crn));
-    const old = i < 0 ? null : left.splice(i, 1)[0]; out.push({ ...(old ?? {}), g: o.g, crn: c });
-  }
-  return [...out, ...left.filter((e) => !e.g)];
-}
-export const scheduleFromPlan = (entries, term, D) => [...new Set((entries ?? []).map((e) => offeringOf(e, term, D)?.crn).filter(Boolean))];
 
 // ---- picker order
-const LIKE = { must: 1, want: 0.6, maybe: 0.25, no: -1 };
 const NARROW = /clinic|fieldwork|directed research|externship|project|reading group|rdggrp|forum|colloquium|workshop/i;
 const standing = (g) => { const o = g.off.at(-1); return Math.min(new Set(g.off.map((x) => x.t)).size, 6) * 0.05 + (o ? Math.min(o.cap ?? 0, 80) / 80 * 0.4 : 0) - (NARROW.test(g.title) ? 0.4 : 0); }; // broad, recurring courses first
 export function rankFor(term, state, D, groups) { // no groups given: browse, best first; given (search hits): keep offered ones first
   const placed = placedIn(state, Object.keys(state.plan)), first = term === state.profile.start && !isTransfer(state);
   return (groups ?? D.groups).map((g, i) => {
-    const p = chanceIn(g.id, term, D), like = LIKE[state.interest[g.id]] ?? 0;
+    const p = chanceIn(g.id, term, D), like = +isSaved(state, g.id);
     return { g, p, placed: placed.get(g.id), s: groups ? (p >= WEAK ? 100 : 0) + like * 4 - i : p * 2 + like * 2 + standing(g) - (placed.has(g.id) ? 3 : 0) };
-  }).filter((x) => groups || (x.p > 0.05 && state.interest[x.g.id] !== 'no' && (first || !x.g.off.at(-1)?.req.includes('first')))).sort((a, b) => b.s - a.s || a.g.title.localeCompare(b.g.title));
-}
-
-// ---- term footer
-export function termWarnings(list, term, state, D) {
-  const u = totalUnits(list, term, D), first = term === state.profile.start && !isTransfer(state), out = [];
-  if (!list?.length) return out;
-  if (u > HIGH && !first) out.push(`${u} units is over the usual limit of ${HIGH}.`);
-  if (u < LOW) out.push(term < D.next ? `${u} units is under the usual minimum of ${LOW}. Add anything that is missing.` : `Add ${LOW - u} more unit${LOW - u === 1 ? '' : 's'} to reach the usual minimum of ${LOW}.`);
-  return out;
+  }).filter((x) => groups || (x.p > 0.05 && (first || !x.g.off.at(-1)?.req.includes('first')))).sort((a, b) => b.s - a.s || a.g.title.localeCompare(b.g.title));
 }
