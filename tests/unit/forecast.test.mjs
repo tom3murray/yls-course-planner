@@ -24,11 +24,6 @@ test('probabilities are bounded and follow the season pattern', () => {
 test('a course seen once is not called likely', () => {
   assert.ok(once.fc.fall < 0.5 && once.fc.spring < 0.5);
 });
-test('reasons are plain sentences', () => {
-  assert.equal(every.fcWhy.spring, 'Offered in 4 of the last 4 springs.');
-  assert.equal(fall.fcWhy.spring, 'Not offered in any of the last 4 springs.');
-  assert.match(once.fcWhy.fall, /^Listed only once/);
-});
 test('very little history still gives an answer', () => {
   const g = course('new', ['202303'], 'Z');
   forecastAll([g], byId, terms.slice(0, 1));

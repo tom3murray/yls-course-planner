@@ -6389,6 +6389,19 @@
    "notes": ""
   },
   {
+   "crn": "21464",
+   "kind": "",
+   "desc": "",
+   "start": "1900-01-01",
+   "time": "00:00:00",
+   "end": "1900-01-01",
+   "endTime": "00:00:00",
+   "hours": "0.0",
+   "building": "",
+   "room": "",
+   "notes": ""
+  },
+  {
    "crn": "21467",
    "kind": "SE",
    "desc": "Scheduled",

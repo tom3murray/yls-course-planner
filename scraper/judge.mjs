@@ -1,5 +1,5 @@
 // Decides whether a read of one term may replace the stored copy. Pure functions, no network.
-import { checkRow } from '../scripts/diff.mjs';
+import { checkRow, goodTitle } from '../scripts/diff.mjs';
 import { clean } from '../scripts/titles.mjs';
 const share = (l, f) => (l.length ? l.filter(f).length / l.length : 1);
 const pc = (x) => Math.round(x * 100) + '%';
@@ -69,4 +69,24 @@ export function renames(prev, next, groupId, inUse) {
     out.set(from, to);
   }
   return [...out];
+}
+
+/** Checks one term's change log. `crns`: the classes of that term. Returns {entries, notes}, or {bad} when it should not be believed. */
+export function judgeLog({ rows, total }, code, crns, now, L) {
+  if (total != null && rows.length < total) return { bad: `${rows.length} of ${total} entries` };
+  const other = rows.find((r) => r.t && r.t !== code); if (other) return { bad: `asked for term ${code} and got ${other.t}` };
+  const ok = rows.filter((r) => /^\d{3,6}$/.test(r.crn) && r.act && goodTitle(r.title) && r.at > '2015' && Date.parse(r.at) < now + 864e5 && (r.act !== 'changed' || r.what) && !/[\uFFFD]/.test(r.what + r.now)), bad = rows.length - ok.length;
+  if (bad > Math.max(1, Math.floor(rows.length * L.badLogRows))) return { bad: `${bad} of ${rows.length} entries are unusable` };
+  const edits = ok.filter((r) => r.act === 'changed'), lost = edits.filter((r) => !crns.has(r.crn)).length;
+  if (lost >= 5 && lost > edits.length / 2) return { bad: `${lost} of ${edits.length} changed classes are not in the course list` };
+  return { entries: ok.map((r) => ({ ...r, t: code })), notes: bad ? [`Change log: ${bad} unusable entr${bad === 1 ? 'y' : 'ies'} skipped.`] : [] };
+}
+/** Adds a new read to what is stored. The catalog may drop entries from its log; we keep them. `got`: when we first saw an entry. */
+export function mergeLog(stored, fresh, got) {
+  const by = (e) => [e.t, e.crn, e.act, e.what].join('|'), all = [...stored], have = new Set(all.map((e) => by(e) + e.at + e.now));
+  for (const e of fresh) if (!have.has(by(e) + e.at + e.now)) { have.add(by(e) + e.at + e.now); all.push({ ...e, got }); }
+  all.sort((a, b) => a.at.localeCompare(b.at) || a.crn.localeCompare(b.crn));
+  // The same value logged again with nothing in between is the same change with a new date. The first one stands.
+  const last = new Map();
+  return all.filter((e) => { const k = by(e) + (/additional/i.test(e.what) ? e.now : ''), p = last.get(k), again = p && e.now != null && p.now === e.now; if (!again) last.set(k, e); return !again; }).slice(-3000);
 }

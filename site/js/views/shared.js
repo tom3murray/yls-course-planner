@@ -64,7 +64,7 @@ function schedule(el, { D, store, data }) {
     wk.el, h('section.next-mine', h('h2', 'Classes'), table)));
   drawTable();
   fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
-  return { unmount() { removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); document.querySelector('.toast')?.remove(); } };
+  return { unmount() { removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
 
 function plan(el, { D, store, data }) {
@@ -104,4 +104,5 @@ function plan(el, { D, store, data }) {
         h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, t))))));
     })),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
+  return { space: 'long' };
 }

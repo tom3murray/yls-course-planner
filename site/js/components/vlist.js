@@ -1,6 +1,7 @@
-// A long list that stays fast. Every row ends up in the page (so find-in-page, screen readers and scrolling work
-// natively): the first screenful is built at once, the rest while the browser is idle, and CSS content-visibility
-// skips layout and paint for rows out of view. Rows are reused by key until the student's saved data changes.
+// A long list that stays fast. Up to LARGE rows, every row ends up in the page (so find-in-page, screen readers and
+// scrolling work natively): the first screenful is built at once, the rest while the browser is idle, and CSS
+// content-visibility skips layout and paint for rows out of view. A larger list keeps only SPAN rows around the screen,
+// with empty space in place of the others. Rows are reused by key until the student's saved data changes.
 import { h } from '../lib/dom.js';
 import * as store from '../lib/store.js';
 
@@ -8,14 +9,16 @@ let generation = 0;
 export const invalidateRows = () => { generation++; };
 store.subscribe?.(invalidateRows);
 
-const FIRST = 30, CHUNK = 25, FOCUSABLE = 'a[href],button,input,select,textarea,summary,[tabindex]';
+const FIRST = 30, CHUNK = 25, LARGE = 700, SPAN = 120, BEFORE = 40, FOCUSABLE = 'a[href],button,input,select,textarea,summary,[tabindex]';
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 200 }) : setTimeout(() => fn({ timeRemaining: () => 8 }), 16));
 const cancel = (id) => (window.cancelIdleCallback ?? clearTimeout)(id);
 
-export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing matches.' }) {
+export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing matches.', box }) { // box: () => the element the list scrolls in, when that is not the page
+  const edge = () => box?.().getBoundingClientRect().top ?? 0, topOf = (n) => n.getBoundingClientRect().top - edge(), move = (y) => (box?.() ?? window).scrollBy(0, y);
   const el = h('div.vlist', { role: 'list' }), cache = new Map();
   el.style.setProperty('--vlist-est', estimate + 'px');
-  let list = [], keys = [], built = 0, job = 0;
+  let list = [], keys = [], from = 0, built = 0, goal = 0, job = 0, large = false, watching = false; // the page holds rows from..built-1, and is to hold them up to goal
+  const tall = (i) => cache.get(keys[i])?.tall ?? estimate, space = (a, b) => { let y = 0; for (let i = a; i < b; i++) y += tall(i); return y; };
 
   function row(i) {
     const k = keys[i], item = list[i];
@@ -26,57 +29,75 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
       c.node.replaceChildren(render(item, i)); c.item = item; c.gen = generation;
       if (at >= 0) c.node.querySelectorAll(FOCUSABLE)[at]?.focus({ preventScroll: true });
     }
+    if (large) { c.node.ariaPosInSet = i + 1; c.node.ariaSetSize = list.length; }
     return c.node;
   }
-  // Make el's first n children the rows 0..n-1, moving as few nodes as possible.
-  function fill(n) {
+  const pad = () => { el.style.paddingTop = large && from ? space(0, from) + 'px' : ''; el.style.paddingBottom = large && built < list.length ? space(built, list.length) + 'px' : ''; };
+  // Make el's children the rows a..b-1, moving as few nodes as possible.
+  function fill(a, b) {
+    for (const n of el.children) if (large && n.vkey !== undefined) { const c = cache.get(n.vkey); if (c) c.tall = n.offsetHeight || c.tall; }
     let cur = el.firstChild;
-    for (let i = 0; i < n; i++) {
+    for (let i = a; i < b; i++) {
       const node = row(i);
       if (node === cur) cur = cur.nextSibling; else el.insertBefore(node, cur);
     }
     while (cur) { const next = cur.nextSibling; cur.remove(); cur = next; }
-    built = n;
+    from = a; built = b; pad();
   }
   function more(deadline) {
     do {
-      const to = Math.min(list.length, built + CHUNK), f = document.createDocumentFragment();
+      const to = Math.min(goal, built + CHUNK), f = document.createDocumentFragment();
       for (let i = built; i < to; i++) f.append(row(i));
       el.append(f); built = to;
-    } while (built < list.length && deadline.timeRemaining() > 6);
-    job = built < list.length ? idle(more) : 0;
+    } while (built < goal && deadline.timeRemaining() > 6);
+    pad(); job = built < goal ? idle(more) : 0;
   }
-  const schedule = () => { if (!job && built < list.length) job = idle(more); };
+  const schedule = () => { if (!job && built < goal) job = idle(more); };
+  // Make sure that row i is in the page, with rows after it.
+  function reach(i, all) {
+    cancel(job); job = 0; const a = large ? Math.max(0, i - BEFORE) : 0; goal = large ? Math.min(list.length, a + SPAN) : list.length;
+    fill(a, all ? goal : Math.min(goal, Math.max(a + FIRST, i + FIRST))); schedule();
+  }
+  // A large list follows the scroll position.
+  function follow() {
+    if (!el.isConnected) return; const top = topOf(el), high = box?.().clientHeight ?? innerHeight, view = -top; // how far the screen is into the list
+    const a = parseFloat(el.style.paddingTop) || 0, b = el.offsetHeight - (parseFloat(el.style.paddingBottom) || 0);
+    if ((view - high >= a || from === 0) && (view + 2 * high <= b || built === list.length)) return;
+    const hold = anchor(); let i = 0, y = 0;
+    if (hold) i = keys.indexOf(hold.key); else for (; i < list.length - 1 && y + tall(i) <= view; i++) y += tall(i);
+    reach(i, true); if (hold) { const n = el.children[i - from]; if (n) { const off = topOf(n) - hold.top; if (Math.abs(off) > 1) move(off); } }
+  }
+  const onScroll = () => { if (large) follow(); if (!el.isConnected || !large) { document.removeEventListener('scroll', onScroll, true); watching = false; } };
+  const watch = () => { if (large && !watching) { watching = true; document.addEventListener('scroll', onScroll, { capture: true, passive: true }); } };
 
   // The first row on screen, so that it can be held in place.
   function anchor() {
-    if (!el.isConnected || el.getBoundingClientRect().top >= 0) return null;
+    if (!el.isConnected || topOf(el) >= 0 || !el.children.length) return null;
     let lo = 0, hi = el.children.length - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; el.children[mid].getBoundingClientRect().bottom > 0 ? (hi = mid) : (lo = mid + 1); }
-    const node = el.children[lo];
-    return node?.vkey === undefined ? null : { key: node.vkey, top: node.getBoundingClientRect().top };
+    while (lo < hi) { const mid = (lo + hi) >> 1; el.children[mid].getBoundingClientRect().bottom > edge() ? (hi = mid) : (lo = mid + 1); }
+    const node = el.children[lo], top = topOf(node);
+    return node.vkey === undefined || top > (box?.().clientHeight ?? innerHeight) || top + node.offsetHeight <= 0 ? null : { key: node.vkey, top };
   }
 
   function set(next) {
     if (next === list) generation++; // the same array again means "draw these again"
     const hold = anchor(), focused = el.contains(document.activeElement) ? document.activeElement : null;
     cancel(job); job = 0;
-    list = next ?? []; keys = list.map((item, i) => (key ? key(item) : i));
-    if (!list.length) { built = 0; el.removeAttribute('role'); el.replaceChildren(h('p.muted.vlist-empty', { role: 'status' }, empty)); return; }
+    list = next ?? []; keys = list.map((item, i) => (key ? key(item) : i)); large = list.length > LARGE;
+    if (!list.length) { from = built = goal = 0; pad(); el.removeAttribute('role'); el.replaceChildren(h('p.muted.vlist-empty', { role: 'status' }, empty)); return; }
     el.setAttribute('role', 'list');
     const at = hold ? keys.indexOf(hold.key) : -1;
-    fill(Math.min(list.length, Math.max(FIRST, at + FIRST)));
-    if (at >= 0) scrollBy(0, el.children[at].getBoundingClientRect().top - hold.top);
+    reach(Math.max(0, at)); watch();
+    if (at >= 0) move(topOf(el.children[at - from]) - hold.top);
     if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
     if (cache.size > list.length + 800) for (const k of cache.keys()) { if (cache.size <= list.length + 400) break; if (!cache.get(k).node.isConnected) cache.delete(k); }
-    schedule();
   }
 
   function scrollToKey(k, opts = { block: 'start' }) {
     const i = keys.indexOf(k);
     if (i < 0) return false;
-    if (i >= built) { fill(Math.min(list.length, i + FIRST)); schedule(); }
-    const node = el.children[i];
+    if (i < from || i >= built) reach(i);
+    const node = el.children[i - from];
     node.scrollIntoView(opts);
     requestAnimationFrame(() => node.scrollIntoView(opts)); // again once the rows around it have their real heights
     return true;
@@ -87,9 +108,9 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
     save: anchor,
     restore(a) {
       const i = keys.indexOf(a.key); if (i < 0) return null;
-      if (i >= built) { cancel(job); job = 0; fill(Math.min(list.length, i + FIRST)); schedule(); }
-      const off = el.children[i].getBoundingClientRect().top - a.top;
-      if (Math.abs(off) > 1) scrollBy(0, off);
+      if (i < from || i >= built) reach(i);
+      const off = topOf(el.children[i - from]) - a.top;
+      if (Math.abs(off) > 1) move(off);
       return off;
     },
   };

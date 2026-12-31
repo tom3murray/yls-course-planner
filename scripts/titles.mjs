@@ -52,6 +52,33 @@ export const ALIASES = {
   'human-rights-workshop-labor-and-leisure': 'human-rights-workshop',
   'human-rights-workshop-crossing-the-line-human-rights-at-through-and-after-borders': 'human-rights-workshop',
   'human-rights-workshop-practicing-human-rights-in-an-age-of-populist-authoritarianism': 'human-rights-workshop',
+  'advanced-challenging-mass-incarceration-clinic-criminal-justice-advocacy-clinic-seminar': 'advanced-challenging-mass-incarceration-clinic-seminar',
+  'advanced-legal-writing': 'theory-and-practice-of-crafting-memos-and-briefs',
+  'federal-jurisdiction': 'federal-courts',
+  'federal-courts-for-federal-clerks': 'federal-courts',
+  'advanced-property-and-legal-history-directed-research': 'advanced-property-directed-research',
+  'reading-group-ghpp-reading-group': 'reading-group-green-haven-prison-project-perspectives-on-current-issues-in-law-and-policy',
+  'reading-group-asian-pacific-americans': 'reading-group-apas-and-the-law',
+  'reading-group-natlsecuritylaw-and-policy': 'reading-group-challenges-in-national-security',
+};
+// Different courses that share one title: 'term-CRN' of the odd one out -> [its own id, its title here]. The current course keeps the plain id.
+export const SPLITS = {
+  '202601-24771': ['regulating-artificial-intelligence-ramakrishnan', 'Regulating Artificial Intelligence (Ramakrishnan)'],
+};
+// Classes that were divided into tracks: track -> the undivided class. Its page also shows the terms from before, labelled as such.
+export const DIVIDED = {
+  'advanced-challenging-mass-incarceration-clinic-fieldwork-state-postconviction': 'advanced-challenging-mass-incarceration-clinic-fieldwork',
+  'advanced-challenging-mass-incarceration-clinic-fieldwork-federal-postconviction': 'advanced-challenging-mass-incarceration-clinic-fieldwork',
+  'advanced-housing-clinic-fieldwork-affirmative-litigation-and-foreclosure': 'advanced-housing-clinic-fieldwork',
+  'advanced-housing-clinic-fieldwork-eviction-defense': 'advanced-housing-clinic-fieldwork',
+  'advanced-rule-of-law-clinic-fieldwork-cross-cutting': 'advanced-rule-of-law-clinic-fieldwork',
+  'advanced-rule-of-law-clinic-fieldwork-foreign-affairs': 'advanced-rule-of-law-clinic-fieldwork',
+  'advanced-veterans-legal-services-clinic-fieldwork-direct-representation': 'advanced-veterans-legal-services-clinic-fieldwork',
+  'advanced-veterans-legal-services-clinic-fieldwork-collective-representation': 'advanced-veterans-legal-services-clinic-fieldwork',
+  'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork-direct-representation': 'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork',
+  'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork-collective-representation': 'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork',
+  'housing-clinic-seminar': 'housing-and-community-development-seminar',
+  'community-and-economic-development-clinic-seminar': 'housing-and-community-development-seminar',
 };
 // Renames the scraper found by itself (data/aliases.json): same term, same CRN, new title. Same rules as above.
 let auto = {};
@@ -64,4 +91,5 @@ export function addAlias(map, from, to) {
   return map;
 }
 export const autoAliasesOf = (id) => Object.keys(auto).filter((a) => a !== id && follow(a) === id);
-export const groupId = (title) => follow(slug(baseTitle(title)));
+/** id: 'term-CRN', needed only to tell apart the courses in SPLITS. */
+export const groupId = (title, id) => SPLITS[id]?.[0] ?? follow(slug(baseTitle(title)));

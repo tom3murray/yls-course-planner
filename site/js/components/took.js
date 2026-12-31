@@ -1,0 +1,45 @@
+// "What did you take": every class that was really offered in a finished term. One click, or Enter after a few letters,
+// records it with its professor and units. Loaded when first opened from views/plan.js.
+import { h, icon, mountIn, announce } from '../lib/dom.js';
+import { termLabel } from '../lib/format.js';
+import * as P from '../lib/planops.js';
+import * as N from '../lib/nextterm.js';
+
+const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
+const count = (n, one) => `${n} ${n === 1 ? one : one + 's'}`;
+
+export function openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, dates }) {
+  const sectionSelect = (term, g, crn, onPick, props) => h('select.input.plan-sec', { ...props, onChange: (ev) => onPick(ev.target.value) }, h('option', { value: '' }, term < D.next ? 'Choose your professor' : 'Choose a section'), P.sections(g, term, D).map((s) => h('option', { value: s.crn, selected: s.crn === crn }, secText(s))));
+  const firstTerm = term === store.get().profile.start && !P.isTransfer(store.get());
+  const name = termLabel(term), pool = [...D.byTerm.get(term)].filter((o) => D.group.has(o.g)).sort((a, b) => a.title.localeCompare(b.title) || (a.prof[0] ?? '').localeCompare(b.prof[0] ?? '')), hadNone = !list(term).length;
+  const mine = h('ul.plan-mine'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' }), req = h('div'), instead = h('p.muted.small.plan-instead', 'Rather not list classes? ', btn('.link', 'Enter your unit totals instead', () => { close(); dates(); })); let shown = 40, hits = pool, close;
+  const at = (o) => list(term).findIndex((e) => e.g === o.g && P.offeringOf(e, term, D)?.crn === o.crn), edit = (fn) => { store.update('plan', (s) => N.edit(s, term, D, fn)); draw(); };
+  const drop = (i) => edit((l) => { l.splice(i, 1); });
+  const q = h('input.input', { type: 'search', placeholder: 'Search by class or professor', 'aria-label': `Search classes offered in ${name}`, autocomplete: 'off', autofocus: true, onInput: () => { shown = 40; draw(); sayHits(q, hits.length); }, onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const o = q.value.trim() && hits[0]; if (o && at(o) < 0) add(o); } });
+  function add(o) { // another section of a class already listed takes its place
+    const typing = document.activeElement === q || !matchMedia('(pointer:coarse)').matches;
+    q.value = ''; shown = 40; edit((l) => { const e = l.find((x) => x.g === o.g); e ? (e.crn = o.crn) : l.push({ g: o.g, crn: o.crn }); }); announce(`Added ${o.title}.`);
+    (typing ? q : ul.children[hits.indexOf(o)]?.querySelector('button') ?? q).focus({ preventScroll: true }); // on a phone a tap must not open the keyboard
+  }
+  const twin = (o) => P.sections(o.g, term, D).filter((x) => x.prof.join() === o.prof.join()).length > 1 && !/(Group|Section) \w+$/.test(o.title) && `Section ${o.sec}`;
+  function row(o) {
+    const on = at(o) >= 0;
+    return h('li', h('div.grow', h('strong', o.title), h('span.muted.small', [o.prof.join(', ') || 'Professor not posted', twin(o), P.rangeText(o.u, o.u2 ?? o.u)].filter(Boolean).join(' · '))),
+      btn(on ? '.plan-added' : '', on ? [icon('check'), 'Added'] : 'Add', () => { if (!on) add(o); }, { 'aria-disabled': on ? 'true' : null, 'aria-label': `${on ? 'Added' : 'Add'} ${o.title}, ${o.prof.join(', ')}` }));
+  }
+  function taken(e, i) {
+    const t = P.titleOf(e, D), u = P.unitsOf(e, term, D), many = e.g && P.sections(e.g, term, D).length > 1, o = P.offeringOf(e, term, D), save = (fn, k) => { edit((l) => fn(l[i])); mine.children[i]?.querySelector(k)?.focus(); };
+    return h('li', h('div.grow', h('strong', t), many ? sectionSelect(term, e.g, e.crn, (crn) => save((x) => { crn ? (x.crn = crn) : delete x.crn; }, '.plan-sec'), { 'aria-label': 'Your professor for ' + t }) : h('span.muted.small', o ? o.prof.join(', ') : who(e, term))),
+      e.g && u.lo !== u.hi ? h('select.input.plan-units', { 'aria-label': `Units for ${t}`, onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }, '.plan-units') }, h('option', { value: '' }, 'Units?'), Array.from({ length: Math.floor(u.hi - u.lo) + 1 }, (_, k) => u.lo + k).map((n) => h('option', { value: String(n), selected: e.u === n }, count(n, 'unit')))) : h('span.small', P.rangeText(u.v)),
+      btn('.icon-btn', icon('x'), () => { drop(i); (mine.querySelectorAll('.icon-btn')[Math.min(i, list(term).length - 1)] ?? q).focus(); }, { 'aria-label': `Remove ${t}` }));
+  }
+  function draw() {
+    const l = list(term), text = q.value.trim(); hits = text ? (search.offerings(term, text) ?? []).filter((o) => D.group.has(o.g)) : pool;
+    mountIn(mine, l.length ? l.map(taken) : h('li.muted', 'Nothing yet. Add your classes from the list.')); say(total, P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)));
+    mountIn(req, missing(term).length > 0 && btn('', firstText(term), () => { addFirst(term); draw(); q.focus(); })); instead.hidden = !hadNone || l.length > 0 || firstTerm;
+    ul.replaceChildren(...hits.slice(0, shown).map(row)); if (!hits.length) ul.append(h('li.plan-none', `No class in ${name} matches. Try fewer letters.`));
+    mountIn(more, hits.length > shown && btn('', `Show all ${hits.length} classes`, () => { shown = hits.length; draw(); }), btn('.link', 'Add something not listed, such as a journal', () => { close(); openCustom(term); }));
+  }
+  draw();
+  close = open(`What did you take in ${name}?`, h('div.plan-took', h('section.plan-record', { 'aria-label': `Your ${name} classes` }, h('header', h('h3', 'Your classes'), total), req, mine), h('section.stack', { 'aria-label': `All ${name} classes` }, q, instead, ul, more), h('div.plan-pickfoot', h('span.grow'), btn('.primary', 'Done', () => close()))), { wide: true });
+}

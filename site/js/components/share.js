@@ -3,7 +3,6 @@ import { termLabel, date } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { picksOf, schedOf, update } from '../lib/store.js';
-import { week } from './week.js';
 
 export const siteBase = () => location.origin + location.pathname;
 export function saveFile(name, type, text) {
@@ -38,7 +37,7 @@ function calendarBox(term, list, store) {
     const text = makeICS(list, term, dates);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(`yls-${termLabel(term).toLowerCase().replace(' ', '-')}.ics`, 'text/calendar', text);
-    msg.textContent = 'Calendar file downloaded. Open it to add the classes to your calendar.';
+    msg.textContent = 'Downloaded. Open the file to add your classes to Apple Calendar or Outlook. In Google Calendar on a computer, go to Settings, then Import.';
   };
   return h('section.share-cal',
     known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
@@ -47,16 +46,6 @@ function calendarBox(term, list, store) {
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
 }
 export const openCalendar = ({ store, term, list }) => dialog('Add to calendar', calendarBox(term, list, store));
-// Prints only the schedule, whatever page the button was on.
-export function printSchedule({ term, name, list }) {
-  const sheet = h('div.share-print', h('h1', `${termLabel(term)} schedule ${name}`.trim()), week({ offerings: list }).el,
-    h('table', h('thead', h('tr', h('th', 'Class'), h('th', 'Professor'), h('th', 'CRN'), h('th', 'Units'))),
-      h('tbody', list.map((o) => h('tr', h('td', o.title), h('td', o.prof.join(', ')), h('td', o.crn), h('td', String(o.u)))))));
-  const done = () => { sheet.remove(); document.body.classList.remove('share-printing'); };
-  document.body.append(sheet); document.body.classList.add('share-printing');
-  addEventListener('afterprint', done, { once: true });
-  window.print();
-}
 
 export async function openShare({ D, store, kind, term }) {
   const s = store.get();

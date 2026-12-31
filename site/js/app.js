@@ -1,13 +1,27 @@
 import { h, mountIn, navigate } from './lib/dom.js';
 import { loadCore } from './lib/data.js';
 import * as store from './lib/store.js';
-// route -> lazy view module. Each exports mount(el, { D, store, params, go }) and may return { unmount(), refresh() }.
+// route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
 const ROUTES = {
-  '': () => import('./views/next.js'), next: () => import('./views/next.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
+  '': () => import('./views/next.js'), next: () => import('./views/courses.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
   course: () => import('./views/course.js'), profs: () => import('./views/profs.js'), prof: () => import('./views/prof.js'), bid: () => import('./views/bid.js'),
   changes: () => import('./views/changes.js'), data: () => import('./views/mydata.js'), about: () => import('./views/about.js'), s: () => import('./views/shared.js'),
 };
-const LIKELY = { '': ['course', 'plan'], next: ['course', 'plan'], plan: ['course', 'courses'], courses: ['course', 'plan'], course: ['prof'], profs: ['prof'], prof: ['course'] };
+const LIKELY = { '': ['next', 'course'], next: ['course', ''], plan: ['course', 'courses'], courses: ['course', 'plan'], course: ['prof'], profs: ['prof'], prof: ['course'] };
+// The site is two places, and the header wears the colours of the one you are in. A page that belongs to neither, such as
+// a course, keeps the place it was opened from, also after Back or a reload. Each place remembers its last tab.
+const SPACE = { home: 'next', next: 'next', changes: 'next', bid: 'next', courses: 'long', plan: 'long' }, BAND = { next: ['#00356b', '#0b2748'], long: ['#0f4a30', '#0d3021'] }, root = document.documentElement;
+let last = {}; try { last = JSON.parse(sessionStorage.getItem('tabs')) ?? {}; } catch { /* no storage: the first tab */ }
+function enter(name, space = SPACE[name] ?? (Object.hasOwn(BAND, history.state?.space ?? '') ? history.state.space : root.dataset.space)) { // -> has the place changed?
+  const turned = root.dataset.space !== space; root.dataset.space = space;
+  if (history.state?.space !== space) history.replaceState({ ...history.state, space }, '');
+  const mark = (a, on, how) => (on ? a.setAttribute('aria-current', how) : a.removeAttribute('aria-current'));
+  for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav === name; mark(a, on, 'page'); if (on && a.closest('.tabs')) last[space] = a.getAttribute('href'); }
+  for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan)?$/.test(last[k])) a.href = last[k]; }
+  try { sessionStorage.setItem('tabs', JSON.stringify(last)); } catch { /* as above */ }
+  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => { m.content = BAND[space][i]; });
+  return turned;
+}
 const main = document.getElementById('main'); let current = null, token = 0, shown = null;
 export const go = navigate;
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1200));
@@ -45,16 +59,16 @@ async function route(D) {
   const my = ++token; const [, name = '', ...rest] = location.hash.replace(/^#/, '').split('/'); const params = rest.map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   const first = shown === null; if (!first) places.set(shown, place());
   const key = entry(), back = places.get(key); shown = key;
-  const load = Object.hasOwn(ROUTES, name) ? ROUTES[name] : ROUTES['']; let mod;
+  const known = Object.hasOwn(ROUTES, name), turned = enter(known && name ? name : 'home') && !first;
+  const load = known ? ROUTES[name] : ROUTES['']; let mod;
   try { mod = await load(); } catch (e) { console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
   if (my !== token) return;
   current?.unmount?.(); current = null;
-  const el = h('div.view', { 'data-view': name || 'home' }); main.replaceChildren(el);
+  const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
   let view = null;
-  try { view = (await mod.mount(el, { D, store, params, go })) ?? null; } catch (e) { console.error(e); mountIn(el, h('div.page', h('h1', 'Something went wrong here'), h('p', 'Your saved picks are safe. Try another page or reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }
+  try { view = (await mod.mount(el, { D, store, params, go, view: { next: 'next', courses: 'long' }[name] })) ?? null; } catch (e) { console.error(e); mountIn(el, h('div.page', h('h1', 'Something went wrong here'), h('p', 'Your saved picks are safe. Try another page or reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }
   if (my !== token) { view?.unmount?.(); return; }
-  current = view;
-  for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav.split(' ').includes(name || 'home'); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }
+  current = view; if (view?.space) enter(name, view.space);
   document.title = (el.querySelector('h1')?.textContent ?? 'Course planner') + ' · YLS Course Planner';
   if (!first && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   restore(back, my);
@@ -95,6 +109,11 @@ function offline() {
   });
 }
 
+// Undo from the keyboard, while the message that offers it is on screen.
+addEventListener('keydown', (e) => {
+  if (e.key !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
+  const b = document.querySelector('.toast button'); if (b?.textContent === 'Undo') { e.preventDefault(); b.click(); }
+});
 offline();
 try {
   const D = await loadCore(); store.applyAliases(D); document.documentElement.classList.add('ready');

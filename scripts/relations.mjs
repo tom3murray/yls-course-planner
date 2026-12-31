@@ -33,7 +33,7 @@ const BASE = {
   'advanced-climate-animals-food-and-environment-law-and-policy-lab': 'climate-animals-food-and-environment-law-and-policy-lab',
   'advanced-federal-criminal-justice-clinic-fieldwork': 'criminal-justice-clinic-seminar',
   'advanced-san-francisco-affirmative-litigation-project': 'local-government-in-action-san-francisco-affirmative-litigation-project',
-  'advanced-challenging-mass-incarceration-clinic-criminal-justice-advocacy-clinic-seminar': 'challenging-mass-incarceration-clinic-seminar',
+  'advanced-challenging-mass-incarceration-clinic-seminar': 'challenging-mass-incarceration-clinic-seminar',
   'advanced-international-refugee-assistance-project': 'international-refugee-assistance-project',
   'advanced-foreign-relations-and-international-law-in-practice': 'foreign-relations-and-international-law-in-practice',
   'advanced-housing-and-community-development-seminar': 'housing-clinic-seminar',

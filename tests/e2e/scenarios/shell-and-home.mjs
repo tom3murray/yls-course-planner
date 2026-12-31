@@ -8,14 +8,12 @@ const topRow = (page) => page.evaluate(() => { const r = [...document.querySelec
 export default {
   async 'Back closes a dialog and stays on the page'(t) {
     const s = await t.open({ state: seeded() });
-    await s.goto('courses'); await t.nav(s.page, 'next');
-    const { a } = sample();
-    await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(a.title);
-    const opener = s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: a.title, exact: true });
+    await s.goto('courses'); await t.nav(s.page, '');
+    const { a } = sample(), opener = s.page.getByRole('table', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true });
     await opener.click(); await s.page.getByRole('dialog').waitFor();
-    assert.deepEqual(await at(s.page), { hash: '#/next', open: 1, dlg: 1, locked: true });
+    assert.deepEqual(await at(s.page), { hash: '#/', open: 1, dlg: 1, locked: true });
     await back(s.page);
-    assert.deepEqual(await at(s.page), { hash: '#/next', open: 0, dlg: 0, locked: false });
+    assert.deepEqual(await at(s.page), { hash: '#/', open: 0, dlg: 0, locked: false });
     // Closed another way, the dialog leaves nothing behind: one Back goes to the page before.
     await opener.click(); await s.page.getByRole('dialog').waitFor();
     await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(250);
@@ -61,43 +59,46 @@ export default {
       assert.equal(after.key, before.key, `same row at ${width}`); assert.ok(Math.abs(after.top - before.top) < 4, `same place at ${width}: ${before.top} and ${after.top}`);
     }
   },
-  async 'the front page works with no questions asked, on a laptop and a phone'(t) {
+  async 'the front page is the week, with one invitation to add classes'(t) {
     const { a } = sample();
     for (const [width, height] of [[1280, 720], [390, 760]]) {
-      const s = await t.open({ width, height }), at = `at ${width}`;
+      const s = await t.open({ width, height }), at = `at ${width}`, add = s.page.locator('main').getByRole('link', { name: 'Add classes' });
       await s.goto();
       assert.equal(await s.page.locator('h1').innerText(), `${data.nextTerm.label} schedule`);
       assert.equal(await s.page.locator('dialog[open]').count(), 0, 'nothing in the way ' + at);
       assert.doesNotMatch(await mainText(s.page), /which class are you in|when did you start/i);
       const week = await s.page.locator('main .week').first().boundingBox();
-      assert.ok(week.y < height / 2, `the week starts on the first screen ${at}: ${week.y}`);
-      if (width < 1000) await s.page.getByRole('button', { name: 'Add classes' }).click();
-      await s.page.getByRole('searchbox', { name: 'Search classes' }).fill(a.title);
-      await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to schedule A/ }).click();
-      await s.page.waitForTimeout(200);
-      const st = await stateOf(s.page);
-      assert.deepEqual(st.sched[next].list[0].picks, [a.crn]); assert.equal(st.profile.start, null, 'nothing had to be answered');
-      await s.page.reload(); await t.ready(s.page);
-      assert.ok(await s.page.getByRole('table', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true }).isVisible(), 'still there after a reload ' + at);
+      assert.ok(week.y < height / 2, `the week starts on the first screen ${at}: ${week.y}`); assert.ok(week.width >= width - 34, `the week fills the page ${at}: ${week.width}`);
+      assert.equal(await add.count(), 1, 'one invitation ' + at); assert.equal(await s.page.locator('main input[type=search]').count(), 0, 'no class list here');
+      await add.click(); await s.page.waitForFunction(() => location.hash === '#/next'); await t.ready(s.page);
+      const full = await t.open({ width, height, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }] } } } }); await full.goto();
+      assert.equal(await full.page.locator('main').getByRole('link', { name: 'Add classes' }).count(), 1, 'still one way to add ' + at);
+      assert.ok(await full.page.getByRole('table', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true }).isVisible());
+      assert.equal((await stateOf(full.page)).sched[next].list[0].picks[0], a.crn);
     }
   },
-  async 'the header switches between the two spaces'(t) {
-    for (const [width, bar] of [[1280, 'Main'], [390, 'Main, phone']]) {
-      const s = await t.open({ width, state: seeded() }), nav = s.page.getByRole('navigation', { name: bar, exact: true });
-      const current = async () => (await nav.locator('[aria-current=page]').allInnerTexts()).map((x) => x.trim());
-      await s.goto();
-      assert.deepEqual((await nav.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Next semester', 'Long-term plan'], 'only the two spaces');
-      assert.deepEqual(await current(), ['Next semester']);
-      await nav.getByRole('link', { name: 'Long-term plan' }).click(); await s.page.waitForFunction(() => location.hash === '#/plan'); await t.ready(s.page);
-      assert.equal(await s.page.locator('h1').innerText(), 'Long-term plan'); assert.deepEqual(await current(), ['Long-term plan']);
-      await s.page.locator('main').getByRole('navigation', { name: 'Long-term plan' }).getByRole('link', { name: 'Course ideas' }).click();
-      await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
-      assert.deepEqual(await current(), ['Long-term plan'], 'Course ideas belongs to the plan');
-      await nav.getByRole('link', { name: 'Next semester' }).click(); await s.page.waitForFunction(() => location.hash === '#/'); await t.ready(s.page);
-      assert.match(await s.page.locator('h1').innerText(), /schedule$/);
+  async 'the header is two places, each with its own tabs and colours, and each remembers its last tab'(t) {
+    const { group } = sample();
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, state: seeded() }), sw = s.page.getByRole('navigation', { name: 'Next semester or long term' });
+      const seen = () => s.page.evaluate(() => ({ space: document.documentElement.dataset.space, on: [...document.querySelectorAll('.switch [aria-current]')].map((a) => a.textContent), tab: [...document.querySelectorAll('.tabs [aria-current=page]')].map((a) => a.textContent.trim()).join(), tabs: [...document.querySelectorAll('.tabs a')].filter((a) => a.checkVisibility()).map((a) => a.textContent.trim()), band: getComputedStyle(document.querySelector('.top')).backgroundColor }));
+      const to = async (link, hash) => { await link.click(); await s.page.waitForFunction((x) => location.hash === x, hash); await t.ready(s.page); return seen(); };
+      const tab = (name) => s.page.locator('.tabs').getByRole('link', { name, exact: true });
+      await s.goto(); const home = await seen();
+      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'What changed']]);
+      const far = await to(sw.getByRole('link', { name: 'Long term' }), '#/courses');
+      assert.deepEqual([far.space, far.on, far.tab, far.tabs], ['long', ['Long term'], 'Courses', ['Courses', 'My plan']]); assert.notEqual(far.band, home.band, 'the colours change');
+      assert.equal((await to(tab('My plan'), '#/plan')).tab, 'My plan'); assert.equal(await s.page.locator('h1').innerText(), 'My plan');
+      await to(sw.getByRole('link', { name: 'Next semester' }), '#/'); assert.equal((await to(tab('What changed'), '#/changes')).space, 'next');
+      assert.equal((await to(sw.getByRole('link', { name: 'Long term' }), '#/plan')).tab, 'My plan', 'back on the last tab');
+      // A course page belongs to the place it was opened from, also after a reload and after Back.
+      await t.nav(s.page, 'course/' + group); assert.equal((await seen()).space, 'long'); await s.page.reload(); await t.ready(s.page); assert.equal((await seen()).space, 'long');
+      await to(sw.getByRole('link', { name: 'Next semester' }), '#/changes'); await t.nav(s.page, 'course/' + group); assert.deepEqual([(await seen()).space, (await seen()).tab], ['next', '']);
+      await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });
-      assert.equal(await menu.getByRole('link').count(), 5); await menu.getByRole('link', { name: 'Professors' }).click();
+      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Evaluations and backup', 'How this works']);
+      await menu.getByRole('link', { name: 'Professors' }).click();
       await s.page.waitForFunction(() => location.hash === '#/profs'); assert.ok(!(await menu.isVisible()), 'the menu closes');
     }
   },
@@ -118,7 +119,7 @@ export default {
   async 'typing on a phone hides the bottom bar, and short windows fix nothing in place'(t) {
     const s = await t.open({ width: 390 });
     await s.goto('profs');
-    const bar = s.page.locator('nav.bar'); assert.ok(await bar.isVisible());
+    const bar = s.page.locator('nav.tabs[data-for=next]'); assert.ok(await bar.isVisible());
     await s.page.getByRole('searchbox').first().focus(); assert.ok(!(await bar.isVisible()), 'hidden while typing');
     await s.page.evaluate(() => document.activeElement.blur()); assert.ok(await bar.isVisible());
     const low = await t.open({ width: 640, height: 400, state: seeded() });

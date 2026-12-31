@@ -34,6 +34,15 @@ for (const p of core.profs) p.offered = sorted((o) => o.prof.includes(p.name));
 const byId = new Map();
 for (const o of core.offerings) { if (byId.has(o.id)) fail('once', 'duplicate offering ' + o.id); byId.set(o.id, o); }
 
+// The list of changes: small, only for terms still ahead, and never a room (the catalog shows those only after sign-in).
+const changes = await json('site/data/changes.json');
+if (JSON.stringify(changes).length > 200000) fail('changes', 'changes.json is too large');
+if (changes.logAt && !(Date.parse(changes.logAt) <= Date.now() + 6e5)) fail('changes', 'logAt is not a past time');
+for (const e of changes.entries) {
+  if (!(e.t >= core.next && Date.parse(e.at) <= Date.now() + 864e5 && e.title && ['added', 'removed', 'changed'].includes(e.kind))) fail('changes', 'malformed: ' + JSON.stringify(e).slice(0, 200));
+  if (e.field === 'room' && (e.now || e.was)) fail('changes', 'a room is published: ' + e.crn);
+}
+
 let rawCount = 0;
 for (const r of raws) {
   const desc = await json(`site/data/desc-${r.term}.json`);

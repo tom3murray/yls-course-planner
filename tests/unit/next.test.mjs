@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { NONE, cleanFilters, askedFor, keeps, byTitle, countFilters, unitLine } from '../../site/js/views/next.js';
+import { NONE, cleanFilters, askedFor, keeps, byTitle, countFilters } from '../../site/js/lib/filters.js';
+import { unitLine } from '../../site/js/views/next.js';
 import { nameOf, workOf, limitOf, sizeText, howIn } from '../../site/js/components/offer.js';
 import { honorsWords } from '../../site/js/lib/honors.js';
 import { tones } from '../../site/js/components/week.js';
@@ -37,7 +38,7 @@ test('how to get into a clinic, from its description', () => {
 });
 test('Honors limit in the shared words', () => {
   const w = (x, s) => honorsWords(o({ crn: '1', ...x }), s);
-  assert.deepEqual([w({ hl: 1, cap: 9 }), w({}), w({}, { n: 40 }), w({}, { n: 12 }), w({ cap: 12 }), w({ gm: 3 }), w({ t: '202501' }), w({ cap: undefined })], ['40%', '40% if over 15 enroll', '40%', 'Usually none', 'Usually none', 'Credit/fail', 'None then', 'Not stated']);
+  assert.deepEqual([w({ hl: 1, cap: 9 }), w({}), w({}, { n: 40 }), w({}, { n: 12 }), w({ cap: 12 }), w({ gm: 3 }), w({ t: '202501' }), w({ cap: undefined })], ['40%', '40% if over 15 enroll', '40%', 'Usually none', 'Usually none', 'Credit/fail', 'None then', 'Usually none']);
 });
 test('unit total in words', () => {
   const r = (lo, hi, count = 2) => unitLine({ lo, hi, count }).join('');

@@ -18,16 +18,30 @@ const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 /** What to do now and by when: {text, more, used: ids of the dates it already gives}. */
 export function nowText(phase, name, today) {
   const at = (id) => phase.dates.find((x) => x.id === id), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
-  const rules = 'Add/drop happens on Yale Hub. You can add classes with open seats, and drop classes that have no late-drop policy.';
+  const rules = 'Add/drop happens on Yale Hub. You can drop classes that have no late-drop policy.', waitlist = 'Answer any waitlist offer you get.';
+  const closed = `Bidding is closed. If you missed it, you can still add classes with open seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}.`;
   switch (phase.id) {
     case 'before': return { text: `Put your ${name} classes in order, then submit them on YLS:Courses from ${day(bid)} to ${day(bid, bid.end)}.`, used: ['bidding'] };
     case 'bidding': return { text: `Submit your ranked list on YLS:Courses by ${day(bid, bid.end)}.`, more: 'You cannot change your cart after you submit it, and a cart you do not submit is not considered.', used: ['bidding'] };
-    case 'review': return { text: `Bidding for ${name} is closed, so there is nothing to do now. Results come out ${at('results').approx ? '' : 'on '}${day(at('results'))}.`, used: ['bidding', 'review', 'results'] };
+    case 'review': return { text: closed, more: `Results and waitlist offers come out ${at('results').approx ? '' : 'on '}${day(at('results'))}.`, used: ['bidding', 'review', 'results', 'adddrop'] };
     case 'results': return today <= confirm.start
-      ? { text: `Confirm classes that have a late-drop policy by ${day(confirm)}, and answer any waitlist offer you get.`, used: ['results', 'confirm'] }
-      : { text: `Answer any waitlist offer you get. You can add and drop classes from ${day(add)} to ${day(add, add.end)}.`, more: rules, used: ['results', 'adddrop'] };
-    case 'adddrop': return { text: `Add and drop classes by ${day(add, add.end)}.`, more: rules, used: ['adddrop'] };
+      ? { text: closed, more: `If you got in, confirm classes that have a late-drop policy by ${day(confirm)}. ${waitlist}`, used: ['results', 'confirm', 'adddrop'] }
+      : { text: closed, more: `${waitlist} ${rules}`, used: ['results', 'adddrop'] };
+    case 'adddrop': return { text: closed, more: `${waitlist} ${rules}`, used: ['adddrop'] };
     default: return { text: `Add/drop for ${name} has ended, so there is nothing to do now.`, used: ['adddrop'] };
+  }
+}
+/** The next dated step in a few words, for the schedule page. '' when none is left this term. */
+export function nextStep(term, today = isoToday()) {
+  const { id, dates } = phaseFor(term, today), at = (k) => dates.find((x) => x.id === k), d = (iso) => date(iso, far), about = (x) => (x.approx ? 'about ' : '');
+  const span = (x) => about(x) + d(x.start) + ' to ' + (x.start.slice(0, 7) === x.end.slice(0, 7) ? +x.end.slice(8) : d(x.end)), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
+  switch (id) {
+    case 'before': return `Bidding runs ${span(bid)}`;
+    case 'bidding': return `Submit your bids by ${about(bid)}${d(bid.end)}`;
+    case 'review': return `Bidding results: ${about(at('results'))}${d(at('results').start)}`;
+    case 'results': return today <= confirm.start ? `Confirm late-drop classes by ${about(confirm)}${d(confirm.start)}` : `Add/drop runs ${span(add)}`;
+    case 'adddrop': return `Add/drop ends ${about(add)}${d(add.end)}`;
+    default: return '';
   }
 }
 
@@ -120,7 +134,7 @@ export function mount(el, { D, store }) {
       open && h('p.bid-now', `Bidding for ${termLabel(follow)} is open until ${day(next, next.end)}. `, h('a', { href: '#/plan' }, `Check your plan for ${termLabel(follow)}`), guess()),
       h('p.bid-now', now.text), now.more && h('p', now.more),
       lost.length > 0 && warn(`No longer in the catalog, so ${lost.length === 1 ? 'it is' : 'they are'} left off your list: ${lost.map((c) => gone.get(c) ?? 'CRN ' + c).join(', ')}. Check YLS:Courses.`),
-      !list.length ? h('section', h('p', `You have no ${name} classes yet.`), h('a.btn.primary', { href: '#/' }, `Choose ${name} classes`))
+      !list.length ? h('section', h('p', `You have no ${name} classes yet.`), h('a.btn.primary', { href: '#/next' }, `Choose ${name} classes`))
         : ['before', 'bidding'].includes(phase.id) ? ranking(s, list) : results(s, list, phase.id !== 'review'),
       h('section', h('h2', 'Later dates'), h('ul.bid-dates',
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),

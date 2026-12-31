@@ -112,7 +112,7 @@ export function shelf(state, terms, D) { // saved courses with no term yet
 }
 
 // ---- picker order
-const NARROW = /clinic|fieldwork|directed research|externship|project|reading group|rdggrp|forum|colloquium|workshop/i;
+export const NARROW = /clinic|fieldwork|directed research|externship|project|reading group|rdggrp|forum|colloquium|workshop/i;
 const standing = (g) => { const o = g.off.at(-1); return Math.min(new Set(g.off.map((x) => x.t)).size, 6) * 0.05 + (o ? Math.min(o.cap ?? 0, 80) / 80 * 0.4 : 0) - (NARROW.test(g.title) ? 0.4 : 0); }; // broad, recurring courses first
 export function rankFor(term, state, D, groups) { // no groups given: browse, best first; given (search hits): keep offered ones first
   const placed = placedIn(state, Object.keys(state.plan)), first = term === state.profile.start && !isTransfer(state);

@@ -1,16 +1,42 @@
 /* The star that saves a course (used by several views) */
 .btn.save-btn{width:104px;padding:0 0 0 14px;justify-content:flex-start;font-weight:500}.save-btn .icon{color:var(--muted)}.btn.save-btn[aria-pressed=true]{background:var(--raise);color:var(--ink);border-color:var(--edge)}.save-btn[aria-pressed=true] .icon{fill:var(--link);color:var(--link)}
-/* Course ideas: search, one filter panel, the list */
-.courses .cbody [hidden]{display:none}
-.courses .controls{display:flex;gap:var(--s2)}.courses .search{flex:1;position:relative}.courses .search .icon{position:absolute;left:12px;top:50%;translate:0 -50%;color:var(--muted)}.courses .search .input{padding-left:38px}.courses .cfilter-btn{flex:none;font-weight:400;border-color:var(--edge)}.courses .cfilter-btn[aria-expanded=true]{background:var(--panel)}
-.courses .cfilters{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);margin-top:var(--s2)}.courses .cfilters label{display:grid;gap:4px;font-size:14px}.courses .cfilters .input{font-size:15px}.courses .cfilters .ccheck{grid-column:1/-1;display:flex;gap:10px;align-items:center;font-size:15px;justify-self:start;cursor:pointer}.courses .ccheck input{width:20px;height:20px;margin:0}
-.courses .cstatus{display:flex;align-items:center;gap:var(--s1);min-height:44px;color:var(--muted);font-size:14px}.courses .cstatus .count{margin:0}.courses .cstatus .btn.link.btn{min-height:0;font-size:14px}
-.courses :is(.chead,.crow){display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,.7fr) 104px;gap:var(--s1) var(--s5);align-items:center}.courses .chead{font-size:14px;color:var(--muted);padding-bottom:6px}
-.courses .crow{padding:10px 0;border-top:1px solid var(--line);scroll-margin-bottom:72px}.courses .crow:focus{outline:0;position:relative}.courses .crow:focus::before{content:"";position:absolute;inset:10px auto 10px -10px;width:3px;border-radius:2px;background:var(--link)}
-.courses .crow h2{font-size:16px;line-height:1.35;margin:0}.courses .crow h2 a{color:var(--ink);text-decoration:none}.courses .crow h2 a:hover{color:var(--link);text-decoration:underline}
-.courses .crow p{margin:0;font-size:15px;line-height:1.4}.courses .clab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:900px){.courses .chead{display:none}.courses .crow{grid-template-columns:minmax(0,1fr) auto;gap:0 var(--s3);padding:12px 0}.courses .crow>*{grid-column:1}.courses .crow h2{margin-bottom:2px}.courses .crow p{color:var(--muted)}.courses .crow p:empty{display:none}.courses .crow .save-btn{grid-area:1/2/6/3;align-self:start}.courses .crow p:last-of-type .clab{position:static;clip-path:none}}
-@media(max-width:760px){.courses .cfilters{grid-template-columns:1fr 1fr}.courses .cfilters label:nth-child(1){grid-column:1/-1}.courses .cfilters .ccheck{min-height:44px}.courses .cstatus .btn.link.btn{min-height:44px}}
+/* Courses: search, one filter panel and the list, for next term (.is-next) and for all years (.is-long) */
+.courses.courses{display:flex;flex-direction:column;min-height:calc(100dvh - var(--top-h));padding-bottom:0}.courses [hidden]{display:none!important}
+.cheadline{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s4);margin-bottom:var(--s3)}.cheadline>*{margin:0!important}.cheadline h1:focus{outline:0}
+.courses .controls{display:flex;gap:var(--s2);max-width:760px}.courses .search{flex:1;position:relative}.courses .search .icon{position:absolute;left:12px;top:50%;translate:0 -50%;color:var(--muted);pointer-events:none}.courses .search .input{padding-left:38px}.cfilter-btn.btn{flex:none;font-weight:400;border-color:var(--edge)}.cfilter-btn[aria-expanded=true]{background:var(--panel)}
+.cfilters{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s6);align-items:end;margin-top:var(--s3)}.cfilters fieldset{border:0;margin:0;padding:0}.cfilters legend,.cpick{padding:0;font-size:14px;font-weight:600}.cfilters legend{margin-bottom:5px}.cpick{display:grid;gap:5px;flex:1 1 200px}.cpick .input{font-weight:400;font-size:15px}
+.copts{display:flex;flex-wrap:wrap;gap:6px}.copts button{min-width:44px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-size:14px;cursor:pointer}.copts button:hover{border-color:var(--muted)}.copts button[aria-pressed=true]{background:var(--btn);border-color:var(--link);color:#fff}
+.ccheck{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}.ccheck input{width:18px;height:18px;margin:0;accent-color:var(--link)}
+.cdone.btn{display:none}.cstatus{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-height:44px;padding:6px 0;color:var(--muted);font-size:14px}.cstatus .count{margin:0 var(--s2) 0 0}.cchips{display:contents}.cstatus .btn.btn{min-height:32px;font-size:14px}.cchip.btn{padding:0 10px;font-weight:500}.cchip .icon{width:14px;height:14px}
+.cnone{display:grid;gap:var(--s3);justify-items:start;padding:var(--s4) 0}.cnone p{margin:0}
+.is-next>.chead,.is-next .crow{grid-template-columns:minmax(0,2.5fr) minmax(136px,1.15fr) 44px minmax(0,.8fr) minmax(0,.95fr) minmax(0,.95fr) minmax(0,1.15fr) 42px 88px}
+.is-long>.chead,.is-long .crow{grid-template-columns:minmax(0,1.9fr) minmax(0,1.4fr) minmax(0,.95fr) minmax(0,1fr) minmax(0,1fr) 226px}
+.courses :is(.chead,.crow){display:grid;gap:0 20px}
+.chead{position:sticky;top:var(--top);z-index:3;background:var(--bg);align-items:end;padding:8px 0 7px;border-bottom:1px solid var(--edge);color:var(--muted);font-size:14px;line-height:1.25}
+.crow{align-items:start;padding:12px 0 13px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4;cursor:pointer;position:relative;scroll-margin:calc(var(--top) + 44px) 0 72px}
+.courses .vlist-row{margin-inline:-12px;padding-inline:12px}.crow:focus{outline:0}.crow:is(:focus,.is-in)::before{content:"";position:absolute;inset:10px auto 10px -12px;width:3px;border-radius:2px;background:var(--link)}
+@media(hover:hover){.vlist-row:has(>.crow:hover){background:color-mix(in srgb,var(--panel),transparent 35%)}}
+.crow p{margin:0}.crow h2{margin:0;font-size:16px;line-height:1.35;font-weight:600;letter-spacing:0;text-wrap:wrap}.crow h2 a{color:var(--ink);text-decoration:none}.crow h2 a:hover{color:var(--link);text-decoration:underline}
+.crow :is(.c-prof,.c-who) a{color:inherit;text-decoration:none}.crow :is(.c-prof,.c-who) a:hover{color:var(--link);text-decoration:underline}
+.crow small{display:block;font-size:14px;color:var(--muted)}:is(.c-ran,.c-soon) small::first-letter{text-transform:uppercase}.c-when>span{display:block}.c-when span span{white-space:nowrap}
+.crow .cnote{color:var(--accent);font-size:14px;font-weight:550}.crow .cnote.is-soft{color:var(--muted);font-weight:400}.is-long .crow .cnote.is-soft{color:var(--link);font-weight:550}.cnote:empty{display:none}
+.cadd.btn{min-height:36px;padding:0 12px;font-size:15px}.cadd.is-on{background:none;border-color:transparent;color:var(--muted)}.cadd.is-on:hover{border-color:var(--line);color:var(--ink)}
+.cacts{display:flex;gap:var(--s2)}.cacts .btn.save-btn{min-height:36px;width:96px;padding-left:10px;font-size:15px}.cacts .cadd{flex:1}
+.cw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.courses .cpart{margin:0;padding:28px 0 8px;border-bottom:1px solid var(--line);font-size:16px}.vlist-row:first-child>.cpart{padding-top:14px}
+/* Where the schedule stands, while choosing classes */
+.cbar{position:sticky;bottom:var(--bar-h);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:auto;padding:8px 0;font-weight:600}.cbar::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);background:var(--panel);border-top:1px solid var(--line)}.cbar .btn{flex:none}.is-long{padding-bottom:var(--s6)!important}
+body:has(.cbar) .toasts{bottom:calc(var(--bar-h) + 72px)}html[data-typing] .cbar{display:none}
+@media(max-width:1080px){.courses .chead{display:none}.cw{position:static;width:auto;height:auto;clip-path:none;white-space:normal}.c-work.is-none{display:none}
+.courses .crow{display:flex;flex-wrap:wrap;gap:0;padding:14px 0;position:relative}.courses .crow>*{flex:none;max-width:100%}.courses .crow :is(.c-title,.c-when,.c-who){flex:1 0 100%}.courses .crow .c-title{padding-right:92px}.crow .cadd{position:absolute;right:0;top:12px}
+.crow small{display:inline;font-size:inherit}:is(.c-ran,.c-soon) small::first-letter{text-transform:none}.c-when>span{display:inline}.c-when>span+span::before{content:"; "}
+.is-next .crow>div:nth-child(n+3):not(:empty){color:var(--muted);font-size:14px}.is-next .crow>div:nth-child(n+3):not(:empty):has(~div:not(:empty,.is-none))::after{content:",\00a0"}
+.is-next .crow .c-title{display:contents}.is-next .crow :is(h2,.c-prof,.cnote){flex:1 0 100%}.is-next .crow h2{padding-right:92px}.is-next .crow .cnote{order:9}
+.is-long .crow .c-title{padding:0}.is-long .crow>div:not(.c-title,.cacts){flex:1 0 100%}.is-long .crow>div:empty{display:none!important}.is-long .cacts{margin-top:10px;width:100%;max-width:340px}.is-long .cadd{position:static}}
+@media(max-width:760px){.cdone.btn{display:flex;flex:1 0 100%}.cfilters .ccheck{flex:1 0 100%;margin-bottom:-12px}.cbar{font-size:15px;line-height:1.3}.copts button,.ccheck,.cadd.btn.btn,.cstatus .btn.btn,.cacts .btn.save-btn{min-height:44px}.cfilters{gap:var(--s4)}.cpick{flex-basis:calc(50% - 8px)}}
+/* On a phone the title and the professor are both finger-sized: each grows away from the other. */
+@media(max-width:760px){main .view .crow h2 :is(.offer-title,a:not(.btn)){padding-block:17px 3px;margin-block:-17px -3px}main .view .crow :is(.c-prof,.c-who) a:not(.btn){padding-block:3px 17px;margin-block:-3px -17px}}
+@media screen and (max-height:480px){.cbar,.chead{position:relative;top:auto;bottom:auto}}
 /* Course page */
 .course h1{margin-bottom:var(--s2)}.course-lede{margin-bottom:var(--s4)}.course-lede p{margin:0 0 2px}
 .course section{margin-top:var(--s6)}.course-name{white-space:nowrap}.course-act:empty{display:none}

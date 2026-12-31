@@ -6729,6 +6729,19 @@
    "notes": ""
   },
   {
+   "crn": "22140",
+   "kind": "SS",
+   "desc": "Self-Scheduled",
+   "start": "2026-04-29",
+   "time": "00:00:00",
+   "end": "2026-05-14",
+   "endTime": "00:00:00",
+   "hours": "3.00000000",
+   "building": "",
+   "room": "",
+   "notes": "<b>Self-Scheduled Exam:</b> You may take this exam at any time during the examination period, either through YLS: Exams or by signing out the questions from the Registrar's Office.<br><br>"
+  },
+  {
    "crn": "22142",
    "kind": "SE",
    "desc": "Scheduled",

@@ -7036,6 +7036,19 @@
    "notes": ""
   },
   {
+   "crn": "14964",
+   "kind": "BS",
+   "desc": "Scheduled EBB Blocked",
+   "start": "2026-12-15",
+   "time": "09:00:00",
+   "end": "2026-12-15",
+   "endTime": "00:00:00",
+   "hours": "2.00000000",
+   "building": "",
+   "room": "",
+   "notes": "<b>Scheduled EBB Blocked Exam:</b> Students must take this exam on the scheduled date, at the scheduled time, and in the assigned room. Students will use EBB lockdown software to type exam answers, and may refer to printed materials, hard copy casebooks, etc., during the exam."
+  },
+  {
    "crn": "14973",
    "kind": "SB",
    "desc": "Self-Scheduled EBB Blocked",
@@ -7047,6 +7060,19 @@
    "building": "",
    "room": "",
    "notes": ""
+  },
+  {
+   "crn": "14982",
+   "kind": "",
+   "desc": "",
+   "start": "1900-01-01",
+   "time": "00:00:00",
+   "end": "1900-01-01",
+   "endTime": "00:00:00",
+   "hours": "0.0",
+   "building": "",
+   "room": "",
+   "notes": "<b>Exam:</b> For more details about this exam, contact the professor.<br><br>"
   },
   {
    "crn": "14986",

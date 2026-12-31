@@ -15,7 +15,7 @@ export async function changeBanner({ D, store }) {
   if (!mine.length) return null;
   const count = new Set(mine.map((e) => e.crn)).size;
   const el = h('div.changes-line', { role: 'status' },
-    h('p', mine.length === 1 ? `${mine[0].title}: ${describe(mine[0]).replace(/^./, (c) => c.toLowerCase())}` : `${count === 1 ? `${mine[0].title} has` : `${count} of your classes have`} changed since your last visit.`),
+    h('p', mine.length === 1 ? `${mine[0].title} ${describe(mine[0])}` : `${count === 1 ? `${mine[0].title} has` : `${count} of your classes have`} changed since your last visit.`),
     mine.length > 1 && h('a.btn.link', { href: '#/changes' }, 'See what changed'),
     h('button.btn.link', { type: 'button', onClick: () => { markSeen(store, latestAt(all, D)); el.remove(); } }, 'Got it'));
   return el;

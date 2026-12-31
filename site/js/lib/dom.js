@@ -2,7 +2,7 @@
 export function h(tag, props, ...kids) {
   const [t, ...cls] = tag.split('.'); const el = document.createElement(t || 'div');
   if (cls.length) el.className = cls.join(' ');
-  if (props && (typeof props !== 'object' || props.nodeType || Array.isArray(props))) { kids.unshift(props); props = null; }
+  if (props != null && (typeof props !== 'object' || props.nodeType || Array.isArray(props))) { kids.unshift(props); props = null; }
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
@@ -42,10 +42,11 @@ export function announce(text) {
   const { say } = top(); say.textContent = ''; clearTimeout(speaking); speaking = setTimeout(() => { say.textContent = text; }, 60);
 }
 let hideToast = null;
-globalThis.addEventListener?.('hashchange', () => hideToast?.());
+export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
+globalThis.addEventListener?.('hashchange', clearToast);
 export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
   hideToast?.(); let timer, held = 0;
-  const t = h('div.toast', h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); hide(); } }, action.label));
+  const t = h('div.toast', h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); hide(); if (action.label === 'Undo') announce('Undone.'); } }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
   const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 7000 : 4000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
@@ -56,15 +57,15 @@ export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
 
 // ---- dialogs and the Back button. An open dialog owns a history entry (state.dlg = how many dialogs are open), so Back
 // closes it and leaves the page alone. Closing it any other way takes that entry off again.
-const stack = []; let backing = false, waiting = [];
+const stack = []; let backing = false, waiting = [], late = 0;
 const depth = () => history.state?.dlg ?? 0;
 function settle() { // make the history match the dialogs that are open
   if (backing) return;
   const have = depth(), want = stack.length;
-  if (have > want) { backing = true; history.go(want - have); setTimeout(landed, 400); } // the timer covers a browser that ignores go()
+  if (have > want) { backing = true; history.go(want - have); clearTimeout(late); late = setTimeout(landed, 400); } // the timer covers a browser that ignores go()
   else for (let n = have + 1; n <= want; n++) history.pushState({ ...history.state, dlg: n }, '');
 }
-function landed() { if (!backing) return; backing = false; const run = waiting; waiting = []; for (const f of run) f(); settle(); }
+function landed() { if (!backing) return; backing = false; clearTimeout(late); const run = waiting; waiting = []; for (const f of run) f(); settle(); }
 if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
   addEventListener('popstate', () => {
     if (backing) return landed();
@@ -82,6 +83,7 @@ if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
 export function navigate(path) {
   if (backing) { waiting.push(() => navigate(path)); return; }
   const to = '#/' + path;
+  for (const x of stack) x.d.dispatchEvent(new Event('leave')); // a dialog that wants to come back after Back notes its place
   if (depth()) { while (stack.length) stack.at(-1).close(); location.hash === to ? settle() : location.replace(to); } else location.hash = to;
 }
 
@@ -106,7 +108,7 @@ function lock() { // the page beneath stays still, and keeps the width of its sc
 }
 // Accessible modal. body: node or (close)=>node. Returns close().
 export function dialog(title, body, { wide } = {}) {
-  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, name: nameOf(from) } : null;
+  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, name: nameOf(from) } : null; clearToast();
   const d = h('dialog.dialog' + (wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null };
   function gone() { // runs once, however the dialog was closed
     const i = stack.indexOf(me); if (i < 0) return;

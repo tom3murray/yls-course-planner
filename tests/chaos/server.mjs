@@ -7,8 +7,11 @@ export const wrap = (t, c) => ({ CourseId: '9' + c.crn, STR_CourseInfoForCourseD
   STR_MeetingInfoList: { List: c.meets.map((m) => ({ Day: m.day, StartTime: m.start + ':00', EndTime: m.end + ':00' })) }, RequirementsList: { List: c.reqs }, HasLotteryRun: c.lottery } });
 const examAnswer = (t, c, e) => ({ data: { List: { List: [{ Course: { CRN: +e.crn, Title: c?.title ?? '' }, Term: { Code: t.code }, Exam: { Id: '0', ScheduleType: e.kind, ScheduleDesc: e.desc, StartDate: e.start, StartTime: e.time, EndDate: e.end, EndTime: e.endTime, Lenght: e.hours, Building: '', Room: '', Notes: '' } }] } } });
 
+/** Entries [{crn, title, what, now, at, act}] in the shape of the real change log. */
+export const logAnswer = (t, all, count = all.length) => ({ data: { ChangeLogList: { List: all.map((e) => ({ Id: '0', TermId: '0', ActionStatusId: e.act ?? 1, CourseId: '0', AttributeChanged: e.what ?? '', OldData: '', NewData: e.now ?? '', CreatedOn: '1900-01-01T00:00:00', UpdatedOn: e.at, CourseTitle: e.title, CourseCRN: String(e.crn), TermCode: t.code, TermFullLabel: t.label })) }, Counter: String(count) } });
+
 // The page asks for its data the way the real one does. With `cards` it also draws the list, ten at a time.
-const PAGE = (cards, term) => `<!doctype html><title>Courses</title><h1>YLS: Courses</h1><button id="x">Exams</button><div id="list"></div><div id="pager"></div><script>
+const PAGE = (cards, term, log) => `<!doctype html><title>Courses</title><h1>YLS: Courses</h1><button id="x">Exams</button>${log ? '<button id="l">Change Log</button>' : ''}<div id="list"></div><div id="pager"></div><script>
 const post = (n, v) => fetch('${API}' + n, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrftoken': 't' }, body: JSON.stringify({ viewName: 'MainFlow.Courses', screenData: { variables: v } }) }).then((r) => r.json());
 const vars = (s) => ({ Filter: { TermId: '${term}', SearchText: '' }, CalendarFilter: { TermId: '${term}' }, List_TermId: { List: ['${term}'] }, AuxTermsList: ',${term},', StartIndex: s, MaxRecords: 10 });
 let at = 0; const el = (t, s, p) => { const e = document.createElement(t); e.textContent = s; p.append(e); return e; };
@@ -21,6 +24,7 @@ async function draw() {
   const b = el('button', '>', pager); b.setAttribute('aria-label', 'Go to next page'); b.disabled = at + 10 >= total; b.onclick = () => { at += 10; draw(); };
 }
 post('ScreenDataSetDropdown_GetTerms', vars(0)).catch(() => {}); draw().catch(() => {});
+if (window.l) l.onclick = () => post('DataActionGetChangeLogs', vars(0)).catch(() => {});
 x.onclick = async () => { const j = await post('DataActionGetExams', vars(0)); for (const id of j.data.OuputExamIds.ExamId.List.slice(0, 3)) post('ScreenDataSetGetExamById', { ExamId: String(id) }); };
 </script>`;
 
@@ -31,14 +35,25 @@ export async function fakeCatalog(data, mode = {}) {
     const url = new URL(q.url, 'http://x'), send = (code, body, type = 'application/json', head = {}) => { s.writeHead(code, { 'content-type': type, ...head }); s.end(typeof body === 'string' ? body : JSON.stringify(body)); };
     if (!url.pathname.startsWith('/screenservices')) {
       if (mode.page && mode.page(url, send, s) !== undefined) return;
-      return send(200, PAGE(!!mode.cards, terms[0].id), 'text/html; charset=utf-8');
+      // A course's own page asks for the exam by course id, and the answer does not repeat the CRN.
+      if (url.pathname === '/CourseDetailPage') return send(200, `<!doctype html><title>Course</title><script>fetch('/screenservices/YLSCourses_CW/Blocks/CourseDetailOverview/ScreenDataSetGetExamsByCourseId', { method: 'POST', body: JSON.stringify({ screenData: { variables: { Course: '${url.searchParams.get('TermCode')}-${url.searchParams.get('CRN')}' } } }) })</script>`, 'text/html; charset=utf-8');
+      return send(200, PAGE(!!mode.cards, terms[0].id, mode.log !== null), 'text/html; charset=utf-8');
     }
     let raw = ''; for await (const c of q) raw += c;
     if (mode.api && mode.api(url, send) !== undefined) return;
     const v = JSON.parse(raw).screenData.variables, t = terms.find((x) => x.id === v.Filter?.TermId), name = url.pathname.split('/').pop();
+    if (name.endsWith('GetExamsByCourseId')) {
+      if (mode.coursePage === false) return send(500, {});
+      const [code, crn] = v.Course.split('-'), e = data[code].exams.find((x) => x.crn === crn), x = e && examAnswer({}, null, e).data.List.List[0];
+      return send(200, { data: { List: { List: x ? [{ ExamType: { Label: 'Exam and Paper Required' }, Exam: x.Exam }] : [] }, Count: -1 } });
+    }
     if (name.endsWith('GetTerms')) return send(200, { data: { List: { List: terms.map((x) => ({ Id: x.id, Code: x.code, FullLabel: x.label })) }, Count: -1 } });
-    if (name.endsWith('GetExams')) { if (mode.exams === false) return send(500, {}); const l = data[t.code].exams.map((e) => +(t.id + e.crn)); return send(200, { data: { OuputExamIds: { ExamId: { List: l, EmptyListItem: 0 } }, Count: String(l.length) } }); }
+    if (name.endsWith('GetExams')) { if (mode.exams === false) return send(500, {}); const both = new Set(data[t.code].courses.filter((c) => c.evalType === 'Exam and Paper Required').map((c) => c.crn)), l = data[t.code].exams.filter((e) => !both.has(e.crn)).map((e) => +(t.id + e.crn)); return send(200, { data: { OuputExamIds: { ExamId: { List: l, EmptyListItem: 0 } }, Count: String(l.length) } }); }
     if (name.endsWith('GetExamById')) { const x = terms.find((y) => y.id === String(v.ExamId).slice(0, 2)), crn = String(v.ExamId).slice(2); return send(200, examAnswer(x, data[x.code].courses.find((c) => c.crn === crn), data[x.code].exams.find((e) => e.crn === crn))); }
+    if (name.endsWith('GetChangeLogs')) {
+      if (typeof mode.log === 'function') { const a = mode.log(t, send); return a === undefined ? undefined : send(200, a); }
+      const all = (mode.log ?? []).filter((e) => (e.t ?? '202701') === t.code); return send(200, logAnswer(t, all));
+    }
     const list = data[t.code].courses, part = list.slice(v.StartIndex, v.StartIndex + v.MaxRecords);
     const clock = (h) => `${(+h.slice(0, 2) + 11) % 12 + 1}:${h.slice(3)} ${+h.slice(0, 2) < 12 ? 'AM' : 'PM'}`;
     if (mode.cards) return send(200, { blob: Buffer.from(JSON.stringify({ total: list.length, rows: part.map((c) => ({ ...c, term: t.code, meets: c.meets.map((m) => ({ day: m.day, text: `${clock(m.start)}  -  ${clock(m.end)}` })) })) })).toString('base64') });

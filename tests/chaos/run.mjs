@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fakeCatalog } from './server.mjs';
+import { fakeCatalog, logAnswer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = JSON.parse(await readFile(new URL('catalog.json', import.meta.url), 'utf8')), config = JSON.parse(await readFile(join(root, 'scraper/config.json'), 'utf8'));
 const copy = () => structuredClone(base), T = '202701', N = base[T].courses.length;
@@ -30,9 +30,9 @@ async function world() {
     const b = { RAW_DIR: raw, OUT_DIR: out }, built = await node('scripts/build-data.mjs', b); assert.equal(built.code, 0, built.out);
     const good = await node('tests/data-integrity.mjs', b); assert.equal(good.code, 0, good.out);
     const core = await json('out/core.json');
-    return { ...r, outcome: await json('outcome.json'), core, n: (t = T) => core.offerings.filter((o) => o.t === t).length, title: (crn, t = T) => core.offerings.find((o) => o.t === t && o.crn === crn)?.title, changes: (await json('out/changes.json')).entries, status: await json('data/raw/_status.json') };
+    return { ...r, outcome: await json('outcome.json'), core, n: (t = T) => core.offerings.filter((o) => o.t === t).length, title: (crn, t = T) => core.offerings.find((o) => o.t === t && o.crn === crn)?.title, changes: (await json('out/changes.json')).entries, status: await json('data/raw/_status.json'), logAt: (await json('out/changes.json')).logAt };
   };
-  return { read, end: () => rm(dir, { recursive: true, force: true }) };
+  return { dir, read, end: () => rm(dir, { recursive: true, force: true }) };
 }
 /** Nothing changed for readers, and the page still says when the last good read was. */
 const kept = (r, cause, detail) => { assert.equal(r.outcome.cause, cause, JSON.stringify(r.outcome) + r.out); assert.notEqual(r.code, 0); if (detail) assert.match(r.outcome.detail, detail); assert.equal(r.n(), N); assert.equal(r.core.next, T); assert.equal(r.core.checkedAt, OLD); assert.equal(r.changes.length, 0); return 'last good copy kept'; };
@@ -69,6 +69,12 @@ const scenarios = {
     assert.equal(r.outcome.cause, 'exams', JSON.stringify(r.outcome) + r.out); assert.equal(r.n(), N); assert.deepEqual(r.changes.map((e) => e.field), ['prof']); assert.equal(r.core.examsCheckedAt, OLD); assert.notEqual(r.core.checkedAt, OLD); return 'read from the page, exam dates kept and dated';
   },
   'exams unreadable': async (w) => { const r = await w.read(copy(), { exams: false }); assert.equal(r.outcome.cause, 'exams'); assert.equal(r.core.examsCheckedAt, OLD); assert.notEqual(r.core.checkedAt, OLD); assert.ok(r.core.offerings.some((o) => o.ex)); return 'courses fresh, exam dates kept and dated'; },
+  'an exam only on the course page': async (w) => {
+    const d = copy(), c = d[T].courses.find((x) => x.evalType === 'Paper Required'), of = (r) => r.core.offerings.find((o) => o.t === T && o.crn === c.crn).ex; c.evalType = 'Exam and Paper Required';
+    d[T].exams.push({ crn: c.crn, kind: 'SS', desc: 'Self-Scheduled', start: '2027-05-05', end: '2027-05-19', time: '00:00:00', endTime: '00:00:00', hours: '0.0' });
+    const a = await w.read(d); fine(a); assert.equal(of(a)?.s, '2027-05-05', a.out); assert.equal(of(a).e, '2027-05-19');
+    const b = await w.read(d, { coursePage: false }); fine(b); assert.equal(of(b)?.s, '2027-05-05'); return 'read from the course page, and kept when that page fails';
+  },
   'renumbered CRNs': async (w) => { const d = copy(); for (const c of [...d[T].courses, ...d[T].exams]) c.crn = String(+c.crn + 5000); const a = await w.read(d); assert.ok(a.outcome.held); assert.equal(a.n(), N); const b = await w.read(d); fine(b); assert.ok(b.core.offerings.some((o) => o.t === T && o.crn === d[T].courses[0].crn)); return 'held once, accepted on the second equal read'; },
   'renamed courses': async (w) => {
     const before = await w.read(copy()), i = base[T].courses.findIndex((c) => c.meets.length && c.enroll === 'Open Enrollment'), d = bump(copy(), T, (c, k) => (k === i ? { ...c, title: 'The Law of Public Administration' } : c)), crn = base[T].courses[i].crn;
@@ -81,6 +87,32 @@ const scenarios = {
   'new term, few courses': async (w) => { const d = copy(); d['202703'] = term('202703', 'Fall 2027', 9); const r = await w.read(d); assert.equal(r.core.next, T, r.out); assert.deepEqual(r.core.posting, [{ code: '202703', label: 'Fall 2027', count: 9 }]); assert.equal(r.n('202703'), 0); return 'announced as being posted, not planned on'; },
   'summer term': async (w) => { const d = copy(); d['202702'] = term('202702', 'Summer 2027', 60); const r = await w.read(d); assert.equal(r.core.next, T, r.out); assert.equal(r.core.posting[0].code, '202702'); assert.equal(r.core.terms.length, 3); return 'announced, never the next semester'; },
 };
+
+// The catalog's own change log is an extra: whatever it does, the course list is published.
+const c0 = base[T].courses.find((c) => c.meets.length && c.instructors), entry = (o = {}) => ({ crn: c0.crn, title: c0.title, what: 'Enrollment Type', now: 'Faculty Permission', at: new Date(Date.now() - 36e5).toISOString(), ...o });
+const logBad = (log, detail, more) => async (w) => {
+  const good = await w.read(copy(), { log: [entry()] }); fine(good); assert.equal(good.changes.length, 1, JSON.stringify(good.changes));
+  const d = copy(); d[T].courses.find((c) => c.crn !== c0.crn).instructors = 'Newly Named'; const r = await w.read(d, { log }, more);
+  assert.equal(r.code, 0, r.out); assert.equal(r.outcome.ok, true); assert.equal(r.outcome.cause, 'log', JSON.stringify(r.outcome)); assert.match(r.outcome.detail, detail); assert.notEqual(r.core.checkedAt, good.core.checkedAt);
+  assert.equal(r.logAt, good.logAt); assert.deepEqual(r.changes.map((e) => e.field).sort(), ['enroll', 'prof']); return 'courses published, stored log kept and dated, reported';
+};
+Object.assign(scenarios, {
+  'log: read and kept after it empties': async (w) => { const a = await w.read(copy(), { log: [entry()] }); fine(a); assert.equal(a.changes[0].now, 'Faculty Permission'); assert.ok(a.logAt); const b = await w.read(copy(), { log: [] }); fine(b); assert.equal(b.changes.length, 1); assert.notEqual(b.logAt, a.logAt); return 'published, and kept when the catalog drops it'; },
+  'log: same change from both sides': async (w) => {
+    await w.read(copy()); const d = copy(), at = new Date().toISOString(); d[T].courses.find((c) => c.crn === c0.crn).instructors = 'Newly Named';
+    const r = await w.read(d, { log: [entry({ what: 'Instructor', now: 'Newly Named', at })] }); fine(r); assert.equal(r.changes.length, 1, JSON.stringify(r.changes)); assert.equal(r.changes[0].at, at); assert.ok(r.changes[0].was); return 'one entry, their date, our old value';
+  },
+  'log: rooms stay behind the sign-in': async (w) => { const r = await w.read(copy(), { log: [entry({ what: 'Location', now: 'SLB 127' })] }); fine(r); assert.equal(r.changes[0].field, 'room'); assert.doesNotMatch(JSON.stringify(r.changes), /127/); assert.doesNotMatch(await readFile(join(w.dir, 'data/yls-log.json'), 'utf8'), /127/); return 'the change is shown, the room is not'; },
+  'log: a listed class is not canceled': async (w) => { const r = await w.read(copy(), { log: [entry({ act: 2, what: 'Course Status' })] }); fine(r); assert.equal(r.changes.length, 0); assert.equal(r.n(), N); return 'the course list decides'; },
+  'log: tab gone': logBad(null, /tab was not found/),
+  'log: errors (500)': logBad((t, send) => { send(500, {}); }, /did not arrive/),
+  'log: never answers': logBad(() => {}, /did not arrive|too long/),
+  'log: too slow': logBad(() => {}, /too long/, { logMs: 300 }),
+  'log: another shape': logBad(() => ({ data: { Things: { List: [{ a: 1 }] }, Counter: '1' } }), /does not look like/),
+  'log: garbage rows': logBad((t) => logAnswer(t, Array.from({ length: 9 }, () => entry({ title: '\uFFFD\uFFFD' }))), /unusable/),
+  'log: partial': logBad((t) => logAnswer(t, [entry({ at: '2026-12-20T00:00:00Z' })], 50), /1 of 50/),
+  'log: another term': logBad((t) => logAnswer({ ...t, code: '202001' }, [entry()]), /got 202001/),
+});
 
 const filter = process.argv[2], names = Object.keys(scenarios).filter((n) => !filter || n.includes(filter)), results = new Map(), started = Date.now();
 let i = 0, failed = 0;

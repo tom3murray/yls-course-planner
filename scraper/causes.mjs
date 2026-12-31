@@ -13,6 +13,7 @@ export const CAUSES = {
   suspicious: ['The course list that was read looks wrong', 'Compare the catalog with the website. If the catalog really did change this much, run the "Update and publish" workflow by hand with "accept" ticked. Otherwise wait for the next check.'],
   exams: ['Exam dates could not be read', `Course listings are still updated. Exam dates are the last good copy. ${LAYOUT}`],
   build: ['The new course data did not pass the checks', 'Open the linked run and read the "Check the data" step. Ask Claude Code to fix it with that message.'],
+  log: ['The catalog\'s own change log could not be read', 'Usually nothing: the course list itself is current, and changes are still found by comparing it with the last read. If this issue stays open for a week, the Change Log tab was probably redesigned. ' + LAYOUT],
   save: ['New course data was published but could not be saved to the repository', 'Check that Actions may write to the main branch (Settings, Actions, General, Workflow permissions) and that no branch rule blocks it.'],
   deploy: ['The website could not be published', 'Open the linked run and try "Re-run failed jobs". If it fails again, check Settings, Pages: the source must be "GitHub Actions".'],
   stale: ['The live website has not been updated lately', 'Open the Actions tab. If "Update and publish" is disabled, enable it. Then run it by hand.'],

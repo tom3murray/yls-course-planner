@@ -1,0 +1,61 @@
+// The Courses page: next term's classes (#/next) and every course (#/courses).
+import { assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '../helpers.mjs';
+
+const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, L = data.nextTerm.label;
+const sched = (...picks) => ({ ...mine, sched: { [next]: { active: 0, list: [{ name: 'A', picks }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } });
+const search = (s) => s.page.locator('main input[type=search]');
+
+export default {
+  async 'next term: add from the list, see the clash in words, the bar and the details'(t) {
+    const [a, b] = clashingPair();
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: width > 500 ? 800 : 844, state: sched() }); await s.goto('next');
+      assert.equal(await s.page.locator('h1').innerText(), `${L} classes`);
+      const bar = s.page.getByRole('region', { name: 'My schedule' }), row = (o) => s.page.locator(`article[data-id="${o.id}"]`);
+      assert.match(await bar.innerText(), /Schedule A, no classes yet/);
+      await search(s).fill(a.title); await row(a).getByRole('button', { name: /^Add / }).click();
+      assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /Schedule A, .*unit.*, 1 class/);
+      assert.equal((await row(a).locator('.cadd').innerText()).trim(), 'Remove');
+      await search(s).fill(b.title); await row(b).getByText(`Clashes with ${a.title}`).waitFor();
+      await row(b).locator('.offer-title').click(); await s.page.getByRole('dialog', { name: b.title }).waitFor(); await s.page.keyboard.press('Escape');
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+      await bar.getByRole('link', { name: 'View schedule' }).click(); await s.page.waitForFunction(() => location.hash === '#/');
+    }
+  },
+  async 'filters narrow the list, have names, survive a reload, and come off one by one'(t) {
+    const s = await t.open({ state: sched() }); await s.goto('next'); const count = async () => parseInt(await s.page.locator('main .count').innerText(), 10), all = await count();
+    await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByRole('button', { name: 'Exam', exact: true }).click(); const exam = await count();
+    await s.page.getByRole('button', { name: '3 units', exact: true }).click(); const both = await count(); assert.ok(both < exam && exam < all);
+    await s.page.waitForTimeout(500); await s.page.reload(); await t.ready(s.page); assert.equal(await count(), both, 'kept after a reload');
+    await s.page.getByRole('button', { name: 'Remove filter: 3 units' }).click(); assert.equal(await count(), exam);
+    await s.page.getByRole('button', { name: 'Remove filter: Exam' }).click(); assert.equal(await count(), all);
+    await nav(s.page, 'next/pr'); assert.ok(await s.page.getByRole('button', { name: 'Remove filter: Professional responsibility' }).isVisible()); assert.equal(await s.page.evaluate(() => location.hash), '#/next');
+  },
+  async 'a change of view keeps the search words, and no match in next term leads to all years'(t) {
+    const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
+    const s = await t.open({ state: mine }); await s.goto('courses'); await search(s).fill('tax');
+    await nav(s.page, 'next'); assert.equal(await search(s).inputValue(), 'tax'); await search(s).fill(old.title + ' zzzz');
+    await s.page.getByRole('link', { name: /in all years$/ }).click(); await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
+    assert.equal(await search(s).inputValue(), old.title + ' zzzz'); assert.equal(await s.page.locator('h1').innerText(), 'All YLS courses');
+  },
+  async 'long term: add to the plan, take it out, and only courses taught lately'(t) {
+    const s = await t.open({ state: mine }); await s.goto('courses'); const all = parseInt(await s.page.locator('main .count').innerText(), 10);
+    await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click();
+    assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
+    await row.getByRole('button', { name: 'Remove Antitrust from your plan' }).click(); assert.ok(!(await has()));
+    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); const since = s.page.getByLabel('Taught since'); await since.selectOption({ index: 1 });
+    assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
+  },
+  async 'a very long list with missing facts stays small in the page and keeps its place'(t) {
+    const core = structuredClone({ v: 1, next: data.next, checkedAt: data.checkedAt, examsCheckedAt: data.examsCheckedAt, terms: data.terms, offerings: data.offerings, groups: data.groups.map(({ off, ...g }) => g), profs: data.profs.map(({ off, ...p }) => p) });
+    core.terms.unshift({ code: '200503', label: 'Fall 2005', season: 'fall', year: 2005 });
+    for (let i = 0; i < 3000; i++) { core.groups.push({ id: 'old-' + i, title: 'Old course ' + i }); core.offerings.push({ t: '200503', crn: String(90000 + i), num: '1', sec: '01', g: 'old-' + i, title: 'Old course ' + i, prof: [], ...(i % 2 ? { u: 3 } : {}) }); }
+    const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.goto('courses');
+    assert.match(await s.page.locator('main').innerText(), /Every course from Fall 2005/);
+    await search(s).fill('old course'); await s.page.waitForTimeout(400); assert.ok((await s.page.locator('.crow').count()) <= 120);
+    await s.page.evaluate(() => scrollTo(0, 1e5)); await s.page.waitForTimeout(500);
+    const at = () => s.page.evaluate(() => document.elementFromPoint(150, 300)?.closest('.crow')?.dataset.gid), was = await at(); assert.ok(was, 'rows where one lands');
+    assert.ok(!/undefined|NaN|null/.test(await s.page.locator('main').innerText()), 'missing facts are left out');
+    await nav(s.page, 'about'); await s.page.goBack(); await s.page.waitForTimeout(1200); assert.equal(await at(), was, 'Back returns to the same row');
+  },
+};

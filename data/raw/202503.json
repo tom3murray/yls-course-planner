@@ -6810,6 +6810,19 @@
    "notes": ""
   },
   {
+   "crn": "14787",
+   "kind": "SS",
+   "desc": "Self-Scheduled",
+   "start": "2025-12-10",
+   "time": "00:00:00",
+   "end": "2025-12-22",
+   "endTime": "00:00:00",
+   "hours": "3.00000000",
+   "building": "",
+   "room": "",
+   "notes": "<b>Self-Scheduled Exam:</b> You may take this exam at any time during the examination period, either through YLS: Exams or by signing out the questions from the Registrar's Office.<br><br>"
+  },
+  {
    "crn": "14788",
    "kind": "SS",
    "desc": "Self-Scheduled",
@@ -7315,6 +7328,19 @@
    "building": "",
    "room": "",
    "notes": ""
+  },
+  {
+   "crn": "15424",
+   "kind": "SD",
+   "desc": "Scheduled One-Day",
+   "start": "2025-12-18",
+   "time": "00:01:00",
+   "end": "2025-12-18",
+   "endTime": "00:00:00",
+   "hours": "6.00000000",
+   "building": "",
+   "room": "",
+   "notes": "<b>Scheduled Web One-Day:</b> Exam questions will be available for downloading between 12:01 a.m. and 11:59 p.m. ET on the scheduled date. The exam answers must be uploaded by the end of the allotted time or 11:59 p.m., whichever comes first."
   },
   {
    "crn": "15426",

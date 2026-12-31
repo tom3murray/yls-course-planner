@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openCatalog, pool } from './page.mjs';
-import { tidy, judge, agrees, renames } from './judge.mjs';
+import { tidy, judge, agrees, renames, judgeLog, mergeLog } from './judge.mjs';
 import { ReadError, say } from './causes.mjs';
 import { collapsed, diffTerm } from '../scripts/diff.mjs';
 import { groupId, setAutoAliases, addAlias } from '../scripts/titles.mjs';
@@ -18,7 +18,7 @@ import { groupId, setAutoAliases, addAlias } from '../scripts/titles.mjs';
 const ALL = process.argv.includes('--all'), ACCEPT = process.argv.includes('--accept');
 const cfg = JSON.parse(await readFile(process.env.CATALOG_CONFIG ? resolve(process.env.CATALOG_CONFIG) : new URL('config.json', import.meta.url), 'utf8')), L = cfg.limits;
 const DATA = process.env.DATA_DIR ? pathToFileURL(resolve(process.env.DATA_DIR) + '/') : new URL('../data/', import.meta.url);
-const OUT = new URL('raw/', DATA), LOG = new URL('changelog.json', DATA), HELD = new URL('pending.json', DATA), ALIAS = new URL('aliases.json', DATA), STATUS = new URL('_status.json', OUT);
+const OUT = new URL('raw/', DATA), LOG = new URL('changelog.json', DATA), YLSLOG = new URL('yls-log.json', DATA), HELD = new URL('pending.json', DATA), ALIAS = new URL('aliases.json', DATA), STATUS = new URL('_status.json', OUT);
 const log = (...a) => console.log('[scrape]', ...a);
 const readJSON = async (f, fallback = null) => (existsSync(f) ? JSON.parse(await readFile(f, 'utf8')) : fallback);
 const writeJSON = async (f, text) => { const tmp = new URL(f.href + '.tmp'); await writeFile(tmp, text + '\n'); await rename(tmp, f); };
@@ -86,7 +86,13 @@ async function main(browser) {
 
     let exams = null;
     if (site.hasApi) try {
-      const list = (await site.exams(t)).sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = list.map((e) => e.crn);
+      const read = await site.exams(t), listed = new Set(read.map((e) => e.crn));
+      // One page at a time, and only for the few courses that must have an exam but are not in the list.
+      for (const c of courses.filter((c) => /exam/i.test(c.evalType) && !listed.has(c.crn)).slice(0, 10)) {
+        const e = await site.examOf(t, c.crn).catch((x) => { log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return prev?.exams.find((y) => y.crn === c.crn); });
+        if (e) read.push(e);
+      }
+      const list = read.sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = list.map((e) => e.crn);
       if (list.some((e) => !/^\d{4}-\d\d-\d\d$/.test(e.start) || !/^\d\d:\d\d/.test(e.time))) throw new Error('exam rows changed shape');
       const here = new Set(courses.map((c) => c.crn)), before = prev?.exams.filter((e) => here.has(e.crn)).length ?? 0; // exams of removed courses are not missing
       if (before >= 10 && collapsed(before, list.length, L.drop) && !second(key, ids, 'fewer exams')) throw new Error(`${list.length} exams, against ${before} before`);
@@ -107,7 +113,7 @@ async function main(browser) {
   const history = await readJSON(LOG, []);
   // Older terms read for the first time (a fresh clone) are not news; a newer term is.
   const newestStored = status.terms?.[0]?.code;
-  const found = results.filter((r) => r.prev || (newestStored && r.data.term > newestStored)).flatMap((r) => diffTerm(r.prev, r.data, at));
+  const found = results.filter((r) => r.prev || (newestStored && r.data.term > newestStored)).flatMap((r) => diffTerm(r.prev, r.data, at)).map((e) => ({ ...e, since: status.parts?.courses.at ?? status.checkedAt })); // it changed after `since` and before `at`
 
   await mkdir(OUT, { recursive: true });
   // The change log goes first: if a later write fails, the next run records the change again rather than losing it.
@@ -116,10 +122,28 @@ async function main(browser) {
   if (Object.keys(held).length || existsSync(HELD)) await writeJSON(HELD, JSON.stringify(held));
   for (const { data } of results) await writeJSON(new URL(data.term + '.json', OUT), JSON.stringify(data, null, 1));
 
+  // The catalog's own change log. An extra: the course files above are already saved, and a failure here is only reported.
+  let logAt = status.parts?.log?.at ?? null, logBad = null;
+  const readLog = async () => {
+    const newest = terms.filter((t) => t.id && !t.code.endsWith('02'))[1]?.code ?? '', before = (await readJSON(YLSLOG).catch(() => null))?.entries ?? [], fresh = [];
+    for (const r of await site.changeLog(terms.filter((t) => t.id && t.code >= newest))) {
+      const crns = new Set((await stored(r.term.code))?.courses.map((c) => c.crn)); if (!crns.size && r.rows.length) continue; // that term is not on the site yet
+      const j = judgeLog(r, r.term.code, crns, now, L); if (j.bad) throw new ReadError('log', `${r.term.label}: ${j.bad}`);
+      fresh.push(...j.entries); notes.push(...j.notes);
+    }
+    return { before, all: mergeLog(before, fresh, at), n: fresh.length };
+  };
+  let timer; const late = new Promise((_, no) => { timer = setTimeout(no, cfg.logMs, new ReadError('log', 'reading the change log took too long')); });
+  try {
+    const { before, all, n } = await Promise.race([readLog(), late]);
+    if (JSON.stringify(all) !== JSON.stringify(before) || !existsSync(YLSLOG)) await writeJSON(YLSLOG, '{"entries":[\n' + all.map((e) => JSON.stringify(e)).join(',\n') + '\n]}');
+    logAt = at; log('change log:', n, 'entries,', all.length, 'kept');
+  } catch (e) { logBad = e.message.split('\n')[0]; notes.push(`Change log not read: ${logBad}.`); log('WARNING: keeping the stored change log -', logBad); } finally { clearTimeout(timer); }
+
   // "Checked" moves only when the newest fall or spring term was really read. Held or refused reads do not count.
   const main = [...new Set([...terms, ...(status.terms ?? [])].map((t) => t.code))].sort().filter((c) => !c.endsWith('02') && existsSync(new URL(c + '.json', OUT))).at(-1);
   const top = results.find((r) => r.data.term === main), prevParts = status.parts ?? { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
-  const parts = { courses: top ? { at, how: top.how } : prevParts.courses, exams: top?.exams ? { at } : prevParts.exams };
+  const parts = { courses: top ? { at, how: top.how } : prevParts.courses, exams: top?.exams ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
   const known = new Map([...(status.terms ?? []), ...terms].map((t) => [t.code, t.label]));
   const list = [...known].sort((a, b) => b[0].localeCompare(a[0])).filter(([c]) => existsSync(new URL(c + '.json', OUT))).map(([code, label]) => ({ code, label }));
   const n = site.notice(), notice = n === undefined ? status.notice : n;
@@ -129,7 +153,9 @@ async function main(browser) {
   const newest = problems.sort((a, b) => b.detail.localeCompare(a.detail))[0];
   if (newest) return { ok: false, ...newest, notes };
   if (top && !top.exams) return { ok: true, ...say('exams', `Exam dates were last read ${parts.exams.at ?? 'never'}.`), notes };
-  return { ok: true, cause: null, held: all.some((r) => r.held), notes };
+  const isHeld = all.some((r) => r.held);
+  if (logBad && !isHeld) return { ok: true, ...say('log', `${logBad}. It was last read ${logAt ?? 'never'}.`), notes };
+  return { ok: true, cause: null, held: isHeld, notes };
 }
 
 let browser, outcome;

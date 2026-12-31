@@ -84,7 +84,7 @@ export function audit(state, D) {
   const early = (n, list) => { const c = Number(n) || 0; return transfer ? c : Math.max(0, c - sum(list.filter((x) => x.term < (credit.asOf ?? next)))); };
   const jobs = assign(all, next), job = (id) => all.filter((x) => jobs.get(x) === id);
   const items = [], split = (l) => [sum(l.filter(past)), sum(l.filter((x) => !past(x)))];
-  const FIX = { crim: 'crim', pr: 'pr', exp: 'exp', ccc: 'ccc', saw: 'writing', sp: 'writing', writingdeadline: 'writing' };
+  const FIX = { crim: 'crim', pr: 'pr', exp: 'exp', ccc: 'ccc', sp: 'writing' };
   const put = (id, title, need, have, planned, text, source = SOURCES.bulletin, status, fixable = true) => { const st = status ?? (have >= need ? 'done' : have + planned >= need ? 'ontrack' : 'short'); items.push({ id, title, need, have, planned, status: st, text, source, need_key: st === 'short' && fixable ? FIX[id] ?? null : null }); };
   const told = 'You told us that you finished this earlier.';
   // open: units whose grading is not known yet. They can close the gap, so we say how many of them must be graded.
@@ -117,11 +117,11 @@ export function audit(state, D) {
   const pr = job('pr').filter((x) => x.u >= R.pr).sort((a, b) => (a.term < b.term ? -1 : 1))[0], prS = credit.pr ? 'done' : pr ? (past(pr) ? 'done' : 'ontrack') : 'short';
   put('pr', 'Professional responsibility', R.pr, prS === 'done' ? pr?.u ?? R.pr : 0, prS === 'ontrack' ? pr.u : 0, credit.pr ? told : pr ? `${prS === 'done' ? 'Taken' : 'Planned'}: ${pr.title}, ${termLabel(pr.term)}.${pr.req.includes('exp') ? ' It is also experiential, but one course can meet only one of the two.' : ''}` : 'Add one legal ethics course of at least 2 units. Check separately that it meets your state bar’s rules.', SOURCES.bulletin, prS);
   const expPlus = early(credit.exp, job('exp'));
-  goal('exp', 'Experiential units', R.exp, job('exp'), 'experiential units', job('exp').length ? `Counted: ${names(job('exp'))}${expPlus ? ', and earlier credit' : ''}.` : prS && pr?.req.includes('exp') ? `${pr.title} counts toward professional responsibility instead, because one course can meet only one of the two. To switch, open it on this page and change “Counts for”.` : 'Clinics, simulations, and field placements count.', { plus: expPlus });
+  goal('exp', 'Experiential units', R.exp, job('exp'), 'experiential units', job('exp').length ? `Counted: ${names(job('exp'))}${expPlus ? ', and earlier credit' : ''}.` : prS && pr?.req.includes('exp') ? `${pr.title} counts toward professional responsibility instead, because one course can meet only one of the two. To switch, open it on this page and change “Counts for”.` : 'These are courses where you practice legal work: clinics, simulations, and field placements.', { plus: expPlus });
   if (!start || start >= '202303') {
     const ccc = all.filter((x) => x.req.includes('ccc')).sort((a, b) => (a.term < b.term ? -1 : 1))[0], clinic = all.filter((x) => x.clinic).map((x) => x.term).sort()[0], late = ccc && clinic && ccc.term > clinic;
     const s = !ccc || late ? 'short' : past(ccc) ? 'done' : 'ontrack';
-    put('ccc', 'Cross-cultural competency', 2, s === 'done' ? 2 : 1, s === 'ontrack' ? 1 : 0, `Orientation is the first of two experiences. ${ccc ? `Second: ${ccc.title}, ${termLabel(ccc.term)}.${late ? ` If a clinic or placement supplies it, it must come by your first one, in ${termLabel(clinic)}.` : ''}` : 'Take one clinic, placement, or program that counts as the second.'}${start ? '' : ' Applies if you started in Fall 2023 or later.'}`, SOURCES.bulletin, s, !late);
+    put('ccc', 'Cross-cultural competency', 2, s === 'done' ? 2 : 1, s === 'ontrack' ? 1 : 0, `${ccc ? 'Orientation is the first of two experiences.' : 'You need two experiences on bias, racism, and working across cultures, and orientation is the first.'} ${ccc ? `Second: ${ccc.title}, ${termLabel(ccc.term)}.${late ? ` If a clinic or placement supplies it, it must come by your first one, in ${termLabel(clinic)}.` : ''}` : 'Choose a clinic, placement, or program that is listed as the second.'}${start ? '' : ' Applies if you started in Fall 2023 or later.'}`, SOURCES.bulletin, s, !late);
   }
   // Writing. Only the student knows which paper is for which requirement, so nothing is assumed.
   const finish = (l, need) => { let n = 0; for (const x of [...l].sort((a, b) => (a.term < b.term ? -1 : 1))) if ((n += x.u) >= need) return x.term; return null; };
@@ -129,15 +129,16 @@ export function audit(state, D) {
   const sawAll = inOrder(job('saw')), sawOK = sawAll.filter((x) => x.gm !== 3 && x.kind !== 'outside'), sp = job('sp').filter((x) => x.kind !== 'outside');
   // Only one SAW is allowed. A marked course that is big enough on its own is the one; smaller ones may be parts of one paper.
   const one = sawOK.find((x) => x.u >= R.saw), saw = credit.saw ? [] : one ? [one] : sawOK, extraSaw = sawOK.filter((x) => !saw.includes(x));
-  const papers = [...new Map(all.filter((x) => x.paper && !jobs.get(x) && x.gm !== 3).map((x) => [x.title, x])).values()], hint = papers.length ? ` You have ${papers.length === 1 ? 'a paper course that' : `${papers.length} paper courses that`} may qualify: ${names(papers.slice(0, 3))}. Ask the instructor, then open it in your plan and set “Counts for”.` : ' Once a supervisor agrees, open the course in your plan and set “Counts for”.';
-  const write = (id, title, need, l, note, source) => {
+  const papers = [...new Map(all.filter((x) => x.paper && !jobs.get(x) && x.gm !== 3).map((x) => [x.title, x])).values()], hint = papers.length ? ` You have ${papers.length === 1 ? 'a paper course that' : `${papers.length} paper courses that`} may qualify: ${names(papers.slice(0, 3))}. Ask the instructor, then open it in your plan and set “Counts for”.` : '';
+  const mark = ' Once a professor agrees, open the paper in your plan and set “Counts for”.';
+  const write = (id, title, need, l, what, note, source) => {
     if (credit[id]) return put(id, title, need, need, 0, `${told}${id === 'saw' && extraSaw.length ? ` Only one is allowed, so ${names(extraSaw)} cannot be another.` : ''}`, source);
     const [x, y] = split(l), a = Math.min(x, need), b = Math.min(y, need - a), t = a + b;
-    put(id, title, need, a, b, t >= need ? `${a >= need ? 'Taken' : 'Planned'}: ${names(l)}. ${note} Confirm that it was certified.` : t ? `${t} of ${need} units marked. Add ${need - t} more. ${note}` : `Nothing marked yet. ${note}${hint}`, source);
-    if (!t) items.at(-1).step = `${note}${id === 'sp' && items.find((i) => i.id === 'saw').status === 'short' ? ' Mark it the same way.' : hint}`;
+    put(id, title, need, a, b, t >= need ? `${a >= need ? 'Taken' : 'Planned'}: ${names(l)}. ${note} Confirm that it was certified.` : t ? `${t} of ${need} units marked. Add ${need - t} more. ${note}` : `Nothing marked yet. ${what}${note}`, source);
+    if (!t) items.at(-1).step = `${what}${note}`;
   };
-  write('saw', 'Supervised Analytic Writing', R.saw, saw, `One graded paper of 3 units with a faculty supervisor.${extraSaw.length ? ` You marked more than one, so ${names(extraSaw)} does not count here.` : ''}${sawAll.length > sawOK.length ? ' A credit/fail or outside course you marked cannot count.' : ''}${new Set(saw.map((x) => x.title)).size > 1 ? ' You marked more than one course, which works only if they are parts of the same paper.' : ''}`, SOURCES.writing);
-  write('sp', 'Substantial Paper', R.sp, sp, 'One paper of 2 units, graded or credit/fail.', SOURCES.writing);
+  write('saw', 'Supervised Analytic Writing', R.saw, saw, `A graded 3-unit research paper that a professor supervises closely. A course with a paper does not meet this by itself: a professor must agree to supervise and approve yours. Confirm with the registrar.${mark}`, `${extraSaw.length ? ` You marked more than one, so ${names(extraSaw)} does not count here.` : ''}${sawAll.length > sawOK.length ? ' A credit/fail or outside course you marked cannot count.' : ''}${new Set(saw.map((x) => x.title)).size > 1 ? ' You marked more than one course, which works only if they are parts of the same paper.' : ''}`, SOURCES.writing);
+  write('sp', 'Substantial Paper', R.sp, sp, `A significant 2-unit paper, written for a course or as supervised research, that a professor accepts for this requirement.${hint || mark}`, '', SOURCES.writing);
   const pen = start ? (joint ? res[3] : res.at(-2)) : null;
   if (pen) {
     const y = +pen.slice(0, 4), due = seasonOf(pen) === 'fall' ? `August 1, ${y}` : `the last day of Fall ${y - 1} exams`;

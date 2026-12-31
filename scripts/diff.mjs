@@ -9,7 +9,7 @@ const str = (v) => typeof v === 'string';
 const num = (v) => Number.isFinite(v) && v >= 0;
 const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 // Letters, not markup or broken encoding.
-const goodTitle = (v) => str(v) && v.length <= 400 && (v.match(/\p{L}/gu) ?? []).length >= 2 && !/[\uFFFD\u0000-\u0008\u000E-\u001F<>]/.test(v);
+export const goodTitle = (v) => str(v) && v.length <= 400 && (v.match(/\p{L}/gu) ?? []).length >= 2 && !/[\uFFFD\u0000-\u0008\u000E-\u001F<>]/.test(v);
 const CHECKS = {
   crn: (v) => str(v) && /^\d+$/.test(v), num: (v) => str(v) && v !== '' && v !== 'undefined', sec: str, title: goodTitle,
   instructors: str, uLo: (v) => num(v) && v <= 20, uHi: (v) => num(v) && v <= 20, enroll: (v) => str(v) && v !== '', evalType: str,
@@ -67,7 +67,7 @@ export function diffTerm(prev, next, at) {
   const old = new Map(prev.courses.filter(listed).map((c) => [c.crn, c])), size = old.size, canceled = new Set(next.courses.filter((c) => c.status === 1).map((c) => c.crn));
   const exams = (r) => new Map((r.exams ?? []).map((e) => [e.crn, e]));
   const oldEx = exams(prev), newEx = exams(next), out = [];
-  const entry = (c, kind, field = null, was = null, now = null) => out.push({ at, t, crn: c.crn, g: groupId(c.title), title: clean(c.title), kind, field, was, now });
+  const entry = (c, kind, field = null, was = null, now = null) => out.push({ at, t, crn: c.crn, g: groupId(c.title, `${t}-${c.crn}`), title: clean(c.title), kind, field, was, now });
   const fresh = next.courses.filter((c) => listed(c) && !old.has(c.crn));
   // A term filling up is one piece of news, not a hundred.
   const filling = fresh.length > 30 && fresh.length > size * 0.4;
@@ -86,8 +86,7 @@ export function diffTerm(prev, next, at) {
   return out;
 }
 
-/** What gets published: only the two newest terms, newest first. */
-export function publishedChanges(log, termCodes, max = 400) {
-  const keep = new Set([...termCodes].sort().slice(-2));
-  return log.filter((e) => keep.has(e.t)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, max);
-}
+/** How one field of a class reads to students, as in the change list. */
+export const shown = (field, c, exam) => FIELDS.find(([f]) => f === field)?.[1](c, exam) ?? null;
+/** "Jane Doe; Tue 10:10 AM–12:00 PM": who and when, for a class that appears or disappears. */
+export const whoWhen = (c) => `${profs(c)}; ${when(c)}`;

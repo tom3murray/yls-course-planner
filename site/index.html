@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-space="next">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -37,22 +37,28 @@
 <link rel="stylesheet" href="css/views/bid.css">
 <link rel="stylesheet" href="css/views/history.css">
 <link rel="stylesheet" href="css/views/vlist.css">
+<script>/* the right colours from the first paint; app.js takes over from here */if(/^#\/(courses|plan)/.test(location.hash))document.documentElement.dataset.space='long'</script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
-<a class="brand" href="#/">YLS Course Planner</a>
-<nav aria-label="Main"><a href="#/" data-nav="home next">Next semester</a><a href="#/plan" data-nav="plan courses">Long-term plan</a></nav>
-<button class="top-menu" type="button" popovertarget="more"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 6h13M3.500 10h13M3.500 14h13"/></svg>Menu</button>
-</div></header>
+<a class="brand" href="#/">YLS <span>Course Planner</span></a>
+<nav class="switch" aria-label="Next semester or long term"><a href="#/" data-go="next">Next semester</a><a href="#/courses" data-go="long">Long term</a></nav>
+<button class="top-menu" type="button" aria-label="Menu" popovertarget="more"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 6h13M3.500 10h13M3.500 14h13"/></svg><span>Menu</span></button>
+</div>
+<nav class="tabs" data-for="next" aria-label="Next semester"><div>
+<a href="#/" data-nav="home"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13v11.500h-13zM3.5 8.500h13M7 3v3M13 3v3"/></svg>Schedule</a>
+<a href="#/next" data-nav="next"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10M3.500 5v.01M3.500 10v.01M3.500 15v.01"/></svg>Courses</a>
+<a href="#/changes" data-nav="changes"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.500 10a6.500 6.500 0 1 1-2-4.700M16.500 3v3.500H13M10 6.500V10l2.500 1.500"/></svg>What changed</a>
+</div></nav>
+<nav class="tabs" data-for="long" aria-label="Long term"><div>
+<a href="#/courses" data-nav="courses"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.500C8 4 5.500 3.800 3 4v11.500c2.500-.2 5 0 7 1.500 2-1.500 4.500-1.700 7-1.500V4c-2.500-.2-5 0-7 1.500zM10 5.500V17"/></svg>Courses</a>
+<a href="#/plan" data-nav="plan"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg>My plan</a>
+</div></nav></header>
 <main id="main" tabindex="-1"><div class="page"><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">How this works</a></div></footer>
-<nav class="bar" aria-label="Main, phone">
-<a href="#/" data-nav="home next"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13v11.500h-13zM3.5 8.500h13M7 3v3M13 3v3"/></svg><span>Next semester</span></a>
-<a href="#/plan" data-nav="plan courses"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg><span>Long-term plan</span></a>
-</nav>
-<nav class="more" id="more" popover aria-label="Menu"><a href="#/bid" data-nav="bid">Bidding and add/drop</a><a href="#/profs" data-nav="profs">Professors</a><a href="#/changes" data-nav="changes">What changed in the catalog</a><a href="#/data" data-nav="data">Evaluations and backup</a><a href="#/about" data-nav="about">How this works</a></nav>
+<nav class="more" id="more" popover aria-label="Menu"><a href="#/bid" data-nav="bid">Bidding and add/drop</a><a href="#/profs" data-nav="profs">Professors</a><a href="#/data" data-nav="data">Evaluations and backup</a><a href="#/about" data-nav="about">How this works</a></nav>
 <script>
 // The skip link must not touch the address, which the page router reads. The menu closes once a page is chosen.
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('main').focus(); });

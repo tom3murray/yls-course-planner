@@ -23,7 +23,7 @@ const range = (a, b, step) => { const o = []; for (let x = a; x <= b; x += step)
 const joined = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')}, and ${a.at(-1)}`);
 // A week small enough to compare at a glance. The list beneath it says the same in words.
 export function miniWeek(os) {
-  const color = tones(os), m = os.flatMap((o) => (o.m ?? []).filter((x) => x[0] < 6).map((x) => [x, o])), lo = Math.min(540, ...m.map(([x]) => x[1])), hi = Math.max(1080, ...m.map(([x]) => x[2])), y = (t) => ((t - lo) / (hi - lo)) * 100 + '%';
+  const color = tones(os, false), m = os.flatMap((o) => (o.m ?? []).filter((x) => x[0] < 6).map((x) => [x, o])), lo = Math.min(540, ...m.map(([x]) => x[1])), hi = Math.max(1080, ...m.map(([x]) => x[2])), y = (t) => ((t - lo) / (hi - lo)) * 100 + '%';
   return h('div.sg-week', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((d) => h('div', h('span', DAYS[d]), h('div.sg-day', m.filter(([x]) => x[0] === d).map(([x, o]) => h('i.week-block.week-t' + color.get(o.g), { title: o.title, style: { top: y(x[1]), height: `calc(${((x[2] - x[1]) / (hi - lo)) * 100}% - 1px)` } }))))));
 }
 
@@ -78,7 +78,7 @@ export function openScheduleBuilder({ D, store, term = D.next }) {
     toast(`Saved as schedule ${name}.${was ? ` Schedule ${was} is still there.` : ''}`, { label: 'Undo', onClick: undo });
   }
   function card(r, i) {
-    const os = r.crns.map((x) => D.offering.get(`${term}-${x}`)), hid = 'sg' + ++uid, color = tones(os), free = [1, 2, 3, 4, 5].filter((d) => !os.some((o) => o.m.some((m) => m[0] === d))).map((d) => DAYS_LONG[d]), chosen = store.get().plan[term];
+    const os = r.crns.map((x) => D.offering.get(`${term}-${x}`)), hid = 'sg' + ++uid, color = tones(os, false), free = [1, 2, 3, 4, 5].filter((d) => !os.some((o) => o.m.some((m) => m[0] === d))).map((d) => DAYS_LONG[d]), chosen = store.get().plan[term];
     const stay = new Set(kept().map((o) => o.crn)), added = os.filter((o) => !stay.has(o.crn)), old = os.length - added.length;
     return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('h3', { id: hid }, `Option ${i + 1}`), h('p.sg-sum', h('strong', count(r.units, 'unit')), `, ${count(r.exams, 'exam')}`, h('span.muted', free.length ? `Free on ${joined(free)}` : 'Class every weekday')), miniWeek(os),
       old > 0 && added.length > 0 && h('p.small.muted', `Your ${old === 1 ? 'class' : `${old} classes`}, plus:`),

@@ -6,8 +6,9 @@ import { historyTable } from '../components/history.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
-import { loadSizes, sizeOf } from '../lib/sizes.js';
-import { teachers, likelyTeacher } from '../lib/profhist.js';
+import { loadSizes } from '../lib/sizes.js';
+import { likelyTeacher } from '../lib/profhist.js';
+import { usualTeachers, lastTeachers, usualEnrollment, enrollmentRange } from '../lib/usual.js';
 import { missingPair } from '../lib/relations.js';
 import { edit } from '../lib/nextterm.js';
 import { setNote, update, termsOf, togglePick, picksOf } from '../lib/store.js';
@@ -29,34 +30,19 @@ export function patternText(g, D) {
   }
   return n === 2 ? `Offered twice, in ${termLabel(on[0])} and ${termLabel(on[1])}.` : `Offered in ${n} of the last ${codes.length} terms.`;
 }
-/** Who usually teaches it: {list, usual}. null when no one stands out. */
-export function usualTeachers(g, D) {
-  const list = teachers(g, D), terms = new Set(g.off.filter((o) => o.prof.length).map((o) => o.t)).size;
-  const top = list.filter((t) => t.times === list[0].times);
-  if (!top.length || top.length > 4 || (terms > 1 && top[0].times * 2 < terms) || (terms > 1 && top[0].times === 1)) return null;
-  // Several people at the top count only when they teach it as a team, not in sections of their own.
-  if (top.length > 1 && !g.off.some((o) => top.every((t) => o.prof.includes(t.name)))) return null;
-  return { list: top, usual: list.length > top.length || top[0].times < terms };
-}
-const lastName = (n) => n.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|IV)$/, '').split(' ').at(-1);
-/** "Carter 121 to 123 (2 terms), Kahan 21 to 34 (2 terms)": how many people shared the curve with each professor.
- *  Next term's professors come first, then the most recent. Two people who teach together count as one. '' without data. */
-export function usualEnrollment(g, D) {
-  const last = new Map(); for (const n of new Set(g.off.flatMap((o) => o.prof))) last.set(lastName(n), (last.get(lastName(n)) ?? 0) + 1);
-  const short = (n) => (last.get(lastName(n)) > 1 ? n : lastName(n)), by = new Map(), who = (o) => [...o.prof].sort().join('|');
-  for (const o of [...g.off].sort((a, b) => b.t.localeCompare(a.t))) {
-    const n = sizeOf(o, D)?.n; if (!n || !o.prof.length) continue;
-    const x = by.get(who(o)) ?? { prof: o.prof, ns: [], terms: new Set() }; x.ns.push(n); x.terms.add(o.t); by.set(who(o), x);
-  }
-  const now = new Set(g.off.filter((o) => o.t === D.next).map(who)), all = [...by].sort((a, b) => now.has(b[0]) - now.has(a[0])).map(([, x]) => x);
-  const say = (name, xs) => {
-    const ns = xs.flatMap((x) => x.ns), lo = Math.min(...ns), hi = Math.max(...ns), k = new Set(xs.flatMap((x) => [...x.terms])).size;
-    return `${name} ${lo === hi ? lo : `${lo} to ${hi}`} (${k} ${k === 1 ? 'term' : 'terms'})`;
+const SHOWN = 6;
+// The latest classes, with the rest behind one button, so the description is close.
+function pastTable(g, D) {
+  const el = historyTable(g.id, { D }), draw = el.draw; let all = g.off.length <= SHOWN + 1;
+  if (all) return el;
+  const fold = () => {
+    if (all) return;
+    for (const tr of [...el.querySelectorAll('tbody tr')].slice(SHOWN)) tr.remove();
+    el.querySelector('.hist-more')?.remove();
+    el.append(h('button.btn.hist-more', { type: 'button', onClick: () => { all = true; el.draw(); el.querySelectorAll('tbody tr')[SHOWN]?.querySelector('a')?.focus(); } }, `Show all ${g.off.length}`));
   };
-  // Nobody chooses a class by professor where three or more teach together, as in most clinics.
-  if (all.some((x) => x.prof.length > 2)) return say('', all).trim();
-  const top = all.length > 5 ? all.slice(0, 4) : all, rest = all.slice(top.length);
-  return [...top.map((x) => say(x.prof.map(short).join(' and '), [x])), ...(rest.length ? [say('others', rest)] : [])].join(', ');
+  el.draw = () => { draw(); all ? el.querySelector('.hist-more')?.click() : fold(); };
+  fold(); return el;
 }
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,7 +51,7 @@ export async function mount(el, { D, store, params }) {
   const back = backLink('#/', 'Next semester');
   if (!g) { el.append(h('div.page.course', back, h('h1', 'Course not found'), h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return; }
   // Enrollment, and evaluations saved in this browser. A short wait keeps the page from changing under the reader.
-  const usual = h('p', { hidden: true }), sized = loadSizes().then(() => { const text = usualEnrollment(g, D); usual.textContent = `Usual enrollment: ${text}`; usual.hidden = !text; });
+  const usual = h('p', { hidden: true }), sized = loadSizes().then(() => { const text = enrollmentRange(g, D), by = usualEnrollment(g, D); usual.textContent = `${text}${/enrolled/.test(text) ? '' : ' enrolled in recent terms'}.${by.includes('), ') ? ` By professor: ${by}.` : ''}`; usual.hidden = !text; });
   await Promise.race([Promise.all([loadEvals(), sized]), soon(300)]);
 
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1);
@@ -161,9 +147,9 @@ export async function mount(el, { D, store, params }) {
   el.append(h('div.page.course',
     back,
     h('h1', g.title),
-    h('div.course-lede', h('p', patternText(g, D), who && [who.usual ? ' Usually taught by ' : ' Taught by ', andNodes(who.list.map(profLink))]), facts, usual),
+    h('div.course-lede', h('p', patternText(g, D), who ? [who.usual ? ' Usually taught by ' : ' Taught by ', andNodes(who.list.map(profLink))] : lastTeachers(g).length > 0 && ` Professors vary, last ${lastTeachers(g).join(' and ')}.`), facts, usual),
     act,
-    h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D })),
+    h('section', h('h2', 'Every time it was offered'), pastTable(g, D)),
     h('div.course-cols',
       h('section', h('h2', 'Description'), desc, h('p', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses'))),
       h('div',

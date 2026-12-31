@@ -42,11 +42,9 @@
 .week-t7{--fill:light-dark(#edf0e0,#2d3418);--edge:light-dark(#6d7a2c,#a9b95a);--text:light-dark(#2e360c,#eef3d3)}
 .week-block.week-clash{--fill:var(--accent-bg);--edge:var(--accent);--text:var(--ink);border-width:2px}
 .week-clash .week-flag{color:var(--accent)}
-.week-block.week-ghost,.week-chip.week-ghost{border-style:dashed;border-width:2px}
-.week-block.week-ghost:not(.week-clash){--fill:var(--raise);--text:var(--ink)}
 .week-untimed{display:flex;gap:4px 12px;align-items:center;margin-top:10px}.week-untimed h3{font-size:14px;font-weight:500;color:var(--muted);flex:none}
 .week-untimed ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2)}
 .week-chip{min-height:36px;padding:3px 10px;text-align:left;border:1px solid var(--edge);border-left-width:4px;border-radius:6px;background:var(--fill);color:var(--text);cursor:pointer;font-size:14px}
 .week-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){.week-chip{min-height:44px}}
-@media print{.week-grid,.week-block,.week-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}.week-grid{break-inside:avoid}.week-ghost{display:none!important}}
+@media print{.week-grid,.week-block,.week-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}.week-grid{break-inside:avoid}.week .week-block>.week-meta{letter-spacing:-.03em;padding:0 4px 0 8px}}

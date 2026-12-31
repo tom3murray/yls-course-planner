@@ -1,6 +1,6 @@
 // Opens the catalog in a browser and offers the ways to read it. Knows nothing about storage.
 import { ReadError } from './causes.mjs';
-import { findCourses, findTerms, strictCourse, looseCourse, looseExam, declared, isEmptyList, forTerm, termOf, arrays } from './shape.mjs';
+import { findCourses, findTerms, strictCourse, looseCourse, looseExam, declared, isEmptyList, forTerm, termOf, arrays, findLog, logEntry } from './shape.mjs';
 const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
 export async function pool(items, size, fn) {
   const out = []; let i = 0;
@@ -156,6 +156,41 @@ async function attempt(page, url, cfg, log) {
     });
   }
 
+  /** The exam of one course, from the course's own page: the catalog's exam list leaves out "Exam and Paper Required" classes. null: none posted. */
+  async function examOf(term, crn) {
+    const p = await page.context().browser().newPage(); let got;
+    p.on('response', async (r) => {
+      const name = new URL(r.url()).pathname.split('/').pop(); if (!/exam/i.test(name) || /type/i.test(name) || r.status() !== 200) return;
+      const j = parse(await r.text().catch(() => '')); if ([...arrays(j)].length) got = looseExam(j, crn) ?? got ?? null;
+    });
+    try {
+      await p.goto(new URL(`/CourseDetailPage?TermCode=${term.code}&CRN=${crn}`, at).href, { waitUntil: 'domcontentloaded', timeout: cfg.openMs });
+      for (const t = Date.now(); got === undefined && Date.now() - t < cfg.examMs;) await p.waitForTimeout(100);
+      if (got === undefined) throw new ReadError('exams', `the page of course ${crn} shows no exam record`);
+      return got;
+    } finally { await p.close().catch(() => {}); }
+  }
+
+  /** The "Change Log" tab: the page's own request for it, replayed for each term. Returns [{term, rows, total}]. */
+  async function changeLog(list) {
+    const from = caps.length, isLog = (c) => c.status === 200 && c.req && c.json && (findLog(c.json) || /change_?logs?/i.test(c.url)); let cap;
+    await page.getByText(/^\s*change log\s*$/i).first().click({ timeout: cfg.examMs }).catch(() => { throw new ReadError('log', 'the Change Log tab was not found'); });
+    for (const t = Date.now(); !cap && Date.now() - t < cfg.examMs;) { cap = caps.slice(from).findLast(isLog); if (!cap) await page.waitForTimeout(100); }
+    if (!cap) throw new ReadError('log', 'the Change Log tab opens, but its list did not arrive');
+    const out = [];
+    for (const term of list) {
+      let rows = [], total = null;
+      for (let p = 0; p < 20; p++) {
+        const j = await post(cap, forTerm(cap.req, term, rows.length, 3000)), got = findLog(j); total = declared(j) ?? total;
+        if (!got && !rows.length && (total || !isEmptyList(j))) throw new ReadError('log', 'the answer does not look like a change log');
+        const had = new Set(rows.map((r) => JSON.stringify(r))), fresh = (got ?? []).filter((r) => !had.has(JSON.stringify(r)));
+        rows = rows.concat(fresh); if (!fresh.length || total == null || rows.length >= total) break;
+      }
+      out.push({ term, rows: rows.map(logEntry), total });
+    }
+    return out;
+  }
+
   function notice() {
     for (const c of caps) for (const a of arrays(c.json)) for (const r of a) {
       const b = r?.BannerMessages; if (!b) continue;
@@ -164,7 +199,7 @@ async function attempt(page, url, cfg, log) {
     }
     return undefined; // not read: keep the stored one
   }
-  return { page, terms, movedTo, hasApi: !!cat, viaApi, viaPage, exams, notice };
+  return { page, terms, movedTo, hasApi: !!cat, viaApi, viaPage, exams, examOf, changeLog, notice };
 }
 const idsIn = (j) => { for (const a of arrays(j)) if (a.length && a.every((x) => /^\d+$/.test(String(x)))) return a; return null; };
 

@@ -41,6 +41,9 @@ const F = {
   status: ['coursestatusid', 'coursestatus.id', 'statusid'], hidden: ['ishidecoursefrombidding', 'hidefrombidding'], lottery: ['haslotteryrun', 'lotteryrun'],
   desc: ['description', 'coursedescription', 'longdescription', 'desc'], updated: ['course.updatedon', 'updatedon', 'lastupdated', 'modifiedon'],
   term: ['term.code', 'termcode', 'term'],
+  // the change log
+  at: ['updatedon', 'changedon', 'changedate', 'changedat', 'modifiedon', 'date', 'timestamp', 'createdon'], act: ['actionstatusid', 'actionstatus', 'action', 'changetype', 'actiontype'],
+  what: ['attributechanged', 'attributename', 'attribute', 'fieldchanged', 'changedfield', 'fieldname', 'field'], to: ['newdata', 'newvalue', 'changedto', 'newtext'], from: ['olddata', 'oldvalue', 'changedfrom', 'oldtext'],
 };
 const isCourse = (x) => { if (!isRec(x)) return false; const f = flat(x); return /^\d{3,6}$/.test(String(pick(f, F.crn) ?? '')) && String(pick(f, F.title) ?? '').trim() !== ''; };
 /** The biggest list of course-like records anywhere in an answer, or null. */
@@ -52,7 +55,7 @@ export function findCourses(json) {
 /** How many courses the catalog itself says there are, or null. */
 export function declared(json) {
   const found = [];
-  (function walk(o) { for (const [k, v] of Object.entries(o ?? {})) if (/^(total)?(count|records|rows|items|results)$/.test(norm(k)) && /^\d+$/.test(String(v))) found.push(+v); else if (isRec(v)) walk(v); })(json?.data ?? json);
+  (function walk(o) { for (const [k, v] of Object.entries(o ?? {})) if (/^(total)?(count|counter|records|rows|items|results)$/.test(norm(k)) && /^\d+$/.test(String(v))) found.push(+v); else if (isRec(v)) walk(v); })(json?.data ?? json);
   return found.length ? Math.max(...found) : null;
 }
 /** True when the answer is a well-formed list with nothing in it. */
@@ -99,6 +102,23 @@ export function looseCourse(x) {
   };
 }
 
+/** The biggest list of change log records anywhere in an answer, or null. A course list is not one: its rows do not say what changed. */
+export function findLog(json) {
+  let best = null;
+  const is = (x) => { if (!isRec(x)) return false; const f = flat(x); return pick(f, F.crn) !== undefined && pick(f, F.at) !== undefined && (pick(f, F.what) !== undefined || pick(f, F.act) !== undefined); };
+  for (const a of arrays(json)) if (a.length > (best?.length ?? 0) && a.slice(0, 5).some(is)) best = a;
+  return best;
+}
+const plain = (v) => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+// The catalog's own numbers: 1 changed, 2 canceled, 3 added.
+const ACT = (v) => ({ 1: 'changed', 2: 'canceled', 3: 'added' }[v] ?? (/cancel|remov|delet/i.test(v) ? 'canceled' : /add|new/i.test(v) ? 'added' : /chang|updat|edit/i.test(v) ? 'changed' : ''));
+/** One change log record. Long texts are not kept, and neither are rooms: the catalog's page shows those only after sign-in. */
+export function logEntry(x) {
+  const f = flat(x), get = (k) => plain(pick(f, F[k])), act = get('act'), what = get('what'), iso = String(pick(f, F.at) ?? ''), ms = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + 'Z');
+  const quiet = /desc|location|building|room|syllabus|note/i.test(what), val = (k) => { const v = quiet ? '' : get(k); return v && v.length <= 200 ? v : null; };
+  return { at: ms > 0 ? new Date(ms).toISOString() : '', t: termOf(x), crn: get('crn'), title: get('title'), act: act ? ACT(act) : what ? 'changed' : '', what, was: val('from'), now: val('to') };
+}
+
 /** The term menu: a list whose records hold a six-digit term code and an id. */
 export function findTerms(json) {
   let best = [];
@@ -111,11 +131,11 @@ export function findTerms(json) {
   }
   return best;
 }
-/** One exam record, or null. */
-export function looseExam(json) {
+/** One exam record, or null. crn: for an answer about one course, which does not repeat its CRN. */
+export function looseExam(json, known) {
   for (const a of arrays(json)) for (const r of a) {
     if (!isRec(r)) continue;
-    const f = flat(r), g = (...n) => String(pick(f, n) ?? ''), crn = pick(f, F.crn);
+    const f = flat(r), g = (...n) => String(pick(f, n) ?? ''), crn = pick(f, F.crn) ?? known;
     if (!/^\d{3,6}$/.test(String(crn ?? ''))) continue;
     const start = pick(f, ['startdate', 'examstartdate', 'examdate', 'datestart']);
     if (typeof start !== 'string') continue;

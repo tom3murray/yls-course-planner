@@ -1,12 +1,13 @@
 // Find a professor: one search box and an alphabetical list.
 import { h } from '../lib/dom.js';
+import { lastName } from '../lib/format.js';
 import { vlist } from '../components/vlist.js';
 import { makeSearch } from '../lib/search.js';
 
 const view = { q: '' };
 
 export function mount(el, { D }) {
-  const search = makeSearch(D), last = (p) => p.name.split(' ').at(-1);
+  const search = makeSearch(D), last = (p) => lastName(p.name);
   // Latest courses first. Two titles are enough to recognize someone.
   const taught = new Map(D.profs.map((p) => [p.id, [...new Set([...p.off].reverse().map((o) => D.group.get(o.g)?.title ?? o.title))].slice(0, 2)]));
   const sorted = [...D.profs].sort((a, b) => last(a).localeCompare(last(b)) || a.name.localeCompare(b.name));

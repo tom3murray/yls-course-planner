@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexCore } from '../../site/js/lib/data.js';
 import * as sz from '../../site/js/lib/sizes.js';
-import { honorsWords } from '../../site/js/lib/honors.js';
-import { workWords } from '../../site/js/components/history.js';
-import { usualEnrollment } from '../../site/js/views/course.js';
+import { honorsWords, honorsStatus } from '../../site/js/lib/honors.js';
+import { workWords, lastName } from '../../site/js/lib/format.js';
+import { usualEnrollment, enrollmentRange } from '../../site/js/lib/usual.js';
 import { merge, readRows } from '../../scripts/update-enrollment.mjs';
 
 const off = (crn, t, prof, more) => ({ id: t + '-' + crn, t, crn, sec: '01', g: 'teapots', prof: [prof], gm: 1, hl: 2, ...more });
@@ -21,15 +21,26 @@ test('sizeOf: public seats first, 0 is a real count, missing and coming are not 
 });
 test('lastSize prefers the same professor, then the newest term', () => {
   sz.useSizes({ 202503: { 90001: [28, 30] }, 202601: { 90002: [41, 50] }, 202603: { 90003: [52, 60] } });
-  assert.deepEqual(sz.lastSize(next, D), { n: 28, cap: 30, term: '202503', prof: ['Test Alpha'], sameProf: true });
-  assert.deepEqual(sz.lastSize({ ...next, prof: ['Someone New'] }, D), { n: 52, cap: 60, term: '202603', prof: ['Test Beta'], sameProf: false });
+  assert.deepEqual(sz.lastSize(next, D), { n: 28, cap: 30, term: '202503', prof: ['Test Alpha'], sameProf: true, was: 'a class with 30 seats' });
+  assert.deepEqual(sz.lastSize({ ...next, prof: ['Someone New'] }, D), { n: 52, cap: 60, term: '202603', prof: ['Test Beta'], sameProf: false, was: '' });
   assert.equal(sz.lastSize(a, D), null);
+});
+test('a past figure names other teachers, and says what the class was when it was another kind', () => {
+  const list = [off('1', '202601', 'Ann Able', { prof: ['Ann Able', 'Bo Scott Morton', 'Cy Dee', 'Di Eff'], cap: 60 }), off('2', '202701', 'Ann Able', { cap: 12 }), off('3', '202601', 'Flo Gee', { g: 'crim', req: ['first'], cap: 16 }), off('4', '202601', 'Flo Gee', { g: 'crim', req: ['first'], cap: 60, sec: 'A' }), off('5', '202603', 'Hal Eye', { g: 'crim', req: [], cap: 40 }), off('6', '202701', 'Flo Gee', { g: 'crim', req: [] })];
+  const X = indexCore({ next: '202701', terms: ['202601', '202603', '202701'].map((code) => ({ code })), offerings: list, groups: [{ id: 'teapots' }, { id: 'crim' }], profs: [] }), at = (i) => X.offerings[i];
+  sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] }, 202603: { 5: [30, 40] } });
+  assert.equal(sz.sizeWords(sz.lastSize(at(1), X)), '26 enrolled in Spring 2026 with Able, Scott Morton and 2 others, in a class with 60 seats');
+  assert.match(sz.sizeWords(sz.lastSize(at(5), X), ''), /^(16|51) in Spring 2026, in a (first-year small group|required first-year class)$/);
+  assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['5', '6'], 'required first-year classes are not mixed with later ones');
+  at(4).req = at(5).req = ['first']; assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['4', '5', '6'], 'small groups are left out of a first-year course');
+  assert.deepEqual(['Fiona Scott Morton', 'Scott Shapiro', 'Federica Du Pasquier', 'Akhil Reed Amar', 'Ann Able, Jr.', 'Staff'].map(lastName), ['Scott Morton', 'Shapiro', 'Du Pasquier', 'Amar', 'Able', 'Staff']);
 });
 test('usual enrollment is given per professor, next term\'s first, and skipped without data', () => {
   const g = D.group.get('teapots');
   sz.useSizes(null); assert.equal(usualEnrollment(g, D), '');
   sz.useSizes({ 202503: { 90001: [28, 30] }, 202601: { 90002: [41, 50] }, 202603: { 90003: [52, 60] } });
-  assert.equal(usualEnrollment(g, D), 'Alpha 28 (1 term), Beta 41 to 52 (2 terms)');
+  assert.equal(usualEnrollment(g, D), 'Alpha 28 (1 term), Beta 41 to 52 (2 terms)'); assert.equal(enrollmentRange(g, D), 'Usually 28 to 52');
+  sz.useSizes({ 202601: { 90002: [41, 50] } }); assert.equal(enrollmentRange(g, D), '41 enrolled in Spring 2026');
 });
 test('Honors limit and exam words', () => {
   assert.equal(honorsWords({ ...a, t: '202501' }, null), 'None then');
@@ -37,8 +48,9 @@ test('Honors limit and exam words', () => {
   assert.equal(honorsWords({ ...a, hl: 1 }, { n: 9 }), '40%');
   assert.equal(honorsWords(a, null), '40% if over 15 enroll'); assert.equal(honorsWords(a, { n: 16 }), '40%'); assert.equal(honorsWords(a, { n: 15 }), 'Usually none');
   assert.equal(honorsWords(next, null), '40% if over 15 enroll', 'the coming term has no final enrollment, so seats decide');
-  assert.equal(honorsWords({ ...a, cap: 12 }, null), 'Usually none'); assert.equal(honorsWords({ ...a, cap: undefined }, null), 'Not stated');
-  assert.equal(workWords({ ev: 'Exam with Paper Option' }), 'Exam or paper'); assert.equal(workWords({ ev: '' }), 'Not posted'); assert.equal(workWords({ ev: 'Midterm, Final Exam required' }), 'Exam');
+  assert.equal(honorsWords({ ...a, cap: 12 }, null), 'Usually none'); assert.equal(honorsWords({ ...a, cap: undefined }, null), 'Usually none'); assert.equal(honorsWords({ ...a, hl: 0, cap: undefined }, null), 'Not stated');
+  assert.equal(honorsWords({ ...a, hl: 3 }, { n: 40 }), 'None'); assert.equal(honorsStatus({ ...a, cap: 12 }).long, 'None if 15 or fewer enroll.');
+  assert.equal(workWords({ ev: 'Exam with Paper Option' }), 'Exam or paper'); assert.equal(workWords({ ev: '' }), 'None'); assert.equal(workWords({ ev: 'Not Applicable' }), 'None'); assert.equal(workWords({ ev: '', exu: 'Oral Exam' }), 'Exam'); assert.equal(workWords({ ev: 'Midterm, Final Exam required' }), 'Exam');
 });
 
 // ---- scripts/update-enrollment.mjs

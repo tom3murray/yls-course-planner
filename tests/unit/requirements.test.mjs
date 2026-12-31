@@ -26,7 +26,7 @@ test('one course never counts as both PR and experiential', () => {
 });
 test('a student tag beats the automatic choice', () => { const a = run({ 202703: [{ g: 'both', tag: 'exp' }] }); assert.equal(a.get('pr').status, 'short'); assert.equal(a.get('exp').planned, 3); });
 test('PR needs one course of 2 units', () => assert.equal(run({ 202603: [{ g: 'tiny' }], 202703: [{ g: 'tiny' }] }).get('pr').status, 'short'));
-test('writing is never assumed, but paper courses are suggested', () => { const s = run({ 202703: [{ g: 'paper' }] }).get('saw'); assert.equal(s.status, 'short'); assert.match(s.text, /may qualify: paper/); });
+test('writing is never assumed; a paper course is suggested for the Substantial Paper, never for the SAW', () => { const a = run({ 202703: [{ g: 'paper' }] }), s = a.get('saw'); assert.equal(s.status, 'short'); assert.match(s.text, /supervise and approve/); assert.doesNotMatch(s.text, /may qualify/); assert.equal(s.need_key, null); assert.match(a.get('sp').text, /may qualify: paper/); });
 test('a credit/fail course cannot be the SAW but can be the Substantial Paper', () => { assert.equal(run({ 202703: [{ g: 'cf', tag: 'saw' }] }).get('saw').status, 'short'); assert.equal(run({ 202703: [{ g: 'cf', tag: 'sp' }] }).get('sp').status, 'ontrack'); });
 test('writing deadline follows the penultimate term', () => {
   const ok = run({ 202701: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline'); assert.equal(ok.status, 'ontrack'); assert.match(ok.text, /August 1, 2027/);
@@ -79,7 +79,7 @@ test('open slots ask to be kept graded instead of showing a shortfall', () => {
 });
 test('variable units read as a range in the total', () => { const i = item(st({ 202703: [{ g: 'flex' }] }), 'units'); assert.deepEqual([i.planned, i.hi], [2, 21]); assert.match(i.text, /^19–21 of 83/); });
 test('unmet items say which courses fix them, and gaps fit the student', () => {
-  assert.equal(item(st({}), 'saw').need_key, 'writing'); assert.equal(item(st({}), 'units').need_key, null); assert.equal(item(st({ 202703: [{ g: 'crim' }] }), 'crim').need_key, null);
+  assert.equal(item(st({}), 'sp').need_key, 'writing'); assert.equal(item(st({}), 'units').need_key, null); assert.equal(item(st({ 202703: [{ g: 'crim' }] }), 'crim').need_key, null);
   assert.deepEqual(gaps(st({}, { start: '202603' }), D).map((g) => g.key), ['crim', 'graded']); assert.deepEqual(gaps(st({}, { start: '202701' }), D), []); assert.deepEqual(gaps(st({}, { start: '202703' }), D), []);
   assert.deepEqual(gaps(st({}), D).map((g) => g.key), ['crim', 'writing', 'pr', 'exp', 'ccc']);
 });

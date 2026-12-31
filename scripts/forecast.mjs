@@ -81,19 +81,6 @@ function fit(X, y) {
 // Used only when there is too little history to fit (fewer than three terms).
 const fallback = (x) => Math.min(0.85, x[2] * 0.9);
 
-const plural = (season, n) => (n === 1 ? season : season + 's');
-function why(at, season, terms) {
-  const ix = terms.map((t, i) => i).filter((i) => terms[i].season === season);
-  const hits = ix.filter((i) => at[i].length).length;
-  const all = at.map((a, i) => i).filter((i) => at[i].length);
-  if (all.length === 1) return `Listed only once so far (${terms[all[0]].label}), so this is a weak guess.`;
-  if (!ix.length) return 'No past terms of this season to go on.';
-  const span = ix.length === 1 ? `the one ${season} on record` : `the last ${ix.length} ${plural(season, ix.length)}`;
-  if (!hits) return `Not offered in ${ix.length === 1 ? span : 'any of ' + span}.`;
-  const tail = at[ix.at(-1)].length ? '' : `, but not in ${terms[ix.at(-1)].label}`;
-  return `Offered in ${hits} of ${span}${tail}.`;
-}
-
 export function forecastAll(groups, byId, allTerms) {
   const terms = allTerms.filter(main).sort((a, b) => a.code.localeCompare(b.code));
   const K = terms.length;
@@ -118,7 +105,6 @@ export function forecastAll(groups, byId, allTerms) {
       return +Math.min(0.95, Math.max(0.02, v)).toFixed(2);
     };
     g.fc = { fall: p('fall'), spring: p('spring') };
-    g.fcWhy = { fall: why(at, 'fall', terms), spring: why(at, 'spring', terms) };
     const old = Object.keys(ALIASES).filter((a) => ALIASES[a] === g.id);
     if (old.length) g.aliases = old;
   });

@@ -44,7 +44,7 @@ export function balance(offerings, state) {
   const graded = list.filter((o) => o.gm !== 3).length;
   const exams = list.filter((o) => /^Exam (Required|with)/.test(o.ev ?? '')).length;
   const text = list.length
-    ? `${n(blackLetter, 'course')} here ${blackLetter === 1 ? 'looks' : 'look'} like black letter (our estimate), ${n(smallNoCap, 'is a small class', 'are small classes')} usually without an Honors cap, ${graded} can be graded, and ${n(exams, 'has an exam', 'have exams')}. A common student tip, which many ignore, is about two black-letter courses a year with lighter courses beside them.`
+    ? `${n(blackLetter, 'course')} here ${blackLetter === 1 ? 'looks' : 'look'} like black letter (our estimate), ${n(smallNoCap, 'is a small class', 'are small classes')} usually without an Honors limit, ${graded} can be graded, and ${n(exams, 'has an exam', 'have exams')}. A common student tip, which many ignore, is about two black-letter courses a year with lighter courses beside them.`
     : 'Add courses to see how they balance.';
   return { blackLetter, smallNoCap, graded, exams, text };
 }
