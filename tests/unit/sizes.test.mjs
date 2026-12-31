@@ -46,6 +46,13 @@ test('a past figure names other teachers, and says what the class was when it wa
   at(4).req = at(5).req = ['first']; assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['4', '5', '6'], 'small groups are left out of a first-year course');
   assert.deepEqual(['Fiona Scott Morton', 'Scott Shapiro', 'Federica Du Pasquier', 'Akhil Reed Amar', 'Ann Able, Jr.', 'Staff'].map(lastName), ['Scott Morton', 'Shapiro', 'Du Pasquier', 'Amar', 'Able', 'Staff']);
 });
+test('a half of a divided class starts from the whole one, and a clinic follows its newest team', () => {
+  const list = [off('1', '202601', 'Ann Able', { g: 'whole', cap: 8 }), off('2', '202603', 'Ann Able', { g: 'whole', cap: 8 }), off('3', '202701', 'Ann Able', { g: 'half', cap: 8 }), off('4', '202601', 'Di Eff', { g: 'clinic', en: 'clinic', prof: ['Di Eff', 'Bo Bee'] }), off('5', '202603', 'Di Eff', { g: 'clinic', en: 'clinic', prof: ['Di Eff', 'Bo Bee', 'Cy Dee'] }), off('6', '202701', 'Bo Bee', { g: 'clinic', en: 'clinic', prof: ['Ed Gee', 'Bo Bee'] })];
+  const X = indexCore({ next: '202701', terms: ['202601', '202603', '202701'].map((code) => ({ code })), offerings: list, groups: [{ id: 'whole' }, { id: 'half', was: 'whole' }, { id: 'clinic' }], profs: [] }), at = (i) => X.offerings[i];
+  sz.useSizes({ 202601: { 1: [12, 8], 4: [6, 8] }, 202603: { 2: [14, 8], 5: [8, 15] } });
+  assert.equal(sz.sizeWords(sz.lastSize(at(2), X)), '14 enrolled, 8 seats in Fall 2026, in the class before it was split');
+  const s = sz.lastSize(at(5), X); assert.deepEqual([s.n, s.term, s.newer], [8, '202603', null]); sz.useSizes(null);
+});
 test('usual enrollment is given per professor, next term\'s first, and skipped without data', () => {
   const g = D.group.get('teapots');
   sz.useSizes(null); assert.ok(byProfessor(g, D).every((x) => x.lo === null));

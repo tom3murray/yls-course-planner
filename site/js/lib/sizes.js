@@ -31,15 +31,17 @@ function otherKind({ x, n, cap }, o, D) {
 }
 /** THE RULE: "last time" is the newest term in which this class's own professor taught it, or the newest term anyone did if they never have; a required
  *  first-year class and an upper-level one stand in for each other only when there is nothing else.
- *  A different number of seats is no reason to go further back: `was` says so instead. A past team counts as the professor's own when half of it teaches again.
+ *  A different number of seats is no reason to go further back: `was` says so instead. A past team counts as the professor's own when half of it teaches again,
+ *  and in a clinic, where the teams change every term, when anyone of it does. A new half of a divided class starts from the whole one.
  *  -> {n, cap, term, prof, sameProf, was, newer}|null. sameProf: exactly the same people taught it. was: what it was, if it was another kind of class.
  *  newer: the same facts about the newest term, when someone else has taught it since. */
 export function lastSize(o, D = coreD) {
   if (!terms || !o || !D) return null;
-  const own = ({ prof: p }) => { const k = p.filter((n) => o.prof.includes(n)).length; return k > 0 && k * 2 >= p.length; }, same = ({ prof: p }) => p.length === o.prof.length && p.every((n) => o.prof.includes(n));
-  const past = (D.group.get(o.g)?.off ?? []).filter((x) => x.t < o.t).map((x) => ({ x, own: own(x), ...sizeOf(x, D) })).filter((y) => y.n > 0).map((y) => ({ ...y, other: audience(y.x, o, D) }))
+  const own = ({ prof: p }) => { const k = p.filter((n) => o.prof.includes(n)).length; return k > 0 && (o.en === 'clinic' || k * 2 >= p.length); }, same = ({ prof: p }) => p.length === o.prof.length && p.every((n) => o.prof.includes(n));
+  const g = D.group.get(o.g), ran = (off) => (off ?? []).filter((x) => x.t < o.t).map((x) => ({ x, own: own(x), ...sizeOf(x, D) })).filter((y) => y.n > 0), mine = ran(g?.off), whole = !mine.length && ran(D.group.get(g?.was)?.off);
+  const past = (whole || mine).map((y) => ({ ...y, other: audience(y.x, o, D) }))
     .sort((a, b) => a.other - b.other || b.x.t.localeCompare(a.x.t) || same(b.x) - same(a.x) || (b.x.sec === o.sec) - (a.x.sec === o.sec) || b.n - a.n);
-  const top = past.find((y) => y.own && !y.other) ?? past[0], say = (y) => ({ n: y.n, cap: y.cap, term: y.x.t, prof: y.x.prof, sameProf: same(y.x), was: otherKind(y, o, D) }); if (!top) return null;
+  const top = past.find((y) => y.own && !y.other) ?? past[0], say = (y) => ({ n: y.n, cap: y.cap, term: y.x.t, prof: y.x.prof, sameProf: same(y.x), was: whole ? 'the class before it was split' : otherKind(y, o, D) }); if (!top) return null;
   const since = past.find((y) => !y.other && y.x.t > top.x.t); return { ...say(top), newer: since ? say(since) : null };
 }
 /** "73 enrolled in Fall 2025 with Romano", from lastSize(). The professor is named when it was someone else, or when someone else has taught it since. word: '' where a heading already says "Enrolled". */
