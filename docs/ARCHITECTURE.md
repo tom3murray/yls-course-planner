@@ -15,6 +15,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 
 ## What loads when
 - `data/next.json` is the coming term cut out of core.json by the build. The Schedule tab opens with it. Then `loadAll()` fetches core.json, adds the earlier terms to the same `D`, and `sizes-changed` fires so the page fills in past enrollment. Every other page, the class details and the schedule builder wait for `loadAll()`. On the Schedule tab, code must cope with a `D` that has only the coming term.
+- Style sheets marked `data-later` in `index.html` are for other pages: the browser fetches them last, and `styled()` in `app.js` turns them on after the Schedule tab is up, or before any other page opens. A sheet that the Schedule tab or its dialogs use must not be marked.
 - `index.html` preloads the modules of the Schedule tab. After changing an import, run `node scripts/preload.mjs`; a unit test fails until you do.
 - Repeat visits open from the saved copy (`site/sw.js`, docs/RESILIENCE.md). `scripts/font.py` made the font file.
 - `node scripts/perf.mjs` measures all of this at phone speed.

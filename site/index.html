@@ -43,18 +43,19 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <link rel="modulepreload" href="js/lib/sizes.js">
 <link rel="modulepreload" href="js/lib/dates.js">
 <!-- /modules -->
+<!-- data-later: not for the Schedule tab, so the first screen does not wait for it. js/app.js turns it on. Each keeps its place in the order here. -->
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/views/next.css">
 <link rel="stylesheet" href="css/views/week.css">
-<link rel="stylesheet" href="css/views/plan.css">
-<link rel="stylesheet" href="css/views/reqs.css">
+<link rel="stylesheet" href="css/views/plan.css" media="not all" data-later>
+<link rel="stylesheet" href="css/views/reqs.css" media="not all" data-later>
 <link rel="stylesheet" href="css/views/suggest.css">
-<link rel="stylesheet" href="css/views/courses.css">
-<link rel="stylesheet" href="css/views/profs.css">
+<link rel="stylesheet" href="css/views/courses.css" media="not all" data-later>
+<link rel="stylesheet" href="css/views/profs.css" media="not all" data-later>
 <link rel="stylesheet" href="css/views/evals.css">
 <link rel="stylesheet" href="css/views/share.css">
 <link rel="stylesheet" href="css/views/changes.css">
-<link rel="stylesheet" href="css/views/bid.css">
+<link rel="stylesheet" href="css/views/bid.css" media="not all" data-later>
 <link rel="stylesheet" href="css/views/history.css">
 <link rel="stylesheet" href="css/views/vlist.css">
 <link rel="stylesheet" href="css/phone.css" media="(max-width:760px),(pointer:coarse)">
