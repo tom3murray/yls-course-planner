@@ -1,7 +1,7 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
-import { isTransfer, isAway, termsOf, scheduled, tookIn } from './store.js';
+import { isTransfer, isAway, termsOf, scheduled, tookIn, get, catalog, subscribe } from './store.js';
 import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
@@ -100,11 +100,54 @@ export function status(e, term, terms, D) {
   return s;
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
-// One star per course. Older versions had four levels: all but "no" count as saved, and "no" only stays in storage.
+
+// ---- "If there's room": the one list of courses without a term, first choice on top.
+// state.interest says which courses are on it (every mark of an older version but "no"), so an older copy of the site in another tab cannot lose one.
+// state.prefs.room holds the order, with what the student noted: [{ g, prof?, u?, tag? } or an own item { custom, kind, u }].
+export const ROOM = 'If there’s room';
 export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.interest[g]);
-export function shelf(state, terms, D) { // saved courses with no term yet
-  const placed = placedIn(state, terms);
-  return Object.keys(state.interest).filter((g) => isSaved(state, g) && D.group.has(g) && !placed.has(g)).sort((a, b) => D.group.get(a).title.localeCompare(D.group.get(b).title));
+const isObj = (x) => !!x && typeof x === 'object', text = (x) => typeof x === 'string' && x.trim() !== '';
+const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), kind: KINDS[e.kind] ? e.kind : 'class' }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
+function placedAnywhere(state, D) { // Map(group id -> {term} or {term, taken}): what is still ahead comes before what was taken
+  const m = new Map();
+  for (const t of [...new Set([D.next, ...Object.keys(state.plan).filter((t) => t > D.next)])].sort()) for (const e of effectiveTerm(state, t, D).entries) if (e.g) { const g = canonical(e.g, D); if (!m.has(g)) m.set(g, { term: t }); }
+  for (const [g, term] of takenMap(state, D)) if (!m.has(g)) m.set(g, { term, taken: true });
+  return m;
+}
+function roomParts(state, D) { // all: every entry in order. shown: those without a term, whose course we know
+  const placed = placedAnywhere(state, D), saved = new Set(Object.keys(state.interest).filter((g) => isSaved(state, g)).map((g) => canonical(g, D))), all = [];
+  for (const x of Array.isArray(state.prefs?.room) ? state.prefs.room : []) {
+    if (!isObj(x) || !(text(x.g) || text(x.custom))) continue; const e = tidyEntry(x);
+    if (e.g) { e.g = canonical(e.g, D); if (!saved.delete(e.g)) continue; } all.push(e);
+  }
+  const name = (g) => D.group.get(g)?.title ?? g; // not ordered yet: by title, as older versions showed them
+  all.push(...[...saved].sort((a, b) => name(a).localeCompare(name(b))).map((g) => ({ g })));
+  return { all, shown: all.filter((e) => !e.g || (D.group.has(e.g) && (!placed.has(e.g) || (e.again && placed.get(e.g).taken)))), placed };
+}
+export const roomOf = (state, D) => roomParts(state, D).shown;
+/** Change the list inside store.update: fn gets the entries on it, in order, and mutates them. */
+export function editRoom(state, D, fn) {
+  const { all, shown, placed } = roomParts(state, D), l = [...shown]; fn(l);
+  for (const e of l) if (e.g && !shown.includes(e) && placed.get(canonical(e.g, D))?.taken) e.again = 1;
+  const kept = new Set(l.filter((e) => e.g).map((e) => canonical(e.g, D)));
+  for (const g of Object.keys(state.interest)) if (isSaved(state, g) && shown.some((e) => e.g === canonical(g, D)) && !kept.has(canonical(g, D))) delete state.interest[g];
+  for (const g of kept) if (!Object.keys(state.interest).some((k) => isSaved(state, k) && canonical(k, D) === g)) state.interest[g] = 'want';
+  const out = l.map(tidyEntry); all.forEach((e, i) => { if (!shown.includes(e) && !(e.g && kept.has(e.g))) out.splice(Math.min(i, out.length), 0, e); }); // a course that has a term now keeps its place
+  if (out.length) (state.prefs ??= {}).room = out; else if (state.prefs) delete state.prefs.room;
+}
+export const shelf = (state, terms, D) => roomOf(state, D).filter((e) => e.g).map((e) => e.g);
+// Where a course is, for lists and filters: null, { term }, { term, taken: true }, or { room: true, rank } with rank 1 on top.
+let where = null; subscribe(() => { where = null; });
+export function whereIn(state, D) {
+  const { placed, shown } = roomParts(state, D), m = new Map(placed);
+  shown.forEach((e, i) => { if (e.g) m.set(e.g, { room: true, rank: i + 1 }); });
+  return (g) => m.get(canonical(g, D)) ?? null;
+}
+/** The same for the student's own saved plan. Cheap to call for every course: worked out once after each change. */
+export function whereInPlan(gid) {
+  const D = catalog(); if (!D) return null; const s = get();
+  if (where?.D !== D || where.s !== s) where = { D, s, at: whereIn(s, D) };
+  return where.at(gid);
 }
 
 // ---- picker order

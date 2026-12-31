@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
+import { indexCore } from '../../site/js/lib/data.js'; import * as S from '../../site/js/lib/store.js'; const { blank } = S; import * as P from '../../site/js/lib/planops.js';
 const T = (code) => ({ code, label: code, season: code.endsWith('03') ? 'fall' : 'spring', year: +code.slice(0, 4) });
 const O = (t, crn, g, x = {}) => ({ id: t + '-' + crn, t, crn, g, title: g, prof: ['A B'], u: 3, req: [], m: [], ...x });
 const off = [O('202603', '1', 'constitutional-law-i', { u: 4, req: ['first'] }), O('202603', '2', 'fallonly'), O('202701', '3', 'springy', { u: 2, u2: 4 }), O('202701', '4', 'biz'), O('202701', '5', 'biz', { u: 4 })];
@@ -24,9 +24,25 @@ test('units respect the range and the chosen section', () => {
   assert.equal(P.unitsOf({ g: 'springy' }, '202701', D).v, 2); assert.equal(P.unitsOf({ g: 'springy', u: 9 }, '202701', D).v, 4);
   assert.equal(P.unitsOf({ g: 'biz', crn: '5' }, '202701', D).v, 4); assert.equal(P.unitsOf({ g: null, custom: 'x', u: 3 }, '202703', D).v, 3);
 });
-test('saved courses: every old rating but "no" counts, and placed courses leave the list', () => {
-  const s = state({ interest: { springy: 'must', fallonly: 'want', biz: 'maybe', x: 'no' }, plan: { 202703: [{ g: 'fallonly' }] } });
-  assert.deepEqual(P.shelf(s, terms, D), ['biz', 'springy']); assert.equal(P.isSaved(s, 'x'), false);
+test('If there is room: old marks but "no" are on it by title, placed courses are not, and nothing is written until the student changes it', () => {
+  const s = state({ interest: { springy: 'must', fallonly: 'want', biz: 'maybe', x: 'no' }, plan: { 202703: [{ g: 'fallonly' }] } }), before = JSON.stringify(s), g = () => P.roomOf(s, D).map((e) => e.g ?? e.custom);
+  assert.deepEqual(g(), ['biz', 'springy']); assert.equal(P.isSaved(s, 'x'), false); assert.equal(JSON.stringify(s), before);
+  P.editRoom(s, D, (l) => { l.unshift(...l.splice(1, 1)); }); assert.deepEqual(g(), ['springy', 'biz']);
+  P.editRoom(s, D, (l) => { l.splice(1, 0, { g: null, custom: 'Own paper', kind: 'research', u: 3 }); l[0].prof = 'A B'; }); assert.deepEqual(g(), ['springy', 'Own paper', 'biz']); assert.equal(P.roomOf(s, D)[0].prof, 'A B');
+  s.plan['202703'] = []; assert.deepEqual([...g()].sort(), ['Own paper', 'biz', 'fallonly', 'springy'], 'an old mark returns when its course leaves the term');
+  P.editRoom(s, D, (l) => { l.splice(0, l.length); }); assert.deepEqual(s.interest, { x: 'no' }); assert.equal(s.prefs.room, undefined);
+  s.prefs.room = [null, 5, { g: 7 }, { custom: '' }, { g: 'gone', prof: 9 }, { custom: 'Fine', u: 'x', kind: 'odd' }]; assert.deepEqual(P.roomOf(s, D), [{ g: null, custom: 'Fine', kind: 'class' }], 'damaged data is skipped');
+});
+test('a course on the list keeps its place while it is on the schedule, and one taken before can be put on it again', () => {
+  const s = state({ interest: { biz: 'want', springy: 'want' } }), g = () => P.roomOf(s, D).map((e) => e.g); P.editRoom(s, D, (l) => { l.reverse(); }); assert.deepEqual(g(), ['springy', 'biz']);
+  s.sched['202701'] = { active: 0, list: [{ name: 'A', picks: ['3'] }] }; assert.deepEqual(g(), ['biz']); P.editRoom(s, D, (l) => { l[0].prof = 'A B'; }); s.sched = {}; assert.deepEqual(g(), ['springy', 'biz']);
+  s.plan['202603'] = [{ g: 'fallonly' }]; s.interest.fallonly = 'must'; assert.deepEqual(g(), ['springy', 'biz']); delete s.interest.fallonly; P.editRoom(s, D, (l) => { l.push({ g: 'fallonly' }); }); assert.deepEqual(g(), ['springy', 'biz', 'fallonly']);
+});
+test('where a course is: a term ahead, a term taken, or a place on the list', () => {
+  const s = state({ interest: { biz: 'want', springy: 'want' }, plan: { 202603: [{ g: 'constitutional-law-i' }], 202703: [{ g: 'fallonly' }] } }), at = P.whereIn(s, D);
+  assert.deepEqual(['constitutional-law-i', 'fallonly', 'biz', 'springy', 'nothing'].map(at), [{ term: '202603', taken: true }, { term: '202703' }, { room: true, rank: 1 }, { room: true, rank: 2 }, null]);
+  S.replaceAll(s); assert.equal(P.whereInPlan('biz'), null, 'no catalog yet'); S.useCatalog(D); assert.deepEqual(P.whereInPlan('biz'), { room: true, rank: 1 });
+  S.update('x', (x) => { x.plan['202801'] = [{ g: 'biz' }]; }); assert.deepEqual(P.whereInPlan('biz'), { term: '202801' }); assert.deepEqual(P.whereInPlan('springy'), { room: true, rank: 1 }); S.undo(); assert.equal(P.whereInPlan('biz').room, true);
 });
 test('picker ranks saved courses and season, hides first-term courses', () => {
   const r = P.rankFor('202703', state({ interest: { biz: 'must' } }), D).map((x) => x.g.id); assert.equal(r[0], 'biz'); assert.ok(!r.includes('constitutional-law-i')); assert.ok(!r.includes('springy'));
