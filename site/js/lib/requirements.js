@@ -1,7 +1,7 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf } from './store.js';
-import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork } from './planops.js';
-import { termLabel, seasonOf } from './format.js';
+import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf } from './planops.js';
+import { termLabel, seasonOf, nextTermCode } from './format.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
 export const SOURCES = {
@@ -85,6 +85,14 @@ function join(l, D) {
     const set = new Set([...(x.set ?? [x]), ...(y.set ?? [y])]); for (const z of set) z.set = set;
   }
   return l;
+}
+/** What the courses in "Want to take" are for: [[course as in resolve(), the one of ONE_OF it is used for, or undefined]]. The same rules as for courses with a term, on top of
+ *  what those already meet (items: from audit). A paper counts only when the student said which requirement it is for. */
+export function wantedFor(state, D, items) {
+  const at = nextTermCode(D.next), room = roomOf(state, D), get = (id) => items.find((i) => i.id === id), exp = get('exp');
+  const l = join(room.map((e) => ({ ...resolve(e, at, D), alone: isFieldwork(e, at, D) && partners(e, at, D, room).length > 0 })), D);
+  const jobs = assign(l, D.next, { pr: get('pr').status !== 'short', exp: () => exp.have + exp.planned });
+  return l.map((x) => [x, jobs.get(x)]);
 }
 // Is it certain that a course carries a mark such as `pr`? A later term has no listing yet, and some courses carried the mark only in some years.
 const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.g, x.term, D); return (x.settled ? [x.o] : here.length ? here : D.group.get(x.g)?.off ?? [x.o]).every((o) => o.req.includes(id)); };
