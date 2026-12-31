@@ -2,6 +2,8 @@
 import { h, mountIn, toast } from '../lib/dom.js';
 import { date, dayIn } from '../lib/format.js';
 import { encodeShare, decodeShare, makeBackup, readBackup } from '../lib/share.js';
+import { ROOM, roomOf } from '../lib/planops.js';
+import { catalog } from '../lib/store.js';
 import { evalsPanel } from '../components/evals.js';
 import { removeEvals } from '../lib/evals.js';
 import { siteBase, linkBox, saveFile } from '../components/share.js';
@@ -10,7 +12,7 @@ const summary = (s) => {
   const picks = Object.values(s.sched).reduce((n, x) => n + x.list.reduce((m, l) => m + l.picks.length, 0), 0);
   const planned = Object.values(s.plan).reduce((n, l) => n + l.length, 0);
   const n = (k, one) => `${k} ${k === 1 ? one : one.replace(/(class)$/, '$1e') + 's'}`;
-  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(Object.keys(s.interest).length, 'saved course')} and ${n(Object.keys(s.notes).length, 'note')}`;
+  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(catalog() ? roomOf(s, catalog()).length : 0, 'course')} on “${ROOM}” and ${n(Object.keys(s.notes).length, 'note')}`;
 };
 // In-page confirmation in place of a browser popup.
 function confirmBox(slot, text, yes, onYes) {
@@ -46,14 +48,14 @@ export async function mount(el, { store, params }) {
   const makeLink = async () => {
     const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: store.get() });
     if (url.length > 60000) return mountIn(moveSlot, h('p', 'You have too much saved to fit in a link. Download a backup file and load it on the other device.'));
-    mountIn(moveSlot, h('p.tag.warn.data-wrap', 'This link holds everything, including your notes, bids and saved courses. Send it only to yourself. It is not for classmates.'), linkBox(url, 'Link to move your data'));
+    mountIn(moveSlot, h('p.tag.warn.data-wrap', 'This link holds everything, including your notes, bids and your whole plan. Send it only to yourself. It is not for classmates.'), linkBox(url, 'Link to move your data'));
   };
 
   const backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup');
   mountIn(el, h('div.page.data',
     h('h1', 'Evaluations and backup'), incoming, evalsPanel(),
     h('section', backup,
-      h('p', 'Your schedule, plan, saved courses and notes are saved in this browser only. Download a backup to keep a copy. It does not include evaluations.'),
+      h('p', 'Your schedule, plan and notes are saved in this browser only. Download a backup to keep a copy. It does not include evaluations.'),
       h('div.row', h('button.btn', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
       file, restoreSlot, moveSlot,
       h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => confirmBox(wipeSlot, `This deletes ${summary(store.get())}, and any evaluations. It cannot be undone.`, 'Delete everything on this device', () => wipe(store)) }, 'Delete everything on this device')), wipeSlot)));

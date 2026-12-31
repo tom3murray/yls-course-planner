@@ -41,7 +41,7 @@ export function openScheduleBuilder({ D, store, term = D.next }) {
     return m;
   };
   const uses = () => { // what shapes the options without being on this screen
-    const s = store.get(); return [Object.entries(s.interest ?? {}).some(([g, v]) => v && offered.has(g)) && 'the courses you saved', Object.values(s.prefs?.profs ?? {}).some((v) => v === 'like' || v === 'avoid') && 'the professors you follow or avoid', evalsLoaded() && 'the evaluations you loaded', needsNow(s, D).length > 0 && 'what your degree still needs'].filter(Boolean);
+    const s = store.get(); return [Object.entries(s.interest ?? {}).some(([g, v]) => v && offered.has(g)) && 'your list “If there’s room”', Object.values(s.prefs?.profs ?? {}).some((v) => v === 'like' || v === 'avoid') && 'the professors you follow or avoid', evalsLoaded() && 'the evaluations you loaded', needsNow(s, D).length > 0 && 'what your degree still needs'].filter(Boolean);
   };
   const save = () => store.update('suggest settings', (s) => { s.prefs.suggest = { ...s.prefs.suggest, c: Object.fromEntries(KEEP.map((k) => [k, c[k]])), roles: { ...s.prefs.suggest?.roles, [term]: own } }; });
   const body = h('div.sg', { tabindex: '-1' }), set = (patch) => { c = { ...c, ...patch, shown: [] }; };

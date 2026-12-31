@@ -21,9 +21,9 @@ const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /
 const PAPER = { saw: ['Supervised Analytic Writing', `${PAPERS.saw} Ask a professor to agree before you rely on it.`, 'Paper courses of 3 units or more, if the professor agrees to supervise'],
   sp: ['Substantial Paper', `${PAPERS.sp} It can be written for a course. Ask the instructor to agree before you rely on it.`, 'Paper courses'] };
 
-// x: {term} from a term, or {need: requirement id}. ctx comes from views/plan.js.
-export function openPick(x, { D, store, search, open, list, whole, later, nextOpen, dropIn, change, openCustom, sayHits, say, schedName, move, mark }) {
-  const need = x.need, view = () => reqsView(store.get(), D), itemOf = (v = view()) => [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === need), item = need && itemOf();
+// x: {term} from a term or from the list "If there's room" (term ROOM), or {need: requirement id}. ctx comes from views/plan.js.
+export function openPick(x, { D, store, search, open, list, ROOM, whole, later, nextOpen, dropIn, change, openCustom, sayHits, say, schedName, move, mark }) {
+  const need = x.need, placeName = (t) => (t === ROOM ? P.ROOM : termLabel(t)), view = () => reqsView(store.get(), D), itemOf = (v = view()) => [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === need), item = need && itemOf();
   const fits = item?.fit ? (x) => x.torts || (item.fit === 'either' && x.crim) : FITS[need] ?? (() => true), asPaper = PAPER[need], open_ = [...(nextOpen ? [D.next] : []), ...later], soonEnough = item?.by ? open_.filter((t) => t <= item.by) : open_, when = soonEnough.length ? soonEnough : open_; // by: a course after that term would not count
   const firstDraft = () => { // the soonest term with room; a paper goes in the last term before its deadline
     const { pen } = view();
@@ -34,7 +34,7 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
   const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; draw(); sayHits(q, hits.length); },
     onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (q.value.trim() && hits.length) { ul.querySelector('button:not([aria-disabled])')?.click(); q.value = ''; draw(); q.focus(); } } });
   const refresh = () => {
-    const l = list(term), here = `${termLabel(term)} has ${l.length ? P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)) : 'no courses yet'}`;
+    const l = list(term), here = term === ROOM ? (l.length ? `${count(l.length, 'course')} on this list` : 'Nothing on this list yet') : `${termLabel(term)} has ${l.length ? P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)) : 'no courses yet'}`;
     if (need) { const i = itemOf() ?? item; mountIn(intro, h('p', i.help || (asPaper ? asPaper[1] : i.status === 'short' ? i.step ?? i.text : i.text), !i.help && i.sub && ` ${i.sub}.`), mark(need, i, () => { draw(); intro.querySelector('button')?.focus(); })); mountIn(counted, courseList(i, (c, to) => { move(c, to); draw(); ready(); (counted.querySelector('button') ?? close_())?.focus(); })); }
     say(total, need ? `${nameOf(item)}: ${progress(itemOf() ?? item).toLowerCase()}. ${here}.` : `${here}.`);
   };
@@ -42,7 +42,7 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
   const add = (e) => store.update('plan', dropIn(term, e)), extra = asPaper ? { tag: need } : {};
   // One line of the list. entry: what to add; facts: the small print.
   function line({ title, facts, tag, entry, done }) {
-    const li = h('li'), into = term === D.next ? schedName() : termLabel(term);
+    const li = h('li'), into = term === D.next ? schedName() : placeName(term);
     const paint = () => {
       const on = done();
       mountIn(li, h('div.grow', h('strong', title), ' ', tag && h('span.tag', tag), h('span.muted.small', facts)), btn(on ? '.plan-added' : '', on ? [icon('check'), 'Added'] : 'Add', () => {
@@ -59,8 +59,9 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
   }
   const inTerm = (g) => () => list(term).some((e) => e.g === g);
   function course({ g, p, placed }) { // a later term: what past terms suggest
+    if (term === ROOM) { const u = P.unitsOf({ g: g.id }, term, D), at = ['fall', 'spring'].filter((k) => (g.fc?.[k] ?? 0) >= 0.5); return line({ title: g.title, entry: { g: g.id }, done: inTerm(g.id), facts: [P.rangeText(u.lo, u.hi), at.length ? `likely in ${at.join(' and ')}` : 'not offered often'].join(', ') }); }
     const season = seasonOf(term), who = likelyTeacher(g, season, D), u = P.unitsOf({ g: g.id }, term, D), off = placed?.filter((t) => t !== term) ?? [];
-    return line({ title: g.title, tag: off.length ? 'In ' + off.map(termLabel).join(', ') : P.isSaved(store.get(), g.id) && 'In your plan', entry: P.makeEntry(g.id, term, D), done: inTerm(g.id),
+    return line({ title: g.title, tag: off.length ? 'In ' + off.map(termLabel).join(', ') : !top.has(g.id) && P.whereIn(store.get(), D)(g.id)?.room && P.ROOM, entry: P.makeEntry(g.id, term, D), done: inTerm(g.id),
       facts: [P.rangeText(u.lo, u.hi), `${chance(p).toLowerCase()} in ${season}`, who && `likely ${who.name}`].filter(Boolean).join(', ') });
   }
   function section(o) { // next semester: real classes, which go on the schedule
@@ -79,20 +80,25 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
     const rank = (v) => { const x = o(v), narrow = x.en === 'clinic' || P.NARROW.test(x.title) || x.req.includes('nodrop') || (need === 'pr' && x.req.includes('exp')); return [need ? (narrow ? 2 : about?.test(x.title) || (need === 'pr' && x.req.includes('nybar')) ? 0 : 1) : soon ? x.req.filter((r) => r !== 'nybar').length : 0, soon ? 0 : +(missingPre({ ...x, t: term }, all, D).length > 0), need && soon ? -P.standing(g(v), D) : 0]; };
     return l.map((v) => [rank(v), v]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(([, v]) => v);
   }
+  let top = new Map(); // courses on the list that could go in this term, offered first while it has space
   function draw() {
     const text = q.value.trim(), soon = term === D.next;
     if (need && when.length > 1) mountIn(terms, when.map((t) => btn('', termLabel(t), () => { term = t; shown = 30; draw(); terms.children[when.indexOf(t)].focus(); }, { 'aria-pressed': String(t === term) })));
     if (soon) { const o = text ? search.offerings(term, text) ?? [] : byTitle(D.byTerm.get(term)); hits = o.filter((y) => D.group.has(y.g) && !y.req.includes('first') && fits(resolve({ g: y.g, crn: y.crn }, term, D))); }
     else hits = P.rankFor(term, whole(), D, (text && search.groups(text)) || undefined).filter(({ g }) => !need || fits(resolve({ g: g.id }, term, D)));
+    if (term === ROOM) { const at = P.whereIn(store.get(), D); hits = hits.filter(({ g }) => { const w = at(g.id); return !w || w.room || w.taken; }); }
     if (!text) hits = sorted(hits, soon);
-    say(head, soon ? `${count(hits.length, 'class', 'classes')} in ${termLabel(term)}. Adding one puts it on ${schedName()}.` : `The ${termLabel(term)} list is not out yet. Chances and professors are our estimates from past terms.`);
+    const gid = (v) => (soon ? v.g : v.g.id), offer = !text && term !== ROOM && P.totalUnits(list(term), term, D) < P.HIGH ? P.roomOf(store.get(), D).filter((e) => e.g && hits.some((v) => gid(v) === e.g && (soon || v.p >= P.WEAK))).slice(0, 3) : [];
+    top = new Map(offer.map((e, i) => [e.g, i])); const first = hits.filter((v) => top.has(gid(v))).sort((a, b) => top.get(gid(a)) - top.get(gid(b))); hits = [...first, ...hits.filter((v) => !top.has(gid(v)))];
+    say(head, term === ROOM ? 'New courses go to the end of your list. When they run is our estimate from past terms.' : soon ? `${count(hits.length, 'class', 'classes')} in ${termLabel(term)}. Adding one puts it on ${schedName()}.` : `The ${termLabel(term)} list is not out yet. Chances and professors are our estimates from past terms.`);
     const own = asPaper && !text && line({ title: 'A paper without a course', facts: `Supervised research, ${count(RULES[need], 'unit')}`, entry: { g: null, custom: asPaper[0], kind: 'research', u: RULES[need] }, done: () => list(term).some((e) => !e.g && e.tag === need) });
     ul.replaceChildren(...(own ? [own, h('li.plan-sep', h('h3', asPaper[2]))] : []), ...hits.slice(0, shown).map(soon ? section : course));
+    if (first.length) { const at = own ? 2 : 0; if (hits.length > first.length) ul.children[at + first.length].before(h('li.plan-sep', h('h3', 'Other courses'))); ul.children[at]?.before(h('li.plan-sep', h('h3', P.ROOM))); }
     if (!hits.length) ul.append(h('li.plan-none', text ? 'No course matches. Try fewer letters.' : `No course that counts is expected in ${termLabel(term)}. Try another term.`));
     mountIn(more, hits.length > shown && btn('', 'Show more', () => { shown += 60; draw(); }), !need && btn('.link', 'Add something not listed', () => { close(); openCustom(term); }));
     q.hidden = need && !text && hits.length < 9; refresh();
   }
   draw(); ready();
-  close = open(need ? nameOf(item) : 'Add to ' + termLabel(term), h('div.stack', need && intro, need && counted, have, need && when.length > 1 && h('div.stack', h('h3', 'When will you take it?'), terms), q, head, ul, more,
+  close = open(need ? nameOf(item) : 'Add to ' + placeName(term), h('div.stack', need && intro, need && counted, have, need && when.length > 1 && h('div.stack', h('h3', 'When will you take it?'), terms), q, head, ul, more,
     h('div.plan-pickfoot', total, h('span.grow'), btn('.primary', 'Done', () => close()))), { wide: true });
 }
