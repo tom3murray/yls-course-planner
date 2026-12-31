@@ -8,31 +8,39 @@ Sources, all public, read December 31, 2026:
 - **C**: Registrar, [Course Registration](https://law.yale.edu/about-yale-law-school/offices-services/registrar/course-registration) and the [Spring 2027 slides](https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf).
 - **G**: Registrar, [Grades at Yale Law School](https://law.yale.edu/about-yale-law-school/offices-services/registrar/grades-yale-law-school).
 - **J**: Registrar, [Joint Degrees](https://law.yale.edu/sites/default/files/area/department/registrar/document/joint-degree-policies.pdf), dated 9/11/2026.
+- **M**: Registrar, [ABA 303 Requirements memo](https://law.yale.edu/sites/default/files/area/department/registrar/document/aba-standard-303.pdf) to all students.
+- **P**: earlier Bulletins, chapter Academic Requirements and Options: 2023-24, 2024-25, and 2025-26. A student follows the first-term rules of the year they started.
 - **K**: the official calendars for [2026-27](https://law.yale.edu/sites/default/files/area/department/academic-affairs/documents/26-27calendar.pdf) and [2027-28](https://law.yale.edu/sites/default/files/area/department/academic-affairs/documents/27-28calendar.pdf).
 
 | Rule | Source |
 |---|---|
-| 83 units; 66 after the first term; 64 in scheduled classes or direct instruction | B |
-| Six full terms in residence; 12 to 16 units a term unless a dean and the registrar approve | B |
-| First term: five credit/fail courses, 17 units | B |
-| Criminal Law and Administration, after the first term | B |
+| 83 units; 66 after the first term (67 for Fall 2023 and earlier); 64 in scheduled classes or direct instruction | B 59, P |
+| Units from another school or department, field placements, and co-curricular work are never part of the 64, so joint-degree units are not | B 61, footnote |
+| No degree while incomplete work is on the record | B 59 |
+| Six full terms in residence; 12 to 16 units a term unless a dean and the registrar approve. The minimum covers the last term too | B 59 |
+| First term from Fall 2025: Constitutional Law, Contracts, Procedure, Torts and Regulation, and Introduction to Legal Analysis and Writing, credit/fail, 17 units. Criminal Law and Administration comes later | B 59-61, P (2025-26) |
+| Fall 2024: the same, but either Torts or Criminal Law in the first term, and the other one later | P (2024-25) |
+| Fall 2023: Constitutional Law, Contracts, Criminal Law and Administration, and Procedure, 16 units. Torts and Regulation comes later | P (2023-24) |
 | Professional responsibility: one course of at least 2 units | B |
 | 6 experiential units | B |
 | Two cross-cultural competency experiences if matriculating Fall 2023 or later: orientation, then a designated program, clinic, or placement. A student in any clinic or placement needs the second one by the first of these, whatever supplies it. YLS:Courses also marks some regular classes | B 60 |
-| Supervised Analytic Writing: 3 units, graded, Pass or higher, only one. In a credit/fail course, a student who meets it there must receive a grade | B 57, 62-63, W |
-| Substantial Paper: 2 units, graded or credit/fail | B, W |
+| Supervised Analytic Writing: 3 units, certified with a grade of Pass or higher, only one. In a credit/fail course, a student who meets it there must receive a grade | B 57, 62-63, W |
+| Substantial Paper: 2 units, graded (Pass or higher) or credit/fail. Written in a seminar or course, supervised research, or the Intensive Semester, so not in a reading group or on a journal | B 62-63, W |
 | One of the two certified with a final grade before registering for the penultimate term: August 1 for a fall penultimate term, last day of fall exams for a spring one (December 22 in 2026 and in 2027, K). Usually the fifth term, the fourth for joint-degree students | B, W |
 | 51 graded units after the first term, 9 of them in the second term | B |
-| One course meets at most one of PR, SAW, Substantial Paper, experiential | B |
+| One course meets at most one of PR, SAW, Substantial Paper, experiential | B 60, M |
+| The seminar and fieldwork of one clinic meet only one of these in a semester | M |
 | Up to 5 ungraded units in student-directed programs | B |
-| Supervised research, supervised reading, and reading groups: 10 units in total, 6 of research and reading a term, 3 of reading a term, 4 of reading groups in total | B (the 3-unit reading limit is also in the 2025-26 text) |
-| Outside courses: up to 12 units, one a term, never for a writing requirement; no more than 6 units of foreign language study. They are graded on the Law School scale | B 68, C |
+| Supervised research, supervised reading, and reading groups: 10 units in total, 6 of research and reading a term, 3 of reading a term, 4 of reading groups in total. More than 3 of research and reading with one supervisor in a term needs the registrar's permission | B 66 (the 3-unit reading limit is also in the 2025-26 text) |
+| Outside courses: up to 12 units, ordinarily one a term, never for a writing requirement; no more than 6 units of foreign language study. They are graded on the Law School scale | B 68, C |
 | Joint degrees: up to 12 units and one of the six terms come from the other program. The credit counts toward the graded units. Transfer students are not eligible | J, B 68, G |
 | Transfers: at most 28 units, and at least four terms at Yale. Graded transfer credit counts toward the graded units | B (Advanced Standing), G |
+| Intensive Semester: up to 12 units, at least 3 graded, only once, in the fourth or fifth term and never the last | B 66-67 |
+| A failed course may be repeated for credit, and a required one must be | B 61 |
 | Clinic fieldwork earns experiential credit only with its seminar in the same term | B 60 |
 
 ## Our interpretations
-- **64 units.** The Bulletin's footnote lists what counts and excludes field placements, co-curricular credit, and other schools. It does not name supervised research or reading groups, so we leave them out to be safe. An externship listing with no separate seminar is left out whole.
+- **64 units.** The Bulletin's footnote lists what counts and excludes field placements, co-curricular credit, and other schools. It does not name supervised research or reading groups, so we leave them out to be safe, and say that the Bulletin does not settle it. When a joint-degree student's running total covers a term at the other school, up to 12 units of it are left out here, in case they come from there. An externship listing with no separate seminar is left out whole.
 - **Graded units.** "Graded or credit/fail" courses count as graded. Courses outside the Law School count as graded, because the registrar says they are graded on the Law School scale (C, G). One taken credit/fail would not count.
 - **Student-directed programs** are not defined in that sentence. We count journals, moot court, and similar entries, not reading groups.
 - **SAW and Substantial Paper** count only when the student sets `tag`. A listing cannot show which paper a supervisor accepted.
@@ -45,7 +53,12 @@ Sources, all public, read December 31, 2026:
 - If the start term is set and has no courses, the 17 first-term units are credited, except for transfers.
 - **Which courses fill a term.** The plan's entries. If a term up to the next one has none, the picks in its active schedule (`effectiveTerm` in `planops.js`, used by the board too). Terms before the start or marked away hold nothing.
 - **Units** come from `unitsOf` in `planops.js` only. A variable-unit course counts at its minimum, and totals show the range.
-- **Repeats** of the same course add no units. Reading groups, supervised work, directed research, externships, workshops, advanced clinics, and yearlong courses are exempt. The Bulletin lets a student repeat a failed course for credit, which we do not track.
+- **Repeats.** The Bulletin has no general rule against credit for a repeated course, so a course in two terms counts twice, with a note to ask the registrar. Near the end the headline asks too, if the 83 depend on it. Reading groups, supervised work, directed research, externships, workshops, clinics, and yearlong courses carry no note. The same course twice in one term is a slip and counts once.
+- **Fall 2024 entrants.** The plan fills in today's five first-term courses for everyone. If that list is untouched, we do not take it as proof of Torts: the item reads "Criminal Law or Torts", and either one in a later term meets it. If the first term lists Criminal Law, Torts is what is left. Transfers follow the current rule.
+- **Clinic halves** (`set`, from `pair` in the catalog) move together. The half that can meet both requirements carries the choice.
+- **Possible and Check.** Professional responsibility and the second cross-cultural experience read "Possible" when the term has no listing yet and the course has not carried the mark every time, or when the student chose a course that YLS:Courses does not list for it. For a finished term, professional responsibility then reads "Check".
+- **Intensive Semester** is supervised research with "Intensive Semester" in its title. It stays out of the 10-unit limit and the per-term limits, and 3 of its units count as graded, the least allowed.
+- **A verdict before every past term is entered.** "On track so far" means that no gap is larger than 16 units in every open or missing term could close. It says nothing about terms not entered.
 - **Two marked SAWs.** The first course of 3 or more units counts; the other gets a warning. Smaller marked pieces may be parts of one paper.
 - **Earlier credit** (`profile.credit`). For a transfer it is added to everything here. For anyone else it is a running total through the term before `credit.asOf` (or before the next term if unset), so listed courses are never counted twice. All of it counts as scheduled classes.
 - **Transfers** get two terms of residence for their first school and no first-term or second-term rules. The number of terms and the 28-unit limit come from the Bulletin.
@@ -56,7 +69,7 @@ Sources, all public, read December 31, 2026:
 - Which appointments may supervise a SAW or Substantial Paper. W says only instructors with particular appointments may, and the list is on a page that needs a Yale sign-in.
 - Any cap on field placements or on the number of clinics. None is printed in the public sources.
 - Whether the 5-unit limit on ungraded student-directed programs also covers reading groups.
-- How the Intensive Semester (up to 12 units) relates to the 10-unit limit on supervised research. The planner does not model it.
+- How the Intensive Semester relates to the 10-unit limit on supervised research. The planner tells the student to ask.
 
 ## Plan entries without a listing
 `{custom: title, u, kind?}`. `kind` is `research`, `reading`, `group`, `student`, `outside`, `field`, or `class`. Without it, the kind is guessed from the title.
