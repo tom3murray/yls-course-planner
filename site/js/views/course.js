@@ -44,11 +44,11 @@ function gonePage(el, back, g, D) {
   const once = g.off.length === 1 && last[0], names = once && once.prof.map((n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; });
   const said = once && [once.u && units(once), once.ev && workWords(once).toLowerCase(), once.en && `${ENROLL[once.en].toLowerCase()} enrollment`].filter(Boolean).join(', ');
   el.append(h('div.page.course', back, h('h1', g.title),
-    h('div.course-lede', h('p', h('strong', 'No longer offered.'), terms.length === 1 ? ` Listed once, in ${termLabel(terms[0])}` : ` Listed in ${terms.length} terms from ${termLabel(terms[0])} to ${termLabel(terms.at(-1))}`, names?.length > 0 && [', with ', list(names)], '.', said && ` ${said[0].toUpperCase()}${said.slice(1)}.`),
+    h('div.course-lede', h('p', h('strong', `Not listed since ${termLabel(terms.at(-1))}.`), terms.length === 1 ? ' Listed only that term' : ` Listed in ${terms.length} terms, the first in ${termLabel(terms[0])}`, names?.length > 0 && [', with ', list(names)], '.', said && ` ${said[0].toUpperCase()}${said.slice(1)}.`),
       h('p', h('a', { href: last[0].href, target: '_blank', rel: 'noopener' }, `${last[0].t < '201803' ? 'Read its description' : 'See it'} in the ${year}–${year + 1} bulletin (PDF)`)),
       profs.map(([p, l]) => h('p', `In ${termLabel(D.next)}, `, h('a', { href: '#/prof/' + p.id }, p.name), ' teaches ', list(l.slice(0, 3).map(courseLink)), '.'))),
     whoTeaches(yearsTable(byProfessor({ ...g, off: [] }, D, g.off), { D, codes: codesOf(D) })),
-    !once && h('section', h('h2', 'Every time it was listed'), pastTable(g.off, { D, open: true }))));
+    !once && h('section', h('h2', 'Every time it was listed'), pastTable(g.off, { D, title: g.title, open: true }))));
 }
 
 export async function mount(el, { D, store, params }) {
@@ -58,7 +58,7 @@ export async function mount(el, { D, store, params }) {
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1), listed = g.off.filter((o) => o.t === next), ctx = { D, store, term: next };
   // Enrollment, earlier years, and evaluations saved in this browser. A short wait keeps the page from changing under the reader.
   let past; const before = h('div'), since = h('span');
-  const sized = loadSizes(), olds = old.then((P) => { const off = past = P?.group.get(g.id)?.off, t = pastTable(off, { D }); if (t) { before.append(t); since.textContent = ` First listed in ${termLabel(off.map((o) => o.t).sort()[0])}.`; } });
+  const sized = loadSizes(), olds = old.then((P) => { const off = past = P?.group.get(g.id)?.off, t = pastTable(off, { D, title: g.title }); if (t) { before.append(t); since.textContent = ` First listed in ${termLabel(off.map((o) => o.t).sort()[0])}.`; } });
   await Promise.race([Promise.all([loadEvals(), sized, olds]), soon(300)]);
 
   // ---- short facts

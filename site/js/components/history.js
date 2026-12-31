@@ -54,23 +54,23 @@ export function historyTable(gid, { D, current = null }) {
 }
 // ---- the years before the catalog, folded away under the table
 const secName = (s) => (/^\d/.test(s) ? 'Group ' : 'Section ') + s;
-function pastRow(o, { D, slugs, multi, prof }) {
+function pastRow(o, { slugs, multi, prof, title }) {
   const names = (list) => list.map((n, i) => [i ? ' ' : '', h('span.hist-name', slugs.has(n) ? h('a', { href: '#/prof/' + encodeURIComponent(slugs.get(n)) }, n) : n, i < list.length - 1 && ',')]);
-  const term = [h('a', { href: o.href, target: '_blank', rel: 'noopener', title: 'Open this page of the bulletin (PDF)' }, termLabel(o.t)), multi && o.sec && h('span.hist-sec', ' ' + secName(o.sec))], others = prof && o.prof.filter((n) => n !== prof), g = D.group.get(o.g);
+  const term = [h('a', { href: o.href, target: '_blank', rel: 'noopener', title: 'Open this page of the bulletin (PDF)' }, termLabel(o.t)), multi && o.sec && h('span.hist-sec', ' ' + secName(o.sec))], others = prof && o.prof.filter((n) => n !== prof);
   const said = [o.ev && workWords(o), o.en && ENROLL[o.en].toLowerCase() + ' enrollment'].filter(Boolean).join(', '), stated = said && h('span.hist-with', said[0].toUpperCase() + said.slice(1)); // only some entries say; no column of blanks
   return h('tr', { role: 'row' },
     prof ? [h('th.hist-class', { role: 'rowheader', scope: 'row' }, h('a', { href: '#/course/' + encodeURIComponent(o.g) }, o.title), others.length > 0 && h('span.hist-with', 'With ', names(others)), stated), cell('hist-term', term)]
-      : [h('th.hist-term', { role: 'rowheader', scope: 'row' }, term), cell('hist-prof', o.prof.length ? names(o.prof) : quiet('Not named'), g && slug(o.title) !== slug(g.title) && h('span.hist-with', `Listed as “${o.title}”`), stated)],
+      : [h('th.hist-term', { role: 'rowheader', scope: 'row' }, term), cell('hist-prof', o.prof.length ? names(o.prof) : quiet('Not named'), title && slug(o.title) !== slug(title) && h('span.hist-with', `Listed as “${o.title}”`), stated)],
     cell('hist-units', o.u ? [units(o).replace(/ units?$/, ''), extra(o.u === 1 && !o.u2 ? ' unit' : ' units')] : quiet('Varied')));
 }
 const slug = (t) => t.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '');
-/** Classes from lib/past.js. open: shown at once, for a course with nothing newer. Only what the bulletin says is shown. null without rows. */
-export function pastTable(off, { D, prof, open = false }) {
+/** Classes from lib/past.js. title: the course's own, so that a row can say when it had another. open: shown at once, for a course with nothing newer. Only what the bulletin says is shown. null without rows. */
+export function pastTable(off, { D, prof, title, open = false }) {
   if (!off?.length) return null;
   const list = [...off].sort((a, b) => b.t.localeCompare(a.t) || a.title.localeCompare(b.title) || /^\d/.test(a.sec) - /^\d/.test(b.sec) || a.sec.localeCompare(b.sec, 'en', { numeric: true }));
   const n = new Map(); for (const o of list) n.set(o.t + o.g, (n.get(o.t + o.g) ?? 0) + 1);
   const slugs = new Map(D.profs.map((p) => [p.name, p.id])), body = h('tbody', { role: 'rowgroup' }), more = h('button.btn.hist-more', { type: 'button', onClick: () => { const at = body.children.length; fill(list.length); body.children[at]?.querySelector('a')?.focus(); } });
-  const fill = (to) => { body.append(...list.slice(body.children.length, to).map((o) => pastRow(o, { D, slugs, multi: n.get(o.t + o.g) > 1, prof }))); more.hidden = body.children.length >= list.length; more.textContent = `Show all ${list.length}`; };
+  const fill = (to) => { body.append(...list.slice(body.children.length, to).map((o) => pastRow(o, { slugs, multi: n.get(o.t + o.g) > 1, prof, title }))); more.hidden = body.children.length >= list.length; more.textContent = `Show all ${list.length}`; };
   const heads = [...(prof ? ['Class', 'Term'] : ['Term', 'Professor']), 'Units'];
   const table = [h('p.hist-note', 'As listed in the yearly bulletin, which is printed before the year starts, so a class may have changed or not run. Each term opens its page (PDF).'),
     h('table', { role: 'table', 'aria-label': prof ? `Earlier classes taught by ${prof}` : 'Earlier years' }, h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map((t) => h('th', { role: 'columnheader', scope: 'col', class: t === 'Units' && 'hist-units' }, t)))), body), more];

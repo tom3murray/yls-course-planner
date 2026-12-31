@@ -70,7 +70,7 @@ const TESTS = {
 // Links such as #/courses/exp come from a degree requirement and open the list with that filter on.
 const NEEDS = { exp: { kind: 'exp' }, pr: { kind: 'pr' }, ccc: { kind: 'ccc' }, crim: { kind: 'crim' }, writing: { work: 'paper' } };
 const ethics = (r) => !r.part && /ethics|professional responsib|legal profession\b/i.test(r.g.title);
-const PARTS = ['', 'Clinics, reading groups and workshops', 'Fieldwork and directed research', 'No longer offered'];
+const PARTS = ['', 'Clinics, reading groups and workshops', 'Fieldwork and directed research', 'Not listed in recent years'];
 
 // Remembered while the page stays open, for each view on its own.
 const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: 'big', open: { next: false, long: false }, active: { next: null, long: null } };
@@ -161,8 +161,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function goneRow({ g, terms }) { // only when it ran and who taught it: it cannot be planned
     const [ran, often] = ranWords(terms, index.codes, term), usual = usualTeachers(g, D), names = usual?.list.map((t) => t.name) ?? lastTeachers(g, D), row = h('article.crow', { 'data-gid': g.id, tabindex: '-1', 'aria-label': g.title, onClick: opens(() => go('course/' + encodeURIComponent(g.id))) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title)), g.off.at(-1).u != null && h('p.muted', units(g.off.at(-1))), h('p.cwhy', found.who.length ? taughtWords(g) : '')),
-      cell('c-who', names.length > 0 && [usual ? (terms.size > 1 ? 'Usually ' : '') : 'Varied, last ', profLinks({ prof: names }, D)]), cell('c-size'), cell('c-line', `Last listed ${ran}. No longer offered`),
-      cell('c-ran', 'Last listed ', ran, w(', '), h('small', often)), cell('c-soon.muted', 'No longer offered'), h('div.cacts'));
+      cell('c-who', names.length > 0 && [usual ? (terms.size > 1 ? 'Usually ' : '') : 'Varied, last ', profLinks({ prof: names }, D)]), cell('c-size'), cell('c-line', `Not listed since ${ran}`),
+      cell('c-ran', 'Last listed ', ran, w(', '), h('small', often)), cell('c-soon.muted', 'Not listed since then'), h('div.cacts'));
     row.refresh = () => {}; return row;
   }
   function taughtWords(g) { // why a search for a professor found this course, unless the row names them already
