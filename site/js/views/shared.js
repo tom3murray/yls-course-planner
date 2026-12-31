@@ -9,7 +9,7 @@ import { blank } from '../lib/store.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { totals, conflicts } from '../lib/schedule.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, classTable } from '../components/offer.js';
+import { openOffering, classTable, byExam } from '../components/offer.js';
 
 // Weekday gaps of an hour or more, 8:30 AM to 6:30 PM, when neither list has class.
 function freeTime(list) {
@@ -42,8 +42,8 @@ function schedule(el, { D, store, data }) {
   if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
   const t = totals(list), clashes = conflicts(list), wide = matchMedia('(min-width:1000px)');
   const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store }) });
-  const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 62 - (list.some((o) => !o.m.length) ? 48 : 0) : 0 });
-  const table = h('div'), drawTable = () => mountIn(table, classTable(list, { D, store, tones: tones(list), label: 'Classes' }));
+  const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
+  const table = h('div'), drawTable = () => mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), label: 'Classes' }));
   const head = h('div.next-acts');
   const same = () => { const l = store.schedOf(term).list, key = (c) => [...c].sort().join(); return l.findIndex((x) => key(x.picks) === key(list.map((o) => o.crn))); };
   function drawActs() { // once it is among the student's own schedules, the way there takes the place of the copy

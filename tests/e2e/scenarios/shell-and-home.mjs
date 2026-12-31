@@ -9,9 +9,9 @@ export default {
   async 'Back closes a dialog and stays on the page'(t) {
     const s = await t.open({ state: seeded() });
     await s.goto('courses'); await t.nav(s.page, '');
-    const { a } = sample(), opener = s.page.getByRole('table', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true });
+    const { a } = sample(), opener = s.page.getByRole('list', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true });
     await opener.click(); await s.page.getByRole('dialog').waitFor();
-    assert.deepEqual(await at(s.page), { hash: '#/', open: 1, dlg: 1, locked: true });
+    assert.deepEqual(await at(s.page), { hash: '#/', open: 1, dlg: 1, locked: false }, 'the page beside it stays in use');
     await back(s.page);
     assert.deepEqual(await at(s.page), { hash: '#/', open: 0, dlg: 0, locked: false });
     // Closed another way, the dialog leaves nothing behind: one Back goes to the page before.
@@ -73,7 +73,7 @@ export default {
       await add.click(); await s.page.waitForFunction(() => location.hash === '#/next'); await t.ready(s.page);
       const full = await t.open({ width, height, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }] } } } }); await full.goto();
       assert.equal(await full.page.locator('main').getByRole('link', { name: 'Add classes' }).count(), 1, 'still one way to add ' + at);
-      assert.ok(await full.page.getByRole('table', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true }).isVisible());
+      assert.ok(await full.page.getByRole('list', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true }).isVisible());
       assert.equal((await stateOf(full.page)).sched[next].list[0].picks[0], a.crn);
     }
   },

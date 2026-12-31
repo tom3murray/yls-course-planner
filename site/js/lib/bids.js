@@ -44,6 +44,12 @@ export function phaseFor(term, today = new Date()) {
   const id = t < bid.start ? 'before' : t <= bid.end ? 'bidding' : t < res.start ? 'review' : t < add.start ? 'results' : t <= add.end ? 'adddrop' : 'done';
   return { id, label: PHASE[id], estimate: dates.every((x) => x.source === 'Usual timing in past cycles'), dates };
 }
+/** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: what they said under Bidding. how: enrollHow(o). */
+export function seatStep(o, id, status, how = '') {
+  if (id === 'done' || id === 'review' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
+  if (id === 'results' || id === 'adddrop') return status === 'wait' ? 'On the waitlist' : status === 'out' ? 'Not in: choose a replacement' : 'Check that you have a seat';
+  const apply = /application/i.test(how); return o.en === 'limited' ? 'Rank it when you bid' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
+}
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
 const RANK = { must: 0, want: 0, maybe: 0 };
 const takenBy = (state, D) => planops.takenMap?.(state, D) ?? new Map();

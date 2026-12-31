@@ -1,11 +1,8 @@
 // Week grid. week({offerings, onPick?, fill?, empty?}) -> {el, set({offerings, fill, empty})}
 // fill: how many pixels the hours may take, so that the whole day fits a given space. empty: what a week with no classes says.
 import { h, icon } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, timeRange, time, date, lastName, workWords } from '../lib/format.js';
-import { examIssues } from '../lib/schedule.js';
+import { DAYS, DAYS_LONG, timeRange, time, surnames } from '../lib/format.js';
 import { lastSize, sizeWords } from '../lib/sizes.js';
-import { TERM_DATES } from '../lib/dates.js';
-import { examWhen, hasExam } from './offer.js';
 
 // The names students use, for a narrow column. A word that is still too wide is abbreviated (fitWord), so none is cut by the edge.
 const SHORT = { administration: 'Admin', amendment: 'Amend.', administrative: 'Admin', advanced: 'Adv.', business: 'Biz', civil: 'Civ', constitutional: 'Con', corporate: 'Corp.', corporations: 'Corps', criminal: 'Crim', environmental: 'Envtl.', federal: 'Fed', government: "Gov't", international: "Int'l", introduction: 'Intro', litigation: 'Lit.', organizations: 'Orgs', regulation: 'Reg.', securities: 'Sec.', taxation: 'Tax', and: '&' };
@@ -35,7 +32,7 @@ export function tones(list, keep = true) { // keep: false for schedules that are
   return m;
 }
 
-const profs = (o) => (o.prof ?? []).map(lastName).join(', ');
+const profs = (o) => surnames(o.prof ?? []);
 const hourLabel = (m) => `${Math.floor(m / 60) % 12 || 12} ${m < 720 || m >= 1440 ? 'AM' : 'PM'}`;
 
 // Side-by-side lanes: blocks that overlap (directly or in a chain) share the column width.
@@ -52,17 +49,6 @@ function layout(blocks) {
   }
   close();
   return blocks;
-}
-
-// Exams in the order they happen. Exams with no date yet come last and say so. Then the classes without one: the catalog gives no due dates for papers.
-const far = { month: 'long', day: 'numeric' }, WORK = { Paper: 'paper', 'Short papers': 'short papers' };
-const period = (t) => { const [a, b] = TERM_DATES[t]?.exams ?? []; return a ? `Exam period: ${date(a, far)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : date(b, far)}` : ''; };
-function examStrip(list) {
-  const dated = list.filter((o) => o.ex).sort((a, b) => a.ex.s.localeCompare(b.ex.s) || (a.ex.at ?? 1e4) - (b.ex.at ?? 1e4)), all = [...dated, ...list.filter((o) => !o.ex && hasExam(o))];
-  const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
-  const none = list.filter((o) => !all.includes(o)), when = list.length ? period(list[0].t) : '';
-  return list.length ? (color) => h('div.week-exams', h('h3', all.length ? 'Exams' : 'No exams'), all.length > 0 && h('ul', all.map((o) => h('li.week-t' + color.get(o.g) + (hit.has(o.id) ? '.is-clash' : ''), h('strong', examWhen(o)), ` ${o.title}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}`))),
-    h('p', none.length > 0 && h('span', all.length > 0 && 'No exam: ', none.map((o) => `${o.title}${WORK[workWords(o)] ? ` (${WORK[workWords(o)]})` : ''}`).join(', ')), ' ', when && h('span', when))) : null;
 }
 
 let printing = false, redraw = null; // on paper the week on screen takes less than half of the page, so that the classes fit beneath it
@@ -84,7 +70,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs, lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
     const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
     return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : ''), {
-      type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`,
+      type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`, 'data-f': `${o.id}/${b.day}/${start}`,
       style: { top: (start - lo) * ppm + 'px', height: height - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2 * var(--gap))`, '--lines': String(Math.min(lines, 5)) },
       onClick: onPick && (() => onPick(o)),
     },
@@ -121,11 +107,10 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
 
   function render() {
     const all = state.offerings ?? []; color = tones(all);
-    const byDay = [[], [], [], [], [], [], [], []], untimed = [];
+    const byDay = [[], [], [], [], [], [], [], []];
     let lo = 540, hi = 1080;
     for (const o of all) {
-      if (!o.m?.length) { untimed.push(o); continue; }
-      for (const [day, start, end] of o.m) {
+      for (const [day, start, end] of o.m ?? []) {
         byDay[day].push({ o, day, start, end });
         lo = Math.min(lo, Math.floor(start / 60) * 60), hi = Math.max(hi, Math.ceil(end / 60) * 60);
       }
@@ -146,11 +131,8 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       days.map((d) => h('div.week-col', { style: { height: height + 'px' } }, byDay[d].length > 0 && h('h3.week-sr', `${DAYS_LONG[d]}, ${byDay[d].length} ${byDay[d].length === 1 ? 'class' : 'classes'}`), lanes(byDay[d], lo, ppm, colW))));
 
     if (state.empty && !all.length) grid.append(h('div.week-empty', state.empty));
-    const rest = untimed.length ? h('div.week-untimed', h('h3', 'No set time'), h('ul', untimed.map((o) => h('li', h('button.week-chip.week-t' + color.get(o.g), { type: 'button', 'data-key': o.id, onClick: onPick && (() => onPick(o)) }, o.title))))) : null, exams = examStrip(all)?.(color);
-
     const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    el.replaceChildren(grid, 
-...(all.length ? [h('div.week-under', exams, rest)] : []));
+    el.replaceChildren(grid);
     if (focused) [...el.querySelectorAll('[data-key]')].find((n) => n.dataset.key === focused)?.focus({ preventScroll: true });
     if (el.isConnected) relabel(); drawn = el.clientWidth;
   }
