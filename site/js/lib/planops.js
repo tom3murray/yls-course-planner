@@ -1,7 +1,7 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
-import { isTransfer, isAway, termsOf, scheduled, tookIn, get, catalog, subscribe } from './store.js';
+import { get, isTransfer, isAway, termsOf, scheduled, tookIn, get, catalog, subscribe } from './store.js';
 import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 

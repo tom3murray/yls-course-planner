@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { NONE, askedFor, keeps, byTitle, bySize, countFilters } from '../../site/js/lib/filters.js';
+import { NONE, askedFor, keeps, byTitle, bySize, countFilters, toAddress, fromAddress } from '../../site/js/lib/filters.js';
 import { unitLine } from '../../site/js/views/next.js';
 import { nameOf, workOf, limitOf, sizeText, howIn } from '../../site/js/components/offer.js';
 import { honorsWords } from '../../site/js/lib/honors.js';
@@ -12,7 +12,7 @@ test('first-term courses show only when searched for or already picked', () => {
 });
 test('days and fit', () => {
   const a = o({ crn: '1', m: [[1, 600, 700], [3, 600, 700]] }), none = o({ crn: '2', m: [] }), b = o({ crn: '3', m: [[1, 650, 750]] });
-  assert.equal(keeps(a, f({ days: [1] })), false); assert.equal(keeps(a, f({ days: [1, 3] })), true); assert.equal(keeps(none, f({ days: [1] })), false);
+  assert.equal(keeps(a, f({ off: [5] })), true); assert.equal(keeps(a, f({ off: [3] })), false); assert.equal(keeps(none, f({ off: [1] })), true);
   assert.equal(keeps(b, f({ fit: true }), { picks: [a] }), false); assert.equal(keeps(a, f({ fit: true }), { picks: [a] }), true); assert.equal(keeps(none, f({ fit: true }), { picks: [a] }), true);
 });
 test('units, work, Honors limit and requirements', () => {
@@ -26,7 +26,7 @@ test('units, work, Honors limit and requirements', () => {
 test('filters that are on are counted', () => {
   const small = f({ small: true, q: 'x' }), size = (n) => ({ size: () => n }), c = { t: '202701', crn: '9', title: 'C', m: [], req: [], u: 2, cap: 150 };
   assert.equal(keeps(c, small, size(15)), true); assert.equal(keeps(c, small, size(16)), false); assert.equal(keeps(c, small, size(null)), false); assert.equal(keeps({ ...c, cap: 12 }, small, size(null)), true); assert.equal(keeps({ ...c, cap: undefined }, small), false);
-  assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, days: [1, 2] })), 2);
+  assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, off: [1, 2] })), 2);
 });
 test('by size: largest or smallest first, never counted after those, add-ons last', () => {
   const l = [o({ crn: '1', title: 'B', n: 5 }), o({ crn: '2', title: 'C', n: null }), o({ crn: '3', title: 'A', n: 90 }), o({ crn: '4', title: 'Aid: Fieldwork', n: 99 })], ids = (x) => x.map((y) => y.crn).join('');
@@ -64,4 +64,9 @@ test('facts on a row', () => {
 test('classes on one schedule get different colors, and keep them when more are added', () => {
   const l = ['a', 'b', 'c', 'd', 'e', 'f'].map((g) => ({ g })), all = tones(l), some = tones(l.slice(0, 3));
   assert.equal(new Set(all.values()).size, 6); for (const [g, t] of some) assert.equal(all.get(g), t);
+});
+test('the address holds the filters, and nothing that is not one', () => {
+  const x = f({ q: 'tax & trade/50%', fit: true, off: [5], units: [2, 3], work: 'exam' }), to = (y) => '#/next/' + toAddress(y, NONE), ok = (k, v) => ({ off: [1, 2, 3, 4, 5], units: [1, 2, 3, 4], work: ['exam', 'noexam'] })[k]?.includes(v) ?? false;
+  assert.equal(toAddress(NONE, NONE), ''); assert.equal(to(f({ off: [5], fit: true })), '#/next/fit=1&off=5'); assert.deepEqual(fromAddress(to(x), NONE, ok), x);
+  assert.equal(fromAddress('#/next', NONE, ok), null); assert.equal(fromAddress('#/next/pr', NONE, ok), null); assert.deepEqual(fromAddress('#/next/off=9.5.x&work=drop&__proto__=1&zz=1&en=open', NONE, ok), f({ off: [5] }));
 });

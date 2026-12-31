@@ -102,7 +102,7 @@ for (const [list, topic] of [[TOPICS, true], [SHORTHAND, false]]) for (const [sa
   for (const s of says.split('|')) for (const w of s.endsWith('s?') ? [s.slice(0, -2), s.slice(0, -1)] : [s]) ALIASES.set(w, x); }
 // A topic still being typed, such as "death pen". Only for several words: one word finds titles by its first letters.
 const begun = (phrase) => { if (phrase.length > 5 && phrase.includes(' ')) for (const [k, x] of ALIASES) if (k.startsWith(phrase)) return { ...x, only: false, topic: true, typing: true }; return null; };
-const MAXALIAS = 4, STOP = new Set(['and', 'the', 'of', 'in', 'a', 'an', 'to', 'prof', 'professor', 'with']);
+const CURRENT = 1000, MAXALIAS = 4, STOP = new Set(['and', 'the', 'of', 'in', 'a', 'an', 'to', 'prof', 'professor', 'with']);
 
 // Is the edit distance (with swapped letters) between a and b at most `max`? Also accepts a matching prefix of b.
 function near(a, b, max, prefix) {
@@ -158,7 +158,7 @@ export function makeSearch(D) {
   }
 
   const best = (list, m) => { let s = 0; for (const w of list) { const v = m.get(w); if (v > s) s = v; } return s; };
-  function score(d, terms, q) {
+  function score(d, terms, q) { // -> [score, does every word really match, or is it only part of a word or a small slip?]
     let total = 0;
     for (const t of terms) {
       let s = 0;
@@ -171,17 +171,19 @@ export function makeSearch(D) {
         lit += v;
       }
       if (lit > 0) s = Math.max(s, lit / t.maps.length);
-      if (!s) return 0;
+      if (!s) return null;
       total += s;
     }
+    const real = total >= 5 * terms.length;
     if (d.t === q) total += 100; else if (d.t.startsWith(q)) total += 12;
     if (/^reading group|directed (research|reading)|fieldwork|^advanced/.test(d.t)) total -= 4;
-    return total - d.t.length * 0.02;
+    return [total - d.t.length * 0.02, real];
   }
+  // boost: (course, really matches?) -> what else decides
   function run(docs, q, boost) {
     const terms = parse(q), nq = norm(q), out = [];
     if (!terms.length) return [];
-    for (const d of docs) { const s = score(d, terms, nq); if (s) out.push({ d, s: s + (boost?.(d.x) ?? 0) }); }
+    for (const d of docs) { const s = score(d, terms, nq); if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0) }); }
     return out.sort((a, b) => b.s - a.s || (a.d.t < b.d.t ? -1 : a.d.t > b.d.t ? 1 : 0)).map((r) => r.d.x);
   }
 
@@ -218,8 +220,9 @@ export function makeSearch(D) {
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
   const api = {
     offerings(term, q) { if (blank(q)) return null; const l = run(offDocs().get(term) ?? [], q), who = people(q), theirs = (o) => o.prof.some((n) => who.includes(n)); return who.length ? l.sort((a, b) => theirs(b) - theirs(a)) : l; },
-    // Next term's courses are ahead of equal ones, and those that no longer run behind them.
-    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g) => (g.offered.at(-1)?.startsWith(D.next) ? 3 : g.offered.length ? 0 : -5)), who = people(q); return who.length ? byPerson(l, who) : l; },
+    // Next term's courses are ahead of equal ones. One that no longer runs comes after every current course that really matches, even
+    // when the search is its whole title: "Criminal Procedure" last ran in 2005.
+    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (!g.offered.length ? g.off.at(-1).t.slice(2, 4) / 10 : (real ? CURRENT : 5) + (g.offered.at(-1).startsWith(D.next) ? 3 : 0))), who = people(q); return who.length ? byPerson(l, who) : l; },
     profs: (q) => (blank(q) ? null : run(profDocs(), q)),
     /** Do so few titles have these very words that the descriptions are worth reading? */
     wantsDesc(q, term) {

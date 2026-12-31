@@ -31,9 +31,14 @@ export const nextTeachers = (g, D) => [...new Set(g.off.filter((o) => o.t === D.
 /** Who taught it the last time it ran, for a course that no one usually teaches. */
 export const lastTeachers = (g, D) => { const l = g.off.filter((o) => o.prof.length); return (l.filter((o) => !D || o.t < D.next).at(-1) ?? l.at(-1))?.prof.slice(0, 2) ?? []; };
 const RECENT = 4;
+const lately = (g, D) => { // {ns: enrollment in the last four terms it ran, terms}
+  const past = usualOff(g, D).map((o) => ({ t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), terms = [...new Set(past.map((x) => x.t))].sort().slice(-RECENT); return { terms, ns: past.filter((x) => terms.includes(x.t)).map((x) => x.n) };
+};
+/** One number for how big its classes usually are: the middle one of those that enrollmentRange() names. null without data. */
+export const usualSize = (g, D) => { const l = lately(g, D).ns.sort((a, b) => a - b); return l.length ? (l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2 : null; };
 /** How big its classes were in the last four terms it ran: "Usually 34 to 121", or "73 enrolled in Fall 2025" when it ran once. '' without data. */
 export function enrollmentRange(g, D) {
-  const past = usualOff(g, D).map((o) => ({ t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), terms = [...new Set(past.map((x) => x.t))].sort().slice(-RECENT), ns = past.filter((x) => terms.includes(x.t)).map((x) => x.n);
+  const { terms, ns } = lately(g, D);
   if (!ns.length) return '';
   const lo = Math.min(...ns), hi = Math.max(...ns);
   return terms.length < 2 ? `${lo === hi ? lo : `${lo} to ${hi}`} enrolled in ${termLabel(terms[0])}` : `Usually ${lo === hi ? lo : `${lo} to ${hi}`}`;
