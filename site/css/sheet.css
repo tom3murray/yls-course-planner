@@ -11,7 +11,6 @@
 .dialog.dialog.dialog:not(:has(.offer-foot,.plan-pickfoot,.plan-edit-foot,.sg-foot,.cdone)) .toasts{bottom:calc(var(--kb,0px) + 12px + env(safe-area-inset-bottom))}/* over the end of a short sheet, never over its Close button */
 .dialog .unit-pick.unit-pick{min-height:44px}details.offer-why summary{padding-block:10px;margin-block:-8px;min-height:44px}.offer-clip{max-height:7.5em}.offer-full{gap:20px}.share-link .btn{flex:1}
 html[data-kb] .plan-pickfoot.plan-pickfoot{display:none}/* above a keyboard the list needs the room */
-.next-compare.next-compare{grid-template-columns:1fr 1fr;gap:20px 14px}.next-compare.next-compare ul{font-size:14px;line-height:1.35}
 /* Filters, in a sheet */
 .dialog .cfilters{margin:0;padding:0;background:none}.dialog .cdone{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 14px 0 14px var(--bg)}
 }

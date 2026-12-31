@@ -29,6 +29,9 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 8. A shared link says whose list it is and, to someone new, what this site is. Copying never replaces the reader's own classes without asking, and the way to their own copy then takes the place of the button.
 9. No page needs instructions. Defaults first, options behind one button. Prefer deleting to adding.
 
+10. **Compare** is for choosing between two or three schedules. Beside the small weeks, a row for each fact that differs, with what every schedule shares in grey and last; rows that are equal are named in one closed line at the end. It has one action, "Use this one", always in reach. A phone shows two columns, and with three schedules a choice of which two.
+11. A new or different schedule starts with the whole class list. The same schedule keeps its search and filters.
+
 ## How it looks
 - Space comes from one scale: 4, 8, 12, 16, 24, 40. Type: 28, 20, 16, 15, 14, 12. Corners: 6 for what sits inside something, 8 for controls, 12 for frames, 16 for dialogs.
 - One filled button per page. A mark such as the close button has no frame until it is reached for. Every control has a hover, a pressed and a focus state.

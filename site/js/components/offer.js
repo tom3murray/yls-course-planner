@@ -50,6 +50,11 @@ export function enrollHow(o, html = texts?.[o.crn]) {
   if (html === undefined && !texts) return ENROLL.clinic;
   const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'See YLS:Courses';
 }
+/** What stands between a student and a seat, for the classes on a schedule. '' when the class is open to all, or while a clinic's description is still loading. */
+export function needWords(o, html = texts?.[o.crn]) {
+  if (o.en === 'permission') return 'Needs permission'; if (o.en === 'limited') return 'Limited enrollment'; if (o.en !== 'clinic' || (html === undefined && !texts)) return '';
+  const how = howIn(html); return /^See/.test(how) ? how : how.replace('the instructor’s ', '');
+}
 
 export const preText = (o, l, D) => `Usually needs ${(D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title)))} first`;
 /** The other half of a clinic, in one word. */
@@ -131,12 +136,13 @@ export function paintAdd(btn, o, store, name, long) {
 // The classes on a schedule, in one table. On a phone each class becomes a small card (css/views/next.css).
 export function classTable(list, { D, store, tones, onRemove, label = 'My classes' }) {
   wantSizes(); wantTexts(D); const td = (name, ...v) => h('td', { role: 'cell', 'data-label': name }, ...v), dash = () => h('span.muted', 'Not stated');
+  const needs = (o) => { const el = h('span.classes-how'); el.refresh = () => { el.textContent = needWords(o); }; el.refresh(); if (o.en === 'clinic') track(el, { D, store }); return el; }; // a clinic's description arrives later
   const head = ['Class', 'Professor', 'Meets', 'Units', 'Exam or paper', 'Honors limit', 'Enrolled'];
   return h('table.classes', { role: 'table', 'aria-label': label },
     h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, head.map((x) => h('th', { role: 'columnheader', scope: 'col' }, x)), onRemove && h('th.classes-x', { role: 'columnheader', scope: 'col' }, h('span.sr-only', 'Remove')))),
     h('tbody', { role: 'rowgroup' }, list.map((o) => { const l = honorsWords(o);
       return h('tr', { role: 'row' },
-        h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title)),
+        h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title), o.t === D.next && o.en !== 'open' && needs(o)),
         td('Professor', o.prof.join(', ') || 'Not posted'), td('Meets', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span.classes-when', h('span', d), ' ', h('span', t)); }) : 'No set time'), td('Units', !o.u2 ? String(o.u) : onRemove ? unitPick(o, { D, store }, { 'data-f': 'u' + o.crn }) : `${o.u} to ${o.u2}`), td('Exam or paper', workOf(o) || h('span.muted', 'None')), td('Honors limit', l === 'Not stated' ? dash() : l),
         td('Enrolled', sizeText(o, D, '') || dash()),
         onRemove && h('td.classes-x', { role: 'cell' }, h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));

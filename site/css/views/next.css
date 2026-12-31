@@ -13,6 +13,7 @@ a.offer-why{width:fit-content;padding-block:3px}details.offer-why summary{cursor
 /* The classes on a schedule */
 .classes{font-size:15px;line-height:1.4}.classes :is(th,td){padding:var(--s3) var(--s4) var(--s3) 0}.classes thead th{vertical-align:bottom;line-height:1.25;padding-block:0 var(--s2);border-bottom-color:var(--edge)}.classes thead td{border-bottom-color:var(--edge)}.classes tbody tr:last-child>*{border-bottom:0}.classes thead th:first-child{width:27%}.classes thead th:nth-child(5){min-width:86px}.classes tbody th{color:var(--ink);font-size:15px;position:relative;padding-left:14px;min-width:150px;font-weight:600}
 .unit-pick.input{width:auto;min-width:76px;min-height:36px;padding:0 6px}.classes td>.unit-pick{margin:-7px 0 -7px -7px}.classes-when{display:block}.classes-when span{white-space:nowrap}.classes [data-label=Units]{white-space:nowrap}
+.classes-how{display:block;font-size:14px;font-weight:400;color:var(--muted)}.classes-how:empty{display:none}
 .classes-dot{display:block;background:var(--edge);border-radius:2px}.classes .classes-dot{position:absolute;left:0;top:14px;bottom:14px;width:3px}
 .classes .classes-x{padding:3px 0;width:40px}.classes-x .btn{margin-right:-11px}
 
@@ -30,8 +31,6 @@ a.offer-why{width:fit-content;padding-block:3px}details.offer-why summary{cursor
 .changes-line{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;margin-bottom:12px;padding:var(--s2) var(--s4);border-radius:var(--r);background:var(--panel);font-size:15px}.changes-line p{max-width:none}.changes-line .btn.link{min-height:28px}
 .next-mine{margin-top:var(--s5)}.next-mine h2{margin-bottom:var(--s3)}.next-mine[hidden]{display:none}
 .next-step{font-size:14px;line-height:22px}.next-step a{color:var(--muted);text-underline-offset:3px;text-decoration-color:var(--line)}.next-step a:hover{color:var(--link)}
-/* My schedules side by side */
-.next-compare{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}.next-compare>li{display:grid;grid-row:span 6;grid-template-rows:subgrid;gap:10px;align-content:start}.next-compare h3 span{font-weight:400}.next-compare p{margin:0}.next-compare ul{margin:0;padding:0;list-style:none;font-size:15px}.next-compare ul li{padding:4px 0}.next-compare li span.small{display:block}.next-warn{color:var(--accent);font-weight:550}
 
 @media screen and (min-width:761px) and (max-width:999px){.classes,.classes tbody th{font-size:14px}}
 @media screen and (max-width:999px){.next-ver.is-one{display:none}.classes :is(th,td){padding-right:var(--s3)}.classes tbody th{min-width:132px}.classes-x .btn{margin-right:0}

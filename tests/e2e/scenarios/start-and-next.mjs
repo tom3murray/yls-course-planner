@@ -94,8 +94,41 @@ export default {
     const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [pick('evidence')] }, { name: 'B', picks: [pick('administrative-law')] }, { name: 'C', picks: [] }] } } } });
     await s.goto(); await s.page.getByRole('button', { name: 'Compare', exact: true }).click();
-    const d = s.page.getByRole('dialog'); assert.match(await d.innerText(), /Evidence[\s\S]*Administrative Law/);
-    await d.getByRole('button', { name: 'Open this one' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 1);
+    const d = s.page.getByRole('dialog'); await d.locator('.cmp').waitFor(); assert.match(await d.innerText(), /Evidence[\s\S]*Administrative Law/);
+    assert.match(await d.locator('[data-row=sizes]').innerText(), /\d+ in (Spring|Fall) 20\d\d/); assert.match(await d.locator('[data-row=exams]').innerText(), /1 exam/);
+    const same = d.locator('.cmp-same'); assert.match(await same.locator('summary').innerText(), /^The same in both: .*papers/); assert.equal(await same.locator('dl').isVisible(), false, 'what is equal is folded');
+    await same.locator('summary').click(); assert.match(await same.locator('[data-row=papers]').innerText(), /None/);
+    assert.match(await d.locator('.cmp-foot').innerText(), /In use now/);
+    await d.getByRole('button', { name: 'Use this one' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 1);
+    await s.page.locator('.toast').getByText('Schedule B is in use. Schedule A has not changed.').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 0);
+  },
+  async 'three schedules are compared at once on a computer, and two at a time on a phone'(t) {
+    const l = nextOfferings.filter((o) => o.gm === 1 && o.m.length && !o.req.includes('first')).filter((o, i, a) => a.findIndex((x) => x.g === o.g) === i), state = on([l[0].crn, l[1].crn], [l[1].crn, l[2].crn, l[3].crn], [l[4].crn]);
+    const show = async (o) => { const s = await t.open({ state, ...o }); await s.goto(); await s.page.getByRole('button', { name: 'Compare', exact: true }).click(); await s.page.locator('.cmp').waitFor(); return s.page; };
+    const heads = (p) => p.locator('.cmp-name').allInnerTexts(), big = await show({}); assert.deepEqual(await heads(big), ['Schedule A', 'Schedule B', 'Schedule C']); assert.equal(await big.getByRole('button', { name: /^Use this one/ }).count(), 2);
+    for (const width of [390, 360]) {
+      const p = await show({ width, height: 780 }); assert.deepEqual(await heads(p), ['Schedule A', 'Schedule B']);
+      await p.getByRole('button', { name: 'B and C' }).click(); assert.deepEqual(await heads(p), ['Schedule B', 'Schedule C']); assert.ok(await p.getByRole('button', { name: 'B and C' }).evaluate((e) => e === document.activeElement));
+      assert.equal(await p.evaluate(() => { const d = document.querySelector('dialog'); return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); }), 0, 'nothing scrolls sideways');
+      assert.ok(await p.locator('.cmp-size').evaluateAll((e) => e.length > 0 && e.every((x) => x.getClientRects().length === 1 && x.getBoundingClientRect().right <= innerWidth)), 'a size and its term stay on one line');
+      assert.ok(await p.getByRole('button', { name: 'Use this one: Schedule C' }).evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight), 'the action is always in reach');
+      await p.getByRole('button', { name: 'Use this one: Schedule C' }).click(); assert.equal((await stateOf(p)).sched[next].active, 2);
+    }
+  },
+  async 'a new or different schedule starts with the whole class list, and the same one keeps the filters'(t) {
+    const { a, b } = sample(), s = await t.open({ state: on([a.crn]) }), p = s.page, box = p.getByRole('searchbox'), count = p.locator('.cstatus .count'); await s.goto('next');
+    const dirty = async () => { await box.fill('zzzz'); await p.waitForTimeout(500); assert.match(await count.innerText(), /^0 of/); }, add = async () => { await p.locator('.next-open:visible, .week-empty a').first().click(); await box.waitFor(); await p.waitForTimeout(150); };
+    const whole = async (why) => { assert.equal(await box.inputValue(), '', why); assert.match(await count.innerText(), /^\d+ classes$/, why); assert.equal(new URL(p.url()).hash, '#/next', why); };
+    await dirty(); await t.nav(p, ''); await add(); assert.equal(await box.inputValue(), 'zzzz', 'the same schedule keeps the search');
+    await t.nav(p, ''); await p.getByRole('button', { name: 'Try another version' }).click(); await p.getByRole('button', { name: 'Start empty' }).click(); await add(); await whole('a new schedule');
+    await dirty(); await t.nav(p, ''); await p.getByRole('button', { name: /^Schedule A/ }).click(); await p.goBack(); await t.ready(p); await whole('Back, on a different schedule');
+    await dirty(); await t.nav(p, ''); await p.getByRole('button', { name: /^Schedule B/ }).click(); await t.nav(p, 'next/at-' + b.crn); assert.match(await p.locator('.cchips').innerText(), /At the same time as/, 'a link that asks for something still gets it');
+  },
+  async 'my classes say what needs permission or has limited enrollment'(t) {
+    const of = (en) => nextOfferings.find((o) => o.en === en && !o.req.includes('first')), l = ['permission', 'limited', 'open', 'clinic'].map(of), s = await t.open({ state: on(l.map((o) => o.crn)) }); await s.goto();
+    const row = (o) => s.page.locator('.classes tbody tr').filter({ has: s.page.locator(`[data-f="o${o.crn}"]`) }).locator('.classes-how');
+    assert.equal(await row(l[0]).innerText(), 'Needs permission'); assert.equal(await row(l[1]).innerText(), 'Limited enrollment'); assert.equal(await row(l[2]).count(), 0);
+    await row(l[3]).getByText(/^(Needs|See YLS:Courses)/).waitFor({ timeout: 8000 });
   },
   async 'a full schedule offers no options, another version starts from a copy, and a new page leaves nothing behind'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && o.u >= 3), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), full = [];
