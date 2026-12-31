@@ -13,7 +13,7 @@ const activePicks = (st) => [...st.sched[next].list[st.sched[next].active].picks
 export default {
   async 'schedule share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
-    await a.goto(); await a.page.getByRole('button', { name: 'Share', exact: true }).click();
+    await a.goto(); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click();
     const url = await shareLink(a);
     assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
     assert.ok(!url.includes('Ask around'), 'notes are not in the link');

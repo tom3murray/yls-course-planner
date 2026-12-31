@@ -21,7 +21,7 @@ test('rows that are equal are marked, and shared classes come last', () => {
   const lists = [[a, b], [a, p, crim]], state = blank(); state.profile = { ...state.profile, start: '202603', grad: '202901' }; state.sched[term] = { active: 0, list: [...lists, []].map((l, i) => ({ name: 'ABC'[i], picks: l.map((o) => o.crn) })) };
   const before = JSON.stringify(state), rows = (l) => new Map(compareRows(l.map((os, i) => ({ i, os, lost: 0 })), { D, state, term }).map((r) => [r.id, r])), r = rows(lists), text = (id, i) => JSON.stringify(r.get(id).cells[i]);
   assert.deepEqual(r.get('classes').cells[1].items.map((x) => [x.text, x.same]).at(-1), [a.title, true]); assert.equal(r.get('classes').same, false);
-  if (prev) assert.match(text('sizes', 0), /121 in (Spring|Fall) 20\d\d/);
+  if (prev) assert.match(text('sizes', 0), /121 enrolled last time \((Spring|Fall) 20\d\d.*Honors capped at 40%/);
   assert.equal(r.get('enroll').cells[0].lead, 'None'); assert.match(text('enroll', 1), /Needs permission/); assert.equal(r.get('papers').cells[0].lead, 'None');
   assert.doesNotMatch(text('degree', 0), /Criminal Law/); assert.match(text('degree', 1), /Criminal Law/); assert.match(text('degree', 0), /Graded units in your second term/);
   assert.equal(JSON.stringify(state), before, 'comparing changes nothing'); state.sched[term].list[1].picks = [b.crn, a.crn]; assert.ok([...rows([[a, b], [b, a]]).values()].every((x) => x.same), 'the order of the picks does not matter');
