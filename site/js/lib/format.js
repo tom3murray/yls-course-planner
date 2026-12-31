@@ -1,0 +1,22 @@
+// Shared wording and formatting. Pure functions; safe in Node tests.
+export const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const DAYS_LONG = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const time = (m) => { const H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}:${String(M).padStart(2, '0')} ${H < 12 ? 'AM' : 'PM'}`; };
+export const timeRange = (a, b) => { const x = time(a), y = time(b); return (x.slice(-2) === y.slice(-2) ? x.slice(0, -3) : x) + '–' + y; };
+export function meets(m) { // [[1,815,960],[3,815,960]] -> "Mon, Wed 1:35–4:00 PM"
+  if (!m?.length) return 'No set meeting time'; const by = new Map();
+  for (const [d, a, b] of m) { const k = timeRange(a, b); by.has(k) ? by.get(k).push(d) : by.set(k, [d]); }
+  return [...by].map(([k, ds]) => [...new Set(ds)].map((d) => DAYS[d]).join(', ') + ' ' + k).join('; ');
+}
+export const units = (o) => (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units');
+export const ENROLL = { open: 'Open', limited: 'Limited', permission: 'Permission', clinic: 'Clinic / practicum' };
+export const REQ = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural competency', crim: 'Criminal law', torts: 'Torts', nybar: 'NY bar ethics', nodrop: 'No-drop policy', first: 'First term', rg: 'Reading group', remote: 'Taught remotely' };
+export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail' };
+export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[code.slice(4)] + ' ' + code.slice(0, 4));
+export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
+export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
+export const date = (iso, opt = { weekday: 'short', month: 'short', day: 'numeric' }) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt); };
+export const exam = (o) => { const e = o.ex; if (!e) return o.ev || 'Exam or paper not posted'; return e.e ? `${e.d}: ${date(e.s)} – ${date(e.e)}` : `${e.d || 'Exam'}: ${date(e.s)}${e.at ? ', ' + time(e.at) : ''}`; };
+export const catalogURL = (o) => `https://courses.law.yale.edu/CourseDetailPage?TermCode=${o.t}&CRN=${o.crn}`;
+// Forecast wording. ALWAYS shown as an estimate, never as a listing.
+export const chance = (p) => (p >= 0.75 ? 'Very likely' : p >= 0.5 ? 'Likely' : p >= 0.25 ? 'Possible' : 'Unlikely');

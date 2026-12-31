@@ -1,0 +1,2 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { baseTitle, groupId } from '../../scripts/titles.mjs';
+test('variants of one course share an id', () => { assert.equal(groupId('[The] First Amendment'), groupId('First Amendment')); assert.equal(groupId('Contracts I: Section A'), groupId('Contracts I')); assert.equal(baseTitle('Veterans Legal Services Clinic:  Fieldwork'), 'Veterans Legal Services Clinic: Fieldwork'); });

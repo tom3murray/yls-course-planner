@@ -1,0 +1,39 @@
+name: Update and publish
+on:
+  push: { branches: [main] }
+  schedule:
+    - cron: '17 */4 * * *' # every 4 hours
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Read the public YLS catalog
+        if: github.event_name != 'push'
+        id: scrape
+        continue-on-error: true # a failed read keeps the last good data online
+        run: npm install --no-audit --no-fund && node scraper/scrape.mjs
+      - name: Build and test
+        run: npm run build && npm test
+      - name: Save new catalog data
+        if: github.event_name != 'push' && steps.scrape.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data site/data
+          git diff --cached --quiet || (git commit -m "Update course data" && git pull --rebase origin main && git push)
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Report a failed catalog read
+        if: steps.scrape.outcome == 'failure'
+        run: echo "::error::The YLS catalog could not be read; the site still shows the last good data." && exit 1
