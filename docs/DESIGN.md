@@ -23,3 +23,11 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 6. Every past offering shows professor, units, meets, exam or paper, enrollment type, Honors limit, enrolled, seats. What a source does not say is left out or "Not recorded", never guessed.
 7. A course page answers three questions in this order: what it is about, when it can be taken (next term as listed, later terms as our estimate) and with whom; then every past class. Course and professor pages wear the colours of the place the student came from, and belong to Long term when opened directly.
 8. No page needs instructions. Defaults first, options behind one button. Prefer deleting to adding.
+
+## How it looks
+- Space comes from one scale: 4, 8, 12, 16, 24, 40. Type: 28, 20, 16, 15, 14, 12. Corners: 6 for what sits inside something, 8 for controls, 12 for frames, 16 for dialogs.
+- One filled button per page. A mark such as the close button has no frame until it is reached for. Every control has a hover, a pressed and a focus state.
+- An icon never repeats the word beside it. On a wide screen the tabs, Menu and buttons are words; the bar at the bottom of a phone keeps its icons.
+- A class is a fill with a slim bar in its color, everywhere: the week, the exams, classes without a set time, the table.
+- In the dark, what floats is lighter than the page. The filled button and the chosen place are the only bright areas.
+- An empty page says what to do next. The schedule prints with its classes and exams, on one page for a usual load.

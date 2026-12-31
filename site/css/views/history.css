@@ -1,5 +1,5 @@
 /* The way back from a course or professor page (components/back.js) */
-main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0 var(--s3) -4px;padding:0;min-height:24px;color:var(--muted);text-decoration:none;font-size:15px}main .page a.back:hover{color:var(--link)}
+main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0 var(--s2) -5px;padding:0;min-height:24px;color:var(--muted);text-decoration:none;font-size:15px}main .page a.back:hover{color:var(--link)}
 @media(max-width:900px){main .page a.back.back{min-height:44px;margin-block:-10px 0}}
 /* Past offerings table (components/history.js). Its own width decides between a table and cards, so it also fits a dialog. */
 .hist{display:block;container:hist/inline-size}
@@ -13,10 +13,10 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist-prof{min-width:140px}.hist-name{white-space:nowrap}.hist-meets span,.hist-work,.hist-type,.hist-limit,.hist-n,.hist-cap{white-space:nowrap}
 .hist-card{display:none}
 .hist :is(.hist-units,.hist-n,.hist-cap,.hist-rate){text-align:right}
-.hist .hist-n{padding-right:0;padding-left:8px}.hist .hist-cap{padding-left:16px;padding-right:12px}.hist .hist-rate{padding-right:12px}
+.hist tr>:last-child{padding-right:0}.hist .hist-n{padding-right:0;padding-left:8px}.hist .hist-cap{padding-left:16px}.hist .hist-rate{padding-right:12px}
 .hist thead .hist-n{color:var(--ink);font-weight:700}
 .hist-n strong{font-weight:600}
-.hist .is-current>*{background:var(--panel)}
+.hist .is-current>*{background:var(--panel)}.hist .is-current>:first-child{box-shadow:-12px 0 var(--panel)}.hist .is-current>:last-child{box-shadow:12px 0 var(--panel)}
 .hist-more{margin-top:var(--s3)}.hist-more[hidden]{display:none}
 .hist-quiet{color:var(--muted)}
 /* A tight table: words may wrap before anything is cut off. */

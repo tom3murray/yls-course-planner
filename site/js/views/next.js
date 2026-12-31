@@ -72,7 +72,7 @@ export function mount(el, { D, store }) {
     toast(`${name} deleted`, { label: 'Undo', onClick: undo });
   }
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
-  const emptyWeek = () => [h('p', 'Your week is empty.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
+  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units, clashes and exams appear as you add.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   async function compare() {
     const { miniWeek } = await tools(); // my own schedules, side by side
@@ -131,7 +131,7 @@ export function mount(el, { D, store }) {
     wk.set({ offerings: mine, empty: emptyWeek() }); fit();
   }
 
-  const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, icon('plus'), 'Add classes'), addBtn = adder('.next-open');
+  const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');
   const share = h('button.btn.next-share', { type: 'button', 'data-f': 'share', onClick: shareIt, 'aria-label': 'Share' }, icon('share'), h('span', 'Share'));
   const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', share, more.el, addBtn), h('div.next-line', sum, step)), banner, issues, wk.el, mineBox);
   el.append(page); paint();
