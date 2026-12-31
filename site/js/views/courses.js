@@ -112,7 +112,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     if (how === 'check') { const c = h('input', { type: 'checkbox', onChange: () => set({ [k]: c.checked }) }); syncs.push(() => { c.checked = F[k]; }); return h('label.ccheck', c, legend); }
     if (how === 'pick') { const s = h('select.input', { 'data-filter': k, onChange: () => set({ [k]: s.value }) }, opts.map(([v, t]) => h('option', { value: v }, t))); syncs.push(() => { s.value = F[k]; }); return h('label.cpick', h('span', legend), s); }
     return h('fieldset', h('legend', legend), h('div.copts', opts.map(([v, text, long]) => {
-      const on = () => (how === 'many' ? F[k].includes(v) : F[k] === v), b = h('button', { type: 'button', 'aria-label': long, onClick: () => set({ [k]: how === 'many' ? flip(F[k], v) : on() ? '' : v }) }, text);
+      const on = () => (how === 'many' ? F[k].includes(v) : F[k] === v), b = h('button', { type: 'button', 'aria-label': long && (long.startsWith(text) ? long : `${text}, ${long}`), onClick: () => set({ [k]: how === 'many' ? flip(F[k], v) : on() ? '' : v }) }, text);
       syncs.push(() => b.setAttribute('aria-pressed', String(on()))); return b;
     })));
   }

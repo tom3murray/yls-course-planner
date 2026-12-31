@@ -116,6 +116,12 @@ export default {
     await nav(p, 'courses'); await tabTo(p, /^button: Filters/); await press(p, 'Enter'); await press(p, 'Tab'); assert.match(await focus(p), /^select/); await p.keyboard.type('Usually in fall'); await p.waitForTimeout(200); assert.equal(await p.getByRole('button', { name: /^Remove filter/ }).count(), 1);
     await tabTo(p, /^button: Remove filter/); await press(p, 'Enter'); await p.waitForTimeout(150); assert.match(await focus(p), /^button: Filters/);
   },
+  async 'without a mouse: leave a class out of the bid list and put it back'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page; await p.clock.setFixedTime(new Date(data.nextTerm.code.slice(0, 4) - 1 + '-10-01T16:00:00Z')); await s.goto('bid');
+    const out = p.getByRole('button', { name: /^Leave out of this list/ }), n = await out.count(); assert.ok(n > 1, 'the list is open for ranking'); await out.first().focus(); await press(p, 'Enter'); await p.waitForTimeout(150);
+    assert.equal(await out.count(), n - 1); assert.match(await focus(p), /^button: Leave out/); await tabTo(p, /^button: Put back/); await press(p, 'Enter'); await p.waitForTimeout(150); assert.equal(await out.count(), n); assert.match(await focus(p), /^button: Leave out/);
+    for (const m of await audit.semantics(p)) t.note(m);
+  },
   async 'high contrast: the current place, tab and choice stand out without our colors'(t) {
     const s = await t.open({ state: seeded(), forcedColors: 'active' }), p = s.page; await s.goto('next'); await p.getByRole('button', { name: /^Filters/ }).click(); await p.getByRole('button', { name: 'Exam', exact: true }).click();
     const bg = (sel) => p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);

@@ -77,7 +77,7 @@ export function mount(el, { D, store }) {
       h('span.bid-rank', h('span.sr-only', 'Choice '), String(i + 1)),
       h('div.bid-body', link(o), facts(o),
         backups.length > 0 && h('div.small', 'Possible backup with no time clash: ', backups.map((b, k) => [k > 0 && ', ', link(b)])),
-        h('button.btn.link.small', { type: 'button', 'data-key': 'out' + o.crn, 'aria-label': `Leave out of this list: ${o.title}`, onClick: () => { const l = c.items, near = l[i + 1] ?? l[i - 1]; edit('leave out', (b) => { b.skip = { ...b.skip, [o.crn]: true }; }); (at('out' + near?.crn) ?? root.querySelector('h1')).focus(); dom.announce(`${o.title} left out. You can put it back below the list.`); } }, 'Leave out of this list')),
+        h('button.btn.link.small', { type: 'button', 'data-key': 'out' + o.crn, 'aria-label': `Leave out of this list: ${o.title}`, onClick: () => { const l = c.items, near = l[i + 1] ?? l[i - 1]; edit('leave out', (b) => { b.skip = { ...b.skip, [o.crn]: true }; }); (at('out' + near?.crn) ?? root.querySelector('[data-key^=out]') ?? root.querySelector('h1')).focus(); dom.announce(`${o.title} left out. You can put it back below the list.`); } }, 'Leave out of this list')),
       h('div.bid-arrows', arrow('up', i - 1), arrow('down', i + 1)));
     }));
   }

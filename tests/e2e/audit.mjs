@@ -110,6 +110,9 @@ export const semantics = (page) => page.evaluate((helpers) => {
   const ids = [...document.querySelectorAll('[id]')].map((e) => e.id), twice = ids.filter((x, i) => ids.indexOf(x) !== i); if (twice.length) out.push(`ids used twice: ${twice.slice(0, 3)}`);
   for (const e of top.querySelectorAll('[aria-labelledby],[aria-describedby],[aria-controls]')) for (const a of ['aria-labelledby', 'aria-describedby', 'aria-controls']) for (const id of (e.getAttribute(a) ?? '').split(' ').filter(Boolean)) if (!document.getElementById(id)) out.push(`${a} of ${tag(e)} points nowhere`);
   for (const e of top.querySelectorAll(':is(span,p,b,i,strong,small,div)[aria-label]:not([role])')) out.push(`aria-label on a plain ${tag(e)}, where screen readers ignore it`);
+  // Voice control: the words on a control are in its name (WCAG 2.5.3).
+  const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, ' ').trim();
+  for (const e of top.querySelectorAll(':is(a,button)[aria-label]')) if (e.checkVisibility() && !e.matches('.week-block')) { const c = e.cloneNode(true); c.querySelectorAll('.sr-only,.cw,svg').forEach((x) => x.remove()); const seen = plain(c.textContent); if (seen && !plain(e.getAttribute('aria-label')).includes(seen)) out.push(`the name of ${tag(e)} lacks the words on it: ${c.textContent}`); }
   if (top.querySelector('[tabindex]:not([tabindex="0"],[tabindex="-1"])')) out.push('a positive tabindex');
   for (const e of top.querySelectorAll('[aria-hidden=true] :is(a[href],button,input,select,textarea)')) if (e.checkVisibility()) out.push(`focusable but hidden from assistive technology: ${tag(e)}`);
   return [...new Set(out)].slice(0, 6);

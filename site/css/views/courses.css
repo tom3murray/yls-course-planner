@@ -61,4 +61,4 @@ body:has(.cbar) .toasts{bottom:calc(var(--bar-h) + 72px)}html[data-typing] .cbar
 .course-mine .input{max-width:640px}
 @media(max-width:900px){.course-cols{grid-template-columns:minmax(0,1fr);gap:var(--s5)}.course .course-cols>:is(.course-side,section){grid-area:auto}.course section{margin-top:var(--s5)}}
 /* With a mouse too, a title and the professor under it are each 24px high to the pointer, without moving anything. */
-@media(min-width:761px){.crow h2 .offer-title{padding-block:3px 1px;margin-block:-3px -1px}.crow :is(.c-prof,.c-who) a{padding-block:1px 6px}}
+@media(min-width:761px){.crow h2 .offer-title{padding-block:3px 1px;margin-block:-3px -1px}.crow :is(.c-prof,.c-who) a{padding-block:1px 4px;outline-offset:0}}

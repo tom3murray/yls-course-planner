@@ -16,7 +16,8 @@ const summary = (s) => {
 function confirmBox(slot, text, yes, onYes) {
   const back = document.activeElement;
   const no = h('button.btn', { type: 'button', onClick: () => { slot.replaceChildren(); if (back?.isConnected && back !== document.body) back.focus(); } }, 'Cancel');
-  mountIn(slot, h('div.data-confirm', { role: 'group', 'aria-label': yes }, h('p', text), h('div.row', h('button.btn.data-danger', { type: 'button', onClick: () => { slot.replaceChildren(); onYes(); } }, yes), no)));
+  document.querySelector('.data-confirm')?.remove(); // one question at a time
+  mountIn(slot, h('div.data-confirm', { role: 'group', 'aria-label': yes, 'aria-describedby': 'confirm-what' }, h('p', { id: 'confirm-what' }, text), h('div.row', h('button.btn.data-danger', { type: 'button', onClick: () => { slot.replaceChildren(); onYes(); } }, yes), no)));
   no.focus();
 }
 function canSave() { try { localStorage.setItem('yls-planner.probe', 'x'.repeat(2048)); localStorage.removeItem('yls-planner.probe'); return true; } catch { return false; } }
