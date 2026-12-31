@@ -81,7 +81,7 @@ async function route(again) {
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
   const busy = h('div.wait'), wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(busy); }, 400), arrived = () => { clearTimeout(wait); busy.remove(); }; // a slow signal: say that the tap was heard
   try { [mod] = await Promise.all([load(), light(name) || everything(), light(name) || styled()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
-  if (known && name === 'plan') await (await import('./lib/old.js')).loadOld(D, store.plansOf().list.flatMap((x) => Object.values(x.plan ?? {}).flat().map((e) => e.g)).concat(Object.keys(store.get().interest)));
+  if (known && name === 'plan') await (await import('./lib/old.js')).loadOld(D, store.plansOf().list.flatMap((x) => Object.values(x.plan ?? {}).flat().map((e) => !e.custom && e.g)).concat(Object.keys(store.get().interest)));
   if (my !== token) return;
   current?.unmount?.(); current = null;
   const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
