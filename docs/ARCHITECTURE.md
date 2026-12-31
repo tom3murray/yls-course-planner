@@ -1,0 +1,32 @@
+# YLS Course Planner: architecture and working rules
+
+A static website (GitHub Pages, no server, no build step, no framework) for Yale Law School students. Live: https://tom3murray.github.io/yls-course-planner/
+Goals, in order: (1) next semester planned in minutes, (2) a full three-year plan built around courses that recur, by professor, (3) always current, (4) zero lag on a phone, (5) shareable with classmates by plain link.
+
+## Pipeline
+`scraper/scrape.mjs` (public catalog, no sign-in) -> `data/raw/<term>.json` -> `scripts/build-data.mjs` (+ `titles.mjs`, `forecast.mjs`) -> `site/data/*.json`. `.github/workflows/site.yml` runs it every 4 hours and publishes `site/`.
+
+## Data shapes (site/data/core.json, loaded once and indexed by js/lib/data.js as `D`)
+- `D.terms[]` {code:'202701', label:'Spring 2027', season:'spring'|'fall', year}. `D.next` = code of newest term, `D.nextTerm` = its record.
+- `D.offerings[]` one row per section per term: `id`('202701-22242') `t` `crn` `num` `sec` `g`(group id) `title` `prof`[names] `u` `u2?`(max units if variable) `en`(open|limited|permission|clinic) `ev`(Exam Required | Paper Required | Exam with Paper Option | Multiple/Short Response Papers | ...) `gm`(1 graded, 2 graded or credit/fail, 3 credit/fail) `hl`(honors limit flag: 1 = limit applies even at 15 or fewer, 2 = may be exempt if 15 or fewer enrolled, 3 = n/a, 0 = not stated) `cap?` `req`[exp pr ccc crim torts nybar nodrop first rg remote] `m`[[day 1-7,startMin,endMin]] `ex?`{k kind,d label,s date,e? window end,at? minutes,h? hours} `hid?` hidden from bidding, `wl?` waitlist open, `st?`, `upd`.
+- `D.groups[]` one per course across terms: `id` `title` `offered`[ids oldest->newest] `off`[records] `fc`{fall:0-1, spring:0-1} = OUR ESTIMATE of the chance it is offered in a future fall/spring. `D.profs[]` {id,name,offered,off}. Maps: `D.offering D.group D.prof D.byTerm D.term`.
+- Descriptions: `await loadDesc(term)` -> {crn: html}. The html is untrusted: render through `descNode()` in `js/lib/desc.js` only.
+
+## Front-end contracts
+- `js/lib/dom.js`: `h('tag.class', props, ...kids)`, `icon`, `toast(msg,{label,onClick})`, `dialog`, `mountIn`. `js/lib/format.js`: all wording. `js/lib/store.js`: all student state; change ONLY through `update()` or its helpers, react through `subscribe()` (unsubscribe in `unmount`).
+- A view is `export function mount(el, {D, store, params, go})`, may return `{unmount}`. Must render exactly one `h1` in a `div.page`. Routes are in `js/app.js`.
+- CSS: use tokens and parts in `css/base.css`. Put view rules in `css/views/<name>.css`, every selector prefixed by that view/component's class. Light and dark must both work (tokens do it).
+- Native ES modules, no dependencies in `site/`. No innerHTML with data. No alert/confirm.
+
+## Product rules
+- **Listing vs. guess.** Facts from the YLS catalog are plain. Anything we infer (a course coming back, who will teach it, "black letter", ease) is labelled an estimate and uses the purple `.tag.guess` style. Never imply a future listing. Only the terms in `D.terms` are listings.
+- **Not public:** course evaluations and enrollment counts sit behind Yale sign-in. Never commit or publish them, nor anything from Thomas's spreadsheet, personal picks or notes. Students can load evaluations into their own browser (`js/lib/evals.js`); show them only if loaded.
+- **Honors limit (curve).** Since Fall 2025, courses over 15 students are limited to 40% Honors. At 15 or fewer the instructor MAY elect exemption; `hl===1` means the limit applies regardless; `hl===2` means it may be exempt. SAW grades are exempt. This matters a lot to students: surface "May be uncapped (15 seats or fewer)" vs "40% Honors cap". Use `honorsStatus()` in `js/lib/honors.js`.
+- **Advice, not rules:** a common tip is two black-letter courses a YEAR, with the rest lighter (small classes with no Honors cap). Offer it as adjustable, never as a requirement. Black letter is a judgment call, labelled as such, user-overridable (`js/lib/blackletter.js`).
+- Degree rules (Bulletin 2026-27): see `js/lib/requirements.js`. Always point to the registrar / Degree Audit for the final word.
+- Copy: plain full sentences, sentence case, no slogans, no em dashes, no emoji. Buttons say what they do. Errors say what to do.
+- Accessibility: real buttons/labels, keyboard operable, visible focus, 44px targets on phones, no color-only meaning. Nothing may widen a 360px screen.
+- Speed: first load under 200 KB gzipped, filter/search response under 50 ms on a phone, no long lists without windowing (`js/components/vlist.js`).
+
+## Checks
+`npm run build`, `npm test` (unit, node:test in `tests/unit/*.test.mjs`), `node tests/e2e/run.mjs` (Chrome). Serve: `node scripts/serve.mjs <port>`.
