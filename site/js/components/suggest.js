@@ -37,11 +37,11 @@ export function openScheduleBuilder({ D, store }) {
   const reopen = () => { ({ choices: c } = openWith({ D, state: state(), keep, own })); };
   const questions = h('div.sg-ask',
     asks && ask('Which class are you in?', years.map((y) => [y.start, y.label]), (v) => v === year, (v) => { year = v; asked = true; reopen(); again(); }),
-    now.length > 0 && ask('Keep from my schedule', now.map((x) => [x, shortTitle(of(x).title), of(x).title]), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v) !== keep.includes(x)); fresh = false; again(); }),
-    ask('Units', UNITS.map((u) => [u, `${u[0]}–${u[1]}`, `${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
+    now.length > 0 && ask('Keep from my schedule', now.map((x) => { const { title } = of(x), s = shortTitle(title); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v) !== keep.includes(x)); fresh = false; again(); }),
+    ask('Units', UNITS.map((u) => [u, `${u[0]} to ${u[1]}`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
     ask('Most exams', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [null, 'Any']], (v) => v === c.exams, (exams) => change({ exams })),
     ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })),
-    ask('Graded classes to add', [[null, 'Any size'], ['large', `Large (${LARGE}+)`, `Large, ${LARGE} or more students last time`], ['small', `Small (to ${SMALL})`, `Small, ${SMALL} or fewer students`]], (v) => v === c.size, (size) => change({ size })),
+    ask('Graded classes to add', [[null, 'Any size'], ['large', `Large (${LARGE}+)`], ['small', `Small (to ${SMALL})`]], (v) => v === c.size, (size) => change({ size })),
     h('label.sg-check', skipBox, h('span', 'Skip classes that need permission or an application')));
 
   // ---- the schedules
