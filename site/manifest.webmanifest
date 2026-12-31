@@ -2,15 +2,21 @@
   "name": "YLS Course Planner",
   "short_name": "YLS Planner",
   "description": "Plan next semester and all of law school. Unofficial and student-built.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#00356b",
+  "categories": ["education", "productivity"],
   "icons": [
-    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
     { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
     { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
-    { "src": "icon-maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+    { "src": "icon-maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" },
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Next semester's classes", "short_name": "Classes", "url": "./#/next", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "My plan", "url": "./#/plan", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -1,6 +1,6 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
-import { h, icon, announce, mountIn } from '../lib/dom.js';
+import { h, icon, announce, mountIn, dialog } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, nextTermCode, seasonOf } from '../lib/format.js';
 import { makeSearch } from '../lib/search.js';
 import { NONE, COUNTS, askedFor, keeps, addOn as addOnClass, byTitle, bySize, countFilters } from '../lib/filters.js';
@@ -116,8 +116,13 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     })));
   }
   const input = h('input.input', { type: 'search', placeholder: next ? 'Class or professor' : 'Course or professor', 'aria-label': next ? 'Search classes' : 'Search courses', value: kept.q[view], autocomplete: 'off', onInput: () => { kept.active[view] = null; set({ q: input.value }); } });
-  const panel = h('div.cfilters.panel', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !kept.open[view] }, GROUPS.map(control), next && h('p.cabout', '15 or fewer students: last time, or because there are only that many seats. Open: anyone can ask for a seat. Limited: seats mostly go by bid rank. Permission: the instructor chooses.'), h('button.btn.primary.cdone', { type: 'button', onClick: () => { toggleBtn.click(); toggleBtn.focus({ preventScroll: true }); scrollTo(0, 0); } }));
-  const toggleBtn = h('button.btn.cfilter-btn', { type: 'button', 'aria-expanded': String(kept.open[view]), 'aria-controls': 'course-filters', onClick: () => { kept.open[view] = !kept.open[view]; panel.hidden = !kept.open[view]; toggleBtn.setAttribute('aria-expanded', String(kept.open[view])); } }, icon('filter'), h('span', 'Filters'));
+  const panel = h('div.cfilters.panel', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !kept.open[view] }, GROUPS.map(control), next && h('p.cabout', '15 or fewer students: last time, or because there are only that many seats. Open: anyone can ask for a seat. Limited: seats mostly go by bid rank. Permission: the instructor chooses.'), h('button.btn.primary.cdone', { type: 'button', onClick: () => { if (sheet) return sheet(); toggleBtn.click(); toggleBtn.focus({ preventScroll: true }); scrollTo(0, 0); } }));
+  const toggleBtn = h('button.btn.cfilter-btn', { type: 'button', 'aria-expanded': String(kept.open[view]), 'aria-controls': 'course-filters', onClick: () => { if (matchMedia('(max-width:760px)').matches) return asSheet(); kept.open[view] = !kept.open[view]; panel.hidden = !kept.open[view]; toggleBtn.setAttribute('aria-expanded', String(kept.open[view])); } }, icon('filter'), h('span', 'Filters'));
+  let sheet = null; // on a phone the filters open in a sheet, so that the list stays where it is
+  function asSheet() {
+    kept.open[view] = panel.hidden = false; sheet = dialog('Filters', panel); const was = F; toggleBtn.setAttribute('aria-expanded', 'true');
+    panel.closest('dialog').addEventListener('close', () => { sheet = null; panel.hidden = true; toggleBtn.setAttribute('aria-expanded', 'false'); el.querySelector('.controls')?.after(panel); if (F !== was) scrollTo(0, 0); });
+  }
   const reset = () => { input.value = ''; set({ ...empty, q: '' }); input.focus({ preventScroll: true }); };
   const order = next && h('select', { onChange: () => { kept.sort = order.value; paint(); } }, [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']].map(([v, t]) => h('option', { value: v }, t))), sort = next && h('label.csort', 'Order', order);
   if (next) order.value = kept.sort;

@@ -1,0 +1,22 @@
+/* Phones only: dialogs and filters as sheets, and how things answer a finger. lib/phone.js adds this file once the page is up, so that it does not delay the first screen. */
+@media screen and (max-width:760px){
+/* A dialog is a sheet from the bottom edge. Swipe its top down to close it. --kb and --seen: what the keyboard covers and what it leaves (lib/phone.js). */
+.dialog.dialog.dialog{margin:auto 0 var(--kb,0px);width:100%;max-width:100%;max-height:calc(var(--seen,100dvh) - 28px - env(safe-area-inset-top));border-radius:18px 18px 0 0;scrollbar-width:none;overflow-anchor:none}
+.dialog.dialog.dialog:has(input[type=search],.dates){height:calc(var(--seen,100dvh) - 28px)}/* one height, so that nothing jumps while a list gets shorter */
+.dialog .dialog-head{padding:18px 8px 6px 16px;touch-action:none;z-index:3}.dialog-head::before{content:"";position:absolute;top:7px;left:calc(50% - 18px);width:36px;height:4px;border-radius:2px;background:var(--edge);opacity:.55}.dialog-head .btn{border:0;background:none}
+.dialog .dialog-body{padding:0 16px max(20px,env(safe-area-inset-bottom))}.offer-foot,.plan-pickfoot,.plan-edit-foot,.sg-foot{--gap:max(12px,env(safe-area-inset-bottom))}
+.dialog .offer-foot{margin:0 -16px calc(-1*max(20px,env(safe-area-inset-bottom)));padding:10px 16px calc(var(--gap) - 6px)}.plan-dlg :is(.plan-pickfoot,.plan-edit-foot).stack,.plan-dlg .plan-pickfoot.plan-pickfoot,.plan-dlg .plan-edit-foot.plan-edit-foot{margin-bottom:calc(-1*max(20px,env(safe-area-inset-bottom)));padding:10px 0 var(--gap);z-index:2}
+.plan-pickfoot.plan-pickfoot{flex-wrap:nowrap}.plan-pickfoot>strong{font-size:14px;line-height:1.3}.plan-pickfoot .btn{flex:none}
+.dialog.dialog.dialog .toasts{bottom:calc(var(--kb,0px) + 84px + env(safe-area-inset-bottom))}
+.dialog.dialog.dialog:not(:has(.offer-foot,.plan-pickfoot,.plan-edit-foot,.sg-foot,.cdone)) .toasts{bottom:calc(var(--kb,0px) + 12px + env(safe-area-inset-bottom))}/* over the end of a short sheet, never over its Close button */
+.dialog .unit-pick.unit-pick{min-height:44px}details.offer-why summary{padding-block:10px;margin-block:-8px;min-height:44px}.offer-clip{max-height:7.5em}.offer-full{gap:20px}.share-link .btn{flex:1}
+html[data-kb] .plan-pickfoot.plan-pickfoot{display:none}/* above a keyboard the list needs the room */
+.next-compare.next-compare{grid-template-columns:1fr 1fr;gap:20px 14px}.next-compare.next-compare ul{font-size:14px;line-height:1.35}
+/* Filters, in a sheet */
+.dialog .cfilters{margin:0;padding:0;background:none}.dialog .cdone{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 14px 0 14px var(--bg)}
+}
+/* No zoom on a double tap, and an answer under the finger */
+@media screen{a,button,input,select,textarea,label,summary,.crow,.offer,.week-grid,.plan-card{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(pointer:coarse){:is(.btn,.copts button,.next-menu button,.more a,.reqs-row,.week-block,.dates-card):active{filter:brightness(.93)}.vlist-row:has(>.crow:active):not(:has(:is(a,button):active)){background:var(--panel)}}}
+/* On its side: two rows of controls would take a third of the height. */
+@media screen and (max-height:480px) and (pointer:coarse){.page.page{padding-top:var(--s2)}.switch a{min-height:44px;padding-block:0}.btn.btn,.input.input,.csort select,.copts button,.reqs .reqs-row,.plan .plan-card,.unit-pick.unit-pick{min-height:44px}.btn.icon-btn{width:44px;flex:none}.offer-title,:is(.c-prof,.c-who,.offer-facts dd,.course-who) a,.next-step a{display:inline-block;padding-block:9px;margin-block:-9px}.dialog summary{padding-block:10px;margin-block:-8px}.dialog.dialog{width:min(960px,100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}}

@@ -19,10 +19,13 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="YLS Planner">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="data/core.json" as="fetch" crossorigin>
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="js/lib/dom.js"><link rel="modulepreload" href="js/lib/data.js"><link rel="modulepreload" href="js/lib/store.js"><link rel="modulepreload" href="js/lib/format.js">
+<script>/* ask for the page's own files at once, not one import after another: on a weak signal each round trip counts. Only a hint; tests/unit/preload.test.mjs keeps it true */
+for(const f of({'':'views/next lib/schedule lib/changes lib/relations components/week lib/sizes lib/dates components/offer lib/honors components/changes',next:'views/courses lib/search lib/filters lib/honors lib/schedule lib/blackletter lib/usual lib/profhist lib/sizes lib/planops lib/past components/vlist components/addplan lib/nextterm components/offer lib/relations',plan:'views/plan lib/planops lib/sizes lib/nextterm lib/profhist lib/relations lib/requirements components/reqs'}[location.hash.slice(2)]||'').split(' ').filter(Boolean)){const l=document.createElement('link');l.rel='modulepreload';l.href='js/'+f+'.js';document.head.append(l)}</script>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/views/next.css">
 <link rel="stylesheet" href="css/views/week.css">
@@ -37,6 +40,7 @@
 <link rel="stylesheet" href="css/views/bid.css">
 <link rel="stylesheet" href="css/views/history.css">
 <link rel="stylesheet" href="css/views/vlist.css">
+<link rel="stylesheet" href="css/phone.css" media="(max-width:760px),(pointer:coarse)">
 <script>/* the right colours from the first paint; app.js takes over from here */if((history.state?.space??(/^#\/(courses?|plan|profs?)\b/.test(location.hash)?'long':''))==='long')document.documentElement.dataset.space='long'</script>
 <script type="module" src="js/app.js"></script>
 </head>

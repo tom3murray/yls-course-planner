@@ -23,3 +23,9 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 6. Every past offering shows professor, units, meets, exam or paper, enrollment type, Honors limit, enrolled, seats. What a source does not say is left out or "Not recorded", never guessed.
 7. A course page answers three questions in this order: what it is about, when it can be taken (next term as listed, later terms as our estimate) and with whom; then every past class. Course and professor pages wear the colours of the place the student came from, and belong to Long term when opened directly.
 8. No page needs instructions. Defaults first, options behind one button. Prefer deleting to adding.
+
+## On a phone
+`css/phone.css`, `css/sheet.css` and `lib/phone.js` load on small and touch screens only, so a change there cannot reach a computer.
+- A dialog, and the filters, are a sheet from the bottom edge. Swipe its top down, tap outside or press Back to close it. It sits on top of the keyboard, and the keyboard opens only when a field is tapped.
+- The top row leaves while you scroll down and returns when you scroll up. The tabs stay. A tab returns to your place in its list; a tap on the tab you are on goes to the top.
+- No text under 12px, and fields use 16px, because iOS zooms into anything smaller.

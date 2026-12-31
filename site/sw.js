@@ -17,7 +17,7 @@ function links(url, text) {
   const found = [];
   const add = (re) => { for (const m of text.matchAll(re)) found.push(new URL(m[1], url).href); };
   if (url.endsWith('.html')) add(/<(?:link|script)\b[^>]*?(?:href|src)="((?!data\/|#|https?:)[^"]+\.(?:js|mjs|css|woff2|svg|png|webmanifest))"/g);
-  else if (/\.m?js$/.test(url)) add(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g);
+  else if (/\.m?js$/.test(url)) add(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bnew URL\((?=['"][^'"]+\.css))['"](\.{1,2}\/[^'"]+)['"]/g);
   else if (url.endsWith('.css')) add(/url\(\s*['"]?((?!data:|https?:)[^'")]+)['"]?\s*\)/g);
   return found.filter((u) => u.startsWith(ROOT));
 }
