@@ -30,3 +30,18 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 
 ## Checks
 `npm run build`, `npm test` (unit, node:test in `tests/unit/*.test.mjs`), `node tests/e2e/run.mjs` (Chrome). Serve: `node scripts/serve.mjs <port>`.
+
+## Module interfaces (stubs exist; the owner fills them in without changing signatures)
+- `components/vlist.js` `vlist({items, render(item,i)->node, key(item), estimate, empty}) -> {el, set(items)}` windowed list.
+- `lib/search.js` `makeSearch(D) -> {offerings(term,q), groups(q), profs(q)}` ranked arrays, or `null` for an empty query. Understands student shorthand (crim pro, biz orgs, admin, con law, fed courts, IP, T&E, PR).
+- `lib/schedule.js` `clashesWith(o, list)`, `conflicts(list) -> [[a,b]]`, `examIssues(list) -> [{k:'overlap'|'sameday'|'backtoback', a, b, text}]`, `totals(list) -> {lo,hi,count,graded,days:Set,exams,papers}`.
+- `components/week.js` `week({offerings, ghost?, onPick(o)?, compact?}) -> {el, set({offerings, ghost})}`; `ghost` is an offering previewed on hover.
+- `components/offer.js` `offeringRow(o, {D, store, term, onChange?})`, `openOffering(o, {D, store})` detail dialog. Used by every view that shows an offering.
+- `components/interest.js` `interestPicker(groupId, {store}) -> node` (must / want / maybe / no).
+- `lib/requirements.js` `audit(state, D) -> {items:[{id,title,need,have,planned,status:'done'|'ontrack'|'short'|'over'|'info',text,source}], terms:[{code,lo,hi,warnings:[]}]}`, `SOURCES`. `components/reqs.js` `reqsPanel({D,store}) -> {el, refresh()}`.
+- `lib/suggest.js` `buildSchedules({D, term, state, must:[gid], want:[gid], constraints}) -> [{crns, score, reasons:[]}]`, `suggestPlan({D, state, options}) -> {plan:{term:[entry]}, reasons:[]}`. `components/suggest.js` `openScheduleBuilder({D,store,term})`, `openPlanBuilder({D,store})`.
+- `lib/profhist.js` `teachers(group, D) -> [{id,name,times,terms:[],last,fall,spring}]`, `likelyTeacher(group, 'fall'|'spring', D) -> {id,name,p,why}|null` (an estimate).
+- `lib/evals.js` `loadEvals()` (async, IndexedDB), `evalsLoaded()`, `evalFor(o)`, `evalForProfCourse(profId, gid)` -> `{rating, rec, work, n}|null`. `components/evals.js` `evalBadge(o)->node|null`, `evalsImportPanel({D})->node`.
+- `lib/share.js` `encodeShare(obj)`, `decodeShare(str)` (async). `components/share.js` `shareButton({D,store,kind:'schedule'|'plan',term})`.
+- `lib/blackletter.js` `isBlackLetter(group, state) -> {v,why,userSet}`, `setBlackLetter(store, gid, true|false|null)` (stored in `prefs.blackletter`).
+- `lib/changes.js` `changesFor(state, D)` (async), `components/changes.js` `changeBanner({D,store})` (async) -> node|null. Data: `data/changes.json` `{entries:[{at,t,crn,g,title,kind:'added'|'removed'|'changed',field,was,now}]}`.
