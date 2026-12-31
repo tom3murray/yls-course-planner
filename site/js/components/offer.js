@@ -50,6 +50,11 @@ export function enrollHow(o, html = texts?.[o.crn]) {
   if (html === undefined && !texts) return ENROLL.clinic;
   const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'See YLS:Courses';
 }
+/** What stands between a student and a seat, for the classes on a schedule. '' when the class is open to all, or while a clinic's description is still loading. */
+export function needWords(o, html = texts?.[o.crn]) {
+  if (o.en === 'permission') return 'Needs permission'; if (o.en === 'limited') return 'Limited enrollment'; if (o.en !== 'clinic' || (html === undefined && !texts)) return '';
+  const how = howIn(html); return /^See/.test(how) ? how : how.replace('the instructor’s ', '');
+}
 
 export const preText = (o, l, D) => `Usually needs ${(D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title)))} first`;
 /** The other half of a clinic, in one word. */

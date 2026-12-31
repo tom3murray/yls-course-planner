@@ -63,6 +63,13 @@ const PARTS = ['', 'Clinics, reading groups and workshops', 'Fieldwork and direc
 
 // Remembered while the page stays open, for each view on its own.
 const kept = { q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: { next: 'big', long: 'common' }, clash: null, open: { next: false, long: false }, mine: false, active: { next: null, long: null } };
+// A new or different schedule starts with the whole list of next term's classes: an old search would hide what the student came to add.
+let watched = false, moved = false, wrote = ''; // moved: since the list was last open. wrote: the address it last gave itself
+function watch(store, term) {
+  if (watched) return; watched = true; const which = () => store.schedOf(term).active + '/' + store.shownScheds(term).length; let was = which(); // the count: deleting one moves the others up
+  store.subscribe(() => { const now = which(); if (now !== was) { was = now; moved = true; } });
+}
+function startFresh() { kept.q.next = ''; kept.next = { ...NONE }; kept.sort.next = 'big'; kept.clash = kept.active.next = null; kept.open.next = false; }
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
@@ -96,7 +103,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // What the list shows at first: a link that asks for one thing (#/next/pr), else the filters in the address, else those of the last visit.
   const swapFor = (crn) => all.find((o) => o.crn === crn);
   const want = next ? askedFor(params[0]) : Object.hasOwn(NEEDS, params[0] ?? '') ? NEEDS[params[0]] : null;
-  const linked = want ? { ...inAddress, ...want } : fromAddress(location.hash, inAddress, (k, v) => (k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'since' ? /^20\d\d03$/.test(v) : GROUPS.find((g) => g[0] === k)?.[3].some(([x]) => x && x === v)));
+  const fresh = next && moved; if (next) { watch(store, term); moved = false; if (fresh) startFresh(); }
+  const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(location.hash, inAddress, (k, v) => (k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'since' ? /^20\d\d03$/.test(v) : GROUPS.find((g) => g[0] === k)?.[3].some(([x]) => x && x === v)));
   if (linked) { const { q, sort: by, ...f } = linked; kept.q[view] = q; kept[view] = next ? { ...f, q } : f; if (!want) kept.sort[view] = by; kept.active[view] = null; }
   if ((next || kept.long.size) && !sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order, or the filter, needs them
   let F = kept[view], items = [], alive = true, sayT, asked = false; // asked: the student changed something, so the new count is worth saying
@@ -105,7 +113,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   let later; const address = () => {
     clearTimeout(later); if (!alive || location.hash.split('/')[1] !== key.slice(2)) return; if (history.state?.dlg) { later = setTimeout(address, 100); return; }
     const text = toAddress({ ...F, q: kept.q[view], sort: kept.sort[view] }, inAddress), to = key + (text && '/' + text);
-    if (location.hash !== to) try { history.replaceState(history.state, '', to); } catch { later = setTimeout(address, 1000); } // a browser may refuse many changes in a row
+    if (location.hash !== to) try { history.replaceState(history.state, '', to); } catch { later = setTimeout(address, 1000); } if (next) wrote = to; // a browser may refuse many changes in a row
   };
   function set(patch) {
     asked = true; if (next) kept.clash = clash = clashing();
@@ -201,6 +209,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   }
   const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 104 : 190) : 74,
     render: (r) => { if (r.mine) return h('h2.cpart.is-mine', h('button', { type: 'button', 'aria-expanded': String(kept.mine), onClick: () => { kept.mine = !kept.mine; paint(); } }, `${r.head} (${r.mine})`, icon('down'))); if (r.head) return h('h2.cpart', r.head); if (!next) return courseRow(r); let x = drawnRows.get(r.id); if (!x) drawnRows.set(r.id, (x = classRow(r))); return x; } });
+  if (fresh) vl.el.vlist.restore = () => (scrollTo(0, 0), 0); // and from its top, not from the old place
 
   // ---- what the list holds
   const often = (a, b) => b.w - a.w || b.n - a.n || b.terms.size - a.terms.size || a.g.title.localeCompare(b.g.title); // what most students take, in most years, comes first

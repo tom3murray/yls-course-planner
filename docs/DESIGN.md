@@ -32,6 +32,8 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 10. Class details answer in this order: name, professor and time, a short line for each fact, description, past terms. On a computer they stand beside the page, which stays in use. A past term there says who and how many, and otherwise only what was different.
 11. A class of 3 to 4 units asks how many when it is added. Until that is answered, the total is a range, says the maximum if it could pass it, and says for how many classes to choose.
 12. Two professors are "Witt and James", never "Witt, James".
+10. **Compare** is for choosing between two or three schedules. Beside the small weeks, a row for each fact that differs, with what every schedule shares in grey and last; rows that are equal are named in one closed line at the end. It has one action, "Use this one", always in reach. A phone shows two columns, and with three schedules a choice of which two.
+11. A new or different schedule starts with the whole class list. The same schedule keeps its search and filters.
 
 ## How it looks
 - Space comes from one scale: 4, 8, 12, 16, 24, 40. Type: 28, 20, 16, 15, 14, 12. Corners: 6 for what sits inside something, 8 for controls, 12 for frames, 16 for dialogs.

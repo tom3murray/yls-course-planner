@@ -1,0 +1,32 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
+import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js';
+import { unitNote, examDays, compareRows } from '../../site/js/components/compare.js'; import { needWords } from '../../site/js/components/offer.js';
+const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), term = D.next, now = D.byTerm.get(term);
+test('a shortfall or an excess of units, in words', () => {
+  const w = (lo, hi = lo) => unitNote({ lo, hi, count: 3 });
+  assert.deepEqual([w(12), w(16), w(11), w(9), w(18)], ['', '', '1 unit short of the minimum of 12', '3 units short of the minimum of 12', '2 units over the maximum of 16']);
+  assert.equal(w(11, 13), 'Short of the minimum of 12 unless you choose more units'); assert.equal(w(15, 17), 'Over the maximum of 16 if you choose the most units'); assert.equal(unitNote({ lo: 0, hi: 0, count: 0 }), '');
+});
+test('exams on one day, at one time and on consecutive days', () => {
+  let id = 0; const x = (s, at = 540, k = 'SE', e) => ({ id: String(++id), t: term, title: 'T', ex: { k, s, at, h: 3, e } });
+  assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-07')]), []);
+  assert.deepEqual(examDays([x('2027-04-30'), x('2027-05-01')]), ['Exams on consecutive days, April 30 and May 1']);
+  assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', 840)]), ['Two exams on the same day, May 5']);
+  assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', 600), x('2027-05-06'), x('2027-05-07')]), ['Exams at the same time on May 5', 'Exams on 3 days in a row, May 5 to May 7']);
+  assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', null, 'SS', '2027-05-19'), { id: 'z', t: term, title: 'U', exu: 'Scheduled' }]), [], 'the student picks the day, or there is none yet');
+});
+test('rows that are equal are marked, and shared classes come last', () => {
+  const pick = (f) => now.find((o) => o.gm === 1 && o.en === 'open' && !o.req.length && f(o)), a = pick((o) => o.ex), b = pick((o) => o.ex && o.g !== a.g), p = now.find((o) => o.en === 'permission' && /^Paper/.test(o.ev)), crim = now.find((o) => o.req.includes('crim'));
+  const prev = D.group.get(a.g).off.filter((o) => o.t < term).at(-1); if (prev) useSizes({ [prev.t]: { [prev.crn]: [121, 0] } });
+  const lists = [[a, b], [a, p, crim]], state = blank(); state.profile = { ...state.profile, start: '202603', grad: '202901' }; state.sched[term] = { active: 0, list: [...lists, []].map((l, i) => ({ name: 'ABC'[i], picks: l.map((o) => o.crn) })) };
+  const before = JSON.stringify(state), rows = (l) => new Map(compareRows(l.map((os, i) => ({ i, os, lost: 0 })), { D, state, term }).map((r) => [r.id, r])), r = rows(lists), text = (id, i) => JSON.stringify(r.get(id).cells[i]);
+  assert.deepEqual(r.get('classes').cells[1].items.map((x) => [x.text, x.same]).at(-1), [a.title, true]); assert.equal(r.get('classes').same, false);
+  if (prev) assert.match(text('sizes', 0), /121 in (Spring|Fall) 20\d\d/);
+  assert.equal(r.get('enroll').cells[0].lead, 'None'); assert.match(text('enroll', 1), /Needs permission/); assert.equal(r.get('papers').cells[0].lead, 'None');
+  assert.doesNotMatch(text('degree', 0), /Criminal Law/); assert.match(text('degree', 1), /Criminal Law/); assert.match(text('degree', 0), /Graded units in your second term/);
+  assert.equal(JSON.stringify(state), before, 'comparing changes nothing'); state.sched[term].list[1].picks = [b.crn, a.crn]; assert.ok([...rows([[a, b], [b, a]]).values()].every((x) => x.same), 'the order of the picks does not matter');
+});
+test('what stands before a seat', () => {
+  assert.deepEqual([needWords({ en: 'open' }), needWords({ en: 'limited' }), needWords({ en: 'permission' }), needWords({ en: 'clinic', crn: '1' }), needWords({ en: 'clinic' }, 'Permission of the instructor required. Submit a statement.'), needWords({ en: 'clinic' }, 'About law.')],
+    ['', 'Limited enrollment', 'Needs permission', '', 'Needs permission and an application', 'See YLS:Courses for how to enroll']);
+});

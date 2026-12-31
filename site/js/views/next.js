@@ -6,7 +6,7 @@ import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair, repeatOf } from '../lib/relations.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, nameOf, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, examWhen, hasExam } from '../components/offer.js';
+import { openOffering, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, examWhen, hasExam } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
@@ -68,15 +68,9 @@ export function mount(el, { D, store }) {
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units, clashes and exams appear as you add.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
-  async function compare() {
-    const { miniWeek } = await tools(); // my own schedules, side by side
-    const x = store.schedOf(term), cols = x.list.map((l, i) => ({ l, i, os: l.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean) })).filter((c) => c.os.length);
-    const free = (os) => [1, 2, 3, 4, 5].filter((d) => !totals(os).days.has(d)).map((d) => DAYS_LONG[d]).join(', ');
-    dialog('Compare schedules', (close) => h('ul.next-compare', cols.map((c) => { const t = sums(c.os), hit = conflicts(c.os);
-      return h('li', h('h3', label(c.i), c.i === x.active && h('span.muted', ' (open now)')), h('p', h('strong', unitLine(t)[0]), `, ${n(t.exams, 'exam')}`, hit.length > 0 && [', ', h('span.next-warn', n(hit.length, 'clash'))]), miniWeek(c.os), h('ul', c.os.map((o) => h('li', nameOf(o, D), hasExam(o) && h('span.muted.small', `Exam: ${examWhen(o)}`)))),
-        h('p.muted.small', free(c.os) ? `Free on ${free(c.os)}` : 'Class every weekday'),
-        c.i !== x.active && h('button.btn', { type: 'button', onClick: () => { close(); open(c.i); } }, 'Open this one')); })), { wide: true });
-  }
+  const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
+    const was = label(), undo = store.setActive(term, i); toast(`${label(i)} is in use. ${was} has not changed.`, { label: 'Undo', onClick: undo });
+  } }); // my own schedules, side by side
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
     // What cannot be used now is greyed. Another version comes first where the page has no button for it: on a phone, or for a third one.

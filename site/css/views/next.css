@@ -30,8 +30,6 @@
 .changes-line{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;margin-bottom:12px;padding:var(--s2) var(--s4);border-radius:var(--r);background:var(--panel);font-size:15px}.changes-line p{max-width:none}.changes-line .btn.link{min-height:28px}
 .next-mine{margin-top:var(--s5)}.next-mine h2{margin-bottom:var(--s1)}.next-mine[hidden]{display:none}
 .next-step{font-size:14px;line-height:22px}.next-step a{color:var(--muted);text-underline-offset:3px;text-decoration-color:var(--line)}.next-step a:hover{color:var(--link)}
-/* My schedules side by side */
-.next-compare{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}.next-compare>li{display:grid;grid-row:span 6;grid-template-rows:subgrid;gap:10px;align-content:start}.next-compare h3 span{font-weight:400}.next-compare p{margin:0}.next-compare ul{margin:0;padding:0;list-style:none;font-size:15px}.next-compare ul li{padding:4px 0}.next-compare li span.small{display:block}.next-warn{color:var(--accent);font-weight:550}
 
 @media screen and (max-width:999px){.next-ver.is-one{display:none}
 .next .next-title{flex:1 1 calc(100% - 110px)}.next-tabs{order:3;margin:12px auto 0 0}.shared .next-acts{margin-top:12px}
