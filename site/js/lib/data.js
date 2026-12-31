@@ -42,8 +42,10 @@ export async function loadNext() { if (!D) { const d = indexCore(await j('next.j
 let all = null;
 /** Every term. again: read the list anew, into a new D. */
 export function loadAll(again) {
-  if (again) all = null;
-  return (all ??= j('core.json').then((core) => { const d = indexCore(core); return (D = D && !again ? Object.assign(D, d) : d); }).catch((e) => { all = null; throw e; }));
+  if (all && !again) return all;
+  const mine = j('core.json').then((core) => { if (all !== mine) return all ?? D; const d = indexCore(core); return (D = D && !again ? Object.assign(D, d) : d); }) // a newer request was made meanwhile: its list is the one to show
+    .catch((e) => { if (all === mine) all = null; throw e; });
+  return (all = mine);
 }
 const descs = new Map();
 // Mostly read ahead of need, and large: it lets everything else pass.

@@ -95,7 +95,7 @@ export function openPick(x, { D, store, search, open, list, ROOM, whole, later, 
     ul.replaceChildren(...(own ? [own, h('li.plan-sep', h('h3', asPaper[2]))] : []), ...hits.slice(0, shown).map(soon ? section : course));
     if (first.length) { const at = own ? 2 : 0; if (hits.length > first.length) ul.children[at + first.length].before(h('li.plan-sep', h('h3', 'Other courses'))); ul.children[at]?.before(h('li.plan-sep', h('h3', P.ROOM))); }
     if (!hits.length) ul.append(h('li.plan-none', text ? 'No course matches. Try fewer letters.' : `No course that counts is expected in ${termLabel(term)}. Try another term.`));
-    mountIn(more, hits.length > shown && btn('', 'Show more', () => { shown += 60; draw(); }), !need && btn('.link', 'Add something not listed', () => { close(); openCustom(term); }));
+    mountIn(more, hits.length > shown && btn('', 'Show more', () => { const was = ul.children.length; shown += 60; draw(); (ul.children[was]?.querySelector('button') ?? close_())?.focus(); }), !need && btn('.link', 'Add something not listed', () => { close(); openCustom(term); }));
     q.hidden = need && !text && hits.length < 9; refresh();
   }
   draw(); ready();

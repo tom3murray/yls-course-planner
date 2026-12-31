@@ -33,20 +33,22 @@ export function openOffering(o, ctx) {
       if (next) posted = m[o.crn]; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
       if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(m[o.crn] ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(m[o.crn]) ? 'You cannot choose credit/fail' : 'The description says more about credit/fail'; paint();
       if (!m[o.crn]) return mountIn(desc, h('p.muted', 'No description is posted.'));
-      const text = h('div.offer-clip', descNode(m[o.crn])), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); all.remove(); } }, 'Read the full description');
+      const text = h('div.offer-clip', descNode(m[o.crn])), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); if (all === document.activeElement) { text.tabIndex = -1; text.focus({ preventScroll: true }); } all.remove(); } }, 'Read the full description');
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach
     })
-      .catch(() => mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: load }, 'Try again'))));
+      .catch(() => mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: () => { desc.tabIndex = -1; desc.focus({ preventScroll: true }); load(); } }, 'Try again'))));
     const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
     const notes = h('ul.offer-notes'), who = h('p.offer-who', profLinks(o, D)), when = h('div.offer-when'), facts = h('ul.offer-facts', { role: 'list' }), past = h('section');
     const paint = () => {
       if (add) paintAdd(add, o, store, nameOf(o, D), true);
       const mine = next && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
       const list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
+      const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.')));
       const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
       mountIn(facts, [examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), size?.n != null ? `${size.n} enrolled in ${termLabel(o.t)}` : last && sizeWords(last) + (last.newer ? `. Most recently ${sizeWords(last.newer, '')}` : ''), honorsLine(o, size), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
+      if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });
     };
     import('./evals.js').then((m) => { evals = m; paint(); }).catch(() => {});
     paint(); load(); unsub = store.subscribe((_, w) => { if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);

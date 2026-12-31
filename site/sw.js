@@ -10,7 +10,7 @@ const ROOT = new URL('./', self.location.href).href;
 const INDEX = ROOT + 'index.html';
 
 let statePromise;
-const state = () => (statePromise ??= caches.open(META).then(async (c) => (await c.match(ROOT + '__state'))?.json() ?? { current: null, clients: {} }));
+const state = () => (statePromise ??= caches.open(META).then(async (c) => (await (await c.match(ROOT + '__state'))?.json()) ?? { current: null, clients: {} }).catch((e) => { statePromise = null; throw e; }));
 const save = async () => { const s = await state(); await (await caches.open(META)).put(ROOT + '__state', new Response(JSON.stringify(s))); };
 const hex = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const tell = async (msg, filter) => { for (const c of await clients.matchAll({ type: 'window' })) if (!filter || filter(c.id)) c.postMessage(msg); };
@@ -44,13 +44,13 @@ let checking;
 const snapshot = () => (checking ??= (async () => {
   const s = await state();
   let { files, name } = await collect('no-cache');
-  if (s.current === name && (await caches.has(name))) return false;
+  if (s.current === name && (await (await caches.open(name)).match(INDEX))) return false; // an empty one, left when the browser or another worker threw it away, is filled again
   // A new version may be going live at this very moment. Keep it only when two downloads in a row are the same.
   const again = await collect('no-cache');
   if (again.name !== name) throw new Error('the site is being updated');
   const c = await caches.open(name);
   await Promise.all([...files].map(([url, f]) => c.put(url, new Response(f.body, { headers: { 'content-type': f.type } }))));
-  const had = !!s.current; s.current = name; await save();
+  const had = !!s.current && s.current !== name; s.current = name; await save();
   return had;
 })().finally(() => { checking = null; }));
 

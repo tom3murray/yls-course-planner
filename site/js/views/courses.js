@@ -106,7 +106,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const fresh = next && moved; if (next) { watch(store, term); moved = false; if (fresh) startFresh(); }
   const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(location.hash, inAddress, (k, v) => (k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'since' ? /^20\d\d03$/.test(v) : GROUPS.find((g) => g[0] === k)?.[3].some(([x]) => x && x === v)));
   if (linked) { const { q, sort: by, ...f } = linked; kept.q[view] = q; kept[view] = next ? { ...f, q } : f; if (!want) kept.sort[view] = by; kept.active[view] = null; }
-  if ((next || kept.long.size) && !sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order, or the filter, needs them
+  if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order needs them, and must not change under a hand
   let F = kept[view], items = [], alive = true, sayT, asked = false; // asked: the student changed something, so the new count is worth saying
   const picks = () => picksIn({ t: term }, D, store);
   // Keeps the address in step. While a dialog is open the history entry is the dialog's own, so this waits until it is closed.
@@ -271,7 +271,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q).yes).length : 0, quoted = `“${q.trim()}”`;
     if (found.also === 'reading') return mountIn(none, h('p.muted', 'No title matches. Reading the course descriptions.'));
     mountIn(none, h('p', q.trim() ? `Nothing${next ? ` in ${name}` : ''} matches ${quoted}${on ? ' with these filters' : ''}${Array.isArray(found.also) ? ' in a title or a description' : ''}.` : `No ${w1} passes every filter.`),
-      free > 0 ? h('button.btn', { type: 'button', onClick: () => set({ ...empty, q }) }, `Show ${free === 1 ? 'the 1 match' : `all ${free} matches`}`) : null,
+      free > 0 ? h('button.btn', { type: 'button', onClick: () => { set({ ...empty, q }); input.focus({ preventScroll: true }); } }, `Show ${free === 1 ? 'the 1 match' : `all ${free} matches`}`) : null,
       h('div.row', h('button.btn', { type: 'button', onClick: reset }, !q.trim() ? 'Clear filters' : on ? 'Clear search and filters' : 'Clear search'),
         next && q.trim() && h('a.btn', { href: '#/courses', onClick: () => { kept.q.long = q; kept.long = { ...LONG }; } }, 'Search all years')));
   }
@@ -334,6 +334,6 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     index = courseIndex(D, P); sieve = null; const since = panel.querySelector('[data-filter=since]'), opts = sinceTerms(); GROUPS.find(([k]) => k === 'since')[3] = opts;
     since.replaceChildren(...optionsOf(opts)); sayLine(); invalidateRows(); paint();
   });
-  if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && alive && !(next && scrollY > 80)) { sieve = null; for (const r of index?.rows ?? []) delete r.w; invalidateRows(); paint(); } }); // never moves the list under someone who is reading it
+  if (!sizesLoaded()) loadSizes().then((ok) => { if (!ok || !alive) return; sieve = null; for (const r of index?.rows ?? []) delete r.w; invalidateRows(); if (scrollY > 80 || vl.el.contains(document.activeElement)) next || vl.refresh(); else paint(); }); // the order never changes under someone who is reading the list
   return { unmount() { alive = false; if (next && scrollY < 200) kept.clash = null; unsub(); clearTimeout(sayT); clearTimeout(later); removeEventListener('click', onClick, true); } };
 }

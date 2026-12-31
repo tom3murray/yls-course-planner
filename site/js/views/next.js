@@ -14,7 +14,7 @@ const tools = () => Promise.all([import('../components/suggest.js'), loadAll()])
 
 const keepFocus = (el, paint, fallback) => { // rebuild part of the page without losing the keyboard's place
   const a = document.activeElement, k = el.contains(a) && a.dataset.f; paint();
-  if (k) (el.querySelector(`[data-f="${CSS.escape(k)}"]`) ?? fallback?.())?.focus({ preventScroll: true });
+  if (!k) return; el.querySelector(`[data-f="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); if (document.activeElement?.dataset.f !== k) fallback().focus({ preventScroll: true }); // gone, or hidden by now
 };
 function menu(label, items) { // a button with a short list of actions. items() -> [[text, onClick]], read each time it opens
   const box = h('div.next-menu', { hidden: true }), btn = h('button.btn', { type: 'button', 'aria-expanded': 'false', 'data-f': 'more', onClick: () => show(box.hidden) }, label, icon('down')), el = h('div.next-more', btn, box);

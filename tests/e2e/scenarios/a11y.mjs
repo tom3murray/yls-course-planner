@@ -3,7 +3,7 @@
 import * as audit from '../audit.mjs';
 import { assert, sample, seeded, nav, stateOf, next, nextOfferings, data, clashingPair } from '../helpers.mjs';
 import { termLabel } from '../../../site/js/lib/format.js';
-import { encodeShare } from '../../../site/js/lib/share.js';
+import { encodeShare, makeBackup } from '../../../site/js/lib/share.js';
 
 const { group, prof } = sample(), used = seeded();
 const [a, b] = clashingPair(), L = termLabel(next), later = '202703';
@@ -130,5 +130,22 @@ export default {
   async 'reduced motion: nothing moves'(t) {
     const s = await t.open({ state: seeded() }), p = s.page; await s.goto(''); await p.evaluate(() => { window.moved = []; document.addEventListener('animationstart', (e) => window.moved.push(e.animationName)); document.addEventListener('transitionrun', (e) => window.moved.push(e.propertyName)); });
     await nav(p, 'courses'); await p.locator('.plan-it').first().click(); await p.waitForTimeout(200); await press(p, 'Escape'); await nav(p, 'next'); await p.locator('.cadd').nth(8).click(); await p.waitForTimeout(300); assert.deepEqual(await p.evaluate(() => window.moved), []);
+  },
+  async 'a control that does its work and goes away hands the focus on'(t) { // found by tests/e2e/monkey.mjs
+    const st = { ...seeded(), plans: { active: 0, list: [{ name: 'My plan', plan: null }, { name: 'Old idea', plan: {} }] } }, s = await t.open({ state: st }), p = s.page, mine = st.sched[next].list[0].picks, wide = nextOfferings.find((o) => o.u2 && o.m.length && !mine.includes(o.crn)), row = p.locator(`.crow[data-id="${next}-${wide.crn}"]`);
+    const kept = async (what, re = /^(?!body)/) => { await p.waitForTimeout(200); assert.match(await focus(p), re, what); }, shut = async () => { await press(p, 'Escape'); await p.waitForFunction(() => !history.state?.dlg); };
+    let free; const texts = new Promise((r) => { free = r; }); await p.route(`**/desc-${next}.json`, async (r) => { await texts; await r.continue(); }); // slow descriptions
+    await s.goto('about'); await nav(p, 'bid'); assert.match(await focus(p), /^h1/); free(); await p.getByText('Reading course descriptions').waitFor({ state: 'detached' }); await kept('the bid list drawn again', /^h1: Bidding/);
+    await nav(p, 'next/q=' + wide.crn); await row.locator('.cadd').click(); await row.locator('.offer-title').click(); const d = p.getByRole('dialog'); await d.locator('.unit-pick').focus(); await d.locator('.unit-pick').selectOption({ index: 1 }); await kept('units in the details', /^select/); await d.locator('.offer-why summary').first().focus(); await p.evaluate(() => dispatchEvent(new Event('sizes-changed'))); await kept('an explanation in the details', /^summary/); await shut();
+    await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course to Fall/ }).first().click(); await d.getByRole('button', { name: 'Show more' }).click(); await kept('Show more', /^button: Add /); await shut();
+    await p.getByRole('button', { name: 'Delete this plan' }).click(); await kept('Delete this plan', /^h1/);
+    await nav(p, ''); await p.getByRole('button', { name: 'Try another version' }).first().click(); await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); await p.getByRole('button', { name: /^Schedule A, / }).click(); await kept('the empty schedule goes when another is opened');
+    await nav(p, 'data'); await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(seeded())) }); await p.getByRole('button', { name: 'Replace with this backup' }).click(); await kept('a backup');
+  },
+  async 'the focus stays on its row while a long list scrolls and is drawn again'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page; await s.goto('courses'); const at = () => p.evaluate(() => document.activeElement.closest('.crow')?.dataset.gid);
+    await p.evaluate(() => scrollBy(0, 5600)); await p.waitForTimeout(200); await p.evaluate(() => [...document.querySelectorAll('.crow .plan-it')].find((e) => e.getBoundingClientRect().top > 300).focus()); const row = await at(); assert.ok(row);
+    for (let i = 0; i < 4; i++) { await p.evaluate(() => scrollBy(0, 700)); await p.waitForTimeout(120); assert.equal(await at(), row, 'after screen ' + (i + 1)); }
+    await p.evaluate(async () => { const m = await import('/js/components/vlist.js'); m.invalidateRows(); document.querySelector('.vlist').vlist.save(); scrollBy(0, -900); }); await p.waitForTimeout(150); assert.equal(await at(), row, 'and back');
   },
 };

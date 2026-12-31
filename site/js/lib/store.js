@@ -136,7 +136,7 @@ function change(before, after, what) {
 }
 // update('what changed', (s) => { mutate s }). Returns an undo function. Views re-render through subscribe().
 export function update(what, fn) {
-  const reread = fresh(), before = snap(); fn(mem); sync(mem); tend(mem); const after = snap();
+  const reread = fresh(), before = snap(); try { fn(mem); sync(mem); tend(mem); } catch (e) { mem = parse(before); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   const back = change(before, after, what); commit(what); return back;
 }

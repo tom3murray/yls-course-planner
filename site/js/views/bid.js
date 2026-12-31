@@ -52,7 +52,7 @@ export function mount(el, { D, store }) {
   const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
   const edit = (what, fn) => store.update(what, (s) => { const b = bidsOf(s, term); fn(b); s.bids[term] = b; });
-  const link = (o) => h('button.offer-title.bid-title', { type: 'button', onClick: () => openOffering(o, { D, store }) }, o.title);
+  const link = (o) => h('button.offer-title.bid-title', { type: 'button', 'data-key': 'open' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title);
   const facts = (o, more) => [h('p', o.prof.join(', ') || 'Professor not posted'), h('p.small.muted', [meets(o.m), units(o), 'CRN ' + o.crn, o.req.includes('nodrop') && 'no-drop policy', more].filter(Boolean).join(', '))];
   const warn = (text) => h('p.bid-warn', icon('warn'), h('span', text));
 
@@ -124,7 +124,7 @@ export function mount(el, { D, store }) {
     ];
   }
   function render() {
-    const s = store.get(), key = document.activeElement?.dataset?.key, list = candidates(D, s, term), lost = cancelled(D, s, term);
+    const s = store.get(), had = root.contains(document.activeElement), key = document.activeElement?.dataset?.key, list = candidates(D, s, term), lost = cancelled(D, s, term);
     const today = yaleDay(), phase = phaseFor(term, today), now = nowText(phase, name, today);
     const follow = nextTermCode(term), next = datesFor(follow).find((x) => x.id === 'bidding'), open = phaseFor(follow, today).id === 'bidding';
     const guess = () => next.approx && [' ', h('span.tag.guess', 'Estimate')];
@@ -140,7 +140,7 @@ export function mount(el, { D, store }) {
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),
         !open && h('li', `Bidding for ${termLabel(follow)}: ${day(next)} to ${date(next.end, far)}`, guess()))),
       h('p.small.muted.bid-end', 'Dates and rules come from the Registrar', phase.dates[0].source.startsWith('http') && ['’s ', h('a', { href: phase.dates[0].source, target: '_blank', rel: 'noopener' }, 'course selection slides')], '. YLS:Courses and the Registrar have the final word.'));
-    if (key) root.querySelector(`[data-key="${key}"]`)?.focus();
+    if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }
   const off = store.subscribe(render); render();
   loadChanges().then((all) => { for (const e of all) if (e.t === term && e.kind === 'removed') gone.set(String(e.crn), e.title); if (gone.size) render(); }, () => {});

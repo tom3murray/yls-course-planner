@@ -64,10 +64,13 @@ const depth = () => history.state?.dlg ?? 0;
 function settle() { // make the history match the dialogs that are open
   if (backing) return;
   const have = depth(), want = stack.length;
-  if (have > want) { backing = true; history.go(want - have); clearTimeout(late); late = setTimeout(landed, 400); } // the timer covers a browser that ignores go()
+  if (have > want && globalThis.navigation?.currentEntry?.index < have - want) history.replaceState({ ...history.state, dlg: want }, ''); // a reload in the instant a dialog opened: the entry before this one is another site
+  else if (have > want) { backing = true; history.go(want - have); clearTimeout(late); late = setTimeout(landed, 400, true); } // the timer covers a browser that ignores go()
   else for (let n = have + 1; n <= want; n++) history.pushState({ ...history.state, dlg: n }, '');
 }
-function landed() { if (!backing) return; backing = false; clearTimeout(late); const run = waiting; waiting = []; for (const f of run) f(); settle(); }
+function landed(slow) { // slow: no answer yet, so what waits goes ahead. The step may still come, and asking for it twice would leave the page, or the site
+  if (!backing) return; backing = false; clearTimeout(late); const run = waiting; waiting = []; for (const f of run) f(); if (!slow || depth() <= stack.length) settle();
+}
 if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
   addEventListener('popstate', () => {
     if (backing) return landed();
@@ -93,10 +96,10 @@ export function navigate(path) {
 export const nameOf = (e) => e.getAttribute('aria-label') ?? e.textContent;
 function refocus(opener) {
   requestAnimationFrame(() => {
-    if (document.activeElement && document.activeElement !== document.body) return;
+    const shown = (e) => e.checkVisibility?.() ?? e.getClientRects().length > 0, now = document.activeElement; if (now && now !== document.body && shown(now)) return; // a control that has just been hidden loses the focus a moment later
     const host = stack.at(-1)?.d ?? document.getElementById('main'); if (!host) return;
-    let to = opener?.el.isConnected && opener.el !== document.body ? opener.el : null;
-    if (!to && opener) to = [...host.querySelectorAll(opener.tag)].find((e) => (opener.id ? e.id === opener.id : opener.f ? e.dataset.f === opener.f : nameOf(e) === opener.name));
+    let to = opener?.el.isConnected && opener.el !== document.body && shown(opener.el) ? opener.el : null;
+    if (!to && opener) to = [...host.querySelectorAll(opener.tag)].find((e) => shown(e) && (opener.id ? e.id === opener.id : opener.f ? e.dataset.f === opener.f : nameOf(e) === opener.name));
     if (!to) { to = host.querySelector('h1,h2') ?? host; if (!to.hasAttribute('tabindex')) to.tabIndex = -1; }
     to.focus({ preventScroll: true });
   });

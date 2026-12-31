@@ -49,4 +49,37 @@ export default {
     await s.page.reload(); await t.ready(s.page); assert.deepEqual((await stateOf(s.page)).plan[next].map((e) => e.crn).sort(), ['21997', '22000', '22038']);
     await t.nav(s.page, 'plan'); const box = await s.page.locator(`[data-term="${next}"]`).innerText(); for (const c of ['21997', '22000', '22038']) assert.ok(box.includes(pick(c).title), c); assert.ok(!box.includes(pick('22034').title));
   },
+  async 'a course open in one tab, moved in another: an edit never lands on its neighbor'(t) {
+    const [x, y, z] = data.groups.filter((g) => !g.off.some((o) => o.t >= next || o.u2) && g.off.length > 2).map((g) => ({ g: g.id })), F = '202703', s = await t.open({ state: state({ profile: { start: '202603', grad: '202901', joint: false }, plan: { [F]: [x, y, z] } }) });
+    await s.goto('plan'); await s.page.locator(`[data-f="${F}|1"]`).click(); const d = s.page.getByRole('dialog'); await d.waitFor(); const two = await s.context.newPage(); await two.addInitScript(() => sessionStorage.setItem('seeded', '1')); await two.goto(t.base + '#/plan'); await t.ready(two);
+    const other = (f) => two.evaluate(async ([F, f, g]) => { const S = await import('/js/lib/store.js'); S.update('plan', (st) => { const l = st.plan[F]; f === 'first' ? l.shift() : l.splice(l.findIndex((e) => e.g === g), 1); }); }, [F, f, y.g]);
+    await other('first'); await s.page.waitForTimeout(200); await d.locator('[data-k=tag]').selectOption('sp'); assert.deepEqual((await stateOf(s.page)).plan[F], [{ ...y, tag: 'sp' }, z]);
+    await other('mine'); await d.waitFor({ state: 'detached' }); assert.deepEqual((await stateOf(s.page)).plan[F], [z]);
+  },
+  async 'Undo after an edit and a move in one dialog takes back the move'(t) {
+    const g = data.groups.find((x) => !x.off.some((o) => o.t >= next) && x.off.length > 2).id, s = await t.open({ state: state({ profile: { start: '202603', grad: '202901', joint: false }, plan: { 202703: [{ g }] } }) }), now = async () => { const { plan } = await stateOf(s.page); return ['202703', '202801'].map((k) => (plan[k] ?? []).map((e) => e.tag)); };
+    await s.goto('plan'); await s.page.locator('[data-f="202703|0"]').click(); const d = s.page.getByRole('dialog'); await d.locator('[data-k=tag]').selectOption('sp'); await d.getByRole('button', { name: /^Spring 2028/ }).click(); await s.page.waitForTimeout(300); assert.deepEqual(await now(), [[], ['sp']]);
+    assert.match(await s.page.locator('.toast').innerText(), /^Moved .* to Spring 2028/); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await now(), [['sp'], []]);
+  },
+  async 'Undo restores the units of a class while another tab shows the plan'(t) {
+    const o = nextOfferings.find((x) => x.u2), s = await t.open({ state: state({ profile: { start: '202603', grad: '202901', joint: false }, sched: sched([o.crn]), plan: { [next]: [{ g: o.g, crn: o.crn, live: 1, u: o.u2 }] } }) }); await s.goto('');
+    const two = await s.context.newPage(); await two.addInitScript(() => sessionStorage.setItem('seeded', '1')); await two.goto(t.base + '#/plan'); await t.ready(two); await s.page.bringToFront();
+    await s.page.getByRole('button', { name: /^Remove / }).click(); await two.waitForTimeout(200); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal((await stateOf(s.page)).plan[next]?.[0].u, o.u2);
+  },
+  async 'a joint degree can be ticked before the class is chosen'(t) {
+    const s = await t.open(); await s.goto('plan'); await s.page.getByRole('button', { name: 'I am in a joint degree program' }).click(); const d = s.page.getByRole('dialog'), box = d.getByRole('checkbox', { name: 'I am in a joint degree program' }); await box.uncheck(); await box.check();
+    await d.locator('.dates-card').nth(1).click(); await d.getByRole('button', { name: 'Show my plan' }).click(); await d.waitFor({ state: 'detached' }); const { profile } = await stateOf(s.page); assert.equal(profile.joint, true); assert.equal(+profile.grad.slice(0, 4) - profile.start.slice(0, 4), 4);
+  },
+  async 'two classes pressed while the details load open one dialog, the last, and none on another page'(t) {
+    const { a } = sample(), b = nextOfferings.find((o) => o.g !== a.g), s = await t.open({ state: state({ sched: sched([a.crn, b.crn]) }) }), p = s.page; let free, held = new Promise((r) => { free = r; }); await p.route('**/details.js', async (r) => { await held; await r.continue(); });
+    await p.goto(t.base, { waitUntil: 'commit' }); const c = p.locator('.classes .offer-title'); await c.nth(1).waitFor(); await c.nth(0).click(); await c.nth(1).click(); free(); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(300);
+    assert.deepEqual(await p.locator('dialog[open] .dialog-head h2').allInnerTexts(), [b.title]);
+    const s2 = await t.open({ state: state({ sched: sched([a.crn]) }) }), q = s2.page; held = new Promise((r) => { free = r; }); await q.route('**/details.js', async (r) => { await held; await r.continue(); }); await q.goto(t.base, { waitUntil: 'commit' }); await q.locator('.classes .offer-title').click(); await q.evaluate(() => { location.hash = '#/about'; }); await q.locator('[data-view=about] h1').waitFor(); free(); await q.waitForTimeout(400); assert.equal(await q.locator('dialog[open]').count(), 0);
+  },
+  async 'on a slow device, closing a dialog or reloading with one open never leaves the page'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page; await p.addInitScript(() => { const go = History.prototype.go; History.prototype.go = function (n) { setTimeout(() => go.call(this, n), 900); }; }); await p.goto(t.base + '#/next'); await t.ready(p);
+    const here = async (what) => { await p.waitForTimeout(2600); assert.equal(await p.evaluate(() => [location.hash, document.querySelector('main .view')?.dataset.view, history.state?.dlg ?? 0].join()), '#/next,next,0', what); };
+    await p.locator('.crow .offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.keyboard.press('Escape'); await here('closed');
+    await p.locator('.crow .offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.evaluate(() => location.reload()); await here('reloaded');
+  },
 };

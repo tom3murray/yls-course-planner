@@ -49,3 +49,7 @@ test('profile extras are cleaned, and transfers and terms away change the span',
   assert.deepEqual([s.profile.away, s.profile.credit], [['202703'], { units: 29, crim: true }]); assert.deepEqual(S.termsOf(s), ['202603', '202701', '202703', '202801', '202803']); assert.equal(S.isTransfer({ profile: {}, prefs: { plan: { transfer: true } } }), true);
 });
 test('a later save that works says so', () => { reset(); const was = globalThis.dispatchEvent, seen = []; globalThis.dispatchEvent = (e) => { seen.push(e.type); return true; }; broken = true; add(A, 'x'); add(A, 'y'); broken = false; add(A, 'z'); add(A, 'w'); globalThis.dispatchEvent = was; assert.deepEqual(seen, ['store-full', 'store-full', 'store-ok']); });
+test('a change that fails halfway leaves nothing behind', () => {
+  reset(); add(A, 'x'); const was = raw; assert.throws(() => S.update('plan', (s) => { s.plan[A].push(e('half')); s.plan[A][9].u = 1; })); assert.deepEqual(S.get().plan, { [A]: [e('x')] });
+  S.setInterest('q', 'want'); assert.deepEqual(saved().plan, JSON.parse(was).plan); assert.equal(S.get().plans.list[0].plan, S.get().plan);
+});

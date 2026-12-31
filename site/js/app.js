@@ -64,6 +64,11 @@ function restore({ y = 0, rows = [], on } = {}, my) {
   step();
 }
 
+// Style sheets that the Schedule tab can do without (index.html). Every other page waits for them.
+const styled = () => Promise.all([...document.querySelectorAll('link[data-later]')].map((l) => new Promise((ok) => {
+  const on = () => { l.media = 'all'; l.removeAttribute('data-later'); ok(); }; if (l.sheet) return on(); l.addEventListener('load', on); l.addEventListener('error', on); setTimeout(on, 5000); // a page with less style beats no page
+})));
+
 // The Schedule tab needs the coming term only. The rest of the list follows once that is on screen, and every other page waits for it.
 const address = () => location.hash.replace(/^#/, '').split('/').slice(1), light = (name = '') => name === '' || !Object.hasOwn(ROUTES, name);
 let whole = false; // are the earlier terms in? Saved classes are matched with the catalog only then
@@ -74,8 +79,8 @@ async function route(again) {
   const key = entry(), was = tapped !== null && performance.now() - tapped < 1000, back = places.get(key) ?? (was && /^(next|courses|plan)$/.test(name) && !params.length ? left.get(name) : undefined); shown = key; viewing = name; tapped = null;
   const known = Object.hasOwn(ROUTES, name), turned = enter(known && name ? name : 'home') && !first;
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
-  const wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(h('div.wait')); }, 400), arrived = () => { clearTimeout(wait); document.querySelector('.wait')?.remove(); }; // a slow signal: say that the tap was heard
-  try { [mod] = await Promise.all([load(), light(name) || everything()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
+  const busy = h('div.wait'), wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(busy); }, 400), arrived = () => { clearTimeout(wait); busy.remove(); }; // a slow signal: say that the tap was heard
+  try { [mod] = await Promise.all([load(), light(name) || everything(), light(name) || styled()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
   if (my !== token) return;
   current?.unmount?.(); current = null;
   const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
@@ -117,21 +122,20 @@ async function evals() {
 // takes its place; after that nothing may move under their hands, so a note offers a reload.
 let touched = false;
 for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true });
-const renew = async () => { await everything(true); await route(true); };
 
 // Offline copy and instant repeat visits (sw.js). Off on localhost unless the address has ?sw, so edits show at once.
 function offline() {
   const sw = navigator.serviceWorker;
   if (!sw || (['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw'))) return;
   const notes = new Set();
-  sw.addEventListener('message', (e) => {
-    if (/^(data|checked)$/.test(e.data?.type) && !touched) return renew().catch((x) => console.warn(x));
+  sw.addEventListener('message', async (e) => {
+    if (/^(data|checked)$/.test(e.data?.type) && !touched) try { await everything(true); if (!touched) return void await route(true); } catch (x) { return console.warn(x); } // touched while the list was on its way: then only the note
     const text = { data: 'The course list was updated.', code: 'A new version of this site is ready.' }[e.data?.type];
     if (!text || notes.has(e.data.type)) return;
     notes.add(e.data.type); document.querySelector('.update-note')?.remove();
     const note = h('div.update-note', { role: 'group', 'aria-label': 'Update' }, h('span', text),
       h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'),
-      h('button.btn', { type: 'button', onClick: () => note.remove() }, 'Not now'));
+      h('button.btn', { type: 'button', onClick: () => { note.remove(); main.focus({ preventScroll: true }); } }, 'Not now'));
     document.body.append(note); announce(text + ' A reload button is at the end of the page.');
   });
   sw.startMessages?.();
@@ -171,7 +175,7 @@ try {
     if (to) { e.preventDefault(); to.focus(); to.scrollIntoView(); }
   });
   addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(); });
-  await route(); evals();
+  await route(); evals(); styled();
   if (!whole) try { // the page is usable already, so a failure here is only told by the pages that need the rest
     ahead('next'); const { builtAt, next } = D; await everything();
     if (D.builtAt === builtAt && D.next === next) dispatchEvent(new CustomEvent('sizes-changed')); else await route(true); // another list went live in between

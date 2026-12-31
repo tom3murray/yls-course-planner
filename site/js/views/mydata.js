@@ -17,9 +17,10 @@ const summary = (s) => {
 // In-page confirmation in place of a browser popup.
 function confirmBox(slot, text, yes, onYes) {
   const back = document.activeElement;
-  const no = h('button.btn', { type: 'button', onClick: () => { slot.replaceChildren(); if (back?.isConnected && back !== document.body) back.focus(); } }, 'Cancel');
+  const done = () => { slot.replaceChildren(); const to = back?.isConnected && back !== document.body ? back : document.querySelector('main h1'); if (to.localName === 'h1') to.tabIndex = -1; to.focus({ preventScroll: true }); };
+  const no = h('button.btn', { type: 'button', onClick: done }, 'Cancel');
   document.querySelector('.data-confirm')?.remove(); // one question at a time
-  mountIn(slot, h('div.data-confirm', { role: 'group', 'aria-label': yes, 'aria-describedby': 'confirm-what' }, h('p', { id: 'confirm-what' }, text), h('div.row', h('button.btn.data-danger', { type: 'button', onClick: () => { slot.replaceChildren(); onYes(); } }, yes), no)));
+  mountIn(slot, h('div.data-confirm', { role: 'group', 'aria-label': yes, 'aria-describedby': 'confirm-what' }, h('p', { id: 'confirm-what' }, text), h('div.row', h('button.btn.data-danger', { type: 'button', onClick: () => { done(); onYes(); } }, yes), no)));
   no.focus();
 }
 function canSave() { try { localStorage.setItem('yls-planner.probe', 'x'.repeat(2048)); localStorage.removeItem('yls-planner.probe'); return true; } catch { return false; } }

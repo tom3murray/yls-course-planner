@@ -136,4 +136,9 @@ export default {
     }
     assert.equal(new Set(Object.values(seen)).size, 1, JSON.stringify(seen));
   },
+  async 'the Schedule tab does not wait for the styles of other pages, and they never show without them'(t) {
+    const s = await t.open({ state: t.seeded() }), p = s.page; let free; const held = new Promise((r) => { free = r; }); await p.route('**/views/plan.css', async (r) => { await held; await r.continue(); });
+    await p.goto(t.base, { waitUntil: 'commit' }); await p.locator('.classes').waitFor(); await p.locator('.switch a[data-go=long]').click(); await p.locator('.tabs a[data-nav=plan]').click(); await p.waitForTimeout(500); assert.equal(await p.locator('.plan-board').count(), 0, 'not yet'); free();
+    await p.locator('.plan-board').waitFor({ timeout: 3000 }); assert.equal(await p.locator('.plan-board').evaluate((e) => getComputedStyle(e).display), 'grid'); assert.equal(await p.locator('link[data-later]').count(), 0);
+  },
 };
