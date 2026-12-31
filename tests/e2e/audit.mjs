@@ -24,8 +24,10 @@ export const touchTargets = (page, least = 39.5) => page.evaluate(([helpers, lea
   // WCAG 2.5.8 lets a small target pass when a circle of 24px on its middle touches no other target.
   const alone = (el) => { const q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return ![...top.querySelectorAll(all)].some((o) => { if (o === el || o.contains(el) || el.contains(o) || !visible(o)) return false; const r = o.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) < 12; }); };
   const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document; // a modal dialog covers the page beneath
+  const foot = top.querySelector('.offer-foot')?.getBoundingClientRect().top; // what lies behind the fixed foot of a dialog is reached by scrolling
   for (const el of top.querySelectorAll(all)) {
     if (!visible(el) || el.disabled || el.classList.contains('skip')) continue;
+    if (foot && !el.closest('.offer-foot') && el.getBoundingClientRect().bottom > foot - 12) continue;
     // Links inside a run of text are exempt (WCAG inline exception).
     if (el.localName === 'a' && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim().length > el.textContent.trim().length + 3) continue;
     const box = (el.localName === 'input' && el.closest('label')) || el;
