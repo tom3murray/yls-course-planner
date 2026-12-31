@@ -26,11 +26,12 @@ function pastTerms(o, D) {
 }
 
 export function openOffering(o, ctx) {
-  const { D, store } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted; wantSizes();
+  const { D, store } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, choice = ''; wantSizes();
   return dialog(o.title, (close, side) => {
     const desc = h('div.offer-desc', h('p.muted', 'Loading the description…'));
     const load = () => loadDesc(o.t).then((m) => {
-      if (next) { posted = m[o.crn]; paint(); }
+      if (next) posted = m[o.crn]; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
+      if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(m[o.crn] ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(m[o.crn]) ? 'You cannot choose credit/fail' : 'The description says more about credit/fail'; paint();
       if (!m[o.crn]) return mountIn(desc, h('p.muted', 'No description is posted.'));
       const text = h('div.offer-clip', descNode(m[o.crn])), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); all.remove(); } }, 'Read the full description');
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach
@@ -44,7 +45,7 @@ export function openOffering(o, ctx) {
       const list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.')));
       const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
-      mountIn(facts, [examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), size?.n != null ? `${size.n} enrolled in ${termLabel(o.t)}` : last && sizeWords(last) + (last.newer ? `. Most recently ${sizeWords(last.newer, '')}` : ''), honorsLine(o, size), counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
+      mountIn(facts, [examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), size?.n != null ? `${size.n} enrolled in ${termLabel(o.t)}` : last && sizeWords(last) + (last.newer ? `. Most recently ${sizeWords(last.newer, '')}` : ''), honorsLine(o, size), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
     };
     import('./evals.js').then((m) => { evals = m; paint(); }).catch(() => {});
