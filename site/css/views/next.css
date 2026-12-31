@@ -83,3 +83,6 @@ body:has(.next) .toast{bottom:calc(var(--bar-h,0px) + 68px)}
 .next-cta>*{flex:1 0 100%}
 }
 @media(min-width:1001px){.next-list{min-height:100dvh}html:has(.next){scroll-padding-top:calc(var(--top-h) + 116px)}}
+
+.next-sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.next-compare{border-collapse:collapse;width:100%;min-width:520px}.next-compare :is(th,td){text-align:left;vertical-align:top;padding:10px 12px;border-top:1px solid var(--line)}.next-compare thead :is(th,td){border-top:0}.next-compare tbody th{font-weight:550;color:var(--muted);white-space:nowrap}.next-compare ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}.next-compare .is-diff{font-weight:600}

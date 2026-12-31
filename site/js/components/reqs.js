@@ -36,7 +36,7 @@ export function reqsPanel({ D, store }) {
       headline && h('p.reqs-headline', { 'data-tone': headline.tone }, icon(headline.tone === 'ok' ? 'check' : 'warn'), h('span', headline.text)),
       h('div.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
       h('p.reqs-total', h('b', u.text)),
-      h('p.reqs-key.small.muted', h('span.reqs-have'), `${u.have} taken before ${termLabel(D.next)}`, h('span.reqs-plan'), `${rangeText(u.planned, u.hi - u.have).replace(/ units?$/, '')} planned`),
+      h('p.reqs-key.small.muted', h('span.reqs-k', h('span.reqs-have'), `${u.have} taken`), h('span.reqs-k', h('span.reqs-plan'), `${rangeText(u.planned, u.hi - u.have).replace(/ units?$/, '')} planned`)),
       !start && h('p.small', 'Set your start term to check first-term credit, writing deadlines, and second-term grades.'),
       (needs.length > 0 || over.length > 0) && h('div.reqs-list', over.map((i) => row(i)), needs.map((i) => row(i, find(i)))),
       counters.length > 0 && h('details.reqs-fold', fold('counters'), h('summary', icon('down'), counters.length === 1 ? '1 unit total is not reached yet' : `${counters.length} unit totals are not reached yet`), h('div.reqs-list', counters.map((i) => row(i)))),

@@ -85,4 +85,11 @@ export default {
     if (await box.count()) await box.click();
     assert.ok((await mainText(s.page)).length > 40);
   },
+  async 'a hoped-for professor in a later term is saved'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }] } } });
+    await s.goto('plan'); await s.page.locator('[data-f="202703|0"]').click();
+    const box = s.page.getByLabel('Professor you hope for'); await box.selectOption({ index: 1 }); const name = await box.inputValue();
+    await s.page.getByRole('button', { name: 'Done' }).click(); await s.page.reload(); await t.ready(s.page);
+    assert.match(await s.page.locator('[data-f="202703|0"]').innerText(), new RegExp('Hoping for ' + name));
+  },
 };

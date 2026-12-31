@@ -123,7 +123,7 @@ function problem(ctx) {
       if (hit) { extra += late ? 14 : 7; const k = hit & 2 ? 'pr' : hit & 4 ? 'ccc' : 'exp'; why = k === 'exp' ? 'Counts toward the experiential units you still need' : `Meets the ${FLAGS[k]} requirement you still need`; }
       if (fan) { extra += 9; why ??= `You follow ${who(ok.find((x) => x.o.prof.some((p) => like.follow.has(profId(p, D)))).o)}`; }
       if (word) { extra += 6; why ??= `Close in subject to ${title(word)}, which you marked`; }
-      if (near) { extra += 4; why ??= `Same professor as ${title(near.g)}, which you marked`; }
+      if (near) { extra += 4; why ??= `${who(x0.o)} has also taught ${title(near.g)}, which you chose`; }
       if (x0.ev?.rating >= 4.2) why ??= `Rated ${x0.ev.rating.toFixed(1)} in the evaluations you loaded`;
       why ??= x0.small ? 'A small class, usually with no Honors cap' : x0.black ? 'A black-letter course (estimate) that anyone can enter' : seasons > 3 ? 'A regular course that is offered most years' : x0.o.en === 'open' ? 'Open to everyone, and it fits around the rest' : 'Fits around the rest';
       if (shown.has(g)) extra -= 14;
@@ -223,8 +223,8 @@ function report({ s, l }, groups, ctx) {
   for (const x of l) if (x.os.length > 1) reasons.push(`${list(x.os.map((o) => o.title))} go together, so both are included.`);
   for (const x of l) { const t = explainSection(x, groups.find((g) => g.g === x.o.g), l, c); if (t) reasons.push(t); }
   const free = freeDays(os); if (free.length) reasons.push(`No class on ${list(free.map((d) => DAYS_LONG[d])).replace(' and ', ' or ')}.`);
-  const later = []; if (c.black != null) (s.nb === c.black ? reasons : later).push(s.nb ? `${n(s.nb, 'black-letter course')} (our estimate): ${titles(l.filter((x) => x.black))}.${s.nb === c.black ? '' : ` Your target is ${c.black}.`}` : c.black ? `No black-letter course. Your target is ${c.black}.` : 'No black-letter courses, as you asked.');
-  if (c.small || s.ns) (c.small && s.ns < c.small ? later : reasons).push(`${n(s.ns, 'small course')} usually without an Honors cap${s.ns ? ': ' + titles(l.filter((x) => x.small)) : ''}.${c.small && s.ns < c.small ? ` Your target is ${c.small}.` : ' Confirm on YLS:Courses.'}`);
+  const later = []; if (c.black != null) (s.nb === c.black ? reasons : later).push(s.nb ? `${n(s.nb, 'black-letter course')} (our estimate): ${titles(l.filter((x) => x.black))}.${s.nb === c.black ? '' : ` You aimed for ${c.black}. Two a year is common advice.`}` : c.black ? `No black-letter course. You aimed for ${c.black}. Two a year is common advice.` : 'No black-letter courses, as you asked.');
+  if (c.small || s.ns) (c.small && s.ns < c.small ? later : reasons).push(`${n(s.ns, 'small course')} usually without an Honors cap${s.ns ? ': ' + titles(l.filter((x) => x.small)) : ''}.${c.small && s.ns < c.small ? ` You aimed for ${c.small}.` : ' Confirm on YLS:Courses.'}`);
   ['exp', 'pr', 'ccc'].forEach((k, i) => { if (c[k]) reasons.push(`${cap1(FLAGS[k])}: ${titles(l.filter((x) => x.flags & (1 << i)))}.`); });
   if (c.exp && c.pr && l.filter((x) => x.flags & 3).length === 1) tradeoffs.push('One course carries both the experiential and the professional responsibility label, but it can count for only one of them.');
   for (const x of l) if (x.rare && x.role !== 'fill') reasons.push(`${x.o.title} may not come back soon (our estimate), so this could be the term for it.`);
@@ -246,7 +246,7 @@ function report({ s, l }, groups, ctx) {
       if (o.yl) tradeoffs.push(`${o.title} runs all year, so check that you can join it in ${termLabel(term)}.`);
     }
     if (x.avoid && o === x.o) tradeoffs.push(`${o.title} is with ${who(o)}, whom you asked to avoid. ${x.kept ? 'It is already in your schedule.' : 'No other section fits.'}`);
-    if (o.en === 'permission') tradeoffs.push(`${o.title} needs permission, so keep a backup.`);
+    if (o.en === 'permission') tradeoffs.push(`${o.title} is listed as needing permission. Check how to get in, and keep a backup.`);
   }
   for (const x of l) if (x.o.en === 'clinic') tradeoffs.push(`${x.o.title} fills by application, so keep a backup.${x.o.req.includes('nodrop') ? ' You cannot drop it once you enroll.' : ''}`); else if (x.role !== 'fill' && x.o.req.includes('nodrop')) tradeoffs.push(`${x.o.title} cannot be dropped once you enroll.`);
   for (const g of all('want')) if (!l.some((x) => x.os.some((o) => o.g === g.g))) tradeoffs.push(whyOut(g, l, s, c));

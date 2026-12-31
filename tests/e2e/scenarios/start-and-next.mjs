@@ -115,4 +115,18 @@ export default {
     const down = s.page.locator('button.bid-down:not([disabled])').first();
     if (await down.count()) { await down.click(); await s.page.waitForTimeout(200); assert.notDeepEqual(await ranks(), before, 'moving a course changes the order'); await s.page.reload(); await t.ready(s.page); assert.notDeepEqual(await ranks(), before, 'order survives reload'); }
   },
+  async 'on a phone the active requirement filter is in view, and removing it restores the list'(t) {
+    const s = await t.open({ width: 390, height: 844 });
+    await s.goto('next/crim');
+    const chip = s.page.getByRole('button', { name: /Remove filter: Meets/ }), b = await chip.boundingBox();
+    assert.ok(b.x >= 0 && b.x + b.width <= 390, 'chip is on screen'); const few = await count(s.page);
+    await chip.click(); await s.page.waitForTimeout(200); assert.notEqual(await count(s.page), few);
+  },
+  async 'two of my schedules can be compared and opened'(t) {
+    const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;
+    const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [pick('evidence')] }, { name: 'B', picks: [pick('administrative-law')] }, { name: 'C', picks: [] }] } } } });
+    await s.goto('next'); await s.page.getByRole('button', { name: 'Compare schedules' }).click();
+    const d = s.page.getByRole('dialog'); assert.match(await d.innerText(), /Evidence[\s\S]*Administrative Law/);
+    await d.getByRole('button', { name: 'Open', exact: true }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 1);
+  },
 };

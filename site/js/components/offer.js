@@ -62,6 +62,7 @@ function notesOf(o, { D, store }) {
     c.length > 0 && { k: 'clash', warn: true, text: `Clashes with ${andList(c.map((x) => x.title))}` },
     twin && { k: 'twin', warn: true, text: 'You already picked another section of this course' },
     pre.length > 0 && { k: 'pre', text: preText(o, pre, D) },
+    o.req.includes('nodrop') && { k: 'nodrop', text: 'No-drop policy' },
   ].filter(Boolean);
 }
 const noteNodes = (notes) => notes.map((n) => h('p.offer-note' + (n.warn ? '.is-warn' : ''), n.warn && icon('warn'), h('span', n.text)));
@@ -100,7 +101,7 @@ function paintAdd(btn, o, store, name) {
 }
 
 export function offeringRow(o, ctx) {
-  const { D, store } = ctx, next = o.t === D.next, multi = D.byTerm.get(o.t).filter((x) => x.g === o.g).length > 1, name = nameOf(o, D);
+  const { D, store } = ctx, next = o.t === D.next, secs = D.byTerm.get(o.t).filter((x) => x.g === o.g).map((x) => x.sec), multi = secs.length > 1 && new Set(secs).size === secs.length, name = nameOf(o, D);
   const btn = next && h('button.btn.offer-add', { type: 'button', onClick: () => toggle(o, ctx) });
   const tags = h('div.offer-tags', rowTags(o)), notes = h('div.offer-notes'), rating = h('span.offer-eval');
   const el = h('article.offer', { 'data-id': o.id },

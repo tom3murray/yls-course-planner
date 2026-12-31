@@ -44,7 +44,7 @@ export default {
     await s.page.clock.install();
     await s.page.evaluate(async () => { const d = await import(new URL('js/lib/dom.js', location.origin + location.pathname)); d.toast('Removed.', { label: 'Undo', onClick() {} }); });
     const undo = s.page.getByRole('button', { name: 'Undo' });
-    await s.page.clock.runFor(9000); assert.equal(await undo.count(), 1);
+    await s.page.clock.runFor(6000); assert.equal(await undo.count(), 1);
     await undo.focus(); await s.page.clock.runFor(30000); assert.equal(await undo.count(), 1, 'kept while focused');
     await s.page.locator('main a').first().focus(); await s.page.clock.runFor(11000); assert.equal(await undo.count(), 0);
   },

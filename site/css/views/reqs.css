@@ -1,7 +1,7 @@
 .reqs{display:grid;gap:var(--s2);align-content:start}.reqs h2,.reqs p{margin:0}
 .reqs .reqs-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
 .reqs .reqs-have{background:var(--ok)}.reqs .reqs-plan{background:repeating-linear-gradient(45deg,var(--link) 0 4px,transparent 4px 7px)}
-.reqs .reqs-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.reqs .reqs-key span{width:14px;height:10px;border-radius:2px}.reqs .reqs-key .reqs-plan{margin-left:var(--s2)}
+.reqs .reqs-key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.reqs .reqs-k{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.reqs .reqs-key .reqs-k>span{width:14px;height:10px;border-radius:2px}.reqs .reqs-key .reqs-k+.reqs-k{margin-left:var(--s2)}
 
 .reqs summary{cursor:pointer;list-style:none;min-height:44px}.reqs summary::-webkit-details-marker{display:none}
 .reqs .reqs-item{border-bottom:1px solid var(--line)}.reqs .reqs-item summary{display:grid;grid-template-columns:20px 1fr auto 18px;gap:var(--s2);align-items:center;padding:6px 0}

@@ -46,7 +46,7 @@ export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
   hideToast?.(); let timer, held = 0;
   const t = h('div.toast', h('span', msg), action && h('button.btn.link', { type: 'button', onClick: () => { action.onClick(); hide(); } }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
-  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };
+  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 7000 : 4000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
   t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
   t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));

@@ -105,7 +105,7 @@ const keepFocus = (el, paint, fallback) => { // rebuild part of the page without
 
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, all = D.byTerm.get(term), search = makeSearch(D), ctx = { D, store, term };
-  let F = cleanFilters(store.get().prefs.next), tab = 'list', saveT, sayT, shown = [], alive = true, interest0 = { ...store.get().interest };
+  let acted = 0, F = cleanFilters(store.get().prefs.next), tab = 'list', saveT, sayT, shown = [], alive = true, interest0 = { ...store.get().interest };
   const asked = NEEDS[params[0]] ? { need: params[0] } : params[0] === 'small' ? { small: true } : null;
   if (asked) F = { ...NONE, sort: F.sort, ...asked };
   const picks = () => store.picksOf(term).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
@@ -136,11 +136,12 @@ export function mount(el, { D, store, params = [] }) {
     const act = activeFilters(F), on = act.length + QUICK.filter(([k]) => F[k]).length, hidden = none.hidden;
     count.textContent = shown.length === all.length ? `${plural(all.length, 'course')}` : `${shown.length} of ${plural(all.length, 'course')}`;
     keepFocus(chips, () => mountIn(chips,
-      QUICK.map(([k, l]) => h('button.next-chip', { type: 'button', 'data-f': k, 'aria-pressed': String(F[k]), onClick: () => set({ [k]: !F[k] }) }, l, F[k] && icon('x'))),
       act.map((a) => h('button.next-chip.is-on', { type: 'button', 'data-f': a.k, 'aria-label': 'Remove filter: ' + a.label, onClick: () => set(a.off) }, a.label, icon('x'))),
+      QUICK.map(([k, l]) => h('button.next-chip', { type: 'button', 'data-f': k, 'aria-pressed': String(F[k]), onClick: () => set({ [k]: !F[k] }) }, l, F[k] && icon('x'))),
       on > 0 && h('button.btn.link', { type: 'button', 'data-f': 'clear', onClick: clear }, 'Clear all')), () => box);
     more.hidden = !act.length; more.textContent = act.length; bestOpt.textContent = F.q.trim() ? 'Best match' : 'Title'; sort.value = F.sort;
     if (!panel.hidden) syncPanel();
+    if (act.length !== acted) { acted = act.length; chips.scrollLeft = 0; }
     none.hidden = !!shown.length;
     if (!shown.length) {
       const free = F.q.trim() && on ? result({ ...NONE, q: F.q }).length : 0;
@@ -201,14 +202,26 @@ export function mount(el, { D, store, params = [] }) {
       const was = repeatOf(o, s, D), pre = was ? [] : missingPre(o, s, D), pair = missingPair(o, mine, D);
       if (was) add(`You took ${o.title} in ${termLabel(was)}.`);
       if (pair.length) add(pair.length === 1 ? `${o.title} is taken together with ${pair[0].title}.` : `${o.title} is taken together with one of ${pair.length} matching sections.`, false, btn('pa' + o.crn, pair.length === 1 ? 'Add both' : 'Choose a section', () => addPair(o, pair, ctx)));
+      if (o.req.includes('nodrop')) add(`${o.title} has a no-drop policy, so be sure before you enroll.`, true);
       if (pre.length) add(`${o.title}: ${preText(o, pre, D).replace(/^U/, 'u')}.`, true);
     }
     for (const e of [...examIssues(mine)].sort((a, b) => a.a.ex.s.localeCompare(b.a.ex.s))) add(e.text, e.k !== 'overlap');
     return out;
   }
+  function compare() { // my own schedules, side by side
+    const x = store.schedOf(term), cols = x.list.map((l, i) => ({ l, i, os: l.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean) })).filter((c) => c.os.length);
+    const none_ = () => h('span.muted', 'None'), free = (os) => [1, 2, 3, 4, 5].filter((d) => !totals(os).days.has(d)).map((d) => DAYS[d]).join(', ');
+    const facts = [['Units', (os) => range(totals(os))], ['Classes', (os) => h('ul', os.map((o) => h('li' + (cols.some((c) => !c.os.some((y) => y.crn === o.crn)) ? '.is-diff' : ''), nameOf(o, D))))],
+      ['Clashes', (os) => { const c = conflicts(os).length; return c ? h('span.next-barwarn', icon('warn'), plural(c, 'clash')) : none_(); }], ['Days with no class', (os) => free(os) || none_()],
+      ['Exams', (os) => totals(os).exams || none_()], ['Honors capped', (os) => os.filter((o) => honorsStatus(o).k === 'cap').length || none_()]];
+    dialog('Compare my schedules', (close) => h('div.scroll', { tabindex: 0, role: 'region', 'aria-label': 'Schedules side by side' }, h('table.next-compare',
+      h('thead', h('tr', h('td'), cols.map((c) => h('th', { scope: 'col' }, long(c.l.name))))),
+      h('tbody', facts.map(([k, f]) => h('tr', h('th', { scope: 'row' }, k), cols.map((c) => h('td', f(c.os))))),
+        h('tr', h('td'), cols.map((c) => h('td', h('button.btn', { type: 'button', disabled: c.i === x.active, onClick: () => { close(); store.setActive(term, c.i); } }, c.i === x.active ? 'Open now' : 'Open'))))))), { wide: true });
+  }
   function paintSched() {
     const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = totals(mine), rule = unitRule(t), clash = conflicts(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c));
-    const exams = mine.filter((o) => o.ex).sort((a, b) => a.ex.s.localeCompare(b.ex.s) || (a.ex.at ?? 1e4) - (b.ex.at ?? 1e4));
+    const exams = mine.filter((o) => o.ex).sort((a, b) => a.ex.s.localeCompare(b.ex.s) || (a.ex.at ?? 1e4) - (b.ex.at ?? 1e4)), undated = mine.filter((o) => !o.ex && (o.exu || /^Exam/.test(o.ev ?? '')));
     wk.set({ offerings: mine, ghost }); side.classList.toggle('is-empty', !cur.picks.length);
     keepFocus(side, () => {
       mountIn(head, h('div.seg', { role: 'group', 'aria-label': 'Candidate schedules' }, x.list.map((l, i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${long(l.name)}, ${plural(l.picks.length, 'course')}`, onClick: () => store.setActive(term, i) }, h('span', long(l.name)), l.picks.length > 0 && h('small', l.picks.length)))));
@@ -219,8 +232,8 @@ export function mount(el, { D, store, params = [] }) {
         issues.length > 0 && h('ul.next-issues', { 'aria-label': 'Things to check' }, issues));
       mountIn(picked,
         mine.length > 0 && [h('h3', 'Courses'), h('ul.next-mine', mine.map((o) => h('li', h('div.grow', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, ctx) }, nameOf(o, D)), h('p.muted.small', `${meets(o.m)} · ${units(o)}`), h('p.muted.small', honorsLine(o))), h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => drop(o.crn, o.title) }, icon('x')))))],
-        exams.length > 0 && [h('h3', 'Exams in date order'), h('ul.next-exams', exams.map((o) => h('li', h('span', o.title), h('span.muted', exam(o)))))]);
-      mountIn(acts, h('button.btn.link', { type: 'button', 'data-f': 'ren', onClick: rename }, 'Rename'), cur.picks.length > 0 && [x.list.map((l, i) => i !== x.active && h('button.btn.link', { type: 'button', 'data-f': 'cp' + i, onClick: () => copyTo(i) }, 'Copy to ' + l.name)), h('button.btn.link', { type: 'button', 'data-f': 'clr', onClick: clearSched }, 'Clear')]);
+        exams.length + undated.length > 0 && [h('h3', 'Exams in date order'), h('ul.next-exams', [...exams, ...undated].map((o) => h('li', h('span', o.title), h('span.muted', o.ex || o.exu ? exam(o) : 'Date not posted yet'))))]);
+      mountIn(acts, x.list.filter((l) => l.picks.length).length > 1 && h('button.btn.link', { type: 'button', 'data-f': 'cmp', onClick: compare }, 'Compare schedules'), h('button.btn.link', { type: 'button', 'data-f': 'ren', onClick: rename }, 'Rename'), cur.picks.length > 0 && [x.list.map((l, i) => i !== x.active && h('button.btn.link', { type: 'button', 'data-f': 'cp' + i, onClick: () => copyTo(i) }, 'Copy to ' + l.name)), h('button.btn.link', { type: 'button', 'data-f': 'clr', onClick: clearSched }, 'Clear')]);
     }, () => title);
     mountIn(barText, h('strong', range(t), t.hi === 1 ? ' unit' : ' units'), h('span', plural(t.count, 'course')), clash.length > 0 && h('span.next-barwarn', icon('warn'), plural(clash.length, 'clash')));
     mineTab.textContent = `My schedule (${cur.picks.length})`;
@@ -228,7 +241,7 @@ export function mount(el, { D, store, params = [] }) {
   const title = h('h2', { tabindex: -1 }, 'My schedule');
   const phase = phaseFor(term), bidding = ['before', 'bidding'].includes(phase.id) ? 'Plan my bids' : 'Bidding and waitlists';
   const build = h('button.btn.primary.next-build', { type: 'button', onClick: () => openScheduleBuilder({ D, store, term }) }, 'Build schedules for me');
-  const side = h('section.next-side', { 'aria-label': 'My schedule' }, title, head, build, sum, h('div.next-week', wk.el), picked, acts, h('div.next-cta', h('a.btn', { href: '#/bid' }, bidding), shareButton({ D, store, kind: 'schedule', term })));
+  const side = h('section.next-side', { 'aria-label': 'My schedule' }, h('div.next-sidehead', title, shareButton({ D, store, kind: 'schedule', term })), head, build, sum, h('div.next-week', wk.el), picked, acts, h('div.next-cta', h('a.btn', { href: '#/bid' }, bidding)));
 
   // ---- the strip at the top: what is still needed, and where the term stands
   const strip = h('div.next-strip');

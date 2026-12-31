@@ -116,7 +116,7 @@ export function audit(state, D) {
   const pr = job('pr').filter((x) => x.u >= R.pr).sort((a, b) => (a.term < b.term ? -1 : 1))[0], prS = credit.pr ? 'done' : pr ? (past(pr) ? 'done' : 'ontrack') : 'short';
   put('pr', 'Professional responsibility', R.pr, prS === 'done' ? pr?.u ?? R.pr : 0, prS === 'ontrack' ? pr.u : 0, credit.pr ? told : pr ? `${prS === 'done' ? 'Taken' : 'Planned'}: ${pr.title}, ${termLabel(pr.term)}.${pr.req.includes('exp') ? ' It is also experiential, but one course can meet only one of the two.' : ''}` : 'Add one legal ethics course of at least 2 units. Check separately that it meets your state bar’s rules.', SOURCES.bulletin, prS);
   const expPlus = early(credit.exp, job('exp'));
-  goal('exp', 'Experiential units', R.exp, job('exp'), 'experiential units', job('exp').length ? `Counted: ${names(job('exp'))}${expPlus ? ', and earlier credit' : ''}.` : 'Clinics, simulations, and field placements count.', { plus: expPlus });
+  goal('exp', 'Experiential units', R.exp, job('exp'), 'experiential units', job('exp').length ? `Counted: ${names(job('exp'))}${expPlus ? ', and earlier credit' : ''}.` : prS && pr?.req.includes('exp') ? `${pr.title} counts toward professional responsibility instead, because one course can meet only one of the two. To switch, open it on this page and change “Counts for”.` : 'Clinics, simulations, and field placements count.', { plus: expPlus });
   if (!start || start >= '202303') {
     const ccc = all.filter((x) => x.req.includes('ccc')).sort((a, b) => (a.term < b.term ? -1 : 1))[0], clinic = all.filter((x) => x.clinic).map((x) => x.term).sort()[0], late = ccc && clinic && ccc.term > clinic;
     const s = !ccc || late ? 'short' : past(ccc) ? 'done' : 'ontrack';

@@ -21,6 +21,7 @@ function entry(e) {
   if (TAGS.includes(e.tag)) out.tag = e.tag;
   if (KINDS.includes(e.kind)) out.kind = e.kind;
   if (str(e.custom, 120).trim()) out.custom = str(e.custom, 120);
+  if (str(e.prof, 80).trim()) out.prof = str(e.prof, 80);
   return out.g || out.custom ? out : null;
 }
 export function cleanPlan(plan) {
@@ -38,7 +39,7 @@ export function cleanPlan(plan) {
 function pack(o) {
   if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? ''];
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map((e) => {
-    const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
+    const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
   })])), ...(o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state];
   throw new Error('Unknown kind of link');
@@ -51,7 +52,7 @@ function unpack(a) {
   }
   if (a[0] === 'p') {
     if (!isObj(a[3])) return null;
-    const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, Array.isArray(l) ? l.map((e) => Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5] } : null) : null]));
+    const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, Array.isArray(l) ? l.map((e) => Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6] } : null) : null]));
     const plan = cleanPlan(raw);
     return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }) } : null;
   }
