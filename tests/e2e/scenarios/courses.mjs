@@ -144,6 +144,6 @@ export default {
       for (const text of await p.locator('.course-when li').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /((Probably|Maybe|Several) [^]+\d+ enrolled|Enrollment not known yet)|Who will teach it is not clear\. Recent teachers, with enrollment:\s+\S/, id);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
-    await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.getByText(/(Probably|Maybe|Recent teachers:) .*\d+ enrolled/).waitFor(); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }
+    await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.getByText(/(Probably|Maybe|(Fall|Spring) \d{4}:|not clear)[^]*Offered/).first().waitFor(); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }
   },
 };
