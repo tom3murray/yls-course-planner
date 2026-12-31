@@ -72,11 +72,6 @@ test('each keystroke is fast', () => {
 test('a pasted page does not freeze the search', () => {
   const text = Array.from({ length: 4000 }, (_, i) => 'constitutionz' + i.toString(36)).join(' '), t0 = performance.now(); S.offerings(D.next, text); S.groups(text); S.profs(text); assert.ok(performance.now() - t0 < 500, `${performance.now() - t0} ms`);
 });
-test('a course that no longer runs comes after the current ones, also when the search is its whole title', () => {
-  const old = (id, title) => ({ id, title, offered: [], off: [{ t: '200501', prof: ['Ann Old'], num: '1' }] }), E = makeSearch({ ...D, groups: [old('old-1', 'Criminal Procedure'), old('old-2', 'Tax Policy'), old('old-3', 'Trial Practice'), ...D.groups] }), at = (q) => E.groups(q);
-  for (const q of ['criminal procedure', 'crim pro']) { const l = at(q), i = l.findIndex((g) => g.id === 'old-1'); assert.match(l[0].title, /^Criminal Procedure: /); assert.ok(i > 1 && l.slice(0, i).every((g) => g.offered.length) && l.slice(i).every((g) => !g.offered.length), q); }
-  assert.ok(at('tax').findIndex((g) => g.id === 'old-2') > 3); assert.equal(at('tax policy').at(-1).id, 'old-2');
-});
 
 test('the first search on a page finds the same as any later one, whichever list is asked first', () => {
   const term = D.next, want = makeSearch(D); want.groups('evidence'); want.profs('carter'); want.offerings(term, 'evidence');

@@ -41,7 +41,7 @@ const SIMULATION = /trial practice|pretrial|negotiating|advocacy in|crisis manag
 export function resolve(entry, term, D) {
   const g = D.group.get(entry.g);
   const o = listingOf(entry, term, D), n = unitsOf(entry, term, D);
-  const title = entry.custom || o?.title || g?.title || 'Course';
+  const title = entry.custom || o?.title || (g ?? D.old?.get(entry.g))?.title || 'Course';
   const u = n.v, kind = kindOf(entry, o, title), req = o?.req ?? [];
   let gm = o?.gm ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'research' ? 2 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
   if (gm === 3 && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it
