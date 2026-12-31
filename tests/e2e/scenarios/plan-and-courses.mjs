@@ -14,7 +14,7 @@ export default {
   async 'three year plan: add, move, undo and remove a course'(t) {
     const s = await t.open();
     await s.goto('plan');
-    await s.page.getByRole('button', { name: /Fall 2026/ }).first().click();
+    await s.page.getByRole('button', { name: /^1L/ }).first().click();
     await s.page.getByRole('button', { name: 'Add a course to Fall 2027' }).click();
     const dlg = s.page.getByRole('dialog');
     await dlg.getByRole('searchbox', { name: 'Search courses' }).fill('corporate taxation');
@@ -69,6 +69,34 @@ export default {
     assert.equal((await stateOf(s.page)).plan['202603'][0].tag, 'sp'); await s.page.getByRole('button', { name: /^Substantial Paper Done/ }).waitFor();
     await s.page.getByRole('button', { name: /^Supervised Analytic Writing/ }).click(); await dlg.getByRole('button', { name: 'Add A paper without a course' }).click();
     assert.match(await dlg.innerText(), /Supervised Analytic Writing: planned/); assert.equal((await byTerm(s.page))[next][0].tag, 'saw');
+  },
+  async 'a third-year student moves a clinic, marks a requirement as done and chooses units on the term'(t) {
+    const o = (term, re) => { const x = data.byTerm.get(term).find((y) => re.test(y.title)); return { g: x.g, crn: x.crn }; };
+    const plan = { 202501: [o('202501', /^Criminal Law and/)], 202503: [o('202503', /^Housing Clinic: Seminar/), o('202503', /^Is There an American/)], 202601: [o('202601', /^Administrative Law/)], 202603: [o('202603', /^Lowenstein/), o('202603', /^Antitrust/)] };
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202403', grad: next }, plan } }); await s.goto('plan');
+      const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
+      if (width < 700) await row(/still to plan/).click();
+      await row(/^Experiential units Done/).click(); await dlg.getByRole('button', { name: /^Count Lowenstein .* for professional responsibility/ }).click(); await dlg.getByRole('button', { name: /^Count Lowenstein .* for experiential units/ }).waitFor(); await dlg.getByRole('button', { name: 'Close' }).click(); await closed(s.page);
+      await row(/^Professional responsibility Done/).waitFor(); await row(/^Experiential units 2 of 6/).waitFor();
+      await row(/Cross-cultural competency Check timing/).click(); assert.match(await dlg.innerText(), /comes after your first clinic or placement \(Housing Clinic: Seminar, Fall 2025\)/); await dlg.getByRole('button', { name: /^Mark as done/ }).click(); await dlg.getByRole('button', { name: 'Close' }).click(); await closed(s.page); await row(/^Cross-cultural competency Done/).waitFor();
+      const fall = s.page.getByRole('region', { name: 'Fall 2025' }); await fall.getByLabel(/^Units for Is There an American/).selectOption('4'); assert.equal((await stateOf(s.page)).plan['202503'][1].u, 4); assert.match(await fall.innerText(), /6 units/);
+    }
+  },
+  async 'past terms are entered one after another, with the other half of a clinic offered'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202403', grad: next } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
+    assert.doesNotMatch(await s.page.locator('main').innerText(), /was due/); await s.page.getByRole('button', { name: 'Add what I took in Spring 2025' }).click(); assert.match(await dlg.locator('.plan-pick li:not(.plan-sep)').first().innerText(), /^Criminal Law and Administration/);
+    await dlg.getByRole('button', { name: 'Next term: Fall 2025' }).click(); await dlg.getByRole('heading', { name: 'What did you take in Fall 2025?' }).waitFor();
+    await dlg.getByRole('searchbox').fill('Housing Clinic: Seminar'); await s.page.keyboard.press('Enter'); await dlg.getByRole('button', { name: /^Add Housing Clinic: Fieldwork, 2 units/ }).click(); await dlg.getByRole('button', { name: 'Remove Housing Clinic: Fieldwork' }).waitFor();
+    assert.equal((await stateOf(s.page)).plan['202503'].length, 2); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await s.page.getByRole('button', { name: /^Cross-cultural competency Done/ }).waitFor();
+  },
+  async 'a transfer student says so first, and a shared plan shows their units and checklist'(t) {
+    const s = await t.open({ width: 390, height: 844 }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
+    await s.page.getByLabel(/I transferred to YLS/).check(); await s.page.getByRole('button', { name: /^2L/ }).click(); await dlg.getByLabel('Units finished').fill('28');
+    const at = () => dlg.getByLabel(/I transferred to YLS/).evaluate((e) => Math.round(e.getBoundingClientRect().top)), y = await at(); await dlg.getByLabel(/I transferred to YLS/).click(); assert.ok(Math.abs(await at() - y) <= 1, 'the choice stays under the finger'); await dlg.getByLabel(/I transferred to YLS/).click();
+    await dlg.getByRole('button', { name: 'Show my plan' }).click(); await closed(s.page); const x = await stateOf(s.page); assert.deepEqual([x.profile.start, x.profile.transfer, x.profile.credit.units], ['202603', true, 28]);
+    const link = await s.page.evaluate(async (st) => (await import('./js/lib/share.js')).encodeShare({ kind: 'plan', start: st.profile.start, grad: st.profile.grad, profile: st.profile, plan: { 202703: [{ g: 'evidence' }] } }), x);
+    const b = await t.open(); await b.goto('s/' + link); const text = await mainText(b.page); assert.match(text, /32 of 83 units/); assert.match(text, /Includes 28 units from the first law school/); await b.page.getByRole('button', { name: /^Experiential units/ }).click(); await b.page.getByRole('dialog', { name: 'Experiential units' }).waitFor();
   },
   async 'a second plan from an older version can still be opened and deleted'(t) {
     const list = [{ name: 'My plan', plan: null }, { name: 'Tax', plan: { 202703: [{ g: 'corporate-taxation' }] } }], s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }] }, plans: { active: 0, list } } });

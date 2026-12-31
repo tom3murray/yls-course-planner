@@ -5,7 +5,7 @@ import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENR
 import { backLink } from '../components/back.js';
 import { historyTable, pastTable } from '../components/history.js';
 import { planButton, planWords } from '../components/addplan.js';
-import { notesOf, limitOf } from '../components/offer.js';
+import { notesOf, limitOf, askUnits } from '../components/offer.js';
 import { loadPast, pastLoaded } from '../lib/past.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
@@ -75,6 +75,7 @@ export async function mount(el, { D, store, params }) {
   function addToSchedule(o) {
     if (picksOf(next).includes(o.crn)) return;
     const undo = togglePick(next, o.crn), pair = missingPair(o, picks(), D);
+    if (!pair.length && o.u2) return askUnits(o, ctx);
     if (!pair.length) return toast(`Added to your ${nextName} schedule.`, { label: 'Undo', onClick: undo });
     toast(`Added. It is taken together with ${pair.length === 1 ? pair[0].title : 'one more section'}.`, pair.length === 1 ? { label: 'Add both', onClick: () => addToSchedule(pair[0]) } : { label: 'Choose', onClick: () => dialog('Choose the matching section', (close) => h('ul.course-secs', pair.map((x) => section(x, close)))) });
   }

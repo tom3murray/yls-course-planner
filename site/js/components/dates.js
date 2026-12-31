@@ -3,12 +3,12 @@ import { h, toast, dialog, mountIn } from '../lib/dom.js';
 import { termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 
-export function classCards(D, transfer) { // [{key, label, text, start, grad}]
-  const c = P.classChoices(D.next), soon = P.addTerms(c[0].start, 2), all = [...c, { label: 'Starting next fall', text: termLabel(soon), start: soon, grad: P.addTerms(soon, 5) }];
-  if (!transfer) return all;
-  return [...all.slice(1, 3).map((x) => { const start = P.addTerms(x.start, 2); return { ...x, start, text: `Joined in ${termLabel(start)}` }; }), { ...all[3], grad: P.addTerms(soon, 3) }];
+export function classCards(D, transfer) { // [{label, text, start, grad, off: not possible}]
+  const c = P.classChoices(D.next), soon = P.addTerms(c[0].start, 2), all = [...c, { label: 'Starting next fall', start: soon, grad: P.addTerms(soon, 5) }];
+  // The same four, in the same places, for everyone. A transfer student joins as a 2L, so graduates with the class but starts two terms later.
+  return all.map((x, i) => { const start = transfer && i < 3 ? P.addTerms(x.start, 2) : x.start, grad = transfer && i === 3 ? P.addTerms(soon, 3) : x.grad; return { ...x, start, grad, text: `Graduating ${termLabel(grad)}`, off: !!transfer && i === 0 }; });
 }
-const REQ_KEYS = [['crim', 'Criminal Law and Administration'], ['pr', 'Professional responsibility'], ['saw', 'Supervised Analytic Writing'], ['sp', 'Substantial Paper']];
+const REQ_KEYS = [['crim', 'Criminal Law and Administration'], ['pr', 'Professional responsibility'], ['saw', 'Supervised Analytic Writing'], ['sp', 'Substantial Paper'], ['ccc', 'Second cross-cultural experience']];
 
 // p: {start, grad, joint, transfer, away, credit}. Fills in the required first-term courses. Returns undo.
 export function saveDates({ D, store }, p) {
@@ -24,9 +24,9 @@ export function saveDates({ D, store }, p) {
 
 const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4) - 1 + '03');
 let uid = 0;
-export function openDates({ D, store, onDone }) {
-  const pr = store.get().profile, id = 'dates' + ++uid, before = lastTerm(D.next), first = !pr.start, c0 = pr.credit ?? {};
-  let transfer = P.isTransfer(store.get()), joint = !!pr.joint, away = new Set(pr.away ?? []), start = pr.start, grad = pr.grad;
+export function openDates({ D, store, onDone, preset }) { // preset: {transfer, joint, start, grad}, what the student said before opening it
+  const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, before = lastTerm(D.next), first = !store.get().profile.start, c0 = pr.credit ?? {};
+  let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, away = new Set(pr.away ?? []), start = pr.start, grad = pr.grad;
   if (start && !grad) grad = P.addTerms(start, transfer ? 3 : joint ? 7 : 5);
   const usual = () => P.addTerms(start, (transfer ? 3 : 5) + (joint ? 2 : 0));
   const cards = h('fieldset.dates-cards'), end = h('select.input', { onChange: () => { grad = end.value; drawAway(); } }), other = h('select.input', { onChange: () => { start = other.value; grad = usual(); draw(); } });
@@ -35,10 +35,10 @@ export function openDates({ D, store, onDone }) {
   const num = (k, text, max) => h('label.dates-num', h('span', text), h('input.input', { name: k, type: 'number', inputmode: 'decimal', min: 0, max, step: 0.5, value: c0[k] ? String(c0[k]) : '' }));
 
   function draw() {
-    jointBox.hidden = transfer && !joint; // transfer students cannot petition for a joint degree
+    jointBox.querySelector('input').disabled = transfer && !joint; // transfer students cannot petition for a joint degree
     creditNote.textContent = transfer ? 'Enter what YLS accepted from your first law school. At most 28 units transfer.' : `Enter your totals through ${termLabel(before)}, including your first term. Courses listed in your plan are not counted twice.`;
     const list = classCards(D, transfer);
-    mountIn(cards, h('legend', transfer ? 'Which class did you join?' : 'Which class are you in?'), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: x.start === start, onChange: () => { start = x.start; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.text)))));
+    mountIn(cards, h('legend', 'Which class are you in?'), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: !x.off && x.start === start, disabled: x.off, onChange: () => { start = x.start; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : `Graduating ${termLabel(P.addTerms(x.grad, joint ? 2 : 0))}`)))));
     rest.hidden = !start; if (!start) return;
     const base = +P.classChoices(D.next)[0].start.slice(0, 4), starts = new Set([start]); for (let y = base + 1; y > base - 6; y--) { starts.add(y + '03'); if (transfer) starts.add(y + '01'); }
     other.replaceChildren(...[...starts].sort().reverse().map((t) => h('option', { value: t, selected: t === start }, termLabel(t))));
@@ -55,11 +55,9 @@ export function openDates({ D, store, onDone }) {
   mountIn(credit, h('summary', 'Count courses I already finished'), creditNote,
     h('div.dates-nums', num('units', 'Units finished', 83), num('graded', 'Of those, graded', 83), num('exp', 'Of those, experiential', 30)),
     h('fieldset', h('legend', 'Requirements you have already met'), REQ_KEYS.map(([k, t]) => check(t, !!c0[k], null, { name: k }))));
-  mountIn(rest,
-    h('label.dates-num', h('span', 'Last term before you graduate'), end),
-    jointBox,
-    awayBox, credit,
-    h('details.dates-more', h('summary', 'I started in a different term'), h('label.dates-num', h('span', 'First term at YLS'), other)));
+  const odd = !!start && !classCards(D, transfer).some((x) => !x.off && x.start === start && P.addTerms(x.grad, joint ? 2 : 0) === grad);
+  mountIn(rest, awayBox, credit,
+    h('details.dates-more', { open: odd }, h('summary', 'I started or graduate in a different term'), h('div.dates-nums', h('label.dates-num', h('span', 'First term at YLS'), other), h('label.dates-num', h('span', 'Last term'), end))));
 
   const form = h('form.dates.stack', { onSubmit: (e) => {
     e.preventDefault(); if (!start) { problem.textContent = 'Choose your class first.'; cards.querySelector('input').focus(); return; }
@@ -68,9 +66,9 @@ export function openDates({ D, store, onDone }) {
     if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : D.next; }
     close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: joint ? [...away].filter((t) => t > start && t <= grad).sort() : [], credit: c });
     toast(first ? `Your plan runs from ${termLabel(start)} to ${termLabel(grad)}.` : 'Your dates are saved.', { label: 'Undo', onClick: undo }); onDone?.();
-  } }, cards, check('I transferred to YLS from another law school', transfer, (on) => {
+  } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(D, !on).findIndex((x) => x.start === start); transfer = on; if (on) credit.open = true;
-    if (start) { start = classCards(D, on)[on ? Math.max(0, i - 1) : i < 0 ? 1 : i + 1]?.start ?? start; grad = usual(); } draw();
-  }), rest, problem, h('div.dates-foot', h('button.btn.primary', { type: 'submit' }, first ? 'Show my plan' : 'Save')));
+    if (start) { const x = classCards(D, on)[i < 0 ? 1 : i]; start = x.off ? null : x.start; if (start) grad = usual(); } draw();
+  }), jointBox), rest, problem, h('div.dates-foot', h('button.btn.primary', { type: 'submit' }, first ? 'Show my plan' : 'Save')));
   draw(); const close = dialog('Your time at YLS', form); return close;
 }

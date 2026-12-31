@@ -24,6 +24,8 @@ test('units, work, Honors limit and requirements', () => {
   assert.equal(keeps(p, f({ req: ['exp', 'pr'] })), true); assert.equal(keeps(opt, f({ req: ['pr'] })), false);
 });
 test('filters that are on are counted', () => {
+  const small = f({ small: true, q: 'x' }), size = (n) => ({ size: () => n }), c = { t: '202701', crn: '9', title: 'C', m: [], req: [], u: 2, cap: 150 };
+  assert.equal(keeps(c, small, size(15)), true); assert.equal(keeps(c, small, size(16)), false); assert.equal(keeps(c, small, size(null)), false); assert.equal(keeps({ ...c, cap: 12 }, small, size(null)), true); assert.equal(keeps({ ...c, cap: undefined }, small), false);
   assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, days: [1, 2] })), 2);
 });
 test('by size: largest or smallest first, never counted after those, add-ons last', () => {

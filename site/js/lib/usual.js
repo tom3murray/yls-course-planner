@@ -25,6 +25,8 @@ export function byProfessor(g, D, past = []) {
   }).sort((a, b) => now(b) - now(a) || b.terms.filter((t) => t < D.next).at(-1)?.localeCompare(a.terms.filter((t) => t < D.next).at(-1) ?? '') || b.terms.length - a.terms.length);
   const bare = termsOf(all.filter((o) => !named.has(o.t))); return bare.length ? [...out, { prof: [], terms: bare, lo: null, hi: null }] : out;
 }
+/** Next term's professors, in the order of its sections. They lead wherever a course says who teaches it: on its page and in the list of all courses. */
+export const nextTeachers = (g, D) => [...new Set(g.off.filter((o) => o.t === D.next).flatMap((o) => o.prof))];
 /** Who taught it the last time it ran, for a course that no one usually teaches. */
 export const lastTeachers = (g, D) => { const l = g.off.filter((o) => o.prof.length); return (l.filter((o) => !D || o.t < D.next).at(-1) ?? l.at(-1))?.prof.slice(0, 2) ?? []; };
 const RECENT = 4;

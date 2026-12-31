@@ -2,16 +2,19 @@
 import { honorsStatus } from './honors.js';
 import { clashesWith } from './schedule.js';
 
-export const NONE = { q: '', fit: false, days: [], units: [], work: '', nocap: false, en: [], req: [] };
+export const NONE = { q: '', fit: false, days: [], units: [], work: '', small: false, nocap: false, en: [], req: [] };
 export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural', crim: 'Criminal law' };
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: 'noexam' } : k === 'small' ? { nocap: true } : null);
 const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
-export function keeps(o, f, { picks = [] } = {}) {
+/** size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. */
+const SMALL = 15;
+export function keeps(o, f, { picks = [], size } = {}) {
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   if (f.days.length && !(o.m.length && o.m.every((m) => f.days.includes(m[0])))) return false;
   if (f.fit && clashesWith(o, picks).length) return false;
+  if (f.small && !(o.cap <= SMALL || (size?.(o) ?? Infinity) <= SMALL)) return false;
   if (f.units.length && !f.units.some((u) => (u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1))) return false;
   if (f.en.length && !f.en.includes(o.en)) return false;
   const ev = o.ev ?? '';

@@ -28,6 +28,19 @@ test('student shorthand finds the course first', () => {
   for (const [q, re] of Object.entries(cases)) assert.match(top(q, 1)[0] ?? '(nothing)', re, q);
 });
 
+test('topics in plain words find the titles that stand for them', () => {
+  for (const [q, re] of Object.entries({ 'death penalty': /^Capital Punishment/, 'death pen': /^Capital Punishment/, startup: /^Entrepreneurship/, AI: /\bAI\b|Artificial Intelligence/, voting: /Election|Democracy/, taxes: /Tax/, healthcare: /Health/, asylum: /Refugee|Immigra/, prison: /Prison|Incarcerat/, wills: /Estate/, police: /Polic|Investigation/ })) assert.match(top(q, 1)[0] ?? '(nothing)', re, q);
+  assert.ok(!S.groups('AI').some((g) => /\baid\b/i.test(g.title)), 'only the whole word');
+});
+test('a professor: who it is, then what they teach now, then the most recent', () => {
+  const o = D.byTerm.get(D.next).find((x) => x.prof.length === 1 && D.profs.find((p) => p.name === x.prof[0]).off.some((y) => y.t < D.next && y.g !== x.g)), who = S.people(o.prof[0]); assert.deepEqual(who, [o.prof[0]]);
+  const t = S.groups(o.prof[0]).map((g) => S.taughtIn(g, who)); assert.equal(t[0], D.next); assert.deepEqual(t, [...t].sort().reverse());
+  for (const q of ['law', 'evidence', 'tax', 'property', '']) assert.deepEqual(S.people(q), [], q);
+});
+test('descriptions are read only for words that few titles have', () => {
+  assert.equal(S.wantsDesc('insanity defense'), true); for (const q of ['law', 'crim pro', 'IP', '20188', '']) assert.equal(S.wantsDesc(q), false, q);
+});
+
 test('prefixes, typos, accents, several words, professor and numbers', () => {
   assert.equal(top('busin organ')[0], 'Business Organizations');
   assert.equal(top('evidnece')[0], 'Evidence');

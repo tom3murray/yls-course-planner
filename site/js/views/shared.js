@@ -2,8 +2,11 @@
 import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
 import { termLabel, timeRange, DAYS_LONG, meets } from '../lib/format.js';
 import * as P from '../lib/planops.js';
+import { ONE_OF } from '../lib/requirements.js';
 import { edit } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
+import { blank } from '../lib/store.js';
+import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { totals, conflicts } from '../lib/schedule.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, classTable } from '../components/offer.js';
@@ -71,6 +74,10 @@ function schedule(el, { D, store, data }) {
 function plan(el, { D, store, data }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
   const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m)].filter(Boolean).join(' · '); };
+  // The same checklist the student sees, worked out from what the link holds. Read only.
+  const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan;
+  const see = (id) => { const v = reqsView(theirs, D), i = [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); dialog(nameOf(i), h('div.stack', h('p', i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
+  const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: true }).el;
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
   const view = h('a.btn', { href: '#/plan' }, 'Open my plan');
@@ -78,7 +85,7 @@ function plan(el, { D, store, data }) {
     let added = 0;
     const undo = store.update('plan', (s) => {
       for (const t of open) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
-      s.profile.start ??= data.start; s.profile.grad ??= data.grad;
+      if (!s.profile.start && !data.profile) { s.profile.start = data.start; s.profile.grad = data.grad; } // a transfer or joint student's dates are not anyone else's
     });
     toast(added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : 'Your plan already has all of these.', added ? { label: 'Undo', onClick: undo } : undefined); view.focus();
   };
@@ -97,14 +104,14 @@ function plan(el, { D, store, data }) {
   const mine = open.length > 0 && own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',
     h('h1', 'A shared course plan'),
-    h('p', data.name ? `Named “${data.name}”. ` : '', 'This is a copy to read. Your own plan stays as it is unless you choose a button below.'),
+    h('p', data.name ? `Named “${data.name}”. ` : '', data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1))}. ${data.profile?.transfer ? 'Transfer student. ' : ''}${data.profile?.joint ? 'Joint degree. ' : ''}`, 'This is a copy to read. The checklist speaks to the student who made it, and the registrar has the final word.'),
     h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), open.length > 0 && h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
     terms[0] < next && h('p.small.muted', open.length ? 'Terms that are over are not copied, because your plan records what you took yourself.' : 'These terms are over, so this plan can be read but not copied.'),
     mine && h('p.small.muted', 'A new plan lets you compare theirs with yours. Copying into your plan adds the courses you do not have yet.'),
-    h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
+    h('div.shared-plan', panel, h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
-        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, t))))));
-    })),
+        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, t), e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`)))));
+    }))),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
   return { space: 'long' };
 }

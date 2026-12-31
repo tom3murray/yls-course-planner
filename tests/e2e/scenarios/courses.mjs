@@ -58,6 +58,18 @@ export default {
     assert.ok(!/undefined|NaN|null/.test(await s.page.locator('main').innerText()), 'missing facts are left out');
     await nav(s.page, 'about'); await s.page.goBack(); await s.page.waitForTimeout(1200); assert.equal(await at(), was, 'Back returns to the same row');
   },
+  async 'search: a professor first, topics in plain words, and descriptions only when titles do not say'(t) {
+    const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByText('Fall 2001 to').waitFor();
+    await search(s).fill('death penalty'); await p.locator('.crow', { hasText: /^Capital Punishment/ }).first().waitFor();
+    await search(s).fill('insanity defense'); await p.getByRole('heading', { name: 'Mentioned in the description' }).waitFor();
+    const who = data.profs.find((x) => x.name === 'James Forman') ?? data.profs[0]; await search(s).fill(who.name); await p.getByText(/ taught this in (Fall|Spring) \d{4}/).first().waitFor(); assert.equal(await p.getByText('Mentioned in the description').count(), 0);
+    await p.locator('.cperson').click(); await p.getByRole('heading', { level: 1, name: who.name }).waitFor(); assert.deepEqual(s.problems, []); await s.close();
+  },
+  async 'units: a class of several units is settled when it is added, and later in My classes'(t) {
+    const o = data.offerings.find((x) => x.t === data.next && x.u2 && !x.pair?.length && !x.hid), s = await t.open({ width: 1280, height: 800 }), p = s.page; await s.goto('next');
+    await search(s).fill(String(o.crn)); await p.locator('.cadd').first().click(); await p.getByRole('button', { name: 'Choose units' }).click(); await p.locator('dialog .row button').last().click(); await p.locator('.cbar', { hasText: `${o.u2} units` }).waitFor(); await p.waitForFunction(() => !history.state?.dlg);
+    await nav(p, ''); assert.equal(await p.locator('.unit-pick').inputValue(), String(o.u2)); await p.locator('.unit-pick').selectOption(String(o.u)); await p.waitForFunction((n) => document.querySelector('.next-sum strong').textContent === n, `${o.u} unit${o.u === 1 ? '' : 's'}`); assert.deepEqual(s.problems, []); await s.close();
+  },
   async 'every year: the bulletins load only for the long term, and a course that stopped says when it last ran'(t) {
     for (const width of [1280, 360]) {
       const s = await t.open({ width, height: 844, state: mine }), asked = []; s.page.on('request', (r) => { if (r.url().includes('history.json')) asked.push(r.url()); });

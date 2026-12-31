@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js';
-import { audit, gaps, effectiveTerm, takenMap } from '../../site/js/lib/requirements.js';
+import { audit, assign, gaps, effectiveTerm, takenMap } from '../../site/js/lib/requirements.js';
 
 const T = ['202503', '202601', '202603', '202701', '202703', '202801'];
 const mk = (rows) => { // [group, {offering fields}]
@@ -43,7 +43,7 @@ test('next term counts the active schedule together with anything added on the p
   assert.equal(audit(s, D).items.find((i) => i.id === 'exp').planned, 4); s.plan['202701'] = [{ g: 'crim' }];
   const a = audit(s, D); assert.equal(a.items.find((i) => i.id === 'exp').planned, 4); assert.equal(a.items.find((i) => i.id === 'crim').status, 'ontrack');
 });
-test('a cross-cultural clinic after the first clinic is flagged', () => { assert.equal(run({ 202603: [{ g: 'clinic' }], 202703: [{ g: 'culture' }] }).get('ccc').status, 'short'); assert.equal(run({ 202603: [{ g: 'culture' }] }).get('ccc').status, 'done'); assert.equal(run({}, { start: '202203' }).get('ccc'), undefined); });
+test('a cross-cultural course after a finished first clinic counts, but its timing is flagged', () => { const c = run({ 202603: [{ g: 'clinic' }], 202703: [{ g: 'culture' }] }).get('ccc'); assert.deepEqual([c.status, c.check], ['ontrack', true]); assert.equal(run({ 202603: [{ g: 'culture' }] }).get('ccc').status, 'done'); assert.equal(run({}, { start: '202203' }).get('ccc'), undefined); });
 test('real data: fast, and every item has text and an official source', () => {
   const R = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), s = blank(); s.profile.start = '202503';
   for (const t of T.slice(1)) s.plan[t] = R.groups.slice(0, 5).map((g) => ({ g: g.id }));
@@ -97,6 +97,40 @@ test('an approved joint degree supplies one of the six terms', () => {
   const j = run({}, p).get('terms'); assert.equal(j.status, 'ontrack'); assert.match(j.text, /joint-degree term/); assert.equal(run({}, { start: '202503', away: ['202603'], grad: '202801' }).get('terms').status, 'short', 'a plain leave supplies nothing');
 });
 test('any student in a clinic needs the second cross-cultural experience by then', () => {
-  assert.match(run({ 202703: [{ g: 'clinic' }] }).get('ccc').text, /by your first clinic or placement, in Fall 2027/);
-  assert.match(run({ 202603: [{ g: 'clinic' }], 202703: [{ g: 'culture' }] }).get('ccc').text, /Because you take a clinic or placement in Fall 2026/);
+  const one = run({ 202703: [{ g: 'clinic' }] }).get('ccc'); assert.equal(one.by, '202703'); assert.match(one.text, /by Fall 2027, when you take your first clinic or placement \(clinic\)/);
+  assert.match(run({ 202603: [{ g: 'clinic' }], 202703: [{ g: 'culture' }] }).get('ccc').text, /\(culture, Fall 2027\) comes after your first clinic or placement \(clinic, Fall 2026\)/);
+  const late = run({ 202703: [{ g: 'clinic' }], 202801: [{ g: 'culture' }] }).get('ccc'); assert.equal(late.status, 'short'); assert.match(late.text, /comes too late/); assert.equal(late.courses[0].on, false);
+  assert.equal(run({ 202701: [{ g: 'culture' }], 202703: [{ g: 'clinic' }], 202801: [{ g: 'culture' }] }).get('ccc').status, 'ontrack', 'one in time changes the status');
+  assert.equal(run({ 202603: [{ g: 'clinic' }] }).get('ccc').status, 'short');
+  const told = run({ 202603: [{ g: 'clinic' }] }, { start: '202503', credit: { ccc: true } }).get('ccc'); assert.deepEqual([told.status, told.check], ['done', undefined]);
+});
+
+test('every placement of up to four courses: none leaves fewer requirements unmet, or as many with fewer units to go', () => {
+  const kinds = [['pr'], ['exp'], ['pr', 'exp']].flatMap((req) => [1, 2, 3, 4].flatMap((u) => ['202603', '202703'].map((term) => ({ req, u, term }))));
+  const cost = (l, on, prior) => { const pr = prior.pr || l.some((x, i) => on[i] === 'pr' && x.u >= 2), a = Math.max(0, 6 - (prior.units ?? 0) - l.reduce((n, x, i) => n + (on[i] === 'exp' ? x.u : 0), 0)); return [+!pr + +(a > 0), (pr ? 0 : 2) + a]; };
+  const best = (l, prior) => { let b = null; const go = (on) => { if (on.length === l.length) { const c = cost(l, on, prior); if (!b || c[0] < b[0] || (c[0] === b[0] && c[1] < b[1])) b = c; return; } for (const k of l[on.length].req) go([...on, k]); }; go([]); return b; };
+  let n = 0; const check = (l) => { for (const prior of [{}, { pr: true }, { units: 3 }]) { const m = assign(l, '202701', { pr: !!prior.pr, exp: () => prior.units ?? 0 }); assert.deepEqual(cost(l, l.map((x) => m.get(x)), prior), best(l, prior), JSON.stringify([l, prior])); n++; } };
+  const go = (l, from) => { if (l.length) check(l); if (l.length < 4) for (let i = from; i < kinds.length; i++) go([...l, { ...kinds[i] }], i); }; go([], 0); assert.ok(n > 60000);
+});
+test('a clinic goes to experiential units when an ethics course is the shorter way to finish, and can be moved', () => {
+  const P = mk([['both4', { u: 4, req: ['pr', 'exp'], en: 'clinic' }], ['two', { u: 2, req: ['exp'] }]]), go = (tag) => { const s = blank(); s.profile.start = '202503'; s.plan = { 202603: [{ g: 'two' }, { g: 'both4', ...(tag && { tag }) }] }; const { items } = audit(s, P); return (id) => items.find((i) => i.id === id); };
+  const a = go(); assert.deepEqual([a('exp').status, a('pr').status], ['done', 'short']); assert.deepEqual(a('pr').courses.map((c) => [c.title, c.on, c.why, c.to, c.i]), [['both4', false, 'Counts for experiential units instead', ['pr'], 1]]);
+  const b = go('pr'); assert.deepEqual([b('exp').status, b('pr').status], ['short', 'done']); assert.deepEqual(b('exp').courses.map((c) => [c.title, c.on, c.to]), [['two', true, []], ['both4', false, ['exp']]]);
+  const c = audit(Object.assign(blank(), { profile: { start: '202503', credit: { pr: true } }, plan: { 202603: [{ g: 'both4' }] } }), P); assert.equal(c.items.find((i) => i.id === 'exp').have, 4, 'a requirement marked as done takes no course');
+});
+test('a course that does not count says why', () => {
+  const F = mk([['sem', { title: 'Tax Clinic: Seminar', u: 2, req: ['exp'], pair: ['1'] }], ['field', { title: 'Tax Clinic: Fieldwork', u: 2, req: ['exp'], pair: ['0'] }], ['cf', { gm: 3 }], ['tiny', { u: 1, req: ['pr'] }]]);
+  const go = (plan) => { const s = blank(); s.profile.start = '202503'; s.plan = plan; const { items } = audit(s, F); return (id) => items.find((i) => i.id === id); }, why = (i) => i.courses.filter((c) => !c.on).map((c) => c.why).join();
+  const a = go({ 202603: [{ g: 'field' }], 202701: [{ g: 'sem' }] }); assert.equal(a('exp').have + a('exp').planned, 2); assert.match(why(a('exp')), /only with its seminar in the same term/); assert.equal(a('units').have, 19, 'its units still count');
+  assert.equal(go({ 202701: [{ g: 'field' }, { g: 'sem' }] })('exp').planned, 4);
+  assert.match(why(go({ 202603: [{ g: 'sem' }, { g: 'field' }], 202701: [{ g: 'sem' }] })('exp')), /Repeats Fall 2026/); assert.match(why(go({ 202603: [{ g: 'cf' }] })('graded')), /Credit\/fail/); assert.match(why(go({ 202603: [{ g: 'tiny' }] })('pr')), /Only 1 unit, and this needs 2/);
+  assert.match(why(go({ 202603: [{ custom: 'Law journal', u: 3, tag: 'saw' }] })('saw')), /Ungraded work cannot count/);
+});
+test('the headline never offers room that is not there', () => {
+  const E = mk([['ethics', { u: 2, req: ['pr'] }], ['full', { u: 16 }], ['range', { u: 13, u2: 16 }], ['culture', { req: ['ccc'], u: 3 }], ['old', { t: '202603', u: 9, u2: 12 }]]), base = { units: 70, crim: true, exp: 6, saw: true, sp: true, ccc: true, graded: 51 };
+  const line = (plan, c) => { const s = blank(); s.profile = { start: '202403', grad: '202701', joint: false, credit: { ...base, ...c } }; s.plan = plan; return audit(s, E).headline.text; };
+  const full = line({ 202701: [{ g: 'full' }] }); assert.match(full, /Spring 2027 already has 16 units, so replace a class/); assert.doesNotMatch(full, /room for/);
+  assert.match(line({ 202701: [{ g: 'full' }] }, { units: 60 }), /16 is the most a term allows, so more units do not fit/);
+  assert.match(line({ 202701: [{ g: 'range' }] }), /room for 0 to 3 more units\. It depends on the units you choose for range/);
+  const s = blank(); s.profile = { start: '202403', grad: '202701', joint: false, credit: { ...base, pr: true, units: 60, asOf: '202603' } }; s.plan = { 202603: [{ g: 'old' }] }; assert.match(audit(s, E).headline.text, /Choosing the units you took in past classes can supply up to 3 of them\. This can fit/);
 });

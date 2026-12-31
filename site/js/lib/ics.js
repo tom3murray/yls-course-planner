@@ -1,12 +1,6 @@
 // Calendar (.ics) export. Pure functions; safe in Node tests.
-const BULLETIN = 'https://law.yale.edu/sites/default/files/area/department/academic-affairs/documents/';
-// Official YLS calendar. noClass: weekdays with no classes. swaps: [date, weekday whose classes meet]. recess: evening it starts.
-export const TERM_DATES = {
-  '202603': { start: '2026-08-25', end: '2026-12-01', noClass: ['2026-09-07', '2026-10-12', '2026-11-03', '2026-11-25', '2026-11-26', '2026-11-27'], swaps: [['2026-09-04', 1], ['2026-12-01', 5]], source: BULLETIN + '26-27calendar.pdf' },
-  '202701': { start: '2027-01-19', end: '2027-04-26', noClass: ['2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-19'], swaps: [], recess: ['2027-03-12', 1080], source: BULLETIN + '26-27calendar.pdf' },
-  '202703': { start: '2027-08-25', end: '2027-11-30', noClass: ['2027-09-06', '2027-10-11', '2027-11-24', '2027-11-25', '2027-11-26'], swaps: [['2027-09-03', 1], ['2027-11-30', 5]], source: BULLETIN + '27-28calendar.pdf' },
-  '202801': { start: '2028-01-18', end: '2028-04-24', noClass: ['2028-03-13', '2028-03-14', '2028-03-15', '2028-03-16', '2028-03-17'], swaps: [], recess: ['2028-03-10', 1080], source: BULLETIN + '27-28calendar.pdf' },
-};
+import { TERM_DATES } from './dates.js';
+export { TERM_DATES };
 const DAY = 86400000, BY = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const utc = (iso) => Date.parse(iso + 'T00:00:00Z');
 const ymd = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
@@ -66,18 +60,23 @@ function classEvents(o, t, stamp) {
   }
   return out;
 }
+// What the catalog's exam kinds mean to a student. Its own labels ("Scheduled EBB Blocked") name the exam software's settings.
+const EXAM = { SS: 'You choose when to take this exam, between these dates.', RS: 'You choose when to take this exam, between these dates. It is taken remotely.', SR: 'Exam at a set time, taken remotely.', SD: 'Exam on a set day.', OR: 'Oral exam.' };
+export const examWords = (e) => EXAM[{ SB: 'SS', SU: 'SS' }[e.k] ?? e.k] ?? (e.e ? EXAM.SS : 'Exam at a set time.');
+const HELD = 180, CHECK = 'Check the details on YLS:Courses.', hours = (n) => `${Math.floor(n) || ''}${{ 0.25: '¼', 0.5: '½', 0.75: '¾' }[n % 1] ?? ''} ${n === 1 ? 'hour' : 'hours'}`;
 function examEvent(o, stamp) {
   const e = o.ex;
   if (!e?.s || !isoDate(e.s)) return [];
-  const head = ['BEGIN:VEVENT', `UID:${o.id}-exam@yls-course-planner`, 'DTSTAMP:' + stamp];
-  const summary = 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}`);
-  if (e.e || e.at == null || e.at < 360) { // a time just after midnight is a placeholder, not a start time
+  const head = ['BEGIN:VEVENT', `UID:${o.id}-exam@yls-course-planner`, 'DTSTAMP:' + stamp], timed = !e.e && e.at >= 360; // a time just after midnight is a placeholder, not a start time
+  const long = !e.h ? 'The length is not posted.' : e.h <= 48 ? `Length: ${hours(e.h)}.` : ''; // some entries give the whole window as the length
+  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
+  if (!timed) {
     const last = e.e && isoDate(e.e) ? e.e : e.s;
-    return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary, 'DESCRIPTION:' + escapeText(e.d || 'Exam'), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
+    return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(e.e || !['SE', 'BS', 'US', undefined].includes(e.k) ? examWords(e) : '', !e.e && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
   }
-  const mins = e.h ? e.h * 60 : 180, stop = Math.min(e.at + mins, 1439);
-  return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary,
-    'DESCRIPTION:' + escapeText((e.d || 'Exam') + (e.h ? '' : '\nThe length is not posted. Three hours is a placeholder.')), 'END:VEVENT'];
+  const stop = Math.min(e.at + (e.h ? e.h * 60 : HELD), 1439);
+  return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary(e.h ? '' : ' (length not posted)'),
+    text(examWords(e), long + (e.h ? '' : ' This entry holds three hours as a placeholder.')), 'END:VEVENT'];
 }
 // dates: {start,end,noClass?,swaps?,recess?}; defaults to the official table. Returns null when the dates are unknown.
 export function makeICS(offerings, term, dates = TERM_DATES[term], now = new Date()) {

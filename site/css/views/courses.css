@@ -17,7 +17,9 @@
 .crow p{margin:0}.crow h2{margin:0;font-size:16px;line-height:1.35;font-weight:600;letter-spacing:0;text-wrap:wrap}.crow h2 a{color:var(--ink);text-decoration:none}.crow h2 a:hover{color:var(--link);text-decoration:underline}
 .crow :is(.c-prof,.c-who) a{color:inherit;text-decoration:none}.crow :is(.c-prof,.c-who) a:hover{color:var(--link);text-decoration:underline}
 .crow small{display:block;font-size:14px;color:var(--muted)}:is(.c-ran,.c-soon) small::first-letter{text-transform:uppercase}.c-when>span{display:block}.c-when span span{white-space:nowrap}
-.crow .cnote{color:var(--accent);font-size:14px;font-weight:550}.crow .cnote.is-soft{color:var(--muted);font-weight:400}.is-long .crow .cnote.is-soft{color:var(--link);font-weight:550}.crow .cnote.is-ink{color:var(--ink)}.cnote:empty{display:none}
+.crow .cnote{color:var(--accent);font-size:14px;font-weight:550}.crow .cnote.is-soft{color:var(--muted);font-weight:400}.is-long .crow .cnote.is-soft{color:var(--link);font-weight:550}.crow .cnote.is-ink{color:var(--ink)}:is(.cnote,.cwhy):empty{display:none}.crow .cwhy{font-size:14px;color:var(--muted)}
+/* The professors a search names, above the classes */
+.cpeople{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}.cperson{display:grid;padding:9px 14px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);text-decoration:none;line-height:1.35}.cperson strong{font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}.cperson span{font-size:14px;color:var(--muted)}.cperson:hover strong{text-decoration-color:currentColor}
 .cadd.btn{min-height:36px;padding:0 12px;font-size:15px}.cadd.is-on{background:none;border-color:transparent;color:var(--muted)}.cadd.is-on:hover{border-color:var(--line);color:var(--ink)}
 .cacts .cadd{width:100%}.cfoot{margin:var(--s4) 0 0}
 .cw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -39,6 +41,8 @@ body:has(.cbar) .toasts{bottom:calc(var(--bar-h) + 72px)}html[data-typing] .cbar
 /* The button is 44px high to the finger but drawn at 34px, beside the title, so that the times keep the full width of the line below. */
 @media(max-width:760px){.is-next .crow .cadd.btn.btn{top:-1px;border-color:transparent;background:none;isolation:isolate}.is-next .cadd::before{content:"";position:absolute;z-index:-1;inset:4px -1px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}.is-next .cadd.is-on::before{border-color:transparent;background:none}.is-next .crow h2{padding-right:70px}.is-next .crow.is-in h2{padding-right:92px}}
 @media screen and (max-height:480px){.cbar,.chead{position:relative;top:auto;bottom:auto}}
+/* A link inside a sentence stays in the line, so that the period or comma after it does too (on a phone, links that stand alone are blocks) */
+:is(.desc,.course-lede,.course-planned) a{display:inline!important;margin-block:0!important}.desc a{padding-block:0!important}
 /* Course page */
 .course h1{margin-bottom:0}.course-lede p{margin:0 0 2px}.course section{margin-top:var(--s6)}
 /* What it is about, beside when and with whom. On a phone the choice comes first. */

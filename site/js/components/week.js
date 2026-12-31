@@ -1,9 +1,10 @@
 // Week grid. week({offerings, onPick?, fill?, empty?}) -> {el, set({offerings, fill, empty})}
 // fill: how many pixels the hours may take, so that the whole day fits a given space. empty: what a week with no classes says.
 import { h, icon } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, timeRange, time, meets, lastName } from '../lib/format.js';
+import { DAYS, DAYS_LONG, timeRange, time, meets, date, lastName, workWords } from '../lib/format.js';
 import { examIssues } from '../lib/schedule.js';
 import { lastSize, sizeWords } from '../lib/sizes.js';
+import { TERM_DATES } from '../lib/dates.js';
 import { examWhen, hasExam } from './offer.js';
 
 // The names students use, for a narrow column. Other words stay whole: the browser hyphenates a long one, and an ellipsis ends a long title.
@@ -44,11 +45,15 @@ function layout(blocks) {
   return blocks;
 }
 
-// Exams in the order they happen. Exams with no date yet come last and say so.
+// Exams in the order they happen. Exams with no date yet come last and say so. Then the classes without one: the catalog gives no due dates for papers.
+const far = { month: 'long', day: 'numeric' }, WORK = { Paper: 'paper', 'Short papers': 'short papers' };
+const period = (t) => { const [a, b] = TERM_DATES[t]?.exams ?? []; return a ? `Exam period: ${date(a, far)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : date(b, far)}` : ''; };
 function examStrip(list) {
   const dated = list.filter((o) => o.ex).sort((a, b) => a.ex.s.localeCompare(b.ex.s) || (a.ex.at ?? 1e4) - (b.ex.at ?? 1e4)), all = [...dated, ...list.filter((o) => !o.ex && hasExam(o))];
   const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
-  return all.length ? (color) => h('div.week-exams', h('h3', 'Exams'), h('ul', all.map((o) => h('li.week-t' + color.get(o.g) + (hit.has(o.id) ? '.is-clash' : ''), h('strong', examWhen(o)), ` ${o.title}${o.ex?.e ? ', you choose the day' : ''}`)))) : null;
+  const none = list.filter((o) => !all.includes(o)), when = list.length ? period(list[0].t) : '';
+  return list.length ? (color) => h('div.week-exams', h('h3', all.length ? 'Exams' : 'No exams'), h('ul', all.map((o) => h('li.week-t' + color.get(o.g) + (hit.has(o.id) ? '.is-clash' : ''), h('strong', examWhen(o)), ` ${o.title}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}`)),
+    none.length > 0 && h('li.is-none', all.length > 0 && 'No exam: ', none.map((o) => `${o.title}${WORK[workWords(o)] ? ` (${WORK[workWords(o)]})` : ''}`).join(', '))), when && h('p', when)) : null;
 }
 
 let printing = false, redraw = null; // on paper the week on screen takes less than half of the page, so that the classes fit beneath it
@@ -60,7 +65,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   let state = { offerings, fill, empty }, color = new Map(), lineH = 15;
 
   function block(b, lo, ppm, colW) {
-    const s = lastSize(b.o), w = colW / b.lanes, size = s ? sizeWords({ ...s, was: '', cap: 0 }, w > 178 ? undefined : '') : b.o.cap ? `${b.o.cap} seats` : '';
+    const s = lastSize(b.o), w = colW / b.lanes, size = s ? sizeWords({ ...s, was: '', cap: 0, newer: null }, w > 178 ? undefined : '') : b.o.cap ? `${b.o.cap} seats` : '';
     const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= 50 + flag, short = shortTitle(o.title), full = lineH === 15 ? Math.min(3, short.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
     const showProf = height >= (full ? Math.max(74, 41 + full) : 58) + flag && (o.prof?.length ?? 0) > 0;
     const foot = size && w >= 126 && lineH === 17 && height >= 55 + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title leaves room

@@ -1,8 +1,8 @@
 // The degree as a short checklist: the units, then one line per requirement, always in the same order. A line opens what
 // counts for it (components/pick.js). The rules that follow from ordinary course loads sit in one fold until one needs attention.
 import { h, icon, mountIn } from '../lib/dom.js';
-import { audit, SOURCES } from '../lib/requirements.js';
-import { isTransfer } from '../lib/planops.js';
+import { audit, SOURCES, ONE_OF } from '../lib/requirements.js';
+import { isTransfer, rangeText } from '../lib/planops.js';
 import { nextTermCode, termLabel } from '../lib/format.js';
 
 const link = (s, text = s.label) => h('a', { href: s.url, target: '_blank', rel: 'noopener' }, text);
@@ -11,7 +11,7 @@ const MAIN = ['crim', 'pr', 'exp', 'ccc', 'saw', 'sp'], NAME = { crim: 'Criminal
 const TOTALS = ['classroom', 'afterfirst', 'graded']; // these follow from the unit total, so they stay in the fold until the end is near
 export const nameOf = (i) => NAME[i.id] ?? i.title;
 export function progress(i) { // "Done", "Planned", "2 of 6 units"
-  const n = i.have + i.planned; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return 'Planned'; if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
+  const n = i.have + i.planned; if (i.check) return 'Check timing'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return 'Planned'; if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
   return i.id === 'writingdeadline' ? 'Too late' : ['crim', 'ccc'].includes(i.id) || !n ? 'Not yet' : `${n} of ${i.need} ${i.id === 'terms' ? 'terms' : 'units'}`;
 }
 
@@ -24,18 +24,27 @@ export function reqsView(state, D) {
   const none = (id) => { const i = items.find((x) => x.id === id); return i.have + i.planned === 0; }, late = short.find((i) => i.id === 'writingdeadline'), quiet = late && none('saw') && none('sp') ? late : null;
   // A second term with nothing entered says nothing about graded units. The line at the top asks for its courses.
   const hide = (i) => totals.includes(i) || i === quiet || (i.id === 'graded2' && blank.length > 0 && none('graded2'));
-  const gone = quiet && quiet.pen <= D.next, soon = quiet && quiet.pen <= nextTermCode(D.next);
-  const dress = (i) => ({ ...i, late: (i.id === 'saw' && soon) || (i.id === 'writingdeadline' && i.status === 'short'), urgent: i.status === 'short' && !blank.length && (near || (i.id === 'saw' && soon)), sub: quiet && i.id === 'saw' ? (gone ? `First paper was due by ${quiet.due}` : `First paper due ${quiet.due.replace(/^the /, '')}`) : '' });
+  const gone = quiet && !blank.length && quiet.pen <= D.next, soon = quiet && !blank.length && quiet.pen <= nextTermCode(D.next); // a passed deadline means nothing until the finished terms are filled in
+  const dress = (i) => ({ ...i, late: (i.id === 'saw' && gone) || (i.id === 'writingdeadline' && i.status === 'short'), urgent: i.status === 'short' && !blank.length && (near || (i.id === 'saw' && soon)), sub: quiet && i.id === 'saw' && (gone || quiet.pen > D.next) ? (gone ? `One paper was due by ${quiet.due}` : `One paper is due by ${quiet.due}`) : '',
+    help: gone && i.id === 'saw' ? `One of your two papers was due by ${quiet.due}. If you finished one, count it below. If not, ask the registrar now, before you register for more classes.` : '' });
   const left = short.filter((i) => !hide(i)).map(dress), over = rest.filter((i) => i.status === 'over');
   return { units, totals, left, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
      over, settled: rest.filter((i) => i.status === 'done' || i.status === 'ontrack' || (i.status === 'info' && i.have + i.planned > 0)), headline,
     blank, rows: [...MAIN.map((id) => rest.find((i) => i.id === id)).filter(Boolean).map(dress), ...left.filter((i) => !MAIN.includes(i.id)), ...over] };
 }
 
-export function reqsPanel({ D, store, onOpen }) {
-  const el = h('section.reqs', { 'aria-label': 'Degree requirements' }); let last = null, fold = false, shown = false; // shown: the whole list on a phone, where at first only what is urgent shows
-  const row = (i) => h('li', h('button.reqs-row', { type: 'button', 'data-s': i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
-    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.status === 'done' && icon('check')), h('span.reqs-name', nameOf(i), i.sub && h('span' + (i.late ? '.is-late' : ''), i.sub)), h('span.reqs-note' + (i.late && !i.sub ? '.is-late' : ''), progress(i)), i.status === 'short' && icon('right')));
+// The courses behind a requirement: what counts, then what does not and why. onMove(course, requirement id) moves one; without it the list is only to read.
+export function courseList(i, onMove) {
+  const l = i.courses ?? [], on = l.filter((x) => x.on), off = l.filter((x) => !x.on), units = on.reduce((n, x) => n + x.u, 0);
+  const line = (x) => h('li', h('div.grow', h('strong', x.title), h('span.muted.small', [termLabel(x.term), rangeText(x.u, x.hi), x.why].filter(Boolean).join(' · '))),
+    onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')));
+  const part = (title, list) => list.length > 0 && (list.length > 6 ? h('details', h('summary', title), h('ul.plan-pick.reqs-list', list.map(line))) : h('div', h('h3', title), h('ul.plan-pick.reqs-list', list.map(line))));
+  return [part(['crim', 'pr', 'ccc'].includes(i.id) ? 'Counted' : `Counted: ${rangeText(units)}`, on), part('Not counted', off)];
+}
+export function reqsPanel({ D, store, onOpen, all: whole = false }) { // all: no fold on a phone
+  const el = h('section.reqs', { 'aria-label': 'Degree requirements' }); let last = null, fold = false, shown = whole; // shown: the whole list on a phone, where at first only what is urgent shows
+  const row = (i) => h('li', h('button.reqs-row', { type: 'button', 'data-s': i.check ? 'check' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
+    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.check ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', nameOf(i), i.sub && h('span' + (i.late ? '.is-late' : ''), i.sub)), h('span.reqs-note' + (i.late && !i.sub ? '.is-late' : ''), progress(i)), (i.check || i.status === 'short') && icon('right')));
   function refresh() {
     const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, isTransfer(s), shown]);
     if (key === last) return; last = key;
@@ -43,13 +52,14 @@ export function reqsPanel({ D, store, onOpen }) {
     el.toggleAttribute('data-open', open);
     mountIn(el,
       h('h2', 'Degree requirements'),
-      h('p.reqs-units', h('strong', `${all} of ${u.need} units`), u.planned > 0 && h('span', `${u.have} taken, ${u.planned} planned`)),
+      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all} of ${u.need} units`), u.planned > 0 && h('span', `${u.have} taken, ${u.planned} planned`)),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
+      isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(28, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),
       blank.length > 0 && h('p.reqs-blank', `Not counted yet: ${blank.map(termLabel).join(', ')}.`),
-      h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, left.length + over.length ? `${left.length + over.length} still to plan` : 'All planned', icon('down')),
+      !whole && h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, left.length + over.length ? `${left.length + over.length} still to plan` : 'All planned', icon('down')),
       h('div.reqs-body', h('ul', rows.map(row)),
-        h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Other rules'), h('span.reqs-note', totals.length > 0 && `${totals.length} still to plan`), icon('down')),
-          h('ul.reqs-rules', others.map((i) => h('li', h('p', h('strong', nameOf(i)), h('span.reqs-note', progress(i))), h('p', i.text)))),
+        h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Other rules'), icon('down')),
+          h('ul.reqs-rules', others.map((i) => h('li', h('p', i.courses?.length ? h('button.btn.link', { type: 'button', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) }, nameOf(i)) : h('strong', nameOf(i)), h('span.reqs-note', progress(i))), h('p', i.text)))),
           h('p.small.muted', 'Rules: ', link(SOURCES.bulletin, 'YLS Bulletin'), ' and ', link(SOURCES.writing, 'writing requirements'), '.')),
         h('p.small.muted.reqs-final', 'A planning aid. The registrar and ', link(SOURCES.degreeAudit), ' have the final word.')));
   }

@@ -17,7 +17,7 @@ export default {
     const s = await t.open();
     await s.goto('plan');
     assert.match(await mainText(s.page), /Which class are you in\?/);
-    await s.page.getByRole('button', { name: /Fall 2026/ }).first().click();
+    await s.page.getByRole('button', { name: /^1L/ }).first().click();
     await s.page.getByRole('region', { name: data.nextTerm.label }).waitFor();
     const { profile } = await stateOf(s.page);
     assert.equal(profile.start, '202603'); assert.ok(profile.grad, 'graduation term set');

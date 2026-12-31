@@ -4,11 +4,11 @@ import { h, icon, toast, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, meets, chance } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { likelyTeacher } from '../lib/profhist.js';
-import { resolve, RULES } from '../lib/requirements.js';
+import { resolve, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
 import { clashesWith } from '../lib/schedule.js';
 import { byTitle } from '../lib/filters.js';
 import { missingPre } from '../lib/relations.js';
-import { nameOf, progress, reqsView } from './reqs.js';
+import { nameOf, progress, reqsView, courseList } from './reqs.js';
 
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -18,25 +18,27 @@ const isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
 export const FITS = { crim: (x) => x.crim, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper(RULES.saw), sp: paper(RULES.sp), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
 // The course a requirement is about, by title, comes before others that also happen to count.
 const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /^criminal law/i, ccc: /cross-cultural|\brac(e|ism|ial)\b/i };
-const PAPER = { saw: ['Supervised Analytic Writing', 'A graded 3-unit research paper that one professor supervises closely and approves. Ask a professor to agree before you rely on it.', 'Paper courses of 3 units or more, if the professor agrees to supervise'],
-  sp: ['Substantial Paper', 'A 2-unit paper, for a course or as supervised research, that a professor accepts for this requirement. Ask the instructor to agree before you rely on it.', 'Paper courses'] };
+const PAPER = { saw: ['Supervised Analytic Writing', `${PAPERS.saw} Ask a professor to agree before you rely on it.`, 'Paper courses of 3 units or more, if the professor agrees to supervise'],
+  sp: ['Substantial Paper', `${PAPERS.sp} It can be written for a course. Ask the instructor to agree before you rely on it.`, 'Paper courses'] };
 
 // x: {term} from a term, or {need: requirement id}. ctx comes from views/plan.js.
-export function openPick(x, { D, store, search, open, list, whole, later, nextOpen, dropIn, change, openCustom, sayHits, say, schedName }) {
+export function openPick(x, { D, store, search, open, list, whole, later, nextOpen, dropIn, change, openCustom, sayHits, say, schedName, move, mark }) {
   const need = x.need, view = () => reqsView(store.get(), D), itemOf = (v = view()) => [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === need), item = need && itemOf();
-  const fits = FITS[need] ?? (() => true), asPaper = PAPER[need], when = [...(nextOpen ? [D.next] : []), ...later];
+  const fits = FITS[need] ?? (() => true), asPaper = PAPER[need], open_ = [...(nextOpen ? [D.next] : []), ...later], soonEnough = item?.by ? open_.filter((t) => t <= item.by) : open_, when = soonEnough.length ? soonEnough : open_; // by: a course after that term would not count
   const firstDraft = () => { // the soonest term with room; a paper goes in the last term before its deadline
     const { pen } = view();
     const by = asPaper && pen && when.filter((t) => t < pen).at(-1); return by || when.find((t) => P.totalUnits(list(t), t, D) < P.LOW) || when[0];
   };
   let term = x.term ?? firstDraft(), shown = 30, hits = [], close;
-  const terms = h('div.plan-when', { role: 'group', 'aria-label': 'Term' }), have = h('div'), head = h('p.muted.small'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' });
+  const terms = h('div.plan-when', { role: 'group', 'aria-label': 'Term' }), have = h('div'), counted = h('div.stack'), intro = h('div.stack'), head = h('p.muted.small'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' });
   const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; draw(); sayHits(q, hits.length); },
     onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (q.value.trim() && hits.length) { ul.querySelector('button:not([aria-disabled])')?.click(); q.value = ''; draw(); q.focus(); } } });
   const refresh = () => {
     const l = list(term), here = `${termLabel(term)} has ${l.length ? P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)) : 'no courses yet'}`;
+    if (need) { const i = itemOf() ?? item; mountIn(intro, h('p', i.help || (asPaper ? asPaper[1] : i.status === 'short' ? i.step ?? i.text : i.text), !i.help && i.sub && ` ${i.sub}.`), mark(need, i, () => { draw(); intro.querySelector('button')?.focus(); })); mountIn(counted, courseList(i, (c, to) => { move(c, to); draw(); ready(); (counted.querySelector('button') ?? close_())?.focus(); })); }
     say(total, need ? `${nameOf(item)}: ${progress(itemOf() ?? item).toLowerCase()}. ${here}.` : `${here}.`);
   };
+  const close_ = () => counted.closest('dialog')?.querySelector('.dialog-head button');
   const add = (e) => store.update('plan', dropIn(term, e)), extra = asPaper ? { tag: need } : {};
   // One line of the list. entry: what to add; facts: the small print.
   function line({ title, facts, tag, entry, done }) {
@@ -45,10 +47,15 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
       const on = done();
       mountIn(li, h('div.grow', h('strong', title), ' ', tag && h('span.tag', tag), h('span.muted.small', facts)), btn(on ? '.plan-added' : '', on ? [icon('check'), 'Added'] : 'Add', () => {
         if (done()) return; const undo = add({ ...entry, ...extra }); paint(); refresh(); li.querySelector('.plan-added')?.focus();
+        const gone = lost(entry); if (gone) li.after(gone);
         toast(`Added ${title} to ${into}.`, { label: 'Undo', onClick: () => { undo(); draw(); } });
       }, { 'aria-disabled': on ? 'true' : null, 'aria-label': `${on ? 'Added' : 'Add'} ${title}` }));
     };
     paint(); return li;
+  }
+  function lost(entry) { // a clinic has two halves, and is worth little with one
+    const o = entry.g && P.partners(entry, term, D, list(term))[0]; if (!o) return null;
+    return line({ title: o.title, tag: 'Goes with it', entry: term === D.next ? { g: o.g, crn: o.crn } : P.makeEntry(o.g, term, D), done: inTerm(o.g), facts: P.rangeText(o.u, o.u2 ?? o.u) });
   }
   const inTerm = (g) => () => list(term).some((e) => e.g === g);
   function course({ g, p, placed }) { // a later term: what past terms suggest
@@ -61,8 +68,8 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
     return line({ title: o.title, entry: { g: o.g, crn: o.crn }, done: inTerm(o.g), facts: [`${o.prof.length > 3 ? `${o.prof[0]} and ${o.prof.length - 1} others` : o.prof.join(', ') || 'Professor not posted'}, ${P.rangeText(o.u, o.u2 ?? o.u)}, ${meets(o.m)}`, hit && h('span.plan-flag', `Overlaps ${hit.title}`)] });
   }
   function ready() { // papers: what the student already has may count, and a paper needs no course
-    if (!asPaper) return; const mine = Object.entries(whole().plan).flatMap(([t, l]) => l.map((e, i) => ({ t, i, e, r: resolve(e, t, D) }))).filter(({ e, r }) => e.g && !e.tag && fits(r)).sort((a, b) => (a.t < b.t ? -1 : 1));
-    mountIn(have, mine.length > 0 && [h('h3', 'Already in your plan'), h('ul.plan-pick.plan-have', mine.map(({ t, i, r }) => h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${termLabel(t)}, ${count(r.u, 'unit')}, has a paper`)), btn('', 'Count it', () => {
+    if (!asPaper) return; const jobs = view().rows, taken = (t, i) => ['pr', 'exp'].find((k) => jobs.find((r) => r.id === k)?.courses?.some((c) => c.on && c.term === t && c.i === i)); const mine = Object.entries(whole().plan).flatMap(([t, l]) => l.map((e, i) => ({ t, i, e, r: resolve(e, t, D) }))).filter(({ e, r }) => e.g && !e.tag && fits(r)).sort((a, b) => (a.t < b.t ? -1 : 1));
+    mountIn(have, mine.length > 0 && [h('h3', 'Already in your plan'), h('ul.plan-pick.plan-have', mine.map(({ t, i, r }) => h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${termLabel(t)}, ${count(r.u, 'unit')}, has a paper${taken(t, i) ? `. It counts for ${ONE_OF[taken(t, i)]} now, and can meet only one` : ''}`)), btn('', 'Count it', () => {
       const undo = change(t, i, (e) => { e.tag = need; }); close(); toast(`${r.title} counts as your ${asPaper[0]}.`, { label: 'Undo', onClick: undo }); }, { 'aria-label': `Count ${r.title}` }))))]);
   }
   // While browsing. For a requirement: courses that are about it, then ordinary ones by how regular and large they are, then clinics
@@ -86,6 +93,6 @@ export function openPick(x, { D, store, search, open, list, whole, later, nextOp
     q.hidden = need && !text && hits.length < 9; refresh();
   }
   draw(); ready();
-  close = open(need ? nameOf(item) : 'Add to ' + termLabel(term), h('div.stack', need && h('p', asPaper ? asPaper[1] : item.step ?? item.text, item.sub && ` ${item.sub}.`), have, need && when.length > 1 && h('div.stack', h('h3', 'When will you take it?'), terms), q, head, ul, more,
+  close = open(need ? nameOf(item) : 'Add to ' + termLabel(term), h('div.stack', need && intro, need && counted, have, need && when.length > 1 && h('div.stack', h('h3', 'When will you take it?'), terms), q, head, ul, more,
     h('div.plan-pickfoot', total, h('span.grow'), btn('.primary', 'Done', () => close()))), { wide: true });
 }

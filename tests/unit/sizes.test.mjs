@@ -21,16 +21,27 @@ test('sizeOf: public seats first, 0 is a real count, missing and coming are not 
 });
 test('lastSize prefers the same professor, then the newest term', () => {
   sz.useSizes({ 202503: { 90001: [28, 30] }, 202601: { 90002: [41, 50] }, 202603: { 90003: [52, 60] } });
-  assert.deepEqual(sz.lastSize(next, D), { n: 28, cap: 30, term: '202503', prof: ['Test Alpha'], sameProf: true, was: 'a class with 30 seats' });
-  assert.deepEqual(sz.lastSize({ ...next, prof: ['Someone New'] }, D), { n: 52, cap: 60, term: '202603', prof: ['Test Beta'], sameProf: false, was: '' });
+  assert.deepEqual(sz.lastSize(next, D), { n: 28, cap: 30, term: '202503', prof: ['Test Alpha'], sameProf: true, was: 'a class with 30 seats', newer: { n: 52, cap: 60, term: '202603', prof: ['Test Beta'], sameProf: false, was: '' } });
+  assert.equal(sz.sizeWords(sz.lastSize(next, D), ''), '28 in Fall 2025 with Alpha, in a class with 30 seats');
+  assert.deepEqual(sz.lastSize({ ...next, prof: ['Someone New'] }, D), { n: 52, cap: 60, term: '202603', prof: ['Test Beta'], sameProf: false, was: '', newer: null });
   assert.equal(sz.lastSize(a, D), null);
+});
+test('last time is the newest term of the same professor, whatever the seats were, but never a first-year class when there is another', () => {
+  const list = [off('1', '202401', 'Ann Able', { cap: 40 }), off('2', '202601', 'Ann Able', { cap: 15 }), off('3', '202603', 'Bo Bee', { cap: 40 }), off('4', '202603', 'Ann Able', { cap: 90, req: ['first'] }), off('5', '202501', 'Cy Dee', { prof: ['Cy Dee', 'Di Eff', 'Ed Gee'] }), off('9', '202701', 'Ann Able', { cap: 150, req: [] }), off('10', '202701', 'Ed Gee', { sec: '02', req: [] })];
+  const X = indexCore({ next: '202701', terms: ['202401', '202501', '202601', '202603', '202701'].map((code) => ({ code })), offerings: list, groups: [{ id: 'teapots' }], profs: [] });
+  sz.useSizes({ 202401: { 1: [14, 40] }, 202501: { 5: [9, 0] }, 202601: { 2: [15, 15] }, 202603: { 3: [22, 40], 4: [80, 90] } });
+  const s = sz.lastSize(X.offerings[5], X); assert.deepEqual([s.n, s.term, s.was, s.newer.n], [15, '202601', 'a class with 15 seats', 22]);
+  assert.equal(sz.lastSize(X.offerings[6], X).n, 22, 'one of a team of three is not the same class again');
+  sz.useSizes({ 202601: { 2: [15, 15] }, 202603: { 4: [80, 90] } }); assert.equal(sz.lastSize(X.offerings[5], X).newer, null, 'a first-year class since then does not count');
 });
 test('a past figure names other teachers, and says what the class was when it was another kind', () => {
   const list = [off('1', '202601', 'Ann Able', { prof: ['Ann Able', 'Bo Scott Morton', 'Cy Dee', 'Di Eff'], cap: 60 }), off('2', '202701', 'Ann Able', { cap: 12 }), off('3', '202601', 'Flo Gee', { g: 'crim', req: ['first'], cap: 16 }), off('4', '202601', 'Flo Gee', { g: 'crim', req: ['first'], cap: 60, sec: 'A' }), off('5', '202603', 'Hal Eye', { g: 'crim', req: [], cap: 40 }), off('6', '202701', 'Flo Gee', { g: 'crim', req: [] })];
   const X = indexCore({ next: '202701', terms: ['202601', '202603', '202701'].map((code) => ({ code })), offerings: list, groups: [{ id: 'teapots' }, { id: 'crim' }], profs: [] }), at = (i) => X.offerings[i];
   sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] }, 202603: { 5: [30, 40] } });
   assert.equal(sz.sizeWords(sz.lastSize(at(1), X)), '26 enrolled in Spring 2026 with Able, Scott Morton and 2 others, in a class with 60 seats');
-  assert.match(sz.sizeWords(sz.lastSize(at(5), X), ''), /^(16|51) in Spring 2026, in a (first-year small group|required first-year class)$/);
+  assert.equal(sz.sizeWords(sz.lastSize(at(5), X), ''), '30 in Fall 2026 with Eye', 'an upper-level class says more than the professor\'s own first-year one');
+  sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] } }); assert.match(sz.sizeWords(sz.lastSize(at(5), X), ''), /^(16|51) in Spring 2026, in a (first-year small group|required first-year class)$/);
+  sz.useSizes({ 202601: { 1: [26, 60], 3: [16, 16], 4: [51, 60] }, 202603: { 5: [30, 40] } });
   assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['5', '6'], 'required first-year classes are not mixed with later ones');
   at(4).req = at(5).req = ['first']; assert.deepEqual(sz.usualOff(X.group.get('crim'), X).map((o) => o.crn), ['4', '5', '6'], 'small groups are left out of a first-year course');
   assert.deepEqual(['Fiona Scott Morton', 'Scott Shapiro', 'Federica Du Pasquier', 'Akhil Reed Amar', 'Ann Able, Jr.', 'Staff'].map(lastName), ['Scott Morton', 'Shapiro', 'Du Pasquier', 'Amar', 'Able', 'Staff']);

@@ -8,10 +8,12 @@ import { join } from 'node:path';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const run = (args) => new Promise((done) => {
-  const p = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  // Its own process group, so a browser left behind by a stopped test cannot keep this script waiting.
+  const p = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
-  const timer = setTimeout(() => { out += '\ntimed out after 85s'; p.kill('SIGKILL'); }, 85000);
-  p.on('close', (code) => { clearTimeout(timer); done({ ok: code === 0, out: out.trim() }); });
+  const stop = () => { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* already gone */ } };
+  const timer = setTimeout(() => { out += '\ntimed out after 170s'; stop(); }, 170000);
+  p.on('exit', (code) => { clearTimeout(timer); setTimeout(() => { stop(); p.stdout.destroy(); p.stderr.destroy(); done({ ok: code === 0, out: out.trim() }); }, 200); });
 });
 const walk = async (d) => { const out = []; for (const e of await readdir(join(root, d), { withFileTypes: true })) out.push(...(e.isDirectory() ? await walk(`${d}/${e.name}`) : [`${d}/${e.name}`])); return out; };
 const read = (f) => readFile(join(root, f));

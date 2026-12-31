@@ -50,3 +50,7 @@ test('large schedules and terms arrive whole', async () => {
   const d = await decodeShare(await encodeShare({ kind: 'plan', plan })); assert.deepEqual(d?.plan, plan);
   const s = blank(); s.plan['202701'] = plan['202701']; s.sched['202701'] = { active: 0, list: [{ name: 'A', picks: crns }] }; const b = readBackup(makeBackup(s)).state; assert.equal(b.plan['202701'].length, 22); assert.deepEqual(b.sched['202701'].list[0].picks, crns);
 });
+test('a plan link carries what the degree checklist needs, and nothing private', async () => {
+  const profile = { start: '202603', transfer: true, credit: { units: 28, graded: 20, crim: true, ccc: true, note: 'secret' }, away: ['202703', 'x'], email: 'secret' }, d = await decodeShare(await encodeShare({ kind: 'plan', start: '202603', grad: '202801', plan: { 202701: [{ g: 'evidence' }] }, profile, notes: { evidence: 'secret' } }));
+  assert.deepEqual(d.profile, { transfer: true, away: ['202703'], credit: { units: 28, graded: 20, crim: true, ccc: true } }); assert.ok(!JSON.stringify(d).includes('secret')); assert.equal(d.name, undefined);
+});

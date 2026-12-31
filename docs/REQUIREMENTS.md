@@ -37,7 +37,10 @@ Sources, all public, read December 31, 2026:
 - **Student-directed programs** are not defined in that sentence. We count journals, moot court, and similar entries, not reading groups.
 - **SAW and Substantial Paper** count only when the student sets `tag`. A listing cannot show which paper a supervisor accepted.
 - **Criminal law** accepts any listing YLS:Courses flags as criminal law, though the Bulletin names only Criminal Law and Administration.
-- **Shared PR and experiential courses** go wherever they satisfy the most requirements. `tag` overrides this.
+- **Shared PR and experiential courses** are placed so that the fewest of the two stay unmet, then so that the fewest units are still needed (`assign`, checked against every possible placement in the tests). A student can move a course with one click, which sets `tag`, and `tag` always wins.
+- **Fieldwork without its seminar** (`pair` in the catalog) keeps its units but adds nothing to the experiential total until the seminar is in the same term.
+- **Cross-cultural competency.** Orientation is taken as done. The second experience is a course YLS:Courses marks, or `credit.ccc` when the student says that a clinic or an approved program supplied it. If it comes after a first clinic or placement that is still ahead, it is unmet, and only terms up to that clinic are offered. If that clinic is over, nothing the student adds can change the timing, so the item is met with `check` ("Check timing") and names both courses. Simulations that enroll like clinics are not clinics here.
+- **A passed writing deadline** is shown only once every finished term has courses.
 - **Taken** means any term before the newest listed term. Future entries use the course's latest offering for units and flags, which may change.
 - If the start term is set and has no courses, the 17 first-term units are credited, except for transfers.
 - **Which courses fill a term.** The plan's entries. If a term up to the next one has none, the picks in its active schedule (`effectiveTerm` in `planops.js`, used by the board too). Terms before the start or marked away hold nothing.

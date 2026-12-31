@@ -40,7 +40,7 @@ function calendarBox(term, list, store) {
     msg.textContent = 'Downloaded. Open the file to add your classes to Apple Calendar or Outlook. In Google Calendar on a computer, go to Settings, then Import.';
   };
   return h('section.share-cal',
-    known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
+    known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. Exams are included when their dates are posted. `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
       : h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
         h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
@@ -58,12 +58,13 @@ export async function openShare({ D, store, kind, term }) {
   } else {
     if (!Object.values(s.plan).some((l) => l.length)) return toast('Add a class to your plan first, then share it.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt };
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile };
   }
   const url = siteBase() + '#/s/' + await encodeShare(obj);
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   dialog(kind === 'schedule' ? 'Share this schedule' : 'Share your plan', h('div.share-body.stack',
-    h('p', `Anyone with this link sees ${kind === 'schedule' ? `the ${list.length === 1 ? 'class' : list.length + ' classes'} on this schedule` : 'this plan'} as it is now. They cannot change it, and your notes are not included.`),
+    h('p', kind === 'schedule' ? `Anyone with this link sees the ${list.length === 1 ? 'class' : list.length + ' classes'} on this schedule as it is now. They cannot change it, and your notes are not included.`
+      : `Anyone with this link, such as your adviser, sees this plan as it is now: your courses, your units toward 83${s.profile.transfer ? ' with your transfer units' : s.profile.credit?.units ? ' with the units you finished earlier' : ''}, and the degree checklist. They cannot change it, and your notes are not included.`),
     linkBox(url, title)));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');

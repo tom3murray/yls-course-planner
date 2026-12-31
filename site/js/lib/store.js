@@ -3,7 +3,7 @@ import { nextTermCode } from './format.js';
 export const KEY = 'yls-planner.v1';
 export const blank = () => { const plan = {}; return {
   v: 1,
-  profile: { start: null, grad: null, joint: false },  // term codes; null until the student says. Optional: transfer: true, away: [termCode], credit: {units, crim, pr, exp, saw, sp, graded, asOf}
+  profile: { start: null, grad: null, joint: false },  // term codes; null until the student says. Optional: transfer: true, away: [termCode], credit: {units, crim, pr, exp, saw, sp, ccc, graded, asOf}
   interest: {},   // groupId -> 'must' | 'want' | 'maybe' | 'no'
   notes: {},      // groupId -> text
   sched: {},      // termCode -> { active: 0, list: [{ name: 'A', picks: [crn...] }, B, C], g: { crn: groupId }, done: 1 once the term is over and `plan` holds its record }
@@ -21,7 +21,7 @@ export const MAX_PLANS = 6;
 const planName = (n) => (typeof n === 'string' ? n.trim().slice(0, 40) : '');
 const freeName = (n, others) => { let out = n; for (let i = 2; others.some((x) => x.name === out); i++) out = `${n.slice(0, 36)} ${i}`; return out; }; // names stay unique, since undo finds a plan by its name
 const planTerms = (p) => Object.fromEntries(Object.entries(keep(p, (v, k) => Array.isArray(v) && isTerm(k))).map(([t, l]) => [t, l.filter((e) => isObj(e) && (typeof e.g === 'string' || typeof e.custom === 'string'))]));
-const credit = (c) => { const o = {}; if (!isObj(c)) return o; for (const k of ['units', 'exp', 'graded']) if (Number(c[k]) > 0) o[k] = Math.min(83, Number(c[k])); for (const k of ['crim', 'pr', 'saw', 'sp']) if (c[k]) o[k] = true; if (isTerm(c.asOf)) o.asOf = c.asOf; return o; };
+export const cleanCredit = (c) => { const o = {}; if (!isObj(c)) return o; for (const k of ['units', 'exp', 'graded']) if (Number(c[k]) > 0) o[k] = Math.min(83, Number(c[k])); for (const k of ['crim', 'pr', 'saw', 'sp', 'ccc']) if (c[k]) o[k] = true; if (isTerm(c.asOf)) o.asOf = c.asOf; return o; };
 // Repairs whatever is in storage (old versions, half-written or hand-edited data) without throwing away what is still good.
 export function migrate(s) {
   const b = blank(); if (!isObj(s)) return b;
@@ -30,7 +30,7 @@ export function migrate(s) {
   if (b.profile.start && b.profile.grad && b.profile.grad < b.profile.start) b.profile.grad = null;
   if (typeof p.transfer !== 'boolean') delete b.profile.transfer;
   if ('away' in p) b.profile.away = [...new Set(Array.isArray(p.away) ? p.away.filter(isTerm) : [])].sort();
-  if ('credit' in p) b.profile.credit = credit(p.credit);
+  if ('credit' in p) b.profile.credit = cleanCredit(p.credit);
   b.interest = keep(s.interest, (v) => ['must', 'want', 'maybe', 'no'].includes(v));
   b.notes = keep(s.notes, (v) => typeof v === 'string');
   for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {

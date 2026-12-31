@@ -78,6 +78,21 @@ const live = new Set(); let subscribed = false;
 const refreshAll = () => { for (const r of live) { const el = r.deref(); el ? el.refresh() : live.delete(r); } };
 export function track(el, { D, store }) { live.add(new WeakRef(el)); wantSizes(); wantTexts(D); if (!subscribed) { subscribed = true; store.subscribe((_, what) => { if (what !== 'filters' && what !== 'note') refreshAll(); }); } }
 
+// ---- a class of 2 to 3 units: how many the student takes it for. Kept in the plan, where the totals read it (withUnits in lib/schedule.js).
+const chosenUnits = (o, store) => store.get().plan[o.t]?.find((e) => e.crn === o.crn)?.u;
+const unitChoices = (o) => Array.from({ length: Math.floor(o.u2 - o.u) + 1 }, (_, i) => o.u + i), unitWord = (n) => `${n} unit${n === 1 ? '' : 's'}`;
+const setUnits = async (o, n, { D, store }) => { const { edit } = await import('../lib/nextterm.js'); store.update('units', (s) => edit(s, o.t, D, (l) => { const e = l.find((x) => x.crn === o.crn); if (e) n ? (e.u = n) : delete e.u; })); };
+export function unitPick(o, ctx, props) {
+  const now = chosenUnits(o, ctx.store);
+  return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2}`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, String(n))));
+}
+/** Right after such a class is added: a toast that leads to the choice. */
+export function askUnits(o, ctx) {
+  if (!o.u2 || o.t !== ctx.D.next || chosenUnits(o, ctx.store)) return;
+  toast(`Added ${o.title}, for ${o.u} to ${o.u2} units.`, { label: 'Choose units', onClick: () => dialog('How many units?', (close) => h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units. You can change this later under My classes.`),
+    h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => { close(); setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } }, unitWord(n)))))) });
+}
+
 export function toggle(o, ctx) {
   const { D, store, onChange } = ctx, had = store.picksOf(o.t).includes(o.crn), name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
@@ -87,6 +102,7 @@ export function toggle(o, ctx) {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to decide.
     announce([`Added ${o.title} to ${name}.`, ...before.map((n) => n.text + '.')].join(' '));
     if (pair.length) toast(`${o.title} is taken together with ${pairText(pair)}.`, { label: pair.length === 1 ? 'Add both' : 'Choose', onClick: () => addPair(o, pair, ctx) });
+    else askUnits(o, ctx);
   }
   onChange?.(o, !had);
 }
@@ -106,7 +122,7 @@ export function classTable(list, { D, store, tones, onRemove, label = 'My classe
     h('tbody', { role: 'rowgroup' }, list.map((o) => { const l = honorsWords(o);
       return h('tr', { role: 'row' },
         h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title)),
-        td('Professor', o.prof.join(', ') || 'Not posted'), td('Meets', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span.classes-when', h('span', d), ' ', h('span', t)); }) : 'No set time'), td('Units', o.u2 ? `${o.u} to ${o.u2}` : String(o.u)), td('Exam or paper', workOf(o) || h('span.muted', 'None')), td('Honors limit', l === 'Not stated' ? dash() : l),
+        td('Professor', o.prof.join(', ') || 'Not posted'), td('Meets', o.m.length ? meets(o.m).split('; ').map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span.classes-when', h('span', d), ' ', h('span', t)); }) : 'No set time'), td('Units', !o.u2 ? String(o.u) : onRemove ? unitPick(o, { D, store }, { 'data-f': 'u' + o.crn }) : `${o.u} to ${o.u2}`), td('Exam or paper', workOf(o) || h('span.muted', 'None')), td('Honors limit', l === 'Not stated' ? dash() : l),
         td('Enrolled', sizeText(o, D, '') || dash()),
         onRemove && h('td.classes-x', { role: 'cell' }, h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));
     })));

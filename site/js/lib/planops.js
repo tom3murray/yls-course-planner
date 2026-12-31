@@ -15,7 +15,7 @@ export const addTerms = (code, n) => { let c = code; for (let i = 0; i < n; i++)
 const fallOf = (code) => (seasonOf(code) === 'fall' ? code : +code.slice(0, 4) - 1 + '03'); // the fall that opens this school year
 export function classChoices(next) { // who is planning `next` right now
   const y = +fallOf(next).slice(0, 4);
-  return ['1L', '2L', '3L'].map((label, i) => { const start = y - i + '03'; return { label, start, grad: addTerms(start, 5), text: `Started in ${termLabel(start)}` }; });
+  return ['1L', '2L', '3L'].map((label, i) => { const start = y - i + '03'; return { label, start, grad: addTerms(start, 5), text: `Graduating ${termLabel(addTerms(start, 5))}` }; });
 }
 export function yearsOf(terms, transfer) { // [{label, terms}] grouped by school year
   const out = [];
@@ -39,6 +39,12 @@ export function unitsOf(e, term, D) { // {v, lo, hi, max}
 }
 export const rangeText = (lo, hi = lo) => `${lo === hi ? lo : `${lo}–${hi}`} ${lo === 1 && hi === 1 ? 'unit' : 'units'}`; // "8–9 units", the one way we write a range
 export const makeEntry = (g, term, D) => { const s = sections(g, term, D); return s.length === 1 ? { g, crn: s[0].crn } : { g }; };
+export const isFieldwork = (e, term, D) => /fieldwork/i.test(listingOf(e, term, D)?.title ?? '');
+// The other half of a clinic (its seminar, or its fieldwork) when `list`, the same term, does not have it. More than one: any of them will do.
+export function partners(e, term, D, list) {
+  const o = listingOf(e, term, D), l = (o?.pair ?? []).map((c) => D.offering.get(`${o.t}-${c}`)).filter((x) => x && D.group.has(x.g) && (/fieldwork/i.test(x.title) || /fieldwork/i.test(o.title)));
+  return l.some((x) => list.some((y) => y.g && canonical(y.g, D) === x.g)) ? [] : l;
+}
 export const totalUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + unitsOf(e, term, D).v, 0);
 export const maxUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + unitsOf(e, term, D).max, 0);
 // What a term really holds. The plan's entries come first. A term that has started or is next and has none uses the picks of its active schedule.

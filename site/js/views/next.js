@@ -26,12 +26,12 @@ function menu(label, items) { // a button with a short list of actions. items() 
   const box = h('div.next-menu', { hidden: true }), btn = h('button.btn', { type: 'button', 'aria-expanded': 'false', 'data-f': 'more', onClick: () => show(box.hidden) }, label, icon('down')), el = h('div.next-more', btn, box);
   const away = (e) => { if (!el.contains(e.target)) show(false); };
   function show(on) {
-    if (on) mountIn(box, items().map(([text, fn, cls]) => h('button', { class: cls, type: 'button', onClick: () => { show(false); btn.focus({ preventScroll: true }); fn(); } }, text)));
+    if (on) mountIn(box, items().map(([text, fn, cls]) => h('button', { class: cls, type: 'button', disabled: !fn, onClick: () => { show(false); btn.focus({ preventScroll: true }); fn(); } }, text)));
     box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', away);
-    if (on) box.querySelector('button')?.focus({ preventScroll: true });
+    if (on) box.querySelector('button:enabled')?.focus({ preventScroll: true });
   }
   el.addEventListener('keydown', (e) => {
-    if (box.hidden) return; const l = [...box.children], i = l.indexOf(document.activeElement);
+    if (box.hidden) return; const l = [...box.querySelectorAll('button:enabled')], i = l.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); show(false); btn.focus(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); }
   });
@@ -85,11 +85,11 @@ export function mount(el, { D, store }) {
   }
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
+    // The first four never move. What only two or more schedules need comes after them; what cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [['Build a schedule for me', build],
-      x.list.filter((l) => l.picks.length).length > 1 && ['Compare schedules', compare],
-      full && shown().length < 3 && ['Try another version', another],
-      many && ['Rename', rename], mine.length > 0 && ['Add to calendar', async () => (await sharing()).openCalendar({ store, term, list: mine })], mine.length > 0 && ['Print', () => print()],
+    return [['Build a schedule for me', build], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+      ['Try another version', full && shown().length < 3 && another],
+      many && ['Compare schedules', x.list.filter((l) => l.picks.length).length > 1 && compare], many && ['Rename', rename],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
   const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `A class (CRN ${crn})`; // a class that has left the catalog

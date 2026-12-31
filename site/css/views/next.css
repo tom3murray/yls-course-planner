@@ -21,7 +21,7 @@ details.offer-why summary{cursor:pointer;min-height:24px;width:fit-content}
 .offer-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;position:sticky;bottom:0;margin:0 -20px -20px;padding:12px 20px;background:var(--bg);border-top:1px solid var(--line);z-index:1}
 /* The classes on a schedule */
 .classes{font-size:15px;line-height:1.4}.classes :is(th,td){padding:11px 14px 11px 0}.classes thead th{vertical-align:bottom;line-height:1.25;padding-block:4px 6px}.classes thead th:first-child{width:27%}.classes thead th:nth-child(5){min-width:86px}.classes tbody th{color:var(--ink);font-size:15px;position:relative;padding-left:16px;min-width:150px}
-.classes-when{display:block}.classes-when span{white-space:nowrap}.classes [data-label=Units]{white-space:nowrap}
+.unit-pick.input{width:auto;min-width:76px;min-height:36px;padding:0 6px}.classes td>.unit-pick{margin:-7px 0 -7px -7px}.classes-when{display:block}.classes-when span{white-space:nowrap}.classes [data-label=Units]{white-space:nowrap}
 .classes-dot{display:block;background:var(--edge);border-radius:2px}.classes .classes-dot{position:absolute;left:0;top:13px;bottom:13px;width:4px}
 .classes .classes-x{padding:4px 0;width:40px}.classes-x .btn{background:none;border-color:transparent;color:var(--muted)}.classes-x .btn:hover{border-color:var(--line);color:var(--ink)}
 
@@ -33,7 +33,7 @@ details.offer-why summary{cursor:pointer;min-height:24px;width:fit-content}
 .next-tabs button:hover{color:var(--ink)}.next-tabs button[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--link)}
 .next-acts{display:flex;gap:8px}.next-more .icon{width:14px;height:14px}.next-share .icon{display:none}
 .next-more{position:relative}.next-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:236px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--raise);box-shadow:var(--shadow)}.next-menu[hidden]{display:none}
-.next-menu button{display:flex;align-items:center;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:var(--r);background:none;text-align:left;cursor:pointer}.next-menu button:hover{background:var(--panel)}.next-menu .next-clear{margin-top:13px;position:relative}.next-clear::before{content:"";position:absolute;inset:-7px 6px auto;border-top:1px solid var(--line)}
+.next-menu button{display:flex;align-items:center;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:var(--r);background:none;text-align:left;cursor:pointer}.next-menu button:enabled:hover{background:var(--panel)}.next-menu button:disabled{color:var(--muted);opacity:.65;cursor:default}.next-menu .next-clear{margin-top:13px;position:relative}.next-clear::before{content:"";position:absolute;inset:-7px 6px auto;border-top:1px solid var(--line)}
 .next-head [hidden]{display:none!important}
 .next-issues{list-style:none;margin:0 0 12px;padding:0;color:var(--accent);font-size:15px}.next-issues .is-soft{color:var(--ink)}.next-issues .is-more{padding-left:26px}.next-issues li:focus{outline:0}.next-issues[hidden]{display:none}.next-issues li{display:flex;gap:8px;align-items:flex-start;padding:2px 0}.next-issues .icon{margin-top:2px}.next-issues p{font-weight:550;max-width:none}.next-issues .btn.btn.link{min-height:24px!important;padding:0;flex:none}
 .changes-line{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;margin-bottom:12px;padding:6px 14px;border-radius:var(--r);background:var(--panel);font-size:15px}.changes-line p{max-width:none}.changes-line .btn.link{min-height:28px}
@@ -55,7 +55,7 @@ details.offer-why summary{cursor:pointer;min-height:24px;width:fit-content}
 .classes tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px 0 14px 14px;border-bottom:1px solid var(--line);position:relative}.classes tbody :is(th,td){display:block;border:0;padding:0;position:static;font-size:15px}
 .classes tbody th{grid-column:1/-1;padding-right:48px}.classes .classes-x.classes-x{position:absolute;right:0;top:0;width:44px}.classes [data-label=Professor],.classes [data-label=Meets]{grid-column:1/-1}.classes [data-label=Professor]{margin-top:-6px}.classes [data-label=Meets]{margin-top:-8px}
 .classes td[data-label]:not([data-label=Professor],[data-label=Meets])::before{content:attr(data-label);display:block;font-size:14px;color:var(--muted)}
-.classes .classes-dot{top:14px;bottom:14px}
+.classes .classes-dot{top:14px;bottom:14px}.classes td>.unit-pick.input{margin:2px 0 0;min-height:44px}
 
 }
 /* On paper: the title, the week, the classes and the exams, on one page. */

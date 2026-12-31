@@ -1,6 +1,6 @@
 // Share links, device transfer and backup validation. Payload: '1' + base64url(deflate-raw(JSON)), or '0' + base64url(JSON).
-// Share links carry only a schedule or a plan. Notes, bids, interest ratings and evaluations are never read here.
-import { blank } from './store.js';
+// Share links carry a schedule, or a plan with what the degree checklist needs (transfer, joint degree, terms away, earlier credit). Notes, bids, interest ratings and evaluations are never read here.
+import { blank, cleanCredit } from './store.js';
 
 const MAX_TEXT = 200000, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above any real schedule or term
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -36,12 +36,18 @@ export function cleanPlan(plan, own) {
   return out;
 }
 
+// What the checklist needs besides the courses. Nothing else of the profile is read. undefined when there is nothing to say.
+function facts(p) {
+  const out = {}, c = cleanCredit(p?.credit), away = Array.isArray(p?.away) ? p.away.filter(term).slice(0, 12) : [];
+  if (p?.transfer === true) out.transfer = true; if (p?.joint === true) out.joint = true; if (away.length) out.away = away; if (Object.keys(c).length) out.credit = c;
+  return Object.keys(out).length ? out : undefined;
+}
 // compact array form <-> object form
 function pack(o) {
   if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? ''];
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map((e) => {
     const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
-  })])), ...(o.name ? [o.name] : [])];
+  })])), ...(facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT];
   throw new Error('Unknown kind of link');
 }
@@ -55,7 +61,7 @@ function unpack(a) {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, Array.isArray(l) ? l.map((e) => Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6] } : null) : null]));
     const plan = cleanPlan(raw);
-    return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }) } : null;
+    return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }) } : null;
   }
   if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state }; }
   return null;

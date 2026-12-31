@@ -4,9 +4,9 @@ import { meets, units, termLabel, catalogURL, ENROLL, REQ, workWords } from '../
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { honorsWords, honorsStatus } from '../lib/honors.js';
-import { sizeOf, lastSize } from '../lib/sizes.js';
+import { sizeOf, lastSize, sizeWords } from '../lib/sizes.js';
 import { missingPair } from '../lib/relations.js';
-import { profLinks, picksIn, nameOf, wantSizes, sizeText, howIn, pairText, notesOf, toggle, paintAdd, examWhen } from './offer.js';
+import { profLinks, picksIn, nameOf, wantSizes, sizeText, howIn, pairText, notesOf, toggle, paintAdd, unitPick, examWhen } from './offer.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && 'You choose the day', /remote/i.test(o.ex?.d ?? '') && 'Taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'Oral exam'].filter(Boolean).join('. ');
@@ -35,8 +35,8 @@ export function openOffering(o, ctx) {
       const pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), limit = honorsWords(o, size), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
       const list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with ${pairText(pair)}` }] : [])];
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.')));
-      mountIn(facts, fact('Professor', profLinks(o, D)), fact('Meets', meets(o.m)), size?.n != null ? fact('Enrolled', `${size.n} in ${termLabel(o.t)}`) : last && fact('Enrolled', sizeText(o, D, '')),
-        fact('Seats', size?.cap ? String(size.cap) : 'Not stated'), fact('Units', units(o)), fact('Exam or paper', workWords(o), (o.ex || o.exu) && h('span.offer-why', [examWhen(o), examHow(o)].filter(Boolean).join('. '))),
+      mountIn(facts, fact('Professor', profLinks(o, D)), fact('Meets', meets(o.m)), size?.n != null ? fact('Enrolled', `${size.n} in ${termLabel(o.t)}`) : last && fact('Enrolled', sizeText(o, D, ''), last.newer && h('span.offer-why', `Most recently ${sizeWords(last.newer, '')}`)),
+        fact('Seats', size?.cap ? String(size.cap) : 'Not stated'), fact('Units', next && o.u2 && store.picksOf(o.t).includes(o.crn) ? unitPick(o, ctx) : units(o)), fact('Exam or paper', workWords(o), (o.ex || o.exu) && h('span.offer-why', [examWhen(o), examHow(o)].filter(Boolean).join('. '))),
         fact('Enrollment type', [o.en === 'clinic' ? (next ? howIn(posted) : ENROLL.clinic) : ENROLL[o.en] ?? o.en, o.wl && 'waitlist open', o.hid && 'not shown in bidding'].filter(Boolean).join(', '), why[o.en]),
         fact('Honors limit', limit, limit === 'Usually none' && h('span.offer-why', honorsStatus(o, size).long), /^(40|U)/.test(limit) && why.honors), counts.length > 0 && fact('Counts toward', counts.join(', ')), badge && fact('Evaluations', badge));
     };
