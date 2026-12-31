@@ -14,7 +14,7 @@ export default {
       const bar = s.page.getByRole('region', { name: 'My schedule' }), row = (o) => s.page.locator(`article[data-id="${o.id}"]`);
       assert.match(await bar.innerText(), /No classes yet/);
       await search(s).fill(a.title); await row(a).getByRole('button', { name: /^Add / }).click();
-      assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /^\d.*unit.*, 1 class/);
+      assert.deepEqual((await stateOf(s.page)).sched[next].list[0].picks, [a.crn]); assert.match(await bar.innerText(), /^\d.*units? of at least 12/);
       assert.equal((await row(a).locator('.cadd').innerText()).trim(), 'Remove');
       await search(s).fill(b.title); await row(b).getByText(`Clashes with ${a.title}`).waitFor();
       await row(b).locator('.offer-title').click(); await s.page.getByRole('dialog', { name: b.title }).waitFor(); await s.page.keyboard.press('Escape');

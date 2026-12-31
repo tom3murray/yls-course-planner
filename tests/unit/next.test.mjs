@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { NONE, askedFor, keeps, byTitle, bySize, countFilters, toAddress, fromAddress } from '../../site/js/lib/filters.js';
-import { unitLine } from '../../site/js/views/next.js';
-import { nameOf, workOf, limitOf, sizeText, howIn } from '../../site/js/components/offer.js';
+import { NONE, askedFor, keeps, byTitle, bySize, 
+countFilters, toAddress, fromAddress } from '../../site/js/lib/filters.js';
+import { unitLine } from '../../site/js/lib/schedule.js';import { nameOf, workOf, limitOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
 import { honorsWords } from '../../site/js/lib/honors.js';
-import { tones, shortTitle } from '../../site/js/components/week.js';
+import { tones, shortTitle, fitWord } from '../../site/js/components/week.js';
 const o = (x) => ({ id: x.crn, t: '202701', sec: '01', g: x.crn, title: 'T' + x.crn, prof: ['Ann Lee'], u: 3, en: 'open', ev: 'Exam Required', gm: 1, hl: 2, cap: 100, req: [], m: [[1, 600, 700]], ...x });
 const f = (x) => ({ ...NONE, ...x });
 test('first-term courses show only when searched for or already picked', () => {
@@ -34,6 +34,16 @@ test('by size: largest or smallest first, never counted after those, add-ons las
 });
 test('names for a narrow week are the ones students use, and no word is cut', () => {
   assert.deepEqual(['Criminal Law and Administration', 'Evidence', 'Property and Regulation', 'Business Organizations', 'Criminal Procedure: Investigation', 'Wills, Trusts and Estates', '[The] Burden of Proof: Appreciating'].map(shortTitle), ['Crim Law', 'Evidence', 'Property', 'Biz Orgs', 'Crim Pro', 'Wills, Trusts & Estates', 'Burden of Proof']);
+});
+test('a word too wide for its block ends like an abbreviation', () => {
+  const upTo = (n) => (w) => w.length <= n; assert.deepEqual([fitWord('Imprisoned', upTo(9)), fitWord('Protection', upTo(9)), fitWord('Evidence', upTo(8)), fitWord('Post-Truth', upTo(6))], ['Imprison.', 'Protect.', 'Evidence', 'Post-Truth']);
+});
+test('what to do next for a class that is not open to all, by the time of year', () => {
+  const at = (id) => ({ id, dates: [{ id: 'adddrop', start: '2027-01-14', end: '2027-01-26' }] }), say = (en, id, how) => nextFor(o({ crn: '1', en }), at(id), how);
+  assert.equal(say('open', 'bidding'), ''); assert.equal(say('limited', 'done'), ''); assert.equal(say('limited', 'bidding'), 'Seats are limited, so rank it high when you bid.');
+  assert.equal(say('limited', 'results'), 'Seats are limited. Unless you have one, look for an open seat on Yale Hub from January 14.');
+  assert.equal(say('permission', 'results'), 'Ask the instructor for permission before January 14.'); assert.equal(say('permission', 'before'), 'Ask the instructor for permission and rank it when you bid.');
+  assert.equal(say('clinic', 'adddrop', 'Permission and application'), 'Ask the instructor for permission, with an application, now.'); assert.equal(say('clinic', 'adddrop', 'See YLS:Courses'), 'Its description on YLS:Courses says how to apply.');
 });
 test('a link can ask for one filter', () => {
   assert.deepEqual(askedFor('pr'), { req: ['pr'] }); assert.deepEqual(askedFor('writing'), { work: 'noexam' }); assert.equal(askedFor('junk'), null); assert.equal(askedFor(undefined), null);
@@ -69,4 +79,11 @@ test('the address holds the filters, and nothing that is not one', () => {
   const x = f({ q: 'tax & trade/50%', fit: true, off: [5], units: [2, 3], work: 'exam' }), to = (y) => '#/next/' + toAddress(y, NONE), ok = (k, v) => ({ off: [1, 2, 3, 4, 5], units: [1, 2, 3, 4], work: ['exam', 'noexam'] })[k]?.includes(v) ?? false;
   assert.equal(toAddress(NONE, NONE), ''); assert.equal(to(f({ off: [5], fit: true })), '#/next/fit=1&off=5'); assert.deepEqual(fromAddress(to(x), NONE, ok), x);
   assert.equal(fromAddress('#/next', NONE, ok), null); assert.equal(fromAddress('#/next/pr', NONE, ok), null); assert.deepEqual(fromAddress('#/next/off=9.5.x&work=drop&__proto__=1&zz=1&en=open', NONE, ok), f({ off: [5] }));
+});
+
+test('another class at this time meets when the class does and fits the rest', () => {
+  const c = (id, m) => ({ id, crn: id, t: '202701', title: id, m, u: 3, req: [], ev: '', cap: 50, en: 'open' });
+  const ev = c('1', [[2, 610, 720]]), other = c('2', [[4, 610, 720]]), same = c('3', [[2, 650, 700]]), both = c('4', [[2, 650, 700], [4, 650, 700]]), away = c('5', [[1, 610, 720]]);
+  const f = { ...NONE, ...askedFor('at-1') }, o = { picks: [ev, other], swap: ev };
+  assert.deepEqual([ev, other, same, both, away].filter((x) => keeps(x, f, o)).map((x) => x.id), ['3']);
 });

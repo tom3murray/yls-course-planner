@@ -1,6 +1,6 @@
 // What each page says about one offering, a table of classes (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
-import { meets, units, time, date, DAYS, ENROLL, termLabel, lastName, workWords } from '../lib/format.js';
+import { meets, units, time, date, DAYS, ENROLL, termLabel, lastName, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll } from '../lib/data.js';
 import { honorsWords } from '../lib/honors.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
@@ -52,12 +52,15 @@ export function enrollHow(o, html = texts?.[o.crn]) {
 }
 
 export const preText = (o, l, D) => `Usually needs ${(D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title)))} first`;
-export const pairText = (l) => (l.length === 1 ? l[0].title : `one of its ${l.length} matching sections`);
+/** The other half of a clinic, in one word. */
+export const pairWord = (l) => (/fieldwork/i.test(l[0].title) ? 'fieldwork' : 'seminar');
+export const pairAction = (l) => `${l.length === 1 ? 'Add' : 'Choose'} ${pairWord(l)}`;
 // Adds the other half of a clinic. When several sections would do, the student chooses one.
-export function addPair(o, pair, { D, store }) {
-  const add = (x) => { if (!store.picksOf(x.t).includes(x.crn)) store.togglePick(x.t, x.crn); announce(`Added ${x.title}.`); };
+export function addPair(o, pair, ctx) {
+  const { D, store } = ctx;
+  const add = (x) => { if (!store.picksOf(x.t).includes(x.crn)) store.togglePick(x.t, x.crn); announce(`Added ${x.title}.`); sayNext(o, ctx); };
   if (pair.length === 1) return add(pair[0]);
-  dialog('Choose the matching section', (close) => h('div.stack', h('p', `${o.title} is taken together with one of these.`),
+  dialog(`Choose the ${pairWord(pair)}`, (close) => h('div.stack', h('p', `${o.title} is taken together with one of these.`),
     h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${x.prof.join(', ') || 'Professor not posted'}. ${meets(x.m)}. ${units(x)}`)),
       h('button.btn', { type: 'button', 'aria-label': `Add ${nameOf(x, D)}`, onClick: () => { close(); add(x); } }, 'Add'))))));
 }
@@ -86,24 +89,35 @@ export function unitPick(o, ctx, props) {
   const now = chosenUnits(o, ctx.store);
   return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2}`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, String(n))));
 }
-/** Right after such a class is added: a toast that leads to the choice. */
-export function askUnits(o, ctx) {
-  if (!o.u2 || o.t !== ctx.D.next || chosenUnits(o, ctx.store)) return;
-  toast(`Added ${o.title}, for ${o.u} to ${o.u2} units.`, { label: 'Choose units', onClick: () => dialog('How many units?', (close) => h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units. You can change this later under My classes.`),
+/** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. */
+export function nextFor(o, { id, dates }, how = enrollHow(o)) {
+  if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
+  const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
+  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Seats are limited. Unless you have one, look for an open seat on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`}.`;
+  const permission = /permission/i.test(how), apply = /application/i.test(how), when = early ? 'and rank it when you bid' : id === 'adddrop' ? 'now' : `before ${day}`;
+  return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} ${when}.` : 'Its description on YLS:Courses says how to apply.';
+}
+/** Right after a class is added: what it needs next, and how many units when there is a choice. undo: given when the page may not show that it was added. */
+async function sayNext(o, ctx, undo) {
+  const { store } = ctx, at = location.hash, next = await import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(o.t, yaleDay())), () => '');
+  if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; // the student moved on
+  const range = o.u2 && o.t === ctx.D.next && !chosenUnits(o, store) && `It counts for ${o.u} to ${o.u2} units.`, text = [next, range].filter(Boolean).join(' ');
+  if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, !range ? undo && { label: 'Undo', onClick: undo } : { label: 'Choose units', onClick: () => dialog('How many units?', (close) => h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units. You can change this later under My classes.`),
     h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => { close(); setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } }, unitWord(n)))))) });
 }
 
+/** ctx.said: say it in words too, where the page may not show that the class was added. */
 export function toggle(o, ctx) {
-  const { D, store, onChange } = ctx, had = store.picksOf(o.t).includes(o.crn), name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
+  const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn), name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
   const undo = store.togglePick(o.t, o.crn);
   if (had) toast(`${o.title} removed`, { label: 'Undo', onClick: undo });
   else {
-    // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to decide.
+    // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.
     const { lo, hi } = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t]));
     announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units.`, ...before.map((n) => n.text + '.')].join(' '));
-    if (pair.length) toast(`${o.title} is taken together with ${pairText(pair)}.`, { label: pair.length === 1 ? 'Add both' : 'Choose', onClick: () => addPair(o, pair, ctx) });
-    else askUnits(o, ctx);
+    if (pair.length) toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
+    else sayNext(o, ctx, said && undo);
   }
   onChange?.(o, !had);
 }
@@ -119,7 +133,7 @@ export function classTable(list, { D, store, tones, onRemove, label = 'My classe
   wantSizes(); wantTexts(D); const td = (name, ...v) => h('td', { role: 'cell', 'data-label': name }, ...v), dash = () => h('span.muted', 'Not stated');
   const head = ['Class', 'Professor', 'Meets', 'Units', 'Exam or paper', 'Honors limit', 'Enrolled'];
   return h('table.classes', { role: 'table', 'aria-label': label },
-    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, head.map((x) => h('th', { role: 'columnheader', scope: 'col' }, x)), onRemove && h('th', { role: 'columnheader', scope: 'col' }, h('span.sr-only', 'Remove')))),
+    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, head.map((x) => h('th', { role: 'columnheader', scope: 'col' }, x)), onRemove && h('th.classes-x', { role: 'columnheader', scope: 'col' }, h('span.sr-only', 'Remove')))),
     h('tbody', { role: 'rowgroup' }, list.map((o) => { const l = honorsWords(o);
       return h('tr', { role: 'row' },
         h('th', { role: 'rowheader', scope: 'row' }, tones && h('i.classes-dot.week-t' + tones.get(o.g)), h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title)),

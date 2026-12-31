@@ -6,7 +6,7 @@ import { descNode } from '../lib/desc.js';
 import { honorsWords, honorsStatus } from '../lib/honors.js';
 import { sizeOf, lastSize, sizeWords } from '../lib/sizes.js';
 import { missingPair } from '../lib/relations.js';
-import { profLinks, picksIn, nameOf, wantSizes, sizeText, howIn, pairText, notesOf, toggle, paintAdd, unitPick, examWhen } from './offer.js';
+import { profLinks, picksIn, nameOf, wantSizes, sizeText, howIn, pairWord, notesOf, toggle, paintAdd, unitPick, examWhen } from './offer.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && 'You choose the day', /remote/i.test(o.ex?.d ?? '') && 'Taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'Oral exam'].filter(Boolean).join('. ');
@@ -22,7 +22,7 @@ export function openOffering(o, ctx) {
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the note out of reach
     })
       .catch(() => mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: load }, 'Try again'))));
-    const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => toggle(o, ctx) }), notes = h('ul.offer-notes'), facts = h('dl.offer-facts');
+    const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => { save(); close(); toggle(o, { ...ctx, said: true }); } }), notes = h('ul.offer-notes'), facts = h('dl.offer-facts');
     const fact = (k, ...v) => h('div', h('dt', k), h('dd', ...v)), more = (q, a) => h('details.offer-why', h('summary', q), a);
     const why = { // made once, so that one the student opened stays open
       open: more('What “Open” means', 'Anyone can ask for a seat, though the number of seats may be limited. These fill after permission classes and clinics.'),
@@ -33,9 +33,9 @@ export function openOffering(o, ctx) {
     const paint = () => {
       if (add) paintAdd(add, o, store, nameOf(o, D), true);
       const pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), limit = honorsWords(o, size), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
-      const list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with ${pairText(pair)}` }] : [])];
+      const list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])];
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.')));
-      mountIn(facts, fact('Professor', profLinks(o, D)), fact('Meets', meets(o.m)), size?.n != null ? fact('Enrolled', `${size.n} in ${termLabel(o.t)}`) : last && fact('Enrolled', sizeText(o, D, ''), last.newer && h('span.offer-why', `Most recently ${sizeWords(last.newer, '')}`)),
+      mountIn(facts, fact('Professor', profLinks(o, D)), fact('Meets', meets(o.m), next && o.m.length > 0 && picksIn(o, D, store).includes(o) && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')), size?.n != null ? fact('Enrolled', `${size.n} in ${termLabel(o.t)}`) : last && fact('Enrolled', sizeText(o, D, ''), last.newer && h('span.offer-why', `Most recently ${sizeWords(last.newer, '')}`)),
         fact('Seats', size?.cap ? String(size.cap) : 'Not stated'), fact('Units', next && o.u2 && store.picksOf(o.t).includes(o.crn) ? unitPick(o, ctx) : units(o)), fact('Exam or paper', workWords(o), (o.ex || o.exu) && h('span.offer-why', [examWhen(o), examHow(o)].filter(Boolean).join('. '))),
         fact('Enrollment type', [o.en === 'clinic' ? (next ? howIn(posted) : ENROLL.clinic) : ENROLL[o.en] ?? o.en, o.wl && 'waitlist open', o.hid && 'not shown in bidding'].filter(Boolean).join(', '), why[o.en]),
         fact('Honors limit', limit, limit === 'Usually none' && h('span.offer-why', honorsStatus(o, size).long), /^(40|U)/.test(limit) && why.honors), counts.length > 0 && fact('Counts toward', counts.join(', ')), badge && fact('Evaluations', badge));

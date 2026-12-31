@@ -6,7 +6,7 @@ import { makeSearch } from '../lib/search.js';
 import { NONE, COUNTS, askedFor, keeps, addOn as addOnClass, byTitle, bySize, countFilters, toAddress, fromAddress } from '../lib/filters.js';
 import { LONG, longFilters } from '../lib/longfilters.js';
 import { honorsWords } from '../lib/honors.js';
-import { totals, withUnits, clashesWith } from '../lib/schedule.js';
+import { n, totals, withUnits, unitLine, clashesWith } from '../lib/schedule.js';
 import { usualTeachers, lastTeachers, nextTeachers, enrollmentRange } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
@@ -15,15 +15,12 @@ import { loadPast, pastLoaded, spanWords } from '../lib/past.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
 
-const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 const has = (o, k) => (o.req ?? []).includes(k); // years taken from printed bulletins do not say what a class counts for
 
 // Fieldwork, directed research and the like go with another class or are arranged with a professor, so they come after the classes one chooses from (as in lib/filters.js).
 const addOn = (title) => /fieldwork|directed (research|reading)|supervised|independent (writing|study|research)/i.test(title);
-export function barLine({ lo, hi, count }, name) { // "Schedule A, 13 units, 4 classes". No name when there is only one schedule
-  const s = name ? name + ', ' : '';
-  return count ? `${s}${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}, ${n(count, 'class')}` : name ? `${s}no classes yet` : 'No classes yet';
-}
+/** "Schedule A: 9 units of at least 12". No name when there is only one schedule. */
+export const barLine = (t, name) => (name ? name + ': ' : '') + unitLine(t).join('').replace(/^N/, name ? 'n' : 'N');
 
 // Names, each a link to the professor's page.
 const profLinks = ({ prof }, D) => (!prof.length ? 'Professor not posted' : prof.map((p, i) => { const id = profId(p, D); return [i ? ', ' : '', D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, p) : p]; }));
@@ -94,8 +91,9 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['since', 'Offered since', 'pick', sinceTerms()],
   ];
   // What the list shows at first: a link that asks for one thing (#/next/pr), else the filters in the address, else those of the last visit.
+  const swapFor = (crn) => all.find((o) => o.crn === crn);
   const want = next ? askedFor(params[0]) : Object.hasOwn(NEEDS, params[0] ?? '') ? NEEDS[params[0]] : null;
-  const linked = want ? { ...inAddress, ...want } : fromAddress(location.hash, inAddress, (k, v) => (k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'since' ? /^20\d\d03$/.test(v) : GROUPS.find((g) => g[0] === k)?.[3].some(([x]) => x && x === v)));
+  const linked = want ? { ...inAddress, ...want } : fromAddress(location.hash, inAddress, (k, v) => (k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'since' ? /^20\d\d03$/.test(v) : GROUPS.find((g) => g[0] === k)?.[3].some(([x]) => x && x === v)));
   if (linked) { const { q, sort: by, ...f } = linked; kept.q[view] = q; kept[view] = next ? { ...f, q } : f; if (!want) kept.sort[view] = by; kept.active[view] = null; }
   if ((next || kept.long.size) && !sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order, or the filter, needs them
   let F = kept[view], items = [], alive = true, sayT, asked = false; // asked: the student changed something, so the new count is worth saying
@@ -137,6 +135,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // Each filter that is on, by name. Pressing one takes it off.
   function drawChips() {
     const on = GROUPS.flatMap(([k, legend, how, opts]) => (how === 'check' ? (F[k] ? [[k, legend, false]] : []) : opts.filter(([v]) => v && [F[k]].flat().includes(v)).map(([v, t, long]) => [k, long ?? t, how === 'many' ? v : '', how === 'many']))); // [key, words, value when off]
+    if (next && swapFor(F.at)) on.unshift(['at', `At the same time as ${swapFor(F.at).title}`, '']);
     mountIn(chips, on.map(([k, text, off, many]) => h('button.btn.cchip', { type: 'button', 'aria-label': `Remove filter: ${text}`, onClick: () => { set({ [k]: many ? flip(F[k], off) : off }); (chips.querySelector('button') ?? toggleBtn).focus(); } }, text, icon('x'))));
     clear.hidden = on.length < 2; toggleBtn.lastChild.textContent = on.length ? `Filters (${on.length})` : 'Filters';
   }
@@ -208,7 +207,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const clashing = () => { const l = picks(); return new Set(l.length ? all.filter((o) => clashesWith(o, l).length).map((o) => o.id) : []); };
   let clash = null; if (next) { const now = clashing(); clash = kept.clash = kept.clash ? new Set([...kept.clash].filter((id) => now.has(id))) : now; }
   const partOf = (o) => (mineFirst.has(o.id) ? -1 : addOnClass(o) ? 3 : bySizes() && (o.en === 'clinic' || NARROW.test(o.title)) ? 2 : kept.sort.next !== 'name' && clash.has(o.id) ? 1 : 0);
-  const fits = (l, f) => { const c = { picks: picks(), size: usualSize }; return l.filter((o) => keeps(o, f, c)); };
+  const fits = (l, f) => { const c = { picks: picks(), size: usualSize, swap: swapFor(f.at) }; return l.filter((o) => keeps(o, f, c)); };
   function classes(f) {
     const hits = search.offerings(term, f.q), l = fits(hits ?? all, f); if (hits) return l;
     return (bySizes() ? bySize(l, usualSize, kept.sort.next === 'small') : byTitle(l)).sort((a, b) => partOf(a) - partOf(b));

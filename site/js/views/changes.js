@@ -30,6 +30,9 @@ export async function mount(el, { D, store }) {
     return;
   }
 
+  // The student's schedules that hold classes, so that the page can say which ones it looked at.
+  const mySchedules = () => store.shownScheds(D.next).filter((i) => store.picksOf(D.next, i).length), many = () => store.shownScheds(D.next).length > 1, named = () => mySchedules().map((i) => store.schedLabel(D.next, i)).join(' and ').replace(/ and (?=.* and )/, ', ');
+  const holds = (e) => many() && mySchedules().filter((i) => store.picksOf(D.next, i).includes(String(e.crn))).map((i) => store.schedLabel(D.next, i)).join(', ');
   let limit = PAGE; const someOld = seen && all.some((e) => !isNew(e, seen)); // when everything is new, a mark on each says nothing
   const classOf = (e) => (e.crn ? D.offering.get(`${e.t}-${e.crn}`) : null);
   const text = new Map(all.map((e) => { const o = classOf(e); return [e, ' ' + norm([e.title, describe(e), tagOf(e), e.crn, o?.num, ...(o?.prof ?? [])].filter(Boolean).join(' '))]; }));
@@ -43,7 +46,7 @@ export async function mount(el, { D, store }) {
     const o = classOf(e), href = courseHref(e, D);
     // A link, so that a long name wraps like text. It opens the class here; in a new tab it opens the course page.
     const show = (ev) => { if (!o || ev.metaKey || ev.ctrlKey || ev.shiftKey || (ev.type === 'click' && String(getSelection()))) return; ev.preventDefault(); openOffering(o, { D, store }); };
-    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), sub = [mine && noYear(dayOf(e.at)).replace(/^\w+, /, ''), e.t !== D.next && termLabel(e.t)].filter(Boolean).join(', ');
+    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), sub = [mine && noYear(dayOf(e.at)).replace(/^\w+, /, ''), e.t !== D.next && termLabel(e.t), mine && holds(e)].filter(Boolean).join(', ');
     return h('li' + (o ? '.is-open' : ''), { onClick: show },
       h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, ' ', describe(e)), sub && h('p.muted.small', sub));
   }
@@ -55,8 +58,8 @@ export async function mount(el, { D, store }) {
     status.textContent = `${found.length} ${found.length === 1 ? 'change' : 'changes'}`;
     const chose = Object.values(store.get().sched[D.next]?.list ?? {}).some((l) => l.picks.length), plain = !kind.value && !words.length;
     mountIn(top,
-      mine.length > 0 && h('section.changes-mine', h('h2', 'In your schedule'), h('ul', mine.map((e) => row(e, true)))),
-      !mine.length && chose && plain && h('p.changes-none', icon('check'), 'None of your classes changed.'));
+      mine.length > 0 && h('section.changes-mine', h('h2', `On ${many() ? named() : 'your schedule'}`), h('ul', mine.map((e) => row(e, true)))),
+      !mine.length && chose && plain && h('p.changes-none', icon('check'), `None of the classes on ${many() ? named() : 'your schedule'} changed.`));
     mountIn(list,
       !found.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { kind.value = ''; query.value = ''; redraw(); query.focus(); } }, 'Show all changes')),
       [...days].map(([d, l]) => h('section', h('h2', noYear(d)), h('ul', l.map((e) => row(e))))),

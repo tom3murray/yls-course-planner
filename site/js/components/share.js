@@ -3,7 +3,7 @@ import { termLabel, date } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
-import { picksOf, schedOf, update } from '../lib/store.js';
+import { picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
 export const siteBase = () => location.origin + location.pathname;
 export function saveFile(name, type, text) {
@@ -51,11 +51,11 @@ export const openCalendar = ({ store, term, list }) => dialog('Add to calendar',
 
 export async function openShare({ D, store, kind, term }) {
   const s = store.get();
-  let obj, list = [];
+  let obj, list = [], which = '';
   if (kind === 'schedule') {
     list = picksOf(term, undefined, s).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
     if (!list.length) return toast('Add a class to this schedule first, then share it.');
-    const x = schedOf(term, s);
+    const x = schedOf(term, s); if (shownScheds(term, s).length > 1) which = schedLabel(term, undefined, s);
     obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '' };
   } else {
     const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class to your plan first, then share it.');
@@ -64,8 +64,8 @@ export async function openShare({ D, store, kind, term }) {
   }
   const url = siteBase() + '#/s/' + await encodeShare(obj);
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
-  dialog(kind === 'schedule' ? 'Share this schedule' : 'Share your plan', h('div.share-body.stack',
-    h('p', kind === 'schedule' ? `Anyone with this link sees the ${list.length === 1 ? 'class' : list.length + ' classes'} on this schedule as it is now. They cannot change it, and your notes are not included.`
+  dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.share-body.stack',
+    h('p', kind === 'schedule' ? `Anyone with this link sees the ${list.length === 1 ? 'class' : list.length + ' classes'} on ${which || 'your schedule'} as it is now. They cannot change it.${which ? ' Your other schedules' : ' Your notes'} are not included.`
       : `Anyone with this link, such as your adviser, sees this plan as it is now: your courses, the professors you hope for, ${obj.room?.length ? `your list “${ROOM}”, ` : ''}your units toward 83${s.profile.transfer ? ' with your transfer units' : s.profile.credit?.units ? ' with the units you finished earlier' : ''}, and the degree checklist. They cannot change it, and your notes are not included.`),
     linkBox(url, title)));
 }

@@ -1,23 +1,17 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS_LONG, termLabel, date } from '../lib/format.js';
-import { conflicts, examIssues, totals, withUnits } from '../lib/schedule.js';
+import { n, unitLine, conflicts, examIssues, totals, withUnits } from '../lib/schedule.js';
+import { honorsWords } from '../lib/honors.js';
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair, repeatOf } from '../lib/relations.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, nameOf, addPair, classTable, examWhen, hasExam } from '../components/offer.js';
+import { openOffering, nameOf, addPair, pairWord, pairAction, classTable, examWhen, hasExam } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
 const tools = () => Promise.all([import('../components/suggest.js'), loadAll()]).then(([m]) => m); // large, and most visits do not need it
-
-const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
-export function unitLine({ lo, hi, count }) { // -> [total, what is worth knowing about it]. Terms need 12 to 16 units.
-  if (!count) return ['No classes yet', ''];
-  const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
-  return [total, hi < 12 ? ' of at least 12' : lo > 16 ? ', over the maximum of 16' : ` in ${n(count, 'class')}`];
-}
 
 const keepFocus = (el, paint, fallback) => { // rebuild part of the page without losing the keyboard's place
   const a = document.activeElement, k = el.contains(a) && a.dataset.f; paint();
@@ -86,14 +80,13 @@ export function mount(el, { D, store }) {
   }
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
-    // The first four never move. What only two or more schedules need comes after them; what cannot be used now is greyed.
+    // What cannot be used now is greyed. Another version comes first where the page has no button for it: on a phone, or for a third one.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [['Build a schedule for me', build], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
-      ['Try another version', full && shown().length < 3 && another],
-      many && ['Compare schedules', x.list.filter((l) => l.picks.length).length > 1 && compare], many && ['Rename', rename],
+    return [full && shown().length < 3 && !(version.offsetParent && !many) && ['Try another version', another], ['Build a schedule for me', build], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+      many && ['Rename', rename],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
-  const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `A class (CRN ${crn})`; // a class that has left the catalog
+  const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
   let allBad = false;
   function problems(mine, lost) { // only what is wrong and can be fixed here
     const s = store.get(), out = [], add = (text, label, fn, key, soft) => out.push(h('li' + (soft ? '.is-soft' : ''), icon('warn'), h('p', text), label && h('button.btn.link', { type: 'button', 'data-f': key, onClick: fn }, label)));
@@ -107,7 +100,7 @@ export function mount(el, { D, store }) {
     for (const o of mine) {
       const was = repeatOf(o, s, D), pair = missingPair(o, mine, D);
       if (was) add(`You already took ${o.title} in ${termLabel(was)}.`, null, null, null, true);
-      if (pair.length) add(`${o.title} is taken together with ${pair.length === 1 ? pair[0].title : `one of ${pair.length} matching sections`}.`, pair.length === 1 ? 'Add it' : 'Choose one', () => addPair(o, pair, ctx), 'pair' + o.crn);
+      if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
     }
     return out;
   }
@@ -120,21 +113,23 @@ export function mount(el, { D, store }) {
     const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t);
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
+    const many = tabbed.length > 1; version.textContent = many ? 'Compare' : 'Try another version'; version.classList.toggle('is-one', !many); version.hidden = many ? x.list.filter((l) => l.picks.length).length < 2 : !mine.length;
     mountIn(sum, h('strong', total), aside); addBtn.hidden = share.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
-      mountIn(tabs, tabbed.map((i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, label(i))));
+      mountIn(tabs, tabbed.map((i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
       mineBox.hidden = !mine.length;
-      mountIn(mineBox, mine.length > 0 && [h('h2', 'My classes'), classTable(mine, { D, store, tones: tones(mine), onRemove: (o) => { const i = mine.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })]);
+      mountIn(mineBox, mine.length > 0 && [h('h2', 'My classes'), classTable(mine, { D, store, tones: tones(mine), onRemove: (o) => { const i = mine.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }), mine.some((o) => /^40/.test(honorsWords(o))) && h('p.muted.small', 'Honors limit: at most 40% of the class can receive Honors.')]);
     }, () => heading);
     wk.set({ offerings: mine, empty: emptyWeek() }); fit();
   }
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');
   const share = h('button.btn.next-share', { type: 'button', 'data-f': 'share', onClick: shareIt, 'aria-label': 'Share' }, icon('share'), h('span', 'Share'));
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', share, more.el, addBtn), h('div.next-line', sum, step)), banner, issues, wk.el, mineBox);
+  const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: () => (shown().length > 1 ? compare() : another()) });
+  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, share, more.el, addBtn), h('div.next-line', sum, step)), banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});

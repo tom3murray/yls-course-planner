@@ -2,10 +2,10 @@
 import { honorsStatus } from './honors.js';
 import { clashesWith } from './schedule.js';
 
-export const NONE = { q: '', fit: false, off: [], units: [], work: '', small: false, nocap: false, en: [], req: [] };
+export const NONE = { q: '', fit: false, off: [], units: [], work: '', small: false, nocap: false, en: [], req: [], at: '' };
 export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural', crim: 'Criminal law' };
 // A link from another page can ask for one thing, such as #/next/pr.
-export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: 'noexam' } : k === 'small' ? { nocap: true } : null);
+export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: 'noexam' } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
 export const UNITS = [1, 2, 3, 4]; // 4 stands for 4 or more
 export const inUnits = (o, u) => (u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1);
@@ -13,7 +13,9 @@ export const inUnits = (o, u) => (u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <
 export const works = (ev = '') => [/exam/i.test(ev) && 'exam', /paper/i.test(ev) && !/exam (and paper )?required|exam and paper/i.test(ev) && 'paper'].filter(Boolean);
 /** size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. */
 const SMALL = 15;
-export function keeps(o, f, { picks = [], size } = {}) {
+export function keeps(o, f, { picks = [], size, swap } = {}) {
+  // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
+  if (f.at && swap && (o.id === swap.id || !clashesWith(o, [swap]).length || clashesWith(o, picks.filter((p) => p.id !== swap.id)).length)) return false;
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   if (f.off.length && o.m.some((m) => f.off.includes(m[0]))) return false; // a class with no set time keeps every day free

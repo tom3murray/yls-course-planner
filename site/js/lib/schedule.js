@@ -71,3 +71,11 @@ export function gaps(list) {
   }
   return out;
 }
+
+export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
+/** -> [total, what is worth knowing about it]. Terms need 12 to 16 units. */
+export function unitLine({ lo, hi, count }) {
+  if (!count) return ['No classes yet', ''];
+  const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
+  return [total, hi < 12 ? ' of at least 12' : lo > 16 ? ', over the maximum of 16' : ` in ${n(count, 'class')}`];
+}
