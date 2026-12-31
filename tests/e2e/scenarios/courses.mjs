@@ -3,6 +3,8 @@ import { assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '.
 
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, L = data.nextTerm.label;
 const sched = (...picks) => ({ ...mine, sched: { [next]: { active: 0, list: [{ name: 'A', picks }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } });
+// Ticks choices of one filter, by the start of their words, and closes its list.
+const tick = async (p, key, ...words) => { const b = p.locator(`[data-filter=${key}]`); await b.click(); for (const w of words) await p.locator(`#f-${key}`).getByRole('checkbox', { name: new RegExp('^' + w) }).click(); await p.keyboard.press('Escape'); };
 const search = (s) => s.page.locator('main input[type=search]');
 
 export default {
@@ -24,13 +26,29 @@ export default {
   },
   async 'filters narrow the list, have names, stay while the page is open, and come off one by one'(t) {
     const s = await t.open({ state: sched() }); await s.goto('next'); const count = async () => parseInt(await s.page.locator('main .count').innerText(), 10), all = await count();
-    await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByLabel('Exam or paper').selectOption('exam'); const exam = await count();
-    await s.page.getByLabel('Units').selectOption('3'); const both = await count(); assert.ok(both < exam && exam < all);
+    await s.page.getByRole('button', { name: 'Filters' }).click(); await tick(s.page, 'work', 'Exam'); const exam = await count();
+    await tick(s.page, 'units', '3 units'); const both = await count(); assert.ok(both < exam && exam < all);
     await nav(s.page, ''); await nav(s.page, 'next'); assert.equal(await count(), both, 'kept on the way back');
     await s.page.getByRole('button', { name: 'Remove filter: 3 units' }).click(); assert.equal(await count(), exam);
     await s.page.getByRole('button', { name: 'Remove filter: Exam' }).click(); assert.equal(await count(), all);
     await nav(s.page, 'next/pr'); assert.ok(await s.page.getByRole('button', { name: 'Remove filter: Professional responsibility' }).isVisible()); assert.equal(await s.page.evaluate(() => location.hash), '#/next/req=pr');
-    await nav(s.page, 'next/units=2.3&small=1'); assert.equal(await s.page.locator('[data-filter=units]').inputValue(), 'more'); assert.equal(await s.page.getByRole('button', { name: /^Remove filter/ }).count(), 3, 'an old link with two units still works'); assert.equal(await s.page.evaluate(() => location.hash), '#/next/units=2.3&small=1');
+    await nav(s.page, 'next/units=2.3&small=1'); assert.equal(await s.page.locator('[data-filter=units] .tick-words').innerText(), '2 units, 3 units'); assert.equal(await s.page.getByRole('button', { name: /^Remove filter/ }).count(), 3, 'an old link with two units still works'); assert.equal(await s.page.evaluate(() => location.hash), '#/next/units=2.3&size=small');
+  },
+  async 'one filter takes several values: the list stays open, says the choice in words, and works by keyboard'(t) {
+    for (const [width, route] of [[1280, 'courses'], [390, 'courses'], [1280, 'next']]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page; await s.goto(route); const count = async () => parseInt(await p.locator('main .count').innerText(), 10); await p.locator('.cfilter-btn').click();
+      const btn = p.locator('[data-filter=size]'), list = p.locator('#f-size'); await btn.focus(); await p.keyboard.press('ArrowDown'); await list.waitFor(); await p.keyboard.press('Space'); const one = await count(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Space');
+      assert.ok(await list.isVisible(), 'stays open'); assert.ok(await count() > one, 'two sizes widen'); assert.equal(await p.getByRole('button', { name: 'Class size 15 or fewer, 16 to 40' }).count(), 1); assert.match(await list.locator('label').nth(1).innerText(), /16 to 40\s*\d+/);
+      await p.keyboard.press('Escape'); assert.ok(!await list.isVisible()); assert.equal(await p.evaluate(() => document.activeElement.dataset.filter), 'size'); assert.equal(await p.locator('dialog[open]').count(), width < 700 ? 1 : 0, 'Escape closes the list, not the sheet');
+      if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction((r) => location.hash === `#/${r}/size=small.mid`, route); await p.getByRole('button', { name: 'Remove filter: 16 to 40 students' }).click(); assert.equal(await count(), one); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'long term: when to expect it comes first, its rows agree, and "regularly" narrows'(t) {
+    const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await p.locator('.cfilter-btn').click(); assert.equal(await p.locator('#course-filters .ticks').first().locator('> span').first().innerText(), 'When to expect it');
+    const count = async () => parseInt(await p.locator('main .count').innerText(), 10); await tick(p, 'when', 'Fall'); const fall = await count(); for (const x of await p.locator('.crow .c-soon').allTextContents()) assert.match(x, /fall/i);
+    await tick(p, 'when', 'Offered regularly'); const often = await count(); assert.ok(often < fall && often > 0); await tick(p, 'when', 'Spring'); assert.ok(await count() > often); await p.waitForFunction(() => location.hash === '#/courses/when=fall.spring.reg');
+    await p.getByRole('button', { name: 'Clear all' }).click(); await p.getByLabel('Order').selectOption('big'); await p.waitForFunction(() => location.hash === '#/courses/sort=big');
+    const most = await p.locator('.crow .c-size').evaluateAll((l) => l.slice(0, 5).map((e) => Math.max(...e.textContent.match(/\d+/g).map(Number)))); assert.ok(most[0] >= 80, String(most));
   },
   async 'each view keeps its own words, and no match in next term leads to all years'(t) {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
@@ -44,17 +62,16 @@ export default {
     await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
     assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
     await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
-    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); const since = s.page.getByLabel('Offered since'); await since.selectOption({ index: 1 });
+    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await tick(s.page, 'when', 'Offered regularly');
     assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
   },
   async 'long term filters: my plan, counts beside each choice, the address, Back and a shared link'(t) {
     const nx = nextOfferings.find((o) => o.title === 'Evidence') ?? nextOfferings[0], state = { ...sched(nx.crn), interest: { antitrust: 'want' }, plan: { 202703: [{ g: 'family-law' }] } };
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state }), p = s.page, hash = () => p.evaluate(() => location.hash), shown = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.gid)), count = async () => parseInt(await p.locator('main .count').innerText(), 10);
-      await s.goto('courses'); await p.getByText('Fall 2001 to').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); const mine = p.locator('[data-filter=plan]');
-      assert.match(await mine.locator('option').nth(2).innerText(), /^If there’s room \(1\)$/); await mine.selectOption('room'); if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/plan=room'); assert.deepEqual(await shown(), ['antitrust']);
-      await p.getByRole('link', { name: 'Antitrust' }).click(); await p.getByRole('heading', { level: 1, name: 'Antitrust' }).waitFor(); await p.goBack(); await p.getByRole('button', { name: 'Remove filter: If there’s room' }).waitFor(); assert.deepEqual(await shown(), ['antitrust']);
-      await nav(p, 'courses/plan=in'); const inPlan = await shown(); assert.ok(inPlan.includes('family-law') && inPlan.includes(nx.g) && inPlan.includes('torts-and-regulation-i') && !inPlan.includes('antitrust'), 'a term, the schedule and what was taken');
+      await s.goto('courses'); await p.getByText('Fall 2001 to').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); await p.locator('[data-filter=plan]').click(); assert.match(await p.locator('#f-plan label').first().innerText(), /^In my plan\s*3$/); await p.keyboard.press('Escape'); await tick(p, 'plan', 'In my plan'); if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/plan=in'); const own = ['antitrust', 'family-law', nx.g].sort(); assert.deepEqual((await shown()).sort(), own, 'a term, the schedule, and without a year');
+      await p.getByRole('link', { name: 'Antitrust' }).click(); await p.getByRole('heading', { level: 1, name: 'Antitrust' }).waitFor(); await p.goBack(); await p.getByRole('button', { name: 'Remove filter: In my plan' }).waitFor(); assert.deepEqual((await shown()).sort(), own); await nav(p, 'courses/plan=room'); assert.equal(await hash(), '#/courses/plan=in', 'an older link');
+      await nav(p, 'courses/plan=taken'); const took = await shown(); assert.ok(took.includes('torts-and-regulation-i') && !took.some((g) => own.includes(g))); assert.match(await p.locator('.crow').first().innerText(), /Taken in Fall 2026/);
       await p.getByRole('button', { name: /^Remove filter/ }).click(); assert.equal(await hash(), '#/courses'); assert.equal(await count(), all); await search(s).fill('tax & trade/50%'); await p.waitForFunction(() => /q=/.test(location.hash)); await p.reload(); await t.ready(p); assert.equal(await search(s).inputValue(), 'tax & trade/50%');
       await nav(p, 'courses/size=huge&when=fall&junk=1&kind=nope'); assert.equal(await p.getByRole('button', { name: /^Remove filter/ }).count(), 2); assert.equal(await hash(), '#/courses/when=fall&size=huge');
       await nav(p, 'courses/size=huge'); await p.getByRole('heading', { name: 'These might match, but our record does not say' }).waitFor({ state: 'attached' }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await s.close();

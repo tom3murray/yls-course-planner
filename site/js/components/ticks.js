@@ -24,7 +24,7 @@ export function ticks({ key, legend, opts, any, only, value, counts, onChange })
     const at = rows.findIndex((r) => r.box === document.activeElement); rows[Math.min(rows.length - 1, Math.max(0, at + step))].box.focus();
   });
   function sync() {
-    const on = value(), said = opts.filter(([v]) => on.includes(v)).map(([, t], i) => (i ? t.replace(/^(Offered|Listed)/, (x) => x.toLowerCase()) : t)).join(', ');
+    const on = value(), said = opts.filter(([v]) => on.includes(v)).map(([, t], i) => (i ? t.replace(/^(?!Fall|Spring)./, (x) => x.toLowerCase()) : t)).join(', ');
     words.textContent = sum.textContent = said || any; btn.value = on.join('.'); btn.classList.toggle('is-on', on.length > 0);
     const n = list.hidden ? null : counts();
     for (const r of rows) { r.box.checked = on.includes(r.v); if (n) { const k = n[r.v] ?? 0; mountIn(r.num, String(k)); r.el.classList.toggle('is-none', !k); } }
