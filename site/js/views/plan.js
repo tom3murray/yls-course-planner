@@ -236,7 +236,7 @@ D)}.`), guess && h('p', `${likelyWord(guess)} ${withSize(guess.name, guess.names
   // ---- dragging: between terms, and in, on and out of the list (components/plandrag.js)
   const clear = () => { page.querySelectorAll('.over,.drop-before,.drop-after').forEach((x) => x.classList.remove('over', 'drop-before', 'drop-after')); delete page.dataset.season; };
   const still = (where, fn) => () => { // the page may grow or shrink above the place of the drop; that place stays where it is on screen
-    const y = page.querySelector(where)?.getBoundingClientRect().top; dropping = true; try { fn(); } finally { dropping = false; } const now = page.querySelector(where)?.getBoundingClientRect().top; if (y != null && now != null && Math.abs(now - y) > 1) scrollBy({ top: now - y, behavior: 'instant' }); };
+    const y = page.querySelector(where)?.getBoundingClientRect().top; page.style.minHeight = page.offsetHeight + 'px'; dropping = true; try { fn(); } finally { dropping = false; } const now = page.querySelector(where)?.getBoundingClientRect().top; if (y != null && now != null && Math.abs(now - y) > 1) scrollBy({ top: now - y, behavior: 'instant' }); };
   const undrag = dragOn(page, { clear, pick: (el) => { const [term, i] = el.dataset.f.split('|'), e = list(term)[+i]; return e && !(term === D.next && firstTerm(term)) ? { term, i: +i, e } : null; },
     aim: (x, el, y) => {
       const own = x.term === ROOM, season = own ? x.e.season : P.termSeason(x.term); if (season !== 'either') page.dataset.season = season; // the terms of the other semester step back a little
@@ -259,6 +259,7 @@ D)}.`), guess && h('p', `${likelyWord(guess)} ${withSize(guess.name, guess.names
 
   const share = () => btn('', 'Share plan', async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
   function render() {
+    if (!dropping) page.style.minHeight = ''; // a shorter page would scroll by itself under the pointer
     const st = S(), phone = matchMedia('(max-width:760px)').matches; if (!st.profile.start) { reqs = null; return setup(); }
     const ts = terms(), had = page.contains(document.activeElement), key = document.activeElement?.dataset?.f, all = whole(), years = P.yearsOf(ts, P.isTransfer(st));
     let rows = new Map(), word = null; try { const a = audit(st, D); word = a.blank.length ? null : a.headline; rows = new Map(a.terms.map((t) => [t.code, t.warnings])); } catch (e) { console.error(e); }
