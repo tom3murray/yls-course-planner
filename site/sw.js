@@ -2,8 +2,10 @@
 // - Code (HTML, JS, CSS, fonts) is served as ONE version: a complete snapshot, found by following index.html's links
 //   and each module's imports, so new files need no list here. After a page opens, the snapshot is checked against
 //   the server in the background; a changed one is used from the next load. A page keeps its version until reloaded.
-// - data/ is network first, falling back to the saved copy when offline or slow.
-const PREFIX = 'ylscp-', DATA = PREFIX + 'data-v1', META = PREFIX + 'meta', TIMEOUT = 2500;
+// - The course list, and the files of finished terms, are answered from the saved copy at once when it was fetched within a day.
+//   The newest is downloaded at the same time and the page is told if it differs, so what it shows is never left behind.
+//   An older copy, and every other file in data/, is network first, falling back to the saved copy when offline or slow.
+const PREFIX = 'ylscp-', DATA = PREFIX + 'data-v1', META = PREFIX + 'meta', TIMEOUT = 2500, DAY = 864e5;
 const ROOT = new URL('./', self.location.href).href;
 const INDEX = ROOT + 'index.html';
 
@@ -72,13 +74,16 @@ async function sound(url, res) {
   if (!url.endsWith('.json')) return true;
   try {
     const j = await res.clone().json();
-    if (!url.endsWith('/core.json')) return !!j && typeof j === 'object';
+    if (!LIST.test(url)) return !!j && typeof j === 'object';
     return ['terms', 'offerings', 'groups', 'profs'].every((k) => Array.isArray(j[k]) && j[k].length > 0) && j.terms.some((t) => t.code === j.next) && j.offerings.some((o) => o.t === j.next && o.crn && o.title);
   } catch { return false; }
 }
 
-// What the course list says, ignoring the build and check times, so that only real changes are announced.
-const signature = async (res) => hex((await res.text()).replace(/"(builtAt|checkedAt|examsCheckedAt)":"[^"]*",?/g, ''));
+// What the course list says, apart from when it was built and checked, so that only real changes are announced.
+async function signature(res) {
+  let when = ''; const what = await hex((await res.text()).replace(/"builtAt":"[^"]*",?/, '').replace(/"(checkedAt|examsCheckedAt)":"[^"]*",?/g, (m) => { when += m; return ''; }));
+  return { what, when };
+}
 
 async function download(url) {
   const res = await fetch(url, { cache: 'no-cache' });
@@ -86,7 +91,10 @@ async function download(url) {
   return res.ok ? new Response('The file did not arrive whole', { status: 502 }) : res;
 }
 
-// Network first. A saved copy answers if the network is down or takes longer than TIMEOUT; the download carries on.
+const LIST = /\/(core|next)\.json$/, SETTLED = /\/(core|next|enrollment|history)\.json$/;
+const young = (res) => Date.now() - Date.parse(res.headers.get('date')) < DAY; // when the server sent it, or last confirmed it
+
+// A saved copy answers at once if it may (see the top), or if the network is down or takes longer than TIMEOUT. The download carries on.
 async function data(event, url) {
   const saved = await (await caches.open(DATA)).match(url);
   const net = download(url);
@@ -97,14 +105,14 @@ async function data(event, url) {
     return res;
   }
   let timer;
-  const first = await Promise.race([net.then((r) => (r.ok ? r : null), () => null), new Promise((done) => { timer = setTimeout(done, TIMEOUT, null); })]);
+  const first = SETTLED.test(url) && young(saved) ? null : await Promise.race([net.then((r) => (r.ok ? r : null), () => null), new Promise((done) => { timer = setTimeout(done, TIMEOUT, null); })]);
   clearTimeout(timer);
   const out = first ?? saved;
   if (isCore) {
     const sent = served(event.clientId, out.clone());
-    // If the saved copy was sent, say so when newer course data does arrive.
+    // If the saved copy was sent, say so when a newer course list does arrive.
     event.waitUntil(first ? sent : sent.then(async () => { const r = await net; if (r.ok) await compare(event.clientId, r.clone()); }).catch(() => {}));
-  }
+  } else event.waitUntil(net.catch(() => {}));
   return out;
 }
 async function served(id, res) {
@@ -114,8 +122,8 @@ async function served(id, res) {
   await save();
 }
 async function compare(id, res) {
-  const had = (await state()).clients[id]?.sig;
-  if (had && had !== (await signature(res))) await tell({ type: 'data' }, (c) => c === id);
+  const had = (await state()).clients[id]?.sig, now = await signature(res); if (!had?.what) return;
+  if (had.what !== now.what || had.when !== now.when) await tell({ type: had.what === now.what ? 'checked' : 'data' }, (c) => c === id);
 }
 
 async function code(event, url) {
@@ -138,7 +146,7 @@ self.addEventListener('install', (event) => {
     await snapshot();
     if (held) { const s = await state(); s.adopt = held === s.current; await save(); }
     // Save the course list too, so the first visit is enough to work offline.
-    await download(ROOT + 'data/core.json').catch(() => {});
+    await Promise.allSettled(['core', 'next'].map((f) => download(`${ROOT}data/${f}.json`)));
     await self.skipWaiting();
   })());
 });

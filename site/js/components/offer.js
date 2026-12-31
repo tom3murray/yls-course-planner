@@ -1,7 +1,7 @@
 // What each page says about one offering, a table of classes (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { meets, units, time, date, DAYS, ENROLL, termLabel, lastName, workWords } from '../lib/format.js';
-import { loadDesc } from '../lib/data.js';
+import { loadDesc, loadAll } from '../lib/data.js';
 import { honorsWords } from '../lib/honors.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
 import { clashesWith } from '../lib/schedule.js';
@@ -132,5 +132,5 @@ const SHORT = { month: 'short', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
 
 // The details dialog comes with its own file. It is fetched while the browser is idle, so that it opens at once.
-const details = () => import('./details.js');
+const details = () => Promise.all([import('./details.js'), loadAll()]).then(([m]) => m); // it lists the earlier terms too
 export const openOffering = (o, ctx) => details().then((m) => m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Check your connection and try again.'); });

@@ -5,6 +5,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { firstModules } from './preload.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const run = (args) => new Promise((done) => {
@@ -42,19 +43,17 @@ async function rules() {
   return { ok: !bad.length, out: bad.length ? bad.slice(0, 20).join('\n') : 'no rule violations' };
 }
 
-// First load must stay under 200 KB gzipped: the shell, the start page's scripts and the course list.
+const LIMIT_KB = 120;
+// What the first page needs before it can be used: the shell, its scripts and the coming term. The earlier terms follow later.
 async function size() {
-  const html = (await read('site/index.html')).toString();
-  const seen = new Set(), queue = ['site/index.html', 'site/data/core.json', 'site/js/views/next.js'];
-  for (const m of html.matchAll(/(?:href|src)="((?:css|js|fonts)\/[^"]+)"/g)) queue.push('site/' + m[1]);
+  const html = (await read('site/index.html')).toString(), files = ['index.html', 'data/next.json', ...await firstModules()];
+  for (const m of html.matchAll(/(?:href|src)="((?:css|fonts)\/[^"]+)"/g)) files.push(m[1]);
   let total = 0;
-  while (queue.length) {
-    const f = queue.pop(); if (seen.has(f)) continue; seen.add(f);
-    let buf; try { buf = await read(f); } catch { return { ok: false, out: 'first load refers to a missing file: ' + f }; }
+  for (const f of files) {
+    let buf; try { buf = await read('site/' + f); } catch { return { ok: false, out: 'first load refers to a missing file: ' + f }; }
     total += f.endsWith('.woff2') ? buf.length : gzipSync(buf).length;
-    if (f.endsWith('.js')) for (const m of buf.toString().matchAll(/^\s*(?:(?:import|export)\b[^'"`;()=]*?\bfrom\s*|import\s*)['"](\.[^'"]+)['"]/gm)) queue.push(join(f, '..', m[1]));
   }
-  return { ok: total < 200 * 1024, out: `first load ${(total / 1024).toFixed(0)} KB gzipped in ${seen.size} files (limit 200)` };
+  return { ok: total < LIMIT_KB * 1024, out: `first load ${(total / 1024).toFixed(0)} KB gzipped in ${files.length} files (limit ${LIMIT_KB})` };
 }
 
 const started = Date.now();

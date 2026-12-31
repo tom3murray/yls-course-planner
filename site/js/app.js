@@ -1,5 +1,5 @@
 import { h, mountIn, navigate } from './lib/dom.js';
-import { loadCore } from './lib/data.js';
+import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
 const ROUTES = {
@@ -56,13 +56,17 @@ function restore({ y = 0, rows = [] } = {}, my) {
   step();
 }
 
-async function route(D) {
-  const my = ++token; const [, name = '', ...rest] = location.hash.replace(/^#/, '').split('/'); const params = rest.map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+// The Schedule tab needs the coming term only. The rest of the list follows once that is on screen, and every other page waits for it.
+const address = () => location.hash.replace(/^#/, '').split('/').slice(1), light = (name = '') => name === '' || !Object.hasOwn(ROUTES, name);
+let whole = false; // are the earlier terms in? Saved classes are matched with the catalog only then
+const everything = async (again) => { await loadAll(again); if (!whole || again) { whole = true; store.useCatalog(D); } };
+async function route(again) {
+  const my = ++token; const [name = '', ...rest] = address(); const params = rest.map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   const first = shown === null; if (!first) places.set(shown, place());
   const key = entry(), back = places.get(key); shown = key;
   const known = Object.hasOwn(ROUTES, name), turned = enter(known && name ? name : 'home') && !first;
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
-  try { mod = await load(); } catch (e) { console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
+  try { [mod] = await Promise.all([load(), light(name) || everything()]); } catch (e) { console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
   if (my !== token) return;
   current?.unmount?.(); current = null;
   const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
@@ -71,13 +75,14 @@ async function route(D) {
   if (my !== token) { view?.unmount?.(); return; }
   current = view; if (view?.space) enter(name, view.space);
   document.title = (el.querySelector('h1')?.textContent ?? 'Course planner') + ' · YLS Course Planner';
-  if (!first && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+  if (!first && !again && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   restore(back, my);
-  idle(() => { if (!navigator.connection?.saveData) for (const n of (Object.hasOwn(LIKELY, name) ? LIKELY[name] : [])) ROUTES[n]().catch(() => {}); });
+  idle(() => { if (Object.hasOwn(LIKELY, name)) LIKELY[name].forEach(ahead); });
 }
+const ahead = (name) => { if (!navigator.connection?.saveData) ROUTES[name]().catch(() => {}); };
 
 // How many changes to the student's own classes they have not seen yet, on the What changed tab.
-function badge(D) {
+function badge() {
   const tab = document.querySelector('[data-nav=changes]'); let last = 0;
   const count = async () => {
     const my = ++last, n = await (await import('./lib/changes.js')).newForMe(D, store); if (my !== last) return;
@@ -96,12 +101,19 @@ async function evals() {
   } catch (e) { console.warn(e); }
 }
 
+// A saved copy opens the page at once, and the newest list arrives a moment later. Until the student has touched the page it simply
+// takes its place; after that nothing may move under their hands, so a note offers a reload.
+let touched = false;
+for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true });
+const renew = async () => { await everything(true); await route(true); };
+
 // Offline copy and instant repeat visits (sw.js). Off on localhost unless the address has ?sw, so edits show at once.
 function offline() {
   const sw = navigator.serviceWorker;
   if (!sw || (['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw'))) return;
   const notes = new Set();
   sw.addEventListener('message', (e) => {
+    if (/^(data|checked)$/.test(e.data?.type) && !touched) return renew().catch((x) => console.warn(x));
     const text = { data: 'The course list was updated.', code: 'A new version of this site is ready.' }[e.data?.type];
     if (!text || notes.has(e.data.type)) return;
     notes.add(e.data.type); document.querySelector('.update-note')?.remove();
@@ -140,12 +152,17 @@ addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 offline();
 try {
-  const D = await loadCore(); store.useCatalog(D); document.documentElement.classList.add('ready');
+  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));
     if (to) { e.preventDefault(); to.focus(); to.scrollIntoView(); }
   });
-  addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(D); });
-  await route(D); evals(); idle(() => badge(D));
+  addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(); });
+  await route(); evals();
+  if (!whole) try { // the page is usable already, so a failure here is only told by the pages that need the rest
+    ahead('next'); const { builtAt, next } = D; await everything();
+    if (D.builtAt === builtAt && D.next === next) dispatchEvent(new CustomEvent('sizes-changed')); else await route(true); // another list went live in between
+  } catch (e) { console.warn(e); }
+  idle(badge);
 } catch (e) { console.error(e); mountIn(main, h('div.page', h('h1', 'The course list did not load'), h('p', 'Check your connection, then reload. Your saved picks are safe.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }

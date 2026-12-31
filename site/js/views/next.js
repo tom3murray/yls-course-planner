@@ -2,6 +2,7 @@
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS_LONG, termLabel, date } from '../lib/format.js';
 import { conflicts, examIssues, totals, withUnits } from '../lib/schedule.js';
+import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair, repeatOf } from '../lib/relations.js';
 import { week, tones } from '../components/week.js';
@@ -9,7 +10,7 @@ import { openOffering, nameOf, addPair, classTable, examWhen, hasExam } from '..
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
-const tools = () => import('../components/suggest.js'); // large, and most visits do not need it
+const tools = () => Promise.all([import('../components/suggest.js'), loadAll()]).then(([m]) => m); // large, and most visits do not need it
 
 const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 export function unitLine({ lo, hi, count }) { // -> [total, what is worth knowing about it]. Terms need 12 to 16 units.
@@ -139,7 +140,7 @@ export function mount(el, { D, store }) {
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});
   import('./bid.js').then((m) => { const text = m.nextStep(term); if (text) mountIn(step, h('a', { href: '#/bid' }, text)); else step.remove(); }).catch(() => {});
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
-  let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes change what the table says
+  let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());
   const unsub = store.subscribe((s, what) => { if (what === 'filters' || what === 'note' || what === 'interest') return; paint(); });
   return { unmount() { alive = false; unsub(); more.off(); removeEventListener('resize', turned); removeEventListener('sizes-changed', again); } };
