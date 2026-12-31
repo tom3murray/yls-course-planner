@@ -84,3 +84,27 @@ test('the first search on a page finds the same as any later one, whichever list
     const s = makeSearch(D); s[first](q); assert.deepEqual(s.offerings(term, q).map((o) => o.id), want.offerings(term, q).map((o) => o.id), `${first} ${q}`);
   }
 });
+test('what students type: slips in nicknames, clinic initials, first names people go by', () => {
+  const cases = {
+    'M&A': /Merger/, 'm&': /Merger/, imigration: /Immigra/, 'imigration clinic': /Immigrant.*Clinic/, asylm: /Refugee|Immigra/, 'death penelty': /^Capital Punishment/, divorse: /^Family Law/,
+    irap: /^International Refugee Assistance Project/, 'irap clinic': /^International Refugee Assistance Project/, 'trial ad': /^Trial Practice$/, 'trial advocacy': /^Trial Practice$/,
+    'natl security': /National Security/, "nat'l security": /National Security/, 'fed ct': /^Federal Courts$/, 'sup ct': /Supreme Court/, '1st amendment': /^First Amendment/, 'con law 2': /Constitutional Law/,
+    wills: /^Wills|Trusts and Estates/, rolc: /^Rule of Law Clinic/, mhjc: /^Mental Health Justice Clinic/, grjc: /^Gender and Reproductive Justice Clinic/, scac: /^Supreme Court Advocacy Clinic/,
+    corporatons: /^Business Organizations$/, 'bussiness orgs': /^Business Organizations$/, whitecollar: /^White Collar/, 'ch 11': /^Bankruptcy/, 'startup law': /^Entrepreneurship/,
+  };
+  for (const [q, re] of Object.entries(cases)) assert.match(top(q, 1)[0] ?? '(nothing)', re, q);
+  assert.ok(!top('irap', 50).includes('Iran War')); assert.ok(S.groups('M&A').length < 10, 'not every word with an m');
+  assert.ok(!S.groups('landlord').some((g) => /^Media/.test(g.title)), 'a topic is not a slip for a name');
+});
+test('a slip in the list of one term finds what the right spelling finds', () => {
+  for (const [bad, good] of [['imigration', 'immigration'], ['asylm', 'asylum'], ['death penelty', 'death penalty'], ['cliamte', 'climate']]) for (const t of D.byTerm.keys()) assert.deepEqual(S.offerings(t, bad).map((o) => o.id).sort(), S.offerings(t, good).map((o) => o.id).sort(), `${bad} ${t}`);
+});
+test('professors by a short first name', () => {
+  for (const [q, name] of [['mike wishnie', 'Michael Wishnie'], ['jim forman', 'James Forman'], ['doug kysar', 'Doug'], ['kate stith', 'Kate Stith']]) { assert.ok(S.people(q).some((n) => n.startsWith(name)), q); assert.ok(S.groups(q).length, q); }
+});
+test('while typing, the last word begun does not empty the list or bring an unrelated one', () => {
+  for (const q of ['intellectual property', 'trial advocacy', 'death penalty', 'business orgs', 'irap clinic', 'startup law']) {
+    const full = new Set(S.groups(q).map((g) => g.id)), from = q.indexOf(' ') + 1;
+    for (let i = from; i <= q.length; i++) assert.ok(S.groups(q.slice(0, i)).slice(0, 5).some((g) => full.has(g.id)), q.slice(0, i));
+  }
+});
