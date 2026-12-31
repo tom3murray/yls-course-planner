@@ -59,13 +59,13 @@ export function openScheduleBuilder({ D, store, term = D.next }) {
     mountIn(list, [...new Set(all)].map((g, i) => h('li', h('span.sg-name', title(g)), btn('.icon-btn', icon('x'), () => { if (now.some((o) => o.g === g)) dropped.add(g); own[g] = 'skip'; drawCourses(); (list.children[Math.min(i, list.children.length - 1)]?.querySelector('button') ?? box).focus(); }, { 'aria-label': `Leave out ${title(g)}` }))));
   }
   function setup() {
-    showing = false; drawCourses(); drawHits(); const none = [null, 'Any time'], hours = (a, b) => range(a, b, 60).map((x) => [x, time(x)]);
+    const used = [...body.querySelectorAll('select')].indexOf(document.activeElement); showing = false; drawCourses(); drawHits(); const none = [null, 'Any time'], hours = (a, b) => range(a, b, 60).map((x) => [x, time(x)]);
     mountIn(body, h('section', h('h3', 'Classes to include'), list, h('label.sr-only', { for: 'sg-q' }, 'Include another class'), box, hits),
       h('fieldset', h('legend', 'Keep these days free'), h('div.sg-days', [1, 2, 3, 4, 5].map((d) => h('button.btn', { type: 'button', 'aria-label': DAYS_LONG[d], 'aria-pressed': String(c.off.includes(d)), onClick: (e) => { const on = !c.off.includes(d); e.currentTarget.setAttribute('aria-pressed', String(on)); set({ off: on ? [...c.off, d].sort() : c.off.filter((x) => x !== d) }); } }, DAYS[d])))),
       h('div.sg-pair', select('Start no earlier than', c.early, [none, ...hours(540, 720)], (early) => set({ early })), select('End no later than', c.late, [none, ...hours(840, 1140)], (late) => set({ late }))),
       h('div.sg-pair', select('Fewest units', c.min, range(9, 16, 1).map((x) => [x, String(x)]), (min) => { set({ min, max: Math.max(min, c.max) }); setup(); }), select('Most units', c.max, range(10, 18, 1).map((x) => [x, String(x)]), (max) => { set({ max, min: Math.min(max, c.min) }); setup(); })),
       check('Skip classes that need permission or an application', c.noPerm, (noPerm) => set({ noPerm })),
-      h('div.sg-foot.row', btn('.primary', 'Show schedules', () => results(true))));
+      h('div.sg-foot.row', btn('.primary', 'Show schedules', () => results(true)))); if (used >= 0) body.querySelectorAll('select')[used].focus({ preventScroll: true });
   }
 
   // ---- the schedules
@@ -104,5 +104,5 @@ export function openScheduleBuilder({ D, store, term = D.next }) {
   }
   results(false); close = dialog(`Schedules for ${L}`, body, { wide: true });
   body.closest('dialog').addEventListener('close', save);
-  loadEvals().then((ok) => { if (ok && body.isConnected && showing) results(false); }).catch(() => {});
+  loadEvals().then((ok) => { if (ok && body.isConnected && showing) results(body.contains(document.activeElement)); }).catch(() => {});
 }

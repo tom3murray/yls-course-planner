@@ -63,7 +63,7 @@ export async function mount(el, { D, store }) {
     mountIn(list,
       !found.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { kind.value = ''; query.value = ''; redraw(); query.focus(); } }, 'Show all changes')),
       [...days].map(([d, l]) => h('section', h('h2', noYear(d)), h('ul', l.map((e) => row(e))))),
-      rest.length > limit && h('button.btn', { type: 'button', onClick: () => { limit += PAGE; draw(); } }, `Show older changes (${rest.length - limit})`),
+      rest.length > limit && h('button.btn', { type: 'button', onClick: () => { const was = list.querySelectorAll('li').length; limit += PAGE; draw(); const li = list.querySelectorAll('li')[was]; if (li) { li.tabIndex = -1; li.focus(); } } }, `Show older changes (${rest.length - limit})`),
       texts.length > 0 && h('section.changes-texts', h('h2', 'New descriptions'), h('p.muted', [...new Map(texts.map((e) => [e.title, e])).values()].map((e, i) => { const href = courseHref(e, D); return [i ? ', ' : '', href ? h('a', { href }, e.title) : e.title]; }))));
   }
   mountIn(el, h('div.page.changes-page', title, top, notes, all.length >= MANY && h('div.changes-filters', query, kind), status, list, end));

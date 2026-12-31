@@ -25,17 +25,17 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
     let c = cache.get(k);
     if (!c) { c = { node: h('div.vlist-row', { role: 'listitem' }) }; c.node.vkey = k; cache.set(k, c); }
     if (c.item !== item || c.gen !== generation) {
-      const at = c.node.contains(document.activeElement) ? [...c.node.querySelectorAll(FOCUSABLE)].indexOf(document.activeElement) : -1;
       c.node.replaceChildren(render(item, i)); c.item = item; c.gen = generation;
-      if (at >= 0) c.node.querySelectorAll(FOCUSABLE)[at]?.focus({ preventScroll: true });
     }
     if (large) { c.node.ariaPosInSet = i + 1; c.node.ariaSetSize = list.length; }
     return c.node;
   }
   const pad = () => { el.style.paddingTop = large && from ? space(0, from) + 'px' : ''; el.style.paddingBottom = large && built < list.length ? space(built, list.length) + 'px' : ''; };
-  // Make el's children the rows a..b-1, moving as few nodes as possible.
+  // Make el's children the rows a..b-1, moving as few nodes as possible. A row that moves or is drawn again keeps the focus it had.
   function fill(a, b) {
     for (const n of el.children) if (large && n.vkey !== undefined) { const c = cache.get(n.vkey); if (c) c.tall = n.offsetHeight || c.tall; }
+    const used = el.contains(document.activeElement) ? document.activeElement : null, home = used?.closest('.vlist-row'), nth = home ? [...home.querySelectorAll(FOCUSABLE)].indexOf(used) : -1;
+    const stay = new Set(keys.slice(a, b)); for (const n of [...el.children]) if (!stay.has(n.vkey)) n.remove(); // first, or every row after them would have to move
     let cur = el.firstChild;
     for (let i = a; i < b; i++) {
       const node = row(i);
@@ -43,6 +43,7 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
     }
     while (cur) { const next = cur.nextSibling; cur.remove(); cur = next; }
     from = a; built = b; pad();
+    if (used && home?.isConnected && !el.contains(document.activeElement)) (used.isConnected ? used : home.querySelectorAll(FOCUSABLE)[nth])?.focus({ preventScroll: true });
   }
   function more(deadline) {
     do {
@@ -82,15 +83,15 @@ export function vlist({ items = [], render, key, estimate = 88, empty = 'Nothing
 
   function set(next) {
     if (next === list) generation++; // the same array again means "draw these again"
-    const hold = anchor(), focused = el.contains(document.activeElement) ? document.activeElement : null;
+    const inRow = el.contains(document.activeElement) ? document.activeElement.closest('.vlist-row') : null, near = inRow?.getBoundingClientRect(), hold = near && near.bottom > edge() && near.top < innerHeight && topOf(el) < 0 ? { key: inRow.vkey, top: topOf(inRow) } : anchor(); // the row in use, or else the first on screen, stays where it is
     cancel(job); job = 0;
     list = next ?? []; keys = list.map((item, i) => (key ? key(item) : i)); large = list.length > LARGE;
     if (!list.length) { from = built = goal = 0; pad(); el.removeAttribute('role'); el.replaceChildren(h('p.muted.vlist-empty', { role: 'status' }, empty)); return; }
     el.setAttribute('role', 'list');
     const at = hold ? keys.indexOf(hold.key) : -1;
     reach(Math.max(0, at)); watch();
+    const kept = inRow ? keys.indexOf(inRow.vkey) : -1; if (kept >= built && kept < goal) fill(from, kept + 1); // the row in use stays in the page, wherever it went
     if (at >= 0) move(topOf(el.children[at - from]) - hold.top);
-    if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
     if (cache.size > list.length + 800) for (const k of cache.keys()) { if (cache.size <= list.length + 400) break; if (!cache.get(k).node.isConnected) cache.delete(k); }
   }
 

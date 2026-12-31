@@ -131,7 +131,7 @@ function offline() {
     notes.add(e.data.type); document.querySelector('.update-note')?.remove();
     const note = h('div.update-note', { role: 'group', 'aria-label': 'Update' }, h('span', text),
       h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'),
-      h('button.btn', { type: 'button', onClick: () => note.remove() }, 'Not now'));
+      h('button.btn', { type: 'button', onClick: () => { note.remove(); main.focus({ preventScroll: true }); } }, 'Not now'));
     document.body.append(note); announce(text + ' A reload button is at the end of the page.');
   });
   sw.startMessages?.();

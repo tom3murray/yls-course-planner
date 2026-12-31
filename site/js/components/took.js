@@ -22,7 +22,7 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
   }
   let top = usual(); loadSizes().then(() => { top = usual(); if (ul.isConnected && !q.value.trim()) draw(); });
   const at = (o) => list(term).findIndex((e) => e.g === o.g && P.offeringOf(e, term, D)?.crn === o.crn), edit = (fn) => { store.update('plan', (s) => N.edit(s, term, D, fn)); draw(); };
-  const drop = (i) => edit((l) => { l.splice(i, 1); });
+  const drop = (is) => edit((l) => { const i = l.findIndex(is); if (i >= 0) l.splice(i, 1); }); // by what it is: another tab may have changed the list
   const q = h('input.input', { type: 'search', placeholder: 'Search by class or professor', 'aria-label': `Search classes offered in ${name}`, autocomplete: 'off', autofocus: true, onInput: () => { shown = 40; draw(); sayHits(q, hits.length); }, onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const o = q.value.trim() && hits[0]; if (o && at(o) < 0) add(o); } });
   function add(o) { // another section of a class already listed takes its place
     const typing = document.activeElement === q || !matchMedia('(pointer:coarse)').matches;
@@ -37,17 +37,17 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
       btn(on ? '.plan-added' : '', on ? [icon('check'), 'Added'] : 'Add', () => { if (!on) add(o); }, { 'aria-disabled': on ? 'true' : null, 'aria-label': `${on ? 'Added' : 'Add'} ${o.title}, ${o.prof.join(', ')}` }));
   }
   function taken(e, i) {
-    const t = P.titleOf(e, D), u = P.unitsOf(e, term, D), many = e.g && P.sections(e.g, term, D).length > 1, o = P.offeringOf(e, term, D), save = (fn, k) => { edit((l) => fn(l[i])); mine.children[i]?.querySelector(k)?.focus(); };
+    const t = P.titleOf(e, D), u = P.unitsOf(e, term, D), many = e.g && P.sections(e.g, term, D).length > 1, o = P.offeringOf(e, term, D), same = (x) => !!x && x.g === e.g && x.custom === e.custom, save = (fn, k) => { edit((l) => { const x = same(l[i]) ? l[i] : l.find(same); if (x) fn(x); }); (mine.children[i]?.querySelector(k) ?? q).focus(); };
     return h('li', h('div.grow', h('strong', t), many ? sectionSelect(term, e.g, e.crn, (crn) => save((x) => { crn ? (x.crn = crn) : delete x.crn; }, '.plan-sec'), { 'aria-label': 'Your professor for ' + t }) : h('span.muted.small', o ? o.prof.join(', ') : who(e, term))),
       e.g && u.lo !== u.hi ? h('select.input.plan-units', { 'aria-label': `Units for ${t}`, onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }, '.plan-units') }, h('option', { value: '' }, 'Units?'), Array.from({ length: Math.floor(u.hi - u.lo) + 1 }, (_, k) => u.lo + k).map((n) => h('option', { value: String(n), selected: e.u === n }, count(n, 'unit')))) : h('span.small', P.rangeText(u.v)),
-      btn('.icon-btn', icon('x'), () => { drop(i); (mine.querySelectorAll('.icon-btn')[Math.min(i, list(term).length - 1)] ?? q).focus(); }, { 'aria-label': `Remove ${t}` }), P.partners(e, term, D, list(term)).map((o) => btn('.link.plan-pair-add', [icon('plus'), `Add ${o.title}, ${P.rangeText(o.u, o.u2 ?? o.u)}`], () => add(o))));
+      btn('.icon-btn', icon('x'), () => { drop(same); (mine.querySelectorAll('.icon-btn')[Math.min(i, list(term).length - 1)] ?? q).focus(); }, { 'aria-label': `Remove ${t}` }), P.partners(e, term, D, list(term)).map((o) => btn('.link.plan-pair-add', [icon('plus'), `Add ${o.title}, ${P.rangeText(o.u, o.u2 ?? o.u)}`], () => add(o))));
   }
   function draw() {
     const l = list(term), text = q.value.trim(); hits = text ? (search.offerings(term, text) ?? []).filter((o) => D.group.has(o.g)) : [...top, ...pool.filter((o) => !top.includes(o))]; common = text ? 0 : top.length;
     mountIn(mine, l.length ? l.map(taken) : h('li.muted', 'Nothing yet. Add your classes from the list.')); say(total, P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)));
     mountIn(req, missing(term).length > 0 && btn('', firstText(term), () => { addFirst(term); draw(); q.focus(); })); instead.hidden = !hadNone || l.length > 0 || firstTerm;
     ul.replaceChildren(...hits.slice(0, shown).map(row)); if (common) { ul.children[common]?.before(h('li.plan-sep', h('h3', 'All other classes'))); ul.prepend(h('li.plan-sep', h('h3', spring1 ? 'Common in the first-year spring' : 'Largest classes that term'))); } if (!hits.length) ul.append(h('li.plan-none', `No class in ${name} matches. Try fewer letters.`));
-    mountIn(more, hits.length > shown && btn('', `Show all ${hits.length} classes`, () => { shown = hits.length; draw(); }), btn('.link', 'Add something not listed, such as a journal', () => { close(); openCustom(term); }));
+    mountIn(more, hits.length > shown && btn('', `Show all ${hits.length} classes`, () => { const was = ul.children.length; shown = hits.length; draw(); (ul.children[was]?.querySelector('button') ?? q).focus(); }), btn('.link', 'Add something not listed, such as a journal', () => { close(); openCustom(term); }));
   }
   draw();
   close = open(`What did you take in ${name}?`, h('div.plan-took', h('section.plan-record', { 'aria-label': `Your ${name} classes` }, h('header', h('h3', 'Your classes'), total), req, mine), h('section.stack', { 'aria-label': `All ${name} classes` }, q, instead, ul, more), h('div.plan-pickfoot', h('span.grow'), btn(after ? '' : '.primary', 'Done', () => close()), after && btn('.primary', `Next term: ${termLabel(after.term)}`, () => { close(); after.go(); }))), { wide: true });
