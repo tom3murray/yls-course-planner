@@ -30,7 +30,7 @@ export function dragOn(page, { pick, aim, clear }) {
     if (!d) return; const { ghost, el, at, timer, frame } = d; d = null; clearTimeout(timer); cancelAnimationFrame(frame);
     for (const [k, f] of during) removeEventListener(k, f, true); if (!ghost) return;
     ghost.remove(); el.classList.remove('dragging'); document.documentElement.classList.remove('is-dragging'); clear();
-    const eat = (e) => { e.stopPropagation(); e.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60); // letting go is not a click
+    const eat = (e) => { if (e.detail) { e.stopPropagation(); e.preventDefault(); } }; addEventListener('click', eat, true); addEventListener('pointerdown', () => removeEventListener('click', eat, true), { once: true, capture: true }); // letting go is not a click
     if (drop) at?.drop();
   }
   const during = [['pointermove', reach], ['pointerup', (e) => { if (e.pointerId === d?.id) end(true); }], ['pointercancel', (e) => { if (e.pointerId === d?.id) end(); }], ['blur', (e) => { if (e.target === window) end(); }],

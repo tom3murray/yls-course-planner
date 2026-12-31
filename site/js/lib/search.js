@@ -132,6 +132,7 @@ export function makeSearch(D) {
 
   const hits = new Map(); // query word -> Map(vocabulary word -> strength)
   function lookup(q) {
+    offDocs(); grpDocs(); profDocs(); // every word must be in before an answer is kept: a page can open with a search in its address
     let m = hits.get(q); if (m) return m;
     m = new Map(); const digits = /^\d+$/.test(q);
     for (const w of vocab) if (w === q) m.set(w, 10); else if (w.startsWith(q)) m.set(w, 7); else if (q.length >= 5 && w.includes(q)) m.set(w, 2);

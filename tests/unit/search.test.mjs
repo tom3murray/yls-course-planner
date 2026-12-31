@@ -77,3 +77,10 @@ test('a course that no longer runs comes after the current ones, also when the s
   for (const q of ['criminal procedure', 'crim pro']) { const l = at(q), i = l.findIndex((g) => g.id === 'old-1'); assert.match(l[0].title, /^Criminal Procedure: /); assert.ok(i > 1 && l.slice(0, i).every((g) => g.offered.length) && l.slice(i).every((g) => !g.offered.length), q); }
   assert.ok(at('tax').findIndex((g) => g.id === 'old-2') > 3); assert.equal(at('tax policy').at(-1).id, 'old-2');
 });
+
+test('the first search on a page finds the same as any later one, whichever list is asked first', () => {
+  const term = D.next, want = makeSearch(D); want.groups('evidence'); want.profs('carter'); want.offerings(term, 'evidence');
+  for (const q of ['evidence', 'carter', 'jurispru', 'evidance']) for (const first of ['people', 'profs', 'groups']) {
+    const s = makeSearch(D); s[first](q); assert.deepEqual(s.offerings(term, q).map((o) => o.id), want.offerings(term, q).map((o) => o.id), `${first} ${q}`);
+  }
+});
