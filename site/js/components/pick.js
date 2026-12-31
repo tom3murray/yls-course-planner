@@ -21,7 +21,7 @@ const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /
 const PAPER = { saw: ['Supervised Analytic Writing', `${PAPERS.saw} Ask a professor to agree before you rely on it.`, 'Paper courses of 3 units or more, if the professor agrees to supervise'],
   sp: ['Substantial Paper', `${PAPERS.sp} It can be written for a course. Ask the instructor to agree before you rely on it.`, 'Paper courses'] };
 
-// x: {term} from a term or from the list "If there's room" (term ROOM), or {need: requirement id}. ctx comes from views/plan.js.
+// x: {term} from a term or from the list "Want to take" (term ROOM), or {need: requirement id}. ctx comes from views/plan.js.
 export function openPick(x, { D, store, search, open, list, ROOM, whole, later, nextOpen, dropIn, change, openCustom, sayHits, say, schedName, move, mark }) {
   const need = x.need, placeName = (t) => (t === ROOM ? P.ROOM : termLabel(t)), view = () => reqsView(store.get(), D), itemOf = (v = view()) => [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === need), item = need && itemOf();
   const fits = item?.fit ? (x) => x.torts || (item.fit === 'either' && x.crim) : FITS[need] ?? (() => true), asPaper = PAPER[need], open_ = [...(nextOpen ? [D.next] : []), ...later], soonEnough = item?.by ? open_.filter((t) => t <= item.by) : open_, when = soonEnough.length ? soonEnough : open_; // by: a course after that term would not count

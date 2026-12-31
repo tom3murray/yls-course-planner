@@ -45,10 +45,10 @@ let hideToast = null, last = null, hinted = false;
 export const forgetUndo = () => { last = null; }, undoLast = () => { const f = last; last = null; f?.(); return !!f; };
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
 globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(); while (stack.at(-1)?.side) stack.at(-1).close(); });
-export function toast(msg, action) { // action: {label, onClick}, e.g. Undo
+export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo
   hideToast?.(); let timer, held = 0;
   const undo = action?.label === 'Undo', act = () => { action.onClick(); hide(); if (undo) announce('Undone.'); }, hint = undo && !hinted; if (undo) { last = act; hinted = true; }
-  const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action && h('button.btn.link', { type: 'button', onClick: act }, action.label));
+  const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
   const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 5000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
