@@ -1,11 +1,20 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
 import { bucket, COUNTS, counts, isClinic, UNITS, inUnits, works } from './filters.js';
+import { seasonOf } from './format.js';
 import { expectedIn, regularity } from './regular.js';
 import { recentSizes } from './usual.js';
 
-// Several values in one filter widen the list, different filters narrow it. One value of `when` narrows by itself: 'reg', only what is offered regularly.
-export const LONG = { when: [], plan: [], req: [], kind: [], size: [], units: [], work: [] };
+// Several values in one filter widen the list, different filters narrow it.
+export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [] };
+/** The semester that a choice under "When to expect it" speaks of. */
+export const seasonFor = (v, D) => (v === 'next' ? seasonOf(D.next) : v);
+/** A course as it is in one semester: only its fall classes, or only its spring ones. Without a season, the course itself. */
+const halves = new WeakMap();
+export function inSeason(g, season) {
+  if (!season) return g; if (!halves.has(g)) halves.set(g, {}); const h = halves.get(g);
+  return (h[season] ??= { ...g, off: g.off.filter((o) => seasonOf(o.t) === season) });
+}
 /** The sections of the term a student would go by: the coming one if the course is listed, else the latest. */
 export const latestOf = (g) => g.off.filter((o) => o.t === g.off.at(-1).t);
 /** Does it count for a requirement? 'yes', 'sometimes' when not every past class or section did, '' when it does not in the term one would go by. */
@@ -15,42 +24,57 @@ export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' 
 // r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan()}.
 const OF = {
   when: (r, { D }) => [r.terms.has(D.next) && 'next', expectedIn(r.g, 'fall') && 'fall', expectedIn(r.g, 'spring') && 'spring'],
-  often: (r, { D }) => [regularity(r.g, D).regular && 'reg'],
+  reg: (r, { D }) => [regularity(r.g, D).regular && 'yes'],
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
-  req: (r) => Object.keys(COUNTS).filter((k) => countsFor(r.g, k)),
   kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl', isClinic(r.latest) && 'clinic', (/^reading group/i.test(r.g.title) || r.latest.req?.includes('rg')) && 'rg'],
-  size: (r, { D }) => { const l = recentSizes(r.g, D); return l.length ? l.map((x) => bucket(x.n)) : r.latest.cap <= 15 ? ['small'] : [null]; },
-  units: (r) => latestOf(r.g).flatMap((o) => (o.u == null ? [null] : UNITS.filter((u) => inUnits(o, u)))),
-  work: (r) => { const l = latestOf(r.g), said = l.some((o) => o.ev) ? l : [r.saysWork]; return said.flatMap((o) => (o.ev ? works(o.ev) : [null])); },
 };
-const KEYS = Object.keys(OF), MINE = ['plan', 'kind']; // these two depend on what the student has done
-const asked = (f, k) => (k === 'often' ? f.when.filter((v) => v === 'reg') : k === 'when' ? f.when.filter((v) => v !== 'reg') : f[k]);
+// These differ between the fall and the spring class of one course. g: the course, or its classes of the semester that was asked for (inSeason).
+const BY_CLASS = {
+  req: (g) => Object.keys(COUNTS).filter((k) => countsFor(g, k)),
+  size: (g, { D }) => { const l = recentSizes(g, D); return l.length ? l.map((x) => bucket(x.n)) : g.off.at(-1).cap <= 15 ? ['small'] : [null]; },
+  units: (g) => latestOf(g).flatMap((o) => (o.u == null ? [null] : UNITS.filter((u) => inUnits(o, u)))),
+  work: (g) => { const l = latestOf(g), said = l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; return said.flatMap((o) => (o.ev ? works(o.ev) : [null])); },
+};
+const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
+const asked = (f, k) => (k === 'reg' ? (f.reg ? ['yes'] : []) : f[k]);
 
 /** One list of courses and one state of the student. forget(): the student changed something. */
 export function longFilters(c) {
-  const facts = new Map(), of = (r, k) => { let m = facts.get(k); if (!m) facts.set(k, (m = new Map())); if (!m.has(r)) m.set(r, new Set(OF[k](r, c).filter((v) => v !== false))); return m.get(r); };
+  const facts = new Map();
+  const of = (r, k, season) => {
+    const id = BY_CLASS[k] && season ? k + season : k; let m = facts.get(id); if (!m) facts.set(id, (m = new Map()));
+    if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c) : []) : OF[k](r, c)).filter((v) => v !== false))); } return m.get(r);
+  };
   // First-term courses are assigned, not chosen: they show in a search, and among the student's own.
   const shown = (r, plan, all) => all || !r.first || plan.some((v) => v !== 'out' && of(r, 'plan').has(v));
+  const narrowed = (f) => REST.map((k) => [k, asked(f, k)]).filter(([, l]) => l.length);
+  // The semesters to judge a course by. With Fall and Spring both ticked it has to fit as a whole in one of them; with neither, all its classes count.
+  const sides = (r, when) => (when.length ? when.filter((v) => of(r, 'when').has(v)).map((v) => seasonFor(v, c.D)) : [undefined]);
   return {
     forget() { for (const k of MINE) facts.delete(k); },
     /** {yes, maybe}. maybe: nothing rules the course out, but the record does not answer every filter. */
     pick(rows, f, all = false) {
-      const on = KEYS.map((k) => [k, asked(f, k)]).filter(([, l]) => l.length), yes = [], maybe = [];
+      const on = narrowed(f), yes = [], maybe = [];
       for (const r of rows) {
-        if (!shown(r, f.plan, all)) continue; let sure = true, out = false;
-        for (const [k, l] of on) { const v = of(r, k); if (l.some((x) => v.has(x))) continue; if (v.has(null)) sure = false; else { out = true; break; } }
-        if (!out) (sure ? yes : maybe).push(r);
+        if (!shown(r, f.plan, all)) continue; let best = 0;
+        for (const s of sides(r, f.when)) {
+          let fit = 2; for (const [k, l] of on) { const v = of(r, k, s); if (l.some((x) => v.has(x))) continue; if (v.has(null)) fit = 1; else { fit = 0; break; } }
+          best = Math.max(best, fit);
+        }
+        if (best) (best === 2 ? yes : maybe).push(r);
       }
       return { yes, maybe };
     },
     /** How many courses each choice has by itself, with the other filters as they are: {plan: {in: 9}, ...}. */
     tally(rows, f, all = false) {
-      const on = KEYS.map((k) => [k, asked(f, k)]).filter(([, l]) => l.length), n = Object.fromEntries(KEYS.map((k) => [k, {}]));
+      const on = narrowed(f), n = Object.fromEntries(KEYS.map((k) => [k, {}])), misses = (r, s) => on.filter(([k, l]) => !l.some((x) => of(r, k, s).has(x))).map(([k]) => k);
       for (const r of rows) {
-        const miss = on.filter(([k, l]) => !l.some((x) => of(r, k).has(x))).map(([k]) => k); if (miss.length > 1) continue;
-        for (const k of miss.length ? miss : KEYS) for (const v of of(r, k)) if (v && shown(r, k === 'plan' ? [v] : f.plan, all)) n[k][v] = (n[k][v] ?? 0) + 1;
+        const got = new Set();
+        for (const s of sides(r, f.when)) { const miss = misses(r, s); if (miss.length < 2) for (const k of miss.length ? miss : REST) for (const v of of(r, k, s)) if (v && shown(r, k === 'plan' ? [v] : f.plan, all)) got.add(k + ' ' + v); }
+        if (shown(r, f.plan, all)) for (const v of of(r, 'when')) if (!misses(r, seasonFor(v, c.D)).length) got.add('when ' + v);
+        for (const x of got) { const [k, v] = x.split(' '); n[k][v] = (n[k][v] ?? 0) + 1; }
       }
-      const { often, ...rest } = n; Object.assign(rest.when, often); return rest;
+      return n;
     },
   };
 }

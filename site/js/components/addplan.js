@@ -28,7 +28,7 @@ export const planButton = (g, ctx, cls = '', inPlan = 'In plan') => {
 };
 function addNow(g, ctx) {
   const undo = P.addToWant(g.id), at = P.whereInPlan(g.id); if (!at?.want) return;
-  toast(`Added to ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]} in ${P.ROOM}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
+  toast(`Added to ${P.ROOM}, ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
 }
 
 /** Fall and Spring side by side, each with who usually teaches the course then and how many enroll with them, and Either. pick(season). */

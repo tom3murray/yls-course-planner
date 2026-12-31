@@ -20,9 +20,9 @@ test.after(() => useSizes(null));
 test('size groups', () => assert.deepEqual([1, 15, 16, 40, 41, 80, 81].map(bucket), ['small', 'small', 'mid', 'mid', 'large', 'large', 'huge']));
 test('no filter: every course but the assigned first-term ones, which a search finds', () => { assert.equal(ids({})[0], 'both fall spring once parts'); assert.equal(ids({}, true)[0], 'both fall spring once first parts'); });
 test('my plan: in a term or without one yet; what was taken is apart', () => { assert.deepEqual(ids({ plan: ['in'] }), ['both fall spring', '']); assert.deepEqual(ids({ plan: ['taken'] }), ['first', '']); assert.deepEqual(ids({ plan: ['out'] }), ['once parts', '']); assert.equal(ids({ plan: ['in', 'taken'] })[0], 'both fall spring first'); });
-test('when: a course that runs in both seasons fits either, and "regularly" narrows', () => {
+test('when: a course that runs in both seasons fits either, and "regularly" is a filter of its own', () => {
   assert.equal(ids({ when: ['fall'] })[0], 'both fall parts', 'once in four falls is not something to expect'); assert.equal(ids({ when: ['spring'] })[0], 'both spring'); assert.equal(ids({ when: ['next'] })[0], 'both spring');
-  assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring parts'); assert.equal(ids({ when: ['fall', 'reg'] })[0], 'both fall'); assert.equal(ids({ when: ['reg'] })[0], 'both fall spring');
+  assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring parts'); assert.equal(ids({ when: ['fall'], reg: true })[0], 'both fall'); assert.equal(ids({ reg: true })[0], 'both fall spring');
 });
 test('two values in one filter widen, two filters narrow', () => {
   assert.equal(ids({ size: ['mid'] })[0], 'both fall parts'); assert.equal(ids({ size: ['huge'] })[0], 'fall parts', 'taught to 16 and to 120: found under both'); assert.equal(ids({ size: ['small', 'mid'] })[0], 'both fall once parts'); assert.equal(ids({ size: ['small', 'mid'], units: [1, 2] })[0], 'once parts');
@@ -30,6 +30,13 @@ test('two values in one filter widen, two filters narrow', () => {
 test('every section of the latest term counts, and a blank record is kept apart, never hidden', () => {
   assert.equal(ids({ units: [2] })[0], 'parts'); assert.equal(ids({ units: [4] })[0], 'both parts'); assert.deepEqual(ids({ work: ['exam'] }), ['both fall parts', 'once']); assert.deepEqual(ids({ work: ['paper'] }), ['fall spring parts', 'once']);
   assert.deepEqual(ids({ size: ['huge'] }), ['fall parts', 'spring']); assert.deepEqual(ids({ size: ['huge'], when: ['fall'] }), ['fall parts', ''], 'what another filter rules out stays out');
+});
+test('with one semester ticked, every other filter goes by the classes of that semester', () => {
+  const off = by([...falls('ev', { ev: 'Paper Required', u: 2, req: ['pr'] }), ...springs('ev')]), one = [row('ev', off)]; useSizes({ 202503: { ev2: [20, 30] }, 202601: { evs2: [120, 130] } });
+  const f = longFilters({ D, state: {}, where: () => null }), n = (x) => f.pick(one, { ...LONG, ...x }).yes.length;
+  for (const [x, fall] of [[{ size: ['mid'] }, 1], [{ size: ['huge'] }, 0], [{ work: ['paper'] }, 1], [{ work: ['exam'] }, 0], [{ units: [2] }, 1], [{ units: [3] }, 0], [{ req: ['pr'] }, 1]]) { assert.equal(n({ ...x, when: ['fall'] }), fall, JSON.stringify(x)); assert.equal(n({ ...x, when: ['spring'] }), 1 - fall, JSON.stringify(x)); assert.equal(n({ ...x, when: ['fall', 'spring'] }), 1); }
+  assert.equal(n({ size: ['mid'] }), 1); assert.equal(n({ size: ['huge'], work: ['paper'], when: ['fall', 'spring'] }), 0, 'it has to fit as a whole in one semester');
+  assert.equal(f.tally(one, { ...LONG, size: ['huge'] }).when.fall ?? 0, 0); assert.equal(f.tally(one, { ...LONG, size: ['huge'] }).when.spring, 1);
 });
 test('counts toward: the term one would go by, and "sometimes" when it varies', () => {
   assert.equal(ids({ req: ['pr'] })[0], 'fall'); assert.equal(ids({ req: ['exp'] })[0], '', 'an old class alone does not do'); assert.equal(ids({ req: ['ccc', 'pr'] })[0], 'fall parts');
@@ -40,9 +47,9 @@ test('simulations are not clinics, and directed research is not black letter', (
   assert.equal(isBlackLetter({ id: 'x', title: 'Advanced Constitutional Law: Directed Research', off: [{ ev: '', u: 3 }] }, {}).v, false); assert.equal(ids({ kind: ['rg'] })[0], 'once');
 });
 test('the number beside a choice is what the choice gives by itself', () => {
-  for (const f of [{}, { plan: ['in'] }, { size: ['huge'] }, { size: ['small', 'mid'] }, { work: ['paper'], when: ['next'] }, { when: ['fall', 'reg'] }]) for (const all of [false, true]) {
+  for (const f of [{}, { plan: ['in'] }, { size: ['huge'] }, { size: ['small', 'mid'] }, { work: ['paper'], when: ['next'] }, { when: ['fall'], reg: true }, { when: ['spring'], size: ['mid'] }, { when: ['fall', 'spring'], size: ['mid'], work: ['exam'] }, { size: ['huge'], units: [3] }]) for (const all of [false, true]) {
     const n = F.tally(rows, { ...LONG, ...f }, all); for (const [k, v] of [['plan', 'in'], ['plan', 'taken'], ['req', 'pr'], ['when', 'fall'], ['kind', 'rg'], ['size', 'small'], ['units', 3], ['work', 'paper']]) {
-      const keep = k === 'when' ? (f.when ?? []).filter((x) => x === 'reg') : []; assert.equal(n[k][v] ?? 0, F.pick(rows, { ...LONG, ...f, [k]: [...keep, v] }, all).yes.length, `${JSON.stringify(f)} ${k} ${v}`);
+      assert.equal(n[k][v] ?? 0, F.pick(rows, { ...LONG, ...f, [k]: [v] }, all).yes.length, `${JSON.stringify(f)} ${k} ${v}`);
     }
   }
 });
