@@ -50,12 +50,26 @@ export default {
     const core = structuredClone({ v: 1, next: data.next, checkedAt: data.checkedAt, examsCheckedAt: data.examsCheckedAt, terms: data.terms, offerings: data.offerings, groups: data.groups.map(({ off, ...g }) => g), profs: data.profs.map(({ off, ...p }) => p) });
     core.terms.unshift({ code: '200503', label: 'Fall 2005', season: 'fall', year: 2005 });
     for (let i = 0; i < 3000; i++) { core.groups.push({ id: 'old-' + i, title: 'Old course ' + i }); core.offerings.push({ t: '200503', crn: String(90000 + i), num: '1', sec: '01', g: 'old-' + i, title: 'Old course ' + i, prof: [], ...(i % 2 ? { u: 3 } : {}) }); }
-    const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.goto('courses');
+    const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.page.route('**/history.json', (r) => r.fulfill({ json: { v: 1, terms: [], files: [], groups: [], profs: [], titles: [], rows: [] } })); await s.goto('courses');
     assert.match(await s.page.locator('main').innerText(), /Every course from Fall 2005/);
     await search(s).fill('old course'); await s.page.waitForTimeout(400); assert.ok((await s.page.locator('.crow').count()) <= 120);
     await s.page.evaluate(() => scrollTo(0, 1e5)); await s.page.waitForTimeout(500);
     const at = () => s.page.evaluate(() => document.elementFromPoint(150, 300)?.closest('.crow')?.dataset.gid), was = await at(); assert.ok(was, 'rows where one lands');
     assert.ok(!/undefined|NaN|null/.test(await s.page.locator('main').innerText()), 'missing facts are left out');
     await nav(s.page, 'about'); await s.page.goBack(); await s.page.waitForTimeout(1200); assert.equal(await at(), was, 'Back returns to the same row');
+  },
+  async 'every year: the bulletins load only for the long term, and a course that stopped says when it last ran'(t) {
+    for (const width of [1280, 360]) {
+      const s = await t.open({ width, height: 844, state: mine }), asked = []; s.page.on('request', (r) => { if (r.url().includes('history.json')) asked.push(r.url()); });
+      await s.goto('next'); await s.page.waitForTimeout(500); assert.equal(asked.length, 0, 'next semester never needs it');
+      await nav(s.page, 'courses'); await s.page.getByText('Every course from Fall 2001 to').waitFor(); assert.equal(asked.length, 1);
+      assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) > data.groups.length + 500);
+      await search(s).fill('capital punishment clinic'); const row = s.page.locator('.crow', { hasText: 'Capital Punishment Clinic' }).filter({ hasText: 'Spring 2019' }).first(); await row.waitFor(); assert.match(await row.innerText(), /Spring 2019[\s\S]*No longer offered/); assert.equal(await row.getByRole('button', { name: /Add/ }).count(), 0);
+      await row.getByRole('link', { name: /Capital Punishment Clinic/ }).click(); await s.page.getByText(/Last ran in Spring 2019/).waitFor(); assert.match(await s.page.locator('.hist-past tbody a').first().getAttribute('href'), /^https:\/\/bulletin\.yale\.edu\/.*#page=\d+$/);
+      for (const to of ['course/administrative-law', 'prof/judith-resnik']) {
+        await nav(s.page, to); const more = s.page.getByText('Show earlier years (bulletin)'); await more.click(); await s.page.locator('.hist-past tbody tr').first().waitFor();
+        assert.ok(!/Not stated|undefined|null/.test(await s.page.locator('.hist-past').innerText())); assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+      }
+    }
   },
 };

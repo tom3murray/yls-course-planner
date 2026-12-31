@@ -69,6 +69,7 @@ const AGAIN = /directed research|reading group|supervised|externship|^advanced .
 const markRepeats = (list) => { const seen = new Map(); for (const x of list) { if (!x.g || x.o?.yl || x.kind !== 'class' || AGAIN.test(x.title)) continue; seen.has(x.g) ? (x.again = seen.get(x.g)) : seen.set(x.g, x.term); } };
 
 // items: see docs/ARCHITECTURE.md. `step` is what to do next, in one or two plain sentences. Also `need_key`, the kind of course that would fix an unmet item, and `hi` on the unit total.
+// The item writingdeadline also has `due`, the date in words, and `pen`, the next-to-last term.
 // headline: {text, tone: 'ok'|'warn'} for a student near the end or with an empty past term, or null. blank: past terms with nothing in them.
 export function audit(state, D) {
   const next = D.next, span = termsOf(state), start = state.profile.start, joint = !!state.profile.joint;
@@ -144,6 +145,7 @@ export function audit(state, D) {
     const y = +pen.slice(0, 4), due = seasonOf(pen) === 'fall' ? `August 1, ${y}` : `the last day of Fall ${y - 1} exams`;
     const ends = [finish(saw, R.saw), finish(sp, R.sp)].filter(Boolean).sort(), end = ends[0], s = credit.saw || credit.sp ? 'done' : end && end < pen ? (end < next ? 'done' : 'ontrack') : 'short';
     put('writingdeadline', 'First writing requirement on time', 1, +(s === 'done'), +(s === 'ontrack'), credit.saw || credit.sp ? told : `Finish one of the two papers, with a final grade, by ${due}.${s === 'short' ? (end ? ` Your plan finishes the first in ${termLabel(end)}, which is too late.` : '') : ` Your plan finishes one in ${termLabel(end)}.`}`, SOURCES.writing, s);
+    Object.assign(items.at(-1), { due, pen }); // pen: the term one may not register for until the first paper is done
   }
   const graded = later.filter((x) => x.kind !== 'outside' && (x.gm === 1 || x.gm === 2)), opt = sum(graded.filter((x) => x.gm === 2));
   const openU = (l) => sum(l.filter((x) => x.open));
@@ -180,7 +182,7 @@ export function audit(state, D) {
 // What still blocks graduation, in one plain line, for a student with one or two terms left. Null for everyone else.
 const SHORT_NAME = { crim: 'Criminal Law and Administration', pr: 'a professional responsibility course', saw: 'the Supervised Analytic Writing paper', sp: 'the Substantial Paper', ccc: 'the second cross-cultural experience' };
 function finalWord({ items, res, next, byTerm, blank, start }) {
-  if (blank.length) return { tone: 'warn', text: `Add the courses you took in ${and(blank.map(termLabel))} first. Until then, this list shows more missing than there really is.` };
+  if (blank.length) return { tone: 'warn', text: `Add the courses you took in ${and(blank.map(termLabel))} first. Until then, the degree list shows more missing than there really is.` };
   const left = res.filter((t) => t >= next); if (!start || res.length < 2 || left.length > 2 || left.length === res.length) return null;
   const last = termLabel(res.at(-1)), it = (id) => items.find((i) => i.id === id), gap = (id) => { const x = it(id); return x?.status === 'short' ? x.need - x.have - x.planned : 0; };
   const miss = [gap('units') && more(gap('units')), !gap('units') && gap('classroom') && `${gap('classroom')} more units in scheduled classes`, gap('graded') && `${gap('graded')} more graded ${gap('graded') === 1 ? 'unit' : 'units'}`, gap('exp') && `${gap('exp')} more experiential ${gap('exp') === 1 ? 'unit' : 'units'}`, ...Object.keys(SHORT_NAME).map((id) => gap(id) && SHORT_NAME[id]), gap('terms') && `${gap('terms')} more ${gap('terms') === 1 ? 'term' : 'terms'} in residence`].filter(Boolean);

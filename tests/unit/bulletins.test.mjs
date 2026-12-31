@@ -1,0 +1,48 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { alike, namesOf, packHistory } from '../../scripts/bulletins/match.mjs';
+import { indexPast, spanWords } from '../../site/js/lib/past.js';
+
+const at = (p) => fileURLToPath(new URL('../../' + p, import.meta.url));
+const row = (num, title, prof, more = {}) => ({ num, title, prof, u: 3, page: 9, ...more });
+const live = { groups: new Map([['antitrust', { title: 'Antitrust' }], ['evidence', { title: 'Evidence' }]]), terms: [{ code: '202303' }], offerings: [{ t: '202303', num: '20600', g: 'antitrust', title: 'Antitrust', prof: ['George Priest'] }] };
+
+test('titles under one number: the same, unsure, or another course', () => {
+  assert.equal(alike('Employment Discrimination', 'Employment Discrimination Law'), 'same');
+  assert.equal(alike('Property', 'Bankruptcy'), 'no');
+  assert.notEqual(alike('Immigration Law', 'Advanced Immigration Law'), 'same');
+  assert.notEqual(alike('History of the Common Law: 1800', 'History of the Common Law: 1900'), 'same');
+});
+test('a printed name becomes a full name only when one person fits', () => {
+  const rows = [{ term: '202203', prof: ['G.L. Priest', 'A.M. Miller', 'A.R. Miller', 'J. Smith', 'B. Old'] }, { term: '200103', prof: ['B. Old'] }];
+  const n = namesOf(rows, new Map([['George Priest', [2023]], ['Ann Miller', [2023]], ['John Smith', [2023]], ['Jane Smith', [2023]]]));
+  assert.deepEqual([...n], [['G.L. Priest', 'George Priest']]);
+});
+test('a shared number alone never joins courses, and the catalog wins where both exist', () => {
+  const { file } = packHistory([{ term: '200103', source: 'https://x/law-2001.pdf', rows: [row('20600', 'Water Law', ['A. Fox']), row('20111', 'Antitrust', ['A. Fox'], { ev: 'exam', en: ['limited', 'permission'] })] }, { term: '202303', source: 'https://x/b.pdf', rows: [row('20600', 'Antitrust', ['G. Priest'])] }], live);
+  assert.deepEqual(file.terms, ['200103']); assert.equal(file.rows.length, 2);
+  const past = indexPast(file, { group: live.groups });
+  assert.equal(past.group.get('water-law').gone, true); assert.equal(past.group.get('antitrust').gone, false);
+  const [o] = past.group.get('antitrust').off; assert.deepEqual([o.t, o.ev, o.en, o.m, o.req, o.past], ['200103', 'Exam Required', 'permission', [], [], true]); assert.match(o.href, /law-2001\.pdf#page=9$/);
+});
+test('the line under the title names a missing term', () => {
+  assert.equal(spanWords(['202203', '202301', '202303']), 'Every course from Fall 2022 to Fall 2023.');
+  assert.equal(spanWords(['202203', '202303']), 'Every course from Fall 2022 to Fall 2023, except Spring 2023.');
+});
+test('the committed rows are facts only, in every term from Fall 2001', async () => {
+  const files = (await readdir(at('data/bulletins'))).filter((f) => /^\d{6}\.json$/.test(f)); assert.equal(files.length, 52); assert.match(spanWords(files.map((f) => f.slice(0, 6))), /^Every course from Fall 2001 to Spring 2027\.$/);
+  for (const f of files) {
+    const b = JSON.parse(await readFile(at('data/bulletins/' + f))); assert.match(b.source, /^https:\/\/bulletin\.yale\.edu\/.*\.pdf$/); assert.ok(b.rows.length > 50, f);
+    for (const r of b.rows) { assert.ok(/^\d{5}$/.test(r.num) && r.title && r.title.length < 200 && r.page > 0, f + JSON.stringify(r)); assert.deepEqual(Object.keys(r).filter((k) => !['num', 'title', 'sec', 'prof', 'u', 'u2', 'ev', 'en', 'page'].includes(k)), []); }
+  }
+});
+test('a build from a copy writes the history apart from the course list, and works without the bulletins', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'yls-bul-')); t.after(() => rm(root, { recursive: true, force: true })); const raw = join(root, 'data/raw'); await mkdir(raw, { recursive: true });
+  const courses = [['1', 'Evidence'], ['2', 'Antitrust']].map(([crn, title]) => ({ crn, num: '1', sec: '01', title, instructors: 'Ann Able', uLo: 3, uHi: 3, enroll: 'Open Enrollment', evalType: 'Exam Required', gradeMode: 1, honors: 1, cap: 10, showCap: true, status: 2, reqs: [], meets: [], desc: '', updated: '2027-01-01' }));
+  await writeFile(join(raw, '202701.json'), JSON.stringify({ term: '202701', label: 'Spring 2027', courses, exams: [] })); await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: '2026-03-01T00:00:00Z' }));
+  const run = (out) => { execFileSync(process.execPath, [at('scripts/build-data.mjs')], { env: { ...process.env, LAST_CHECKED: '', RAW_DIR: raw, OUT_DIR: join(root, out) }, stdio: 'pipe' }); return readFile(join(root, out, 'core.json'), 'utf8').then(JSON.parse); };
+  const a = await run('a'); await cp(at('data/bulletins'), join(root, 'data/bulletins'), { recursive: true }); const b = await run('b');
+  delete a.builtAt; delete b.builtAt; assert.deepEqual(a, b); assert.ok(JSON.parse(await readFile(join(root, 'b/history.json'))).rows.length > 5000);
+});

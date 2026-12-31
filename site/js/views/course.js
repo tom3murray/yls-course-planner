@@ -2,7 +2,8 @@
 import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
-import { historyTable } from '../components/history.js';
+import { historyTable, pastTable as earlierTable } from '../components/history.js';
+import { loadPast } from '../lib/past.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
@@ -46,13 +47,25 @@ function pastTable(g, D) {
 }
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** A course that only the printed bulletins list: when it ran and who taught it. It cannot be planned, so there is nothing to press. */
+function gonePage(el, back, g, D) {
+  const terms = [...new Set(g.off.map((o) => o.t))].sort(), last = g.off.filter((o) => o.t === terms.at(-1)), who = usualTeachers(g, D), names = who?.list.map((t) => t.name) ?? lastTeachers(g), year = +last[0].t.slice(0, 4) - (last[0].t.endsWith('01') ? 1 : 0);
+  el.append(h('div.page.course', back, h('h1', g.title),
+    h('div.course-lede', h('p', `Last ran in ${termLabel(terms.at(-1))}, ${terms.length === 1 ? 'the only time' : `and ${terms.length} terms in all since ${termLabel(terms[0])}`}, according to the yearly bulletins. The course lists since ${termLabel(D.terms[0].code)} do not have it.`), names.length > 0 && h('p', who ? (who.usual ? 'Usually taught by ' : 'Taught by ') : 'Professors varied, last ', andNodes(names))),
+    h('p', h('a', { href: last[0].href, target: '_blank', rel: 'noopener' }, `Open it in the ${year}–${year + 1} bulletin (PDF)`)),
+    h('section', h('h2', 'Every time it was listed'), earlierTable(g.off, { D, open: true }))));
+}
+
 export async function mount(el, { D, store, params }) {
-  const g = D.group.get(params[0]);
+  const g = D.group.get(params[0]), old = loadPast(D);
   const back = backLink('#/', 'Next semester');
+  const gone = !g && (await old)?.group.get(params[0]); if (gone) return void gonePage(el, back, gone, D);
   if (!g) { el.append(h('div.page.course', back, h('h1', 'Course not found'), h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return; }
   // Enrollment, and evaluations saved in this browser. A short wait keeps the page from changing under the reader.
   const usual = h('p', { hidden: true }), sized = loadSizes().then(() => { const text = enrollmentRange(g, D), by = usualEnrollment(g, D); usual.textContent = `${text}${/enrolled/.test(text) ? '' : ' enrolled in recent terms'}.${by.includes('), ') ? ` By professor: ${by}.` : ''}`; usual.hidden = !text; });
-  await Promise.race([Promise.all([loadEvals(), sized]), soon(300)]);
+  const before = h('div'), since = h('span');
+  const olds = old.then((P) => { const off = P?.group.get(g.id)?.off, t = earlierTable(off, { D }); if (t) { before.append(t); since.textContent = ` First listed in ${termLabel(off.map((o) => o.t).sort()[0])}.`; } });
+  await Promise.race([Promise.all([loadEvals(), sized, olds]), soon(300)]);
 
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1);
   const newestFirst = [...g.off].reverse(), listed = g.off.filter((o) => o.t === next);
@@ -147,9 +160,9 @@ export async function mount(el, { D, store, params }) {
   el.append(h('div.page.course',
     back,
     h('h1', g.title),
-    h('div.course-lede', h('p', patternText(g, D), who ? [who.usual ? ' Usually taught by ' : ' Taught by ', andNodes(who.list.map(profLink))] : lastTeachers(g).length > 0 && ` Professors vary, last ${lastTeachers(g).join(' and ')}.`), facts, usual),
+    h('div.course-lede', h('p', patternText(g, D), since, who ? [who.usual ? ' Usually taught by ' : ' Taught by ', andNodes(who.list.map(profLink))] : lastTeachers(g).length > 0 && ` Professors vary, last ${lastTeachers(g).join(' and ')}.`), facts, usual),
     act,
-    h('section', h('h2', 'Every time it was offered'), pastTable(g, D)),
+    h('section', h('h2', 'Every time it was offered'), pastTable(g, D), before),
     h('div.course-cols',
       h('section', h('h2', 'Description'), desc, h('p', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses'))),
       h('div',

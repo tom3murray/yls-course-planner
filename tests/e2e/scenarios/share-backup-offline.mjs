@@ -25,7 +25,7 @@ export default {
   },
   async 'plan share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
-    await a.goto('plan'); await a.page.locator('main summary').filter({ hasText: 'More' }).click(); await a.page.getByRole('button', { name: 'Share this plan' }).click();
+    await a.goto('plan'); await a.page.getByRole('button', { name: 'Share plan' }).click();
     const url = await shareLink(a);
     assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
     const b = await t.open();
@@ -64,6 +64,7 @@ export default {
       const sw = await s.page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 4000))]));
       assert.ok(sw, 'no service worker is registered, so the site cannot open offline');
       await s.page.reload(); await t.ready(s.page);
+      await s.page.goto(own.base + '?sw#/courses'); await s.page.getByText('Every course from Fall 2001 to').waitFor(); // the earlier years are saved once this tab has been opened
       await s.page.waitForTimeout(800);
       await own.stop();
       s.problems.length = 0;

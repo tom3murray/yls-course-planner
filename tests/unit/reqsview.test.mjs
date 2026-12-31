@@ -16,7 +16,7 @@ test('a first-year student sees a short list without the unit counters or a sepa
   for (const id of ['crim', 'pr', 'exp', 'saw', 'sp']) assert.ok(ids(v.left).includes(id), id);
   for (const id of ['units', 'classroom', 'afterfirst', 'graded', 'writingdeadline']) assert.ok(!ids(v.left).includes(id), id);
   assert.ok(ids(v.totals).includes('graded'));
-  assert.match(v.left.find((i) => i.id === 'saw').step, /Finish one of the two papers, with a final grade, by/, 'the deadline is told with the paper');
+  assert.match(v.left.find((i) => i.id === 'saw').sub, /^First paper due /, 'the deadline is told with the paper');
 });
 test('a paper planned after the deadline gets its own row', () => {
   const v = reqsView(state({ [at(3) + '01']: [{ g: null, custom: 'Paper', kind: 'research', tag: 'saw', u: 3 }] }), D);
@@ -25,4 +25,9 @@ test('a paper planned after the deadline gets its own row', () => {
 test('every requirement is in exactly one place, and unused limits are nowhere', () => {
   const v = reqsView(state({ [at(1) + '03']: [{ g: null, custom: 'Economics', kind: 'outside', u: 14 }] }), D), all = [...v.left, ...v.totals, ...v.over, ...v.settled];
   assert.equal(new Set(ids(all)).size, all.length); assert.deepEqual(ids(v.over), ['outside']); assert.ok(!ids(all).includes('student'));
+});
+test('the checklist keeps its order, and marks as urgent only what has little time left', () => {
+  const v = reqsView(state(), D); assert.deepEqual(ids(v.rows), ['crim', 'pr', 'exp', 'ccc', 'saw', 'sp']); assert.ok(v.rows.every((i) => !i.urgent)); assert.match(v.rows[4].sub, /^First paper due /);
+  const y = +start.slice(0, 4), late = state({}, { start: y - 2 + '03', grad: D.next, credit: { units: 71 } }), w = reqsView(late, D);
+  assert.ok(w.rows.find((i) => i.id === 'pr').urgent);
 });

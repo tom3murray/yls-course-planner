@@ -23,7 +23,6 @@ export default {
     const g = 'corporate-taxation', fall = s.page.getByRole('region', { name: 'Fall 2027' }), openCard = () => fall.getByRole('button', { name: /^Corporate Taxation/ }).click();
     assert.ok(titles((await byTerm(s.page))['202703']).includes(g), 'added to fall 2027');
     await openCard();
-    await s.page.getByRole('button', { name: 'Move to another term' }).click();
     await s.page.getByRole('dialog').getByRole('button', { name: /Spring 2028/ }).click();
     assert.match(await s.page.evaluate(() => document.activeElement.textContent), /Corporate Taxation/, 'focus follows the moved card');
     let p = await byTerm(s.page);
@@ -46,19 +45,36 @@ export default {
     await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to schedule A/ }).click();
     await nav(s.page, 'plan');
     assert.ok((await spring.innerText()).includes(a.title), 'the board shows what is on the schedule'); assert.ok(titles((await byTerm(s.page))[next]).includes(a.g));
-    assert.ok(await spring.getByRole('link', { name: 'Change schedule A' }).isVisible());
+    assert.match(await spring.innerText(), /From schedule A/); assert.ok(await spring.getByRole('link', { name: 'Change it' }).isVisible());
   },
-  async 'on a phone a requirement leads to courses that meet it, and taking the filter off restores the list'(t) {
-    const s = await t.open({ width: 390, height: 844, state: seeded() });
-    await s.goto('courses'); const count = async () => (await s.page.locator('main .count').innerText()).trim(), all = await count();
-    await nav(s.page, 'plan');
-    const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), link = reqs.locator('a[href="#/courses/crim"]'); await link.waitFor({ state: 'attached' });
-    await link.evaluate((a) => { for (let e = a; e; e = e.parentElement) if (e.localName === 'details') e.open = true; }); await link.click();
-    await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
-    const few = await count(); assert.notEqual(few, all);
-    const on = s.page.getByRole('button', { name: 'Filters (1)' }), clear = s.page.getByRole('button', { name: 'Remove filter: Counts for criminal law' });
-    for (const x of [on, clear]) { const b = await x.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= 390 && b.y + b.height <= 844, 'on the first screen'); }
-    await clear.click(); await s.page.waitForTimeout(200); assert.equal(await count(), all);
+  async 'a requirement opens the courses that meet it, and one click adds one, now or later'(t) {
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+      const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' } } }); await s.goto('plan');
+      const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
+      if (width < 700) await row(/still to plan/).click();
+      await row(/^Criminal Law Not yet/).click();
+      assert.equal(await dlg.getByRole('button', { name: data.nextTerm.label }).getAttribute('aria-pressed'), 'true', 'starts at the first term with room');
+      const add = dlg.getByRole('button', { name: /^Add Criminal Law/ }); assert.equal(await add.count(), data.byTerm.get(next).filter((o) => o.req.includes('crim')).length);
+      await dlg.getByRole('button', { name: 'Fall 2027' }).click(); await add.first().click();
+      assert.match(await dlg.innerText(), /Criminal Law: planned/); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
+      assert.equal((await byTerm(s.page))['202703'].length, 1); await row(/^Criminal Law Planned/).waitFor();
+      await row(/^Professional responsibility Not yet/).click(); const pr = dlg.getByRole('button', { name: 'Add Professional Responsibility', exact: true }); await pr.first().click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
+      const x = (await stateOf(s.page)).sched[next]; assert.equal(x.list[x.active].picks.length, 1, 'a class of next semester goes on the schedule');
+    }
+  },
+  async 'a third-year student counts a paper already written, and adds one without a course'(t) {
+    const g = data.offerings.find((o) => o.t === '202603' && /^Paper/.test(o.ev ?? '') && o.gm === 1 && o.u >= 2 && !o.req.length);
+    const s = await t.open({ state: { v: 1, profile: { start: '202403', grad: next }, plan: { 202603: [{ g: g.g, crn: g.crn }] } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
+    await s.page.getByRole('button', { name: /^Substantial Paper Not yet/ }).click(); await dlg.getByRole('button', { name: `Count ${g.title}` }).click(); await closed(s.page);
+    assert.equal((await stateOf(s.page)).plan['202603'][0].tag, 'sp'); await s.page.getByRole('button', { name: /^Substantial Paper Done/ }).waitFor();
+    await s.page.getByRole('button', { name: /^Supervised Analytic Writing/ }).click(); await dlg.getByRole('button', { name: 'Add A paper without a course' }).click();
+    assert.match(await dlg.innerText(), /Supervised Analytic Writing: planned/); assert.equal((await byTerm(s.page))[next][0].tag, 'saw');
+  },
+  async 'a second plan from an older version can still be opened and deleted'(t) {
+    const list = [{ name: 'My plan', plan: null }, { name: 'Tax', plan: { 202703: [{ g: 'corporate-taxation' }] } }], s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }] }, plans: { active: 0, list } } });
+    await s.goto('plan'); const fall = s.page.getByRole('region', { name: 'Fall 2027' }); assert.match(await fall.innerText(), /Evidence/);
+    await s.page.getByLabel('Plan on screen').selectOption('1'); assert.match(await fall.innerText(), /Corporate Taxation/);
+    await s.page.getByRole('button', { name: 'Delete this plan' }).click(); assert.match(await fall.innerText(), /Evidence/); assert.equal(await s.page.getByLabel('Plan on screen').count(), 0);
   },
   async 'a second-year student records a past year: search, Enter, the professor and the units'(t) {
     for (const width of [1280, 390]) {
@@ -97,7 +113,7 @@ export default {
     assert.equal(await row.locator('.save-btn').getAttribute('aria-pressed'), 'true');
     await row.locator('.save-btn').click(); assert.deepEqual((await stateOf(s.page)).interest, old);
     await row.locator('h2 a').focus(); await s.page.keyboard.press('Enter'); await s.page.waitForFunction(() => location.hash.startsWith('#/course/'));
-    await nav(s.page, 'plan'); assert.match(await s.page.locator('.plan-rated').innerText(), /Antitrust[\s\S]*Evidence/);
+    await nav(s.page, 'plan'); assert.match(await s.page.locator('.plan-saved').innerText(), /Antitrust[\s\S]*Evidence/);
   },
   async 'every past offering shows all its facts, on the course page and in the details'(t) {
     const g = data.groups.map((x) => data.group.get(x.id)).filter((x) => x.off.filter((o) => o.t === next).length === 1 && x.off.some((o) => sizes[o.t]?.[o.crn]?.[0] > 15 && o.t >= '202503' && o.ev && o.prof.length)).sort((x, y) => y.off.length - x.off.length)[0];

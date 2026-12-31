@@ -69,6 +69,14 @@ catch (e) { console.log('WARNING relations skipped:', e.message); }
 const slim = (a, k) => a.map((x) => { const y = { ...x }; delete y[k]; return y; });
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
 await writeFile(new URL('core.json', OUT), `{"v":1,"builtAt":${JSON.stringify(new Date().toISOString())},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},"posting":${JSON.stringify(posting)},"next":"${next}",\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+// The years before the catalog, from the printed bulletins (scripts/bulletins). An extra: a problem here leaves the last file in place.
+const BULLETINS = new URL('../bulletins/', RAW);
+if (existsSync(BULLETINS)) try {
+  const printed = await Promise.all((await readdir(BULLETINS)).filter((f) => /^\d{6}\.json$/.test(f)).sort().map(async (f) => JSON.parse(await readFile(new URL(f, BULLETINS), 'utf8'))));
+  const { file } = (await import('./bulletins/match.mjs')).packHistory(printed, { groups, offerings, terms });
+  await writeFile(new URL('history.json', OUT), JSON.stringify(file) + '\n');
+  console.log(file.rows.length, 'classes from the bulletins,', file.groups.length, 'courses');
+} catch (e) { console.log('WARNING the bulletin years were left out:', e.message); }
 const recent = allRaws.filter((r) => r.term >= next);
 let changes = [];
 try { changes = publishedChanges({ own: changelog, yls, raws: recent, next }); }
