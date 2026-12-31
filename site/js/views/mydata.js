@@ -1,4 +1,4 @@
-// #/data: evaluations, then backup. #/data/backup opens at the backup part. #/data/<payload> receives a move link.
+// #/data: backup, then evaluations. #/data/backup opens at the backup part. #/data/<payload> receives a move link.
 import { h, mountIn, toast } from '../lib/dom.js';
 import { date, dayIn } from '../lib/format.js';
 import { encodeShare, decodeShare, makeBackup, readBackup } from '../lib/share.js';
@@ -54,11 +54,12 @@ export async function mount(el, { store, params }) {
 
   const backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup');
   mountIn(el, h('div.page.data',
-    h('h1', 'Evaluations and backup'), incoming, evalsPanel(),
+    h('h1', 'Backup and evaluations'), incoming,
     h('section', backup,
       h('p', 'Your schedule, plan and notes are saved in this browser only. Download a backup to keep a copy. It does not include evaluations.'),
-      h('div.row', h('button.btn', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
-      file, restoreSlot, moveSlot,
+      h('div.row', h('button.btn.primary', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
+      file, restoreSlot, moveSlot), evalsPanel(),
+    h('section',
       h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => confirmBox(wipeSlot, `This deletes ${summary(store.get())}, and any evaluations. It cannot be undone.`, 'Delete everything on this device', () => wipe(store)) }, 'Delete everything on this device')), wipeSlot)));
   if (!canSave()) dispatchEvent(new Event('store-full')); // app.js shows the warning, on every page
 

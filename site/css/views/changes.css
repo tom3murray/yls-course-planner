@@ -11,10 +11,8 @@
 .changes-list li p { margin: 0; }
 .changes-list .is-open { cursor: pointer; }
 .changes-list .is-open:hover { background: color-mix(in srgb, var(--bg), var(--ink) 3%); }
-.changes-page .changes-list li a.changes-title { display: inline; font-weight: 650; text-decoration: none; }
-.changes-page .changes-list li a.changes-title:hover { text-decoration: underline; }
+.changes-page .changes-list li a.changes-title { display: inline; font-weight: 650; }
 .changes-new { color: var(--link); }
-.changes-texts a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .changes-page .changes-none { display: flex; gap: 8px; align-items: center; margin: 0 0 var(--s4); font-weight: 600; }
 .changes-none .icon { color: var(--ok); }
 .changes-list .changes-mine { margin-bottom: var(--s5); }

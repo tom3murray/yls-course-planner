@@ -1,5 +1,5 @@
-// One course: should I take it, with whom, and when? What it is about, beside the next chances to take it and who teaches
-// it; then every past class side by side.
+// One course: when can I take it, and with whom? Next semester's class with its button, beside when to expect it again;
+// then what it is about, and every past class side by side.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
@@ -12,7 +12,7 @@ import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { likelyTeacher, likelyWord, recentTeachers, profId } from '../lib/profhist.js';
-import { enrollmentRange, sizeText, sizeWith, taughtByMany } from '../lib/usual.js';
+import { enrollmentRange, sizeWith, taughtByMany } from '../lib/usual.js';
 import { regularWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
@@ -50,7 +50,7 @@ export async function mount(el, { D, store, params }) {
       const on = picksOf(next).includes(o.crn), had = box.contains(document.activeElement), note = !on && notesOf(o, ctx).find((n) => /overlap/i.test(n.text)), any = listed.some((x) => picksOf(next).includes(x.crn));
       mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')),
         (last || o.cap) && h('p', last ? h('strong', sizeWords(last)) : 'Enrollment not known yet', o.cap && !(last && /seats/.test(sizeWords(last))) && h('span.muted', `, ${o.cap} seats${last ? ' this time' : ''}`)), note && h('p.course-note', note.text),
-        on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn.link', { type: 'button', onClick: () => { const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
+        on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn', { type: 'button', onClick: () => { const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
           : h('button.btn' + (any || listed.length > 1 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => addToSchedule(o) }, 'Add to schedule'));
       if (had) box.querySelector('button')?.focus();
     };
@@ -64,17 +64,15 @@ export async function mount(el, { D, store, params }) {
   const howBig = (names) => sizeWith(g, names, D) || (sizesLoaded() ? 'Enrollment not known yet' : '');
   const guess = (t) => {
     const p = fc(t), s = seasonOf(t), many = p >= 0.25 && taughtByMany(g, D), who = p >= 0.25 && !many && likelyTeacher(g, s, D), l = p >= 0.25 && !many && !who ? recentTeachers(g, s, D) : [];
-    return h('li', h('span', termLabel(t)), h('div', h('strong', chance(p)), who && h('p', `${likelyWord(who)} ${who.name}`, h('span.course-size', howBig(who.names))),
-      many && h('p', 'Several professors, each with their own class', h('span.course-size', enrollmentRange(g, D) && `${enrollmentRange(g, D)} enrolled`)),
-      p >= 0.25 && !many && !who && h('p', 'Who will teach it is not clear yet.', l.length > 0 && ' Recent teachers, with enrollment:'), l.slice(0, 3).map((x) => { const n = howBig([x.name]).replace(' enrolled', ''); return h('p', x.name, n && ', ', h('b', /^E/.test(n) ? 'not known yet' : n)); })));
+    const sized = (words, n) => [words, n && ', ', n && h('b', /^E/.test(n) ? 'enrollment not known yet' : n)], whole = many && enrollmentRange(g, D);
+    return h('li', h('span', termLabel(t)), h('span', p < 0.25 ? chance(p) : [`${chance(p)}. `,
+      who ? sized(`${likelyWord(who)} ${who.name}`, howBig(who.names)) : many ? sized('Several professors', whole && (/enrolled/.test(whole) ? whole : `${whole} enrolled`)) : ['Professor not clear yet', l.length > 0 && '. Lately ', l.slice(0, 3).map((x, i) => [i ? '; ' : '', sized(x.name, howBig([x.name]))])]]));
   };
   const when = h('ul.course-when'), drawWhen = () => mountIn(when, !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess));
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
-  // ---- how many people
-  const size = h('p'), drawSize = () => mountIn(size, sizeText(g, D).split(/(\d+(?: to \d+)?)(?= enrolled)/).map((x, i) => (i % 2 ? h('strong', x) : x)));
-  drawSize(); drawWhen(); sized.then(() => { drawSize(); drawWhen(); paint(); });
+  drawWhen(); sized.then(() => { drawWhen(); paint(); });
 
   // ---- note
   let timer, typed = false; const note = h('textarea.input', { id: 'course-note', rows: 3, placeholder: 'Only you can see this.', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(saveNote, 400); }, onChange: () => saveNote() });
@@ -89,7 +87,7 @@ export async function mount(el, { D, store, params }) {
       for (const o of [...g.off].reverse()) {
         const html = (await loadDesc(o.t))[o.crn]; if (!html) continue;
         const text = descNode(html), more = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('is-folded'); more.remove(); text.tabIndex = -1; text.focus({ preventScroll: true }); } }, 'Read all of it');
-        mountIn(desc, o.t !== latest.t && h('p.small.muted', `From ${termLabel(o.t)}.`), text); if (text.offsetHeight > 620) { text.classList.add('is-folded'); text.after(more); } return;
+        mountIn(desc, o.t !== latest.t && h('p.small.muted', `From ${termLabel(o.t)}.`), text); if (text.offsetHeight > 190) { text.classList.add('is-folded'); text.after(more); } return;
       }
       mountIn(desc, h('p.muted', 'The catalog has no description for this course.'));
     } catch { mountIn(desc, h('p.muted', 'The description did not load. Check your connection, then reload.')); }
@@ -97,12 +95,11 @@ export async function mount(el, { D, store, params }) {
 
   el.append(h('div.page.course',
     back, h('h1', g.title),
-    h('div.course-lede', h('p', h('strong', `${regularWords(g, D)}.`)), size, facts),
-    h('div.course-cols',
-      h('div.course-side',
-        listed.length > 0 && h('section', h('h2', nextName), h('ul.course-secs', secs.slice(0, 3)), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3)))),
-        h('section', h('h2', listed.length ? `After ${nextName}` : 'When you could take it'), when, h('p.small.muted', 'Our estimate from past terms. Each size is from that professor’s past classes here.'), planSays, planBtn)),
-      h('section', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses')))),
+    h('div.course-lede', facts),
+    h('div.course-cols' + (listed.length ? '' : '.is-one'),
+        listed.length > 0 && h('section.panel', h('h2', nextName), h('ul.course-secs', secs.slice(0, 3)), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3)))),
+        h('section.panel', h('h2', 'When to expect it'), when, h('p.small.muted', `${regularWords(g, D)}. Later terms are our estimate.`), planSays, planBtn),
+      h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses')))),
     h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D })),
     h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'Your note')), note)));
 

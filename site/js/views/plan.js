@@ -18,7 +18,7 @@ const dates = () => import('../components/dates.js'), openDates = (x) => dates()
 const pageHead = (...rest) => h('header.plan-top', h('h1', { tabindex: '-1' }, 'My plan'), rest);
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const COUNTS = { saw: 'Supervised Analytic Writing (SAW)', sp: 'Substantial Paper', pr: 'Professional responsibility (ethics)', exp: 'Experiential units' };
+const COUNTS = { saw: 'Supervised Analytic Writing (graded, 3 units, closely supervised)', sp: 'Substantial Paper (a second paper, 2 units)', pr: 'Professional responsibility (ethics)', exp: 'Experiential units' };
 const COUNTS_SHORT = { saw: 'Counts as Supervised Analytic Writing', sp: 'Counts as Substantial Paper', pr: 'Counts as professional responsibility', exp: 'Counts as experiential' };
 
 export function mount(el, { D, store }) {

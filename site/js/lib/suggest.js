@@ -14,7 +14,7 @@ import { sizeOf, lastSize } from './sizes.js';
  *  size: 'large' | 'small' | null, for the graded classes we add. noPerm: add no class that needs permission or an application. */
 export const CHOICES = { units: [13, 15], exams: 2, off: [], size: null, noPerm: true };
 export const UNITS = [[12, 13], [13, 15], [15, 16], [12, 16]];
-export const LARGE = 30, SMALL = 15; // SMALL is where the Honors limit begins
+export const LARGE = 31, SMALL = 15; // SMALL is where the Honors limit begins
 const CRIM = 'criminal-law-and-administration', isCrim = (o) => o.g === CRIM || o.req.includes('crim');
 const list = (a) => (a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a.at(-1));
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;

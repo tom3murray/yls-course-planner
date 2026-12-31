@@ -26,7 +26,7 @@ test('units, work, Honors limit and requirements', () => {
 test('filters that are on are counted', () => {
   const small = f({ size: ['small'], q: 'x' }), size = (n) => ({ size: () => n }), c = { t: '202701', crn: '9', title: 'C', m: [], req: [], u: 2, cap: 150 };
   assert.equal(keeps(c, small, size(15)), true); assert.equal(keeps(c, small, size(16)), false); assert.equal(keeps(c, small, size(null)), false); assert.equal(keeps({ ...c, cap: 12 }, small, size(null)), true); assert.equal(keeps({ ...c, cap: undefined }, small), false);
-  const two = f({ size: ['small', 'mid'] }); assert.deepEqual([15, 16, 40, 41, null].map((n) => keeps(c, two, size(n))), [true, true, true, false, false], 'two sizes widen');
+  const two = f({ size: ['small', 'to30'] }); assert.deepEqual([15, 16, 30, 31, null].map((n) => keeps(c, two, size(n))), [true, true, true, false, false], 'two sizes widen');
   assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, off: [1, 2] })), 2);
 });
 test('by size: largest or smallest first, never counted after those, add-ons last', () => {
@@ -80,7 +80,7 @@ test('the address holds the filters, and nothing that is not one', () => {
   const x = f({ q: 'tax & trade/50%', fit: true, off: [5], units: [2, 3], work: ['exam'] }), to = (y) => '#/next/' + toAddress(y, NONE), ok = (k, v) => ({ off: [1, 2, 3, 4, 5], units: [1, 2, 3, 4], work: ['exam', 'noexam'], size: ['small', 'mid'] })[k]?.includes(v) ?? false;
   assert.equal(toAddress(NONE, NONE), ''); assert.equal(to(f({ off: [5], fit: true })), '#/next/fit=1&off=5'); assert.deepEqual(fromAddress(to(x), NONE, ok), x);
   assert.equal(fromAddress('#/next', NONE, ok), null); assert.equal(fromAddress('#/next/pr', NONE, ok), null); assert.deepEqual(fromAddress('#/next/off=9.5.x&work=drop&__proto__=1&zz=1&en=open', NONE, ok), f({ off: [5] }));
-  assert.deepEqual(fromAddress('#/next/units=2.3&small=1', NONE, ok), f({ units: [2, 3], size: ['small'] }), 'as older links say it'); assert.deepEqual(fromAddress('#/courses/when=fall.reg&size=mid', { when: [], reg: false, size: [] }, (_, v) => ['fall', 'mid'].includes(v)), { when: ['fall'], reg: true, size: ['mid'] }); assert.deepEqual([keeps({ m: [], req: [] }, f({ plan: true }), { planned: () => true }), keeps({ m: [], req: [] }, f({ plan: true }))], [true, false]);
+  assert.deepEqual(fromAddress('#/next/units=2.3&small=1', NONE, ok), f({ units: [2, 3], size: ['small'] }), 'as older links say it'); assert.deepEqual(fromAddress('#/courses/when=fall.reg&size=mid', { when: [], reg: false, size: [] }, (_, v) => ['fall', 'to30', 'to60'].includes(v)), { when: ['fall'], reg: true, size: ['to30', 'to60'] }, 'an old size opens the sizes that hold it'); assert.deepEqual([keeps({ m: [], req: [] }, f({ plan: true }), { planned: () => true }), keeps({ m: [], req: [] }, f({ plan: true }))], [true, false]);
 });
 
 test('another class at this time meets when the class does and fits the rest', () => {

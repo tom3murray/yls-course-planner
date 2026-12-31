@@ -85,6 +85,7 @@ function words(e) {
     return `is now taught by ${and(b)}.${a.length ? ` It was ${and(a)}.` : ''}`;
   }
   if (f === 'meets') return known ? `${e.was && NONE.test(e.was) ? 'now meets' : 'moved to'} ${now}.${e.was && NONE.test(e.was) ? ' No time was set before.' : was(e)}` : `${now ? 'no longer has a set meeting time' : 'has a new meeting time'}.${was(e)}`;
+  const set = f === 'exam' && /^(?:Scheduled, )?([A-Z][a-z]+ \d+)(?:, \d{4})?(?: at|,) (\d+:\d\d [AP]M)$/.exec(now ?? ''); if (set) return `has its exam set for ${set[1]}, ${set[2]}.${was(e)}`;
   if (f === 'exam') return known ? (e.was && NONE.test(e.was) ? `has an exam date: ${now}.` : `now lists its exam as ${now}.${was(e)}`) : `${now ? 'no longer has an exam date' : 'has a new exam date'}.${was(e)}`;
   if (f === 'units') return known ? `is now ${now} ${now === '1' ? 'unit' : 'units'}.${was(e)}` : 'has a new number of units.';
   if (f === 'cap') return known ? `now has ${now} seats.${was(e)}` : now ? `no longer shows its number of seats.${was(e)}` : 'has a new number of seats.';
