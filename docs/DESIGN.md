@@ -11,7 +11,7 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 | Tab 3 | **What changed** `#/changes` : updates to next term's classes | |
 
 - The header holds the brand, a two-part switch (Next semester, Long term) and Menu. The tabs of the current place sit in a second row. On a phone the switch is at the top and the tabs are the bottom bar.
-- **Courses is one page with two views.** The same list, search and filters. In "Next semester" a row is a class that runs next term (professor, times, units, exam or paper, how to enroll, enrollment, seats) and its button adds to the schedule. In "Long term" a row is a course across years (who teaches it, usual enrollment, when it has run and when to expect it) and its button adds to the plan or saves it. The page title and a line under it always say which: "Spring 2027 classes" or "All YLS courses, Fall 2001 to Spring 2027". Changing the view keeps the search words.
+- **Courses is one page with two views.** The same list, search and filters. In "Next semester" a row is a class that runs next term (professor, times, units, exam or paper, how to enroll, enrollment, seats) and its button adds to the schedule. In "Long term" a row is a course across years (who teaches it, usual enrollment, when it has run and when to expect it) and its button adds to the plan or saves it. The page title and a line under it always say which: "Spring 2027 classes" or "Every course from ... to ...". Changing the view keeps the search words.
 - Ancillary, in the Menu: Bidding and add/drop, Professors, Evaluations and backup, How this works. Professor names link to their pages everywhere.
 
 ## Rules
