@@ -14,14 +14,14 @@ export function usualTeachers(g, D) {
 }
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0);
 /** With whom, and how many people shared the curve: [{prof: [names], terms, lo, hi}], next term's professors first, then the most recent.
- *  lo and hi cover every class of theirs whose enrollment we know. People who only ever taught it together are one line. past: its rows from lib/past.js. lo and hi are null without enrollment data. sizes: {term: [enrolled]} of the terms we know.
+ *  lo and hi cover every class of theirs whose enrollment we know. People who only ever taught it together are one line.  lo and hi are null without enrollment data. sizes: {term: [enrolled]} of the terms we know.
  *  Terms in which no professor was named come last, with prof: []. */
-export function byProfessor(g, D, past = []) {
-  const by = new Map(), all = [...past, ...g.off], named = new Set(all.filter((o) => o.prof.length).map((o) => o.t)), now = (x) => x.terms.includes(D.next);
+export function byProfessor(g, D) {
+  const by = new Map(), all = g.off, named = new Set(all.filter((o) => o.prof.length).map((o) => o.t)), now = (x) => x.terms.includes(D.next);
   for (const o of all) for (const n of o.prof) by.get(n)?.push(o) ?? by.set(n, [o]);
   const lines = new Map(); for (const [n, l] of by) { const k = l.map((o) => o.id).join(), x = lines.get(k); x ? x.prof.push(n) : lines.set(k, { prof: [n], l }); }
   const termsOf = (l) => [...new Set(l.map((o) => o.t))].sort(), out = [...lines.values()].map(({ prof, l }) => {
-    const sizes = {}; for (const { t, n } of known(l.filter((o) => !o.past), D)) (sizes[t] ??= []).push(n);
+    const sizes = {}; for (const { t, n } of known(l, D)) (sizes[t] ??= []).push(n);
     const ns = Object.values(sizes).flat();
     return { prof, terms: termsOf(l), sizes, lo: ns.length ? Math.min(...ns) : null, hi: ns.length ? Math.max(...ns) : null };
   }).sort((a, b) => now(b) - now(a) || b.terms.filter((t) => t < D.next).at(-1)?.localeCompare(a.terms.filter((t) => t < D.next).at(-1) ?? '') || b.terms.length - a.terms.length);

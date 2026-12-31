@@ -46,7 +46,7 @@ export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sectio
 export function unitsOf(e, term, D) { // {v, lo, hi, max}
   if (!e.g) { const v = Math.max(0, Number(e.u) || 0); return { v, lo: 0, hi: 8, max: v }; }
   const s = sections(e.g, term, D), one = offeringOf(e, term, D), from = one ? [one] : s.length ? s : [listingOf(e, term, D)];
-  const lo = Math.min(...from.map((o) => o?.u ?? 3)), hi = Math.max(lo, ...from.map((o) => o?.u2 ?? o?.u ?? 3)), set = e.u != null && Number.isFinite(+e.u), v = set ? Math.min(hi, Math.max(lo, +e.u)) : lo;
+  const lo = Math.min(...from.map((o) => (o ?? D.old?.get(e.g))?.u ?? 3)), hi = Math.max(lo, ...from.map((o) => o?.u2 ?? o?.u ?? lo)), set = e.u != null && Number.isFinite(+e.u), v = set ? Math.min(hi, Math.max(lo, +e.u)) : lo;
   return { v, lo, hi, max: set ? v : hi };
 }
 export const rangeText = (lo, hi = lo) => `${lo === hi ? lo : `${lo}–${hi}`} ${lo === 1 && hi === 1 ? 'unit' : 'units'}`; // "8–9 units", the one way we write a range
@@ -84,7 +84,7 @@ export function takenMap(state, D) {
   }
   return m;
 }
-export const titleOf = (e, D) => e.custom || D.group.get(e.g)?.title || 'Course no longer in the catalog';
+export const titleOf = (e, D) => e.custom || (D.group.get(e.g) ?? D.old?.get(e.g))?.title || 'Course no longer in the catalog';
 export const chanceIn = (g, term, D) => (D.term.has(term) ? (sections(g, term, D).length ? 1 : 0) : D.group.get(g)?.fc?.[seasonOf(term)] ?? 0);
 
 // The nearest other open term where this course has a clearly better chance. null when there is none.

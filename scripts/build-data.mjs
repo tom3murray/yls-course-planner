@@ -72,14 +72,6 @@ const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(f
 const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m) => new Map([...m].filter(([, x]) => x.offered.some((id) => ahead(byId.get(id)))));
 await write('core.json', { terms, offerings, groups, profs });
 await write('next.json', { terms, offerings: offerings.filter(ahead), groups: some(groups), profs: some(profs) }); // the coming term alone: what the first page needs
-// The years before the catalog, from the printed bulletins (scripts/bulletins). An extra: a problem here leaves the last file in place.
-const BULLETINS = new URL('../bulletins/', RAW);
-if (existsSync(BULLETINS)) try {
-  const printed = await Promise.all((await readdir(BULLETINS)).filter((f) => /^\d{6}\.json$/.test(f)).sort().map(async (f) => JSON.parse(await readFile(new URL(f, BULLETINS), 'utf8'))));
-  const { file } = (await import('./bulletins/match.mjs')).packHistory(printed, { groups, offerings, terms, faculty: existsSync(new URL('faculty.json', BULLETINS)) ? JSON.parse(await readFile(new URL('faculty.json', BULLETINS), 'utf8')) : {} });
-  await writeFile(new URL('history.json', OUT), JSON.stringify(file) + '\n');
-  console.log(file.rows.length, 'classes from the bulletins,', file.groups.length, 'courses');
-} catch (e) { console.log('WARNING the bulletin years were left out:', e.message); }
 const recent = allRaws.filter((r) => r.term >= next);
 let changes = [];
 try { changes = publishedChanges({ own: changelog, yls, raws: recent, next }); }

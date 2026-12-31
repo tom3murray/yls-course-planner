@@ -47,7 +47,7 @@ const SHORTHAND = [
   ['sfalp', 'san francisco affirmative litigation', true],
   ['schell|lowenstein clinic', 'lowenstein', true],
 ];
-// Topics in the words people use, and the titles they stand for (checked against every title from 2001 to 2027). A title that has
+// Topics in the words people use, and the titles they stand for (checked against every title in the catalog). A title that has
 // the word itself comes first. `only`, as above, where the letters alone would match other words (AI, aid).
 const TOPICS = [
   ['death penalty|capital punishment|executions?|death row', 'capital punishment'],
@@ -66,7 +66,6 @@ const TOPICS = [
   ['vote|votes|voters?|voting|voting rights|elections?|redistricting|gerrymandering|campaign finance', '\\belections?\\b|electionlaw|law of democracy'],
   ['taxes|taxation|irs', '\\btax'],
   ['inheritance|estates?|estate planning|probate', 'trusts? and estates|estate (planning|and gift|gift)'],
-  ['sports?|athletes?|nil|gambling', '\\bsports?\\b'],
   ['healthcare|health care|health|medicine|medical|doctors?|hospitals?|public health', 'health|\\bmedic(al|ine)\\b|bioethics|food and drug'],
   ['bioethics|medical ethics', 'bioethics|medical ethics|medicine ethics'],
   ['drugs?|marijuana|cannabis|pharma|opioids?|fda', '\\bdrugs?\\b'],
@@ -95,7 +94,6 @@ const TOPICS = [
   ['poverty|inequality|welfare|poor', 'poverty|inequality|welfare|social justice'],
   ['trade|tariffs?|international trade|globalization', '\\btrade\\b|international economic|globaliz'],
   ['art|museums?|music|fashion|film|entertainment', '\\b(arts?|museums?|music|musical|film|entertainment|fashion)\\b', true],
-  ['aliens?|space|outer space', '\\bouter space'],
 ];
 const ALIASES = new Map();
 for (const [list, topic] of [[TOPICS, true], [SHORTHAND, false]]) for (const [says, re, only] of list) { const x = { re: new RegExp(re), only, topic };
@@ -189,7 +187,7 @@ export function makeSearch(D) {
   }
 
   // The professors a search names: [name]. Every word must be a name of theirs, whole or (when no title starts that way) its first letters. Too many
-  // people, such as everyone called John, is no answer. names: () => every name there is, also of those who left before the catalog.
+  // people, such as everyone called John, is no answer. names: () => every name there is.
   let all = null; const names = () => (all ??= [...new Set([...D.profs.map((p) => p.name), ...D.groups.flatMap((g) => g.off.flatMap((o) => o.prof))])].map((n) => [n, words(norm(n))]));
   function find(q) {
     const want = words(norm(q)).filter((w) => !STOP.has(w)); if (!want.length || want.length > 4 || ALIASES.has(want.join(' '))) return [];
@@ -221,15 +219,14 @@ export function makeSearch(D) {
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
   const api = {
     offerings(term, q) { if (blank(q)) return null; const l = run(offDocs().get(term) ?? [], q), who = people(q), theirs = (o) => o.prof.some((n) => who.includes(n)); return who.length ? l.sort((a, b) => theirs(b) - theirs(a)) : l; },
-    // Next term's courses are ahead of equal ones. One that no longer runs comes after every current course that really matches, even
-    // when the search is its whole title: "Criminal Procedure" last ran in 2005.
-    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (!g.offered.length ? g.off.at(-1).t.slice(2, 4) / 10 : (real ? CURRENT : 5) + (g.offered.at(-1).startsWith(D.next) ? 3 : 0))), who = people(q); return who.length ? byPerson(l, who) : l; },
+    // Next term's courses are ahead of equal ones.
+    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (real ? CURRENT : 5) + (g.offered.at(-1).startsWith(D.next) ? 3 : 0)), who = people(q); return who.length ? byPerson(l, who) : l; },
     profs: (q) => (blank(q) ? null : run(profDocs(), q)),
     /** Do so few titles have these very words that the descriptions are worth reading? */
     wantsDesc(q, term) {
       const w = words(norm(q)).filter((x) => !STOP.has(x)); const x = ALIASES.get(w.join(' ')); if (w.join('').length < 3 || /\d/.test(q) || (x && (x.only || !x.topic)) || people(q).length) return false; // shorthand (IP, PR) is not in any description
       const docs = term ? offDocs().get(term) ?? [] : grpDocs(); let n = 0;
-      for (const d of docs) if ((term || d.x.offered?.length) && w.every((x) => d.tw.some((y) => y.startsWith(x) && (x.length > 3 || y === x))) && (++n > 2 || w.length > 2)) return false; // three words of one title are that title
+      for (const d of docs) if (w.every((x) => d.tw.some((y) => y.startsWith(x) && (x.length > 3 || y === x))) && (++n > 2 || w.length > 2)) return false; // three words of one title are that title
       return true;
     },
     /** Classes of these terms whose description has the words: [offering], most mentions first. The phrase as typed counts; its words apart only when no class has the phrase. */

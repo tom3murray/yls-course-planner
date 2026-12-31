@@ -5,6 +5,7 @@ import * as P from '../lib/planops.js';
 import { ONE_OF } from '../lib/requirements.js';
 import { edit } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
+import { loadOld } from '../lib/old.js';
 import { blank } from '../lib/store.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { totals, conflicts } from '../lib/schedule.js';
@@ -32,6 +33,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
+  if (data.plan) await loadOld(D, Object.values(data.plan).flat().map((e) => e.g));
   return data.kind === 'schedule' ? schedule(el, { D, store, data }) : plan(el, { D, store, data });
 }
 

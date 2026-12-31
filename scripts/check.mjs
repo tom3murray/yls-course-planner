@@ -62,7 +62,6 @@ const jobs = {
   syntax: syntax(), rules: rules(), size: size(),
   unit: run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
   data: run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
-  bulletins: run(['scripts/bulletins/review.mjs']),
   chaos: run(['tests/chaos/run.mjs']),
   offline: run(['tests/chaos/offline.mjs']),
   e2e: run(['tests/e2e/run.mjs']),

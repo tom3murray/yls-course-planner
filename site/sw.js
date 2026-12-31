@@ -91,7 +91,7 @@ async function download(url) {
   return res.ok ? new Response('The file did not arrive whole', { status: 502 }) : res;
 }
 
-const LIST = /\/(core|next)\.json$/, SETTLED = /\/(core|next|enrollment|history)\.json$/;
+const LIST = /\/(core|next)\.json$/, SETTLED = /\/(core|next|enrollment|old-courses)\.json$/;
 const young = (res) => Date.now() - Date.parse(res.headers.get('date')) < DAY; // when the server sent it, or last confirmed it
 
 // A saved copy answers at once if it may (see the top), or if the network is down or takes longer than TIMEOUT. The download carries on.

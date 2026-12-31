@@ -1,5 +1,6 @@
 // The Courses page: next term's classes (#/next) and every course (#/courses).
 import { assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '../helpers.mjs';
+import { encodeShare } from '../../../site/js/lib/share.js';
 
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, L = data.nextTerm.label;
 const sched = (...picks) => ({ ...mine, sched: { [next]: { active: 0, list: [{ name: 'A', picks }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } });
@@ -51,7 +52,7 @@ export default {
     const nx = nextOfferings.find((o) => o.title === 'Evidence') ?? nextOfferings[0], state = { ...sched(nx.crn), interest: { antitrust: 'want' }, plan: { 202703: [{ g: 'family-law' }] } };
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state }), p = s.page, hash = () => p.evaluate(() => location.hash), shown = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.gid)), count = async () => parseInt(await p.locator('main .count').innerText(), 10);
-      await s.goto('courses'); await p.getByText('Fall 2001 to').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); const mine = p.locator('[data-filter=plan]');
+      await s.goto('courses'); await p.getByText('Fall 2023 to').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); const mine = p.locator('[data-filter=plan]');
       assert.match(await mine.locator('option').nth(2).innerText(), /^If there’s room \(1\)$/); await mine.selectOption('room'); if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/plan=room'); assert.deepEqual(await shown(), ['antitrust']);
       await p.getByRole('link', { name: 'Antitrust' }).click(); await p.getByRole('heading', { level: 1, name: 'Antitrust' }).waitFor(); await p.goBack(); await p.getByRole('button', { name: 'Remove filter: If there’s room' }).waitFor(); assert.deepEqual(await shown(), ['antitrust']);
       await nav(p, 'courses/plan=in'); const inPlan = await shown(); assert.ok(inPlan.includes('family-law') && inPlan.includes(nx.g) && inPlan.includes('torts-and-regulation-i') && !inPlan.includes('antitrust'), 'a term, the schedule and what was taken');
@@ -71,7 +72,7 @@ export default {
     const core = structuredClone({ v: 1, next: data.next, checkedAt: data.checkedAt, examsCheckedAt: data.examsCheckedAt, terms: data.terms, offerings: data.offerings, groups: data.groups.map(({ off, ...g }) => g), profs: data.profs.map(({ off, ...p }) => p) });
     core.terms.unshift({ code: '200503', label: 'Fall 2005', season: 'fall', year: 2005 });
     for (let i = 0; i < 3000; i++) { core.groups.push({ id: 'old-' + i, title: 'Old course ' + i }); core.offerings.push({ t: '200503', crn: String(90000 + i), num: '1', sec: '01', g: 'old-' + i, title: 'Old course ' + i, prof: [], ...(i % 2 ? { u: 3 } : {}) }); }
-    const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.page.route('**/history.json', (r) => r.fulfill({ json: { v: 1, terms: [], files: [], groups: [], profs: [], titles: [], rows: [] } })); await s.goto('courses');
+    const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.goto('courses');
     assert.match(await s.page.locator('main').innerText(), /Fall 2005 to/);
     await search(s).fill('old course'); await s.page.waitForTimeout(400); assert.ok((await s.page.locator('.crow').count()) <= 120);
     await s.page.evaluate(() => scrollTo(0, 1e5)); await s.page.waitForTimeout(500);
@@ -80,7 +81,7 @@ export default {
     await nav(s.page, 'about'); await s.page.goBack(); await s.page.waitForTimeout(1200); assert.equal(await at(), was, 'Back returns to the same row');
   },
   async 'search: a professor first, topics in plain words, and descriptions only when titles do not say'(t) {
-    const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByText('Fall 2001 to').waitFor();
+    const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByText('Fall 2023 to').waitFor();
     await search(s).fill('death penalty'); await p.locator('.crow', { hasText: /^Capital Punishment/ }).first().waitFor();
     await search(s).fill('insanity defense'); await p.getByRole('heading', { name: 'Mentioned in the description' }).waitFor();
     const who = data.profs.find((x) => x.name === 'James Forman') ?? data.profs[0]; await search(s).fill(who.name); await p.getByText(/ taught this in (Fall|Spring) \d{4}/).first().waitFor(); assert.equal(await p.getByText('Mentioned in the description').count(), 0);
@@ -107,17 +108,15 @@ export default {
     await p.goBack(); await p.locator('dialog').waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => location.hash), '#/next');
     await at(0).click(); await p.locator('dialog[open]').waitFor(); await p.locator('.tabs').getByRole('link', { name: 'Schedule' }).click(); await p.waitForFunction(() => location.hash === '#/'); assert.equal(await p.locator('dialog[open]').count(), 0); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => location.hash), '#/next', 'one step back');
   },
-  async 'every year: the bulletins load only for the long term, and a course that stopped says when it last ran'(t) {
+  async 'a course from before the catalog keeps its name in an old plan, a shared plan and its address, and its file loads only then'(t) {
+    const old = { v: 1, profile: { start: '202403', grad: '202705' }, plan: { 202503: [{ g: 'capital-punishment-clinic' }] }, interest: { 'capital-punishment-clinic': 'want' } }, link = 's/' + await encodeShare({ kind: 'plan', start: '202403', grad: '202701', plan: { 202503: [{ g: 'capital-punishment-clinic' }] } });
     for (const width of [1280, 360]) {
-      const s = await t.open({ width, height: 844, state: mine }), asked = []; s.page.on('request', (r) => { if (r.url().includes('history.json')) asked.push(r.url()); });
-      await s.goto('next'); await s.page.waitForTimeout(500); assert.equal(asked.length, 0, 'next semester never needs it');
-      await nav(s.page, 'courses'); await s.page.getByText('Fall 2001 to').waitFor(); assert.equal(asked.length, 1);
-      assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) > data.groups.length + 500);
-      await search(s).fill('capital punishment clinic'); const row = s.page.locator('.crow', { hasText: 'Capital Punishment Clinic' }).filter({ hasText: 'Spring 2019' }).first(); await s.page.waitForTimeout(400); await row.waitFor(); assert.match(await row.innerText(), /Not listed since (then|Spring 2019)/); assert.equal(await row.getByRole('button', { name: /Add/ }).count(), 0);
-      await row.getByRole('link', { name: /Capital Punishment Clinic/ }).click(); await s.page.getByText('Not listed since Spring 2019.').waitFor(); assert.match(await s.page.locator('.hist-past tbody a').first().getAttribute('href'), /^https:\/\/bulletin\.yale\.edu\/.*#page=\d+$/);
-      for (const to of ['course/administrative-law', 'prof/judith-resnik']) {
-        await nav(s.page, to); const more = s.page.getByText('Show earlier years (bulletin)'); await more.click(); await s.page.locator('.hist-past tbody tr').first().waitFor();
-        assert.ok(!/Not stated|undefined|null/.test(await s.page.locator('.hist-past').innerText())); assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+      const s = await t.open({ width, height: 844, state: mine }), asked = []; s.page.on('request', (r) => { if (r.url().includes('old-courses.json')) asked.push(r.url()); });
+      for (const to of ['next', 'courses', 'plan', 'course/evidence']) await nav(s.page, to); await s.page.waitForTimeout(400); assert.equal(asked.length, 0, 'nobody else needs it'); await s.close();
+      for (const [state, to] of [[old, 'plan'], [undefined, link], [undefined, 'course/capital-punishment-clinic']]) {
+        const x = await t.open({ width, height: 844, state }); await x.goto(to); await x.page.getByText('Capital Punishment Clinic').first().waitFor({ state: 'attached' }); assert.deepEqual(x.problems, []);
+        if (to.startsWith('course')) { assert.match(await x.page.locator('main').innerText(), /This site covers Fall 2023 on/); await x.page.getByRole('link', { name: 'See the course list' }).click(); await x.page.getByRole('heading', { level: 1, name: 'All YLS courses' }).waitFor(); }
+        if (process.env.SHOTS) await x.page.screenshot({ path: `${process.env.SHOTS}/${to.split('/')[0]}-${width}.png` }); await x.close();
       }
     }
   },

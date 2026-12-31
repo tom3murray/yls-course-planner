@@ -92,11 +92,9 @@ test('the maintainer tool reads only four fields of a catalog export', async () 
   const got = await readRows(Buffer.from(JSON.stringify({ exportedAt: '2026-11-20T10:00:00Z', catalog: [{ TermCode: '202603', CRN: '90001', Enrolled: 5, MaxCapacity: 9, Title: 'secret' }] })));
   assert.deepEqual(got, { rows: [['202603', '90001', 5, 9]], asOf: '2026-11-20' });
 });
-test('who has taught a course: earlier years add terms, never enrollment, and a team is one line', () => {
-  sz.useSizes({ [D.terms[0].code]: {} }); const g = D.groups.find((x) => x.off.length && x.off.every((o) => o.prof.length)), old = (t, prof) => ({ id: t + prof, t, g: g.id, prof, req: [], past: true });
-  const l = byProfessor(g, D, [old('200103', ['Old One', 'Old Two']), old('200201', ['Old One', 'Old Two']), old('200203', [])]);
-  assert.deepEqual(l.at(-2), { prof: ['Old One', 'Old Two'], terms: ['200103', '200201'], sizes: {}, lo: null, hi: null }); assert.deepEqual(l.at(-1), { prof: [], terms: ['200203'], sizes: {}, lo: null, hi: null });
-  assert.equal(byProfessor(g, D).at(-1).prof.length > 0, true); sz.useSizes(null);
+test('who has taught a course: a team is one line, and a term without a name comes last', () => {
+  sz.useSizes({}); const o = (t, prof) => ({ id: t + prof, t, g: 'x', prof, req: [] }), l = byProfessor({ id: 'x', off: [o('202303', ['Old One', 'Old Two']), o('202401', ['Old One', 'Old Two']), o('202403', [])] }, D);
+  assert.deepEqual(l, [{ prof: ['Old One', 'Old Two'], terms: ['202303', '202401'], sizes: {}, lo: null, hi: null }, { prof: [], terms: ['202403'], sizes: {}, lo: null, hi: null }]); sz.useSizes(null);
 });
 test('on real data every range agrees with the table of past classes, and a professor\'s with theirs', () => {
   const core = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))); sz.useSizes(JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms);
