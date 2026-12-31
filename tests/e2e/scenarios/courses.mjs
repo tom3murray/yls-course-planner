@@ -29,13 +29,13 @@ export default {
     await nav(s.page, ''); await nav(s.page, 'next'); assert.equal(await count(), both, 'kept on the way back');
     await s.page.getByRole('button', { name: 'Remove filter: 3 units' }).click(); assert.equal(await count(), exam);
     await s.page.getByRole('button', { name: 'Remove filter: Exam' }).click(); assert.equal(await count(), all);
-    await nav(s.page, 'next/pr'); assert.ok(await s.page.getByRole('button', { name: 'Remove filter: Professional responsibility' }).isVisible()); assert.equal(await s.page.evaluate(() => location.hash), '#/next');
+    await nav(s.page, 'next/pr'); assert.ok(await s.page.getByRole('button', { name: 'Remove filter: Professional responsibility' }).isVisible()); assert.equal(await s.page.evaluate(() => location.hash), '#/next/req=pr');
   },
   async 'each view keeps its own words, and no match in next term leads to all years'(t) {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
     const s = await t.open({ state: mine }); await s.goto('courses'); await search(s).fill('tax');
     await nav(s.page, 'next'); assert.equal(await search(s).inputValue(), ''); await nav(s.page, 'courses'); assert.equal(await search(s).inputValue(), 'tax'); await nav(s.page, 'next'); await search(s).fill(old.title + ' zzzz');
-    await s.page.getByRole('link', { name: 'Search all years' }).click(); await s.page.waitForFunction(() => location.hash === '#/courses'); await t.ready(s.page);
+    await s.page.getByRole('link', { name: 'Search all years' }).click(); await s.page.waitForFunction(() => location.hash.startsWith('#/courses')); await t.ready(s.page);
     assert.equal(await search(s).inputValue(), old.title + ' zzzz'); assert.equal(await s.page.locator('h1').innerText(), 'All YLS courses');
   },
   async 'long term: add to the plan, take it out, and only courses taught lately'(t) {
@@ -43,8 +43,28 @@ export default {
     await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
     assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
     await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
-    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); const since = s.page.getByLabel('Taught since'); await since.selectOption({ index: 1 });
+    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); const since = s.page.getByLabel('Offered since'); await since.selectOption({ index: 1 });
     assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
+  },
+  async 'long term filters: my plan, counts beside each choice, the address, Back and a shared link'(t) {
+    const nx = nextOfferings.find((o) => o.title === 'Evidence') ?? nextOfferings[0], state = { ...sched(nx.crn), interest: { antitrust: 'want' }, plan: { 202703: [{ g: 'family-law' }] } };
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state }), p = s.page, hash = () => p.evaluate(() => location.hash), shown = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.gid)), count = async () => parseInt(await p.locator('main .count').innerText(), 10);
+      await s.goto('courses'); await p.getByText('Fall 2001 to').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); const mine = p.locator('[data-filter=plan]');
+      assert.match(await mine.locator('option').nth(2).innerText(), /^If there’s room \(1\)$/); await mine.selectOption('room'); if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/plan=room'); assert.deepEqual(await shown(), ['antitrust']);
+      await p.getByRole('link', { name: 'Antitrust' }).click(); await p.getByRole('heading', { level: 1, name: 'Antitrust' }).waitFor(); await p.goBack(); await p.getByRole('button', { name: 'Remove filter: If there’s room' }).waitFor(); assert.deepEqual(await shown(), ['antitrust']);
+      await nav(p, 'courses/plan=in'); const inPlan = await shown(); assert.ok(inPlan.includes('family-law') && inPlan.includes(nx.g) && inPlan.includes('torts-and-regulation-i') && !inPlan.includes('antitrust'), 'a term, the schedule and what was taken');
+      await p.getByRole('button', { name: /^Remove filter/ }).click(); assert.equal(await hash(), '#/courses'); assert.equal(await count(), all); await search(s).fill('tax & trade/50%'); await p.waitForFunction(() => /q=/.test(location.hash)); await p.reload(); await t.ready(p); assert.equal(await search(s).inputValue(), 'tax & trade/50%');
+      await nav(p, 'courses/size=huge&when=fall&junk=1&kind=nope'); assert.equal(await p.getByRole('button', { name: /^Remove filter/ }).count(), 2); assert.equal(await hash(), '#/courses/when=fall&size=huge');
+      await nav(p, 'courses/size=huge'); await p.getByRole('heading', { name: 'These might match, but our record does not say' }).waitFor({ state: 'attached' }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await s.close();
+    }
+  },
+  async 'next term: no Fridays in one click, and what clashes comes after what fits'(t) {
+    const [a, b] = clashingPair(), s = await t.open({ state: sched(a.crn) }), p = s.page; await s.goto('next');
+    await p.getByRole('heading', { name: 'Clash with my schedule' }).waitFor({ state: 'attached' }); const heads = await p.locator('.cpart').evaluateAll((l) => l.map((e) => e.textContent)); assert.equal(heads[0], 'On my schedule'); assert.equal(heads[1], 'Fit my schedule');
+    await p.getByLabel('Order').selectOption('name'); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'by name it is one alphabet'); await p.locator(`article[data-id="${b.id}"]`).waitFor({ state: 'attached' });
+    await p.getByRole('button', { name: 'Filters' }).click(); await p.getByRole('button', { name: /^Fri/ }).click(); await p.getByRole('button', { name: 'Remove filter: No class on Friday' }).waitFor();
+    const left = new Set(await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))); for (const o of nextOfferings) if (o.m.some((m) => m[0] === 5) && !o.req.includes('first')) assert.ok(!left.has(o.id), o.title);
   },
   async 'a very long list with missing facts stays small in the page and keeps its place'(t) {
     const core = structuredClone({ v: 1, next: data.next, checkedAt: data.checkedAt, examsCheckedAt: data.examsCheckedAt, terms: data.terms, offerings: data.offerings, groups: data.groups.map(({ off, ...g }) => g), profs: data.profs.map(({ off, ...p }) => p) });

@@ -15,6 +15,7 @@ test('when to expect a course: a posted class is a fact, the rest is our estimat
   const D = { next: '202701' }, on = new Set(['202503']);
   assert.deepEqual(expectWords({ fc: { fall: 1 }, off: [{ t: '202603', prof: ['Akhil Reed Amar'] }, { t: '202701', prof: ['Garrett West'] }] }, new Set(['202701']), D), ['Spring 2027', '']); assert.deepEqual(expectWords({ fc: { fall: 0.2, spring: 0.7 } }, on, D), ['Likely Spring 2028', 'our estimate']);
   assert.deepEqual(expectWords({ fc: { fall: 0.3, spring: 0.1 } }, on, D), ['Maybe Fall 2027', 'our estimate']); assert.deepEqual(expectWords({}, on, D), ['Not expected soon', 'our estimate']);
+  const both = { fc: { fall: 0.8, spring: 0.8 } }; assert.equal(expectWords(both, on, D, 'spring')[0], 'Likely Spring 2028'); assert.deepEqual(expectWords(both, new Set(['202701']), D, 'fall'), ['Spring 2027', 'likely Fall 2027, our estimate']);
 });
 test('how to enroll, short enough for a table', () => {
   assert.equal(enrollHow({ en: 'limited' }), 'Limited'); assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required. Students should submit a brief statement of interest.'), 'Permission and application');

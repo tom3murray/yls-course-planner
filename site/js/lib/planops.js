@@ -1,7 +1,8 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
-import { isTransfer, isAway, termsOf, scheduled, tookIn } from './store.js';
+import { get, isTransfer, isAway, termsOf, scheduled, tookIn } from './store.js';
+import { D as coreD } from './data.js';
 import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
@@ -105,6 +106,12 @@ export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.in
 export function shelf(state, terms, D) { // saved courses with no term yet
   const placed = placedIn(state, terms);
   return Object.keys(state.interest).filter((g) => isSaved(state, g) && D.group.has(g) && !placed.has(g)).sort((a, b) => D.group.get(a).title.localeCompare(D.group.get(b).title));
+}
+/** Where a course stands in My plan: {term}, {term, taken: true}, {room: true, rank} for one without a term, or null. Next semester's schedule counts, because My plan shows it. */
+export function whereInPlan(gid, s = get(), D = coreD) {
+  const g = canonical(gid, D), ahead = [D.next, ...Object.keys(s.plan).filter((t) => t > D.next).sort()], term = ahead.find((t) => effectiveTerm(s, t, D).entries.some((e) => e.g && canonical(e.g, D) === g)); if (term) return { term };
+  const took = takenMap(s, D).get(g); if (took) return { term: took, taken: true };
+  const rank = shelf(s, ahead, D).findIndex((x) => canonical(x, D) === g); return rank < 0 ? null : { room: true, rank: rank + 1 };
 }
 
 // ---- picker order

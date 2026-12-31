@@ -36,3 +36,8 @@ test('units prefer the listing of that term, and a choice of sections gives a ra
   const o = [O('202603', '1', 'g', { u: 3 }), O('202701', '2', 'g', { u: 4 }), O('202701', '3', 'g', { u: 5 })], E = indexCore({ next: '202701', terms: [T('202603'), T('202701')], offerings: o, profs: [], groups: [{ id: 'g', title: 'g', offered: o.map((x) => x.id) }] });
   assert.equal(P.unitsOf({ g: 'g' }, '202603', E).v, 3); const u = P.unitsOf({ g: 'g' }, '202701', E); assert.deepEqual([u.v, u.max], [4, 5]); const s = state({ plan: { 202701: [{ g: 'g' }, { g: null, custom: 'x', u: 4 }] } }); assert.equal(P.termUnits(s, '202701', E).text, '8–9 units'); assert.equal(P.rangeText(1), '1 unit');
 });
+test('where a course stands in the plan: a term, taken, room for it, or nowhere', () => {
+  const s = state({ interest: { fallonly: 'want', biz: 'no' }, plan: { 202703: [{ g: 'biz' }] }, sched: { 202701: { active: 0, list: [{ name: 'A', picks: ['3'] }, { name: 'B', picks: ['4'] }, { name: 'C', picks: [] }] } } }), at = (g, x = s) => P.whereInPlan(g, x, D);
+  assert.deepEqual(at('springy'), { term: '202701' }, 'on the schedule'); assert.deepEqual(at('biz'), { term: '202703' }); assert.deepEqual(at('fallonly'), { room: true, rank: 1 }); assert.deepEqual(at('constitutional-law-i'), { term: '202603', taken: true });
+  assert.equal(at('biz', state({ interest: { biz: 'no' } })), null); assert.equal(at('no-such-course'), null); assert.equal(at('biz', blank()), null);
+});
