@@ -43,6 +43,8 @@ const cases = {
   },
   'deploy during a later visit': async (w, p) => { await p.goto(w.url); await h1(p); await settled(p); await p.reload(); await h1(p); w.st.v = 2; await p.waitForSelector('.update-note', { timeout: 10000 }); await go(p, 'data'); assert.deepEqual(await versions(p), [1]); await p.reload(); await h1(p); assert.deepEqual(await versions(p), [2]); },
   'broken course list': async (w, p) => { await p.goto(w.url); await h1(p); await settled(p); for (const bad of ['<html>Sign in</html>', '{"terms":[],"offerings":[]}', '{"terms":[{"co']) { w.st.core = Buffer.from(bad); await p.reload(); await h1(p); assert.doesNotMatch(await p.innerText('main'), /did not load/i); } w.st.down = true; await p.reload(); await h1(p); },
+  'a saved version that was thrown away is saved again': async (w, p) => { await p.goto(w.url); await h1(p); await settled(p); const count = () => p.evaluate(async () => { const k = (await caches.keys()).find((n) => /code-/.test(n)); return k ? (await (await caches.open(k)).keys()).length : 0; }), had = await count(); assert.ok(had > 20);
+    await p.evaluate(async () => { const k = (await caches.keys()).find((n) => /code-/.test(n)); await caches.delete(k); await caches.open(k); }); await p.reload(); await h1(p); for (let i = 0; i < 40 && (await count()) < had; i++) await p.waitForTimeout(200); assert.equal(await count(), had); assert.equal(await p.locator('.update-note').count(), 0); w.st.down = true; await p.reload(); await h1(p); },
 };
 let failed = 0;
 for (const [name, fn] of Object.entries(cases)) {

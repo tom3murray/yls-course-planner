@@ -74,7 +74,7 @@ async function route(again) {
   const key = entry(), was = tapped !== null && performance.now() - tapped < 1000, back = places.get(key) ?? (was && /^(next|courses|plan)$/.test(name) && !params.length ? left.get(name) : undefined); shown = key; viewing = name; tapped = null;
   const known = Object.hasOwn(ROUTES, name), turned = enter(known && name ? name : 'home') && !first;
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
-  const wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(h('div.wait')); }, 400), arrived = () => { clearTimeout(wait); document.querySelector('.wait')?.remove(); }; // a slow signal: say that the tap was heard
+  const busy = h('div.wait'), wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(busy); }, 400), arrived = () => { clearTimeout(wait); busy.remove(); }; // a slow signal: say that the tap was heard
   try { [mod] = await Promise.all([load(), light(name) || everything()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
   if (my !== token) return;
   current?.unmount?.(); current = null;
@@ -117,15 +117,14 @@ async function evals() {
 // takes its place; after that nothing may move under their hands, so a note offers a reload.
 let touched = false;
 for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true });
-const renew = async () => { await everything(true); await route(true); };
 
 // Offline copy and instant repeat visits (sw.js). Off on localhost unless the address has ?sw, so edits show at once.
 function offline() {
   const sw = navigator.serviceWorker;
   if (!sw || (['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw'))) return;
   const notes = new Set();
-  sw.addEventListener('message', (e) => {
-    if (/^(data|checked)$/.test(e.data?.type) && !touched) return renew().catch((x) => console.warn(x));
+  sw.addEventListener('message', async (e) => {
+    if (/^(data|checked)$/.test(e.data?.type) && !touched) try { await everything(true); if (!touched) return void await route(true); } catch (x) { return console.warn(x); } // touched while the list was on its way: then only the note
     const text = { data: 'The course list was updated.', code: 'A new version of this site is ready.' }[e.data?.type];
     if (!text || notes.has(e.data.type)) return;
     notes.add(e.data.type); document.querySelector('.update-note')?.remove();

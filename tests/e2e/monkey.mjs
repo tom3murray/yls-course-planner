@@ -184,10 +184,9 @@ const server = await startServer(+opt('port', 0)), browser = await launch({ loca
 await Promise.all(Array.from({ length: Math.min(2, +opt('jobs', 2)) }, async () => {
   while (at < FIRST + SEEDS) {
     const seed = at++; let r; try { r = await walk(browser, server.base, seed); } catch (e) { r = { found: [{ seed, step: 0, what: 'the walk itself failed: ' + e.message.split('\n')[0], trail: [] }], undone: 0 }; }
-    undone += r.undone; for (const f of r.found) { const k = kindOf(f.what); all.has(k) ? all.get(k).also.push(f.seed) : all.set(k, { ...f, also: [] }); }
+    undone += r.undone; for (const f of r.found) { const k = kindOf(f.what); all.has(k) ? all.get(k).also.push(f.seed) : (all.set(k, { ...f, also: [] }), console.log(`\nseed ${f.seed}, step ${f.step}: ${f.what}\n   ${f.trail.join('\n   ')}`)); }
   }
 }));
 await browser.close(); await server.stop();
-for (const f of all.values()) console.log(`\nseed ${f.seed}, step ${f.step}${f.also.length ? ` (also seeds ${f.also.join(', ')})` : ''}: ${f.what}\n   ${f.trail.join('\n   ')}`);
-console.log(`\nmonkey: ${SEEDS} walks of ${STEPS} steps, ${undone} undone, ${all.size} different problems, in ${((Date.now() - began) / 1000).toFixed(0)}s`);
+console.log(`\nmonkey: ${SEEDS} walks of ${STEPS} steps, ${undone} undone, ${all.size} different problems${[...all.values()].map((f) => f.also.length ? ` (seed ${f.seed}: also ${f.also.join(', ')})` : '').join('')}, in ${((Date.now() - began) / 1000).toFixed(0)}s`);
 process.exit(all.size ? 1 : 0);

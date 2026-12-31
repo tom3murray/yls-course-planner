@@ -32,5 +32,9 @@ const tests = {
       await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course/ }).first().tap(); await p.getByRole('dialog').getByRole('searchbox').waitFor(); assert.notEqual(await p.evaluate(() => document.activeElement.localName), 'input');
     }
   },
+  async 'no sheet can be pushed sideways'(t) {
+    const state = seeded(); const s = await t.open({ width: 390, height: 844, state }), p = s.page, d = p.locator('dialog[open]'), still = async (what) => { await d.waitFor(); await p.waitForTimeout(250); assert.deepEqual(await d.evaluate((e) => { e.scrollLeft = 50; return [e.scrollLeft, e.scrollWidth - e.clientWidth]; }), [0, 0], what); await p.keyboard.press('Escape'); await p.waitForFunction(() => !history.state?.dlg); };
+    await s.goto('plan'); await p.locator('.plan-card').last().tap(); await still('a course'); await p.getByRole('button', { name: /^Add a course to/ }).first().tap(); await still('the picker'); await nav(p, 'next'); await p.locator('.crow .offer-title').first().tap(); await still('a class');
+  },
 };
 export default tests;

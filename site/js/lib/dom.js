@@ -93,7 +93,7 @@ export function navigate(path) {
 export const nameOf = (e) => e.getAttribute('aria-label') ?? e.textContent;
 function refocus(opener) {
   requestAnimationFrame(() => {
-    const shown = (e) => e.getClientRects().length > 0, now = document.activeElement; if (now && now !== document.body && shown(now)) return; // a control that has just been hidden loses the focus a moment later
+    const shown = (e) => e.checkVisibility?.() ?? e.getClientRects().length > 0, now = document.activeElement; if (now && now !== document.body && shown(now)) return; // a control that has just been hidden loses the focus a moment later
     const host = stack.at(-1)?.d ?? document.getElementById('main'); if (!host) return;
     let to = opener?.el.isConnected && opener.el !== document.body && shown(opener.el) ? opener.el : null;
     if (!to && opener) to = [...host.querySelectorAll(opener.tag)].find((e) => shown(e) && (opener.id ? e.id === opener.id : opener.f ? e.dataset.f === opener.f : nameOf(e) === opener.name));
