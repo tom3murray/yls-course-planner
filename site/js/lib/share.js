@@ -1,5 +1,5 @@
 // Share links, device transfer and backup validation. Payload: '1' + base64url(deflate-raw(JSON)), or '0' + base64url(JSON).
-// Share links carry a schedule, or a plan with what the degree checklist needs (transfer, joint degree, terms away, earlier credit). Notes, bids, interest ratings and evaluations are never read here.
+// Share links carry a schedule, or a plan with what the degree checklist needs (transfer, joint degree, terms away, earlier credit). A plan also carries the list "If there's room", in order. Notes, bids and evaluations are never read here.
 import { blank, cleanCredit } from './store.js';
 
 const MAX_TEXT = 200000, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above any real schedule or term
@@ -43,11 +43,11 @@ function facts(p) {
   return Object.keys(out).length ? out : undefined;
 }
 // compact array form <-> object form
+const row = (e) => { const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a; };
+const unrow = (l) => (Array.isArray(l) ? l.map((e) => (Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6] } : null)) : null);
 function pack(o) {
   if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? ''];
-  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map((e) => {
-    const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a;
-  })])), ...(facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
+  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.slice(0, 60).map((e) => entry(e)).filter(Boolean).map(row)] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT];
   throw new Error('Unknown kind of link');
 }
@@ -59,9 +59,9 @@ function unpack(a) {
   }
   if (a[0] === 'p') {
     if (!isObj(a[3])) return null;
-    const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, Array.isArray(l) ? l.map((e) => Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6] } : null) : null]));
-    const plan = cleanPlan(raw);
-    return Object.keys(plan).length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }) } : null;
+    const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
+    const plan = cleanPlan(raw), room = (unrow(a[6]) ?? []).slice(0, 60).map((e) => entry(e)).filter(Boolean);
+    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }) } : null;
   }
   if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state }; }
   return null;

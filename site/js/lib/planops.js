@@ -8,7 +8,7 @@ export { isTransfer, isAway };
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
 export const KINDS = { outside: 'Course outside the Law School', research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', group: 'Reading group', field: 'Externship fieldwork', class: 'Law School course not in our list' };
 export const LOW = 12, HIGH = 16;
-const WEAK = 0.25;
+export const WEAK = 0.25;
 
 // ---- terms and years
 export const addTerms = (code, n) => { let c = code; for (let i = 0; i < n; i++) c = nextTermCode(c); return c; };
@@ -107,7 +107,7 @@ export const placedIn = (state, terms) => { const m = new Map(); for (const t of
 export const ROOM = 'If there’s room';
 export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.interest[g]);
 const isObj = (x) => !!x && typeof x === 'object', text = (x) => typeof x === 'string' && x.trim() !== '';
-const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), kind: KINDS[e.kind] ? e.kind : 'class' }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
+const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), ...(KINDS[e.kind] && { kind: e.kind }) }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
 function placedAnywhere(state, D) { // Map(group id -> {term} or {term, taken}): what is still ahead comes before what was taken
   const m = new Map();
   for (const t of [...new Set([D.next, ...Object.keys(state.plan).filter((t) => t > D.next)])].sort()) for (const e of effectiveTerm(state, t, D).entries) if (e.g) { const g = canonical(e.g, D); if (!m.has(g)) m.set(g, { term: t }); }
@@ -135,7 +135,16 @@ export function editRoom(state, D, fn) {
   const out = l.map(tidyEntry); all.forEach((e, i) => { if (!shown.includes(e) && !(e.g && kept.has(e.g))) out.splice(Math.min(i, out.length), 0, e); }); // a course that has a term now keeps its place
   if (out.length) (state.prefs ??= {}).room = out; else if (state.prefs) delete state.prefs.room;
 }
-export const shelf = (state, terms, D) => roomOf(state, D).filter((e) => e.g).map((e) => e.g);
+/** A course gets a term: it leaves the list. Returns its entry, or null. Call before it is put in the term. */
+export function leaveRoom(state, g, D) {
+  const { all } = roomParts(state, D), id = canonical(g, D), i = all.findIndex((e) => e.g === id); if (i < 0) return null;
+  const [{ again, ...e }] = all.splice(i, 1); for (const k of Object.keys(state.interest)) if (isSaved(state, k) && canonical(k, D) === id) delete state.interest[k];
+  if (all.length) state.prefs.room = all; else delete state.prefs.room; return e;
+}
+// What the student hopes for, in words. A paper or a reading has a supervisor.
+export const supervised = (e) => !e.g && (['research', 'reading'].includes(e.kind) || ['saw', 'sp'].includes(e.tag) || (!e.kind && /supervis|paper|writing/i.test(e.custom ?? '')));
+export const hopeText = (e) => (!e.prof ? '' : supervised(e) ? `Supervisor: ${e.prof}` : `Hoping for ${e.prof}`);
+export const likelyText = (e, term, D) => (e.g && term !== 'room' && term > D.next && !D.term.has(term) && D.group.has(e.g) ? `${chance(chanceIn(e.g, term, D))} in ${seasonOf(term)} (estimate)` : '');
 // Where a course is, for lists and filters: null, { term }, { term, taken: true }, or { room: true, rank } with rank 1 on top.
 let where = null; subscribe(() => { where = null; });
 export function whereIn(state, D) {
@@ -157,10 +166,10 @@ export const standing = (g, D) => {
   const last = [...new Set(g.off.map((o) => o.t))].sort().slice(-4), ns = g.off.filter((o) => last.includes(o.t)).map((o) => sizeOf(o, D)?.n ?? Math.min(o.cap ?? 0, 60) / 2);
   return Math.min(Math.max(0, ...ns), 80) / 80 * 0.7 + last.length / 4 * 0.3 - (NARROW.test(g.title) ? 0.5 : 0);
 };
-export function rankFor(term, state, D, groups) { // no groups given: browse, best first; given (search hits): keep offered ones first
+export function rankFor(term, state, D, groups) { // term 'room': any season will do // no groups given: browse, best first; given (search hits): keep offered ones first
   const placed = placedIn(state, Object.keys(state.plan)), first = term === state.profile.start && !isTransfer(state);
   return (groups ?? D.groups).map((g, i) => {
-    const p = chanceIn(g.id, term, D), like = +isSaved(state, g.id);
+    const p = term === 'room' ? Math.max(g.fc?.fall ?? 0, g.fc?.spring ?? 0) : chanceIn(g.id, term, D), like = +isSaved(state, g.id);
     return { g, p, placed: placed.get(g.id), s: groups ? (p >= WEAK ? 100 : 0) + like * 4 - i : Math.min(p, 0.5) * 2 + like * 2 + standing(g, D) - (placed.has(g.id) ? 3 : 0) };
   }).filter((x) => groups || (x.p > 0.05 && (first || !x.g.off.at(-1)?.req.includes('first')))).sort((a, b) => b.s - a.s || a.g.title.localeCompare(b.g.title));
 }

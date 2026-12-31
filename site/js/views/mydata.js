@@ -2,6 +2,8 @@
 import { h, mountIn, toast } from '../lib/dom.js';
 import { date, dayIn } from '../lib/format.js';
 import { encodeShare, decodeShare, makeBackup, readBackup } from '../lib/share.js';
+import { ROOM, roomOf } from '../lib/planops.js';
+import { catalog } from '../lib/store.js';
 import { evalsPanel } from '../components/evals.js';
 import { removeEvals } from '../lib/evals.js';
 import { siteBase, linkBox, saveFile } from '../components/share.js';
@@ -10,7 +12,7 @@ const summary = (s) => {
   const picks = Object.values(s.sched).reduce((n, x) => n + x.list.reduce((m, l) => m + l.picks.length, 0), 0);
   const planned = Object.values(s.plan).reduce((n, l) => n + l.length, 0);
   const n = (k, one) => `${k} ${k === 1 ? one : one.replace(/(class)$/, '$1e') + 's'}`;
-  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(Object.keys(s.interest).length, 'saved course')} and ${n(Object.keys(s.notes).length, 'note')}`;
+  return `${n(picks, 'scheduled class')}, ${n(planned, 'planned class')}, ${n(catalog() ? roomOf(s, catalog()).length : 0, 'course')} on “${ROOM}” and ${n(Object.keys(s.notes).length, 'note')}`;
 };
 // In-page confirmation in place of a browser popup.
 function confirmBox(slot, text, yes, onYes) {

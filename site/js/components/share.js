@@ -2,6 +2,7 @@ import { h, dialog, toast, icon } from '../lib/dom.js';
 import { termLabel, date } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
+import { ROOM, roomOf } from '../lib/planops.js';
 import { picksOf, schedOf, update } from '../lib/store.js';
 
 export const siteBase = () => location.origin + location.pathname;
@@ -57,15 +58,15 @@ export async function openShare({ D, store, kind, term }) {
     const x = schedOf(term, s);
     obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '' };
   } else {
-    if (!Object.values(s.plan).some((l) => l.length)) return toast('Add a class to your plan first, then share it.');
+    const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class to your plan first, then share it.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile };
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
   }
   const url = siteBase() + '#/s/' + await encodeShare(obj);
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   dialog(kind === 'schedule' ? 'Share this schedule' : 'Share your plan', h('div.share-body.stack',
     h('p', kind === 'schedule' ? `Anyone with this link sees the ${list.length === 1 ? 'class' : list.length + ' classes'} on this schedule as it is now. They cannot change it, and your notes are not included.`
-      : `Anyone with this link, such as your adviser, sees this plan as it is now: your courses, your units toward 83${s.profile.transfer ? ' with your transfer units' : s.profile.credit?.units ? ' with the units you finished earlier' : ''}, and the degree checklist. They cannot change it, and your notes are not included.`),
+      : `Anyone with this link, such as your adviser, sees this plan as it is now: your courses, the professors you hope for, ${obj.room?.length ? `your list “${ROOM}”, ` : ''}your units toward 83${s.profile.transfer ? ' with your transfer units' : s.profile.credit?.units ? ' with the units you finished earlier' : ''}, and the degree checklist. They cannot change it, and your notes are not included.`),
     linkBox(url, title)));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');

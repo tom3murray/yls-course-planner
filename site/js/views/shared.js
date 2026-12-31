@@ -73,11 +73,12 @@ function schedule(el, { D, store, data }) {
 
 function plan(el, { D, store, data }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
-  const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m)].filter(Boolean).join(' · '); };
+  const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m), !o?.prof.length && P.hopeText(e), P.likelyText(e, t, D)].filter(Boolean).join(' · '); };
   // The same checklist the student sees, worked out from what the link holds. Read only.
   const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan;
   const see = (id) => { const v = reqsView(theirs, D), i = [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); dialog(nameOf(i), h('div.stack', h('p', i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: true }).el;
+  const room = (data.room ?? []).filter((e) => !e.g || D.group.has(e.g));
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
   const view = h('a.btn', { href: '#/plan' }, 'Open my plan');
@@ -104,14 +105,15 @@ function plan(el, { D, store, data }) {
   const mine = open.length > 0 && own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',
     h('h1', 'A shared course plan'),
-    h('p', data.name ? `Named “${data.name}”. ` : '', data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1))}. ${data.profile?.transfer ? 'Transfer student. ' : ''}${data.profile?.joint ? 'Joint degree. ' : ''}`, 'This is a copy to read. The checklist speaks to the student who made it, and the registrar has the final word.'),
+    h('p', data.name ? `Named “${data.name}”. ` : '', data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. ${data.profile?.transfer ? 'Transfer student. ' : ''}${data.profile?.joint ? 'Joint degree. ' : ''}`, 'This is a copy to read. The checklist speaks to the student who made it, and the registrar has the final word.'),
     h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), open.length > 0 && h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
     terms[0] < next && h('p.small.muted', open.length ? 'Terms that are over are not copied, because your plan records what you took yourself.' : 'These terms are over, so this plan can be read but not copied.'),
     mine && h('p.small.muted', 'A new plan lets you compare theirs with yours. Copying into your plan adds the courses you do not have yet.'),
     h('div.shared-plan', panel, h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
         h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, t), e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`)))));
-    }))),
+    }), room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses to take if a term has space, first choice on top. Units here are not counted.'),
+      h('ol', { role: 'list' }, room.map((e) => h('li', h('strong', P.titleOf(e, D)), h('div.small.muted', words(e, 'room')))))))),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
   return { space: 'long' };
 }

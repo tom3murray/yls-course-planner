@@ -31,7 +31,7 @@ test('If there is room: old marks but "no" are on it by title, placed courses ar
   P.editRoom(s, D, (l) => { l.splice(1, 0, { g: null, custom: 'Own paper', kind: 'research', u: 3 }); l[0].prof = 'A B'; }); assert.deepEqual(g(), ['springy', 'Own paper', 'biz']); assert.equal(P.roomOf(s, D)[0].prof, 'A B');
   s.plan['202703'] = []; assert.deepEqual([...g()].sort(), ['Own paper', 'biz', 'fallonly', 'springy'], 'an old mark returns when its course leaves the term');
   P.editRoom(s, D, (l) => { l.splice(0, l.length); }); assert.deepEqual(s.interest, { x: 'no' }); assert.equal(s.prefs.room, undefined);
-  s.prefs.room = [null, 5, { g: 7 }, { custom: '' }, { g: 'gone', prof: 9 }, { custom: 'Fine', u: 'x', kind: 'odd' }]; assert.deepEqual(P.roomOf(s, D), [{ g: null, custom: 'Fine', kind: 'class' }], 'damaged data is skipped');
+  s.prefs.room = [null, 5, { g: 7 }, { custom: '' }, { g: 'gone', prof: 9 }, { custom: 'Fine', u: 'x', kind: 'odd' }]; assert.deepEqual(P.roomOf(s, D), [{ g: null, custom: 'Fine' }], 'damaged data is skipped');
 });
 test('a course on the list keeps its place while it is on the schedule, and one taken before can be put on it again', () => {
   const s = state({ interest: { biz: 'want', springy: 'want' } }), g = () => P.roomOf(s, D).map((e) => e.g); P.editRoom(s, D, (l) => { l.reverse(); }); assert.deepEqual(g(), ['springy', 'biz']);
