@@ -10,7 +10,7 @@ import { sizeWith } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
-import { openPlan, seasonChoice, termNote, whoLine } from '../components/addplan.js';
+import { openPlan, whenChoice, whoLine } from '../components/addplan.js';
 import { reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 
 // Loaded when first needed, to keep the first visit light.
@@ -131,7 +131,8 @@ undos = [], more = false;
       const to = [...targets(term, e), ...(!room && leaves(term) ? [ROOM] : [])];
       const when = [
         room && !e.g && seasonButtons(e.season, (k) => { const x = rank(i, null, k); if (x) { undos.push(x.undo); i = x.i; draw(); } }), room && !e.g && upDown(() => i, (x) => { undos.push(x.undo); i = x.i; draw(); }),
-        to.length > 0 && h('div', h('h3', room ? 'Pick the year' : 'Move to', g && to.some((t) => t !== ROOM && t > D.next) && h('span.muted.small.plan-est', 'Later terms are our estimate')), termChoices(e.g, to, (t) => { place(); moveTo(term, i, t); })),
+        g && !room && leaves(term) ? whenChoice(g, D, { on: term, crn: e.crn, terms: [...to.filter((t) => t !== ROOM), term], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== e.crn && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
+          : to.length > 0 && h('div', h('h3', room ? 'Pick the year' : 'Move to'), termChoices(e.g, to, (t) => { place(); moveTo(term, i, t); })),
       ];
       const hope = g && !secs.length && term > D.next && past.length > 0 && hopeFor(e, past, (v) => save((x) => { v ? (x.prof = v) : delete x.prof; }));
       const fields = !(room && g) && h('div.plan-pair',
@@ -143,7 +144,6 @@ undos = [], more = false;
         ns.map((n) => h('div.plan-note', h('p', n.long), n.to && btn('', `Move to ${termLabel(n.to)}`, () => { place(); moveTo(term, i, n.to); }), n.add && btn('', `Add ${n.add.title}`, () => { place(); act(`Added ${n.add.title} to ${termLabel(term)}.`, dropIn(term, term === D.next ? { g: n.add.g, crn: n.add.crn } : P.makeEntry(n.add.g, term, D))); }))),
         g && secs.length > 1 && !next && h('fieldset.plan-secs', h('legend', 'Professor and section'), secs.map((s) => h('label', h('input', { type: 'radio', name: 'plan-sec', 'data-k': 's' + s.crn, checked: s.crn === e.crn, onChange: () => save((x) => { x.crn = s.crn; }) }), h('span', h('strong', s.prof.join(', ') || `Section ${s.sec}, professor not posted`), h('span.muted.small', [part(s), meets(s.m)].filter(Boolean).join(' · ')), evalBadge(s))))),
         g && o && (next || secs.length === 1) && h('p', h('strong', o.prof.join(', ') || 'Professor not posted'), h('br'), h('span.muted', meets(o.m)), evalBadge(o) && [' ', evalBadge(o)]),
-        g && !room && leaves(term) && seasonChoice(g, D),
         !e.g && h('label', 'Title', h('input.input', { value: e.custom ?? '', maxlength: 120, 'data-k': 'title', onChange: (ev) => { const v = ev.target.value.trim(); if (v) keep((x) => { x.custom = v; }); } })),
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
         ...when,
@@ -164,13 +164,13 @@ undos = [], more = false;
   }
   function openWant(gid) { // the sheet every page shows for such a course, with its order and the professor hoped for
     const g = D.group.get(gid), at = () => list(ROOM).findIndex((e) => e.g === gid); const undos = []; let more = false;
-    const keep = (redraw, undo) => { undos.push(undo); redraw(); };
+    const keep = (redraw, undo) => { undos.push(undo); more = true; redraw(); };
     openPlan(g, { D, store, extra: { undos,
-      low: (redraw) => { const i = at(), e = list(ROOM)[i], past = teachers(g, D); return e && [upDown(at, (x) => keep(redraw, x.undo)), past.length > 0 && h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', e.prof && h('span.muted.small', P.hopeText(e))), h('div.stack', hopeFor(e, past, (v) => keep(redraw, change(ROOM, i, (x) => { v ? (x.prof = v) : delete x.prof; }))), h('p', h('a', { href: '#/course/' + encodeURIComponent(gid) }, 'Past classes and professors'))))]; } } });
+      low: (redraw) => { const i = at(), e = list(ROOM)[i], past = teachers(g, D); return e && [h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', e.prof && h('span.muted.small', P.hopeText(e))), h('div.stack', upDown(at, (x) => keep(redraw, x.undo)), past.length > 0 && hopeFor(e, past, (v) => keep(redraw, change(ROOM, i, (x) => { v ? (x.prof = v) : delete x.prof; }))), h('p', h('a', { href: '#/course/' + encodeURIComponent(gid) }, 'Past classes and professors'))))]; } } });
   }
   const hopeFor = (e, past, pick) => h('label', 'Professor you hope for', h('select.input', { 'data-k': 'prof', onChange: (ev) => pick(ev.target.value) }, h('option', { value: '' }, 'No preference'), past.map((x) => h('option', { value: x.name, selected: e.prof === x.name }, `${x.name} (taught ${x.times === 1 ? 'once' : x.times + ' terms'}, last ${termLabel(x.last)})`)), e.prof && !past.some((x) => x.name === e.prof) && h('option', { value: e.prof, selected: true }, e.prof)));
   function termChoices(g, from, pick) { // one button per term, with our estimate for the course there
-    return h('div.plan-when', from.map((t) => { const x = t !== ROOM && t > D.next && D.group.get(g), n = g && t === D.next ? P.sections(g, t, D) : []; return btn('', h('span', placeName(t), x && h('span.small', termNote(x, t, D)), n.length > 0 && h('span.small', n.length > 1 ? `${n.length} sections` : n[0].prof.length ? `With ${n[0].prof.join(' and ')}` : 'Listed')), () => pick(t)); }));
+    return h('div.plan-when', from.map((t) => { const n = g && t === D.next ? P.sections(g, t, D) : []; return btn('', h('span', placeName(t), n.length > 0 && h('span.small', n.length > 1 ? `${n.length} sections` : n[0].prof.length ? `With ${n[0].prof.join(' and ')}` : 'Listed')), () => pick(t)); }));
   }
 
   // ---- adding
