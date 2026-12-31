@@ -25,11 +25,11 @@ export default {
   },
   async 'add to plan offers only terms the student can use, and says when none is left'(t) {
     const spring = next.endsWith('01'), t1 = nextTermCode(next), t2 = nextTermCode(t1), g = data.groups.find((x) => !x.off.some((o) => o.t === next) && x.off.length > 2);
-    const ask = async (profile) => { const s = await t.open({ state: state({ profile }) }); await s.goto('course/' + g.id); await s.page.getByRole('button', { name: /^Add to plan/ }).first().click(); const d = s.page.getByRole('dialog'); await d.waitFor(); return d; };
+    const ask = async (profile) => { const s = await t.open({ state: state({ profile }) }); await s.goto('course/' + g.id); await s.page.getByRole('button', { name: /^Add to plan/ }).first().click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); const d = s.page.getByRole('dialog'); await d.waitFor(); await d.getByRole('button', { name: 'Either', exact: true }).click(); return d; };
     let d = await ask({ start: '202403', grad: t2, joint: true, away: [t1] }); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t1)) }).count(), 0); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t2)) }).count(), 1); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(nextTermCode(t2))) }).count(), 0);
     d = await ask({ start: t1, grad: null, joint: false }); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t1)) }).count(), 0, 'the school assigns the first term');
-    d = await ask({ start: spring ? '202403' : '202501', grad: next, joint: false }); assert.match(await d.innerText(), new RegExp(`No term is left for this course[^]*not offered in ${termLabel(next)}, the last term`)); await d.getByRole('button', { name: 'Change my dates' }).click(); await d.page().getByRole('dialog', { name: 'Your time at YLS' }).waitFor();
-    d = await ask({ start: '202203', grad: prior, joint: false }); assert.match(await d.innerText(), new RegExp(`Your plan ends in ${termLabel(prior)}`));
+    d = await ask({ start: spring ? '202403' : '202501', grad: next, joint: false }); assert.match(await d.innerText(), /No term is left for it in your plan/); await d.getByRole('button', { name: 'Change my dates' }).click(); await d.page().getByRole('dialog', { name: 'Your time at YLS' }).waitFor();
+    d = await ask({ start: '202203', grad: prior, joint: false }); assert.match(await d.innerText(), /No term is left for it in your plan/);
   },
   async 'a double click opens one dialog, and it stays open'(t) {
     const { a } = sample(), s = await t.open({ state: state({ sched: sched([a.crn]) }) }); await s.page.route('**/details.js', async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });

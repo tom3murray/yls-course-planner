@@ -60,7 +60,7 @@ export default {
   },
   async 'long term: add to the plan, take it out, and only courses taught lately'(t) {
     const s = await t.open({ state: mine }); await s.goto('courses'); const all = parseInt(await s.page.locator('main .count').innerText(), 10);
-    await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
+    await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
     assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
     await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
     await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await tick(s.page, 'when', 'Offered regularly');

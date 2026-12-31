@@ -1,7 +1,8 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
-import { get, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
+import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
+import { regularity } from './regular.js';
 import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
@@ -113,10 +114,14 @@ export function status(e, term, terms, D) {
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
 
-// ---- "If there's room": the one list of courses without a term, first choice on top.
+// ---- "Want to take": every course without a year, in three groups by semester, first choice on top.
 // state.interest says which courses are on it (every mark of an older version but "no"), so an older copy of the site in another tab cannot lose one.
 // state.prefs.room holds the order, with what the student noted: [{ g, prof?, u?, tag? } or an own item { custom, kind, u }].
-export const ROOM = 'If there’s room';
+// state.prefs.season holds the semester: { groupId or 'own:' + title: 'fall' | 'spring' | 'either' }. Without one the catalog decides (lib/regular.js).
+export const ROOM = 'Want to take', SEASONS = ['fall', 'spring', 'either'], SEASON = { fall: 'Fall', spring: 'Spring', either: 'Either' };
+export const seasonFor = (g, D) => (D.group.has(g) ? regularity(D.group.get(g), D).season : 'either'); // where a course starts
+export const termSeason = (t) => (['fall', 'spring'].includes(seasonOf(t)) ? seasonOf(t) : 'either');
+const wantKey = (e, D) => (e.g ? canonical(e.g, D) : 'own:' + e.custom);
 export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.interest[g]);
 const isObj = (x) => !!x && typeof x === 'object', text = (x) => typeof x === 'string' && x.trim() !== '';
 const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), ...(KINDS[e.kind] && { kind: e.kind }) }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
@@ -134,34 +139,44 @@ function roomParts(state, D) { // all: every entry in order. shown: those withou
   }
   const name = (g) => D.group.get(g)?.title ?? g; // not ordered yet: by title, as older versions showed them
   all.push(...[...saved].sort((a, b) => name(a).localeCompare(name(b))).map((g) => ({ g })));
+  const kept = new Map(Object.entries(isObj(state.prefs?.season) ? state.prefs.season : {}).filter(([, v]) => SEASONS.includes(v)).map(([k, v]) => [canonical(k, D), v]));
+  for (const e of all) e.season = kept.get(wantKey(e, D)) ?? (e.g ? seasonFor(e.g, D) : 'either');
   return { all, shown: all.filter((e) => !e.g || (D.group.has(e.g) && (!placed.has(e.g) || (e.again && placed.get(e.g).taken)))), placed };
 }
 export const roomOf = (state, D) => roomParts(state, D).shown;
-/** Change the list inside store.update: fn gets the entries on it, in order, and mutates them. */
+/** The same as { fall, spring, either }. i: the place in roomOf(). */
+export const wantOf = (state, D) => { const l = roomOf(state, D).map((e, i) => ({ e, i })); return Object.fromEntries(SEASONS.map((k) => [k, l.filter((x) => x.e.season === k)])); };
+/** Puts entry e in a group of the list l: before the group's n-th course, or at its end. Used inside editRoom. */
+export function putIn(l, e, season, n) { e.season = season; const next = n == null ? null : l.filter((x) => x.season === season)[n]; l.splice(next ? l.indexOf(next) : l.length, 0, e); }
+const saveRoom = (state, l, D) => { // each course with its semester
+  const p = (state.prefs ??= {}); if (!l.length) { delete p.room; delete p.season; return; }
+  p.season = Object.fromEntries(l.map((e) => [wantKey(e, D), SEASONS.includes(e.season) ? e.season : e.g ? seasonFor(e.g, D) : 'either'])); p.room = l.map(tidyEntry);
+};
+/** Change the list inside store.update: fn gets the entries on it, in order, and mutates them. An entry's season is its group. */
 export function editRoom(state, D, fn) {
   const { all, shown, placed } = roomParts(state, D), l = [...shown]; fn(l);
   for (const e of l) if (e.g && !shown.includes(e) && placed.get(canonical(e.g, D))?.taken) e.again = 1;
   const kept = new Set(l.filter((e) => e.g).map((e) => canonical(e.g, D)));
   for (const g of Object.keys(state.interest)) if (isSaved(state, g) && shown.some((e) => e.g === canonical(g, D)) && !kept.has(canonical(g, D))) delete state.interest[g];
   for (const g of kept) if (!Object.keys(state.interest).some((k) => isSaved(state, k) && canonical(k, D) === g)) state.interest[g] = 'want';
-  const out = l.map(tidyEntry); all.forEach((e, i) => { if (!shown.includes(e) && !(e.g && kept.has(e.g))) out.splice(Math.min(i, out.length), 0, e); }); // a course that has a term now keeps its place
-  if (out.length) (state.prefs ??= {}).room = out; else if (state.prefs) delete state.prefs.room;
+  const out = [...l]; all.forEach((e, i) => { if (!shown.includes(e) && !(e.g && kept.has(e.g))) out.splice(Math.min(i, out.length), 0, e); }); // a course that has a term now keeps its place
+  saveRoom(state, out, D);
 }
 /** A course gets a term: it leaves the list. Returns its entry, or null. Call before it is put in the term. */
 export function leaveRoom(state, g, D) {
   const { all } = roomParts(state, D), id = canonical(g, D), i = all.findIndex((e) => e.g === id); if (i < 0) return null;
-  const [{ again, ...e }] = all.splice(i, 1); for (const k of Object.keys(state.interest)) if (isSaved(state, k) && canonical(k, D) === id) delete state.interest[k];
-  if (all.length) state.prefs.room = all; else delete state.prefs.room; return e;
+  const [{ again, season, ...e }] = all.splice(i, 1); for (const k of Object.keys(state.interest)) if (isSaved(state, k) && canonical(k, D) === id) delete state.interest[k];
+  saveRoom(state, all, D); return e;
 }
 // What the student hopes for, in words. A paper or a reading has a supervisor.
 export const supervised = (e) => !e.g && (['research', 'reading'].includes(e.kind) || ['saw', 'sp'].includes(e.tag) || (!e.kind && /supervis|paper|writing/i.test(e.custom ?? '')));
 export const hopeText = (e) => (!e.prof ? '' : supervised(e) ? `Supervisor: ${e.prof}` : `Hoping for ${e.prof}`);
 export const likelyText = (e, term, D) => (e.g && term !== 'room' && term > D.next && !D.term.has(term) && D.group.has(e.g) ? `${chance(chanceIn(e.g, term, D))} in ${seasonOf(term)} (estimate)` : '');
-// Where a course is, for lists and filters: null, { term }, { term, taken: true }, or { room: true, rank } with rank 1 on top.
+// Where a course is, for lists and filters: null, { term }, { term, taken: true }, or { want: true, season, rank } with rank 1 on top of its group (room: true, its older name, stays).
 let where = null; subscribe(() => { where = null; });
 export function whereIn(state, D) {
   const { placed, shown } = roomParts(state, D), m = new Map(placed);
-  shown.forEach((e, i) => { if (e.g) m.set(e.g, { room: true, rank: i + 1 }); });
+  const n = { fall: 0, spring: 0, either: 0 }; for (const e of shown) { const rank = ++n[e.season]; if (e.g) m.set(e.g, { want: true, room: true, season: e.season, rank }); }
   return (g) => m.get(canonical(g, D)) ?? null;
 }
 /** The same for the student's own saved plan. Cheap to call for every course: worked out once after each change. */
@@ -169,6 +184,12 @@ export function whereInPlan(gid) {
   const D = catalog(); if (!D) return null; const s = get();
   if (where?.D !== D || where.s !== s) where = { D, s, at: whereIn(s, D) };
   return where.at(gid);
+}
+
+/** Puts a course on "Want to take", at the end of the group for `season`, or of the one the catalog suggests. A course that has a term ahead stays there. Returns Undo. */
+export function addToWant(gid, season) {
+  const D = catalog(), at = whereInPlan(gid); if (!D?.group.has(gid) || (at?.term && !at.taken)) return () => {}; const g = canonical(gid, D);
+  return update('plan', (s) => editRoom(s, D, (l) => { const i = l.findIndex((e) => e.g === g), e = i < 0 ? { g } : l[i]; if (i >= 0) { if (!season || season === e.season) return; l.splice(i, 1); } putIn(l, e, SEASONS.includes(season) ? season : seasonFor(g, D)); }));
 }
 
 // ---- picker order

@@ -168,7 +168,7 @@ function report({ s, l }, ctx) {
   const meets = [need('crim') && crim.length && 'Criminal Law, which everyone takes', pr.length && `professional responsibility (${names(pr)})`, exp.length && `experiential units (${names(exp)})`, ccc.length && `cross-cultural competency (${names(ccc)})`].filter(Boolean); covers = meets.length;
   if (covers) why.push(`Covers what you still need: ${list(meets)}.`);
   if (plan.length) why.push(`${names(plan)} ${are(plan, 'is', 'are')} in your plan for ${termLabel(term)}.`);
-  if (want.length) why.push(`${names(want)} ${are(want, 'is', 'are')} on your list “If there’s room”.`);
+  if (want.length) why.push(`${names(want)} ${are(want, 'is', 'are')} on your list “Want to take”.`);
   const told = new Set([...crim, ...pr, ...exp, ...ccc, ...plan, ...want]), rest = () => of((x) => !told.has(x)), say = (a, text) => { if (a.length && why.length < 3) { why.push(text(a)); for (const x of a) told.add(x); } };
   say(rest().filter((x) => x.why === 'follow'), (a) => `You follow the professor of ${names(a)}.`);
   say(rest().filter((x) => x.why === 'rated'), (a) => `${names(a)} ${are(a, 'is', 'are')} rated 4.2 or higher in the evaluations you loaded.`);
