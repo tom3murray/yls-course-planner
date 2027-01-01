@@ -30,7 +30,7 @@ export const planButton = (g, ctx, cls = '', inPlan = 'In plan') => {
 function addNow(g, ctx) {
   const { D } = ctx;
   ignoreSecond(); const undo = P.addToWant(g.id), at = P.whereInPlan(g.id); if (!at?.want) return;
-  toast(`Added to ${P.ROOM}, ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]}. ${regularWords(g, D)}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
+  toast(`${P.halfOf(g.id, D) ? `${P.fullName(g, D)}, seminar and fieldwork, added` : 'Added'} to ${P.ROOM}, ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]}. ${regularWords(g, D)}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
 }
 
 /** Who teaches it in a fall or a spring, and how many enroll with them: lib/usual.js whoIn(), which every page asks. term: a year later than the catalog. */
@@ -53,6 +53,10 @@ export function whoLine(g, season, D, term, full) {
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
   return text([f && `Fall: ${f}`, s && `Spring: ${s}`]);
 }
+/** "Probably Parrillo, 82 to 109" -> "Probably Parrillo, 82 to 109 enrolled": the first number on a line says what it counts. */
+export const sayEnrolled = (t) => (/enroll/.test(t) ? t : t.replace(/(^|, |: )(\d+(?: to \d+)?)(?=$|[,.;])/, '$1$2 enrolled'));
+/** Said after a course moved to a year or a semester: who will probably teach it then, " Nicholas Parrillo, 82 to 109.". '' for next semester, which is in the catalog, and for Either. */
+export const whoThen = (g, when, D) => { const season = /^\d/.test(when) ? when > D.next && seasonOf(when) : when, t = ['fall', 'spring'].includes(season) ? whoLine(g, season, D, D.next + 1)[0] : ''; return t ? ` ${sayEnrolled(t).replace(/\.$/, '')}.` : ''; };
 /** The sheet's two halves, always in sight together: the record (who taught the course in each fall and spring, how many enrolled), and the choice that hangs on it.
  *  on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open. secs: the classes listed for next semester. put(term, crn).
  *  years: a row after them, for a student whose years we do not know. hope: {name, pick(name)}, the professor hoped for. note: a line under the choices. What speaks against a semester stands once, over its column; its choices carry the sign. */
@@ -85,6 +89,7 @@ let opening = false; // a double click must not open it twice
 /** extra: { undos, low(redraw), hope(redraw) }, what My plan adds to the sheet. */
 export function openPlan(g, { D, store, extra }) {
   if (opening) return; opening = true;
+  const title = P.fullName(g, D); // a clinic goes with its fieldwork
   const S = () => store.get(), body = h('div.stack.plan-edit'), undos = extra?.undos ?? []; let close;
   const without = (s, keep) => { // takes it out of every term but one, and from the courses without a term
     const was = P.leaveRoom(s, g.id, D);
@@ -94,19 +99,19 @@ export function openPlan(g, { D, store, extra }) {
   // Every term it can go to: the one being listed when this course is in it, and each later one until graduation. Without a class year we know only the first.
   const openTerms = (s = S()) => (s.profile.start ? store.termsOf() : [D.next]).filter((t) => (t > D.next || (t === D.next && P.sections(g.id, t, D).length)) && !P.isAway(s, t) && (t !== s.profile.start || P.isTransfer(s)));
   // What was done. When the semester does not fit, that too, as the sheet said it, with the better one a press away: go(better) runs after the undo.
-  const told = (text, undo, c, go) => { undos.length = 0; close(); toast(c ? `${text} ${c.short}.` : text, { label: 'Undo', onClick: undo, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { undo(); go(c.better); } } }) }); };
+  const told = (text, undo, c, go, when) => { undos.length = 0; close(); toast(c ? `${text} ${c.short}.` : text + (when ? whoThen(g, when, D) : ''), { label: 'Undo', onClick: undo, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { undo(); go(c.better); } } }) }); };
   const hoped = (s = S()) => (s.prefs.room?.find((e) => e.g === g.id) ?? noted(s)).prof, clash = (when, prof = hoped()) => P.conflict(g.id, when, prof, D, openTerms());
   const noted = (s) => { const { crn, live, ...own } = Object.entries(s.plan).flatMap(([k, l]) => (k >= D.next ? l : [])).find((e) => e.g === g.id) ?? {}; return own; }; // what the student noted about it moves along
   const put = (t, crn) => {
     const at = planned(g.id, { D, store }).terms; if (at.length === 1 && at[0] === t && (!crn || N.entriesOf(S(), t, D).some((e) => e.g === g.id && e.crn === crn))) return close(); // it is there already
-    const c = clash(t); told(t === D.next ? `${g.title} added to ${NOUN.schedule(D)}.` : `${g.title} added to ${termLabel(t)}.`, store.update('plan', (s) => {
+    const c = clash(t); told(t === D.next ? `${title} added to ${NOUN.schedule(D)}.` : `${title} added to ${termLabel(t)}.`, store.update('plan', P.together(D, (s) => {
       const own = noted(s), was = without(s); if (was) Object.assign(own, was); N.edit(s, t, D, (l) => { l.push({ ...own, ...P.makeEntry(g.id, t, D), ...(crn && { crn }) }); });
-    }), c, put);
+    }, N.edit)), c, put, t);
   };
   const want = (season) => { // no year yet. Its place in the group stays when nothing changes
     const at = planned(g.id, { D, store }); if (at.room && at.season === season) return close();
-    const c = clash(season), undo = at.room ? P.addToWant(g.id, season) : store.update('plan', (s) => { const own = { ...noted(s), g: g.id }; without(s); P.editRoom(s, D, (l) => P.putIn(l, own, season, 0)); });
-    told(`${g.title}: ${P.ROOM}, ${season === 'either' ? 'Fall or spring' : P.SEASON[season]}.`, undo, c, want);
+    const c = clash(season), undo = at.room ? P.addToWant(g.id, season) : store.update('plan', P.together(D, (s) => { const own = { ...noted(s), g: g.id }; without(s); P.editRoom(s, D, (l) => P.putIn(l, own, season, 0)); }, N.edit));
+    told(`${title}: ${P.ROOM}, ${season === 'either' ? 'Fall or spring' : P.SEASON[season]}.`, undo, c, want, season);
   };
   const dates = async () => (await import('./dates.js')).openDates({ D, store, onDone: answered });
   const answered = () => { draw(); (body.querySelector(`.hg-pick [data-k="${openTerms().find((t) => t > D.next)}"]`) ?? body.querySelector('.hg-pick button'))?.focus({ preventScroll: true }); };
@@ -119,16 +124,16 @@ export function openPlan(g, { D, store, extra }) {
   function draw() {
     const key = document.activeElement?.dataset?.k, s = S(), at = planned(g.id, { D, store });
     const open = openTerms(s), now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id);
-    const next = at.terms[0] === D.next, o = next && P.offeringOf(now, D.next, D), foot = h('div.plan-edit-foot', (at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: () => told(next ? `${g.title} removed from ${NOUN.schedule(D)}.` : `${g.title} removed.`, store.update('plan', (x) => { without(x); })) }, next ? `Remove from my schedule${at.terms.length > 1 ? ' and plan' : ''}` : 'Remove from plan'), h('span.grow'), h('button.btn.primary', { type: 'button', onClick: () => close() }, 'Done'));
+    const next = at.terms[0] === D.next, o = next && P.offeringOf(now, D.next, D), foot = h('div.plan-edit-foot', (at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: () => told(next ? `${title} removed from ${NOUN.schedule(D)}.` : `${title} removed.`, store.update('plan', P.together(D, (x) => { without(x); }, N.edit))) }, next ? `Remove from my schedule${at.terms.length > 1 ? ' and plan' : ''}` : 'Remove from plan'), h('span.grow'), h('button.btn.primary', { type: 'button', onClick: () => close() }, 'Done'));
     mountIn(body, next && h('p', h('span.muted', `On ${NOUN.schedule(D)}`), h('br'), h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && [h('br'), meets(o.m)]), whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: open, years: !s.profile.start && askYear(), secs: P.sections(g.id, D.next, D), crn: now?.crn ?? o?.crn, any: want, put, hope: at.room && extra?.hope?.(draw),
       note: s.profile.start && !open.length && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')) }),
       extra?.low?.(draw),
       foot);
     if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   }
-  try { draw(); close = dialog(g.title, body, { wide: false }); } finally { opening = false; }
+  try { draw(); close = dialog(title, body, { wide: false }); } finally { opening = false; }
   const dlg = body.closest('dialog'); dlg.classList.add('plan-dlg'); (body.querySelector('.hg-pick [aria-pressed=true]') ?? body.querySelector('.hg-pick button, .plan-edit-foot button')).focus({ preventScroll: true });
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
   const off = store.subscribe((_, what) => { if (what === 'other tab') draw(); });
-  dlg.addEventListener('close', () => { off(); extra?.closed?.(); if (!undos.length) return; const at = planned(g.id, { D, store }), c = at.room && clash(at.season); toast((at.room ? `${g.title}: ${P.SEASON[at.season]} in ${P.ROOM}.` : `Saved your changes to ${g.title}.`) + (c ? ` ${c.short}.` : ''), { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
+  dlg.addEventListener('close', () => { off(); extra?.closed?.(); if (!undos.length) return; const at = planned(g.id, { D, store }), c = at.room && clash(at.season); toast((at.room ? `${title}: ${P.SEASON[at.season]} in ${P.ROOM}.` : `Saved your changes to ${title}.`) + (c ? ` ${c.short}.` : ''), { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
 }

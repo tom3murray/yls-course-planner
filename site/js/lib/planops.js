@@ -197,10 +197,44 @@ export function whereInPlan(gid) {
   return where.at(gid);
 }
 
+// ---- a clinic's seminar and its fieldwork are taken together, so they move together
+const pairs = new WeakMap();
+/** The other half of a clinic: the fieldwork of a seminar, or the seminar of a fieldwork. Null when the catalog does not tie the course to exactly one other. */
+export function halfOf(gid, D) {
+  if (!pairs.has(D)) {
+    const m = new Map(), field = (g) => /fieldwork/i.test(g.title), withOf = (g) => { const t = g.off.at(-1)?.t; return [...new Set(g.off.filter((o) => o.t === t).flatMap((o) => (o.pair ?? []).map((c) => D.offering.get(`${t}-${c}`)?.g)))].filter((x) => x && x !== g.id && D.group.has(x)); };
+    for (const g of new Set(D.group.values())) { if (!field(g)) continue; const [a, more] = withOf(g), x = !more && D.group.get(a); if (x && !field(x) && withOf(x).length === 1 && withOf(x)[0] === g.id) { m.set(g.id, x); m.set(x.id, g); } }
+    pairs.set(D, m);
+  }
+  return pairs.get(D).get(canonical(gid, D)) ?? null;
+}
+/** The name of both halves together: "Housing Clinic". */
+export const clinicName = (title) => title.replace(/:? *\b(seminar|fieldwork)$/i, '').trim();
+/** What to call a course where its other half goes along with it. */
+export const fullName = (g, D) => (halfOf(g.id, D) ? clinicName(g.title) : g.title);
+/** Units of a course, with those of its other half. */
+export const fullUnits = (g, D) => { const l = [g, halfOf(g.id, D)].filter(Boolean).map((x) => x.off.at(-1)), lo = l.reduce((n, o) => n + (o.u ?? 0), 0), hi = l.reduce((n, o) => n + (o.u2 ?? o.u ?? 0), 0); return l.some((o) => o.u == null) ? '' : rangeText(lo, hi); };
+const spots = (s, D) => { const { placed, shown } = roomParts(s, D), m = new Map(); for (const e of shown) if (e.g) m.set(e.g, e.season); for (const [g, x] of placed) if (!m.has(g)) m.set(g, x.taken ? 'taken' : x.term); return (g) => m.get(g) ?? ''; };
+/** Wraps a change to the plan: when one half of a clinic is added, moved or taken out, the other half goes along, unless it stands somewhere else by the student's own choice.
+ *  editTerm: nextterm.js edit(), for changes that reach a term. */
+export const together = (D, fn, editTerm) => (s) => {
+  const was = spots(s, D); fn(s); const now = spots(s, D), done = new Set();
+  for (const g of D.groups) {
+    const o = halfOf(g.id, D); if (!o || done.has(o.id)) continue; if (now(g.id) === was(g.id)) continue; done.add(g.id);
+    if (was(o.id) !== was(g.id) || now(o.id) !== was(o.id) || [was(g.id), now(g.id)].includes('taken')) continue;
+    const from = was(o.id), to = now(g.id), term = (x) => /^\d/.test(x); if ((term(from) || term(to)) && !editTerm) continue;
+    if (to === D.next && !sections(o.id, to, D).length) continue;
+    const own = term(from) ? { ...effectiveTerm(s, from, D).entries.find((e) => e.g === o.id) } : roomOf(s, D).find((e) => e.g === o.id) ?? {}, { crn, live, again, season, ...kept } = own;
+    if (term(from)) editTerm(s, from, D, (l) => { const i = l.findIndex((e) => e.g === o.id); if (i >= 0) l.splice(i, 1); }); else leaveRoom(s, o.id, D);
+    if (term(to)) editTerm(s, to, D, (l) => { const i = l.findIndex((e) => e.g === g.id); l.splice(i + 1, 0, { ...kept, ...makeEntry(o.id, to, D) }); });
+    else if (to) editRoom(s, D, (l) => { const n = l.filter((e) => e.season === to).findIndex((e) => e.g === g.id); putIn(l, { ...kept, g: o.id }, to, n + 1); });
+  }
+};
+
 /** Puts a course on "Want to take", at the end of the group for `season`, or of the one the catalog suggests. A course that has a term ahead stays there. Returns Undo. */
 export function addToWant(gid, season) {
   const D = catalog(), at = whereInPlan(gid); if (!D?.group.has(gid) || (at?.term && !at.taken)) return () => {}; const g = canonical(gid, D);
-  return update('plan', (s) => editRoom(s, D, (l) => { const i = l.findIndex((e) => e.g === g), e = i < 0 ? { g } : l[i]; if (i >= 0) { if (!season || season === e.season) return; l.splice(i, 1); } putIn(l, e, SEASONS.includes(season) ? season : seasonFor(g, D)); }));
+  return update('plan', together(D, (s) => editRoom(s, D, (l) => { const i = l.findIndex((e) => e.g === g), e = i < 0 ? { g } : l[i]; if (i >= 0) { if (!season || season === e.season) return; l.splice(i, 1); } putIn(l, e, SEASONS.includes(season) ? season : seasonFor(g, D)); })));
 }
 
 // ---- picker order

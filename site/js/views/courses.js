@@ -11,7 +11,7 @@ import { n, totals, withUnits, unitLine, clashesWith } from '../lib/schedule.js'
 import { recentSizes, whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeOf, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
-import { standing, whereInPlan } from '../lib/planops.js';
+import { standing, whereInPlan, halfOf, fullName, fullUnits } from '../lib/planops.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
 import { openCourse, follow, markOpen } from '../components/coursepane.js';
@@ -44,7 +44,9 @@ function courseIndex(D) {
     return { key: g.id, g, terms, latest, n: on.length, first: has(latest, 'first'),
       part: partOfCourse(g.title, g.off) };
   });
-  const index = { rows, codes: recent, search: makeSearch(D), byId: new Map(rows.map((r) => [r.key, r])) };
+  // A clinic is one line: its fieldwork is found under its seminar, and goes into the plan with it.
+  const byId = new Map(rows.map((r) => [r.key, r])), under = (r) => /fieldwork/i.test(r.g.title) && halfOf(r.key, D); for (const r of rows) if (under(r)) byId.set(r.key, byId.get(under(r).id));
+  const index = { rows: rows.filter((r) => !under(r)), codes: recent, search: makeSearch(D), byId };
   cache.set(D, index); return index;
 }
 // Links such as #/courses/exp come from a degree requirement and open the list with that filter on.
@@ -186,8 +188,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function courseRow(r) {
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = one && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
     const some = F.req.filter((k) => countsFor(shownAs, k) === 'sometimes').map((k) => COUNTS[k]), note = h('p.cnote.is-soft'), since = found.who.length ? taughtWords(g) : '', seen = [h('p.cwhy', since), some.length > 0 && h('p.cwhy', `Only sometimes counts toward ${some.join(' and ')}. It did in ${termLabel(latest.t)}.`)];
-    const row = h('article.crow', { 'data-gid': id, tabindex: '-1', 'aria-label': g.title, onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
-      cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, g.title)), latest.u != null && h('p.muted', units(latest)), seen, note),
+    const row = h('article.crow', { 'data-gid': id, tabindex: '-1', 'aria-label': fullName(g, D), onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
+      cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, fullName(g, D))), latest.u != null && h('p.muted', halfOf(id, D) ? `${fullUnits(g, D)}, seminar and fieldwork` : units(latest)), seen, note),
       sideCell(g, 'fall'), sideCell(g, 'spring'),
       cell('c-soon', w('Offered: '), runsWords(g, D), soon && [w(', '), h('small', soon)]),
       h('div.cacts', btn));
@@ -200,7 +202,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   if (fresh) vl.el.vlist.restore = () => (scrollTo(0, 0), 0); // and from its top, not from the old place
 
   // ---- what the list holds
-  const further = (r) => /^advanced/i.test(r.g.title); // open only to those who did the first clinic, so the first clinics lead
+  // First clinics before the advanced ones, which are open only to those who did the first. Reading groups, then workshops, then research, as the button names them.
+  const further = (r) => (r.part === 1 ? +/^advanced/i.test(r.g.title) : r.part === 2 ? (/^reading group/i.test(r.g.title) ? 0 : /directed (research|reading)|supervised|independent/i.test(r.g.title) ? 2 : 1) : 0);
   const often = (a, b) => b.w - a.w || b.n - a.n || b.terms.size - a.terms.size || a.g.title.localeCompare(b.g.title); // what most students take, in most years, comes first
   // The enrollment to compare by: the last time, if that was the same kind of class.
   const usualSize = (o) => { const s = lastSize(o, D); return s && !s.was ? s.n : null; };
@@ -227,12 +230,12 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const filters = () => (sieve ??= longFilters({ D, state: store.get(), where: placeOf }));
   const topIn = (g, s) => Math.max(0, ...(whoIn(g, s, D)?.off ?? []).filter((o) => seasonOf(o.t) === s).map((o) => sizeOf(o, D)?.n ?? 0)); // the largest class of the professors the row names
   function courses(f, q) { // -> {yes, maybe}
-    const hits = index.search.groups(q); base = hits ? hits.map((g) => index.byId.get(g.id)).filter(Boolean) : index.rows;
+    const hits = index.search.groups(q); base = hits ? [...new Set(hits.map((g) => index.byId.get(g.id)).filter(Boolean))] : index.rows;
     const out = filters().pick(base, f, !!hits); if (hits) return out;
     // For a requirement, courses about it come before those that also happen to count: legal ethics before a clinic.
     const one = askedSeason(), fit = (r) => (f.req.includes('pr') && ethics(r) ? 2 : 0) + (f.req.some((k) => has(inSeason(r.g, one).off.at(-1) ?? r.latest, k)) ? 1 : 0), named = kept.sort.long === 'name', big = ['big', 'fall', 'spring'].includes(kept.sort.long), side = big && kept.sort.long !== 'big' && kept.sort.long, most = new Map(big ? index.rows.map((r) => [r, r.gone ? 0 : side ? topIn(r.g, side) : Math.max(0, ...recentSizes(inSeason(r.g, one), D).map((x) => x.n))]) : []);
     for (const r of index.rows) r.w ??= standing(r.g, D) + 0.3 * Math.max(r.terms.has(term) ? 1 : 0, r.g.fc?.fall ?? 0, r.g.fc?.spring ?? 0); // for a plan, a course also has to come back
-    const by = (l) => l.sort((a, b) => a.part - b.part || (kept.sort.long === 'common' && a.part === 1 && further(a) - further(b)) || (named ? a.g.title.localeCompare(b.g.title) : big ? most.get(b) - most.get(a) || often(a, b) : fit(b) - fit(a) || often(a, b))); return { yes: by(out.yes), maybe: by(out.maybe) };
+    const by = (l) => l.sort((a, b) => a.part - b.part || (kept.sort.long === 'common' && further(a) - further(b)) || (named ? a.g.title.localeCompare(b.g.title) : big ? most.get(b) - most.get(a) || often(a, b) : fit(b) - fit(a) || often(a, b))); return { yes: by(out.yes), maybe: by(out.maybe) };
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
     const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && usualSize(o) == null ? 'Classes with no past enrollment to compare' : ''; } : (r) => (F.part || !r.part ? '' : PARTS[r.part]);

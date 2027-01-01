@@ -4,6 +4,7 @@ import { bucket, COUNTS, counts, UNITS, inUnits, works } from './filters.js';
 import { seasonOf } from './format.js';
 import { expectedIn, regularity } from './regular.js';
 import { recentSizes } from './usual.js';
+import { halfOf } from './planops.js';
 
 // Several values in one filter widen the list, different filters narrow it.
 export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [], part: '' };
@@ -30,9 +31,12 @@ const OF = {
 };
 // These differ between the fall and the spring class of one course. g: the course, or its classes of the semester that was asked for (inSeason).
 const BY_CLASS = {
-  req: (g) => Object.keys(COUNTS).filter((k) => countsFor(g, k)),
+  req: (g, { D }) => { const o = halfOf(g.id, D); return Object.keys(COUNTS).filter((k) => countsFor(g, k) || (o && countsFor(o, k))); },
   size: (g, { D }) => { const l = recentSizes(g, D); return l.length ? l.map((x) => bucket(x.n)) : g.off.at(-1).cap <= 15 ? ['small'] : [null]; },
-  units: (g) => latestOf(g).flatMap((o) => (o.u == null ? [null] : UNITS.filter((u) => inUnits(o, u)))),
+  units: (g, { D }) => { // a clinic with its fieldwork, as the row says it
+    const o = halfOf(g.id, D), [a, b] = [g, o].map((x) => x?.off.at(-1)), l = o && a.u != null && b.u != null ? [{ u: a.u + b.u, u2: (a.u2 ?? a.u) + (b.u2 ?? b.u) }] : latestOf(g);
+    return l.flatMap((x) => (x.u == null ? [null] : UNITS.filter((u) => inUnits(x, u))));
+  },
   work: (g) => { const l = latestOf(g), said = l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; return said.flatMap((o) => (o.ev ? works(o.ev) : [null])); },
 };
 const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done

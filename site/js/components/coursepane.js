@@ -2,6 +2,7 @@
 import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
 import { termLabel, units, workWords } from '../lib/format.js';
 import { curve } from '../lib/honors.js';
+import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
 import { historyGrid } from './history.js';
 import { openPlan, planned, planWords } from './addplan.js';
@@ -13,7 +14,7 @@ const HONORS = { '40% Honors cap': 'At most 40% can get Honors', 'Likely 40% Hon
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% can get Honors." */
 export function usualLine(g, D) {
   const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
-  const u = most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  const u = P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
   return [often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), HONORS[cap]].filter(Boolean).join('. ') + '.';
 }
 
@@ -21,6 +22,7 @@ export function usualLine(g, D) {
 let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now() - opened < 600) { e.preventDefault(); e.stopImmediatePropagation(); } };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 
+let howIn = () => ''; const texts = new Map(); // term -> its course descriptions
 let pane = null; // the one that stands beside the list: {id, show(g)}. On a phone the sheet covers the list, and there is none
 /** Is it this course that stands beside the list? */
 export const isBeside = (id) => pane?.id === id;
@@ -33,7 +35,7 @@ export const markOpen = (row, id) => { const on = isBeside(id); row.classList.to
 /** Where the course stands in the plan, and what one press can do about it. */
 function footOf(g, ctx, full) {
   const { D, store } = ctx, el = h('div.offer-foot');
-  const add = () => { opened = performance.now(); const undo = P.addToWant(g.id), at = planned(g.id, ctx); toast(`Added to ${P.ROOM}, ${NAMES[at.season]}.`, { label: 'Undo', onClick: undo }); el.querySelector(`[data-k="${at.season}"]`)?.focus(); };
+  const add = () => { opened = performance.now(); const undo = P.addToWant(g.id), at = planned(g.id, ctx); toast(`${P.halfOf(g.id, D) ? 'Seminar and fieldwork added' : 'Added'} to ${P.ROOM}, ${NAMES[at.season]}.`, { label: 'Undo', onClick: undo }); el.querySelector(`[data-k="${at.season}"]`)?.focus(); };
   const put = (season) => { clearToast(); P.addToWant(g.id, season); }; // no message: the row of semesters shows it, and one more press takes it back
   const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
   el.paint = () => {
@@ -54,12 +56,15 @@ export function openCourse(g, ctx, stay) {
   if (pane) { if (pane.id !== g.id) pane.show(g); if (!stay) pane.focus(); return pane.close; }
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
   let now = g, foot, grid, line;
-  const draw = () => { mountIn(grid, historyGrid(now, D)); line.textContent = usualLine(now, D); };
-  const fill = () => { grid = h('div'); line = h('p'); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, foot); draw(); };
+  // How to get in, and whether one can get out: for a clinic that decides more than who teaches it. Its description says how, and is read once the pane is open.
+  const rulesOf = (x) => { const o = x.off.at(-1), way = o.en === 'clinic' ? (texts.get(o.t) ? howIn(texts.get(o.t)[o.crn]) : '') : o.en === 'permission' ? 'Needs the instructor’s permission' : '', l = [P.halfOf(x.id, D) && 'The seminar and the fieldwork are taken together', way, o.req.includes('nodrop') && 'You cannot drop it once you enroll'].filter(Boolean); return l.length > 0 && h('p', l.join('. ') + '.'); };
+  const learn = (x) => { const o = x.off.at(-1); if (o.en === 'clinic' && !texts.has(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); if (body.isConnected) draw(); }).catch(() => {}); };
+  const draw = () => { mountIn(grid, historyGrid(now, D)); mountIn(line, usualLine(now, D), rulesOf(now)); };
+  const fill = () => { grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, foot); draw(); };
   fill();
-  const close = dialog(g.title, body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already
+  const close = dialog(P.fullName(g, D), body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already
   if (d.matches('.side')) {
-    pane = { id: g.id, close, focus: () => d.querySelector('.dialog-head button').focus(), show(x) { now = x; pane.id = x.id; d.querySelector('.dialog-head h2').textContent = x.title; d.setAttribute('aria-label', x.title); fill(); d.scrollTop = 0; markRow(); } };
+    pane = { id: g.id, close, focus: () => d.querySelector('.dialog-head button').focus(), show(x) { now = x; pane.id = x.id; d.querySelector('.dialog-head h2').textContent = P.fullName(x, D); d.setAttribute('aria-label', P.fullName(x, D)); fill(); d.scrollTop = 0; markRow(); } };
     markRow(); if (stay) rowOf(g.id)?.focus({ preventScroll: true });
     d.addEventListener('keydown', (e) => { const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!by || !ctx.step || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return; e.preventDefault(); ctx.step(by, now.id); });
   }

@@ -10,7 +10,7 @@ import { sizeIn } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
-import { openPlan, recordLink, skips, whenChoice, whoLine } from '../components/addplan.js';
+import { openPlan, recordLink, sayEnrolled, skips, whenChoice, whoLine, whoThen } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
 import { reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 
@@ -29,7 +29,7 @@ export function mount(el, { D, store }) {
   // A term is a code such as 202703. ROOM is "Want to take", the courses without a year, which is edited like one.
   const ROOM = 'room', placeName = (t) => (t === ROOM ? P.ROOM : termLabel(t)), S = () => store.get(), terms = () => store.termsOf(), list = (t) => (t === ROOM ? P.roomOf(S(), D) : N.entriesOf(S(), t, D)), whole = () => N.whole(S(), terms(), D);
   const live = { ...store, get: whole }; // for parts that read state.plan: next semester filled in from the schedule
-  const act = (msg, fn, c, go) => { const undo = store.update('plan', fn); if (msg) told(msg, undo, c, go); return undo; };
+  const act = (msg, fn, c, go) => { const undo = store.update('plan', P.together(D, fn, N.edit)); if (msg) told(msg, undo, c, go); return undo; };
   // Does this term, or this group of "Want to take", fit the course and the professor hoped for? (lib/planops.js)
   const clash = (e, term, season = e.season) => (!e.g || (term !== ROOM && firstTerm(term)) ? null : P.conflict(e.g, term === ROOM ? season : term, e.prof, D, ahead(e).filter((t) => !list(t).some((x) => x.g === e.g))));
   // What was done, and when the semester does not fit, that too, with the better one a press away. go(better) runs after the undo, so its own Undo goes back to the start.
@@ -51,9 +51,10 @@ export function mount(el, { D, store }) {
   };
   const change = (term, i, fn) => store.update('plan', (s) => edit(s, term, (l) => fn(l[i])));
   const WANT = (k) => (k === 'either' ? `Either in ${P.ROOM}` : `${P.SEASON[k]} in ${P.ROOM}`);
+  const nameFor = (term, e) => { const o = e.g && P.halfOf(e.g, D); return o && list(term).some((x) => x.g === o.id && x.season === e.season) ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D); }; // both halves of a clinic go together
   function moveTo(from, i, to, place, season = P.termSeason(from)) { // season, place: which group, and where in it. A course that had a term starts at the top, since the student had chosen it already
-    const e = list(from)[i]; if (!e) return; const t = P.titleOf(e, D), dup = to !== ROOM && e.g && list(to).some((x) => x.g === e.g), at = to === ROOM ? place ?? 0 : null;
-    act(dup ? `${termLabel(to)} already had ${t}, so this copy was removed.` : `Moved ${t} to ${to === ROOM ? WANT(season) : placeName(to)}${to === D.next ? `, on ${schedName()}` : ''}.`, (s) => {
+    const e = list(from)[i]; if (!e) return; const t = nameFor(from, e), dup = to !== ROOM && e.g && list(to).some((x) => x.g === e.g), at = to === ROOM ? place ?? 0 : null;
+    act(dup ? `${termLabel(to)} already had ${t}, so this copy was removed.` : `Moved ${t} to ${to === ROOM ? WANT(season) : placeName(to)}${to === D.next ? `, on ${schedName()}` : ''}.${dup || !e.g || clash(e, to, season) || !D.group.has(e.g) ? '' : whoThen(D.group.get(e.g), to === ROOM ? season : to, D)}`, (s) => {
       edit(s, from, (l) => { l.splice(i, 1); }); const { crn, live: _, again, season: __, ...rest } = e; if (to === ROOM) rest.season = season; dropIn(to, e.g && to !== ROOM ? { ...rest, ...P.makeEntry(e.g, to, D) } : rest, at)(s);
     }, dup ? null : clash(e, to, season), (b) => (to === ROOM ? moveTo(from, i, ROOM, place, b) : moveTo(from, i, b)));
     focusKey(`${to}|${e.g ? list(to).findIndex((x) => x.g === e.g) : list(to).findIndex((x) => x.custom === e.custom)}`, dropping);
@@ -62,11 +63,11 @@ export function mount(el, { D, store }) {
   const groupOf = (e) => list(ROOM).filter((x) => x.season === e.season), placeIn = (i) => { const e = list(ROOM)[i], l = groupOf(e); return [l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), l.length]; };
   function rank(i, n, season = list(ROOM)[i]?.season) { // a new place in "Want to take": the n-th of a group. Returns { undo, i: where it is in the list now }
     const e = list(ROOM)[i]; if (!e) return null; const is = (x) => (e.g ? x.g === e.g : x.custom === e.custom);
-    const undo = store.update('plan', (s) => P.editRoom(s, D, (l) => { const [x] = l.splice(i, 1); P.putIn(l, x, season, n); })), at = list(ROOM).findIndex(is), [k, of] = placeIn(at);
+    const undo = store.update('plan', P.together(D, (s) => P.editRoom(s, D, (l) => { const [x] = l.splice(i, 1); P.putIn(l, x, season, n); }))), at = list(ROOM).findIndex(is), [k, of] = placeIn(at);
     announce(`${P.titleOf(e, D)} is now ${k + 1} of ${of} in ${P.SEASON[season]}.`); return { undo, i: at };
   }
   function removeAt(term, i) {
-    const { g } = list(term)[i]; act(`Removed ${P.titleOf(list(term)[i], D)}${term === D.next ? ` from ${schedName()}` : ''}.`, (s) => { if (g) P.leaveRoom(s, g, D); if (term !== ROOM || !g) edit(s, term, (l) => { l.splice(i, 1); }); });
+    const { g } = list(term)[i]; act(`Removed ${nameFor(term, list(term)[i])}${term === D.next ? ` from ${schedName()}` : ''}.`, (s) => { if (g) P.leaveRoom(s, g, D); if (term !== ROOM || !g) edit(s, term, (l) => { l.splice(i, 1); }); });
     focusKey(`${term}|${i}`) || focusKey(`${term}|${i - 1}`) || focusKey(`${term}|add`) || page.querySelector('h1').focus();
   }
 
@@ -115,7 +116,7 @@ export function mount(el, { D, store }) {
     const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = P.offeringOf(e, term, D)?.prof ?? [], room = term === ROOM, sub = [...(prof.length ? [term === D.next && e.g && sizeIn(D.group.get(e.g), prof, seasonOf(term), D).size] : (room && flag && !e.prof && !D.group.get(e.g).off.some((o) => seasonOf(o.t) === e.season)) ? [] : whoOf(e, term)), e.tag && COUNTS_SHORT[e.tag]].filter(Boolean), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = P.titleOf(e, D), show = () => openCard(term, i);
     return h('li' + (open_ && !room ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, 'data-drag': leaves(term), onClick: show, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } } },
     h('span.plan-line', h('span', h('strong', P.titleOf(e, D)), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', (room || !open_) && h('span.plan-u', P.rangeText(u.v, u.max).split(' ')[0], h('span.sr-only', u.v === 1 && u.max === 1 ? ' unit' : ' units'))),
-    sub.length > 0 && h('span.plan-sub', sub.map((x) => [h('span', x), ' '])), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), !room && !flag && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D)), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
+    sub.length > 0 && h('span.plan-sub', sub.map((x) => [h('span', sayEnrolled(x)), ' '])), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), !room && !flag && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D)), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
     open_ && !room && h('select.plan-units-now' + (u.v === u.max ? '' : '.is-open'), { 'aria-label': `Units for ${t}`, 'data-f': `${term}|${i}|u`, onChange: (ev) => { const v = ev.target.value; act('', dropUnits(term, i, v)); } }, unitOptions(e, u, 'Choose ')));
   }
 
