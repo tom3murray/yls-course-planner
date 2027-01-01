@@ -3,7 +3,7 @@ import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, SPLITS, DIVIDED } from './titles.mjs';
+import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, splitOf, DIVIDED } from './titles.mjs';
 import { people, listed, realTime } from './diff.mjs';
 import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
@@ -44,7 +44,7 @@ const offerings = [], groups = new Map(), profs = new Map();
 for (const r of raws) {
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {};
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id), names = people(c.instructors), e = ex.get(c.crn);
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn);
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: ENROLL[c.enroll] ?? slug(c.enroll), ev: clean(c.evalType),
@@ -55,7 +55,7 @@ for (const r of raws) {
     };
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });
-    const G = groups.get(g); G.title = SPLITS[id]?.[1] ?? baseTitle(c.title); G.offered.push(o.id);
+    const G = groups.get(g); G.title = splitOf(c.title, c.instructors)?.title ?? baseTitle(c.title); G.offered.push(o.id);
     for (const n of names) { const p = slug(n); if (!profs.has(p)) profs.set(p, { id: p, name: n, offered: [] }); profs.get(p).offered.push(o.id); }
   }
   await writeFile(new URL(`desc-${r.term}.json`, OUT), JSON.stringify(desc));

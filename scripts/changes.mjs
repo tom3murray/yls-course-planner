@@ -74,6 +74,6 @@ export function publishedChanges({ own, yls, raws, next, max = 400 }) {
   return [...mine, ...news, ...only].sort((a, b) => b.at.localeCompare(a.at) || String(a.title).localeCompare(String(b.title))).slice(0, max).map((e) => {
     if (e.field === 'desc' && (e.was || e.now) && ++quotes > 100) e = { ...e, was: null, now: null };
     const c = live.get(id(e)), title = clean(c?.title ?? e.title);
-    return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now }).filter(([, v]) => v != null && v !== ''));
+    return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`, c?.instructors) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now }).filter(([, v]) => v != null && v !== ''));
   });
 }

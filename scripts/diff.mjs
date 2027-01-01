@@ -76,7 +76,7 @@ export function diffTerm(prev, next, at) {
   const old = new Map(prev.courses.filter(listed).map((c) => [c.crn, c])), size = old.size, canceled = new Set(next.courses.filter((c) => c.status === 1).map((c) => c.crn));
   const exams = (r) => new Map((r.exams ?? []).map((e) => [e.crn, e]));
   const oldEx = exams(prev), newEx = exams(next), out = [];
-  const entry = (c, kind, field = null, was = null, now = null) => out.push({ at, t, crn: c.crn, g: groupId(c.title, `${t}-${c.crn}`), title: clean(c.title), kind, field, was, now });
+  const entry = (c, kind, field = null, was = null, now = null) => out.push({ at, t, crn: c.crn, g: groupId(c.title, `${t}-${c.crn}`, c.instructors), title: clean(c.title), kind, field, was, now });
   const fresh = next.courses.filter((c) => listed(c) && !old.has(c.crn));
   // A term filling up is one piece of news, not a hundred.
   const filling = fresh.length > 30 && fresh.length > size * 0.4;

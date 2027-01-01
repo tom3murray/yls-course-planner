@@ -153,20 +153,28 @@ export const withPast = (prev, courses) => { const now = new Set(courses.map((c)
 /** Do two reads say the same? Lists of CRNs or other marks. */
 export function similar(a, b) { const s = new Set(a); return b.filter((c) => s.has(c)).length / Math.max(s.size, b.length, 1) >= 0.95; }
 
-/** Same term, same CRN, new title, and the same number or professor: a rename. Returns [[oldId, newId]]. `inUse(id)` = other terms list it. */
-export function renames(prev, next, groupId, inUse) {
-  const now = new Map(next.courses.map((c) => [c.crn, c])), here = new Set(next.courses.map((c) => groupId(c.title))), before = new Set((prev?.courses ?? []).map((c) => groupId(c.title))), out = new Map(), named = [];
+/**
+ * Same term, same CRN, new title, and the same number or professor: a rename. Returns [[oldId, newId]]. `inUse(id)`: other terms list it.
+ * `still(id, class)`: is this class, under its new title, the course that other terms list under the old one? If not, the history stays where it is.
+ */
+export function renames(prev, next, groupId, inUse, still = () => true) {
+  const idOf = (c, title = c.title) => groupId(title, `${next.term}-${c.crn}`, c.instructors), now = new Map(next.courses.map((c) => [c.crn, c])), here = new Set(next.courses.map((c) => idOf(c))), before = new Set((prev?.courses ?? []).map((c) => idOf(c))), out = new Map(), named = [];
   for (const o of prev?.courses ?? []) {
     const c = now.get(o.crn); if (!c || isPlaceholder(c.title)) continue;
-    if (isPlaceholder(o.title)) { named.push([groupId(o.title, `${next.term}-${o.crn}`), groupId(c.title, `${next.term}-${o.crn}`)]); continue; } // a class without a name had an id of its own
-    const from = groupId(o.title), to = groupId(c.title);
+    const from = idOf(o), to = idOf(c); if (isPlaceholder(o.title)) { named.push([from, to]); continue; } // a class without a name had an id of its own
     if (from === to || here.has(from) || before.has(to)) continue; // the old course is still listed, or the new one already was: two courses
-    if (inUse(from) && inUse(to)) continue; // both have their own history
+    if (inUse(from) && (inUse(to) || !still(from, c))) continue; // both have their own history, or another topic took the place of this one
     if (o.num !== c.num && clean(o.instructors) !== clean(c.instructors)) continue; // the CRN was reused
     out.set(from, to);
   }
   const from = new Map(); for (const [f, t] of out) from.set(t, [...(from.get(t) ?? []), f]);
   return [...out].filter(([, t]) => from.get(t).length === 1).concat(named); // two courses that take one name are not one course
+}
+/** Takes back what a wrong title left behind: classes that have the title again that they had before it. In place. Returns [[id, what it no longer leads to]]. ownId: a title's id before any rename is followed. */
+export function takenBack(prev, next, aliases, ownId, inUse) {
+  const was = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), out = [];
+  for (const c of next.courses) { const o = was.get(c.crn), to = o && ownId(c.title), from = o && ownId(o.title); if (o && from !== to && aliases[to] === from) { out.push([to, from]); delete aliases[to]; if (!inUse(from)) for (const k of Object.keys(aliases)) if (aliases[k] === from) aliases[k] = to; } }
+  return out;
 }
 
 /** Checks one term's change log. `crns`: the classes of that term. Returns {entries, notes}, or {bad} when it should not be believed. */
