@@ -223,7 +223,7 @@ export function mount(el, { D, store }) {
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
     const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item(), loose = was.status === 'ontrack' && was.courses?.find((c) => c.on && dependsOn(list(c.term)[c.i], c.term, S(), D)?.k === 'section'); if (loose) return openCard(loose.term, loose.i); // the line says to choose a section, so that is what opens
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
-    if (was.status === 'short' && can() && !later().length && NEXT_REQ.includes(id)) return takeAlong(), void (location.hash = `#/next/req=${id}`); // the last semester: real classes, with their times
+    if (was.status === 'short' && can() && !later().length && NEXT_REQ.includes(id)) return takeAlong(), void (location.hash = `#/next/${id}`); // the last semester: real classes, with their times
     if (was.status === 'short' && can() && !later().length && ['afterfirst', 'classroom', 'graded'].includes(id)) return takeAlong(), void (location.hash = lacking(was.need - was.have - was.planned));
     if (was.status === 'short' && can()) return openPicker({ need: id, now: nextOpen() && reqsView(S(), D).now?.term && ['graded2', 'crim', 'torts'].includes(id) }); // a rule of the second term: next semester's classes
     const body = h('div.stack'); let close;

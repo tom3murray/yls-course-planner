@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { LONG, longFilters, countsFor, typicalSize } from '../../site/js/lib/longfilters.js';
+import { LONG, longFilters, countsFor, typicalSize, lastMet, metFree } from '../../site/js/lib/longfilters.js';
 import { bucket, isClinic, partOfCourse } from '../../site/js/lib/filters.js';
 import { isBlackLetter } from '../../site/js/lib/blackletter.js';
 import { regularity, seasonChance } from '../../site/js/lib/regular.js';
@@ -17,6 +17,18 @@ useSizes({ 202503: { fall2: [120, 130], p1: [16, 20], p2: [120, 130], both2: [30
 const plan = { both: { term: '202703' }, fall: { room: true, rank: 1 }, spring: { want: true, season: 'spring' }, first: { term: '202603', taken: true } }, F = longFilters({ D, state: {}, where: (g) => plan[g] ?? null });
 const ids = (f, all) => { const { yes, maybe } = F.pick(rows, { ...LONG, ...f }, all); return [yes, maybe].map((l) => l.map((r) => r.key).join(' ')); };
 test.after(() => useSizes(null));
+test('past days and times: the latest class of each semester decides, one class has to keep them all free, and no set time is not known', () => {
+  const at = (m) => ({ m }), r = (id, off) => row(id, off), l = [
+    r('moved', [O('202403', 'm1', 'moved', at([[5, 600, 700]])), O('202503', 'm2', 'moved', at([[1, 600, 700]]))]),
+    r('two', [O('202503', 't1', 'two', at([[5, 840, 950]])), O('202601', 't2', 'two', at([[1, 970, 1080]]))]),
+    r('unset', [O('202503', 'u1', 'unset')]), r('sections', [O('202503', 's1', 'sections', at([[5, 600, 700]])), O('202503', 's2', 'sections', at([[2, 600, 700]]))]),
+  ], L = longFilters({ D, state: {}, where: () => null }), got = (f) => { const x = L.pick(l, { ...LONG, ...f }); return [x.yes, x.maybe].map((y) => y.map((z) => z.key).join(' ')); };
+  assert.deepEqual(got({ off: [5] }), ['moved two sections', 'unset']); assert.deepEqual(got({ off: [960] }), ['moved two sections', 'unset']);
+  assert.deepEqual(got({ off: [5, 960] }), ['moved sections', 'unset'], 'not Friday off in one class and the evening in another');
+  assert.deepEqual(got({ off: [5], when: ['fall'] })[0].includes('two'), false, 'with Fall asked, the fall class decides');
+  const n = L.tally(l, LONG); for (const v of [1, 5, 600, 960, 1080]) assert.equal(n.off[v] ?? 0, L.pick(l, { ...LONG, off: [v] }).yes.length, String(v));
+  assert.deepEqual(lastMet(l[0].g).map((o) => o.crn), ['m2']); assert.equal(metFree(l[2].g, [5]), 1);
+});
 test('size groups', () => assert.deepEqual([1, 15, 16, 30, 31, 60, 61].map(bucket), ['small', 'small', 'to30', 'to30', 'to60', 'to60', 'over60']));
 test('no filter: every course but the assigned first-term ones, which a search finds', () => { assert.equal(ids({})[0], 'both fall spring once parts'); assert.equal(ids({}, true)[0], 'both fall spring once first parts'); });
 test('my plan: in a term or without one yet; what was taken is apart', () => { assert.deepEqual(ids({ plan: ['in'] }), ['both fall spring', '']); assert.deepEqual(ids({ plan: ['taken'] }), ['first', '']); assert.deepEqual(ids({ plan: ['out'] }), ['once parts', '']); assert.equal(ids({ plan: ['in', 'taken'] })[0], 'both fall spring first'); });

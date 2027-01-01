@@ -84,7 +84,7 @@ export default {
   },
   async 'filters narrow the list, have names, stay while the page is open, and come off one by one'(t) {
     const s = await t.open({ state: sched() }); await s.goto('next'); const count = async () => parseInt(await s.page.locator('main .count').innerText(), 10), all = await count();
-    await s.page.getByRole('button', { name: 'Filters' }).click(); await tick(s.page, 'work', 'Exam'); const exam = await count();
+    await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByRole('button', { name: /^Exam \d+$/ }).click(); const exam = await count();
     await tick(s.page, 'units', '3 units'); const both = await count(); assert.ok(both < exam && exam < all);
     await nav(s.page, ''); await nav(s.page, 'next'); assert.equal(await count(), both, 'kept on the way back');
     await s.page.getByRole('button', { name: 'Remove filter: 3 units' }).click(); assert.equal(await count(), exam);
@@ -145,7 +145,7 @@ export default {
   async 'next term: what is in my plan says so, can be listed alone, and a class that starts to clash stays where it is'(t) {
     const [a, b] = clashingPair(), s = await t.open({ state: { ...sched(), interest: { [b.g]: 'want' } } }), p = s.page, row = (o) => p.locator(`article[data-id="${o.id}"]`); await s.goto('next');
     await p.getByRole('button', { name: 'Filters' }).click(); await p.getByLabel('In my plan').check(); await row(b).getByText('In my plan').waitFor(); assert.ok((await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))).every((id) => nextOfferings.find((o) => o.id === id).g === b.g)); assert.equal(await p.evaluate(() => location.hash), '#/next/plan=1');
-    await p.getByRole('button', { name: 'Remove filter: In my plan' }).click(); await search(s).fill(a.title); await row(a).locator('.cadd').click(); if (a.u2) await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click(); await search(s).fill(''); await p.waitForTimeout(200); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'nothing moves until the list is opened again');
+    await p.getByRole('button', { name: 'Remove filter: In my plan' }).click(); await row(a).locator('.cadd').click(); if (a.u2) await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click(); await row(b).getByText(`Clashes with ${a.title}`).waitFor({ state: 'attached' }); assert.equal(await p.getByRole('heading', { name: 'Clash with my schedule' }).count(), 0, 'nothing moves at the press'); await search(s).fill('tax'); await search(s).fill(''); await p.getByRole('heading', { name: 'Clash with my schedule' }).waitFor({ state: 'attached' });
   },
   async 'a very long list with missing facts stays small in the page and keeps its place'(t) {
     const core = structuredClone({ v: 1, next: data.next, checkedAt: data.checkedAt, examsCheckedAt: data.examsCheckedAt, terms: data.terms, offerings: data.offerings, groups: data.groups.map(({ off, ...g }) => g), profs: data.profs.map(({ off, ...p }) => p) });
@@ -174,7 +174,7 @@ export default {
     await p.goto(t.base + '#/courses'); await p.locator('.crow').first().waitFor(); await search(s).fill('technology'); const all = p.locator('.ckinds .cnum').first(); await p.waitForFunction(() => /^\d+\+$/.test(document.querySelector('.ckinds .cnum').textContent)); const was = parseInt(await all.innerText());
     go(); await p.waitForFunction(() => /^\d+$/.test(document.querySelector('.ckinds .cnum').textContent)); const now = +(await all.innerText()); assert.ok(now > was, `${was} ${now}`);
     await p.getByRole('button', { name: 'Filters', exact: true }).click(); assert.equal(+(await all.innerText()), now, 'opening the filters changes nothing');
-    await p.getByRole('button', { name: /^Exam or paper/ }).click(); const paper = p.locator('.tick-list label').filter({ hasText: /^Paper/ }), n = +(await paper.innerText()).match(/\d+/)[0]; await paper.click(); await p.waitForFunction((x) => +document.querySelector('.ckinds .cnum').textContent === x, n);
+    const paper = p.getByRole('group', { name: 'Exam or paper' }).getByRole('button', { name: /^Paper/ }), n = +(await paper.innerText()).match(/\d+/)[0]; await paper.click(); await p.waitForFunction((x) => +document.querySelector('.ckinds .cnum').textContent === x, n);
   },
   async 'the record beside the list says what the course is about'(t) {
     for (const width of [1440, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); await p.locator('.crow[data-gid="evidence"] h2 a').click(); const about = p.locator('.pane-about'); await about.getByText(/^Carter: .{80}/).waitFor(); assert.ok((await about.boundingBox()).height < 72, 'three lines'); assert.ok(await p.locator('dialog .hg').isVisible()); assert.deepEqual(s.problems, []); await s.close(); }
@@ -191,14 +191,41 @@ export default {
     await search(s).fill(String(o.crn)); await p.locator('.cadd').first().click(); await p.locator('.cbar', { hasText: 'Choose units for 1 class' }).waitFor(); await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: `${o.u2} units` }).click(); await p.locator('.cbar', { hasText: `${o.u2} units` }).waitFor(); await p.waitForFunction(() => !history.state?.dlg);
     await nav(p, ''); assert.equal(await p.locator('.unit-pick').inputValue(), String(o.u2)); await p.locator('.unit-pick').selectOption(String(o.u)); await p.waitForFunction((n) => document.querySelector('.next-sum strong').textContent === n, `${o.u} unit${o.u === 1 ? '' : 's'}`); assert.deepEqual(s.problems, []); await s.close();
   },
-  async 'my classes are on top without a heading, and a class moves there and back at once'(t) {
-    const [a, b] = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.u2 && !o.pair?.length && !o.req.includes('first')), s = await t.open({ state: sched(a.crn) }), p = s.page; await s.goto('next');
-    const row = (o) => p.locator(`article[data-id="${o.id}"]`), ids = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id));
-    await row(b).waitFor({ state: 'attached' }); assert.equal((await ids())[0], a.id); assert.equal(await p.locator('.cpart', { hasText: /schedule$|Other/ }).filter({ hasNotText: 'Clash' }).count(), 0, 'no heading'); assert.match(await row(a).getAttribute('aria-label'), /on my schedule$/); const at = (await ids()).indexOf(b.id), after = (await ids())[at + 1];
-    await row(b).locator('.cadd').focus(); const y = (await row(b).boundingBox()).y; await p.keyboard.press('Enter'); await p.waitForTimeout(300);
-    assert.ok([after, b.id].includes(await p.evaluate(() => document.activeElement.closest('.crow')?.dataset.id)), 'the focus stays with the class, or goes to the next one when it moves up'); assert.ok(Math.abs((await p.locator(`article[data-id="${after}"]`).boundingBox()).y - y) < 60, 'the list did not jump, beyond a clash that is now said');
-    await p.waitForTimeout(450); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); assert.deepEqual((await ids()).slice(0, 2).sort(), [a.id, b.id].sort()); await row(b).locator('.cadd').click(); await p.waitForTimeout(300); assert.ok((await ids()).indexOf(b.id) > 1, 'back among the others');
-    await p.waitForTimeout(450); await row(b).locator('.cadd').dblclick(); await p.waitForTimeout(300); assert.deepEqual((await stateOf(p)).sched[next].list[0].picks, [a.crn, b.crn], 'a double click adds one class');
+  async 'an added class stays under the finger, also with "Fits my schedule" on, and stands on top from the next change or visit'(t) {
+    const [a, b] = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.u2 && !o.pair?.length && !o.req.includes('first'));
+    for (const width of [1280, 390]) for (const route of ['next', 'next/fit=1']) {
+      const s = await t.open({ width, height: 844, state: sched(a.crn) }), p = s.page; await s.goto(route); const row = (o) => p.locator(`article[data-id="${o.id}"]`), ids = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id)), y = async (o) => (await row(o).boundingBox()).y, free = nextOfferings.find((o) => o !== a && o.g !== a.g && o.m.length && o.en === 'open' && !o.u2 && !o.pair?.length && !o.req.includes('first') && !o.m.some(([d, f, u]) => a.m.some(([d2, f2, u2]) => d === d2 && f < u2 && f2 < u)));
+      await row(free).waitFor({ state: 'attached' }); assert.equal((await ids())[0], a.id); assert.match(await row(a).getAttribute('aria-label'), /on my schedule$/); await row(free).locator('.cadd').scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+      const was = await ids(), at = await y(free); await row(free).locator('.cadd').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(400); assert.deepEqual(await ids(), was, 'no row moves, none leaves'); assert.ok(Math.abs(await y(free) - at) < 3, 'the pressed row keeps its place on the screen');
+      assert.equal(await p.evaluate(() => document.activeElement.closest('.crow')?.dataset.id), free.id, 'and the focus'); await row(free).locator('.cadd', { hasText: 'Remove' }).waitFor();
+      await p.locator('.csort select').selectOption('small'); await p.waitForTimeout(200); assert.deepEqual((await ids()).slice(0, 2).sort(), [a.id, free.id].sort(), 'a new order puts both on top');
+      await row(free).locator('.cadd').click(); await p.waitForTimeout(500); assert.ok((await ids()).indexOf(free.id) < 2, 'a removed class stays too'); await nav(p, ''); await nav(p, 'next'); await row(free).waitFor({ state: 'attached' }); assert.ok((await ids()).indexOf(free.id) > 0); assert.equal((await ids())[0], a.id);
+      await row(free).locator('.cadd').dblclick(); await p.waitForTimeout(300); assert.deepEqual((await stateOf(p)).sched[next].list[0].picks, [a.crn, free.crn], 'a double click adds one class'); await nav(p, ''); await nav(p, 'next'); assert.deepEqual((await ids()).slice(0, 2).sort(), [a.id, free.id].sort(), 'the next visit'); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'a filter that came with a link is named, leaves with its purpose, and clearing keeps the kind of course'(t) {
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page, hash = (h) => p.waitForFunction((x) => location.hash === x, h), chip = p.getByRole('button', { name: 'Remove filter: Criminal law' }), clinics = p.getByRole('button', { name: /^Clinics \d+$/ });
+      await s.goto('next'); const all = +(await clinics.innerText()).match(/\d+/)[0]; await nav(p, 'next/crim'); await chip.waitFor(); await nav(p, ''); await nav(p, 'next'); assert.equal(await chip.count(), 0, 'the next visit starts without it'); assert.equal(+(await clinics.innerText()).match(/\d+/)[0], all);
+      await nav(p, 'next/crim'); await clinics.click(); await p.getByText('No clinic passes every filter.').waitFor(); await p.getByRole('button', { name: 'Clear filters' }).click(); await hash('#/next/part=clinic'); assert.equal(await clinics.getAttribute('aria-pressed'), 'true'); assert.equal(parseInt(await p.locator('main .count').innerText(), 10), all);
+      await nav(p, 'next/size=small&off=5'); await nav(p, 'next/pr'); await nav(p, 'about'); await p.goBack(); await t.ready(p); await hash('#/next/req=pr'); await nav(p, ''); await nav(p, 'next'); await hash('#/next/off=5&size=small'); // Back shows the list as it was, the tab one's own filters
+      await nav(p, 'courses/exp'); await p.getByRole('button', { name: 'Remove filter: Experiential' }).waitFor(); await nav(p, 'plan'); await nav(p, 'courses'); await hash('#/courses'); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'days and hours: every button keeps its words on one line, also beside the details, and a latest finish is one press'(t) {
+    for (const width of [1440, 1000, 390, 360]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page; await s.goto('next'); const whole = async () => assert.deepEqual(await p.locator('.cfilters .copts button').evaluateAll((l) => l.filter((b) => b.scrollWidth > b.clientWidth || b.offsetHeight > 46 || b.offsetWidth < 40).map((b) => b.textContent)), [], String(width));
+      await p.locator('.cfilter-btn').click(); await p.locator('.cfilters').waitFor(); await whole(); await p.getByRole('button', { name: 'After 4, No class after 4 PM' }).click(); if (width < 760) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/next/off=960');
+      const late = new Set(nextOfferings.filter((o) => o.m.some((m) => m[2] > 960)).map((o) => o.id)); assert.ok(late.size); assert.ok((await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))).every((id) => !late.has(id))); await p.getByRole('button', { name: 'Remove filter: No class after 4 PM' }).waitFor();
+      if (width > 760) { await p.locator('.offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(300); await whole(); } assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'long term: past days and times can be asked for, and each row then says when it last met'(t) {
+    for (const width of [1440, 390]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page; await s.goto('courses'); assert.equal(await p.locator('.c-met').count(), 0, 'only when asked'); await p.locator('.cfilter-btn').click(); await tick(p, 'off', 'No class on Friday', 'No class after 4 PM'); if (width < 760) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/off=5.960');
+      await p.getByRole('button', { name: 'Remove filter: No class on Friday, last time' }).waitFor(); const rows = await p.locator('.crow').evaluateAll((l) => l.slice(0, 25).map((r) => [...r.querySelectorAll('.c-met')].map((e) => e.textContent))); assert.ok(rows.every((l) => l.some((x) => /^(Met|Meets) .* in (Fall|Spring) \d{4}$/.test(x) && !/Fri|[5-9]:\d\d PM/.test(x))), JSON.stringify(rows.find((l) => !l.some((x) => !/Fri|[5-9]:\d\d PM/.test(x)))));
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
+    }
   },
   async 'class details stand beside the list, and another class takes their place'(t) {
     const s = await t.open({ width: 1440, height: 900, state: sched() }), p = s.page; await s.goto('next'); const at = (i) => p.locator('.crow .offer-title').nth(i), first = await at(0).innerText(), second = await at(2).innerText();
