@@ -10,7 +10,7 @@ import { audit, gaps } from './requirements.js';
 import { effectiveTerm, takenMap, roomOf, totalUnits } from './planops.js';
 import { catchesOf, wayOf } from './catches.js';
 import { missingPre, preText, missingPair, repeatOf, siblingOf, subjectOf } from './relations.js';
-import { sizeOf, lastSize } from './sizes.js';
+import { sizeOf, recentSize as lastSize } from './sizes.js';
 import { counts, lineOf, otherHalf, LATEST } from './filters.js';
 import { norm } from './search.js';
 import { descText } from './desc.js';

@@ -14,8 +14,13 @@ export const REQ = { exp: 'Experiential units', pr: 'Professional responsibility
 export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail only' };
 /** "2026-10-29": the day it is at Yale, wherever the student is. Pass undefined as the zone for the day on this device. */
 export const dayIn = (at, timeZone) => { const [m, d, y] = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at).split('/'); return `${y}-${m}-${d}`; };
+let wrong = 0; // how far the clock of this device is off, once an answer of the server has shown it
+/** The time, in milliseconds, also where the clock of the device is set wrong. */
+export const clock = () => Date.now() + wrong;
+/** An answer of the server says what time it was there. A saved answer only says that it is at least that late; now: it comes from the server this moment. -> was the clock put right? Less than a day is left alone. */
+export function setClock(at, now) { const by = at - clock(); if (!(by > 864e5 || (now && by < -864e5))) return false; wrong += by; return true; }
 let minute, today; // a list asks for it hundreds of times at once
-export const yaleDay = (at = new Date()) => { const k = Math.floor(at / 6e4); if (k !== minute) { today = dayIn(at, 'America/New_York'); minute = k; } return today; };
+export const yaleDay = (at = clock()) => { const k = Math.floor(at / 6e4); if (k !== minute) { today = dayIn(at, 'America/New_York'); minute = k; } return today; };
 export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[code.slice(4)] + ' ' + code.slice(0, 4));
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');

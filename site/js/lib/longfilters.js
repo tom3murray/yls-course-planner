@@ -5,7 +5,7 @@ import { seasonOf, termLabel, workWords } from './format.js';
 import { startsIn } from './regular.js';
 import { lately, record } from './record.js';
 import { lastSizes } from './usual.js';
-import { sizeOf } from './sizes.js';
+import { sizeOf, sizesEnd, sizesOld } from './sizes.js';
 import { halfOf } from './planops.js';
 import { gradeRecord } from './grading.js';
 
@@ -21,7 +21,7 @@ export function inSeason(g, season) {
 }
 /** How many students take a course in a year, on average since our record begins: everyone in its past classes, divided by the school years. "Most taken" goes by this and by nothing else. The required first-year classes,
  *  which nobody chooses, do not count. */
-export function studentsAYear(g, D) { const past = D.terms.filter((t) => t.code < D.next), years = past.length / 2; return years ? Math.round(g.off.reduce((n, o) => n + (o.t < D.next && !o.req?.includes('first') ? sizeOf(o, D)?.n ?? 0 : 0), 0) / years) : 0; }
+export function studentsAYear(g, D) { const past = D.terms.filter((t) => t.code <= sizesEnd(D)), years = past.length / 2; return years ? Math.round(g.off.reduce((n, o) => n + (o.t < D.next && !o.req?.includes('first') ? sizeOf(o, D)?.n ?? 0 : 0), 0) / years) : 0; }
 export const MANY = 50; // a class year is about 200 students, so one in four takes it at some point
 /** The sections of the term a student would go by: the coming one if the course is listed, else the latest. */
 export const latestOf = (g) => g.off.filter((o) => o.t === g.off.at(-1).t);

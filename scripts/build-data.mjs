@@ -36,8 +36,8 @@ const unknownReqs = new Map();
 const old = Object.entries(status.parts?.courses?.kept ?? {}).filter(([f]) => FIELDS[f]), kept = old.length ? { what: [...new Set(old.map(([f]) => FIELDS[f]))], at: old.map(([, d]) => d).sort()[0] } : null;
 const reqTags = (l) => l.map((r) => { const t = tagOf(r); if (t) return t; const s = 'x-' + slug(r); unknownReqs.set(s, clean(r)); return s; }); // a label we do not know is shown in the catalog's words
 // The planner works in fall and spring terms that are fully posted. What is not yet is announced in `posting`: planning on it, or counting it, would mislead.
-const size = (r) => r.courses.filter(listed).length, extra = (f) => readFile(new URL('../' + f, RAW), 'utf8').then(JSON.parse, () => ({})), calendar = await extra('calendar.json');
-const was = await readFile(new URL('core.json', OUT), 'utf8').then((t) => JSON.parse(t).next, () => null), yale = (process.env.BUILD_DAY ? new Date(process.env.BUILD_DAY + 'T17:00:00Z') : new Date()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const size = (r) => r.courses.filter(listed).length, extra = (f) => readFile(new URL('../' + f, RAW), 'utf8').then(JSON.parse).catch(() => ({})), calendar = await extra('calendar.json');
+const was = await readFile(new URL('core.json', OUT), 'utf8').then((t) => JSON.parse(t).next).catch(() => null), yale = (process.env.BUILD_DAY ? new Date(process.env.BUILD_DAY + 'T17:00:00Z') : new Date()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
@@ -70,18 +70,27 @@ if (existsSync(RELATIONS)) try { (await import(RELATIONS.href)).relate(groups, o
 catch (e) { console.log('WARNING relations skipped:', e.message); }
 // `id` and `offered` are derived again by site/js/lib/data.js, which keeps the first load small.
 const slim = (a, k) => a.map((x) => { const y = { ...x }; delete y[k]; return y; });
+// The site loads the newest KEEP falls and springs, six years: twice what a student spends here, and more than any rule on the site looks back. So the download stops growing.
+// Whatever is older goes to past.json, which is read only when someone asks for it or when a saved plan names such a class. `since`: the first term ever of a course or professor that goes back further than core.json.
+const KEEP = 12, from = terms.at(-KEEP)?.code ?? terms[0].code, early = (o) => o.t < from, newest = terms.filter((t) => t.code >= from);
+const split = (m) => { const now = new Map(), gone = new Map(); for (const [k, x] of m) { const was = x.offered.filter((id) => early(byId.get(id))); if (was.length < x.offered.length) now.set(k, was.length ? { ...x, since: was[0].slice(0, 6) } : x); else gone.set(k, x); } return [now, gone]; };
+const goesBack = early({ t: terms[0].code }) ? terms[0].code : null; // the first term of past.json, null while core.json has them all
+// The newest finished term with class sizes, so that the site knows from the first moment whether they are old (sizesOld in site/js/lib/sizes.js).
+const sizes = await readFile(new URL('enrollment.json', OUT), 'utf8').then((t) => Object.keys(JSON.parse(t).terms).filter((x) => x < next).sort().at(-1) ?? null, () => null);
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
 const where = catalogOf(status), isUsual = (c) => c.link === LINK && !c.codes; // the address the site knows by itself
 const opt = (k, v) => (v ? `"${k}":${JSON.stringify(v)},` : ''); // left out when there is nothing to say
-const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},${opt("catalog", isUsual(where) ? null : where)}${opt("kept", kept)}${opt("labels", unknownReqs.size ? Object.fromEntries(unknownReqs) : null)}"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},${opt("catalog", isUsual(where) ? null : where)}${opt("kept", kept)}${opt("labels", unknownReqs.size ? Object.fromEntries(unknownReqs) : null)}"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"goesBack":${JSON.stringify(goesBack)},"sizes":${JSON.stringify(sizes)},"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
 // The dates of this term, the one before and later ones, and which degree rules Yale's pages still state (scraper/yearly.mjs). Extras: without them the site says that it does not know.
 const degree = readDegree(JSON.parse(await readFile(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url), 'utf8')));
-const known = await extra('rules.json'), before = terms.at(-2)?.code ?? next;
-const dates = Object.fromEntries(Object.entries(calendar.terms ?? {}).filter(([t]) => t >= before));
+const known = await extra('rules.json'), last = terms.at(-2)?.code ?? next;
+const dates = Object.fromEntries(Object.entries(calendar.terms ?? {}).filter(([t]) => t >= last));
 const rules = status.parts?.rules ? { at: status.parts.rules.at, changed: Object.entries(known).filter(([id, r]) => !r.ok && RULES[id]).map(([id, r]) => ({ what: RULES[id][1], page: PAGES[RULES[id][0]].name, see: PAGES[RULES[id][0]].see, since: r.since })) } : null;
 const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m) => new Map([...m].filter(([, x]) => x.offered.some((id) => ahead(byId.get(id)))));
-await write('core.json', { terms, offerings, groups, profs });
-await write('next.json', { terms, offerings: offerings.filter(ahead), groups: some(groups), profs: some(profs) }); // the coming term alone: what the first page needs
+const [groupsNow, groupsGone] = split(groups), [profsNow, profsGone] = split(profs), before = offerings.filter(early);
+await write('core.json', { terms: newest, offerings: offerings.filter((o) => !early(o)), groups: groupsNow, profs: profsNow });
+await write('next.json', { terms: newest, offerings: offerings.filter(ahead), groups: some(groupsNow), profs: some(profsNow) }); // the coming term alone: what the first page needs
+if (before.length) await writeFile(new URL('past.json', OUT), `{"v":1,\n"offerings":${line(slim(before, 'id'))},\n"groups":${line([...groupsGone.values()].map(({ id, title }) => ({ id, title })))},\n"profs":${line([...profsGone.values()].map(({ id, name }) => ({ id, name })))}}\n`);
 const recent = allRaws.filter((r) => r.term >= next);
 let changes = [];
 try { changes = publishedChanges({ own: changelog, yls, raws: recent, next }); }

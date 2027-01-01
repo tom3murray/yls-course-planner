@@ -82,7 +82,7 @@ async function route(again) {
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
   const busy = h('div.wait'), wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(busy); }, 400), arrived = () => { clearTimeout(wait); busy.remove(); }; // a slow signal: say that the tap was heard
   try { [mod] = await Promise.all([load(), light(name) || everything(), light(name) || styled()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
-  if (known && name === 'plan') await (await import('./lib/old.js')).loadOld(D, store.plansOf().list.flatMap((x) => Object.values(x.plan ?? {}).flat().map((e) => !e.custom && e.g)).concat(Object.keys(store.get().interest)));
+  if (known && /^(plan|term)$/.test(name)) { const l = store.plansOf().list.map((x) => x.plan ?? {}); await (await import('./lib/old.js')).loadOld(D, l.flatMap((p) => Object.values(p).flat().map((e) => !e.custom && e.g)).concat(Object.keys(store.get().interest)), l.concat(store.get().sched).flatMap(Object.keys)); }
   if (my !== token) return;
   current?.unmount?.(); current = null;
   const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
@@ -95,9 +95,11 @@ async function route(again) {
     const to = el.querySelector('h1') ?? main; to.tabIndex = -1; to.focus({ preventScroll: true });
     if (turned) announce(`${root.dataset.space === 'long' ? 'Long term' : D.nextTerm.label} pages.`);
   }
-  restore(back, my);
+  restore(back, my); aged();
   idle(() => { if (Object.hasOwn(LIKELY, name)) LIKELY[name].forEach(ahead); });
 }
+// How old the list is, in one line above the page, once that is worth saying (components/age.js). A wrong clock that it finds out about draws the page again.
+const aged = () => import('./components/age.js').then((m) => m.showAge(D, main)).then((wrong) => wrong && !touched && route(true)).catch((e) => console.warn(e));
 const ahead = (name) => { if (!navigator.connection?.saveData) ROUTES[name]().catch(() => {}); };
 
 // How many changes to the student's own classes they have not seen yet, on the Catalog changes tab.

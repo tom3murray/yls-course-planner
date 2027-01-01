@@ -11,7 +11,9 @@ import { clinicName, effectiveTerm, halfOf, totalUnits, isTransfer, isAway, isHe
 import { canAdd, coming, creditFail, LIMITS, limitOf, LOOK, lookOf, termLoad, tight, unitsLeft } from '../lib/rules.js';
 import { picksOf, termsOf } from '../lib/store.js';
 import { lately, record } from '../lib/record.js';
-import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
+import { andList, clock, date, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
+
+const RULES_OLD = 182 * 864e5; // the Bulletin is new each year, so half a year without a look at it is said
 
 const link = (s, text = s.label) => h('a', { href: s.url, target: '_blank', rel: 'noopener' }, text);
 const pct = (n, of) => `${Math.max(0, Math.min(100, (100 * n) / of))}%`;
@@ -226,6 +228,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
       blank.length > 0 && h('p.reqs-blank', reader ? `${andList(blank.map(termLabel))} ${blank.length > 1 ? 'are' : 'is'} not entered, so the units taken may be higher.` : headline.text),
       news.length > 0 && h('div.reqs-news', { role: 'note' }, icon('warn'), h('div', h('p', h('strong', news[0])), h('ul', news.slice(1).map((t) => h('li', t))), h('p', 'Your courses are as you left them. What is still needed is counted by the new rules. ', h('button.btn.link', { type: 'button', onClick: () => { stamp(); last = null; refresh(); } }, 'Got it')))),
       notes.filter((n) => n.fresh).map((n) => h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', h('strong', `${n.title}. `), n.text, ' ', h('a', { href: n.url, target: '_blank', rel: 'noopener' }, 'Read the rule'), '.'))),
+      !ruleNews.changed.length && ruleNews.at && clock() - Date.parse(ruleNews.at) > RULES_OLD && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `We last compared these rules with Yale’s pages on ${date(ruleNews.at, { month: 'long', day: 'numeric', year: 'numeric' })}. Check `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'the Bulletin'), ' for newer ones.')),
       ruleNews.changed.length > 0 && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `Yale no longer words ${ruleNews.changed.length === 1 ? 'this rule' : 'these rules'} the way we know ${ruleNews.changed.length === 1 ? 'it' : 'them'}: ${ruleNews.changed.map((x) => x.what).join('; ')}. Check `, h('a', { href: ruleNews.changed[0].see, target: '_blank', rel: 'noopener' }, ruleNews.changed[0].page), ' or ask the registrar.')),
       h('details.reqs-limits', { open: fold, onToggle: (e) => { const el_ = e.currentTarget; if (el_.open && !fold) el_.scrollIntoView({ block: 'nearest' }); fold = el_.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Unit limits'), icon('down')),
           h('ul.reqs-rules', limits.map(ruleRow), notes.filter((n) => !n.fresh).map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text))))), // beside the total, where one looks for how much is allowed

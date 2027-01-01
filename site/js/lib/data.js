@@ -1,23 +1,21 @@
 // Loads and indexes site/data. See docs/ARCHITECTURE.md for record shapes.
 import { useDates } from './dates.js';
 import { coveredTerms, makeRecord } from './record.js';
+import { clock, setClock } from './format.js';
 export let D = null;
-const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
-const HOUR = 3600e3, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
+const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); setClock(Date.parse(r.headers?.get('date'))); return r.json(); };
+const DAY = 864e5, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
 /** "3 hours ago". */
-export function ago(iso, now = Date.now()) {
+export function ago(iso, now = clock()) {
   const m = Math.max(0, Math.floor((now - Date.parse(iso)) / 60000));
+  if (m >= 14 * 1440) return `on ${longDate(iso)}`; // nobody counts in hundreds of days
   return m < 2 ? 'just now' : m < 60 ? plural(m, 'minute') : m < 48 * 60 ? plural(Math.floor(m / 60), 'hour') : plural(Math.floor(m / 1440), 'day');
 }
 const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
-/** How current the listings are, for any view: {at, examsAt, stale, examsStale, text, note, examsNote}. `note` and `examsNote` are null when all is well. */
-export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept }, now = Date.now()) {
-  const old = (iso) => !(now - Date.parse(iso) < 24 * HOUR), known = !Number.isNaN(Date.parse(at)), stale = old(at), examsStale = !stale && old(examsAt);
-  return {
-    at, examsAt, stale, examsStale, text: known ? `Course list checked ${ago(at, now)}` : 'Course list check time not known',
-    note: stale ? `The course list could not be checked lately, so this site shows the last good copy${known ? `, from ${longDate(at)}` : ''}.` : kept ? `Last read on ${longDate(kept.at)}: ${kept.what.join(', ')}.` : null,
-    examsNote: examsStale && !Number.isNaN(Date.parse(examsAt)) ? `Exam dates were last checked on ${longDate(examsAt)}.` : null,
-  };
+/** How current the listings are, for any view. Within a day nothing needs saying. After that `text` names the last good day, and after a week `old` and `examsOld` are true: components/age.js then says so on top of the page. */
+export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept }, now = clock()) {
+  const days = (iso) => { const d = (now - Date.parse(iso)) / DAY; return Number.isNaN(d) ? Infinity : d; }, known = days(at) < Infinity, old = days(at) >= 7, on = known ? longDate(at) : '';
+  return { at, examsAt, kept: kept ? `Last read on ${longDate(kept.at)}: ${kept.what.join(', ')}.` : null, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, examsOld: !old && days(examsAt) >= 7, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
 }
 export function indexCore(core) {
   useDates(core);

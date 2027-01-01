@@ -2,11 +2,10 @@
 // before: that the next term is being posted. Once after: what changed and where the old schedule went. Until its exams end: the way back to it.
 import { h } from '../lib/dom.js';
 import { termLabel, yaleDay, andList } from '../lib/format.js';
-import { TERM_DATES } from '../lib/dates.js';
+import { lastDay } from '../lib/dates.js';
 import { loadAll } from '../lib/data.js';
 const n = (k, w) => `${k} ${w}${k === 1 ? '' : 'es'}`;
-/** The last day of a term, exams included. Without a calendar the usual one. */
-export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + (t.endsWith('03') ? '-12-22' : '-05-20');
+export { lastDay };
 /** The terms before the one being planned that have a schedule here, the latest first. */
 export const before = (s, D) => Object.keys(s.sched).filter((t) => t < D.next && (s.sched[t].list[s.sched[t].active] ?? s.sched[t].list[0]).picks.length).sort().reverse();
 /** What was waitlisted when the term was over for add/drop, and so was not counted as taken. */

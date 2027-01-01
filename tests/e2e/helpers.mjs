@@ -12,9 +12,9 @@ export const KEY = 'yls-planner.v1';
 export const data = indexCore(JSON.parse(await readFile(new URL('site/data/core.json', root), 'utf8')));
 
 const freePort = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
-export async function startServer(port) {
+export async function startServer(port, env) {
   port ||= await freePort();
-  const proc = spawn(process.execPath, ['scripts/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+  const proc = spawn(process.execPath, ['scripts/serve.mjs', String(port)], { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { proc.stdout.once('data', ok); proc.once('exit', (c) => no(new Error('server exited ' + c))); });
   return { base: `http://127.0.0.1:${port}/`, stop: () => new Promise((ok) => { if (proc.exitCode !== null || proc.signalCode !== null) return ok(); proc.once('exit', ok); proc.kill(); }) };
 }

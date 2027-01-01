@@ -37,7 +37,7 @@ export const bothSay = (o) => { const was = TASKS[workWords({ ev: o.evc })], now
 export const workLine = (o, was, text, due) => { const few = /short|response/i.test(o.ev) && shortPapers(text), exam = hasExam(o) && text !== null && examRest(o, text), paper = due && /paper/i.test(o.ev) && text !== null && paperRest(o, text), same = exam && /Not posted:/.test(exam) && /Not posted:/.test(paper);
   return [`${examLine(o)}${few && !hasExam(o) ? `: ${few}` : ''}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${TASKS[workWords(was)] ?? workWords(was).toLowerCase()}`, few && hasExam(o) && `Short papers: ${few}`, same ? `${exam}, and ${/short|response/i.test(o.ev) ? 'when the papers are due' : 'when the paper is due'}` : exam, !same && paper].filter(Boolean).join('. '); };
 /** How often it runs: whether it can wait. */
-const again = (g, o, D) => { const t = o.yl || !g ? '' : ranWords(g, D, true); return t && new Set(recordOf(g, D).map((x) => x.t)).size < 2 ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
+const again = (g, o, D) => { const t = o.yl || !g ? '' : ranWords(g, D, true); return t && !g.since && new Set(recordOf(g, D).map((x) => x.t)).size < 2 ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
 
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.

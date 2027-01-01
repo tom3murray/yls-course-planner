@@ -7,7 +7,7 @@ import { topicsOf } from '../lib/interests.js';
 import { phaseFor } from '../lib/bids.js';
 import { halvesWith } from '../lib/relations.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
-import { lastSize, loadSizes, sizesLoaded, sizeWords } from '../lib/sizes.js';
+import { lastSize, loadSizes, sizesLoaded, sizesOld, sizeWords } from '../lib/sizes.js';
 import { saveDates } from './dates.js';
 import { classChoices } from '../lib/planops.js';
 import { workCount } from '../lib/exams.js';
@@ -86,11 +86,11 @@ export async function openScheduleBuilder({ D, store }) {
   }
   const leave = (o) => { const x = half.get(o.crn) ?? o.crn; if (keep.includes(x)) return keeps(x, false); for (const y of [o, ...halvesWith(o, made[at].crns.map(of))]) not.set(y.g, nameOf(o)); for (const g of [...not.keys()].filter((g, i, l) => l.findIndex((k) => not.get(k) === not.get(g)) !== i)) twin.add(g); again(); };
   const twin = new Set(); // the other half of a clinic that is left out: it has no button of its own
-  const size = (o) => { const s = lastSize(o, D); return s ? sizeWords({ ...s, was: '', newer: null }) : 'No past enrollment'; };
+  const size = (o) => { const s = lastSize(o, D); return s ? sizeWords({ ...s, was: '', newer: null }) : sizesOld(D) ? '' : 'No past enrollment'; };
   function row(x, r, os, color) {
     const o = os.some((y) => y !== x && lineOf(y, D) === x) ? wholeOf(x, D) : x, mine = now.includes(x.crn), work = r.papers.includes(x.crn) ? 'Paper' : examLine(o) || 'No exam or paper listed';
     return h('li', h('i.classes-dot.week-t' + color.get(x.g), { 'aria-hidden': 'true' }), h('div', h('button.offer-title', { type: 'button', 'data-f': 'o' + x.crn, onClick: () => openOffering(x, { D, store, look: true }) }, o.title), mine && h('span.sg-mine', 'Yours'),
-      h('p', `${who(o)}. ${meets(o.m) || 'No set time'}`), h('p', [n(o.u, 'unit').replace(/^(\d+)/, o.u2 ? `$1 to ${o.u2}` : '$1'), work, size(o)].join(' · '))),
+      h('p', `${who(o)}. ${meets(o.m) || 'No set time'}`), h('p', [n(o.u, 'unit').replace(/^(\d+)/, o.u2 ? `$1 to ${o.u2}` : '$1'), work, size(o)].filter(Boolean).join(' · '))),
       !isIn(x.crn) && h('button.btn.icon-btn', { type: 'button', 'aria-label': `Leave out ${o.title} and build again`, title: 'Leave out', onClick: () => { leave(x); results.focus({ preventScroll: true }); } }, icon('x')));
   }
   const fixes = (l) => l.length > 0 && h('div.row', l.map((f) => h('button.btn', { type: 'button', onClick: () => { if (f.drop) keep = keep.filter((x) => !f.drop.includes(x)); if (f.patch) { const { off, from, until, ...rest } = f.patch; if (off) own.off = off; if (from !== undefined) own.from = one(from ?? 0); if (until !== undefined) own.until = one(until ?? 0); extra = { ...extra, ...rest }; asked = true; } again(); results.focus({ preventScroll: true }); } }, f.label)));

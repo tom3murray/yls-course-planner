@@ -5,7 +5,7 @@ import { studentsAYear } from '../../site/js/lib/longfilters.js'; import { halfO
 const read = (f) => JSON.parse(readFileSync(new URL(`../../site/data/${f}.json`, import.meta.url), 'utf8')), D = indexCore(read('core')), S = makeSearch(D);
 test('students a year: everyone in the past classes by the school years, without the coming term and without first-year classes', () => {
   const T = ['202503', '202601', '202603', '202701'].map((code) => ({ code })), o = (t, crn, req = []) => ({ id: `${t}-${crn}`, t, crn, g: 'x', prof: [], req }), X = { next: '202703', terms: [...T, { code: '202703' }], term: new Map(), offering: new Map() };
-  useSizes({ 202503: { 1: [60, 0], 2: [20, 0] }, 202601: { 3: [40, 0] }, 202703: { 4: [500, 0] } });
+  useSizes({ 202503: { 1: [60, 0], 2: [20, 0] }, 202601: { 3: [40, 0] }, 202701: { 9: [5, 0] }, 202703: { 4: [500, 0] } });
   assert.equal(studentsAYear({ off: [o('202503', '1'), o('202503', '2'), o('202601', '3'), o('202703', '4')] }, X), 60); assert.equal(studentsAYear({ off: [o('202503', '1', ['first'])] }, X), 0); useSizes(null);
 });
 test('each subject has professors next semester by the classes Courses finds for it, and most professors stand under one', () => {

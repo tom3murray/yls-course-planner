@@ -16,3 +16,5 @@ export const ruleNews = { at: null, changed: [] };
 /** The degree rules as they came with the course data, for lib/degree.js, which the first page does without. */
 export const came = { degree: null };
 export function useDates({ dates, grading, rules, degree } = {}) { if (degree) came.degree = degree; Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }
+/** The last day of a term, exams included. Without a calendar the usual one. */
+export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + (t.endsWith('03') ? '-12-22' : '-05-20');

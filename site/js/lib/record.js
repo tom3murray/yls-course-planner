@@ -15,8 +15,8 @@ export const since = (D) => covered(D).slice(-LAST)[0] ?? '';
 /** All classes of a course, oldest first: its own and, for one that was divided or renamed by halves (g.was), those from before, when the two were one. The history shows the same. */
 export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < off[0]?.t), ...off] : off; };
 
-function side(s, on, D) {
-  const all = covered(D), win = windowOf(s, D), first = on[0], began = !!first && win.length > 0 && first >= win[0] && all[0] < first; // its first listing ever is inside the window, and the catalog reaches further back
+function side(s, on, D, older) {
+  const all = covered(D), win = windowOf(s, D), first = on[0], began = !older && !!first && win.length > 0 && first >= win[0] && (all[0] < first || !!D.goesBack); // its first listing ever is inside the window, and the catalog reaches further back
   const l = began ? win.filter((t) => t >= first) : win, terms = l.filter((t) => on.includes(t)), ran = terms.length, of = l.length, late = l.slice(-2).some((t) => on.includes(t));
   const level = began && of < 2 ? 'new' : !ran ? 'none' : ran === of && of > 1 ? 'every' : ran * 2 > of && ran < of ? 'most' : late ? 'some' : 'past';
   // whole: these are the last four falls there were, none of them missing from the catalog
@@ -26,7 +26,7 @@ function side(s, on, D) {
 /** {fall, spring, regular, season, last}. fall and spring: {ran, of, level, terms, first, last}. level: 'every', 'most', 'some', 'past' (not in the last two), 'new' (one chance so far, or none), 'none'.
  *  regular: every or most falls, or springs. season: when to plan it, 'fall', 'spring' or 'either'. indexCore() stores it on each course. */
 export function makeRecord(g, D) {
-  const on = [...new Set(recordOf(g, D).map((o) => o.t))].sort(), fall = side('fall', on, D), spring = side('spring', on, D), [f, s] = [fall, spring].map(share);
+  const on = [...new Set(recordOf(g, D).map((o) => o.t))].sort(), fall = side('fall', on, D, g.since), spring = side('spring', on, D, g.since), [f, s] = [fall, spring].map(share);
   const better = f - s >= 0.5 || (f && !s) ? 'fall' : s - f >= 0.5 || (s && !f) ? 'spring' : f || s || !on.length ? 'either' : seasonOf(on.at(-1));
   return { fall, spring, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)), season: g.yl?.from ?? better, last: on.at(-1) ?? '' };
 }
