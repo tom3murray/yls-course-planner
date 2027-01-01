@@ -85,3 +85,14 @@ test('a lost paper class gives way to classes with a paper, and an interest come
   const admin = one(/^Administrative Law$/), e = student([admin.crn]); R.setResult(e, D, admin, 'out'); const plain = R.replacements({ D, state: e, target: admin, max: 99 }), want = plain.filter((x) => !x.counts.length).at(-1).o;
   const first = R.replacements({ D, state: e, target: admin, max: 99, liked: new Map([[want.crn, 'tax']]) }), at = (k) => k.findIndex((x) => x.o === want); assert.ok(at(first) < at(plain)); assert.equal(first[at(first)].liked, 'tax');
 });
+test('when nothing can replace a class the reason is true, and so is what would make one fit', () => {
+  const [crim, admin, ev, intl, biz] = [one(/^Criminal Law and/, (o) => o.en === 'open'), one(/^Administrative Law$/), one(/^Evidence$/), one(/^International Law$/), one(/^Business Organizations/, (o) => /Romano/.test(o.prof))], s = student([crim, admin, ev, intl, biz].map((o) => o.crn)); R.setResult(s, D, biz, 'out'); R.setResult(s, D, ev, 'wait'); R.setResult(s, D, crim, 'in');
+  assert.equal(R.replacements({ D, state: s, target: biz }).length, 0); const m = /^Your other classes make 16 units, the maximum\. Without Evidence, (\d+) classes would fit\.$/.exec(R.whyNone({ D, state: s, target: biz })); assert.ok(m, 'the waitlisted class is the one to do without');
+  const t = structuredClone(s); R.setResult(t, D, ev, 'out'); R.forget(t, D, ev); assert.ok(R.replacements({ D, state: t, target: biz, max: 999 }).length >= 1);
+});
+test('the same subject and the same interest come before the rest, a clash there is marked, and another section that was lost never comes', async () => {
+  const { makeSearch } = await import('../../site/js/lib/search.js'), search = makeSearch(D), ai = one(/^Regulating Artificial/), rest = [one(/^Federal Income Tax/), one(/^International Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student([ai, ...rest].map((o) => o.crn)); R.setResult(s, D, ai, 'out');
+  const near = search.alike([ai.g]), liked = new Map(search.well(T, 'technology').map((o) => [o.crn, 'technology'])), l = R.replacements({ D, state: s, target: ai, near, liked }); assert.ok(liked.has(l[0].o.crn)); assert.ok(l.some((x) => !x.clash), 'one at least that fits');
+  for (const x of R.replacements({ D, state: s, target: ai, near, liked, max: 99 })) { assert.equal(!!x.clash, rest.some((y) => meet(x.o, y) || exams(x.o, y)), x.o.title); if (x.clash) assert.ok(x.liked || near(x.o.g) > 0); }
+  const biz = now.filter((o) => /^Business Organizations/.test(o.title)), b = student([biz[0].crn]); R.setResult(b, D, biz[0], 'out'); assert.equal(R.replacements({ D, state: b, target: biz[0] })[0].o, biz[1]); R.setResult(b, D, biz[1], 'out'); for (const target of [...biz, ai]) assert.ok(!R.replacements({ D, state: b, target, max: 999 }).some((x) => biz.includes(x.o)));
+});

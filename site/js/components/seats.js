@@ -16,11 +16,14 @@ export function seats(ctx, { heading, says }) {
     act(change, `${o.title} is off your schedule`); (missed.querySelector(`[data-f="mr${o.crn}"]`) ?? heading).focus({ preventScroll: true });
   }
   const back = (fn, said) => { act(fn, said); if (!missed.contains(document.activeElement)) (missed.querySelector('button,a') ?? heading).focus({ preventScroll: true }); };
+  const ask = (o) => {
+    const said = marks()[o.crn], open = !said && stillOpen(o, textOf(o)); if (open || (late && said !== 'wait')) return ''; const text = seatStep(o, id, said, enrollHow(o), textOf(o)); // the line under the name says already whom to ask, or by when to apply
+    return /^See/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text;
+  };
   return {
     stage: () => stageLine(term),
-    step(o) {
-      const said = marks()[o.crn], open = !said && stillOpen(o, textOf(o)); if (open || (late && said !== 'wait')) return ''; const text = seatStep(o, id, said, enrollHow(o), textOf(o)); // the line under the name says already whom to ask, or by when to apply
-      return /^See/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text;
+    step(o) { // a backup built on writing the paper keeps that advice
+      const x = store.schedOf(term), paper = x.list[x.active].paper?.includes(o.crn) && 'Choose the paper, not the exam', first = ask(o); return paper && first ? [first, '. ', paper] : first || paper || '';
     },
     pick: late && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }),
     /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */
