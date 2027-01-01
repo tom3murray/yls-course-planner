@@ -4,13 +4,13 @@ import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, lastName, andList, nextTermCode } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { regularity, regularWords, seasonChance } from '../lib/regular.js';
-import { resolve, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
+import { resolve, steady, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
 import { historyGrid } from './history.js';
 import { sayEnrolled } from './addplan.js';
-import { nameOf, reqsView, courseList, missing, fitsFor, gapText, covered, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
+import { nameOf, progress, reqsView, courseList, missing, fitsFor, gapText, covered, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
 import { subscribe } from '../lib/store.js';
 export { FITS } from './reqs.js';
 let seen = null; subscribe(() => { seen = null; }); // the checklist, worked out once after each change
@@ -61,6 +61,8 @@ export function bySemester(g, D, hist = g) {
   };
   return ['fall', 'spring'].map(say).filter(Boolean);
 }
+/** "Counted for this in 1 of its last 4 classes", for a course that YLS has not designated each time lately. '' when it is steady, or when the requirement is not a designation. */
+const someCount = (halves, need) => { const l = ['ccc', 'pr', 'exp'].includes(need) ? halves.filter((g) => g.off.some((o) => o.req.includes(need))) : []; if (!l.length || l.some((g) => steady(g, need))) return ''; const { off } = l[0]; return `Counted for this in ${off.filter((o) => o.req.includes(need)).length} of its last ${off.length} classes`; };
 const access = (g) => ({ permission: 'Needs the instructor’s permission', clinic: 'May need an application' })[last(g).en] ?? '';
 
 // x: {term} from a term or from the list "Want to take" (term ROOM), or {need: requirement id}. ctx comes from views/plan.js.
@@ -136,7 +138,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
       };
       const act = toWant && on.want ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done ? (toWant ? null : btn('.plan-added', [icon('check'), 'Added'], null, { 'aria-disabled': 'true', 'aria-label': `Added ${title}` })) : need && out(v) ? null : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
       mountIn(li, h('div.grow', h('strong', name), on.text && on.text !== 'Added' && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
-        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...(here.length ? here : said), access(g), also()].filter(Boolean).map((t) => h('span.pick-fact', t))), (bad || tooLate()) && h('span.small.pick-misfit', bad?.short ?? tooLate())), act, record);
+        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [someCount(halves, need), ...(here.length ? here : said), access(g), also()].filter(Boolean).map((t) => h('span.pick-fact', t))), (bad || tooLate()) && h('span.small.pick-misfit', bad?.short ?? tooLate())), act, record);
       if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
     paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id: g.id, li, title: name, history })); return li;
@@ -152,7 +154,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
     } else {
       const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(pick(lines(pool.filter((g) => { const y = w(g.id); return !y || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term); }), D, opt))); n = l.length;
-      const all = l.filter((v) => !wanted(v)), tooLate = all.filter(late), rest = all.filter((v) => !tooLate.includes(v)), regular = (v) => v.regular && (!need || reach(v.hist, hard(), D, v.r) > 1), listed = toWant && nextOpen ? rest.filter((v) => !regular(v) && v.listed) : [], rare = rest.filter((v) => !regular(v) && !listed.includes(v)), reg = rest.filter(regular);
+      const all = l.filter((v) => !wanted(v)), tooLate = all.filter(late), rest = all.filter((v) => !tooLate.includes(v)), regular = (v) => v.regular && (!need || reach(v.hist, hard(), D, v.r) > 1), listed = toWant && nextOpen ? rest.filter((v) => !regular(v) && v.listed) : [], rare = rest.filter((v) => !regular(v) && !listed.includes(v)), reg = rest.filter(regular).sort((a, b) => !!someCount(a.halves, need) - !!someCount(b.halves, need)); // the surer ones first
       const suits = (v) => toWant || ((v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0)) && !fitOf(v)?.course), rank = (v) => { const x = fitOf(v); return !x ? 0 : x.course ? 2 : 1; }, here = reg.filter(suits), other = reg.filter((v) => !suits(v)), name = season === 'fall' ? 'spring' : 'fall';
       if (need) here.sort((a, b) => wasWanted.has(b.g.id) - wasWanted.has(a.g.id)); // what is chosen comes first
       const main = [part(asPaper ? 'Paper courses offered regularly' : toWant ? 'Offered regularly' : `Usually offered in ${season}`, here.slice(0, shown)), more(here)];
@@ -166,9 +168,9 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     const v = view(), i = itemOf(v) ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), up = i.lined ?? [], ok = covered(i);
     const was = JSON.stringify([...used]); used = uses(); if (JSON.stringify([...used]) !== was) for (const f of rows) f(); // one more course can change what another is used for
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };
-    say(where_, i.help || (ok ? 'Nothing more to choose here.' : up.length ? `Still needed: ${gapText(i)}.` : i.status === 'short' ? `Still needed: ${(missing(i) || nameOf(i)).replace(/^One/, 'one')}.` : `${nameOf(i)} is planned.`)); where_.toggleAttribute('data-ok', ok && !i.help); say(total, up.length ? `Chosen: ${andList(up.map((x) => x.title))}` : '');
+    say(where_, i.help || (ok ? 'Nothing more to choose here.' : up.length ? `Still needed: ${gapText(i)}.` : i.status === 'short' ? `Still needed: ${(missing(i) || nameOf(i)).replace(/^One/, 'one')}.` : i.word === 'Possible' ? `${progress(i)}. It did not count every time.` : `${nameOf(i)} is planned.`)); where_.toggleAttribute('data-ok', ok && !i.help); say(total, up.length ? `Chosen: ${andList(up.map((x) => x.title))}` : '');
     mountIn(intro, asPaper && h('p.muted', PAPER[need][1], i.sub && !i.help && ` ${i.sub}.`),
-      moves ? courseList(i, (c, to) => { move(c, to); again(); }) : on.length > 0 && h('p', `Counted: ${on.map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
+      moves ? courseList(i, (c, to) => { move(c, to); again(); }) : on.length > 0 && h('p', `${i.word === 'Possible' ? 'In your plan' : 'Counted'}: ${on.map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
   }
   const close_ = () => intro.closest('dialog')?.querySelector('.dialog-head button');
 

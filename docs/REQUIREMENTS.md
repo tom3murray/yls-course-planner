@@ -73,3 +73,6 @@ Sources, all public, read December 31, 2026:
 
 ## Plan entries without a listing
 `{custom: title, u, kind?}`. `kind` is `research`, `reading`, `group`, `student`, `outside`, `field`, or `class`. Without it, the kind is guessed from the title.
+
+## When does a course count in a later term?
+Designations change from year to year, and cross-cultural competency was first designated in Spring 2024. A planned course counts as "Planned" when every class of the last two terms in which it ran was designated (`steady()` in `lib/requirements.js`). Otherwise the checklist says that it "may count", and the picker says in how many of its classes it did.

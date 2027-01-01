@@ -219,3 +219,9 @@ test('a verdict comes before every past term is entered', () => {
   assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /Even with 16 units in every open term, you would be \d+ units short\. Fall 2026 is not entered/);
   assert.match(line({}).text, /^Add what you took/);
 });
+
+test('a course counts for a later term when its two most recent terms both did, whatever came before', async () => {
+  const { steady } = await import('../../site/js/lib/requirements.js'), g = (...l) => ({ off: l.map(([t, ...req]) => ({ t, req })) });
+  assert.equal(steady(g(['202303'], ['202403', 'ccc'], ['202503', 'ccc']), 'ccc'), true); assert.equal(steady(g(['202401'], ['202501'], ['202601', 'ccc']), 'ccc'), false, 'new to the list');
+  assert.equal(steady(g(['202503', 'ccc'], ['202503']), 'ccc'), false, 'only some sections'); assert.equal(steady(g(['202601', 'ccc']), 'ccc'), true);
+});

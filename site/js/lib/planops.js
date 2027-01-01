@@ -214,11 +214,18 @@ export const clinicName = (title) => title.replace(/:? *\b(seminar|fieldwork)$/i
 export const fullName = (g, D) => (halfOf(g.id, D) ? clinicName(g.title) : g.title);
 /** Units of a course, with those of its other half. */
 export const fullUnits = (g, D) => { const l = [g, halfOf(g.id, D)].filter(Boolean).map((x) => x.off.at(-1)), lo = l.reduce((n, o) => n + (o.u ?? 0), 0), hi = l.reduce((n, o) => n + (o.u2 ?? o.u ?? 0), 0); return l.some((o) => o.u == null) ? '' : rangeText(lo, hi); };
+const sameHalf = (f, s) => f.g !== s.g && f.season === s.season && !f.tag && (!f.prof || f.prof === s.prof);
+/** The fieldwork that shares the card of its seminar `e` in the list `l`, or null. It has a card of its own once the student has noted something else about it. */
+export const halfWith = (e, l, D) => { const o = e.g && !/fieldwork/i.test(titleOf(e, D)) && halfOf(e.g, D); return (o && l.find((x) => x.g === o.id && sameHalf(x, e))) || null; };
+/** Is this the fieldwork that stands on its seminar's card? */
+export const isTucked = (e, l, D) => { const o = e.g && /fieldwork/i.test(titleOf(e, D)) && halfOf(e.g, D); return !!o && l.some((x) => x.g === o.id && sameHalf(e, x)); };
 const spots = (s, D) => { const { placed, shown } = roomParts(s, D), m = new Map(); for (const e of shown) if (e.g) m.set(e.g, e.season); for (const [g, x] of placed) if (!m.has(g)) m.set(g, x.taken ? 'taken' : x.term); return (g) => m.get(g) ?? ''; };
 /** Wraps a change to the plan: when one half of a clinic is added, moved or taken out, the other half goes along, unless it stands somewhere else by the student's own choice.
  *  editTerm: nextterm.js edit(), for changes that reach a term. */
 export const together = (D, fn, editTerm) => (s) => {
   const was = spots(s, D); fn(s); const now = spots(s, D), done = new Set();
+  for (const e of roomOf(s, D)) { const l = roomOf(s, D), o = halfWith(e, l, D); if (o && was(o.g) === was(e.g) && l.indexOf(o) !== l.findIndex((x) => x.g === e.g) + 1) editRoom(s, D, (r) => { const [x] = r.splice(r.findIndex((y) => y.g === o.g), 1); r.splice(r.findIndex((y) => y.g === e.g) + 1, 0, x); }); } // ranked together
+
   for (const g of D.groups) {
     const o = halfOf(g.id, D); if (!o || done.has(o.id)) continue; if (now(g.id) === was(g.id)) continue; done.add(g.id);
     if (was(o.id) !== was(g.id) || now(o.id) !== was(o.id) || [was(g.id), now(g.id)].includes('taken')) continue;

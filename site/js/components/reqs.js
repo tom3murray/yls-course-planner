@@ -2,7 +2,7 @@
 // waits in a fold. A line opens what counts for it (components/pick.js). The rules that follow from ordinary course loads sit in one fold until one needs attention.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { audit, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
-import { isTransfer, isAway, rangeText, WEAK } from '../lib/planops.js';
+import { clinicName, isTransfer, isAway, rangeText, WEAK } from '../lib/planops.js';
 import { termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
@@ -13,7 +13,7 @@ const MAIN = ['crim', 'torts', 'pr', 'exp', 'ccc', 'saw', 'sp'];
 const TOTALS = ['classroom', 'afterfirst', 'graded']; // these follow from the unit total, so they stay in the fold until the end is near
 export const nameOf = (i) => i.name ?? i.title;
 export function progress(i) { // "Done", "Planned", "2 of 6 units"
-  const n = i.have + i.planned; if (i.word) return i.word; if (i.check) return 'Check timing'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return 'Planned'; if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
+  const n = i.have + i.planned; if (i.word) { const x = i.word === 'Possible' && i.courses?.find((c) => c.on); return x ? `${clinicName(x.title)} may count` : i.word; } if (i.check) return 'Check timing'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return 'Planned'; if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
   return i.id === 'writingdeadline' ? (i.end ? 'Too late' : 'Not yet') : ['crim', 'torts', 'ccc'].includes(i.id) || !n ? 'Not yet' : `${n} of ${i.need} ${i.id === 'terms' ? 'terms' : 'units'}`;
 }
 // What an open requirement still lacks, in a few words: "6 more units", "One ethics course, 2 units or more".
@@ -59,7 +59,7 @@ export const gapText = (i, l = i.lined ?? []) => { const n = lack(i, l); return 
 /** Courses chosen for a requirement that have no term: "Chosen: Trial Practice. Not in a term yet", "Chosen: 2 courses. 1 more unit needed". '' when none is. */
 export function linedText(i, l = i.lined ?? []) {
   if (!l.length) return ''; const gap = gapText(i, l);
-  return `Chosen: ${l.length === 1 ? l[0].title : `${l.length} courses`}. ${gap ? `${gap[0].toUpperCase()}${gap.slice(1)} needed` : i.by ? `Needed by ${termLabel(i.by)}` : 'Not in a term yet'}`;
+  return `Chosen: ${l.length === 1 ? clinicName(l[0].title) : `${l.length} courses`}. ${gap ? `${gap[0].toUpperCase()}${gap.slice(1)} needed` : i.by ? `Needed by ${termLabel(i.by)}` : 'Not in a term yet'}`;
 }
 /** "1 done, 2 planned, 2 chosen, 1 still needed": every line of the checklist once. */
 export function tally(rows) {
@@ -98,7 +98,7 @@ export function courseList(i, onMove) {
   const line = (x) => h('li', h('div.grow', h('strong', x.title), h('span.muted.small', [termLabel(x.term), rangeText(x.u, x.hi), x.why].filter(Boolean).join(' · '))),
     onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')));
   const part = (title, list) => list.length > 0 && (list.length > 6 ? h('details', h('summary', title), h('ul.plan-pick.reqs-list', list.map(line))) : h('div', h('h3', title), h('ul.plan-pick.reqs-list', list.map(line))));
-  return [part(['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Counted' : `Counted: ${rangeText(units)}`, on), part('Not counted', off)];
+  return [part(i.word === 'Possible' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Counted' : `Counted: ${rangeText(units)}`, on), part('Not counted', off)];
 }
 export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { // reader: someone else's plan, so nothing asks to be filled in
   // all: no fold on a phone

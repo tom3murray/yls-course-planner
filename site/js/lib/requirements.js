@@ -95,7 +95,10 @@ export function wantedFor(state, D, items) {
   return l.map((x) => [x, jobs.get(x)]);
 }
 // Is it certain that a course carries a mark such as `pr`? A later term has no listing yet, and some courses carried the mark only in some years.
-const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.g, x.term, D); return (x.settled ? [x.o] : here.length ? here : D.group.get(x.g)?.off ?? [x.o]).every((o) => o.req.includes(id)); };
+/** Can a student rely on a course counting for `id` in a later term? Yes when every class of the last two terms in which it ran was designated for it. Older ones say little: YLS began to designate courses
+ *  for cross-cultural competency in Spring 2024 and adds to them each year. */
+export const steady = (g, id) => { const ran = [...new Set(g.off.map((o) => o.t))].sort().slice(-2); return g.off.every((o) => !ran.includes(o.t) || o.req.includes(id)); };
+const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.g, x.term, D), g = D.group.get(x.g); return x.term > D.next && !here.length && g ? steady(g, id) : (x.settled ? [x.o] : here.length ? here : g?.off ?? [x.o]).every((o) => o.req.includes(id)); };
 
 // Courses that change every time, or run over several terms, may be taken again for credit.
 const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)|workshop/i;
