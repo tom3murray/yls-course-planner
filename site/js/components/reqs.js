@@ -1,7 +1,8 @@
 // The degree as a short checklist: the units, then what is still open, each with what is missing in a few words. What is done or planned
 // waits in a fold. A line opens what counts for it (components/pick.js). How many credit/fail units are left is a line of its own. The limits on units are one fold, and one that is broken stands in the list.
 import { h, icon, mountIn } from '../lib/dom.js';
-import { ifNotIn } from '../lib/waiting.js';
+import { seatNeeds } from '../lib/needs.js';
+import { confirmed } from '../lib/waiting.js';
 import { audit, dependsOn, dueNow, riskText, steady, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
 import { clinicName, effectiveTerm, isTransfer, isAway, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
@@ -119,13 +120,15 @@ const isAllowance = (i) => i.id === 'graded' && i.status !== 'done'; // stays in
 const settledRow = (i) => ['done', 'ontrack'].includes(i.status) && !i.check && !i.word && !i.ask && !i.unsure;
 
 // A rule of this term in its own words: how many graded units there are so far.
-const nowWords = (i, second) => { const n = i.have + i.planned; return !second || i.id !== 'graded2' ? {} : { label: `At least ${i.need} graded units`, note: i.status !== 'short' ? '' : n ? `${n} so far, ${i.need - n} more` : 'Not credit/fail' }; };
+const nowWords = (i, second) => { const n = i.have + i.planned; return !second || i.id !== 'graded2' ? {} : { label: `At least ${i.need} graded units`, note: i.status !== 'short' ? '' : n ? `${n} ${i.seat ? 'with a confirmed seat' : 'so far'}, ${i.need - n} more` : 'Not credit/fail' }; };
 // What to show for a state. rows: the checklist, in order; `sub` is the date a paper must meet and `urgent` marks a missing item with little time left.
 // papers: {text, late}, the same date in one line for under the two papers, which stand together. Null when no date is ahead, or one is met.
 // left, totals, over, settled: every item is in exactly one. Pure, so tests can read it.
 export function reqsView(state, D) {
   const open = openTerms(state, D), canStill = (x, i) => !x.g || !state.profile.start || reach(D.group.get(x.g), PAPER_IDS.includes(i.id) ? open : open.filter((t) => inTime(i, t)), D) > 0; // a course that will not run again in time meets nothing
   const { items, headline, blank, notes, terms } = audit(state, D), wanted = wantedFor(state, D, items); for (const i of items) if (i.status === 'short' && i.id !== 'graded2') i.lined = linedUp(wanted.filter(([x]) => canStill(x, i)), i);
+  // The graded units of the second term are counted by the confirmed seats, as on the Schedule page (lib/needs.js).
+  const seats = state.profile.start && !blank.length ? confirmed(state, D) : null, held = seats && audit(seats.state, D).items.find((i) => i.id === 'graded2' && i.term === D.next && i.status === 'short'), at = held ? items.findIndex((i) => i.id === 'graded2') : -1; if (at >= 0) items[at] = { ...held, seat: true };
   // follows: nothing to do besides what the total of units asks
   const due = dueNow(state, D, { items, blank, terms }), risky = (i) => i.risk != null && !blank.length, follows = (i) => i.unknown || (i.id === 'graded' && i.free >= 0) || (i.id === 'afterfirst' && i.need - i.have - i.planned <= units.need - units.have - units.planned), waits = (i) => TOTALS.includes(i.id) && (follows(i) || (units.status === 'short' && !risky(i))), units = items.find((i) => i.id === 'units'), rest = items.filter((i) => i !== units), short = rest.filter((i) => i.status === 'short');
   const near = !!headline && !blank.length, totals = short.filter((i) => waits(i) || (!near && i.id === 'graded2' && i.have + i.planned === 0 && !blank.length)); // the second term has no courses yet: nothing to warn about
@@ -146,7 +149,7 @@ export function reqsView(state, D) {
   const left = short.filter((i) => !hide(i)).map(dress), over = rest.filter((i) => i.status === 'over');
   // What is due now stands apart from what the degree needs by graduation: {title, text, rows, term}, or null. In the second term those are its own rules, and once they are met one line says so.
   const paperRows = (told || wait) && due.items.includes(wd) ? rest.filter((i) => paper(i) && (i.status === 'short' || (i.status === 'ontrack' && i.courses?.some((c) => c.on && c.term === D.next)))) : [], nowRows = [...due.items.filter((i) => i !== wd || !paperRows.length), ...paperRows].map((i) => ({ ...dress(i), ...nowWords(i, due.second) }));
-  const now = nowRows.length ? { title: `For ${termLabel(D.next)}`, text: paperRows.length ? paperText || dates : (due.second && ifNotIn(state, D)) || due.text, rows: nowRows, term: due.second } : null; // term: these are rules of the second term
+  const now = nowRows.length ? { title: `For ${termLabel(D.next)}`, text: paperRows.length ? paperText || dates : (due.second && (at >= 0 ? seats.text : seatNeeds(state, D))) || due.text, seats: at >= 0, rows: nowRows, term: due.second } : null; // term: these are rules of the second term
   const open_ = new Set([...left.filter((i) => !waits(i)), ...nowRows.filter((i) => i.status === 'short')].map((i) => i.id)), low = terms.find((t) => t.code >= D.next && !t.away && t.hi < LOW && t.code !== state.profile.start)?.code;
   const load = termLoad(state, D, terms, blank.length ? null : units), shaky = rest.filter((i) => i.id === 'graded2' && i.unsure && !open_.has(i.id)); // graded units that rest on a class that is credit/fail in some years
   const g = rest.find((i) => i.id === 'graded'), cf = g && { ...g, name: g.status === 'done' ? 'Graded units' : 'Credit/fail units', ...(!open_.has('graded') && g.status === 'short' && { look: 'info' }) }; // the one rule every student asks about: how much may be credit/fail. An allowance is nothing to reach, so it has no sign until it is planned or broken
@@ -183,7 +186,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
   const ruleRow = (i) => { const r = limitOf(i); return h('li', h('button.reqs-row', { type: 'button', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
     h('span.reqs-name', r.text, r.why && [' ', h('span', r.why)]), h('span.reqs-mine', h('span.sr-only', '. Yours: '), r.mine))); };
   function refresh() {
-    const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
+    const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, s.bids, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
     if (key === last) return; last = key;
     const { units: u, limits, rows, blank, headline, notes, papers, near, now: due, sum } = reqsView(s, D), all = u.have + u.planned, open = shown;
     const now = [s.profile.start, s.profile.grad, isTransfer(s)].join(); if (now !== span) { span = now; stay.clear(); } for (const i of [...rows, ...(due?.rows ?? [])]) if (!settledRow(i) || isAllowance(i)) stay.add(i.id);
@@ -191,7 +194,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
     const list = rest.filter((i) => stay.has(i.id)).flatMap((i) => [row(i), i.id === 'sp' && papers && papers.text !== due?.text && h('li.reqs-due', { 'data-urgent': !!i.urgent }, papers.text)]), folded = rest.filter((i) => !stay.has(i.id)), kinds = ['done', 'ontrack'].filter((k) => folded.some((i) => i.status === k)).join();
     el.toggleAttribute('data-open', open); el.toggleAttribute('data-near', near); // near the end a phone shows everything that is open without a press, and before that only the date of the paper
     mountIn(el,
-      due && (dueRows.length > 0 || due.text) && h('div.reqs-now', h('h2', due.title), (!due.term || !dueRows.length) && due.text && h('p', due.text), h('ul', dueRows.map((i) => row(i)))),
+      due && (dueRows.length > 0 || due.text) && h('div.reqs-now', h('h2', due.title), (!due.term || due.seats || !dueRows.length) && due.text && h('p', due.text), h('ul', dueRows.map((i) => row(i)))),
       h('h2', { class: 'reqs-h' + (whole ? '' : ' has-peek') }, h('span', 'Degree requirements'), !whole && h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { kept = shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, 'Degree requirements', icon('down'))),
       h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), (u.planned > 0 || u.lost > 0 || u.twice > 0) && h('span', [u.planned > 0 && `${u.have} taken, ${u.planned} planned`, u.lost > 0 && `${u.lost} over a limit ${u.lost === 1 ? 'does' : 'do'} not count`, u.twice > 0 && `${u.twice} may not count`].filter(Boolean).join('. '))),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),

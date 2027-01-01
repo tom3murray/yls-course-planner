@@ -1,4 +1,5 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
+import { unsure } from './waiting.js';
 import { termsOf } from './store.js';
 import { repeatOf } from './relations.js';
 import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn, startOf, clinicName } from './planops.js';
@@ -98,7 +99,7 @@ export function dependsOn(e, term, state, D) {
   if (state.bids?.[term]?.status?.[e.crn] === 'wait') return { k: 'in', text: 'Waitlisted' };
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
   const began = startOf(state, e.g, term, D); if (began) { const a = began < D.next ? null : dependsOn(effectiveTerm(state, began, D).entries.find((x) => x.g && canonical(x.g, D) === canonical(e.g, D)), began, state, D); return a && { ...a, text: '', first: a.text }; } // the second term rests on the first, whose card says it
-  if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text, ...(['closed', 'only'].includes(w.k) && { late: true }) } : null; } // as every other page says it
+  if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text, ...(['closed', 'only'].includes(w.k) && { late: true }) } : unsure(state, D).includes(o) ? { k: 'in', text: 'No confirmed seat yet' } : null; } // as every other page says it
   const x = conflict(e.g, term, null, D, [], state), c = (x?.level === 'two' ? null : x) ?? unsureIn(e.g, term, D, state); if (c) return { k: 'run', text: c.short };
   return { clinic: { k: 'in', text: D.group.get(e.g).early ? EARLY : 'May need an application' }, permission: { k: 'in', text: 'Needs the professor’s permission' } }[o?.en] ?? null;
 }

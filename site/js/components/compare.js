@@ -9,7 +9,7 @@ import { loadDesc } from '../lib/data.js';
 import { audit } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
 import { wayOf } from '../lib/catches.js';
-import { eitherWay, mustWrite, workLine } from '../lib/exams.js';
+import { eitherWay, mustWrite, paperOf, workLine } from '../lib/exams.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { nameOf, asLines, examWhen } from './offer.js';
 import { nameOf as reqName } from './reqs.js';
@@ -50,13 +50,13 @@ export function compareRows(cols, { D, state, term, texts }) {
   const grouped = (c, words, order = []) => { const m = new Map(); for (const o of rows.get(c)) { const w = words(o); if (w) m.set(w, [...(m.get(w) ?? []), name(c, o)]); } const at = (w) => (order.indexOf(w) + 1 || 99); return [...m].sort((a, b) => at(a[0]) - at(b[0])).map(([w, l]) => ({ key: w, text: w, sub: l.sort().join(', ') })); };
   const clash = (c) => conflicts(c.os).map(([a, b]) => (a.g === b.g ? `Two sections of ${a.title}` : `${name(c, a)} and ${name(c, b)}`));
   const section = (o) => nameOf(o, D).slice(o.title.length).replace(/^ \(|\)$/g, ''); // with the time, where the schedules have different sections of a course
-  const writes = (c, o) => !!state.sched?.[term]?.list?.[c.i]?.paper?.includes(o.crn); // a backup built on the paper in place of the exam
+  const writes = (c, o) => paperOf(state, term, c.i).includes(o.crn); // a backup built on the paper in place of the exam
   return [
     row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : surnames(o.prof), g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
     row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const at = (o) => (o.ex ? o.ex.s + String(o.ex.at ?? 9999).padStart(4, '0') : 'z'), l = c.os.filter((o) => hasExam(o) && !writes(c, o)).sort((a, b) => at(a).localeCompare(at(b)));
-      return { lead: workLine(c.os), bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${eitherWay(o) ? ', or a paper' : ''}` })) }; }, true),
+      return { lead: workLine(c.os, false, paperOf(state, term, c.i)), bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${eitherWay(o) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = [...c.os.filter(mustWrite), ...c.os.filter(eitherWay)]; return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: writes(c, o) ? 'Choose the paper, not the exam' : { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam', 'Exam and short papers': 'Short papers, as well as an exam', 'Exam or paper': 'Or the exam' }[workWords(o)] ?? '' })) }; }),
     row('days', 'Days without class', (c) => { const timed = c.os.some((o) => o.m.length), free = freeDays(c.os), loose = c.os.filter((o) => !o.m.length).map((o) => name(c, o)); return { lead: !timed ? '' : free.length ? and(free.map((d) => DAYS_LONG[d])) : 'None', notes: loose.length ? [`No set time: ${loose.join(', ')}`] : [] }; }),
     row('sizes', 'Class size', (c) => ({ lead: none(c.os, 'None'), items: rows.get(c).map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null, was: /seats/.test(last.was) ? '' : last.was }) : 'No past enrollment', note: fewSeats(o, last) ? `${n(o.cap, 'seat')} in ${termLabel(term)}` : '' }; }) })), // what is past and what is now, each with its term

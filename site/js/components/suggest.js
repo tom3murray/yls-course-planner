@@ -98,7 +98,7 @@ export function openScheduleBuilder({ D, store }) {
   function card(r, i, rs) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)];
     return h('li' + (i === shown ? '.is-on' : ''), h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
-      h('div.sg-sum', fact(r.units, (r.units === 1 ? 'unit' : 'units') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : '')), workCount(os, c.papers).map((x) => fact(...x))),
+      h('div.sg-sum', fact(r.units, (r.units === 1 ? 'unit' : 'units') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : '')), workCount(os, c.papers, r.papers).map((x) => fact(...x))),
       (r.pick || r.line) && h('p.sg-line', r.pick && h('strong', r.pick), ' ', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // A class says who, when, exam or paper, and how many took it. Its name opens the rest. A clinic is one class.
@@ -111,7 +111,7 @@ export function openScheduleBuilder({ D, store }) {
   // On a phone the schedules stand side by side as small weeks, and the one that is pressed stands under them.
   const tabs = (rs) => rs.length > 1 && h('div.sg-tabs', { role: 'group', 'aria-label': 'Schedule to show' }, rs.map((r, i) => { const os = r.crns.map(of), all = colorsOf(rs);
     return h('button', { type: 'button', 'data-f': 't' + i, 'aria-pressed': String(i === shown), onClick: (e) => { shown = i; [...e.currentTarget.parentNode.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); [...results.querySelector('.sg-list').children].forEach((l, k) => l.classList.toggle('is-on', k === i)); } },
-      h('strong', r.label), miniWeek(os, { color: new Map(os.map((o) => [o.g, all[o.g]])) }), h('span', [n(r.units, 'unit') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : ''), ...workCount(os, c.papers).map((x) => x.join(' '))].map((t) => h('span', t)))); }));
+      h('strong', r.label), miniWeek(os, { color: new Map(os.map((o) => [o.g, all[o.g]])) }), h('span', [n(r.units, 'unit') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : ''), ...workCount(os, c.papers, r.papers).map((x) => x.join(' ').replace(/ \(.*/, ''))].map((t) => h('span', t)))); }));
   const toLead = () => results.querySelector('p').focus({ preventScroll: true });
   function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(real(x))); fresh = false; } seen = []; f.patch ? change(f.patch) : paint(true); toLead(); }
   const fixes = (l, more) => (l.length > 0 || more) && h('div.row', l.map((f) => h('button.btn', { type: 'button', onClick: () => fix(f) }, f.label)), more);

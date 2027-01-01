@@ -4,6 +4,7 @@ import { termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { examsOf } from '../lib/usual.js';
 import { plansOf } from '../lib/store.js';
+import { paperOf } from '../lib/exams.js';
 import { withPlan } from '../lib/plans.js';
 import { reqsView } from './reqs.js';
 import { styled, cell } from './compare.js';
@@ -19,7 +20,7 @@ export function planRows(states, D) {
   const list = (l, where) => l.filter((e) => !P.isTucked(e, l, D)).map((e) => { const text = P.halfWith(e, l, D) ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D); return { key: [e.g ?? text, e.prof ?? '', where === 'term' ? e.u ?? '' : e.season].join('|'), text, sub: e.prof ?? '' }; });
   return [
     row('needs', 'Degree', (s) => { const v = reqsView(s, D), sum = [v.sum].flat().filter(Boolean).map((x) => x.text ?? x).join('. '); return { lead: `${v.units.have + v.units.planned} of ${v.units.need} units`, notes: [sum || 'Everything you need is planned'] }; }),
-    ...terms.map((t) => row(t, termLabel(t), (s) => { const l = s.plan[t] ?? []; return { lead: l.length ? `${P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D))}${examsOf(l, t, D).replace(/^./, ', $&')}` : 'Nothing planned yet', items: list(l, 'term') }; })),
+    ...terms.map((t) => row(t, termLabel(t), (s) => { const l = s.plan[t] ?? []; return { lead: l.length ? `${P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D))}${examsOf(l, t, D, paperOf(s, t)).replace(/^./, ', $&')}` : 'Nothing planned yet', items: list(l, 'term') }; })),
     row('room', P.ROOM, (s) => { const l = P.roomOf(s, D); return { lead: l.length ? '' : 'Nothing', items: list(l, 'room') }; }),
   ];
 }

@@ -1,6 +1,7 @@
 // Who usually teaches a course and how many people are usually in it. Used by the course page and the long-term list, so both say the same.
 import { lastName, seasonOf, termLabel, workWords } from './format.js';
 import { likelyTeacher, likelyWord, recentTeachers, teachers } from './profhist.js';
+import { eitherWay } from './exams.js';
 import { expectedIn } from './regular.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
@@ -141,7 +142,7 @@ export function workFor(g, D, { term, season, prof, crn } = {}) {
   const lo = l.every((x) => /^exam(?! or)/.test(x.w)) ? 1 : 0, hi = l.some((x) => /^exam/.test(x.w)) ? 1 : 0, paper = l.filter((x) => !/^exam/.test(x.w)), named = kinds.length === 2 && kinds.includes('exam') && paper.length > 0 && paper.length < 3 && paper.every((x) => x.o.prof.length);
   return { text: kinds.length === 1 ? kinds[0] : named ? `${paper[0].w} with ${paper.map((x) => team(x.o.prof)).join(' or ')}` : hi ? 'exam or paper' : 'paper', lo, hi };
 }
-/** "2 exams", "1 to 3 exams" where a choice or the professor decides, or '' without any: the exams of one term of a plan. entries: its courses. */
-export function examsOf(entries, term, D) {
-  const l = entries.filter((e) => D.group.has(e.g)).map((e) => workFor(D.group.get(e.g), D, { term, prof: e.prof, crn: e.crn })), sum = (k) => l.reduce((n, x) => n + x[k], 0), lo = sum('lo'), hi = sum('hi'); return !hi ? '' : `${lo === hi ? hi : lo ? `${lo} to ${hi}` : `up to ${hi}`} exam${hi === 1 ? '' : 's'}`;
+/** "2 exams", "1 to 3 exams" where a choice or the professor decides, or '' without any: the exams of one term of a plan. entries: its courses. write: the numbers of the classes where the student takes the paper in the place of the exam. */
+export function examsOf(entries, term, D, write = []) {
+  const l = entries.filter((e) => D.group.has(e.g) && !(write.includes(e.crn) && eitherWay(D.offering.get(`${term}-${e.crn}`) ?? {}))).map((e) => workFor(D.group.get(e.g), D, { term, prof: e.prof, crn: e.crn })), sum = (k) => l.reduce((n, x) => n + x[k], 0), lo = sum('lo'), hi = sum('hi'); return !hi ? '' : `${lo === hi ? hi : lo ? `${lo} to ${hi}` : `up to ${hi}`} exam${hi === 1 ? '' : 's'}`;
 }

@@ -158,7 +158,7 @@ export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? e
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */
-export function examPeriod(list) { const [a, b] = (list.some(hasExam) && TERM_DATES[list[0].t]?.exams) || []; return a ? `Exam period: ${date(a, FAR)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : date(b, FAR)}` : ''; }
+export function examPeriod(list, write = []) { const [a, b] = (list.some((o) => hasExam(o) && !write.includes(o.crn)) && TERM_DATES[list[0].t]?.exams) || []; return a ? `Exam period: ${date(a, FAR)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : date(b, FAR)}` : ''; }
 
 /** The classes of a schedule as they stand in a list: a clinic whose seminar and fieldwork are both there is one. */
 export const asLines = (list, D) => list.filter((o) => { const s = lineOf(o, D); return s === o || !list.includes(s); });
