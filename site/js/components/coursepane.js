@@ -67,7 +67,7 @@ export function openCourse(g, ctx, stay) {
   const off = store.subscribe((_, what) => { if (what !== 'note') foot.paint(); }); addEventListener('sizes-changed', draw); if (!sizesLoaded()) loadSizes();
   d.addEventListener('close', () => {
     const beside = !!pane; pane = null; markRow(); off(); removeEventListener('scroll', look); removeEventListener('sizes-changed', draw); if (y != null && seen != null && Math.abs(seen - rest) < 2) requestAnimationFrame(() => { back(); requestAnimationFrame(back); });
-    const row = rowOf(now.id); if (beside && row && document.activeElement === document.body) (row.contains(from) ? from : row).focus({ preventScroll: true }); // back to the row that was open last
+    const row = rowOf(now.id), at = document.activeElement; if (beside && row && !row.contains(at) && (at === document.body || at.closest('.crow'))) (row.contains(from) ? from : row).focus({ preventScroll: true }); // back to the row that was open last. The browser itself goes back to the first one
   });
   return close;
 }

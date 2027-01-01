@@ -127,7 +127,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
 
   function draw() {
     rows = []; if (need) used = uses(); const text = q.value.trim(), w = where(), opt = { need, taken: (g) => !!w(g)?.taken };
-    let n = 0; const more = (l) => l.length > shown && h('p', btn('', 'Show more', () => { const was = shown; shown += 60; draw(); body.querySelectorAll('.plan-pick>li')[was]?.querySelector('button')?.focus(); }));
+    let n = 0; const more = (l) => l.length > shown && h('p', btn('', 'Show more', () => { const was = shown; shown += 60; draw(); body.querySelectorAll('.plan-pick>li')[was]?.querySelector('.btn')?.focus(); }));
     if (text) { // everything that matches is in the open, and what is rarely offered still stands apart
       const ok = new Set(pool), l = lines((search.groups(text) ?? []).filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: /\badv/i.test(text) }), reg = l.filter((v) => v.regular || v.listed), rare = l.filter((v) => !v.regular && !v.listed); n = l.length;
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
