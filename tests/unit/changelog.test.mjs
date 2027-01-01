@@ -40,7 +40,7 @@ test('the course list decides what is offered, and a posted term is one entry', 
 });
 test('their fields are ours, and codes are never shown', () => {
   assert.deepEqual(['Exam Sched Type', 'Exam Method', 'Additional instructors', 'Location', 'Exam Notes', 'Low Units', 'Start Time', 'Enrollment Type', 'Course Title', 'Colour'].map(fieldOf), ['exam', 'eval', 'prof', 'room', 'other', 'units', 'meets', 'enroll', 'title', 'other']);
-  const [e] = pub([{ AttributeChanged: 'Exam Sched Type', NewData: 'Scheduled' }]); assert.equal(describe(e), 'now lists its exam as Scheduled, May 13, 2027 at 9:00 AM.');
+  const [e] = pub([{ AttributeChanged: 'Exam Sched Type', NewData: 'Scheduled' }]); assert.equal(describe(e), 'has its exam set for May 13, 9:00 AM.');
   assert.equal(describe(pub([{ AttributeChanged: 'Start Time', NewData: '1900-01-01T10:10:00' }, { AttributeChanged: 'Day', NewData: '2' }])[0]), 'moved to Tue 10:10 AM–12:00 PM.');
   assert.equal(describe(pub([{ AttributeChanged: 'Exam Questions Available Online', NewData: 'N' }])[0]), 'updated its exam questions available online.');
   assert.deepEqual(pub([{ AttributeChanged: 'Additional instructors', NewData: 'Cy Cole' }, { AttributeChanged: 'Additional instructors', NewData: 'Di Dale' }])[0].add, ['Cy Cole', 'Di Dale']);

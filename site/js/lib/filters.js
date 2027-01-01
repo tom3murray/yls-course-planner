@@ -11,9 +11,10 @@ export const UNITS = [1, 2, 3, 4]; // 4 stands for 4 or more
 export const inUnits = (o, u) => (u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1);
 /** What a class is finished with: ['exam', 'paper'] when the student may choose, and when both are required. */
 export const works = (ev = '') => [/exam/i.test(ev) && 'exam', /paper/i.test(ev) && 'paper'].filter(Boolean);
-/** The four class sizes one can ask for. */
-export const SIZES = [['small', '15 or fewer'], ['mid', '16 to 40'], ['large', '41 to 80'], ['huge', 'Over 80']];
-export const bucket = (n) => (n <= 15 ? 'small' : n <= 40 ? 'mid' : n <= 80 ? 'large' : 'huge');
+/** The four class sizes one can ask for. The Honors limit begins above 15, and a class of 16 to 30 has the tightest curve. */
+export const SIZES = [['small', '15 or fewer'], ['to30', '16 to 30'], ['to60', '31 to 60'], ['over60', 'Over 60']];
+export const bucket = (n) => (n <= 15 ? 'small' : n <= 30 ? 'to30' : n <= 60 ? 'to60' : 'over60');
+const OLD_SIZES = { mid: ['to30', 'to60'], large: ['to60', 'over60'], huge: ['over60'] }; // 16 to 40, 41 to 80 and over 80 in links made before 2027: the sizes that hold them
 // The catalog enrolls simulations the way it enrolls clinics, but they have no clients.
 const SIMULATION = /trial practice|pretrial litigation|simulat|crisis management|negotiating and drafting|advocacy in international arbitration|nonprofit organizational defense/i;
 export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)) && !SIMULATION.test(o.title);
@@ -53,7 +54,7 @@ export function fromAddress(hash, empty, valid) {
   if (!text.includes('=')) return null; const out = {};
   for (const [k, v] of new URLSearchParams(text)) if (Object.hasOwn(empty, k)) {
     const none = empty[k]; if (k === 'q') out.q = v.slice(0, 200); else if (none === false) out[k] = v === '1';
-    else if (Array.isArray(none)) out[k] = [...new Set(v.split('.'))].map((x) => (/^\d+$/.test(x) ? +x : x)).filter((x) => valid(k, x)); else if (valid(k, v)) out[k] = v;
+    else if (Array.isArray(none)) out[k] = [...new Set(v.split('.').flatMap((x) => (k === 'size' && Object.hasOwn(OLD_SIZES, x) ? OLD_SIZES[x] : x)))].map((x) => (/^\d+$/.test(x) ? +x : x)).filter((x) => valid(k, x)); else if (valid(k, v)) out[k] = v;
   }
   return { ...empty, ...out };
 }

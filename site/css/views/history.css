@@ -6,7 +6,7 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist table{font-size:15px;line-height:1.4}
 .hist th,.hist td{padding:12px 20px 12px 0;vertical-align:baseline}
 .hist thead th{padding-block:8px;font-size:14px;white-space:nowrap;border-bottom-color:var(--edge)}
-.hist tbody th{color:var(--ink);font-size:15px;font-weight:600}.hist-term{white-space:nowrap}
+.hist tbody th{color:var(--ink);font-size:15px;font-weight:600}.hist:not(.hist-by-class) tbody .hist-term{font-weight:500}.hist-term{white-space:nowrap}
 .hist-with{display:block;font-size:14px;font-weight:400;color:var(--muted)}.hist .hist-with a{color:inherit}.hist-class{min-width:200px}
 .hist-sec{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 .hist :is(td,tbody th) a{color:var(--ink);text-decoration-color:var(--edge);text-underline-offset:3px}.hist :is(td,tbody th) a:hover{color:var(--link);text-decoration-color:currentColor}
@@ -15,7 +15,7 @@ main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0
 .hist :is(.hist-units,.hist-n,.hist-cap,.hist-rate){text-align:right}
 .hist tr>:last-child{padding-right:0}.hist .hist-n{padding-right:0;padding-left:8px}.hist .hist-cap{padding-left:16px}.hist .hist-rate{padding-right:12px}
 .hist thead .hist-n{color:var(--ink);font-weight:700}
-.hist-n strong{font-weight:600}
+.hist-n strong{font-size:16px;font-weight:700}
 .hist-more{margin-top:var(--s3)}.hist-more[hidden]{display:none}
 .hist-quiet{color:var(--muted)}
 /* A tight table: words may wrap before anything is cut off. */

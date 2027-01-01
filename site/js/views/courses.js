@@ -81,15 +81,15 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['fit', 'Fits my schedule', 'check'],
     ['plan', 'In my plan', 'check'],
   ] : [
-    // When it runs, what I need, then what the course is like.
+    // In the order the owner chooses by. "Only if offered regularly" stands in the list of the first one.
     ['when', 'When to expect it', 'set', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`]], 'Any term'],
     ['reg', 'Only if offered regularly', 'check'],
-    ['plan', 'My plan', 'set', [['in', 'In my plan'], ['taken', 'Taken'], ['out', 'Not in my plan']], 'All courses'],
-    ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
-    ['kind', 'Kind of course', 'set', [['bl', 'Core doctrine (black letter)', 'Core doctrine (estimate)'], ['clinic', 'Clinic or practicum'], ['rg', 'Reading group']], 'Any kind'],
     ['size', 'Class size', 'set', sizeOpts, 'Any size'],
-    ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
+    ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['work', 'Exam or paper', 'set', [['exam', 'Exam'], ['paper', 'Paper']], 'Either'],
+    ['plan', 'My plan', 'set', [['in', 'In my plan'], ['taken', 'Taken'], ['out', 'Not in my plan']], 'All courses'],
+    ['kind', 'Kind of course', 'set', [['bl', 'Black letter (core legal rules)', 'Black letter (our estimate)'], ['clinic', 'Clinic or practicum'], ['rg', 'Reading group']], 'Any kind'],
+    ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
   ];
   // What the list shows at first: a link that asks for one thing (#/next/pr), else the filters in the address, else those of the last visit.
   const swapFor = (crn) => all.find((o) => o.crn === crn);
@@ -117,14 +117,14 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   let told = null; const countsOf = (k, opts) => { if (!next) return (told ??= filters().tally(base, F, !!kept.q.long.trim()))[k]; const l = search.offerings(term, F.q) ?? all; return Object.fromEntries(opts.map(([v]) => [v, fits(l, { ...F, [k]: [v] }).length])); };
   function control([k, legend, how, opts, any]) {
     if (how === 'check') { const c = h('input', { type: 'checkbox', onChange: () => set({ [k]: c.checked }) }); syncs.push(() => { c.checked = F[k]; }); return h('label.ccheck', c, legend); }
-    if (how === 'set') { const t = ticks({ key: k, legend, opts, any, value: () => F[k], counts: () => countsOf(k, opts), onChange: (l) => set({ [k]: l }) }); syncs.push(t.sync); lists.push(t); return t.el; }
+    if (how === 'set') { const t = ticks({ key: k, legend, opts, any, value: () => F[k], counts: () => countsOf(k, opts), onChange: (l) => set({ [k]: l }), foot: k === 'when' && control(GROUPS.find((g) => g[0] === 'reg')), also: () => k === 'when' && F.reg && 'offered regularly' }); syncs.push(t.sync); lists.push(t); return t.el; }
     return h('fieldset', h('legend', legend), h('div.copts', opts.map(([v, text, long]) => {
       const b = h('button', { type: 'button', 'aria-label': `${text}, ${long}`, onClick: () => set({ [k]: flip(F[k], v) }) }, text);
       syncs.push(() => b.setAttribute('aria-pressed', String(F[k].includes(v)))); return b;
     })));
   }
   const input = h('input.input', { type: 'search', placeholder: next ? 'Class or professor' : 'Course or professor', 'aria-label': next ? 'Search classes' : 'Search courses', value: kept.q[view], autocomplete: 'off', onInput: () => { kept.active[view] = null; set({ q: input.value }); } });
-  const panel = h('div.cfilters.panel.is-grid', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !kept.open[view] }, next ? [GROUPS.filter((g) => g[2] !== 'check').map(control), h('div.cchecks', GROUPS.filter((g) => g[2] === 'check').map(control))] : GROUPS.map(control), !next && h('p.cabout', 'Fall and Spring go by when a course has run. With one of them ticked, the other filters look only at the classes of that semester. Core doctrine is our estimate.'), h('button.btn.primary.cdone', { type: 'button', onClick: () => { if (sheet) return sheet(); toggleBtn.click(); toggleBtn.focus({ preventScroll: true }); scrollTo(0, 0); } }));
+  const panel = h('div.cfilters.panel.is-grid', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !kept.open[view] }, next ? [GROUPS.filter((g) => g[2] !== 'check').map(control), h('div.cchecks', GROUPS.filter((g) => g[2] === 'check').map(control))] : GROUPS.filter((g) => g[0] !== 'reg').map(control), !next && h('p.cabout', 'With Fall or Spring ticked, the other filters look at that semester only.'), h('button.btn.primary.cdone', { type: 'button', onClick: () => { if (sheet) return sheet(); toggleBtn.click(); toggleBtn.focus({ preventScroll: true }); scrollTo(0, 0); } }));
   const toggleBtn = h('button.btn.cfilter-btn', { type: 'button', 'aria-expanded': String(kept.open[view]), 'aria-controls': 'course-filters', onClick: () => { if (matchMedia('(max-width:760px)').matches) return asSheet(); kept.open[view] = !kept.open[view]; panel.hidden = !kept.open[view]; toggleBtn.setAttribute('aria-expanded', String(kept.open[view])); } }, 'Filters');
   let sheet = null; // on a phone the filters open in a sheet, so that the list stays where it is
   function asSheet() {
@@ -191,7 +191,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
       sideCell(g, 'fall'), sideCell(g, 'spring'),
       cell('c-soon', runsWords(g, D), w(', '), h('small', here ? `listed for ${when}` : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`)),
       h('div.cacts', btn));
-    row.refresh = () => { btn.refresh(); const at = placeOf(id); note.textContent = planWords(id, ctx) || (at?.taken ? `Taken in ${termLabel(at.term)}` : ''); };
+    // Once it is in the plan the button says so, and only a course already taken needs a line.
+    row.refresh = () => { btn.refresh(); const at = placeOf(id); note.textContent = at?.taken && !planWords(id, ctx) ? `Taken in ${termLabel(at.term)}` : ''; };
     row.refresh(); return row;
   }
   const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 104 : 190) : 74,

@@ -3,15 +3,15 @@ import { h, icon, mountIn } from '../lib/dom.js';
 
 let open = null; // one list at a time
 const away = (e) => { if (open && !open.el.contains(e.target)) open.show(false); };
-/** opts: [value, words]. value() -> the values that are on. counts() -> {value: number}, asked for only while the list is open. */
-export function ticks({ key, legend, opts, any, value, counts, onChange }) {
+/** opts: [value, words]. value() -> the values that are on. counts() -> {value: number}, asked for only while the list is open. foot: one more control, under a line. also(): its words when it is on. */
+export function ticks({ key, legend, opts, any, value, counts, onChange, foot, also }) {
   const id = 'f-' + key, words = h('span.tick-words'), name = h('span', { id: id + '-name' }, legend), sum = h('span.sr-only', { id: id + '-now' });
   const btn = h('button.input.tick-btn', { type: 'button', 'data-filter': key, 'aria-expanded': 'false', 'aria-controls': id, 'aria-labelledby': `${id}-name ${id}-now`, onClick: () => show(list.hidden) }, words, icon('down'), sum);
   const rows = opts.map(([v, text]) => {
     const box = h('input', { type: 'checkbox', value: v, onChange: () => { const on = opts.map(([x]) => x).filter((x) => (x === v ? box.checked : value().includes(x))); onChange(on); } }), num = h('span.tick-n');
     return { v, box, num, el: h('label', box, h('span', text), num) };
   });
-  const list = h('div.tick-list', { id, role: 'group', 'aria-labelledby': id + '-name', hidden: true }, rows.map((r) => r.el));
+  const list = h('div.tick-list', { id, role: 'group', 'aria-labelledby': id + '-name', hidden: true }, rows.map((r) => r.el), foot && h('div.tick-foot', foot));
   const el = h('div.cpick.ticks', name, btn, list), me = { el, show };
   function show(on) {
     if (on) { if (open && open !== me) open.show(false); open = me; addEventListener('pointerdown', away, true); } else if (open === me) { open = null; removeEventListener('pointerdown', away, true); }
@@ -24,8 +24,8 @@ export function ticks({ key, legend, opts, any, value, counts, onChange }) {
     const at = rows.findIndex((r) => r.box === document.activeElement); rows[Math.min(rows.length - 1, Math.max(0, at + step))].box.focus();
   });
   function sync() {
-    const on = value(), said = opts.filter(([v]) => on.includes(v)).map(([, t], i) => (i ? t.replace(/^(?!Fall|Spring)./, (x) => x.toLowerCase()) : t)).join(', ');
-    words.textContent = sum.textContent = said || any; btn.value = on.join('.'); btn.classList.toggle('is-on', on.length > 0);
+    const on = value(), said = opts.filter(([v]) => on.includes(v)).map(([, t], i) => (i ? t.replace(/^(?!Fall|Spring)./, (x) => x.toLowerCase()) : t)).join(', '), more = also?.(), all = said && more ? `${said}, ${more}` : said || (more ? more[0].toUpperCase() + more.slice(1) : '');
+    words.textContent = sum.textContent = all || any; btn.value = on.join('.'); btn.classList.toggle('is-on', !!all);
     const n = list.hidden ? null : counts();
     for (const r of rows) { r.box.checked = on.includes(r.v); if (n) { const k = n[r.v] ?? 0; mountIn(r.num, String(k)); r.el.classList.toggle('is-none', !k); } }
   }

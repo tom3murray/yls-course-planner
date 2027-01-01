@@ -40,7 +40,7 @@ export function evalsPanel() {
     const i = evalsInfo();
     what.textContent = !i ? 'Yale does not make course evaluations public, so this site does not have them. If you have a file of evaluations, choose it here to see ratings beside each class. It stays in this browser.'
       : `Evaluations of ${i.total.toLocaleString('en-US')} classes are loaded.${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}`;
-    pick.textContent = i ? 'Choose another file' : 'Choose a file'; pick.classList.toggle('primary', !i);
+    pick.textContent = i ? 'Choose another file' : 'Choose a file';
     if (!!i !== remove.isConnected || !pick.isConnected) mountIn(row, pick, i && remove);
   }
   const box = h('textarea.input.evals-script', { readonly: true, rows: 5, hidden: true, 'aria-label': 'Evaluations script' }), problem = h('p.evals-say', { role: 'alert', hidden: true });
