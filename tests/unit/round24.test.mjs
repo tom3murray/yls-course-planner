@@ -1,0 +1,12 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs'; import { indexCore } from '../../site/js/lib/data.js';
+import { paperRecord, dependsOn, audit } from '../../site/js/lib/requirements.js'; import { sound } from '../../site/js/lib/catches.js'; import { blank } from '../../site/js/lib/store.js';
+const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
+test('a professor whose class has an exam and a paper is not said to give only a paper', () => { const r = paperRecord('criminal-law-and-administration', 'saw', D, { term: '202703' }); assert.match(r.short, /^Exam and paper with/, r.short); });
+test('a shared plan never speaks as if its seats were confirmed', () => {
+  const o = D.offerings.find((x) => x.t === D.next && x.en === 'open' && x.u === 3 && !x.yl), s = Object.assign(blank(), { unsaid: true }); s.plan[D.next] = [{ g: o.g, crn: o.crn }]; s.sched[D.next] = { active: 0, list: [{ name: 'A', picks: [o.crn] }] };
+  assert.notEqual(sound(s, D), true); assert.match(dependsOn(s.plan[D.next][0], D.next, s, D).text, /does not say if they have a seat/);
+});
+test('one paper over both terms of a yearlong course is never told that only one paper counts', () => {
+  const g = 'race-inequality-and-the-law-directed-research'; for (const tag of ['saw', 'sp']) for (const u of [[2, 3], [3, 2], [3, 3], [1, 2]]) { const s = blank(); s.profile = { ...s.profile, start: '202603', grad: '202901' }; s.plan['202703'] = [{ g, u: u[0], tag }]; s.plan['202801'] = [{ g, u: u[1], tag }]; const a = JSON.stringify(audit(s, D)); assert.doesNotMatch(a, /Only one (Supervised|paper|can count)/, `${tag} ${u}: ${a.match(/Only one[^"]{0,90}/)}`); }
+});

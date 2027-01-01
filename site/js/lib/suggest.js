@@ -344,7 +344,7 @@ function otherDays(ctx) {
   const all = [...Array(32).keys()].map((m) => [1, 2, 3, 4, 5].filter((d) => (m >> (d - 1)) & 1)).filter((l) => l.length === k), works = tries(ctx), ok = all.filter((l) => l.join() !== off.join() && works({ off: l })), near = ok.filter((l) => l.some((d) => off.includes(d)));
   return near.length ? near : ok;
 }
-const FITS_NOT = 'does not fit beside the others';
+const FITS_NOT = 'fits no schedule with your other answers';
 // Why no schedule has this course, in a few words, and what it clashes with. It is never said to clash with itself, its other half or another section of it, though a class that was asked for stands among the kept ones.
 function whyNot(x, all) {
   const own = new Set(x.all.flatMap((y) => y.os.map((o) => o.g))), ctx = { ...all, kept: all.kept.filter((k) => !k.os.some((o) => own.has(o.g))) }, { c, D } = ctx; if (x.no) return { why: x.no };
@@ -474,7 +474,7 @@ function whereFits(o, res, { D, c, term }, held) {
   const hits = res.map((r) => of(r).filter((x) => x.g !== o.g && os.some((y) => overlap(x, y) || examHit([x], [y], c)))), twin = (r) => of(r).find((x) => x.g === o.g), free = res.filter((r, i) => !hits[i].length), room = free.filter((r) => twin(r) || (r.units + u <= Math.max(c.units[1], 16) && (c.exams == null || !counted(c)(o) || r.exams < c.exams)));
   const names = (l) => list([...new Set(l.map(short))]), all = res.length > 1 ? 'each of these' : 'this one';
   if (room.length) { const t = twin(room[0]); return `${t ? `Fits in place of ${lastName(t.prof[0] ?? '')}’s section` : 'Fits'}${t && room.length === res.length ? '' : ` in ${room.length === res.length ? all : list(room.map((r) => `“${r.label}”`))}`}`; }
-  if (free.length) return 'Fits only in place of another class';
+  if (free.length) return 'Fits the hours, but makes too many units or exams';
   const common = hits[0].filter((x) => hits.every((l) => l.some((y) => y.g === x.g))); return `Clashes with ${names(common.length ? common : hits.flat())}${common.length || res.length < 2 ? '' : ' here'}`;
 }
 // What the page says beside the schedules.

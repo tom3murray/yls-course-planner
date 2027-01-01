@@ -85,5 +85,5 @@ export function nextCatch(gid, { D, state = get(), crn }) {
 export function sound(state, D) {
   const list = on(D.next, D, state), all = list.flatMap((o) => catchesOf(o, { D, state }));
   if (readNext(state, D).reduce((n, e) => n + unitsOf(e, D.next, D).v, 0) > HIGH || conflicts(list).length || all.some((x) => ['twin', 'only', 'taken', 'exam'].includes(x.k) || (x.k === 'two' && !x.soft))) return false;
-  return all.some((x) => ['closed', 'permission'].includes(x.k)) ? 'if' : true;
+  return state.unsaid || all.some((x) => ['closed', 'permission'].includes(x.k)) ? 'if' : true; // unsaid: a shared plan, which does not say which seats are confirmed
 }

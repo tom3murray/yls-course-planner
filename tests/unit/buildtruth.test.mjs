@@ -30,7 +30,7 @@ function checkWhere(o, where, r, c, at) {
   const say = `${o.title}: ${where} | ${at}`, l = r.map((x) => x.crns.map(of)), hits = l.map((os) => os.filter((x) => x.g !== o.g && hit(x, o))); if (!where) return assert.ok(o.en === 'open' || !r.length || (o.en === 'limited' && !c.closed), say);
   const clash = /^Clashes with (.+?)( here)?$/.exec(where); wheres[clash ? 'clash' : 'fits']++; if (clash) { assert.ok(r.every((x, i) => hits[i].length || l[i].some((y) => exam(y) && exam(o) && y.ex?.s === o.ex?.s)), `it fits one after all: ${say}`); assert.ok(hits.flat().some((x) => clash[1].includes(short(x.title))) || !hits.flat().length, say); return; }
   const named = [...where.matchAll(/“([^”]+)”/g)].map((m) => m[1]); for (const [i, x] of r.entries()) if (named.length ? named.includes(x.label) : /each of these|this one|section$/.test(where)) assert.equal(hits[i].length, 0, say);
-  if (/^Fits only/.test(where)) assert.ok(hits.some((h) => !h.length), say); assert.match(where, /^Fits( in place of \S+’s section)?( in (each of these|this one|“.+”))?$|^Fits only in place of another class$/, say);
+  if (/^Fits the hours/.test(where)) assert.ok(hits.some((h) => !h.length), say); assert.match(where, /^Fits( in place of \S+’s section)?( in (each of these|this one|“.+”))?$|^Fits the hours, but makes too many units or exams$/, say);
 }
 const wheres = { clash: 0, fits: 0 };
 // Every sentence above the schedules. Each pattern takes its sentence away, and nothing may be left.
