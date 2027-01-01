@@ -1,0 +1,136 @@
+name: Probe site
+# Started by a push, by hand, or by clock.yml (or, as a spare, health.yml) when a reading is due. It has no schedule of its own, because
+# GitHub sends an email for each timed run that fails, and a lasting problem would send several a day.
+# test (which code may go live) -> read (no write access) -> deploy the exact files that were checked, save the data -> report.
+# Plain commands on purpose: GitHub retires add-on actions every year or two, and then a job that names one cannot start.
+# Only the hand-over of files and the publishing itself still need them. "report" and health.yml need none. See docs/RESILIENCE.md.
+on:
+  push: { branches: ['claude/project-thread-uj0ag9'] }
+permissions: {}
+# A run that waits may be replaced by a newer one. Nothing is lost: every run looks for itself whether main has untested code.
+concurrency: { group: probe, cancel-in-progress: false }
+env:
+  REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+  SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+jobs:
+  # Code goes live only after it passed the tests. The tag "tested" remembers the last code that did. If main has other code, it is
+  # tested here; if it fails, the site keeps the tested code and still gets new course data. Data alone never runs the tests, so a
+  # test that ages cannot block updates.
+  test:
+    if: true # started by hand from another branch, it does nothing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    outputs: { code: '${{ steps.pick.outputs.code }}', data: '${{ steps.pick.outputs.data }}', passed: '${{ steps.pick.outputs.passed }}', failed: '${{ steps.pick.outputs.failed }}' }
+    steps:
+      - run: git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$REPO_URL" .
+      - name: Pick the code to publish
+        id: pick
+        run: |
+          main="$(git rev-parse HEAD)"; echo "data=$main" >> "$GITHUB_OUTPUT"
+          git fetch -q --depth 1 origin +refs/tags/tested-probe:refs/tags/tested-probe || echo "No code has been marked as tested yet."
+          tested="$(git rev-parse -q --verify 'refs/tags/tested-probe^{commit}' || true)"
+          # What a run writes by itself is data. The other files in site/data are made by hand, so they count as code.
+          if [ -n "$tested" ] && git diff --quiet "$tested" "$main" -- . ':!data' ':!site/data/core.json' ':!site/data/next.json' ':!site/data/changes.json' ':!site/data/desc-*.json'; then
+            echo "This code already passed the tests."; echo "code=$main" >> "$GITHUB_OUTPUT"
+          elif timeout 12m bash scripts/test.sh; then
+            printf '%s\n' "code=$main" passed=yes >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The code on $GITHUB_REF_NAME did not pass the tests, so it is not published."
+            printf '%s\n' "code=$tested" failed=yes >> "$GITHUB_OUTPUT"
+            # A push turns red, and GitHub tells whoever pushed. A timed run carries on, and the report says so.
+            [ "$GITHUB_EVENT_NAME" != push ] && [ -n "$tested" ]
+          fi
+
+  read:
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.code }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read }
+    env: { CODE: '${{ needs.test.outputs.code }}', DATA: '${{ needs.test.outputs.data }}' }
+    steps:
+      - name: Get the tested code and the newest data
+        run: |
+          git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" "$DATA" && git checkout -q "$CODE"
+          [ "$CODE" = "$DATA" ] || { rm -rf data && git checkout -q "$DATA" -- data; } # site/data is built from it below
+      - run: npm install --no-audit --no-fund || echo "::warning::npm did not answer."
+      - name: Read the public YLS catalog
+        env:
+          DATA_DIR: ${{ runner.temp }}/out/data
+          OUTCOME_FILE: ${{ runner.temp }}/outcome.json
+          ACCEPT: ${{ '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" && cp -r data site "$RUNNER_TEMP/out/"
+          timeout 14m node scraper/scrape.mjs $ACCEPT || echo "::warning::The catalog was not fully read. The last good copy stays online."
+      - name: Check the data
+        run: |
+          out="$RUNNER_TEMP/out"
+          # A failed read must not make the site look older than what it already showed.
+          curl -fsSL --retry 2 --max-time 60 "${SITE_URL}data/core.json" -o "$RUNNER_TEMP/live.json" || true
+          when() { jq -r ".$1 // empty" "$RUNNER_TEMP/live.json" 2>/dev/null || true; }
+          classes() { jq -cS .offerings "$1" 2>/dev/null; }
+          build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
+          # The live check time may be kept only if the live list is the very same. Otherwise an older list would look newly checked.
+          publish() {
+            unset LAST_CHECKED LAST_EXAMS; build || return 1
+            if [ -s "$RUNNER_TEMP/live.json" ] && cmp -s <(classes "$RUNNER_TEMP/live.json") <(classes "$out/site/data/core.json"); then
+              LAST_CHECKED="$(when checkedAt)"; LAST_EXAMS="$(when examsCheckedAt)"; export LAST_CHECKED LAST_EXAMS; build
+            else echo "The live list differs from this one, so this one shows its own check time."; fi
+          }
+          if ! publish; then
+            echo "::error::The new course data did not pass the checks. Publishing the last good copy."
+            rm -rf "$out/data" "$out/site" && cp -r data site "$out/"
+            node -e 'import("./scraper/causes.mjs").then(({ say }) => process.stdout.write(JSON.stringify({ ok: false, ...say("build") })))' > "$RUNNER_TEMP/outcome.json"
+            publish
+          fi
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: '${{ runner.temp }}/out/site' }
+      - uses: actions/upload-artifact@v7
+        with: { name: catalog, path: '${{ runner.temp }}/out/data', retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: outcome, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
+
+  save:
+    needs: [test, read]
+    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, actions: read }
+    env: { GH_TOKEN: '${{ github.token }}', CODE: '${{ needs.test.outputs.code }}', DATA: '${{ needs.test.outputs.data }}' }
+    steps:
+      - name: Remember this code as tested
+        if: needs.test.outputs.passed && github.run_attempt == 1 # an old run that is run again must not bring back old code
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/tested-probe" -f sha="$CODE" -F force=true --silent ||
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/tested-probe -f sha="$CODE" --silent
+      - name: Save new catalog data
+        if: always()
+        run: |
+          gh auth setup-git
+          git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$REPO_URL" .
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n catalog -D "$RUNNER_TEMP/data"
+          git fetch -q --depth 1 origin "$CODE" && git show "$CODE:scripts/save-data.sh" > "$RUNNER_TEMP/save-data.sh"
+          bash "$RUNNER_TEMP/save-data.sh" "$RUNNER_TEMP/data" "$DATA"
+
+  report:
+    needs: [test, read, save]
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, issues: write, actions: read }
+    steps:
+      - name: Open, update or close the one issue about updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CODE: ${{ needs.test.outputs.code || github.sha }}
+          TESTS: ${{ needs.test.outputs.failed && 'failure' || '' }}
+          READ: ${{ needs.read.result }}
+          SAVE: ${{ needs.save.result }}
+          DEPLOY: success
+        run: |
+          git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" && git checkout -q FETCH_HEAD
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n outcome -D "$RUNNER_TEMP/outcome" || echo "The reader left no word."
+          node scripts/alert.mjs "$RUNNER_TEMP/outcome/outcome.json"

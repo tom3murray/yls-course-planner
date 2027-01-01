@@ -1,0 +1,18 @@
+name: Probe Clock
+# GitHub starts timed runs hours late and drops most of them, so the clock asks twice an hour. It starts "Update and publish" when the
+# last run of it is about 4 hours old, or 2 in the months of bidding and add/drop. The self-check does the same as a spare.
+on:
+  push: { branches: ['claude/project-thread-uj0ag9'] }
+permissions: {}
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { contents: read, actions: write }
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
+          git clone -q --depth 1 -b tested-probe "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
+          case "$(date +%m)" in 01|06|07|08|10|11) wait=100 ;; *) wait=220 ;; esac
+          bash scripts/start-if-due.sh "$wait" || true
