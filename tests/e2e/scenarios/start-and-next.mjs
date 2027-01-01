@@ -75,7 +75,7 @@ export default {
   },
   async 'the builder follows every choice at once, says so, shows sizes and grading, and remembers'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'), lead = d.locator('.sg-out p').first(); await s.goto();
-    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await start(); await d.getByRole('button', { name: '2', exact: true }).click(); await d.getByRole('button', { name: 'Friday' }).click(); await d.getByRole('button', { name: '30 or more' }).click();
+    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await start(); await d.getByRole('button', { name: '2', exact: true }).click(); await d.getByRole('button', { name: 'Friday' }).click(); await d.getByRole('button', { name: '31 or more' }).click();
     assert.match(await lead.innerText(), /at most 2 exams, no class on Friday, and large graded classes\./);
     const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /No class on [^\n]*Friday/); assert.match(c, /\d units, (no exams|[12] exams?)/); assert.match(c, /Graded, \d+ enrolled in (Fall|Spring) 20\d\d/); }
     await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed'), 'true');
@@ -175,7 +175,7 @@ export default {
   },
   async 'the open question about units leads to its answer, and a class opens beside a page that keeps its left edge'(t) {
     const o = nextOfferings.find((x) => x.u2 && x.m.length && !x.req.includes('first')), s = await t.open({ state: on([o.crn]), width: 1440, height: 900 }), p = s.page; await s.goto();
-    await p.locator('.next-sum button').click(); const pick = p.locator(`[data-f="u${o.crn}"]`); assert.ok(await pick.evaluate((e) => e === document.activeElement)); await pick.selectOption(String(o.u2)); assert.equal(await p.locator('.next-sum button').count(), 0);
+    await p.locator('.next-sum button').click(); const pick = p.locator(`[data-f="u${o.crn}"]`); assert.ok(await pick.evaluate((e) => e === document.activeElement)); await pick.selectOption(String(o.u2)); await p.locator('.next-sum button').waitFor({ state: 'detached' });
     await t.nav(p, 'next'); const left = () => p.locator('.crow h2').first().evaluate((e) => e.getBoundingClientRect().left), was = await left(), top = await p.evaluate(() => scrollY); await p.locator('.crow .offer-title').nth(1).click(); await p.locator('dialog.side').waitFor(); assert.equal(await left(), was); assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) <= 1, 'the page does not move');
     assert.match(await p.locator('.offer-facts li').first().innerText(), /enrolled|No past enrollment/);
   },
