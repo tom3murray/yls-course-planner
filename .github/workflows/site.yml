@@ -49,7 +49,7 @@ jobs:
     needs: test
     if: ${{ !cancelled() && needs.test.outputs.code }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 28 # more than the limits of its steps together, so that the last good copy is still published after a slow reading
     permissions: { contents: read }
     env: { CODE: '${{ needs.test.outputs.code }}', DATA: '${{ needs.test.outputs.data }}' }
     steps:
@@ -57,7 +57,7 @@ jobs:
         run: |
           git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" "$DATA" && git checkout -q "$CODE"
           [ "$CODE" = "$DATA" ] || { rm -rf data && git checkout -q "$DATA" -- data; } # site/data is built from it below
-      - run: npm install --no-audit --no-fund || echo "::warning::npm did not answer."
+      - run: timeout 4m npm install --no-audit --no-fund || echo "::warning::npm did not answer."
       - name: Read the public YLS catalog
         env:
           DATA_DIR: ${{ runner.temp }}/out/data
