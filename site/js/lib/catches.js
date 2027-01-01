@@ -5,7 +5,7 @@ import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, preNote, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
 import { clinicRule } from './requirements.js';
-import { clinicPair, HIGH, readNext, sections, unitsOf } from './planops.js';
+import { clinicPair, HIGH, isRunning, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
 import { descNow } from './data.js';
 import { yearCatch } from './clinics.js';
@@ -48,7 +48,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
     state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
     two && { k: 'two', soft: two.soft, text: two.short, other: two.other },
     far && { k: 'far', soft: true, text: far },
-    took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || `You took this in ${termLabel(took)}` },
+    took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || (isRunning(took, D) ? 'You are taking this now' : `You took this in ${termLabel(took)}`) },
     pre && { k: 'pre', soft: true, text: pre },
     way?.k !== 'only' && [yearCatch(o, html ?? descNow(o.t)?.[o.crn], state)].find((x) => x?.k === 'year'),
     sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units

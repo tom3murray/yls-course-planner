@@ -1,7 +1,7 @@
 // One professor: what they teach next semester, what they taught in recent falls and springs, then every class they teach or have taught, newest first, each with all its facts.
 import { h, mountIn } from '../lib/dom.js';
 import { andList, meets, termLabel } from '../lib/format.js';
-import { fullName, halfOf } from '../lib/planops.js';
+import { filling, fullName, halfOf, isRunning } from '../lib/planops.js';
 import { lastWords, loadSizes, sizesNote } from '../lib/sizes.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeIn, sizeSaid } from '../lib/usual.js';
@@ -41,7 +41,7 @@ export async function mount(el, { D, store, params }) {
   const taught = (s) => taughtIn(p, s, D).map((c) => h('li', link(c.g, c.title), h('p', [andList(c.terms.map((t) => t.slice(0, 4))), sizeSaid(c.size)].filter(Boolean).join('. '))));
   function ahead() {
     const held = box.contains(document.activeElement) && (document.activeElement.getAttribute('href') ?? document.activeElement.dataset.crn), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
-    mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `Not teaching.${last ? ` Last taught in ${termLabel(last)}.` : ''}`)),
+    mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `${filling(D.next, D) ? 'Nothing listed yet.' : 'Not teaching.'}${last ? ` ${isRunning(last, D) ? 'Teaching' : 'Last taught'} in ${termLabel(last)}.` : ''}`)),
       SIDES.map((s) => h('div', h('h2', `Recent ${s}s`), list(taught(s), 'None.')))));
     if (held) [...box.querySelectorAll('a,button')].find((a) => (a.getAttribute('href') ?? a.dataset.crn) === held)?.focus({ preventScroll: true });
   }

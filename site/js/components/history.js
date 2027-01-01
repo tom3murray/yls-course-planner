@@ -4,7 +4,7 @@ import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesEnd, sizesLoaded, sizesOld, smallGroup } from '../lib/sizes.js';
 import { counted, record, recordOf, SIDES, word } from '../lib/record.js';
-import { halfOf } from '../lib/planops.js';
+import { filling, halfOf } from '../lib/planops.js';
 
 /** The school year a fall or spring belongs to, by the year it starts in, and as text: 2027 and "2027–28". */
 export const schoolYear = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0);
@@ -15,7 +15,7 @@ export function historyOf(g, D) {
   for (const { code: t } of D.terms) {
     if (t > D.next) continue; const s = seasonOf(t); if (s !== 'fall' && s !== 'spring') continue;
     const y = schoolYear(t), r = rows.get(y) ?? { year: yearText(y), fall: null, spring: null };
-    r[s] = { t, next: t === D.next, off: recordOf(g, D).filter((o) => o.t === t) }; rows.set(y, r);
+    r[s] = { t, next: t === D.next, yet: filling(t, D), off: recordOf(g, D).filter((o) => o.t === t) }; rows.set(y, r);
   }
   return [...rows].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
@@ -28,7 +28,7 @@ const unfolded = new Set(); // the long lists of sections that are open, since t
 function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stands here with both halves, so it was never split
   if (!c) return h('td');
   const mine = on === c.t && h('span.hg-mine', mark), one = mine && c.off.some((o) => o.crn === crn), cls = mine ? 'is-on' : '';
-  if (!c.off.length) return h('td.hg-none', { class: cls }, 'Not offered', mine);
+  if (!c.off.length) return h('td.hg-none', { class: cls }, c.yet ? 'Not listed yet' : 'Not offered', mine);
   const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, which open on demand. titles: two classes of a term that are not the same
   const line = (o, k) => {
     const n = sizeOf(o)?.n;

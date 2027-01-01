@@ -1,14 +1,21 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from './format.js';
-import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
+import { get, update, isTransfer, isAway, termsOf, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
+import { stillListing, termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
 import { counted, lately, notIn, OTHER, record, recordOf, windowOf, withYears } from './record.js';
 import { teachers } from './profhist.js';
 import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
 import { coursesIn } from './relations.js';
-export { isTransfer, isAway };
+export { isTransfer, isAway, JOINT };
+/** A term is over when its exams are (lib/dates.js). Between the day the site moves on and that day it is running: no longer planned, not finished either. */
+export const isOver = (t, D) => t < D.next && termOver(t), isRunning = (t, D) => t < D.next && !termOver(t);
+/** The site plans a term once most of it is posted, and the rest follows until bidding opens. Until then a missing course is "Not listed yet", which speaks for no move. */
+export const filling = (t, D) => t === D.next && stillListing(t), notListed = (t, D) => (filling(t, D) ? 'Not listed yet' : `Not listed in ${termLabel(t)}`);
+/** What a term held that was only planned or waitlisted: My plan asks which of it was taken. */
+export const askedIn = (s, t, D) => (t < D.next && !(s.profile.start && t < s.profile.start) ? sorted(s, t, D).ask : []);
 
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
 // Classes that started earlier had other first-term courses (lib/requirements.js, cohort). For Fall 2024 it was Criminal Law or Torts: only the student knows which.
@@ -26,7 +33,7 @@ export const setRange = (lo, hi) => { LOW = lo; HIGH = hi; };
 /** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */
 export const isVisit = (s, term) => !!s.plan[term]?.some((e) => e.kind === 'visit');
 /** Units from the other school of a joint degree, as one entry of a term there. They count like other work outside the Law School (Bulletin, Joint Degrees), and nothing else in such a term does. */
-export const JOINT = 'Credit from your other degree', creditThere = (s, term) => (s.profile.joint ? (s.plan[term] ?? []).filter((e) => e.custom === JOINT) : []);
+export const creditThere = (s, term) => (s.profile.joint ? (s.plan[term] ?? []).filter((e) => e.custom === JOINT && !e.ask) : []);
 /** The terms a student spends here. */
 export const isHere = (s, term) => !isAway(s, term) && !isVisit(s, term);
 
@@ -160,7 +167,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
     : term && !isHere(state, nextTermCode(term)) ? answer('year', `You are away in ${termLabel(nextTermCode(term))}`, `This course runs over two terms, and you plan to be at another school in ${termLabel(nextTermCode(term))}, its second term.`)
     : term && !hasTerm(state, nextTermCode(term)) ? answer('year', 'Takes two terms', `This is a yearlong course, and your plan has no ${termLabel(nextTermCode(term))} for its second term.`) : null);
   if (term && D.term.has(term)) {
-    const l = sections(gid, term, D); if (!l.length) return answer('no', `Not listed in ${L}`, `The catalog does not list this course for ${L}.`);
+    const l = sections(gid, term, D); if (!l.length) return filling(term, D) ? { level: 'no', short: 'Not listed yet', long: `The catalog does not list this course for ${L} yet. YLS is still adding classes.`, better: null } : answer('no', `Not listed in ${L}`, `The catalog does not list this course for ${L}.`);
     const y = year(); if (y) return y;
     if (!prof || l.some((x) => !x.prof.length || x.prof.includes(prof))) return null;
     return answer('no', `${name} is not listed in ${L}`, `The catalog lists this course for ${L} with ${people([...new Set(l.flatMap((x) => x.prof))])}, not with ${prof}.`);
@@ -174,7 +181,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
 /** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "New in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid), s = seasonOf(String(term)); if (!g || !/^\d{4}0[13]$/.test(term) || D.term.has(term) || term < D.next || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
-  const r = record(g, D)[s]; return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}. ${termLabel(term)} is not posted yet.` } : null;
+  const r = record(g, D)[s]; return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` } : null;
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
 

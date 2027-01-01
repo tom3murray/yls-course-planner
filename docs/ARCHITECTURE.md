@@ -20,7 +20,8 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - `profile`: term codes; null until the student says. Optional: transfer: true, away: [termCode], credit: {units, crim, pr, exp, saw, sp, ccc, graded, asOf}
 - `interest`: groupId -> 'must' | 'want' | 'maybe' | 'no'
 - `notes`: groupId -> text
-- `sched`: termCode -> { active: 0, list: [{ name: 'A', picks: [crn...], out?: [crn...], paper?: [crn...] (an older saved backup, built on the paper, not the exam), backup?: {crn: crn} (what the student would take in the place of a class) }, B, C], g: { crn: groupId }, c: { groupId: color }, done: 1 once the term is over and `plan` holds its record }
+- `sched`: termCode -> { active: 0, list: [{ name: 'A', picks: [crn...], out?: [crn...], paper?: [crn...] (an older saved backup, built on the paper, not the exam), backup?: {crn: crn} (what the student would take in the place of a class) }, B, C], g: { crn: groupId }, c: { groupId: color }, done: 1 once the site has moved on from the term and `plan` holds its record. An entry of that record with `ask: 1` was only planned or waitlisted: it counts for nothing, and My plan asks about it (`sorted` in lib/store.js, `askedIn` in lib/planops.js, `answer` in lib/nextterm.js) }
+- **When a term is over**: `termOver(term, today)` in lib/dates.js, the day after its last exam, and nothing else. `term < D.next` only means that it is no longer planned: until its exams end it is running (`isRunning`, `isOver` in lib/planops.js) and My plan says "taking now"
 - `bids`: termCode -> { order, done, skip, status: { crn: 'in' | 'wait' | 'out' }, swap } (lib/results.js; only status and swap are still written)
 - `plan`: termCode -> [{ g: groupId, crn?, u?: units, tag?: 'saw'|'sp'|'pr'|'exp', custom?: title }]. Always the ACTIVE plan
 - `plans`: alternative plans. The active one's entries are in `plan`; use plansOf()

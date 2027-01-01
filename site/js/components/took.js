@@ -11,7 +11,7 @@ const count = (n, one) => `${n} ${n === 1 ? one : one + 's'}`;
 
 export function openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, dates, after, note, reopen }) {
   const sectionSelect = (term, g, crn, onPick, props) => h('select.input.plan-sec', { ...props, onChange: (ev) => onPick(ev.target.value) }, h('option', { value: '' }, term < D.next ? 'Choose your professor' : 'Choose a section'), P.sections(g, term, D).map((s) => h('option', { value: s.crn, selected: s.crn === crn }, secText(s))));
-  const firstTerm = term === store.get().profile.start && !P.isTransfer(store.get());
+  const now = P.isRunning(term, D), firstTerm = term === store.get().profile.start && !P.isTransfer(store.get());
   const name = termLabel(term), pool = [...D.byTerm.get(term)].filter((o) => D.group.has(o.g)).sort((a, b) => a.title.localeCompare(b.title) || (a.prof[0] ?? '').localeCompare(b.prof[0] ?? '')), hadNone = !list(term).length;
   const mine = h('ul.plan-mine'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' }), req = h('div'), totals = h('span', ' or ', btn('.link', 'enter unit totals only', () => { close(); dates(); })), instead = h('p.muted.small.plan-instead', btn('.link', 'Paste a list or transcript', pasteIt), totals); let shown = 40, hits = pool, close, common = 0;
   // The classes most students of that year take come first: Criminal Law for a first-year spring, then by how many enrolled.
@@ -55,5 +55,5 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
     mountIn(more, hits.length > shown && btn('', `Show all ${hits.length} classes`, () => { const was = ul.children.length; shown = hits.length; draw(); (ul.children[was]?.querySelector('button') ?? q).focus(); }), btn('.link', 'Add research, a journal or other work', () => { close(); openCustom(term); }));
   }
   draw();
-  close = open(`What did you take in ${name}?`, h('div.plan-took', note && h('p.plan-took-note', note), h('section.plan-record', { 'aria-label': `Your ${name} classes` }, h('header', h('h3', 'Your classes'), total), req, mine), h('section.stack', { 'aria-label': `All ${name} classes` }, q, instead, ul, more), h('div.plan-pickfoot', h('span.grow'), btn(after ? '' : '.primary', 'Done', () => close()), after && btn('.primary', `Next term: ${termLabel(after.term)}`, () => { close(); after.go(); }))), { wide: true });
+  close = open(now ? `What are you taking in ${name}?` : `What did you take in ${name}?`, h('div.plan-took', note && h('p.plan-took-note', note), h('section.plan-record', { 'aria-label': `Your ${name} classes` }, h('header', h('h3', 'Your classes'), total), req, mine), h('section.stack', { 'aria-label': `All ${name} classes` }, q, instead, ul, more), h('div.plan-pickfoot', h('span.grow'), btn(after ? '' : '.primary', 'Done', () => close()), after && btn('.primary', `Next term: ${termLabel(after.term)}`, () => { close(); after.go(); }))), { wide: true });
 }

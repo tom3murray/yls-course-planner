@@ -12,6 +12,7 @@ import { PAGES, RULES } from '../scraper/rules.mjs';
 import { tagOf } from './labels.mjs';
 import { catalogOf, LINK } from '../scraper/terms.mjs';
 import { FIELDS } from '../scraper/judge.mjs';
+import { termOver, useDates } from '../site/js/lib/dates.js';
 export { people };
 // RAW_DIR and OUT_DIR let tests build from a scratch copy.
 const dir = (env, rel) => (env ? pathToFileURL(resolve(env) + '/') : new URL(rel, import.meta.url));
@@ -96,10 +97,12 @@ const [groupsNow, groupsGone] = split(groups), [profsNow, profsGone] = split(pro
 await write('core.json', { terms: newest, offerings: offerings.filter((o) => !early(o)), groups: groupsNow, profs: profsNow });
 await write('next.json', { terms: newest, offerings: offerings.filter(ahead), groups: some(groupsNow), profs: some(profsNow) }); // the coming term alone: what the first page needs
 if (before.length) await writeFile(new URL('past.json', OUT), `{"v":1,\n"offerings":${line(slim(before, 'id'))},\n"groups":${line([...groupsGone.values()].map(({ id, title }) => ({ id, title })))},\n"profs":${line([...profsGone.values()].map(({ id, name }) => ({ id, name })))}}\n`);
-const recent = allRaws.filter((r) => r.term >= next);
+// The semester being planned, and the one before it until its exams are over: what changed there after add/drop, such as a moved exam, still matters to its students.
+useDates({ dates }); const running = Object.fromEntries(terms.slice(-2, -1).filter((t) => !termOver(t.code, yale)).map(({ code: t }) => [t, dates[t]?.adddrop?.[1] ?? t.slice(0, 4) + (t.endsWith('03') ? '-09-05' : '-01-28')]));
+const recent = allRaws.filter((r) => r.term >= next || r.term in running);
 let changes = [];
-try { changes = publishedChanges({ own: changelog, yls, raws: recent, next }); }
-catch (e) { console.log('WARNING the catalog\'s change log was left out:', e.message); changes = publishedChanges({ own: changelog, yls: [], raws: recent, next }); }
+try { changes = publishedChanges({ own: changelog, yls, raws: recent, next, running }); }
+catch (e) { console.log('WARNING the catalog\'s change log was left out:', e.message); changes = publishedChanges({ own: changelog, yls: [], raws: recent, next, running }); }
 await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.parts?.log?.at ?? null)},"entries":${line(changes)}}\n`);
 // The switch at the top names the semester, from the first moment of a first visit.
 const index = new URL('../index.html', OUT); if (existsSync(index)) { const page = await readFile(index, 'utf8'), named = page.replace(/(data-go="next">)[^<]*/, `$1${terms.at(-1).label}`); if (named !== page) await writeFile(index, named); }

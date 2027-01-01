@@ -57,10 +57,10 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     creditNote.textContent = transfer ? `Enter what YLS accepted from your first law school, at most ${RULES.transfer} units. Leave blank what you do not know.` : `Enter your totals through ${termLabel(before)}, including your first term. Courses in your plan are not counted twice.`;
     const list = classCards(D, transfer);
     mountIn(cards, h('legend', 'What year of law school are you in now?'), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: !x.off && x.start === start, disabled: x.off, onChange: () => { start = x.start; spare = null; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : `Graduating ${termLabel(P.addTerms(x.grad, joint ? 2 : x.start === start ? away.size : 0))}`)))));
-    const base = +P.classChoices(D.next)[0].start.slice(0, 4), starts = new Set(start ? [start] : []); for (let y = base + 1; y > base - 6; y--) { starts.add(y + '03'); if (transfer) starts.add(y + '01'); }
+    const base = +P.classChoices(D.next)[0].start.slice(0, 4), starts = new Set(start ? [start] : []); for (let y = base + 1; y > base - 10; y--) { starts.add(y + '03'); if (transfer) starts.add(y + '01'); }
     other.replaceChildren(...(start ? [] : [h('option', { value: '' }, 'Choose')]), ...[...starts].sort().reverse().map((t) => h('option', { value: t, selected: t === start }, termLabel(t))));
     if (!start) { end.replaceChildren(); return drawAway(); } // the rest stands there from the start, so that the button never moves
-    end.replaceChildren(...Array.from({ length: 11 }, (_, i) => P.addTerms(start, i + 1)).map((t) => h('option', { value: t, selected: t === grad }, termLabel(t))));
+    end.replaceChildren(...Array.from({ length: 19 }, (_, i) => P.addTerms(start, i + 1)).map((t) => h('option', { value: t, selected: t === grad }, termLabel(t))));
     if (!end.value) { grad = usual(); end.value = grad; }
     drawAway();
   }

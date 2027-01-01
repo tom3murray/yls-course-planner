@@ -1,5 +1,6 @@
 // The official YLS calendar of each term. Used by the week (exam period) and the calendar file. The course data brings the newest dates, read from Yale's own calendar
 // (scraper/calendar.mjs), so no term has to be typed in here: these four are what the site knows before the data is there.
+import { yaleDay } from './format.js';
 const BULLETIN = 'https://law.yale.edu/sites/default/files/area/department/academic-affairs/documents/';
 // Official YLS calendar. noClass: weekdays with no classes. swaps: [date, weekday whose classes meet]. recess: evening it starts. exams: first and last day of the examination period.
 export const TERM_DATES = {
@@ -16,5 +17,9 @@ export const ruleNews = { at: null, changed: [] };
 /** The degree rules as they came with the course data, for lib/degree.js, which the first page does without. */
 export const came = { degree: null };
 export function useDates({ dates, grading, rules, degree } = {}) { if (degree) came.degree = degree; Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }
-/** The last day of a term, exams included. Without a calendar the usual one. */
-export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + (t.endsWith('03') ? '-12-22' : '-05-20');
+/** The last day of a term, exams included: from the calendar, and without one the end of December, May or August. */
+export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + ({ '03': '-12-31', '02': '-08-31' }[t.slice(4)] ?? '-05-31');
+/** THE ONE CLOCK RULE for "finished": a term is over once its last exam day has passed. That another term is being planned (D.next) says nothing of it: the site moves on months before. */
+export const termOver = (t, today = yaleDay()) => today > lastDay(t);
+/** Is the school still adding classes to a coming term? Until bidding opens, as a rule on June 25 or October 22 (lib/bids.js). A course that is missing then is "Not listed yet". */
+export const stillListing = (t, today = yaleDay()) => today < (t.endsWith('03') ? t.slice(0, 4) + '-06-25' : `${t.slice(0, 4) - 1}-10-22`);

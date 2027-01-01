@@ -14,8 +14,8 @@ const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field', 'language', 'visit'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
-function entry(e, own) { // for someone else: what they are to see and nothing more
-  if (!isObj(e)) return null; if (own) return mine(e);
+function entry(e, own) { // own: the student's own backup, kept whole. Else for someone else: what they are to see and nothing more
+  if (!isObj(e)) return null; if (own) return mine(e); if (e.ask) return null; // `ask`: planned for a term that has begun, and not said to be taken
   const out = {};
   if (gid(e.g)) out.g = e.g;
   if (crn(e.crn)) out.crn = e.crn;
@@ -44,7 +44,7 @@ export function cleanPlan(plan, own) {
 // What the checklist needs besides the courses. Nothing else of the profile is read. undefined when there is nothing to say.
 const CREDIT = ['units', 'exp', 'graded', 'crim', 'pr', 'saw', 'sp', 'ccc', 'asOf'];
 function facts(p) {
-  const out = {}, c = Object.fromEntries(Object.entries(cleanCredit(p?.credit)).filter(([k]) => CREDIT.includes(k))), away = Array.isArray(p?.away) ? p.away.filter(term) : [];
+  const out = {}, c = Object.fromEntries(Object.entries(cleanCredit(p?.credit)).filter(([k]) => CREDIT.includes(k))), away = Array.isArray(p?.away) ? p.away.filter(term).slice(0, 20) : [];
   if (p?.transfer === true) out.transfer = true; if (p?.joint === true) out.joint = true; if (away.length) out.away = away; if (Object.keys(c).length) out.credit = c;
   return Object.keys(out).length ? out : undefined;
 }

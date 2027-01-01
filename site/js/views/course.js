@@ -11,7 +11,7 @@ import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepa
 import { planButton, planWords } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
-import { fullName, halfOf, yearUnits } from '../lib/planops.js';
+import { filling, fullName, halfOf, yearUnits } from '../lib/planops.js';
 import { clinicRule } from '../lib/requirements.js';
 import { limitOf, paintAdd, swapFor, toggle, wholeToggle, howIn } from '../components/offer.js';
 import { bothSay } from '../components/details.js';
@@ -146,7 +146,7 @@ export async function mount(el, { D, store, params }) {
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
     h('div.course-cols',
       h('section', record, earlier(g, D), sizesNote(D) && h('p.muted.small', sizesNote(D)), h('div.course-lede', usual, facts), courseEvals(g, D)), first && what,
-      h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not offered'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
+      h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', filling(D.next, D) ? 'Not listed yet' : 'Not offered'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
       !first && what,
       h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'My note')), note)))));

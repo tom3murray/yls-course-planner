@@ -12,7 +12,7 @@ import { moveBox, saveFile } from '../components/share.js';
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 /** What a saved state holds, in words a student can check: "4 classes for Spring 2027, 5 courses taken, 6 planned, 1 note". '' only when there is nothing of theirs in it. */
 export function holds(s, D) {
-  const over = (t) => t < D.next || !!s.sched[t]?.done, count = (l, t) => l.filter((e) => !isTucked(e, l, D) && !(e.g && startOf(s, e.g, t, D))).length, sum = (f) => Object.entries(s.plan).reduce((k, [t, l]) => k + (f(t) ? count(l, t) : 0), 0); // a yearlong course is one
+  const over = (t) => t < D.next || !!s.sched[t]?.done, count = (l, t) => l.filter((e) => !e.ask && !isTucked(e, l, D) && !(e.g && startOf(s, e.g, t, D))).length, sum = (f) => Object.entries(s.plan).reduce((k, [t, l]) => k + (f(t) ? count(l, t) : 0), 0); // a yearlong course is one
   const classes = [...new Set([D.next, ...Object.keys(s.sched)])].filter((t) => !s.sched[t]?.done).sort().map((t) => { // a copy from a newer course list may have a later semester
     const lists = (s.sched[t]?.list ?? []).filter((l) => l.picks.length), crns = [...new Set(lists.flatMap((l) => l.picks))], known = crns.map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean), picks = totals(known).count + crns.length - known.length;
     return picks && `${n(picks, 'class', 'classes')} for ${termLabel(t)}${lists.length > 1 ? ` in ${lists.length} schedules` : ''}`; });

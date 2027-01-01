@@ -1,7 +1,7 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, finish, follow, get, isAway, plansOf } from './store.js';
+import { AT, catalog, finishAll, follow, get, plansOf } from './store.js';
 import { date, dayIn } from './format.js';
 
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
@@ -9,10 +9,7 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
   follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
-  for (const [t, x] of Object.entries(s.sched)) {
-    if (t >= next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
-    finish(s, t, D);
-  }
+  finishAll(s, D, next);
   return s;
 }
 const sorted = (o) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -29,8 +26,9 @@ export function sumOf(s) {
   const all = more.some((l) => l.flat().length) ? text + JSON.stringify(more) : text;
   return hash(all);
 }
-/** how: 'link' or 'file' made here, 'got' loaded here. then: the number this copy will have once its semesters are over, when the site records what was taken. That is no change of the student's. */
-export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: sumOf(today(structuredClone(s), D, '9')) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
+const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z')));
+/** how: 'link' or 'file' made here, 'got' loaded here. then: the numbers this copy will have as its semesters end one by one, when the site records what was taken. That is no change of the student's. */
+export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
 /** When the student last changed something in this browser, as a number, or 0 when that is not known. It travels with a copy, so that two copies can say which is newer. */
 export const changedAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
 /** What is here now is a copy that came from elsewhere, last changed at that time. */
@@ -40,7 +38,7 @@ export const dropCopy = (how) => { try { const x = read(); delete x[how]; localS
 /** The last copy of these kinds: {how, day: "December 31", same: nothing changed since}, or null. */
 export function lastCopy(...kinds) {
   const [x] = Object.entries(read()).filter(([k, v]) => (!kinds.length || kinds.includes(k)) && Date.parse(v?.at)).sort((a, b) => b[1].at.localeCompare(a[1].at)); if (!x) return null;
-  const at = new Date(x[1].at); return { how: x[0], day: date(dayIn(at), { month: 'long', day: 'numeric', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }), same: [x[1].sum, x[1].then].includes(sumOf(get())) };
+  const at = new Date(x[1].at); return { how: x[0], day: date(dayIn(at), { month: 'long', day: 'numeric', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }), same: [x[1].sum].concat(x[1].then ?? []).includes(sumOf(get())) };
 }
 /** Safari, and every other browser on an iPhone, may clear a site that has not been used for a week or more. An app on the Home Screen is spared, but its storage is its own. */
 export const inApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

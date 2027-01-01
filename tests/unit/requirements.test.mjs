@@ -1,3 +1,4 @@
+import { onDay } from '../onday.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -210,7 +211,7 @@ test('nothing blocks graduation only with 12 units in the last term, 9 graded un
   const list = (first) => ({ 202501: [own('A', first, 'class'), own('Journal', 1, 'student')], 202503: [{ g: 'nine' }], 202601: [{ g: 'nine' }], 202603: [{ g: 'nine' }], 202701: [{ g: 'nine' }, { g: 'small' }] });
   const E = list(4); E[202501][0] = { g: 'small' }; assert.match(line(E, last).text, /Spring 2025 shows 4 graded units, and the rule is 9/);
 });
-test('a verdict comes before every past term is entered', () => {
+test('a verdict comes before every past term is entered', onDay('2027-01-01', () => {
   const p = { start: '202403', grad: '202701' }, full = [{ g: 'nine' }, { g: 'small' }, { g: 'ethics' }], others = [own('Others', 14, 'class'), own('Outside', 5, 'outside')], line = (plan) => on(plan, p).headline;
   assert.deepEqual(line({ 202501: full, 202503: [...others, own('SAW', 3, 'research', 'saw')], 202603: others }), { tone: 'ok', text: 'On track so far, with Spring 2026 not entered.' });
   assert.match(line({ 202501: full, 202503: others, 202603: [...others, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, August 1, 2026, unless/);
@@ -218,7 +219,7 @@ test('a verdict comes before every past term is entered', () => {
   const young = on({ 202601: full }, { start: '202503' }).headline; assert.deepEqual(young, { tone: 'ok', text: 'On track so far, with Fall 2026 not entered.' });
   assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /Even with 16 units in every open term, you would be \d+ units short\. Fall 2026 is not entered/);
   assert.match(line({}).text, /^Add what you took/);
-});
+}));
 
 test('a course counts for a later term when its two most recent terms both did, whatever came before', async () => {
   const { steady } = await import('../../site/js/lib/requirements.js'), g = (...l) => ({ off: l.map(([t, ...req]) => ({ t, req })) });

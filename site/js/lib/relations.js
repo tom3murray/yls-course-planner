@@ -2,6 +2,7 @@
 // The fields come from scripts/relations.mjs (group pre, preAny, near, know, rec, recWith, base; offering pair, yl). A missing field means none.
 import { picksOf, AGAIN, isTransfer } from './store.js';
 import { andList, termLabel } from './format.js';
+import { termOver } from './dates.js';
 
 export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
 
@@ -9,10 +10,10 @@ const half = /[:,]?\s*(clinic)?[:,]?\s*\b(seminar|fieldwork)\b.*$/i;
 const stem = (t) => t.replace(half, '').replace(/\s+clinic$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 const away = (s, t) => (s.profile?.away ?? []).includes(t);
 
-// Every course in the plan and on the active schedules, without those the student took off a schedule: [{g, t}].
+// Every course in the plan and on the active schedules, without those the student took off a schedule or has not said they took: [{g, t}].
 export function coursesIn(state, D) {
   const out = [], on = (t, crn) => !state.sched?.[t] || state.sched[t].done || picksOf(t, undefined, state).includes(crn);
-  for (const [t, l] of Object.entries(state.plan ?? {})) if (!away(state, t)) for (const e of l ?? []) if (e.g && (!e.live || on(t, e.crn))) out.push({ g: e.g, t });
+  for (const [t, l] of Object.entries(state.plan ?? {})) if (!away(state, t)) for (const e of l ?? []) if (e.g && !e.ask && (!e.live || on(t, e.crn))) out.push({ g: e.g, t });
   for (const [t, x] of Object.entries(state.sched ?? {})) if (!x.done && !away(state, t)) for (const c of picksOf(t, undefined, state)) { const o = D.offering.get(`${t}-${c}`); if (o && !out.some((y) => y.t === t && y.g === o.g)) out.push({ g: o.g, t }); }
   return out;
 }
@@ -72,7 +73,7 @@ export function sameIn(gid, state, D) {
   return [...all, ...(given ? [{ g: given, t: start }] : [])].filter((x) => (D.group.get(x.g)?.id ?? x.g) !== id && sameKey(x.g, D) === k).sort((a, b) => a.t.localeCompare(b.t))[0] ?? null;
 }
 /** "You took Torts and Regulation I in Fall 2026", "Torts and Regulation is in your plan for Fall 2027", or '' when no other course is the same as this one. */
-export function sameWords(gid, state, D) { const x = sameIn(gid, state, D), t = x && D.group.get(x.g).title; return !x ? '' : x.t < D.next ? `You took ${t} in ${termLabel(x.t)}` : `${t} is in your plan for ${termLabel(x.t)}`; }
+export function sameWords(gid, state, D) { const x = sameIn(gid, state, D), t = x && D.group.get(x.g).title; return !x ? '' : x.t < D.next ? (termOver(x.t) ? `You took ${t} in ${termLabel(x.t)}` : `You are taking ${t} now`) : `${t} is in your plan for ${termLabel(x.t)}`; }
 /** The earlier term in which the student took (or placed) this course, or one that is the same, or null. */
 export function repeatOf(o, state, D) {
   const title = o.title ?? D.group.get(o.g)?.title ?? '';
