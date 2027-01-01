@@ -177,7 +177,7 @@ export default {
     const paper = p.getByRole('group', { name: 'Exam, paper or credit/fail' }).getByRole('button', { name: /^Paper/ }), n = +(await paper.innerText()).match(/\d+/)[0]; await paper.click(); await p.waitForFunction((x) => +document.querySelector('.ckinds .cnum').textContent === x, n);
   },
   async 'the record beside the list says what the course is about'(t) {
-    for (const width of [1440, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); await p.locator('.crow[data-gid="evidence"] h2 a').click(); const about = p.locator('.pane-about'); await about.getByText(/^Carter: .{80}/).waitFor(); assert.ok((await about.boundingBox()).height < 72, 'three lines'); assert.ok(await p.locator('dialog .hg').isVisible()); assert.deepEqual(s.problems, []); await s.close(); }
+    for (const width of [1440, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); await p.locator('.crow[data-gid="evidence"] h2 a').click(); const about = p.locator('.pane-about'); await about.getByText(/^Carter: .{80}/).waitFor(); assert.ok((await about.boundingBox()).height < 72, 'three lines'); assert.ok((await p.locator('dialog .hg').boundingBox()).y < (await about.boundingBox()).y, 'the record comes first'); assert.deepEqual(s.problems, []); await s.close(); }
   },
   async 'search: a professor first, topics in plain words, and descriptions only when titles do not say'(t) {
     const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByLabel('Interested in').waitFor();

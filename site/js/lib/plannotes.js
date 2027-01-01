@@ -19,21 +19,30 @@ export function metTogether(e, term, list, D) {
   const name = (x) => P.clinicName(P.titleOf(x, D)), when = (x) => [...new Set(then(x).map((o) => meets(o.m)))].join(' or ');
   return { short: `Same time as ${name(other)} in ${termLabel(at)}`, long: `In ${termLabel(at)} this course met ${when(e)}, and ${name(other)} met ${when(other)}. Times can change, but about half of such pairs meet at the same time again.` };
 }
-/** [{text, clash?}]: the weightiest, and every trouble with the semester. state: the plan that is read. */
+/** [{text, clash?}]: everything there is to say, the weightiest first. state: the plan that is read. */
 export function cardNotes(e, term, state, D) {
   const room = term === 'room', first = term === state.profile.start && !state.profile.transfer, list = state.plan[term] ?? []; if (!e.g || first) return [];
   const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state }) : [], only = o?.yl && says.find((x) => x.k === 'only');
   const last = room && !!state.profile.start && !P.termCodes(state, D).some((t) => t > D.next && !P.isAway(state, t)), c = P.conflict(e.g, room ? (last ? D.next : e.season) : term, e.prof, D, [], state), fit = c ? [{ text: only ? only.text : c.short, clash: true }] : [];
   if (room && last && P.sections(e.g, D.next, D).length) { const n = nextCatch(e.g, { D, state }); if (n) return [{ text: !c || (c.level === 'year' && n.closed) ? n.short : `${c.short}. ${n.short}`, clash: true }]; }
-  if (room || c?.level === 'no') return fit;
+  if (room) { const r = !c && !last && rareWant(e, D, state); return r ? [{ text: r.short }] : fit; } if (c?.level === 'no') return fit;
   const alone = P.isFieldwork(e, term, D) && P.partners(e, term, D, list)[0]; if (alone) return [{ text: 'Needs its seminar' }, ...fit];
   if (term === D.next && !e.crn) return [{ text: 'Choose a section' }]; if (!D.group.has(e.g)) return [{ text: 'No longer in the catalog' }, ...fit];
   const as = { ...P.listingOf(e, term, D), t: term }, out = [...fit], paper = ['saw', 'sp'].includes(e.tag), more = P.lacksTerm(state, e.g, term, D); if (more) out.push({ text: `Yearlong. Add ${termLabel(more)}` });
   const w = paper && term >= D.next && paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }), said = w && ['no', 'some'].includes(w.v); if (said) out.push({ text: w.short });
   const rep = repeatOf(as, state, D); if (rep && !D.group.get(e.g).yl) out.push({ text: `Repeats ${termLabel(rep)}` });
-  const on = dependsOn(e, term, state, D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list).length) ? on.text ? [{ text: on.text, clash: !!on.late }] : [] : !said && paper ? [{ text: 'Paper, if the professor agrees' }] : [];
+  const on = dependsOn(e, term, state, D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list).length) ? on.text ? [{ text: on.text, clash: !!on.late }] : [] : !said && paper ? [{ text: askPaper(e.tag) }] : [];
   if (term <= D.next) return [...out, ...says.filter((x) => x.k === 'clash').map((x) => ({ ...x, clash: true })), ...(c && only ? [] : asks), ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].map(({ text, clash }) => ({ text, clash }));
   const rare = !c && P.unsureIn(e.g, term, D, state), pre = missingPre(as, state, D), met = metTogether(e, term, list, D); if (rare) out.push({ text: rare.short }); if (pre.length) out.push({ text: preText(as, pre, D), clash: true }); if (met) out.push({ text: met.short, clash: true });
   return [...out, ...asks];
 }
-export const shownNotes = (...a) => cardNotes(...a).filter((n, k) => !k || n.clash);
+/** A card has one caution: what is wrong with the place first, else the weightiest. The window of the course has the others. */
+export const oneNote = (l) => { const n = l.find((x) => x.clash) ?? l[0]; return n ? [n] : []; };
+export const shownNotes = (...a) => oneNote(cardNotes(...a));
+/** Said of a course marked for a paper, by the name of the paper, since a plan has two. */
+export const askPaper = (tag) => `${tag === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'}, if the professor agrees`;
+/** A course without a year that is rare in the semester it waits for, as its window says too: {short, long}, or null. For either semester both have to be. */
+export function rareWant(e, D, state) {
+  const both = e.season === 'either', l = (both ? ['fall', 'spring'] : [e.season]).map((s) => { const c = P.conflict(e.g, s, e.prof, D, [], state); return c ? both && c.level !== 'prof' && c : P.rareIn(e.g, s === 'fall' ? '209903' : '210001', D, state); }), x = l.every(Boolean) && l.find((y) => y.rare);
+  return x ? { short: x.short, long: '' } : null;
+}

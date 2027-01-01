@@ -31,8 +31,8 @@ export default {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
     }
   },
-  async 'on a phone the description opens the course page, short, with the record on the first screen'(t) {
+  async 'on a phone the record opens the course page, and the description stands under it, short, before the buttons'(t) {
     const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto('course/evidence'); const about = p.locator('.course-about'), record = p.locator('.course-record'); await p.getByRole('button', { name: 'Read all of it' }).waitFor();
-    const a = await about.boundingBox(), b = await record.boundingBox(); assert.ok(a.y < b.y && b.y < 450, `${a.y} ${b.y}`); await p.getByRole('button', { name: 'Read all of it' }).click(); assert.ok((await about.boundingBox()).height > a.height); assert.deepEqual(s.problems, []);
+    const a = await about.boundingBox(), b = await record.boundingBox(); assert.ok(b.y < 200 && a.y >= b.y + b.height, `${a.y} ${b.y}`); assert.ok((await p.locator('.course-side').boundingBox()).y > a.y); await p.getByRole('button', { name: 'Read all of it' }).click(); assert.ok((await about.boundingBox()).height > a.height); assert.deepEqual(s.problems, []);
   },
 };

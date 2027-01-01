@@ -39,7 +39,7 @@ test('every course: a professor named beside a number taught a class of that siz
 });
 test('every course: plan card and sheet say the same names and numbers', () => {
   each((g, s, w, at) => {
-    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.ok(card.every((x) => /^(Offered|Ran in|Every other)/.test(x)), at); else assert.match(card[0], /class on record/); return; }
+    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.ok(card.every((x) => /^(Offered|Every other)/.test(x)), at); else assert.match(card[0], /class on record/); return; }
     const apart = w.people.flatMap((x) => nums(x.short)), two = w.people.length > 1;
     assert.deepEqual(nums(card[0]), two && w.listed ? apart : nums(w.size), `${at}: ${card}`);
     if (two && w.each) for (const x of w.people) if (nums(x.short).length) assert.ok(card[0].includes(`${lastName(x.names.at(x.names.length > 2 ? 0 : -1))}${x.names.length > 2 ? ' and others' : ''}, ${x.short}`), `${at}: ${card[0]}`); // each name with its own numbers
@@ -79,12 +79,12 @@ test('every course: a summary never hides a class of 20 more or 20 fewer, and a 
   });
 });
 test('how often it runs is said only for a semester it sometimes skips, as the record has it, and never beside a warning about the same', () => {
-  const words = (s, l, of) => { const y = l.map((t) => t.slice(0, 4)), alt = l.length === 2 && of.every((t, i) => !i || l.includes(t) !== l.includes(of[i - 1])); return alt ? `Every other ${s} so far: ${y.join(' and ')}` : l.length < 3 ? `Ran in ${s} ${y.join(' and ')}` : `Offered ${l.length} of the last ${of.length} ${s}s${l.at(-1) === of.at(-1) ? '' : `, not in ${s === 'fall' ? 'Fall' : 'Spring'} ${of.at(-1).slice(0, 4)}`}`; };
+  const words = (s, l, of) => { const y = l.map((t) => t.slice(0, 4)), alt = l.length === 2 && of.every((t, i) => !i || l.includes(t) !== l.includes(of[i - 1])); return alt ? `Every other ${s} so far: ${y.join(' and ')}` : l.length < 3 ? `Offered ${l.length} of the last ${of.length} ${s}s: ${y.join(' and ')}` : `Offered ${l.length} of the last ${of.length} ${s}s${l.at(-1) === of.at(-1) ? '' : `, not in ${s === 'fall' ? 'Fall' : 'Spring'} ${of.at(-1).slice(0, 4)}`}`; };
   const at3 = (s) => D.terms.filter((t) => t.season === s).map((t) => t.code); let seen = 0;
   each((g, s, w, at) => {
     const before = D.groups.find((x) => x.id === g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], on = at3(s).filter((t) => [...before, ...g.off].some((o) => o.t === t)), ran = on.length, of = at3(s).length, term = s === 'fall' ? '202703' : '202801';
     for (const when of [null, term]) {
-      const said = whoLine(g, s, D, when).filter((x) => /^(Offered|Ran in|Every other)/.test(x)), c = when ? P.conflict(g.id, when, null, D) ?? P.rareIn(g.id, when, D) : P.conflict(g.id, s, null, D);
+      const said = whoLine(g, s, D, when).filter((x) => /^(Offered|Every other)/.test(x)), c = when ? P.conflict(g.id, when, null, D) ?? P.rareIn(g.id, when, D) : P.conflict(g.id, s, null, D);
       assert.deepEqual(said, c || !ran || ran === of ? [] : [words(s, on, at3(s))], at); seen += said.length;
     }
   });
@@ -94,7 +94,7 @@ test('the examples that testers found', () => {
   each((g, s, w) => {
     if (g.id === 'business-organizations' && s === 'spring') { assert.equal(w.size, '10 to 26 with Romano, 73 with Sanga, or 59 to 91 with Morley or Myers'); assert.deepEqual(whoLine(g, s, D, '202801'), ['Romano, 10 to 26, or Sanga, 73, or 59 to 91 with Morley or Myers']); }
     if (g.id === 'federal-courts' && s === 'fall') assert.deepEqual(whoLine(g, s, D), ['Probably Amar, 30 to 81, or 102 with Smith']);
-    if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Ran in spring 2025 and 2026']);
+    if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Offered 2 of the last 4 springs: 2025 and 2026']);
     if (g.id === 'american-legal-history' && s === 'spring') { assert.deepEqual(whoLine(g, s, D, '202801'), ['Probably Witt and James, 33']); assert.equal(P.conflict(g.id, '202801', null, D).short, 'May skip Spring 2028: ran in spring 2025 and 2027'); const t = '202901'; assert.deepEqual(whoLine(g, s, D, t), ['Probably Witt and James, 33.', 'Every other spring so far: 2025 and 2027']); const c = P.unsureIn(g.id, t, D); assert.deepEqual([c.rare, c.short], [false, 'Every other spring so far: 2025 and 2027']); }
     if (g.id === 'corporate-taxation' && s === 'spring') assert.equal(w.size, '13 in a fall class');
   });

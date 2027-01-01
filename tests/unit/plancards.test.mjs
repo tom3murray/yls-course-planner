@@ -1,8 +1,8 @@
 // What My plan says beside a planned course: exam or paper, two courses at one time, a repeat, and what a change opens again. Courses come from the real record.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { AGAIN, blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
-import { audit, paperRecord } from '../../site/js/lib/requirements.js'; import { examsOf, workFor } from '../../site/js/lib/usual.js'; import { metTogether, shownNotes } from '../../site/js/lib/plannotes.js';
-import { reopened, reqsView } from '../../site/js/components/reqs.js'; import { ruleOf } from '../../site/js/lib/rules.js';
+import { audit, paperRecord } from '../../site/js/lib/requirements.js'; import { examsOf, workFor } from '../../site/js/lib/usual.js'; import { cardNotes, metTogether, oneNote, shownNotes } from '../../site/js/lib/plannotes.js';
+import { doubt } from '../../site/js/components/addplan.js'; import { seatsOf, usualOf } from '../../site/js/components/coursepane.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { reopened, reqsView } from '../../site/js/components/reqs.js'; import { ruleOf } from '../../site/js/lib/rules.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), CRIM = 'criminal-law-and-administration', PR = 'professional-responsibility', season = (t) => (t.endsWith('03') ? 'fall' : 'spring');
 const later = [1, 2, 3, 4].map((n) => P.addTerms(D.next, n)), me = (plan) => { const s = blank(); Object.assign(s.profile, { start: '202603', grad: '202901' }); s.plan = { 202603: P.prefill(D, '202603'), ...plan }; return s; };
 
@@ -34,4 +34,19 @@ test('when a new course makes another one change sides, the message names that c
 test('the rule on graded units says how many credit/fail units are left: 66 less 51 less those planned', () => {
   const room = (plan) => { const a = audit(me(plan), D).items.find((i) => i.id === 'graded'); return [a.free, ruleOf(a).why]; }; assert.deepEqual(room({}), [15, 'Room for 15 more credit/fail units']);
   const fc = room({ 202703: [{ g: 'federal-courts' }] }); assert.equal(fc[0], 11, 'Amar grades it credit/fail'); assert.match(fc[1], /11 more/);
+});
+test('a card has one caution at most, the trouble with its place first, and My plan asks the same function', () => {
+  const of = (g, t, x) => { const e = { g, ...x }; return cardNotes(e, t, me({ [t]: [e] }), D); }; let many = 0;
+  for (const g of D.groups) for (const t of later) { const all = of(g.id, t), one = oneNote(all); many += all.length > 1; assert.equal(one.length, Math.min(1, all.length), g.id); if (all.some((n) => n.clash)) assert.ok(one[0].clash, g.id); }
+  assert.ok(many > 50, String(many)); assert.match(readFileSync(new URL('../../site/js/views/plan.js', import.meta.url), 'utf8'), /flags = oneNote\(ns\)/);
+  assert.deepEqual(shownNotes({ g: PR, tag: 'sp', prof: 'Joette Katz' }, '202801', me({}), D).map((n) => n.text), ['Substantial Paper, if the professor agrees'], 'a plan has two papers, so the card says which');
+});
+test('a course on Want to take that the window calls unlikely says so on its card', () => {
+  let said = 0; const s = me({}); for (const g of D.groups) for (const season of ['fall', 'spring', 'either']) { const c = doubt(g, season, null, D, [], s, null), n = shownNotes({ g: g.id, season }, 'room', s, D); if (c?.level !== 'rare') continue; said++; assert.equal(`unlikely: ${n[0]?.text.toLowerCase()}`, c.short.toLowerCase(), `${g.id} ${season}`); }
+  assert.ok(said > 50, String(said));
+});
+test('seats are called usual only where most classes had them, and never against the classes right above', () => {
+  useSizes(JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url)))); let said = 0;
+  try { for (const g of D.groups) { const u = usualOf(g, D, true), l = g.off.map((o) => seatsOf(o, D)).filter(Boolean); if (u.seats) { said++; assert.ok(l.filter((x) => x === u.seats).length * 2 > l.length, `${g.id}: ${l}, usually ${u.seats}`); } else assert.doesNotMatch(u.text, /\d seats/, g.id); } } finally { useSizes(null); }
+  assert.ok(said > 100, String(said));
 });

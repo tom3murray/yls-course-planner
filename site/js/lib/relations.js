@@ -28,8 +28,8 @@ const met = (g, before, state, D, t) => {
   return !!start && start < t && !!D.group.get(g)?.off?.some((o) => o.req.includes('first'));
 };
 
-/** The one wording for a prerequisite. l: what missingPre() gave. */
-export const preText = (o, l, D) => `Usually needs ${D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title))} first`;
+/** The one wording for a prerequisite. l: what missingPre() gave. A clinic has its own name here too, without "Seminar". */
+export const preText = (o, l, D) => { const names = l.map((g) => g.title.replace(/: Seminar$/, '')); return `Usually needs ${D.group.get(o.g)?.preAny ? names.join(' or ') : andList(names)} first`; };
 /** Courses the catalog says must come in an EARLIER term and that the student has not placed before o.t. */
 export function missingPre(o, state, D) {
   const g = D.group.get(o.g); if (!g?.pre?.length && !g?.base) return [];

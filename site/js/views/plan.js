@@ -17,7 +17,7 @@ import { dragOn } from '../components/plandrag.js';
 import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, removedText, saidAfter, sayEnrolled, sheetFoot, skips, spanWords, standing, whenChoice, whoLine, whoTeaches, whoThen, withNext } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
 import { dependsOn, reopened, reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
-import { COUNTS_SHORT, metTogether } from '../lib/plannotes.js';
+import { askPaper, COUNTS_SHORT, metTogether, oneNote, rareWant } from '../lib/plannotes.js';
 import { reqsSheet } from '../components/reqssheet.js';
 import { takeAlong, cameBack } from '../components/planback.js';
 import { menu } from '../components/menu.js';
@@ -104,7 +104,7 @@ export function mount(el, { D, store }) {
     let transfer = false; const years = h('div.plan-years'), kept = Object.values(S().plan).reduce((n, l) => n + l.filter((e) => !P.isTucked(e, l, D)).length, 0);
     const draw = () => mountIn(years, classCards(D, transfer).map((x) => btn('', [h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : x.text)], () => {
       if (transfer) return openDates({ D, store, preset: { transfer, start: x.start, grad: x.grad } }); // their earlier units are the next question
-      const undo = saveDates({ D, store }, { start: x.start, grad: x.grad }); if (!list(ROOM).length) toast(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); page.querySelector('h1').focus();
+      saveDates({ D, store }, { start: x.start, grad: x.grad }); announce(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`); page.querySelector('h1').focus();
     }, { disabled: x.off })));
     draw();
     mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in now?'), h('p.muted', `${kept ? `The ${count(kept, 'course')} in your plan ${kept === 1 ? 'is' : 'are'} saved. ` : ''}Then you see every term through graduation, and what your degree still needs.`),
@@ -118,7 +118,7 @@ export function mount(el, { D, store }) {
   function notes(e, term, all) {
     if (!e.g || (term !== ROOM && firstTerm(term))) return [];
     const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state: S() }).map((x) => ({ ...x, long: `${x.text}.` })) : [], only = o?.yl && says.find((x) => x.k === 'only'); let c = clash(e, term); if (c && only) c = { ...c, short: only.text }; // a class of next semester is said as on every other page
-    const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM || c?.level === 'no') return fit;
+    const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM) { const r = !c && !lastOne() && rareWant(e, D, S()); return r ? [{ text: r.short, long: '' }] : fit; } if (c?.level === 'no') return fit;
     const half = P.isFieldwork(e, term, D) && P.partners(e, term, D, list(term))[0]; // counts only with its seminar
     if (half) return [{ text: 'Needs its seminar', long: `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.`, add: half }, ...fit];
     if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
@@ -127,7 +127,7 @@ export function mount(el, { D, store }) {
     const more = P.lacksTerm(S(), e.g, term, D); if (more) out.push({ text: `Yearlong. Add ${termLabel(more)}`, long: `This is a yearlong course, and ${termLabel(more)} is its second term.`, add: D.group.get(e.g), at: more });
     let said; if (e.tag && term >= D.next) { const w = paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }); if (['saw', 'sp'].includes(e.tag) && ['no', 'some'].includes(w.v)) out.push((said = { text: w.short, long: w.long })); }
     const rep = repeatOf(as, all, D); if (rep && !D.group.get(e.g).yl) out.push({ text: `Repeats ${termLabel(rep)}`, long: `${sameWords(e.g, all, D) || `You already have this course in ${termLabel(rep)}`}. We count both, so ask the registrar whether the repeat earns units.` });
-    const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? on.text && { text: on.text, long: '', clash: on.late && { short: on.text } } : !said && ['saw', 'sp'].includes(e.tag) ? { text: 'Paper, if the professor agrees', long: '' } : null; if (term <= D.next) return [...out, ...says.filter((x) => x.k === 'clash').map((x) => ({ ...x, clash: { short: x.text } })), c && only ? null : asks, ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].filter(Boolean);
+    const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? on.text && { text: on.text, long: '', clash: on.late && { short: on.text } } : !said && ['saw', 'sp'].includes(e.tag) ? { text: askPaper(e.tag), long: '' } : null; if (term <= D.next) return [...out, ...says.filter((x) => x.k === 'clash').map((x) => ({ ...x, clash: { short: x.text } })), c && only ? null : asks, ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].filter(Boolean);
     const rare = !c && P.unsureIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long, rare });
     const pre = missingPre(as, all, D); if (pre.length) out.push({ text: preText(as, pre, D), long: `${preText(as, pre, D)}.`, clash: { short: preText(as, pre, D) }, say: true });
     const met = metTogether(e, term, list(term), D); if (met) out.push({ text: met.short, long: met.long, clash: met, say: true });
@@ -146,7 +146,7 @@ export function mount(el, { D, store }) {
   };
   function card(e, i, term, all) {
     const half = (term === ROOM || term >= D.next) && P.halfWith(e, term === ROOM ? list(ROOM) : all.plan[term] ?? [], D), hu = half ? P.unitsOf(half, term, D) : { v: 0, max: 0 }; // a clinic is one card, its seminar and its fieldwork
-    const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = term < D.next ? P.offeringOf(e, term, D)?.prof ?? [] : [], room = term === ROOM, sub = [whoOf(e, term), (!e.g || !whoOf(e, term)) && e.tag && !COUNTS_SHORT[e.tag].endsWith(e.custom) && COUNTS_SHORT[e.tag]].filter(Boolean).flatMap((x, k) => (k ? ['. ', x] : [x])), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D), show = () => openCard(term, i);
+    const ns = notes(e, term, all), flags = oneNote(ns), prof = term < D.next ? P.offeringOf(e, term, D)?.prof ?? [] : [], room = term === ROOM, sub = [whoOf(e, term), (!e.g || !whoOf(e, term)) && e.tag && !COUNTS_SHORT[e.tag].endsWith(e.custom) && COUNTS_SHORT[e.tag]].filter(Boolean).flatMap((x, k) => (k ? ['. ', x] : [x])), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D), show = () => openCard(term, i);
     const moves = leaves(term) && (!lastOne() || targets(term, e).length > 0); // on a phone a word says what a press does; with a mouse the dots do
     return h('li' + (open_ && !room ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, 'data-drag': leaves(term), onClick: show, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } } },
     h('span.plan-line', h('span', h('strong', t), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', h('span.plan-u' + (room || !open_ ? '' : '.plan-print'), P.rangeText(u.v + hu.v, u.max + hu.max).split(' ')[0], h('span.sr-only', u.max + hu.max === 1 ? ' unit' : ' units'))),

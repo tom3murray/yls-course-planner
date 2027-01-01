@@ -125,7 +125,7 @@ export async function mount(el, { D, store, params }) {
   note.value = store.get().notes[g.id] ?? '';
 
   // ---- description: of the newest term that has one, each under the names of the professors whose class it describes. Sections that share a text share it here. A very long one is folded.
-  const first = matchMedia('(max-width:900px)').matches; // on a phone it stands above the record, a few lines of it, because nobody found it below. On a computer it is in sight beside the record
+  const first = matchMedia('(max-width:900px)').matches; // on a phone it stands right under the record, a few lines of it, before the buttons. On a computer it is in sight beside the record
   const desc = h('div.course-desc', h('p.muted', 'Loading the description.')), source = (o, whose) => h('p.no-print', h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': whose && `Open in YLS:Courses: ${whose}` }, 'Open in YLS:Courses'));
   const fold = (text, most = 420) => { // measured once it is on the page
     if (text.offsetHeight <= most) return;
@@ -147,12 +147,12 @@ export async function mount(el, { D, store, params }) {
     } catch { mountIn(desc, h('p.muted', 'The description did not load. Check your connection, then reload.'), source(latest)); }
   })();
 
-  const what = h('section.course-about' + (first ? '.is-first' : ''), h('h2' + (first ? '.sr-only' : ''), 'Description'), desc);
+  const what = h('section.course-about' + (first ? '.is-first' : ''), h('h2', 'Description'), desc);
   el.append(h('div.page.course',
     back, h('h1', fullName(g, D)),
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
-    h('div.course-cols', first && what,
-      h('section', record, h('div.course-lede', usual, facts), courseEvals(g, D)),
+    h('div.course-cols',
+      h('section', record, h('div.course-lede', usual, facts), courseEvals(g, D)), first && what,
       h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not offered'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
       !first && what,
