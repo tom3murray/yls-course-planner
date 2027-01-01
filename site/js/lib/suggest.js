@@ -173,13 +173,7 @@ function forDegree(os, { D, state, term }) {
   const rest = items.filter((i) => REQS[i.id]), met = rest.filter((i) => isMet(i) && here(i)), open = rest.filter((i) => i.status === 'short');
   return [exp && (here(exp) || !isMet(exp)) && `${Math.min(have, exp.need)} of ${exp.need} experiential units`, met.length && `Meets ${list(met.map((i) => REQS[i.id]))}`, open.length && `${capital(list(open.map((i) => REQS[i.id])))} still open`].filter(Boolean).map((t) => t + '.').join(' ');
 }
-/** What the degree still needs that a class of next term can meet: [{key, text}], key being a list of its own on the Courses tab (#/next/key). [] for a student whose record we do not have. */
-export function openNeeds(state, D) {
-  if (!state.profile?.start || unknownPast(state, D)) return [];
-  const open = new Map(audit(state, D).items.filter((i) => i.status === 'short').map((i) => [i.id, i])), exp = open.get('exp'), papers = ['saw', 'sp'].filter((k) => open.has(k)), now = D.byTerm.get(D.next).filter((o) => !o.hid && !o.req.includes('first'));
-  return [...['crim', 'pr'].filter((k) => open.has(k)).map((k) => ({ key: k, text: REQS[k] })), exp && { key: 'exp', text: n(exp.need - exp.have - exp.planned, 'experiential unit') }, open.has('ccc') && { key: 'ccc', text: REQS.ccc }]
-    .filter((x) => x && now.some((o) => counts(o, x.key))).concat(papers.length ? { key: 'writing', text: papers.length > 1 ? 'two papers' : REQS[papers[0]] } : []);
-}
+export { openNeeds } from './needs.js';
 const short = (o) => o.title.split(': ')[0].replace(/^\[(The|A)\] /, '');
 function report({ s, l }, ctx) {
   const { D, state, term, who } = ctx, os = l.flatMap((x) => x.os), of = (f) => l.filter((x) => x.role !== 'kept' && f(x)), names = (a) => list(a.map((x) => short(x.o))), why = [], need = (k) => who.needs.some((x) => x.key === k), are = (a, one, many) => (a.length === 1 ? one : many);

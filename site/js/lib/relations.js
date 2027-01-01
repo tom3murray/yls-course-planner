@@ -1,6 +1,6 @@
 // What a course depends on: prerequisites, a first clinic, the other half of a clinic, and repeats. Pure functions, no DOM.
 // The fields come from scripts/relations.mjs (group pre, preAny, base; offering pair, yl). A missing field means none.
-import { picksOf } from './store.js';
+import { picksOf, AGAIN } from './store.js';
 
 const half = /[:,]?\s*(clinic)?[:,]?\s*\b(seminar|fieldwork)\b.*$/i;
 const stem = (t) => t.replace(half, '').replace(/\s+clinic$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
@@ -36,8 +36,6 @@ export function missingPair(o, picks, D) {
   if (!o.pair?.length) return []; const have = new Set((picks ?? []).map((x) => x?.crn ?? x));
   return o.pair.some((c) => have.has(c)) ? [] : o.pair.map((c) => D.offering.get(`${o.t}-${c}`)).filter(Boolean);
 }
-// Courses that change every time, and clinics that run on for more terms, may be taken again.
-const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)|workshop/i;
 const topic = (t) => t.toLowerCase().replace(/ (i|ii)$/, '').replace(/^(u\.s\.|the) /, '');
 /** The earlier term in which the student took (or placed) this course, or null. */
 export function repeatOf(o, state, D) {

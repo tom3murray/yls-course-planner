@@ -127,7 +127,7 @@ export function toggle(o, ctx) {
     announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units.`, ...before.map((n) => n.text + '.')].join(' '));
     const half = () => toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
     if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
-    else sayNext(o, ctx, said && undo);
+    else { if (undo.from) toast(`Moved here from ${termLabel(undo.from)} in your plan.`, { label: 'Undo', onClick: undo }); sayNext(o, ctx, said && !undo.from && undo); }
   }
   onChange?.(o, !had);
 }

@@ -1,0 +1,80 @@
+// What is due this term, counted the same way in the checklist and its window (reqsView), on the Schedule page (openNeeds) and in a shared plan, and one course once in the plan.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+let raw = null; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { raw = v; } } });
+const { indexCore } = await import('../../site/js/lib/data.js'), S = await import('../../site/js/lib/store.js'), N = await import('../../site/js/lib/nextterm.js'), P = await import('../../site/js/lib/planops.js');
+const { audit, dueNow } = await import('../../site/js/lib/requirements.js'), { openNeeds } = await import('../../site/js/lib/needs.js'), { reqsView, missing, progress, linedText } = await import('../../site/js/components/reqs.js'), { encodeShare, decodeShare } = await import('../../site/js/lib/share.js');
+const codes = ['202401', '202403', '202501', '202503', '202601', '202603', '202701'], X = '202701';
+const defs = { crim: ['Criminal Law and Administration', { u: 4, req: ['crim'] }], admin: ['Administrative Law', { u: 4 }], biz: ['Business Organizations', { u: 5 }], evid: ['Evidence', { u: 4, ev: 'Paper Required' }], cf: ['Law and Economy', { u: 3, gm: 3 }], choice: ['Graded or Not', { u: 2, gm: 2 }], ranged: ['Two or Three', { u: 2, u2: 3 }], group: ['Reading Group: Courts', { u: 1, gm: 3, req: ['rg'] }], ethics: ['Legal Ethics', { u: 2, req: ['pr'] }], sim: ['Trial Practice', { u: 2, req: ['exp'] }], research: ['Courts: Directed Research', { u: 2 }], cult: ['Race and Law', { u: 2, req: ['ccc'] }] };
+const offerings = [], crn = {}; let n = 10000;
+for (const [g, [title, x]] of Object.entries(defs)) for (const t of codes) for (const sec of g === 'crim' ? ['01', '02'] : ['01']) { const c = String(++n); offerings.push({ id: `${t}-${c}`, t, crn: c, g, sec, title, prof: ['Ann Bell'], m: [], gm: 1, req: [], ev: 'Exam Required', ...x }); if (t === X) crn[g] ??= c; }
+const D = indexCore({ next: X, terms: codes.map((code) => ({ code, label: code, season: code.endsWith('01') ? 'spring' : 'fall', year: +code.slice(0, 4) })), offerings, groups: Object.entries(defs).map(([id, [title]]) => ({ id, title, offered: offerings.filter((o) => o.g === id).map((o) => o.id), fc: { fall: 1, spring: 1 } })), profs: [] });
+S.useCatalog(D);
+const L1 = { start: '202603', grad: '202901', joint: false }, L2 = { start: '202503', grad: '202801', joint: false }, past = { 202601: [{ g: 'crim' }, { g: 'admin' }, { g: 'biz' }], 202603: [{ g: 'evid' }, { g: 'ethics' }, { g: 'sim' }, { g: 'cult' }, { g: 'choice' }] };
+const make = (picks = [], { plan = {}, want = [], profile = L1 } = {}) => S.migrate({ v: 1, profile, plan: structuredClone(plan), interest: Object.fromEntries(want.map((g) => [g, 'want'])), sched: { [X]: { active: 0, list: [{ name: 'A', picks: picks.map((g) => crn[g]) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } });
+const line = (s) => openNeeds(s, D).map((x) => x.before + (x.text ?? '')).join('');
+// The number of graded units still missing, as each place tells it.
+async function everywhere(s) {
+  const of = (st) => { const row = reqsView(st, D).now?.rows.find((i) => i.id === 'graded2'); return row.status === 'short' ? row.need - row.have - row.planned : 0; };
+  const data = await decodeShare(await encodeShare({ kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: N.whole(s, S.termsOf(s), D).plan, profile: s.profile, room: P.roomOf(s, D) })) ?? { ...s.profile, plan: {} }, theirs = S.blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan; // as views/shared.js reads a link
+  const v = reqsView(s, D), window_ = [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === 'graded2'); // what the window finds
+  return { sidebar: of(s), window: +(missing(window_).match(/^\d+/)?.[0] ?? 0), schedule: +(line(s).match(/(\d+) (more )?graded/)?.[1] ?? 0), shared: of(theirs) };
+}
+const same = async (s, k, why) => assert.deepEqual(await everywhere(s), { sidebar: k, window: k, schedule: k, shared: k }, why);
+
+test('graded units of the second term are the same number in all four places', async () => {
+  await same(make(), 9, 'nothing chosen'); await same(make(['admin']), 5, 'a graded class'); await same(make(['admin', 'cf']), 5, 'credit/fail adds nothing'); await same(make(['admin', 'group']), 5, 'nor does a reading group');
+  await same(make(['admin', 'choice']), 3, 'graded or credit/fail counts as graded'); await same(make(['admin', 'biz']), 0, 'exactly nine');
+  await same(make(['ranged']), 7, 'a class of 2 to 3 units counts at its minimum'); await same(make(['ranged'], { plan: { [X]: [{ g: 'ranged', crn: crn.ranged, live: 1, u: 3 }] } }), 6, 'and as chosen once it is');
+  await same(make([], { plan: { [X]: [{ g: 'crim' }] } }), 5, 'a class without a section yet');
+});
+test('a course without a term, or in another term, never meets the rule of this one', async () => {
+  const s = make(['admin'], { want: ['biz', 'evid'] }); await same(s, 5, 'Want to take'); assert.equal(reqsView(s, D).now.rows[0].lined, undefined); assert.equal(linedText(reqsView(s, D).now.rows[0]), '');
+  await same(make(['admin'], { plan: { 202703: [{ g: 'biz' }] } }), 5, 'a later term'); const b = make(['admin']); b.sched[X].list[1].picks = [crn.biz]; await same(b, 5, 'another version of the schedule');
+});
+test('a 1L is told first what the second term asks: graded units, and Criminal Law now or later', () => {
+  const v = reqsView(make(['admin', 'cf']), D); assert.match(v.now.title, /^For Spring 2027$/); assert.deepEqual(v.now.rows.map((i) => [i.label ?? i.name, i.note]), [['At least 9 graded units', '4 so far, 5 more'], ['Criminal Law', 'Now or in a later term']]);
+  assert.equal(line(make(['admin'])), 'You still need 5 more graded units this term, and Criminal Law now or later.'); assert.equal(line(make()), 'You still need 9 graded units this term, and Criminal Law now or later.');
+  assert.equal(line(make(['admin', 'biz'])), 'You still need Criminal Law now or later.'); assert.equal(line(make(['crim'])), 'You still need 5 more graded units this term.'); assert.equal(line(make(['crim', 'biz'])), '');
+  assert.equal(line(make(['admin'], { plan: { 202703: [{ g: 'crim' }] } })), 'You still need 5 more graded units this term.', 'planned for later is enough'); assert.equal(line(make(['admin'], { profile: { ...L1, credit: { crim: true } } })), 'You still need 5 more graded units this term.', 'or already taken');
+  assert.equal(reqsView(make(['crim', 'biz']), D).now.text, '', '9 units are not a full term'); assert.match(reqsView(make(['crim', 'biz', 'cf']), D).now.text, /^Your classes meet the rules/);
+});
+test('the rules of the second term are only for the second term, and not for transfers', () => {
+  assert.equal(dueNow(make([], { profile: L2, plan: past }), D).second, false); assert.equal(dueNow(make([], { profile: { ...L2, transfer: true }, plan: past }), D).second, false); assert.equal(reqsView(make([], { profile: { start: X, grad: '202903' } }), D).now, null, 'the school assigns the first term');
+  const over = reqsView(make([], { profile: L2, plan: { ...past, 202601: [{ g: 'admin' }, { g: 'cf' }] } }), D); assert.ok(!over.now.rows.some((i) => i.id === 'graded2')); assert.ok(over.rows.some((i) => i.id === 'graded2' && i.over), 'a finished second term stays with the degree');
+});
+test('others are told what is due now: the date of the first paper, when it is near', () => {
+  const s = make([], { profile: L2, plan: past }), v = reqsView(s, D); assert.match(v.now.text, /^Finish one of your two papers by August 1, 2027\.$/); assert.deepEqual(v.now.rows.map((i) => i.id), ['saw', 'sp']);
+  assert.match(line(s), /^Finish one of your two papers by August 1, 2027\. Your degree also needs 6 experiential units\.$|^Finish one of your two papers by August 1, 2027\. Your degree also needs 4 experiential units\.$/);
+  const ok = make([], { profile: L2, plan: { ...past, [X]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'sp', u: 2 }] } }); assert.equal(reqsView(ok, D).now, null, 'one paper in time'); assert.match(line(ok), /^Your degree still needs .*Supervised Analytic Writing\.$/);
+  assert.equal(reqsView(make([], { profile: L2 }), D).now, null, 'nothing is claimed while a finished term is empty'); assert.equal(line(make([], { profile: L2 })), '');
+  const last = make([], { profile: { start: '202403', grad: X, joint: false }, plan: { ...past, 202501: past[202601], 202503: [{ g: 'evid' }] } }); assert.equal(reqsView(last, D).now, null, 'in the last term everything is due, and the headline says so');
+});
+test('a first clinic next semester makes the second cross-cultural experience due', () => {
+  const s = make(['admin'], { plan: { [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } }); assert.ok(dueNow(s, D).items.some((i) => i.id === 'ccc')); assert.match(line(s), /5 more graded units and cross-cultural competency this term, and Criminal Law now or later\.$/);
+});
+test('a student who has not said their year, but has classes, hears what a 1L needs', () => {
+  const none = { start: null, grad: null, joint: false }, s = make(['admin'], { profile: none }), l = openNeeds(s, D); assert.equal(line(s), 'A 1L still needs 5 more graded units this term, and Criminal Law now or later. Set your year'); assert.equal(l.at(-1).href, '#/plan');
+  assert.equal(line(make([], { profile: none })), '', 'nothing before the first class'); assert.equal(line(make(['crim', 'biz'], { profile: none })), ''); assert.equal(line(S.blank()), '');
+});
+test('a planned paper says that the professor must agree, also in a shared plan', () => {
+  const s = make(['admin'], { plan: { 202703: [{ g: 'evid', tag: 'saw' }] } }), i = reqsView(s, D).rows.find((x) => x.id === 'saw'); assert.equal(progress(i), 'Planned, if the professor agrees'); assert.match(i.text, /counts only if the professor agrees/);
+  const took = make(['admin'], { profile: L2, plan: { ...past, 202603: [{ g: 'evid', tag: 'saw' }, ...past[202603].slice(1)] } }), j = reqsView(took, D).rows.find((x) => x.id === 'saw'); assert.equal(progress(j), 'Done'); assert.doesNotMatch(j.text, /agrees/);
+});
+
+// ---- one course, once
+const load = (...a) => S.replaceAll(make(...a)), plan = () => S.get().plan, units = () => { const u = audit(S.get(), D).items[0]; return u.have + u.planned; }, where = (g) => Object.entries(N.whole(S.get(), S.termsOf(), D).plan).filter(([, l]) => l.some((e) => e.g === g)).map(([t]) => t);
+test('a class added to next semester leaves the later term it was planned for, and the units stay right', () => {
+  load(['admin'], { plan: { 202801: [{ g: 'evid', tag: 'sp' }, { g: 'biz' }] } }); const before = units(), undo = S.togglePick(X, crn.evid);
+  assert.deepEqual(where('evid'), [X]); assert.equal(undo.from, '202801'); assert.equal(units(), before); assert.equal(plan()[X].find((e) => e.g === 'evid').tag, 'sp', 'what the student noted goes along'); assert.deepEqual(plan()['202801'], [{ g: 'biz' }]);
+  undo(); assert.deepEqual(where('evid'), ['202801']); assert.equal(units(), before); assert.equal(S.togglePick(X, crn.cf).from, undefined, 'a class planned nowhere else just joins');
+});
+test('taken off the schedule it returns to its term, also after My plan was open, and removed in My plan it is gone', () => {
+  load(['admin'], { plan: { 202801: [{ g: 'evid', tag: 'sp' }] } }); S.togglePick(X, crn.evid); S.update('next semester', (s) => N.settle(s, D)); S.togglePick(X, crn.cf); S.togglePick(X, crn.evid); assert.deepEqual(where('evid'), ['202801']); assert.equal(plan()['202801'][0].tag, 'sp');
+  S.togglePick(X, crn.evid); S.update('plan', (s) => N.edit(s, X, D, (l) => { l.splice(l.findIndex((e) => e.g === 'evid'), 1); })); assert.deepEqual(where('evid'), []);
+  load(['admin'], { plan: { 202801: [{ g: 'evid' }] } }); S.togglePick(X, crn.evid, 1); assert.deepEqual(where('evid'), ['202801'], 'another version of the schedule is not the plan yet'); S.setActive(X, 1); assert.deepEqual(where('evid'), [X]); S.setActive(X, 0); assert.deepEqual(where('evid'), ['202801']);
+});
+test('a repeat on purpose stays, and so does work that is taken again', () => {
+  load(['evid']); S.update('plan', (s) => N.edit(s, '202801', D, (l) => { l.push({ g: 'evid' }); })); assert.deepEqual(where('evid'), [X, '202801']); S.togglePick(X, crn.admin); assert.deepEqual(where('evid'), [X, '202801'], 'a later change leaves it alone');
+  load([], { plan: { 202703: [{ g: 'research' }] } }); S.togglePick(X, crn.research); assert.deepEqual(where('research'), [X, '202703']);
+  load(['evid'], { plan: { 202801: [{ g: 'evid' }] } }); assert.deepEqual(where('evid'), [X, '202801'], 'saved data is not rewritten when it loads');
+});

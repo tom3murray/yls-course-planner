@@ -1,5 +1,5 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
-import { termsOf } from './store.js';
+import { termsOf, AGAIN } from './store.js';
 import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf } from './planops.js';
 import { termLabel, seasonOf, nextTermCode } from './format.js';
 
@@ -100,8 +100,6 @@ export function wantedFor(state, D, items) {
 export const steady = (g, id) => { const ran = [...new Set(g.off.map((o) => o.t))].sort().slice(-2); return g.off.every((o) => !ran.includes(o.t) || o.req.includes(id)); };
 const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.g, x.term, D), g = D.group.get(x.g); return x.term > D.next && !here.length && g ? steady(g, id) : (x.settled ? [x.o] : here.length ? here : g?.off ?? [x.o]).every((o) => o.req.includes(id)); };
 
-// Courses that change every time, or run over several terms, may be taken again for credit.
-const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)|workshop/i;
 // Listed twice in one term is a slip, so it counts once (`again`). In two terms it may be a repeat for credit, so both count and the student is told to ask (`rep`).
 const markRepeats = (list) => { const seen = new Map(); for (const x of list) { if (!x.g || x.o?.yl || x.kind !== 'class' || AGAIN.test(x.title)) continue; const t = seen.get(x.g); if (!t) seen.set(x.g, x.term); else if (t === x.term) x.again = t; else if (!x.clinic) x.rep = t; } };
 // Work that is not a paper supervised at the Law School.
@@ -204,8 +202,9 @@ export function audit(state, D) {
   const write = (id, title, need, l, what, note, source) => {
     if (credit[id]) return put(id, title, need, need, 0, `${told}${id === 'saw' && extraSaw.length ? ` Only one is allowed, so ${names(extraSaw)} cannot be another.` : ''}`, source);
     const [x, y] = split(l), a = Math.min(x, need), b = Math.min(y, need - a), t = a + b;
-    put(id, title, need, a, b, t >= need ? `${a >= need ? 'Taken' : 'Planned'}: ${names(l)}. ${note} Confirm that it was certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it was graded'}.` : t ? `${t} of ${need} units marked. Add ${need - t} more. ${note}` : `Nothing marked yet. ${what}${note}`, source);
+    put(id, title, need, a, b, t >= need ? a >= need ? `Taken: ${names(l)}. ${note} Confirm that it was certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it was graded'}.` : `Planned: ${names(l)}. ${note} It counts only if the professor agrees, so ask before you rely on it. It must be certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it is graded'}.` : t ? `${t} of ${need} units marked. Add ${need - t} more. ${note}` : `Nothing marked yet. ${what}${note}`, source);
     if (!t) items.at(-1).step = `${what}${note}`;
+    if (t >= need && a < need) items.at(-1).ask = true; // planned, but it counts only if the professor agrees
   };
   const parts = (l) => (new Set(l.map((x) => x.title)).size > 1 ? ' You marked more than one course, which works only if they are parts of the same paper.' : '');
   write('saw', 'Supervised Analytic Writing', R.saw, saw, `${PAPERS.saw} A course with a paper does not meet this by itself: a professor must agree to supervise and approve yours.${mark}`, `${extraSaw.length ? ` You marked more than one, so ${names(extraSaw)} does not count here.` : ''}${sawAll.length > sawOK.length ? ' Work that is ungraded or outside the Law School cannot count.' : ''}${parts(saw)}`, SOURCES.writing);
@@ -316,6 +315,18 @@ function finalWord({ items, all, res, next, byTerm, blank, start, transfer, seco
   const end = res.at(-1), short_ = left.includes(end) && units(end) + Math.max(gap('units'), need) < R.min ? ` Your last term also needs at least ${R.min} units.` : '';
   const lead = `To graduate in ${last} you still need ${and(miss)}. ${fit}`, more_ = `${first}${short_}${g2}${slow}${late}`.trim(); // lead: enough to see where one stands. more: the details
   return { tone: 'warn', text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${g2}${slow}${late}`, lead, more: more_ };
+}
+
+/** What is due now, apart from what the degree needs by graduation: { second, items } from an audit. second: next semester is the student's second term, which has a rule of its own, so the items are
+ *  its graded units and the required course that is left (any later term will do for that one). Otherwise the first paper, once its date comes before the term after next, or has passed;
+ *  and the second cross-cultural experience when a first clinic is next semester. Nothing while a finished term is empty, and nothing apart in the last term, when everything is due. */
+export function dueNow(state, D, { items, blank } = audit(state, D)) {
+  const next = D.next, last = termsOf(state).filter((t) => !isAway(state, t)).at(-1), it = (id) => items.find((i) => i.id === id), none = { second: false, items: [] };
+  if (blank.length || !last || last <= next || isAway(state, next)) return none;
+  const g2 = it('graded2'), second = g2?.term === next, ccc = it('ccc'), wd = it('writingdeadline'), out = second ? [g2, it('crim') ?? it('torts')] : [];
+  if (ccc?.status === 'short' && ccc.by === next) out.push(ccc);
+  if (!second && wd?.status === 'short' && wd.pen <= nextTermCode(next)) out.push(wd);
+  return { second, items: out };
 }
 
 // What to look for when choosing courses for D.next: [{key, title, text}], most pressing first. Empty before the student's second term.

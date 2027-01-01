@@ -125,11 +125,13 @@ export default {
       await p.locator('.week-clash').first().click(); await p.locator('dialog[open] .offer-notes').getByRole('button', { name: 'Choose one' }).click(); await d.waitFor(); await s.close();
     }
   },
-  async 'what the degree still needs shows only to a student with a long-term plan, and leads to the classes'(t) {
-    const { a } = sample(), sched = { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }] } }, none = await t.open({ state: { v: 1, sched } }); await none.goto(); assert.equal(await none.page.locator('.next-needs').isVisible(), false); assert.doesNotMatch(await none.page.locator('.next-sum').innerText(), /12 to 16/);
+  async 'the line under the units says what is due this term, then what the degree needs, and leads to the classes'(t) {
+    const { a } = sample(), sched = { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }] } }, empty = await t.open(); await empty.goto(); assert.equal(await empty.page.locator('.next-needs').isVisible(), false, 'nothing before the first class');
+    const none = await t.open({ state: { v: 1, sched } }), ask = none.page.locator('.next-needs'); await none.goto(); await ask.waitFor(); assert.match(await ask.innerText(), /^A 1L still needs .*Criminal Law now or later\. Set your year$/); await ask.getByRole('link', { name: 'Set your year' }).click(); await none.page.getByRole('heading', { name: 'What year of law school are you in now?' }).waitFor();
     const s = await t.open({ state: { v: 1, sched, profile: { start: '202603', grad: '202901', joint: false } } }), line = s.page.locator('.next-needs'); await s.goto(); await line.waitFor();
-    assert.match(await line.innerText(), /^Your degree still needs .*experiential units?.* and two papers\.$/); assert.match(await s.page.locator('.next-sum').innerText(), /units?, 12 to 16 needed/);
-    await line.getByRole('link', { name: /experiential/ }).click(); await s.page.getByRole('button', { name: /^Remove filter: Experiential/ }).waitFor();
+    assert.match(await line.innerText(), /^You still need .*Criminal Law now or later\.$/); assert.match(await s.page.locator('.next-sum').innerText(), /units?, 12 to 16 needed/);
+    await line.getByRole('link', { name: 'Criminal Law' }).click(); await s.page.getByRole('button', { name: /^Remove filter: Criminal/ }).waitFor();
+    const past = [{ g: null, custom: 'Classes', kind: 'class', u: 14 }], two = await t.open({ state: { v: 1, sched, profile: { start: '202503', grad: '202801', joint: false }, plan: { 202601: past, 202603: past } } }); await two.goto(); await two.page.locator('.next-needs', { hasText: /^Finish one of your two papers by August 1, 2027\. Your degree also needs .*experiential units?/ }).waitFor();
   },
   async 'letters twice as large: every class of the week can be read'(t) {
     const { a, b } = sample(), rest = []; for (const o of nextOfferings) if (o.m.length && rest.length < 3 && ![a, b, ...rest].some((x) => x.g === o.g || x.m.some(([d, s, e]) => o.m.some(([d2, s2, e2]) => d === d2 && s < e2 && s2 < e)))) rest.push(o);

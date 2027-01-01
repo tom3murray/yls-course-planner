@@ -144,7 +144,7 @@ function plan(el, { D, store, data }) {
     h('div.shared-plan', h('div.shared-terms', every.map((t) => { const l = data.plan[t] ?? [];
       if (!l.length) return h('section.panel.is-none', h('header', h('h2', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', t === data.start && !data.profile?.transfer && P.asksEither(t, l) ? 'One class to confirm' : P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
-        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, t, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`), flag(e, t)))));
+        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, t, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}${t >= next && ['saw', 'sp'].includes(e.tag) ? ', if the professor agrees' : ''}`), flag(e, t)))));
     }), room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Who likely teaches it, and how many enroll. First choices on top.'),
       h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'), flag(e, 'room'))))))))), panel),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));

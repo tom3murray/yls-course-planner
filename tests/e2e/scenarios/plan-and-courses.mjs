@@ -59,19 +59,34 @@ export default {
       const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' } } }); await s.goto('plan');
       const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
       if (width < 700) await row(/\d still needed/).click();
-      await row(/^Criminal Law One course/).click(); await dlg.getByRole('heading', { name: 'Offered regularly' }).waitFor();
+      await row(/^Criminal Law Now or in a later term/).click(); await dlg.getByRole('heading', { name: `${data.nextTerm.label} classes` }).waitFor(); await dlg.getByRole('button', { name: 'Take it in a later term' }).click(); await dlg.getByRole('heading', { name: 'Offered regularly' }).waitFor();
       assert.doesNotMatch(await dlg.innerText(), /When will you/); assert.equal(await dlg.getByRole('button', { name: /^(Fall|Spring) 20/ }).count(), 0, 'no term to choose');
       await dlg.getByRole('button', { name: 'Add Criminal Law and Administration' }).click(); await dlg.getByText('This requirement is lined up').waitFor(); assert.deepEqual(await dlg.getByRole('group', { name: 'When to take Criminal Law and Administration' }).getByRole('button').allInnerTexts(), ['Fall or spring', 'Fall', 'Spring']); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
       let x = await stateOf(s.page); assert.equal(x.interest['criminal-law-and-administration'], 'want'); assert.equal(x.prefs.season['criminal-law-and-administration'], 'either'); assert.ok(!Object.values(x.plan).some((l) => l.some((e) => /criminal/.test(e.g))), 'no term is chosen');
-      const crim = row(/^Criminal Law Chosen: Criminal Law and Administration\. Not in a term yet/); await crim.waitFor(); assert.ok(await crim.evaluate((e) => e === document.activeElement), 'the focus is back on the line'); assert.ok(await crim.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'on the screen');
+      const crim = row(/^Criminal Law Want to take: Criminal Law and Administration\. Not in a term yet/); await crim.waitFor(); assert.ok(await crim.evaluate((e) => e === document.activeElement), 'the focus is back on the line'); assert.ok(await crim.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'on the screen');
       assert.match(await reqs.innerText(), /17 of 83 units/, 'no units are counted'); assert.equal(await crim.getAttribute('data-s'), 'lined', 'half a ring');
       await row(/^Experiential units/).click(); const rare = dlg.locator('summary', { hasText: /^Not offered regularly \(\d+\)/ }); await rare.waitFor(); assert.equal(await rare.locator('..').getAttribute('open'), null);
       await dlg.getByRole('searchbox').fill('housing clinic'); await dlg.getByRole('button', { name: 'Add Housing Clinic', exact: true }).click(); x = await stateOf(s.page); assert.deepEqual(x.prefs.room.slice(1).map((e) => e.g), ['housing-clinic-seminar', 'housing-clinic-fieldwork'], 'both halves');
-      await dlg.getByRole('searchbox').fill(''); await dlg.getByRole('button', { name: 'Add Trial Practice', exact: true }).click(); await dlg.getByText('This requirement is lined up').waitFor(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Chosen: 2 courses\. Not in a term yet/).click();
+      await dlg.getByRole('searchbox').fill(''); await dlg.getByRole('button', { name: 'Add Trial Practice', exact: true }).click(); await dlg.getByText('This requirement is lined up').waitFor(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Want to take: 2 courses\. Not in a term yet/).click();
       const when = dlg.getByRole('group', { name: 'When to take Trial Practice' }); await when.getByRole('button', { name: 'Spring 2028' }).click(); x = await stateOf(s.page); assert.ok(x.plan['202801'].some((e) => e.g === 'trial-practice') && !x.interest['trial-practice'], 'one press gives it a year'); await dlg.getByText('In Spring 2028').waitFor(); await when.getByRole('button', { name: 'Any spring' }).click(); x = await stateOf(s.page); assert.equal(x.prefs.season['trial-practice'], 'spring'); assert.ok(!x.plan['202801']?.length);
       await dlg.getByRole('button', { name: 'Remove Trial Practice', exact: true }).click(); assert.match(await dlg.innerText(), /Still needed: 2 more units/);
-      await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Chosen: Housing Clinic\. 2 more units needed/).waitFor();
+      await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Want to take: Housing Clinic\. 2 more units needed/).waitFor();
     }
+  },
+  async 'graded units of the second term: what is added goes on the schedule, and every page counts the same'(t) {
+    const of = (x) => data.byTerm.get(next).find((o) => o.g === x), admin = of('administrative-law'), evidence = of('evidence');
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [admin.crn] }] } }, plan: { 202801: [{ g: 'evidence' }] }, interest: { 'federal-courts': 'want', property: 'want' } } }), dlg = s.page.getByRole('dialog'); await s.goto('plan');
+      const row = s.page.getByRole('button', { name: /^At least 9 graded units/ }), total = async () => +(await s.page.locator('.reqs-units strong').innerText()).match(/^\d+/)[0], before = await total(); assert.match(await row.innerText(), /4 so far, 5 more/, 'Want to take counts for nothing here'); await row.click();
+      await dlg.getByText('Still needed: 5 more units').waitFor(); await dlg.getByRole('searchbox').fill('evidence'); await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); await dlg.getByText('Still needed: 1 more unit').waitFor();
+      let x = await stateOf(s.page); assert.ok(x.sched[next].list[0].picks.includes(evidence.crn), 'on the schedule'); assert.ok(!x.plan['202801']?.length, 'and no longer in the later term'); await dlg.getByRole('button', { name: 'Remove Evidence', exact: true }).click(); x = await stateOf(s.page); assert.deepEqual(x.plan['202801'].map((e) => e.g), ['evidence'], 'back where it was');
+      await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await s.page.getByRole('button', { name: /^At least 9 graded units 8 so far, 1 more/ }).waitFor(); assert.equal(await total(), before, 'one course, counted once');
+      await nav(s.page, ''); await s.page.locator('.next-needs', { hasText: 'You still need 1 more graded unit this term, and Criminal Law now or later.' }).waitFor(); await s.close();
+    }
+  },
+  async 'a class added in Courses leaves the later term it was planned for, and says so'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202801: [{ g: 'evidence' }] } } }); await s.goto('next'); await s.page.getByRole('searchbox').first().fill('evidence'); await s.page.getByRole('button', { name: /^Add Evidence/ }).first().click();
+    await s.page.getByText('Moved here from Spring 2028 in your plan.').waitFor(); await nav(s.page, 'plan'); assert.equal(await s.page.locator('.plan-card', { hasText: 'Evidence' }).count(), 1);
   },
   async 'a third-year student counts a paper already written, and adds one without a course'(t) {
     const g = data.offerings.find((o) => o.t === '202603' && /^Paper/.test(o.ev ?? '') && o.gm === 1 && o.u >= 2 && !o.req.length);
@@ -386,7 +401,7 @@ export default {
   },
   async 'on a phone the folded requirements show no part of a list'(t) {
     const past = (u) => [{ g: null, custom: 'Classes', kind: 'class', u }], s = await t.open({ width: 390, height: 844, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202601: past(14), 202603: past(14) } } }); await s.goto('plan');
-    const rows = s.page.locator('.reqs-row:visible'); assert.equal(await rows.count(), 0); await s.page.getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await peek.innerText()).match(/(\d+) still needed/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-row[data-s=short]:visible').count(), n);
+    const rows = s.page.locator('.reqs-body .reqs-row:visible'); assert.equal(await rows.count(), 0); assert.equal(await s.page.locator('.reqs-now .reqs-row:visible').count(), 2, 'the paper that is due soon shows without a press'); await s.page.getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await peek.innerText()).match(/(\d+) still needed/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-body .reqs-row[data-s=short]:visible').count(), n);
   },
   async 'in a picker a course unfolds its history in its row, a term says what does not fit it, and the search field stays where it is'(t) {
     for (const width of [1440, 390]) {

@@ -77,6 +77,28 @@ function tend(s) {
     plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); x.done = 1;
   }
 }
+// A course is in the plan once. One that was planned for a later term and now stands on next semester's schedule has moved there, whichever page put it there.
+// Its entry remembers the term it came from (`from`), and goes back when the class is taken off the schedule again. Removed in My plan, it is gone.
+// A later copy that the student adds while the class is on the schedule is a repeat on purpose, and stays.
+/** Courses that change every time, or run over several terms, may be taken again for credit. */
+export const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)|workshop/i;
+const gidOf = (g) => cat.group.get(g)?.id ?? g;
+const onNext = (s) => new Map(!cat || isAway(s, cat.next) ? [] : picksOf(cat.next, undefined, s).map((c) => cat.offering.get(`${cat.next}-${c}`)).filter((o) => o && !o.yl && !AGAIN.test(o.title)).map((o) => [o.g, o.crn]));
+const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t) => t > cat.next).sort().reverse().flatMap((t) => s.plan[t].filter((e) => e.g).map((e) => [gidOf(e.g), t]))); // the first of several
+function once(s, was, later, what) {
+  if (!cat) return; const t = cat.next, now = onNext(s);
+  for (const [g, crn] of now) {
+    if (was.has(g) || !later.has(g)) continue; let from = null, kept = {};
+    for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
+    if (!from) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
+    e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });
+  }
+  for (const g of was.keys()) {
+    const i = now.has(g) ? -1 : (s.plan[t] ?? []).findIndex((e) => e.from && e.g && gidOf(e.g) === g); if (i < 0) continue;
+    const [{ from, crn, live, ...own }] = s.plan[t].splice(i, 1); if (!s.plan[t].length) delete s.plan[t];
+    if (what !== 'plan' && from > t && !laterOf(s).has(g)) (s.plan[from] ??= []).push(own);
+  }
+}
 // Next semester is one schedule, whichever plan is on screen. Another plan's classes for it must not pour into that schedule.
 function align(s) {
   const t = cat?.next, l = t && s.plan[t]; if (!l || !picksOf(t, undefined, s).length) return;
@@ -136,7 +158,7 @@ function change(before, after, what) {
 }
 // update('what changed', (s) => { mutate s }). Returns an undo function. Views re-render through subscribe().
 export function update(what, fn) {
-  const reread = fresh(), before = snap(); try { fn(mem); sync(mem); tend(mem); } catch (e) { mem = parse(before); throw e; } const after = snap();
+  const reread = fresh(), before = snap(); try { const was = onNext(mem), later = laterOf(mem); fn(mem); sync(mem); tend(mem); once(mem, was, later, what); } catch (e) { mem = parse(before); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   const back = change(before, after, what); commit(what); return back;
 }
@@ -168,7 +190,9 @@ export const schedOf = (term, s = get()) => s.sched[term] ?? emptySched();
 export const shownScheds = (term, s = get()) => { const x = schedOf(term, s); return x.list.flatMap((l, i) => (i === x.active || l.picks.length || l.open || l.name !== 'ABC'[i] ? [i] : [])); };
 export const schedLabel = (term, i, s = get()) => { const x = schedOf(term, s), n = x.list[i ?? x.active].name; return shownScheds(term, s).length < 2 ? 'my schedule' : n.length === 1 ? `Schedule ${n}` : n; };
 export const picksOf = (term, i, s = get()) => { const x = schedOf(term, s); return x.list[i ?? x.active]?.picks ?? []; };
-export const togglePick = (term, crn, i) => update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); k < 0 ? l.push(crn) : l.splice(k, 1); });
+/** Returns Undo. Its `from`: the later term the course was planned for, if it moved here from one. */
+export const togglePick = (term, crn, i) => { const undo = update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); k < 0 ? l.push(crn) : l.splice(k, 1); });
+  undo.from = get().plan[term]?.find((e) => e.crn === crn)?.from; return undo; };
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });
 export const setInterest = (g, v) => update('interest', (s) => { v ? (s.interest[g] = v) : delete s.interest[g]; });
 export const setNote = (g, t) => update('note', (s) => { t.trim() ? (s.notes[g] = t) : delete s.notes[g]; });

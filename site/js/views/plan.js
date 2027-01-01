@@ -60,7 +60,7 @@ export function mount(el, { D, store }) {
     // season, place: which group, and where in it. A course that had a term starts at the top, since the student had chosen it already
     const e = list(from)[i]; if (!e) return; const t = nameFor(from, e), dup = to !== ROOM && e.g && list(to).some((x) => x.g === e.g), at = to === ROOM ? realPlace(place ?? 0, season) : null;
     const undo = act(quiet ? '' : dup ? `${termLabel(to)} already had ${t}, so this copy was removed.` : `Moved ${t} to ${to === ROOM ? WANT(season) : placeName(to)}${to === D.next ? `, on ${schedName()}` : ''}.${dup || !e.g || clash(e, to, season) || !D.group.has(e.g) ? '' : whoThen(D.group.get(e.g), to === ROOM ? season : to, D, from === ROOM ? e.season : from)}`, (s) => {
-      edit(s, from, (l) => { l.splice(i, 1); }); const { crn, live: _, again, season: __, ...rest } = e; if (to === ROOM) rest.season = season; dropIn(to, e.g && to !== ROOM ? { ...rest, ...P.makeEntry(e.g, to, D) } : rest, at)(s);
+      edit(s, from, (l) => { l.splice(i, 1); }); const { crn, live: _, again, from: ___, season: __, ...rest } = e; if (to === ROOM) rest.season = season; dropIn(to, e.g && to !== ROOM ? { ...rest, ...P.makeEntry(e.g, to, D) } : rest, at)(s);
     }, dup ? null : clash(e, to, season), (b) => (to === ROOM ? moveTo(from, i, ROOM, place, b) : moveTo(from, i, b)));
     if (!quiet) focusKey(`${to}|${e.g ? list(to).findIndex((x) => x.g === e.g) : list(to).findIndex((x) => x.custom === e.custom)}`, dropping); return undo;
   }
@@ -159,7 +159,7 @@ export function mount(el, { D, store }) {
       if (!find()) return close?.(); const e = now(), room = term === ROOM;
       const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), next = term === D.next, chooses = g && leaves(term), ns = notes(e, term, whole()).filter((n) => !chooses || !(n.clash || n.rare)), key = document.activeElement?.dataset?.k;
       const past = g ? teachers(g, D) : [];
-      const why = { exp: last && !last.req.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'Ask the instructor to agree before you rely on this.', saw: 'You need a faculty supervisor and approval.' }[e.tag];
+      const why = { exp: last && !last.req.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'It counts only if the professor agrees, so ask first.', saw: 'It counts only if a professor agrees to supervise and approve it, so ask first.' }[e.tag];
       const canHope = g && !secs.length && (ahead || room) && past.length > 0, setHope = (v) => save((x) => { v ? (x.prof = v) : delete x.prof; });
       const to = [...targets(term, e), ...(!room && leaves(term) ? [ROOM] : [])];
       const notices = ns.map((n) => h('div.plan-note', h('p', n.long), n.to && btn('', `Move to ${termLabel(n.to)}`, () => { place(); moveTo(term, i, n.to); }), n.add && btn('', `Add ${n.add.title}`, () => { place(); act(`Added ${n.add.title} to ${termLabel(term)}.`, dropIn(term, term === D.next ? { g: n.add.g, crn: n.add.crn } : P.makeEntry(n.add.g, term, D))); }))); // in the sheet with the choice of a semester they stand under it, so that a choice never moves the others
@@ -221,13 +221,13 @@ export function mount(el, { D, store }) {
   async function openPicker(x) { // {term} or {need: a requirement id}. note: why a finished term is opened
     await loadSearch(); const { term } = x;
     if (term < D.next && D.term.has(term)) return (await import('../components/took.js')).openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, note: x.note, dates: () => openDates({ D, store }), reopen: () => openPicker(x), after: nextPast(term) && { term: nextPast(term), go: () => openPicker({ term: nextPast(term) }) } });
-    (await import('../components/pick.js')).openPick(x, { D, store, search, open, list, ROOM, whole, later: x.need || term > D.next ? later() : free(), nextOpen: nextOpen(), dropIn, change, openCustom, sayHits, say, schedName, move, mark });
+    (await import('../components/pick.js')).openPick(x, { D, store, search, open, list, ROOM, whole, later: x.need || term > D.next ? later() : free(), nextOpen: nextOpen(), dropIn, change, openCustom, sayHits, say, schedName, move, mark, reopen: openPicker });
   }
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
     const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item();
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
     if (was.status === 'short' && can() && !later().length && NEXT_REQ.includes(id)) return takeAlong(), void (location.hash = `#/next/req=${id}`); // the last semester: real classes, with their times
-    if (was.status === 'short' && can()) return openPicker({ need: id });
+    if (was.status === 'short' && can()) return openPicker({ need: id, now: nextOpen() && reqsView(S(), D).now?.term && ['graded2', 'crim', 'torts'].includes(id) }); // a rule of the second term: next semester's classes
     const body = h('div.stack'); let close;
     const draw = () => { const i = item(); if (!i) return; mountIn(body, h('p', i.help || (i.status === 'short' ? i.step ?? i.text : i.text)), mark(id, i), courseList(i, (c, to) => { move(c, to); body.closest('dialog').querySelector('.dialog-head button').focus(); }),
       (i.status === 'short' || i.word === 'Possible') && can() && h('p', btn(i.word === 'Possible' ? '' : '.primary', i.word === 'Possible' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
@@ -269,7 +269,7 @@ export function mount(el, { D, store }) {
     const l = list(ROOM), by = P.wantOf(S(), D); if (!l.length && !later().length) return null;
     const only = lastOne(); // one term is left: no semester and no year to choose, and a course goes on that term or nowhere
     const add = !only && btn('.link.plan-add.no-print', 'Add a course', () => openPicker({ term: ROOM }), { 'data-f': ROOM + '|add', 'aria-label': 'Add a course to ' + P.ROOM }), cards = (l_) => h('ol.plan-cards', { role: 'list' }, l_.map(({ e, i }) => (P.isTucked(e, l, D) ? null : card(e, i, ROOM, all))));
-    return h('section.plan-room' + (l.length ? '' : '.no-print'), { 'aria-label': P.ROOM, 'data-empty': !l.length }, h('header', h('h2', { tabindex: '-1' }, P.ROOM), h('p', only ? `Not on your ${NEXT} schedule. Open a course to add it.` : l.length ? 'Courses without a year yet, first choices on top.' : 'Courses you want, before you know the year.'), add),
+    return h('section.plan-room' + (l.length ? '' : '.no-print'), { 'aria-label': P.ROOM, 'data-empty': !l.length }, h('header', h('h2', { tabindex: '-1' }, P.ROOM), h('p', only ? `Not on your ${NEXT} schedule. Open a course to add it.` : l.length ? 'Courses without a year yet. In each semester, your first choice is on top.' : 'Courses you want, before you know the year.'), add),
       only ? h('div.plan-want', cards(l.map((e, i) => ({ e, i }))))
         : l.length > 0 && h('div.plan-wants', P.SEASONS.map((k) => h('section.plan-want', { 'data-season': k, 'aria-label': `${P.ROOM}: ${P.SEASON[k]}`, 'data-empty': !by[k].length }, h('h3', P.SEASON[k]), by[k].length ? cards(by[k]) : h('p.plan-nil', 'Nothing here yet')))));
   }

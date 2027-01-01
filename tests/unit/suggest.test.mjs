@@ -116,5 +116,5 @@ test('each schedule says how far it brings each requirement, and what stays open
   const D = world([off('Clinic A', 'Adams', [[1, 600, 700]], { u: 3, req: ['exp'] }), off('Tax', 'Clark', [[2, 600, 700]]), off('History', 'Evans', [[3, 800, 900]]), off('Jury', 'Frank', [[4, 800, 900]])]);
   const state = { ...blank(), profile: { ...blank().profile, start: '202603', grad: '202901' } }, r = run(D, state, {}, { keep: [crnOf(D, 'clinic-a')] });
   assert.ok(r.length); for (const x of r) { assert.match(x.degree, /^3 of 6 experiential units\./); assert.match(x.degree, /Substantial Paper still open\.$/); assert.doesNotMatch(x.why.join(' '), /Covers/); }
-  assert.deepEqual(openNeeds(state, D), [{ key: 'exp', text: '6 experiential units' }, { key: 'writing', text: 'two papers' }], 'only what a class of this term can meet'); assert.deepEqual(openNeeds(blank(), D), [], 'nothing is said of a student we do not know');
+  assert.deepEqual(openNeeds({ ...state, profile: { ...state.profile, start: '202701', grad: '202803', transfer: true } }, D).map((x) => x.key).filter(Boolean), ['exp', 'writing'], 'only what a class of this term can meet'); assert.deepEqual(openNeeds(blank(), D), [], 'nothing is said of a student we do not know');
 });

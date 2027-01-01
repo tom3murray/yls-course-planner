@@ -106,7 +106,7 @@ export function mount(el, { D, store }) {
   const findRules = () => Promise.all([import('../lib/suggest.js'), loadAll()]).then(([m]) => { rules = m; if (alive) paint(); }).catch(() => {});
   function paintNeeds() {
     const l = rules ? rules.openNeeds(store.get(), D) : []; needs.hidden = !l.length;
-    keepFocus(needs, () => mountIn(needs, l.length > 0 && ['Your degree still needs ', l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', h('a', { href: '#/next/' + x.key, 'data-f': x.key }, x.text)]), '.']), () => heading);
+    keepFocus(needs, () => mountIn(needs, l.map((x) => [x.before, x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'year' }, x.text) : x.text])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
     return l.length > 0;
   }
   let asked = false, at = null; // at: the schedule on screen

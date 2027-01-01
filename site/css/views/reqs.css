@@ -8,6 +8,8 @@
 .reqs [data-s=done] .reqs-dot{background:var(--btn);border-color:var(--btn);color:#fff}.reqs [data-s=ontrack] .reqs-dot{border-color:var(--link);background:radial-gradient(circle,var(--link) 0 4px,transparent 4.6px)}.reqs :is([data-s=done],[data-s=ontrack]) .reqs-name{font-weight:400;color:var(--muted)}
 .reqs [data-s=lined] .reqs-dot{border:1.8px dashed var(--link);background:linear-gradient(90deg,color-mix(in srgb,var(--link),transparent 55%) 50%,transparent 50%)}/* chosen, without a term */
 @media(prefers-reduced-motion:no-preference){.reqs .reqs-row.is-new{animation:reqs-new 2.5s}@keyframes reqs-new{0%,60%{background:color-mix(in srgb,var(--bg),var(--link) 16%)}}}
+/* What is due this term, apart from what the degree needs by graduation. On a phone it shows without a press. */
+.reqs .reqs-now{margin:var(--s3) 0 var(--s2)}.reqs .reqs-now h2{margin-bottom:2px}.reqs .reqs-now p{font-size:14px;color:var(--muted);line-height:1.4}
 .reqs .reqs-sum{font-size:14px;color:var(--muted);padding-bottom:6px}
 .reqs [data-s=check] .reqs-dot{border-color:var(--link);color:var(--link);font-size:12px;font-weight:700;line-height:1}
 .reqs .reqs-name .reqs-up{color:var(--link)}.reqs .reqs-row .is-late{color:var(--accent)}/* a deadline that is near or has passed */

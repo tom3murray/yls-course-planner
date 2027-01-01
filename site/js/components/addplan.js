@@ -121,7 +121,7 @@ export function openPlan(g, { D, store, extra }) {
   };
   // Every term it can go to: the one being listed when this course is in it, and each later one until graduation. Without a class year we know only the first.
   const openTerms = (s = S()) => (s.profile.start ? store.termsOf() : [D.next]).filter((t) => (t > D.next || (t === D.next && P.sections(g.id, t, D).length)) && !P.isAway(s, t) && (t !== s.profile.start || P.isTransfer(s)));
-    const noted = (s) => { const { crn, live, ...own } = Object.entries(s.plan).flatMap(([k, l]) => (k >= D.next ? l : [])).find((e) => e.g === g.id) ?? {}; return own; }; // what the student noted about it moves along
+    const noted = (s) => { const { crn, live, from, ...own } = Object.entries(s.plan).flatMap(([k, l]) => (k >= D.next ? l : [])).find((e) => e.g === g.id) ?? {}; return own; }; // what the student noted about it moves along
   // A choice applies at once and the sheet stays open, so that it can be compared with the next one. What was done is said when it closes, with an Undo for all of it.
   const done = (undo) => { undos.push(undo); draw(); announce(`Saved. ${standing(g, ctx, openTerms()).text}`); };
   const put = (t, crn) => {
