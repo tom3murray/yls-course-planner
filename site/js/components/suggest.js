@@ -55,9 +55,9 @@ export function openScheduleBuilder({ D, store }) {
 
   // ---- the wishes
   const syncs = [], change = (patch) => { c = { ...c, ...patch }; Object.assign(own, patch); asked = true; beyond = false; if ('about' in patch) use = []; again(); };
-  const ask = (label, opts, isOn, onPick) => { // opts: [value, text, spoken text?]
+  const ask = (label, opts, isOn, onPick, note) => { // note: said after the label // opts: [value, text, spoken text?]
     const bs = opts.map(([v, text, spoken]) => h('button', { type: 'button', 'aria-label': spoken, onClick: () => onPick(v) }, text)); syncs.push(() => bs.forEach((b, i) => b.setAttribute('aria-pressed', String(isOn(opts[i][0])))));
-    return h('div.sg-q', { role: 'group', 'aria-label': label }, h('span', { 'aria-hidden': 'true' }, label), h('div.seg' + (/^(Units|Size)/.test(label) ? '.is-four' : ''), bs));
+    return h('div.sg-q', { role: 'group', 'aria-label': label + (note ? ` (${note})` : '') }, h('span', { 'aria-hidden': 'true' }, label, note && [' ', h('span.muted', `(${note})`)]), h('div.seg' + (/^(Units|Size)/.test(label) ? '.is-four' : ''), bs));
   };
   const hour = (label, key, l) => { const sel = h('select.input', { id: 'sg-' + key, onChange: () => change({ [key]: +sel.value || null }) }, h('option', { value: '' }, 'Any'), [...new Set([...l, c[key] ?? l[0]])].sort((a, b) => a - b).map((m) => h('option', { value: m }, m === 720 ? 'Noon' : clock(m)))); syncs.push(() => { sel.value = c[key] ?? ''; }); return h('div.sg-q', h('label', { for: 'sg-' + key }, label), sel); };
   const tick = (key, text) => { const box = h('input', { type: 'checkbox', onChange: () => change({ [key]: box.checked }) }); syncs.push(() => { box.checked = c[key]; }); return h('label.sg-check', box, h('span', text)); };
@@ -69,7 +69,7 @@ export function openScheduleBuilder({ D, store }) {
     tick('noPerm', closed ? 'Only classes open to everyone' : 'Skip classes that need the professor’s permission or an application')));
   const questions = h('div.sg-ask',
     asks && ask('What year of law school are you in now?', years.map((y) => [y.start, y.label]), isYear, (v) => { setYear(v); again(); }),
-    now.some((x) => !isIn(x)) && ask('Keep in every schedule', now.filter((x) => !half.has(x) && !isIn(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); if (isWhole()) { for (const x of now) if (x === v || half.get(x) === v) chose[x] = keep.includes(x); asked = true; } swap.clear(); fresh = false; again(); }),
+    now.some((x) => !isIn(x)) && ask('Keep in every schedule', now.filter((x) => !half.has(x) && !isIn(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); if (isWhole()) { for (const x of now) if (x === v || half.get(x) === v) chose[x] = keep.includes(x); asked = true; } swap.clear(); fresh = false; again(); }, ((l) => l.length > 0 && `${l.length < 3 ? joined(l.map((x) => nickOf(of(x)))) : `the ${l.length} you are in`} ${l.length > 1 ? 'stay' : 'stays'}`)(now.filter((x) => isIn(x) && !half.has(x)))),
     h('div.sg-q', h('label', { for: 'sg-about' }, 'Interested in ', h('span.muted', '(optional)')), about),
     h('div.sg-hours', hour('No class before', 'from', [540, 600, 720]), hour('No class after', 'until', LATEST)),
     ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })), more);
@@ -101,7 +101,7 @@ export function openScheduleBuilder({ D, store }) {
   function card(r, i, rs) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)];
     return h('li' + (i === shown ? '.is-on' : ''), h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
-      h('div.sg-sum', fact(r.units, (r.units === 1 ? 'unit' : 'units') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : '')), workCount(os, c.papers, r.papers).map((x) => fact(...x))),
+      h('div.sg-sum', fact(r.units, (r.units === 1 ? 'unit' : 'units') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : '')), workCount(os, true, r.papers).map((x) => fact(...x))),
       (r.pick || r.line) && h('p.sg-line', r.pick && h('strong', r.pick), ' ', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // A class says who, when, exam or paper, and how many took it. Its name opens the rest. A clinic is one class.
@@ -114,7 +114,7 @@ export function openScheduleBuilder({ D, store }) {
   // On a phone the schedules stand side by side as small weeks, and the one that is pressed stands under them.
   const tabs = (rs) => rs.length > 1 && h('div.sg-tabs', { role: 'group', 'aria-label': 'Schedule to show' }, rs.map((r, i) => { const os = r.crns.map(of), all = colorsOf(rs);
     return h('button', { type: 'button', 'data-f': 't' + i, 'aria-pressed': String(i === shown), onClick: (e) => { shown = i; [...e.currentTarget.parentNode.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); [...results.querySelector('.sg-list').children].forEach((l, k) => l.classList.toggle('is-on', k === i)); } },
-      h('strong', r.label), miniWeek(os, { color: new Map(os.map((o) => [o.g, all[o.g]])) }), h('span', [n(r.units, 'unit') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : ''), ...workCount(os, c.papers, r.papers).map((x) => x.join(' ').replace(/ \(.*/, ''))].map((t) => h('span', t)))); }));
+      h('strong', r.label), miniWeek(os, { color: new Map(os.map((o) => [o.g, all[o.g]])) }), h('span', [n(r.units, 'unit') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : ''), ...workCount(os, true, r.papers).map((x) => x.join(' ').replace(/ \(.*/, ''))].map((t) => h('span', t)))); }));
   const toLead = () => results.querySelector('p').focus({ preventScroll: true });
   function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(real(x))); fresh = false; } seen = []; f.patch ? change(f.patch) : paint(true); toLead(); }
   const fixes = (l, more) => (l.length > 0 || more) && h('div.row', l.map((f) => h('button.btn', { type: 'button', onClick: () => fix(f) }, f.label)), more);
@@ -137,15 +137,16 @@ export function openScheduleBuilder({ D, store }) {
   function missedBox(list) { // the interests no schedule has: what is possible, and why the rest is not
     const l = out.missed.filter((m) => m.o), asked = l.some((m) => m.asked), left = whys(l); if (!l.length || use.length) return null;
     const only = l.every((m) => [m.o, ...m.left.map((y) => y.o)].every((o) => list.find((t) => t.word === m.word)?.told.includes(o.crn))), word = quoted(l).join(' or '), kin = l[0].akin; // only: no title is about it. kin: how many have a class that Courses lists as related
-    const top = `${only ? `No class title matches ${word}, so these schedules go without it.` : `None has ${word}${kin && l.every((m) => m.akin === kin) ? `, but ${kin === out.length ? (kin > 1 ? 'each has' : 'it has') : kin > 1 ? `${kin} have` : 'one has'} a related class` : ''}.`}${l.map((m) => later(m.word)).filter(Boolean).map((t) => ` ${t}`).join('')}`;
-    return h('div.sg-missed', asked ? asksBox(top, list, only) : h('p', top), left && (asked ? h('details.sg-more', { open: matchMedia('(min-width:761px)').matches }, h('summary', 'Why not the others'), left) : left));
+    const had = [...new Set(l.map((m) => m.had).filter(Boolean))], rel = l.every((m) => m.kin);
+    const top = `${only ? `No class title matches ${word}, so these schedules go without it.` : `${had.length ? `Besides ${joined(had.map(nickOf))}, none` : 'None'} has ${word}${kin && l.every((m) => m.akin === kin) ? `, but ${kin === out.length ? (kin > 1 ? 'each has' : 'it has') : kin > 1 ? `${kin} have` : 'one has'} a related class` : ''}.`}${l.map((m) => later(m.word)).filter(Boolean).map((t) => ` ${t}`).join('')}`;
+    return h('div.sg-missed', asked ? asksBox(top, list, only, rel) : h('p', top), left && (asked ? h('details.sg-more', { open: matchMedia('(min-width:761px)').matches }, h('summary', 'Why not the others'), left) : left));
   }
-  function asksBox(top, list = read(own.about), only) { // classes that are not open to everyone, where each would fit, and schedules with them at a press
+  function asksBox(top, list = read(own.about), only, rel) { // classes that are not open to everyone, where each would fit, and schedules with them at a press
     if (!out.asks.length || use.length) return null; const open = out.asks.some(({ o }) => o.en === 'open'), many = out.asks.length > 1;
     const how = (o, why, where) => [cap(wayOf(o, { D })?.text ?? why), where].filter(Boolean).join('. '); // the words every page uses
     const mention = (o) => { const t = list.filter((x) => x.told.includes(o.crn)); return !only && t.length && !list.some((x) => x.crns.includes(o.crn) && !t.includes(x)) ? ` Its description mentions ${joined(quoted(t))}.` : ''; }; // why it stands here, when its title does not say
     const catches = open ? (many ? 'each with a catch' : 'with a catch') : 'but not open to everyone';
-    return h('div.sg-asks', h('p', top ? `${top} ${only ? `${many ? 'These mention' : 'This mentions'} it in the description, ${catches}:` : `${many ? 'These are' : 'This is'} possible, ${catches}:`}` : 'Not in these, because not open to everyone:'), h('ul', { role: 'list' }, out.asks.map(({ o, why, where }) => h('li', title(o), h('span.small.muted', `${who(o)}. ${meets(o.m) || 'No set time'}. ${how(o, why, where)}.${mention(o)}`)))),
+    return h('div.sg-asks', h('p', top ? `${top} ${only ? `${many ? 'These mention' : 'This mentions'} it in the description, ${catches}:` : `${rel ? `${many ? 'These are' : 'This is'} related and` : many ? 'These are' : 'This is'} possible, ${catches}:`}` : 'Not in these, because not open to everyone:'), h('ul', { role: 'list' }, out.asks.map(({ o, why, where }) => h('li', title(o), h('span.small.muted', `${who(o)}. ${meets(o.m) || 'No set time'}. ${how(o, why, where)}.${mention(o)}`)))),
       builder(out.asks.map((y) => y.o)));
   }
   function rest(list) { // what else there is, in one place: classes one has to ask for, then the others on the interest. Open only when a class of the student's own list is among them

@@ -1,7 +1,7 @@
 /* The schedule builder (components/suggest.js). Every selector starts with .sg. */
 .sg{display:grid;gap:var(--s4)}.sg-right,.sg-out{display:grid;gap:var(--s4);align-content:start;min-width:0}.sg p{margin:0}.sg-out>p{max-width:none}.sg p:focus{outline:0}
 .sg-ask{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3) var(--s5);align-content:start;scroll-margin-top:72px}
-.sg-q{display:grid;gap:4px;align-content:start;min-width:0}.sg-q>span,.sg-q>label{font-size:14px;font-weight:600}.sg-q label .muted{font-weight:400}.sg-q .seg{display:flex}.sg-q .seg button{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}.sg-q .seg button+button{border-left:1px solid var(--line)}.sg-q .seg button:focus-visible{outline-offset:-4px}
+.sg-q{display:grid;gap:4px;align-content:start;min-width:0}.sg-q>span,.sg-q>label{font-size:14px;font-weight:600}.sg-q .muted{font-weight:400}.sg-q .seg{display:flex}.sg-q .seg button{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}.sg-q .seg button+button{border-left:1px solid var(--line)}.sg-q .seg button:focus-visible{outline-offset:-4px}
 .sg-q[aria-label^=Keep] .seg{flex-wrap:wrap;gap:8px;border:0;overflow:visible}.sg-q[aria-label^=Keep] .seg button{flex:none;max-width:100%;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;text-overflow:ellipsis}
 .sg-more{align-self:start}.sg-more summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--link);font-size:15px}.sg-more>div{display:grid;gap:var(--s3);padding-top:4px}
 .sg-hours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}.sg-hours .input{width:100%;padding-inline:10px}

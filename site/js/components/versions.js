@@ -1,5 +1,6 @@
-// What one does with a second schedule: start it, or give it a name. Loaded when asked for, because most visits need neither.
+// What one does with a whole schedule: start a second one, name it, delete or clear it. Loaded when asked for, because most visits need neither.
 import { h, toast, dialog } from '../lib/dom.js';
+import { cleared } from '../lib/results.js';
 
 /** edit: changes the term's schedules and returns Undo. label, shown: as on the Schedule page. */
 export function versions({ store, term, edit, label, shown }) {
@@ -16,5 +17,13 @@ export function versions({ store, term, edit, label, shown }) {
     dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is. You can switch between the two and compare them.'),
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
   }
-  return { rename, another };
+  function remove() { // the last one left is "my schedule" again
+    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y, s) => { cleared(s, term, i);
+      y.list[i] = { name: 'ABC'[i], picks: [] }; y.active = rest[0];
+      if (rest.length === 1) { const [l] = y.list.splice(rest[0], 1); if (l.name.length === 1) l.name = 'A'; y.list = [l, ...'BC'].map((l) => l.picks ? l : { name: l, picks: [] }); y.active = 0; }
+    });
+    toast(`${name} deleted`, { label: 'Undo', onClick: undo });
+  }
+  function clear() { const undo = edit('schedule', (y, s) => cleared(s, term, y.active)); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
+  return { rename, another, remove, clear };
 }
