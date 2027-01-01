@@ -214,4 +214,12 @@ export default {
     for (const g of old) { const now = data.groups.filter((x) => x.was === g.id); await nav(p, 'course/' + g.id); const line = p.locator('.course-now'); assert.equal(await line.innerText(), `Now offered as ${now.map((x) => x.title).join(' and ')}.`); assert.deepEqual(await line.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('href'))), now.map((x) => '#/course/' + x.id)); }
     await p.locator('.course-now a').first().click(); await p.waitForFunction((x) => document.querySelector('h1').textContent === x, data.groups.find((x) => x.was === old.at(-1).id).title); await nav(p, 'course/evidence'); assert.equal(await p.locator('.course-now').count(), 0); assert.deepEqual(s.problems, []);
   },
+  async 'clinics are in plain sight above both lists, with their number, and on a phone too'(t) {
+    for (const [view, width, height] of [['next', 1440, 900], ['courses', 1440, 900], ['next', 390, 844], ['courses', 390, 844]]) {
+      const s = await t.open({ width, height }), p = s.page; await s.goto(view); const kinds = p.getByRole('group', { name: 'Kind of course' }), clinics = kinds.getByRole('button', { name: /^Clinics \d+$/ }); await clinics.waitFor();
+      const at = await clinics.boundingBox(); assert.ok(at.y + at.height < height * 0.5 && at.x >= 0 && at.x + at.width <= width, 'seen without scrolling'); const num = +(await clinics.innerText()).match(/\d+/)[0], [all, ...rest] = (await kinds.getByRole('button').allInnerTexts()).map((x) => +x.match(/\d+/)[0]); assert.ok(num > 40); assert.equal(rest.reduce((a, b) => a + b), all, 'every course has one kind');
+      await clinics.click(); assert.equal(await clinics.getAttribute('aria-pressed'), 'true'); assert.match(await p.locator('.count').innerText(), new RegExp(`^${num} clinics$`)); for (const x of (await p.locator('.crow h2').allInnerTexts()).slice(0, 6)) assert.doesNotMatch(x, /^(Evidence|Administrative Law|Reading Group)/);
+      await p.getByRole('searchbox').fill('evidence'); const every = kinds.getByRole('button', { name: /^All [1-9]/ }); await every.click(); assert.equal(await every.getAttribute('aria-pressed'), 'true'); await p.locator('.crow h2', { hasText: /^Evidence/ }).first().waitFor();
+    }
+  },
 };

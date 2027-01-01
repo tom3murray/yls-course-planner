@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { LONG, longFilters, countsFor } from '../../site/js/lib/longfilters.js';
-import { bucket, isClinic } from '../../site/js/lib/filters.js';
+import { bucket, isClinic, partOfCourse } from '../../site/js/lib/filters.js';
 import { isBlackLetter } from '../../site/js/lib/blackletter.js';
 import { regularity, seasonChance } from '../../site/js/lib/regular.js';
 import { useSizes } from '../../site/js/lib/sizes.js';
@@ -44,7 +44,7 @@ test('counts toward: the term one would go by, and "sometimes" when it varies', 
 });
 test('simulations are not clinics, and directed research is not black letter', () => {
   assert.deepEqual(['Trial Practice', 'Civil Pretrial Litigation', 'Housing Clinic: Seminar', 'Health Justice Practicum'].map((title) => isClinic({ title, en: 'clinic' })), [false, false, true, true]);
-  assert.equal(isBlackLetter({ id: 'x', title: 'Advanced Constitutional Law: Directed Research', off: [{ ev: '', u: 3 }] }, {}).v, false); assert.equal(ids({ kind: ['rg'] })[0], 'once');
+  assert.equal(isBlackLetter({ id: 'x', title: 'Advanced Constitutional Law: Directed Research', off: [{ ev: '', u: 3 }] }, {}).v, false); assert.deepEqual(['Trial Practice', 'Housing Clinic: Fieldwork', 'Medical Legal Partnerships', 'Reading Group: Jurisprudence', 'Torts: Directed Research', 'Legal Theory Workshop', 'Evidence'].map((t) => partOfCourse(t, [{ title: t, en: 'open' }])), [0, 1, 1, 2, 2, 2, 0]); assert.equal(partOfCourse('Negotiation Workshop', [{ title: 'Negotiation Workshop', en: 'permission', req: ['exp'] }]), 0, 'a class with a name like a workshop');
 });
 test('the number beside a choice is what the choice gives by itself', () => {
   for (const f of [{}, { plan: ['in'] }, { size: ['over60'] }, { size: ['small', 'to30', 'to60'] }, { work: ['paper'], when: ['next'] }, { when: ['fall'], reg: true }, { when: ['spring'], size: ['to30', 'to60'] }, { when: ['fall', 'spring'], size: ['to30', 'to60'], work: ['exam'] }, { size: ['over60'], units: [3] }]) for (const all of [false, true]) {

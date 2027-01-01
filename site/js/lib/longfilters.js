@@ -1,12 +1,12 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
-import { bucket, COUNTS, counts, isClinic, UNITS, inUnits, works } from './filters.js';
+import { bucket, COUNTS, counts, UNITS, inUnits, works } from './filters.js';
 import { seasonOf } from './format.js';
 import { expectedIn, regularity } from './regular.js';
 import { recentSizes } from './usual.js';
 
 // Several values in one filter widen the list, different filters narrow it.
-export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [] };
+export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [], part: '' };
 /** The semester that a choice under "When to expect it" speaks of. */
 export const seasonFor = (v, D) => (v === 'next' ? seasonOf(D.next) : v);
 /** A course as it is in one semester: only its fall classes, or only its spring ones. Without a season, the course itself. */
@@ -26,7 +26,7 @@ const OF = {
   when: (r, { D }) => [r.terms.has(D.next) && 'next', expectedIn(r.g, 'fall') && 'fall', expectedIn(r.g, 'spring') && 'spring'],
   reg: (r, { D }) => [regularity(r.g, D).regular && 'yes'],
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
-  kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl', isClinic(r.latest) && 'clinic', (/^reading group/i.test(r.g.title) || r.latest.req?.includes('rg')) && 'rg'],
+  kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl'],
 };
 // These differ between the fall and the spring class of one course. g: the course, or its classes of the semester that was asked for (inSeason).
 const BY_CLASS = {

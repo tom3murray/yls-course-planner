@@ -2,7 +2,7 @@
 import { honorsStatus } from './honors.js';
 import { clashesWith } from './schedule.js';
 
-export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '' };
+export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
 export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural', crim: 'Criminal law' };
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
@@ -17,6 +17,9 @@ export const bucket = (n) => (n <= 15 ? 'small' : n <= 30 ? 'to30' : n <= 60 ? '
 const OLD_SIZES = { mid: ['to30', 'to60'], large: ['to60', 'over60'], huge: ['over60'] }; // 16 to 40, 41 to 80 and over 80 in links made before 2027: the sizes that hold them
 // The catalog enrolls simulations the way it enrolls clinics, but they have no clients.
 const SIMULATION = /trial practice|pretrial litigation|simulat|crisis management|negotiating and drafting|advocacy in international arbitration|nonprofit organizational defense/i;
+/** Where a course stands in the lists: 0 an ordinary class, 1 a clinic (its fieldwork too), 2 a reading group, a workshop or research. l: its classes. */
+export const PARTS = ['Classes', 'Clinics', 'Reading groups, workshops, research'], PART = { class: 0, clinic: 1, group: 2 };
+export const partOfCourse = (title, l) => (l.some(isClinic) || /fieldwork|externship|legal partnership/i.test(title) ? 1 : /directed (research|reading)|supervised|independent (writing|study|research)|reading group|rdggrp/i.test(title) || (/forum|colloquium|workshop/i.test(title) && !l.some((o) => o.req?.includes('exp'))) ? 2 : 0);
 export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)) && !SIMULATION.test(o.title);
 /** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
 export function keeps(o, f, { picks = [], size, swap, planned } = {}) {
@@ -50,7 +53,7 @@ export function toAddress(f, empty) {
 }
 /** The filters in an address, or null when it names none. Anything that is not a choice here is left out. valid: (key, value) -> is it one? */
 export function fromAddress(hash, empty, valid) {
-  const text = (hash.split('/')[2] ?? '').replace(/\bplan=room\b/, 'plan=in').replace(/\bsmall=1\b/, 'size=small').replace(/\bwhen=([a-z.]*)\breg\b/, 'reg=1&when=$1'); // as older links say it
+  const text = (hash.split('/')[2] ?? '').replace(/\bplan=room\b/, 'plan=in').replace(/\bsmall=1\b/, 'size=small').replace(/\bkind=(bl\.)?clinic\b/, 'part=clinic').replace(/\bkind=(bl\.)?rg\b/, 'part=group').replace(/\bwhen=([a-z.]*)\breg\b/, 'reg=1&when=$1'); // as older links say it
   if (!text.includes('=')) return null; const out = {};
   for (const [k, v] of new URLSearchParams(text)) if (Object.hasOwn(empty, k)) {
     const none = empty[k]; if (k === 'q') out.q = v.slice(0, 200); else if (none === false) out[k] = v === '1';

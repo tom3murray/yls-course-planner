@@ -49,3 +49,6 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 - A dialog, and the filters, are a sheet from the bottom edge. Swipe its top down, tap outside or press Back to close it. It sits on top of the keyboard, and the keyboard opens only when a field is tapped.
 - The top row leaves while you scroll down and returns when you scroll up. The tabs stay. A tab returns to your place in its list; a tap on the tab you are on goes to the top.
 - No text under 12px, and fields use 16px, because iOS zooms into anything smaller.
+
+## Kinds of course
+Classes, Clinics, and Reading groups, workshops, research stand as buttons with their numbers above both lists, on a phone two by two. A heading far down the list was not enough: almost half of next semester's listings are clinics, and the owner had not found them. Each course has exactly one kind (`partOfCourse` in lib/filters.js), the numbers add up to All, and no filter in the panel asks the same thing again.

@@ -87,8 +87,8 @@
 .hg-pick .hg-ask{margin:3px 0 6px;font-size:14px}
 .hg-both{display:grid;gap:var(--s4)}
 @media screen and (min-width:960px){.plan-dlg:has(.hg-both){width:min(980px,100vw - 24px)}.hg-both{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--s6)}.hg-choice{position:sticky;top:66px;align-self:start}}
-@media screen and (max-width:959px){.hg-pick thead{position:absolute;clip-path:inset(50%)}.hg-past .hg :is(tbody tr:last-child>*,[rowspan]){border-bottom:0}.hg-choice{gap:6px}.hg-hope.hg-hope{margin-top:2px}.hg-pick .hg-any .btn{justify-content:center;text-align:center}.hg-pick .hg-any svg.icon{display:none}}
-@media screen and (max-width:959px) and (min-height:640px){.hg-choice{position:sticky;bottom:calc(55px + max(12px,env(safe-area-inset-bottom)));background:var(--bg);border-top:1px solid var(--edge);padding-block:var(--s3) 6px;z-index:1}.plan-dlg:has(.hg-both){scroll-padding-bottom:360px}}
+@media screen and (max-width:959px){.hg-pick thead{position:absolute;clip-path:inset(50%)}.hg-past .hg :is(tbody tr:last-child>*,[rowspan]){border-bottom:0}.hg-choice{gap:6px}.hg-hope.hg-hope{margin-top:2px}.hg-pick .hg-any .btn{justify-content:center;text-align:center;padding-inline:4px}.hg-pick .hg-any svg.icon{display:none}}
+@media screen and (max-width:959px) and (min-height:640px){.hg-choice{position:sticky;bottom:calc(55px + max(12px,env(safe-area-inset-bottom)));background:var(--bg);border-top:1px solid var(--edge);padding-block:8px 4px;z-index:1}.plan-dlg:has(.hg-both){scroll-padding-bottom:360px}}
 /* In a narrow place the bars go. With large text (html[data-big], lib/phone.js) the year gets a line of its own, above its fall and spring. */
 @media screen and (max-width:350px){.hg .hg-bar{display:none}}
 @media screen and (max-width:760px){html[data-big]{& .hg .hg-bar{display:none}& .hg,& .hg :is(thead,tbody){display:block}& .hg tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}& .hg :is(th,td){border:0;overflow-wrap:break-word}& .hg tr+tr,& .hg tbody{border-top:1px solid var(--line)}& .hg tbody th,& .hg [colspan]{grid-column:1/-1;width:auto;padding-bottom:0}& .hg thead th:first-child{display:none}& .hg-pick tr+tr{border:0}}}
