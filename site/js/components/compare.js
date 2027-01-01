@@ -3,8 +3,8 @@
 import { h, dialog, mountIn } from '../lib/dom.js';
 import { DAYS_LONG, workWords, date } from '../lib/format.js';
 import { n, totals, withUnits, conflicts, examList, examIssues, freeDays } from '../lib/schedule.js';
-import { honorsWords } from '../lib/honors.js';
-import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
+import { curve } from '../lib/honors.js';
+import { loadSizes, sizesLoaded, lastSize } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
 import { audit } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
@@ -67,8 +67,7 @@ export function compareRows(cols, { D, state, term, texts }) {
       return { lead: l.length ? n(l.length, 'exam') : 'None', bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = c.os.filter((o) => ['Paper', 'Short papers', 'Exam and paper'].includes(workWords(o))); return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam' }[workWords(o)] ?? '' })) }; }),
     row('days', 'Days without class', (c) => { const timed = c.os.some((o) => o.m.length), free = freeDays(c.os), loose = c.os.filter((o) => !o.m.length).map((o) => name(c, o)); return { lead: !timed ? '' : free.length ? and(free.map((d) => DAYS_LONG[d])) : 'None', notes: loose.length ? [`No set time: ${loose.join(', ')}`] : [] }; }),
-    row('sizes', 'Class size last time', (c) => { const l = c.os.filter((o) => o.gm === 1 || o.gm === 2); return { lead: none(l, 'No graded classes'), items: l.map((o) => { const s = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: s ? sizeWords(s, '') : !sizesLoaded() ? 'Not loaded' : `No past class${o.cap ? `, ${n(o.cap, 'seat')}` : ''}` }; }) }; }),
-    row('honors', 'Honors limit', (c) => ({ items: grouped(c, (o) => honorsWords(o), ['40%', '40% if over 15 enroll', 'Usually none', 'None', 'Credit/fail', 'Not stated']) })),
+    row('sizes', 'Enrollment and Honors', (c) => ({ lead: none(c.os, 'None'), items: c.os.map((o) => ({ key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : curve(o, { last: lastSize(o, D) }).text })) })),
     row('enroll', 'Permission or limited seats', (c) => { const items = grouped(c, (o) => (o.en === 'open' ? '' : needWords(o, texts?.[o.crn]) || 'Clinic'), ['Needs permission', 'Needs permission and an application', 'Needs an application']); return { lead: none(items, 'None'), items }; }),
     row('degree', 'Degree requirements met', (c) => { const items = degree(c.i, { D, state, term }); return { lead: none(items, 'None'), items }; }),
   ].filter(Boolean);
@@ -84,7 +83,7 @@ export async function openCompare({ D, store, term, onUse }) {
   const all = x.list.map((l, i) => { const os = l.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean); return { i, os, lost: l.picks.length - os.length }; }).filter((c) => x.list[c.i].picks.length);
   const pairs = all.flatMap((a, k) => all.slice(k + 1).map((b) => [a, b])); let pair = pairs.find((p) => p.some((c) => c.i === x.active)) ?? pairs[0], open = false, texts = null, close;
   const box = h('div.cmp'), short = (i) => x.list[i].name;
-  const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ in (?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a size and its term stay on one line
+  const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ enrolled|(?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a number and a term are never cut in two
   const cell = (c, tone) => [c.lead && h('p.cmp-lead', c.lead), c.bad.map((t) => h('p.cmp-bad', t)),
     c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, '')))), c.notes.map((t) => h('p.cmp-note', t))];
   function paint() {

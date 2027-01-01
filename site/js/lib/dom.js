@@ -108,7 +108,7 @@ function lock(from) { // the page beneath stays still, and keeps the width of it
   const r = document.documentElement, on = stack.some((x) => !x.side), beside = stack.some((x) => x.side);
   if (beside !== r.classList.contains('beside')) { // a list gets narrower beside a panel: the row that was opened, or else the one in the middle, stays where it is
     const row = (beside && from?.closest('.vlist-row')) || document.elementFromPoint(40, innerHeight / 2)?.closest('.vlist-row'), y = row?.getBoundingClientRect().top;
-    r.classList.toggle('beside', beside); if (row) scrollBy(0, row.getBoundingClientRect().top - y);
+    r.classList.toggle('beside', beside); if (row && (scrollY > 0 || row.getBoundingClientRect().bottom > innerHeight - 80)) scrollBy(0, row.getBoundingClientRect().top - y); // from the top of the page nothing moves, so that the heading is not cut by the tabs
   }
   if (on === r.classList.contains('locked')) return;
   if (on && innerWidth > r.clientWidth) r.classList.add('gutter');

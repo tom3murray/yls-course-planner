@@ -7,7 +7,7 @@ import { conflicts, examIssues } from '../../site/js/lib/schedule.js';
 import { useSizes, lastSize } from '../../site/js/lib/sizes.js';
 import { relate } from '../../scripts/relations.mjs';
 import { missingPre } from '../../site/js/lib/relations.js';
-import { buildSchedules, openWith, defaultsFor, standing, UNITS } from '../../site/js/lib/suggest.js';
+import { buildSchedules, openWith, defaultsFor, standing, stillNeeds, sizeClass, UNITS } from '../../site/js/lib/suggest.js';
 
 const T = '202701';
 let crn = 100;
@@ -67,7 +67,7 @@ const past = (year, g) => Object.fromEntries(terms.filter((t) => t > `${y - year
 test('300 random choices: every suggestion obeys every choice, has no clash, meets the unit limits and is clearly different', () => {
   let seed = 7, found = 0, none = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = (l) => l[Math.floor(rnd() * l.length)], all = real.byTerm.get(N), groups = [...new Set(all.map((o) => o.g))];
   for (let i = 0; i < 300; i++) {
-    const c = { units: any(UNITS), exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
+    const c = { units: any(UNITS), exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small', 'both']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
     const state = year ? student(year, { plan: rnd() < 0.5 ? past(year, ['criminal-law-and-administration', 'evidence', 'administrative-law', 'federal-courts']) : {} }) : blank(); for (let k = Math.floor(rnd() * 5); k > 0; k--) state.interest[any(groups)] = 'want';
     const keep = []; for (let k = any([0, 0, 0, 1, 2]); k > 0; k--) { const o = any(all); if (!conflicts([...keep, o]).length && !keep.some((x) => x.g === o.g)) keep.push(o); }
     const r = buildSchedules({ D: real, state, choices: c, keep: keep.map((o) => o.crn) }), say = JSON.stringify({ i, c, year, keep: keep.map((o) => o.title) }); r.length ? found++ : none++;
@@ -76,8 +76,9 @@ test('300 random choices: every suggestion obeys every choice, has no clash, mee
       assert.equal(units, x.units, say); assert.ok(units >= c.units[0] && units <= c.units[1], say); assert.equal(conflicts(l).length, 0, say); assert.equal(new Set(l.map((o) => o.g)).size, l.length, say); assert.ok(keep.every((o) => l.includes(o)), say); assert.ok(added.length, say);
       assert.equal(l.filter(exam).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]))), say);
       if (c.noPerm) assert.ok(added.every((o) => o.en === 'open' || o.en === 'limited'), say);
-      for (const o of c.size ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
-      assert.ok(x.why.length && x.label, say); assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
+      if (c.size === 'both') assert.deepEqual([...new Set(l.filter((o) => o.gm !== 3).map((o) => sizeClass(o, real)).filter(Boolean))].sort(), ['large', 'small'], say);
+      for (const o of c.size && c.size !== 'both' ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
+      assert.ok((x.why.length || x.degree) && x.label, say); assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
     }
     r.forEach((a, k) => r.slice(k + 1).forEach((b) => assert.ok(a.chosen.filter((g) => b.chosen.includes(g)).length <= 1, 'near copies ' + say))); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
     if (!r.length) for (const f of r.fixes) assert.ok(buildSchedules({ D: real, state, choices: { ...c, ...f.patch }, keep: keep.map((o) => o.crn).filter((x) => !f.drop?.includes(x)), skip: f.drop ? keep.filter((o) => f.drop.includes(o.crn)).map((o) => o.g) : [] }).length, `${f.label} is not enough: ${say}`);
@@ -109,4 +110,11 @@ test('a full schedule opens with alternatives, one with space keeps its classes'
   const s = student(2), full = os(real, buildSchedules({ D: real, state: s, choices: { units: [15, 16], exams: null } })[0]).map((o) => o.crn), o = openWith({ D: real, state: s, keep: full }); assert.ok(o.fresh);
   assert.deepEqual(openWith({ D: real, state: s, keep: full.slice(0, 1) }), { keep: full.slice(0, 1), choices: defaultsFor(s, real, full.slice(0, 1)), fresh: false });
   assert.deepEqual(openWith({ D: real, state: s, own: { off: [5] } }).choices.off, [5]);
+});
+
+test('each schedule says how far it brings each requirement, and what stays open', () => {
+  const D = world([off('Clinic A', 'Adams', [[1, 600, 700]], { u: 3, req: ['exp'] }), off('Tax', 'Clark', [[2, 600, 700]]), off('History', 'Evans', [[3, 800, 900]]), off('Jury', 'Frank', [[4, 800, 900]])]);
+  const state = { ...blank(), profile: { ...blank().profile, start: '202603', grad: '202901' } }, r = run(D, state, {}, { keep: [crnOf(D, 'clinic-a')] });
+  assert.ok(r.length); for (const x of r) { assert.match(x.degree, /^3 of 6 experiential units\./); assert.match(x.degree, /Substantial Paper still open\.$/); assert.doesNotMatch(x.why.join(' '), /Covers/); }
+  assert.match(stillNeeds(state, D), /^You still need .*6 experiential units.*Substantial Paper\.$/); assert.equal(stillNeeds(blank(), D), '', 'nothing is said of a student we do not know');
 });

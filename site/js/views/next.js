@@ -1,6 +1,6 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
-import { DAYS_LONG, termLabel, date, yaleDay } from '../lib/format.js';
+import { DAYS_LONG, termLabel, date, yaleDay, catalogURL } from '../lib/format.js';
 import { n, unitLine, conflicts, examIssues, totals, withUnits } from '../lib/schedule.js';
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
@@ -66,16 +66,17 @@ export function mount(el, { D, store }) {
     toast(`${name} deleted`, { label: 'Undo', onClick: undo });
   }
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
-  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units, clashes and exams appear as you add.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
+  let needs = ''; // what a student with a saved record still needs, in one line, once the rules are loaded
+  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', needs || 'Units, clashes and exams appear as you add.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const was = label(), undo = store.setActive(term, i); toast(`${label(i)} is in use. ${was} has not changed.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
-    // What cannot be used now is greyed. Another version comes first where the page has no button for it: on a phone, or for a third one.
+    // What cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [full && shown().length < 3 && !(version.offsetParent && !many) && ['Try another version', another], ['Build a schedule for me', build], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+    return [full && shown().length < 3 && ['Try another version', another], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
       many && ['Rename', rename],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
@@ -101,13 +102,16 @@ export function mount(el, { D, store }) {
     const top = wk.el.getBoundingClientRect().top + scrollY, bar = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
     wk.set({ fill: Math.min(wide.matches ? 1e4 : 640, innerHeight - bar - top - (wide.matches ? (picks().length ? 170 : 66) : 54)) });
   }
+  function toUnits(o) { const e = mineBox.querySelector(`[data-f="u${o.crn}"]`); if (!e) return; e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); } // to the one open question
+  const findNeeds = () => Promise.all([import('../lib/suggest.js'), loadAll()]).then(([m]) => { const text = m.stillNeeds(store.get(), D); if (text === needs) return; needs = text; if (alive && !picks().length) wk.set({ empty: emptyWeek() }); }).catch(() => {});
   let at = null; // the schedule on screen
   function paint() {
     const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t);
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
-    const many = tabbed.length > 1; version.textContent = many ? 'Compare' : 'Try another version'; version.classList.toggle('is-one', !many); version.hidden = many ? x.list.filter((l) => l.picks.length).length < 2 : !mine.length;
-    mountIn(sum, h('strong', total), aside); addBtn.hidden = share.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
+    const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), held = sum.contains(document.activeElement);
+    mountIn(sum, h('strong', total), aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? unset[0].title : n(unset.length, 'class')}`)]); if (held) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
@@ -117,18 +121,17 @@ export function mount(el, { D, store }) {
       const rows = byExam(mine), when = examPeriod(mine);
       mountIn(mineBox, mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })]);
     }, () => heading);
-    wk.set({ offerings: mine, empty: emptyWeek() }); fit();
+    wk.set({ offerings: mine, empty: emptyWeek() }); fit(); if (!mine.length && store.get().profile.start) findNeeds();
   }
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');
-  const share = h('button.btn.next-share', { type: 'button', 'data-f': 'share', onClick: shareIt, 'aria-label': 'Share' }, icon('share'), h('span', 'Share'));
-  const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: () => (shown().length > 1 ? compare() : another()) });
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, share, more.el, addBtn), h('div.next-line', sum, step)), banner, issues, wk.el, mineBox);
+  const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: compare }, 'Compare');
+  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});
   import('./bid.js').then((m) => { const text = m.nextStep(term); if (text) mountIn(step, h('a', { href: '#/bid' }, text)); else step.remove(); }).catch(() => {});
-  import('../lib/bids.js').then((m) => { const { id } = m.phaseFor(term, yaleDay()); seat = (o) => m.seatStep(o, id, m.bidsOf(store.get(), term).status[o.crn], enrollHow(o)); if (alive) paint(); }).catch(() => {});
+  import('../lib/bids.js').then((m) => { const { id } = m.phaseFor(term, yaleDay()); seat = (o) => { const text = m.seatStep(o, id, m.bidsOf(store.get(), term).status[o.crn], enrollHow(o)); return /^Check|^See/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text; }; if (alive) paint(); }).catch(() => {});
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
   let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());

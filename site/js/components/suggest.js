@@ -38,10 +38,10 @@ export function openScheduleBuilder({ D, store }) {
   const questions = h('div.sg-ask',
     asks && ask('Which class are you in?', years.map((y) => [y.start, y.label]), (v) => v === year, (v) => { year = v; asked = true; reopen(); again(); }),
     now.length > 0 && ask('Keep from my schedule', now.map((x) => { const { title } = of(x), s = shortTitle(title); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v) !== keep.includes(x)); fresh = false; again(); }),
-    ask('Units', UNITS.map((u) => [u, `${u[0]} to ${u[1]}`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
+    ask('Units', UNITS.map((u) => [u, u.join() === '12,16' ? 'Any' : `${u[0]} to ${u[1]}`, `${u.join() === '12,16' ? 'Any, ' : ''}${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
     ask('Most exams', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [null, 'Any']], (v) => v === c.exams, (exams) => change({ exams })),
     ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })),
-    ask('Graded classes to add', [[null, 'Any size'], ['large', `Large (${LARGE}+)`], ['small', `Small (to ${SMALL})`]], (v) => v === c.size, (size) => change({ size })),
+    ask('Size of graded classes', [[null, 'Any'], ['large', `${LARGE} or more`], ['small', `${SMALL} or fewer`], ['both', 'One of each']], (v) => v === c.size, (size) => change({ size })),
     h('label.sg-check', skipBox, h('span', 'Skip classes that need permission or an application')));
 
   // ---- the schedules
@@ -58,13 +58,13 @@ export function openScheduleBuilder({ D, store }) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, color = tones(os, false), chosen = store.get().plan[term];
     return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('h3', { id: hid }, r.label),
       h('p.sg-sum', h('strong', n(r.units, 'unit')), `, ${r.exams ? n(r.exams, 'exam') : 'no exams'}`, h('span.muted', r.free.length ? `No class on ${joined(r.free.map((d) => DAYS_LONG[d]))}` : 'Class every weekday')), miniWeek(os),
-      h('p.small', r.why.join(' ')), r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text)))),
+      r.degree && h('p.sg-degree', r.degree.split(/(?<=\.) /).map((t) => h('span', t, ' '))), r.why.length > 0 && h('p.small.muted', r.why.join(' ')), r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text)))),
       h('ul.sg-picks', os.map((o) => h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', h('button.offer-title', { type: 'button', onClick: () => openOffering(o, { D, store }) }, o.title), keep.includes(o.crn) && h('span.small.muted', 'On your schedule'),
         h('span.small.muted', `${o.prof.map(lastName).join(', ') || 'Professor not posted'}. ${unitText(o)}${o.u2 ? `, counted as ${withUnits([o], chosen)[0].u}` : ''}. ${meets(o.m) || 'No set time'}`),
         h('span.small.muted', [`${GRADE[o.gm] ?? 'Grading not stated'}, ${sizeText(o, D) || 'class size not known'}`, hasExam(o) ? `${/paper/i.test(o.ev ?? '') ? workOf(o) : 'Exam'}: ${examWhen(o)}` : workOf(o)].filter(Boolean).join('. ')))))),
       h('button.btn', { type: 'button', 'aria-describedby': hid, onClick: () => use(r) }, 'Use this schedule')));
   }
-  const says = () => joined([`${c.units[0]} to ${c.units[1]} units`, c.exams === 0 ? 'no exams' : c.exams != null && `at most ${n(c.exams, 'exam')}`, c.off.length > 0 && `no class on ${joined(c.off.map((d) => DAYS_LONG[d]))}`, c.size && `${c.size} graded classes`].filter(Boolean));
+  const says = () => joined([`${c.units[0]} to ${c.units[1]} units`, c.exams === 0 ? 'no exams' : c.exams != null && `at most ${n(c.exams, 'exam')}`, c.off.length > 0 && `no class on ${joined(c.off.map((d) => DAYS_LONG[d]))}`, c.size && (c.size === 'both' ? 'a large and a small graded class' : `${c.size} graded classes`)].filter(Boolean));
   function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(x)); fresh = false; } shown = []; f.patch ? change(f.patch) : paint(true); results.querySelector('p').focus({ preventScroll: true }); }
   function again() { shown = []; paint(true); }
   function paint(speak) {

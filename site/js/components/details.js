@@ -3,8 +3,8 @@ import { h, dialog, mountIn } from '../lib/dom.js';
 import { meets, units, termLabel, catalogURL, ENROLL, REQ, surnames, workWords } from '../lib/format.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
-import { honorsWords, honorsStatus } from '../lib/honors.js';
-import { sizeOf, lastSize, sizeWords } from '../lib/sizes.js';
+import { curve } from '../lib/honors.js';
+import { sizeOf, lastSize, sizesLoaded } from '../lib/sizes.js';
 import { missingPair } from '../lib/relations.js';
 import { profLinks, picksIn, nameOf, wantSizes, howIn, pairWord, notesOf, toggle, paintAdd, unitPick, examLine } from './offer.js';
 
@@ -12,7 +12,6 @@ import { profLinks, picksIn, nameOf, wantSizes, howIn, pairWord, notesOf, toggle
 const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && !o.ex?.e && 'you choose the day', /remote/i.test(o.ex?.d ?? '') && 'taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
 /** How to get a seat, with what the catalog's word means. seats: "40 seats", or ''. */
 const enrollLine = (o, seats, next, posted) => [o.en === 'clinic' ? (next ? howIn(posted) : ENROLL.clinic) : { open: 'Open to anyone', limited: 'Limited, and seats go mostly by bid rank', permission: 'Permission: the instructor chooses' }[o.en] ?? o.en, seats, o.wl && 'waitlist open', o.hid && 'not shown in bidding'].filter(Boolean).join(', ');
-const honorsLine = (o, size) => { const w = honorsWords(o, size); return w === '40%' ? 'Honors limit: 40%, so at most 40% of the class can get Honors' : /^40/.test(w) ? 'Honors limit: 40% if over 15 enroll' : w === 'Usually none' ? 'Honors limit: usually none, if 15 or fewer enroll' : w === 'None' ? 'No Honors limit' : honorsStatus(o, size).long.replace(/\.$/, ''); };
 
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.
@@ -46,7 +45,7 @@ export function openOffering(o, ctx) {
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.')));
       const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
-      mountIn(facts, [examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), size?.n != null ? `${size.n} enrolled in ${termLabel(o.t)}` : last && sizeWords(last) + (last.newer ? `. Most recently ${sizeWords(last.newer, '')}` : ''), honorsLine(o, size), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
+      mountIn(facts, [next && !sizesLoaded() ? '' : curve(o, { size, last }).text, examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
       if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });
     };

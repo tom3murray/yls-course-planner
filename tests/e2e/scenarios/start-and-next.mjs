@@ -75,7 +75,7 @@ export default {
   },
   async 'the builder follows every choice at once, says so, shows sizes and grading, and remembers'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'), lead = d.locator('.sg-out p').first(); await s.goto();
-    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await start(); await d.getByRole('button', { name: '2', exact: true }).click(); await d.getByRole('button', { name: 'Friday' }).click(); await d.getByRole('button', { name: /^Large/ }).click();
+    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await start(); await d.getByRole('button', { name: '2', exact: true }).click(); await d.getByRole('button', { name: 'Friday' }).click(); await d.getByRole('button', { name: '30 or more' }).click();
     assert.match(await lead.innerText(), /at most 2 exams, no class on Friday, and large graded classes\./);
     const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /No class on [^\n]*Friday/); assert.match(c, /\d units, (no exams|[12] exams?)/); assert.match(c, /Graded, \d+ enrolled in (Fall|Spring) 20\d\d/); }
     await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed'), 'true');
@@ -103,7 +103,7 @@ export default {
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [pick('evidence')] }, { name: 'B', picks: [pick('administrative-law')] }, { name: 'C', picks: [] }] } } } });
     await s.goto(); await s.page.getByRole('button', { name: 'Compare', exact: true }).click();
     const d = s.page.getByRole('dialog'); await d.locator('.cmp').waitFor(); assert.match(await d.innerText(), /Evidence[\s\S]*Administrative Law/);
-    assert.match(await d.locator('[data-row=sizes]').innerText(), /\d+ in (Spring|Fall) 20\d\d/); assert.match(await d.locator('[data-row=exams]').innerText(), /1 exam/);
+    assert.match(await d.locator('[data-row=sizes]').innerText(), /\d+ enrolled .*(Spring|Fall) 20\d\d/); assert.match(await d.locator('[data-row=exams]').innerText(), /1 exam/);
     const same = d.locator('.cmp-same'); assert.match(await same.locator('summary').innerText(), /^The same in both: .*papers/); assert.equal(await same.locator('dl').isVisible(), false, 'what is equal is folded');
     await same.locator('summary').click(); assert.match(await same.locator('[data-row=papers]').innerText(), /None/);
     assert.match(await d.locator('.cmp-foot').innerText(), /In use now/);
@@ -128,7 +128,7 @@ export default {
     const dirty = async () => { await box.fill('zzzz'); await p.waitForTimeout(500); assert.match(await count.innerText(), /^0 of/); }, add = async () => { await p.locator('.next-open:visible, .week-empty a').first().click(); await box.waitFor(); await p.waitForTimeout(150); };
     const whole = async (why) => { assert.equal(await box.inputValue(), '', why); assert.match(await count.innerText(), /^\d+ classes$/, why); assert.equal(new URL(p.url()).hash, '#/next', why); };
     await dirty(); await t.nav(p, ''); await add(); assert.equal(await box.inputValue(), 'zzzz', 'the same schedule keeps the search');
-    await t.nav(p, ''); await p.getByRole('button', { name: 'Try another version' }).click(); await p.getByRole('button', { name: 'Start empty' }).click(); await add(); await whole('a new schedule');
+    await t.nav(p, ''); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Try another version' }).click(); await p.getByRole('button', { name: 'Start empty' }).click(); await add(); await whole('a new schedule');
     await dirty(); await t.nav(p, ''); await p.getByRole('button', { name: /^Schedule A/ }).click(); await p.goBack(); await t.ready(p); await whole('Back, on a different schedule');
     await dirty(); await t.nav(p, ''); await p.getByRole('button', { name: /^Schedule B/ }).click(); await t.nav(p, 'next/at-' + b.crn); assert.match(await p.locator('.cchips').innerText(), /At the same time as/, 'a link that asks for something still gets it');
   },
@@ -145,7 +145,7 @@ export default {
     await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ enrolled(, \d+ seats)? in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
     await more(s.page, 'Build a schedule for me'); const d = s.page.getByRole('dialog');
     assert.match(await d.locator('.sg-out p').first().innerText(), /Press a class above to keep it\./); assert.ok(await d.getByRole('button', { name: 'Use this schedule' }).count(), 'a full schedule gets alternatives');
-    await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: 'Try another version' }).click();
+    await s.page.keyboard.press('Escape'); await more(s.page, 'Try another version');
     await s.page.getByRole('button', { name: 'Start from a copy' }).click(); assert.deepEqual(await picks(s.page, 1), full.map((o) => o.crn).sort());
     await s.page.locator('.toast').waitFor(); await t.nav(s.page, 'about'); assert.equal(await s.page.locator('.toast').count(), 0);
   },
@@ -170,7 +170,13 @@ export default {
   },
   async 'a class can be exchanged, and sharing names the schedule'(t) {
     const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) }); await s.goto();
-    await s.page.getByRole('button', { name: 'Share', exact: true }).click(); await s.page.getByRole('dialog', { name: 'Share Schedule A' }).waitFor(); await s.page.keyboard.press('Escape');
+    await more(s.page, 'Share'); await s.page.getByRole('dialog', { name: 'Share Schedule A' }).waitFor(); await s.page.keyboard.press('Escape');
     await s.page.locator('.week-block').first().click(); assert.equal(await s.page.getByRole('link', { name: 'Find another class at this time' }).getAttribute('href'), `#/next/at-${a.crn}`);
+  },
+  async 'the open question about units leads to its answer, and a class opens beside a page that keeps its left edge'(t) {
+    const o = nextOfferings.find((x) => x.u2 && x.m.length && !x.req.includes('first')), s = await t.open({ state: on([o.crn]), width: 1440, height: 900 }), p = s.page; await s.goto();
+    await p.locator('.next-sum button').click(); const pick = p.locator(`[data-f="u${o.crn}"]`); assert.ok(await pick.evaluate((e) => e === document.activeElement)); await pick.selectOption(String(o.u2)); assert.equal(await p.locator('.next-sum button').count(), 0);
+    await t.nav(p, 'next'); const left = () => p.locator('.crow h2').first().evaluate((e) => e.getBoundingClientRect().left), was = await left(), top = await p.evaluate(() => scrollY); await p.locator('.crow .offer-title').nth(1).click(); await p.locator('dialog.side').waitFor(); assert.equal(await left(), was); assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) <= 1, 'the page does not move');
+    assert.match(await p.locator('.offer-facts li').first().innerText(), /enrolled|No past enrollment/);
   },
 };

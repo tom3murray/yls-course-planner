@@ -23,7 +23,7 @@ const said = async (page, wait = 900) => { await page.waitForTimeout(wait); retu
 // How to open each dialog: [route, steps].
 const dialogs = {
   'class details': ['', (p) => p.locator('.week-block').first().click()],
-  'share': ['', (p) => p.locator('.next-share').click()],
+  'share': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); }],
   'schedule builder': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); }],
   'builder when nothing fits': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await p.getByRole('button', { name, exact: true }).click(); }],
   'add to plan': ['courses', async (p) => { await p.locator('.plan-it').first().click(); if (!(await p.locator('dialog[open]').count())) await p.getByRole('button', { name: 'Change', exact: true }).click(); }],
@@ -139,7 +139,7 @@ export default {
     await nav(p, 'next/q=' + wide.crn); await row.locator('.cadd').click(); const ask = p.getByRole('dialog'); await p.waitForTimeout(300); if (await ask.count()) { await p.keyboard.press('Escape'); await ask.waitFor({ state: 'detached' }); } await row.locator('.offer-title').click(); const d = p.getByRole('dialog'); await d.locator('.unit-pick').focus(); await d.locator('.unit-pick').selectOption({ index: 1 }); await kept('units in the details', /^select/); await shut();
     await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course to Fall/ }).first().click(); await d.getByRole('button', { name: 'Show more' }).click(); await kept('Show more', /^button: Add /); await shut();
     await p.getByRole('button', { name: 'Delete this plan' }).click(); await kept('Delete this plan', /^h1/);
-    await nav(p, ''); await p.getByRole('button', { name: 'Try another version' }).first().click(); await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); await p.getByRole('button', { name: /^Schedule A, / }).click(); await kept('the empty schedule goes when another is opened');
+    await nav(p, ''); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Try another version' }).click(); await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); await p.getByRole('button', { name: /^Schedule A, / }).click(); await kept('the empty schedule goes when another is opened');
     await nav(p, 'data'); await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(seeded())) }); await p.getByRole('button', { name: 'Replace with this backup' }).click(); await kept('a backup');
   },
   async 'the focus stays on its row while a long list scrolls and is drawn again'(t) {
