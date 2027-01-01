@@ -53,7 +53,7 @@
 @media screen and (max-width:760px){
 .next-needs a~.next-year{margin:var(--s1) 0 0}
 .next-head:has(.next-more)>.next-acts{display:contents}.next-head h1{flex:1 1 calc(100% - 110px)}.next-more .btn{padding:0 9px}.next-tabs{flex:1 0 100%}.next-tabs button{flex:1 1 0;max-width:none}.next-open.btn{flex:1 0 auto;white-space:nowrap;padding:0 8px;order:5;margin-top:12px}.next-tabs button{min-width:44px;min-height:40px}.next-menu button{min-height:46px}
-.next-step a{display:block;width:fit-content;padding-block:11px;margin:-5px 0 -11px;position:relative}
+.next-step a{padding-block:11px;position:relative}
 :is(.offer-notes,.next-issues) .btn.btn.btn.link{display:inline-block;padding-block:11px;margin-block:-11px;position:relative}
 .offer-foot{gap:0 20px}.offer-foot .offer-main{flex:1 0 100%}
 .shared .next-acts{flex:1 0 100%}.shared .next-acts .btn{flex:1}
