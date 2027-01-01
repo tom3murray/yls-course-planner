@@ -52,7 +52,7 @@ export function waysIn(o, how = '') {
   const l = ['permission', 'application'].filter((w) => how.toLowerCase().includes(w)); return l.length ? l : null;
 }
 /** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
-export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn } = {}) {
+export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, barred } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
   if (f.at && swap) {
     const gone = [swap, ...halvesWith(swap, picks)], rest = picks.filter((p) => !gone.some((x) => x.id === p.id)); // its fieldwork goes with it
@@ -60,6 +60,8 @@ export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn } =
   }
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
+  // What this student cannot take is listed, and a search finds it, but it is no answer to a filter. "In my plan" alone shows all that was planned.
+  if (barred && countFilters(f) > +f.plan && !picks.some((p) => p.id === o.id) && barred(o)) return false;
   if (f.off.length && !keepsFree(o, f.off)) return false;
   if (f.plan && !planned?.(o)) return false;
   if (f.fit && !(f.at && swap) && clashesWith(o, picks.filter((p) => !p.g || p.g !== o.g)).length) return false; // another section would take its place, and a class to swap in was compared above

@@ -3,11 +3,11 @@ import { assert, data, stateOf, next } from '../helpers.mjs';
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, field = (p) => p.locator('main input[type=search]'), D = data;
 const all = (p, sel) => p.locator(sel).allInnerTexts().then((l) => l.map((x) => x.trim()));
 export default {
-  async 'search: a subject to look around in, on Courses and on Professors, and it goes away while something else is typed'(t) {
-    for (const width of [1280, 390]) for (const view of ['courses', 'profs']) {
+  async 'search: a subject to look around in, on both lists of courses and on Professors, and it goes away while something else is typed'(t) {
+    for (const width of [1280, 390]) for (const view of ['courses', 'next', 'profs']) {
       const s = await t.open({ width, height: 844, state: mine }), p = s.page, pick = p.getByLabel('Interested in'); await s.goto(view); await pick.selectOption('Intellectual property'); assert.equal(await field(p).inputValue(), 'Intellectual property'); assert.equal(await p.evaluate(() => document.querySelector('main input[type=search]') !== document.activeElement), true, 'no keyboard comes up');
       if (view === 'courses') { const l = await all(p, 'article h2'); assert.match(l[0], /^Intellectual Property/); assert.ok(l.some((x) => /Copyright Law/.test(x)), l.join()); }
-      await field(p).fill('evidence'); await pick.waitFor({ state: 'hidden' }); await field(p).fill(''); await pick.waitFor(); assert.equal(await pick.locator('option:checked').innerText(), 'Anything'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
+      await field(p).fill('evidence'); await pick.waitFor({ state: 'hidden' }); await field(p).fill(''); await pick.waitFor(); assert.equal(await pick.locator('option:checked').innerText(), 'Any topic'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
     }
   },
   async 'search: what is only close stands last, under Related, in both lists of courses and where a course is added'(t) {
@@ -47,7 +47,7 @@ export default {
   async 'filters: credit/fail and what is not offered regularly are choices of a group, and a link keeps them'(t) {
     for (const [view, width] of [['next', 1280], ['courses', 390]]) {
       const s = await t.open({ state: mine, width, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters', exact: true }).click(); const cf = p.getByRole('button', { name: /^Credit\/fail/ }), n = /\d+/.exec(await cf.innerText())[0]; await cf.click(); await p.waitForFunction((x) => document.querySelector('.ckinds .cnum').textContent === x, n);
-      if (view === 'courses') { await p.getByLabel('Only if offered regularly').check(); await p.locator('[data-filter=when]').click(); await p.getByLabel(/^Not offered regularly/).check(); assert.equal(await p.getByLabel('Only if offered regularly').isChecked(), false, 'one or the other'); await p.locator('.cdone').click(); }
+      if (view === 'courses') { const reg = p.getByRole('button', { name: /^Regularly/ }); await reg.click(); await p.getByRole('button', { name: /^Not regularly/ }).click(); assert.equal(await reg.getAttribute('aria-pressed'), 'false', 'one or the other'); await p.locator('.cdone').click(); }
       await p.waitForTimeout(200); assert.match(p.url(), view === 'next' ? /work=cf/ : /when=rare.*work=cf|work=cf.*when=rare/); await p.reload(); await t.ready(p); const rows = await p.locator('article.crow').allTextContents(); assert.ok(rows.length > 3); for (const x of rows) assert.match(x, /credit\/fail/i); assert.deepEqual(s.problems, []); await s.close();
     }
   },
