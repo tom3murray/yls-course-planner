@@ -1,36 +1,34 @@
 /* changes */
 .changes-page.changes-page > * { max-width: 1000px; }
-.changes-page .changes-asof { margin: calc(var(--s2) - var(--s4)) 0 var(--s5); }
+.changes-page .changes-asof { margin: calc(var(--s2) - var(--s4)) 0 var(--s4); }
+.changes-now { margin-top: var(--s5); }
+.changes-now:first-child { margin-top: 0; }
+.changes-page .changes-list > :first-child > h2 { margin-top: 0; }
+.changes-now > p { margin: 0 0 var(--s2); max-width: none; }
 .changes-notice { padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
-.changes-filters { display: flex; gap: var(--s2); margin-block: var(--s4); }
-.changes-filters input { flex: 1; }
-.changes-filters select.input { width: auto; flex: none; max-width: 50%; }
-.changes-list h2 { font-size: 16px; margin: var(--s5) 0 0; padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
+.changes-filters { margin-bottom: var(--s5); }
+.changes-list li + li:focus { outline-offset: 4px; }
+.changes-list section .btn.link { padding-inline: 0; }
+.changes-list h2 { font-size: 20px; margin: var(--s5) 0 var(--s2); }
+.changes-list h2 + p { margin: 0 0 var(--s3); }
+.changes-list h3 { font-size: 16px; margin: 0; padding: 12px 0 0; }
+.changes-list section > p { margin: 0; padding: 12px 0; max-width: none; }
+.changes-list section:not(.changes-mine) { border-top: 1px solid var(--line); }
 .changes-list ul { list-style: none; padding: 0; margin: 0; }
-.changes-list li { padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.changes-list li p { margin: 0; }
+.changes-list li { padding: 12px 0; overflow-wrap: anywhere; }
+.changes-list li + li { border-top: 1px solid var(--line); }
+.changes-list li p { margin: 0; max-width: none; }
 .changes-list .is-open { cursor: pointer; }
 .changes-list .is-open:hover { background: color-mix(in srgb, var(--bg), var(--ink) 3%); }
 .changes-page .changes-list li a.changes-title { display: inline; color: var(--ink); font-weight: 600; text-decoration-color: transparent; }
 .changes-list a.changes-title:hover, .changes-list .is-open:hover a.changes-title { color: var(--link); text-decoration-color: currentColor; }
 .changes-new { color: var(--link); }
-.changes-page .changes-none { display: flex; gap: 8px; align-items: center; margin: 0 0 var(--s4); font-weight: 600; }
-.changes-none .icon { color: var(--ok); }
-/* With room, the day stands beside what changed on it. */
-@media (min-width: 761px) {
-  .changes-list section { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 0 var(--s5); padding: var(--s2) 0; border-top: 1px solid var(--line); }
-  .changes-list section h2 { margin: 0; padding: var(--s2) 0; border: 0; line-height: 24px; letter-spacing: 0; }
-  .changes-list section li { padding: var(--s2) 0; border: 0; }
-  .changes-list section.changes-texts > p { margin: 0; padding: var(--s2) 0; max-width: none; }
-}
-.changes-notice ~ .changes-list { margin-top: var(--s5); }
-.changes-list .changes-mine { margin-bottom: var(--s5); }
-.changes-mine h2 { margin-top: 0; }
-.changes-texts > p { padding-top: 12px; }
+.changes-page .changes-none { display: flex; gap: 8px; margin: 0; padding: var(--s1) 0; font-weight: 600; }
+.changes-none .icon { color: var(--ok); flex: none; margin-top: 2px; }
 .changes-empty { margin-top: var(--s5); }
-@media (max-width: 760px) {
-  .changes-filters { flex-wrap: wrap; }
-  .changes-filters input { flex: 1 0 100%; }
-  .changes-filters select.input { width: 100%; max-width: none; }
-  .changes-page .changes-list li a.changes-title { padding-block: 11px; margin: 0; }
+/* With room, the kind of change stands beside the classes, and the day at the end of the line. */
+@media (min-width: 761px) {
+  .changes-list section:not(.changes-mine) { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 var(--s5); }
+  .changes-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); align-items: baseline; }
 }
+@media (max-width: 760px) { .changes-page .changes-list li a.changes-title { padding-block: 11px; margin: 0; } }

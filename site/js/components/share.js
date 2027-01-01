@@ -3,6 +3,7 @@ import { termLabel, date } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
+import { markCopy } from '../lib/copied.js';
 import { withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
@@ -30,8 +31,8 @@ export function linkBox(url, title) {
 export async function moveBox() {
   const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: get() });
   if (url.length > 60000) return h('p', 'You have too much saved for a link. ', h('a', { href: '#/data/backup' }, 'Download a backup file'), ' and load it on the other device.');
-  return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
-    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. What you change later does not follow, so make a new link then.'));
+  markCopy('link'); return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
+    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. It is a copy of today. My plan tells you when it is out of date.'));
 }
 let lastName = ''; // the name typed last, until the page is closed, so that a second link does not ask again, and for the head of a printed page (lib/paper.js). It is never saved
 /** Prints the page under the open window. */

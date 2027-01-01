@@ -10,13 +10,19 @@ export default {
   async 'my classes first, filter, search, open, and New marks'(t) {
     const many = [...entries, ...Array.from({ length: 25 }, () => mk(b, 10, { kind: 'changed', field: 'desc' }))], s = await start(t, many, { state: state(at(5)) }), rows = s.page.locator('.changes-list li');
     assert.equal(await rows.count(), 3); assert.match(await rows.first().innerText(), new RegExp('moved to Tue, Thu 10:10 AM\\. It was Mon, Wed 2:10 PM\\.'));
-    assert.match(await s.page.locator('.changes-list section').first().innerText(), /^On your schedule/); assert.match(await s.page.locator('.changes-texts').innerText(), /^New descriptions/); assert.equal(await s.page.locator('.changes-new').count(), 2);
-    assert.match(await s.page.locator('.changes-asof').innerText(), /^YLS last changed a class on \w+, \w+ \d+(, \d+)?\. We checked 2 hours ago\.$/);
-    await s.page.getByLabel('Kind of change').selectOption('removed'); assert.equal(await rows.count(), 1); assert.match(await rows.innerText(), /was canceled/);
+    assert.match(await s.page.locator('.changes-list section').first().innerText(), /^Your classes and plan[^]*On your schedule/); assert.deepEqual(await s.page.locator('.changes-list h3').allInnerTexts(), ['Canceled', 'New classes', 'New descriptions']); assert.equal(await s.page.getByText(/^No class was/).count(), 0); assert.equal(await s.page.locator('.changes-new').count(), 2);
+    assert.match(await s.page.locator('.changes-asof').innerText(), /^Checked 2 hours ago\. 2 changes since your last visit\.$/);
+    await s.page.getByLabel('Search the changes').fill('canceled'); assert.equal(await rows.count(), 1); assert.match(await rows.innerText(), /was canceled/);
     await s.page.getByLabel('Search the changes').fill('zzzz'); assert.match(await s.page.locator('.changes-list').last().innerText(), /No changes match/);
     await s.page.getByRole('button', { name: 'Show all changes' }).click(); assert.equal(await rows.count(), 3);
     await rows.first().getByRole('link').click(); await s.page.locator('dialog[open]').waitFor(); assert.match(await s.page.locator('dialog[open] h2').first().innerText(), new RegExp(a.title.slice(0, 12).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.ok((await stateOf(s.page)).prefs.changes.seen > at(1));
+  },
+  async 'a planned course counts as mine, and a quiet list says what did not happen'(t) {
+    const late = data.nextTerm.season === 'fall' ? String(+next + 98) : String(+next + 2), quiet = [mk(b, 1, { kind: 'changed', field: 'units', was: '3', now: '4' }), mk(c, 3, { kind: 'changed', field: 'prof', add: ['Ann Able'] })];
+    const s = await start(t, quiet, { width: 390, state: { ...state(at(0.5)), profile: { start: '202603', grad: '202901' }, plan: { [late]: [{ g: b.g }] } } }), text = await s.page.locator('main').innerText();
+    assert.match(text, /Nothing new since your last visit/); assert.match(text, /No change to your 1 class since/); assert.match(await s.page.locator('.changes-mine li').innerText(), /is now 4 units[^]*In your plan for/); assert.match(text, /All other classes\s+No class was canceled, added or moved to another time since/); assert.equal(await s.page.locator('.changes-list li').count(), 2);
+    await s.page.getByRole('link', { name: 'Bidding and add/drop' }).first().waitFor({ state: 'attached' });
   },
   async 'nothing changed, and a first visit marks nothing as new'(t) {
     const s = await start(t, [], { state: state() }); assert.match(await s.page.locator('main').innerText(), /Nothing has changed in .* so far/);

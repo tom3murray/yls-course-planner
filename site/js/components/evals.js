@@ -59,7 +59,7 @@ export function evalsPanel() {
     pick.textContent = i ? 'Add another page' : 'Choose the saved page'; if (i) fold.open = true;
     if (!!i !== remove.isConnected || !pick.isConnected) mountIn(row, pick, i && remove);
   }
-  const fold = h('details.evals-how', h('summary', 'Optional: show ratings in this planner'),
+  const fold = h('details.evals-how', h('summary', 'Show ratings in this planner (not tested yet)'),
     h('p', 'Save a list of classes from Yale’s site, choose the file here, and those classes show their ratings in this planner. The file stays in this browser.'), sample,
     h('ol', h('li', 'On a computer, ', evalsLink('open Yale’s site'), ', sign in and search, until you see a list of classes.'),
       h('li', 'Save that page with Control and S, or Command and S on a Mac.'),

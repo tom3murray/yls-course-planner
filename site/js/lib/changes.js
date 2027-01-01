@@ -92,13 +92,18 @@ function words(e) {
   const label = LABEL[f] ?? 'listing';
   return now ? `changed its ${label} to ${now}.${was(e)}` : `has a new ${label}.${was(e)}`;
 }
-/** The one filter. */
+/** The groups of the list, what can upset a plan first. */
 export const KINDS = [
-  ['', 'All changes'], ['added', 'New classes'], ['removed', 'Canceled'], ['meets', 'Time'], ['prof', 'Professor'], ['units', 'Units'], ['work', 'Exam or paper'], ['enroll', 'Enrollment type'], ['other', 'Other details'],
+  ['removed', 'Canceled'], ['added', 'New classes'], ['meets', 'Moved to another time'], ['prof', 'Professors'], ['work', 'Exams and papers'], ['units', 'Units'], ['enroll', 'How to enroll'], ['other', 'Other details'], ['desc', 'New descriptions'],
 ];
 export const kindOf = (e) => (e.kind !== 'changed' ? e.kind : ['eval', 'exam'].includes(e.field) ? 'work' : ['meets', 'prof', 'units', 'enroll'].includes(e.field) ? e.field : 'other');
 /** The word in front of an entry. */
 export const tagOf = (e) => (e.field === 'term' ? 'Term' : e.kind === 'added' ? 'New class' : e.kind === 'removed' ? (e.field === 'canceled' ? 'Canceled' : 'Removed') : e.field === 'desc' ? 'Description' : e.field === 'room' ? 'Room' : kindOf(e) === 'other' ? 'Detail' : { work: 'Exam or paper', enroll: 'Enrollment' }[kindOf(e)] ?? KINDS.find(([k]) => k === kindOf(e))[1]);
 export const courseHref = (e, D) => (e.g && D.group.has(e.g) ? '#/course/' + encodeURIComponent(e.g) : null);
-/** The day of a change at the school, whatever the student's own clock says. */
-export const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+/** The day of a change at the school, whatever the student's own clock says: "December 21", with the year once that is not plain. */
+export const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', ...(Date.now() - Date.parse(iso) > 300 * 864e5 && { year: 'numeric' }) });
+/** What did not happen: "No class was canceled or added since December 10." '' when all of it did. */
+export function quiet(all) {
+  const l = [['removed', 'canceled'], ['added', 'added'], ['meets', 'moved to another time']].flatMap(([k, w]) => (all.some((e) => kindOf(e) === k) ? [] : [w]));
+  return l.length ? `No class was ${l.length > 1 ? `${l.slice(0, -1).join(', ')} or ` : ''}${l.at(-1)} since ${dayOf(all.at(-1).at)}.` : '';
+}
