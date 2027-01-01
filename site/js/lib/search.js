@@ -1,5 +1,6 @@
 // Ranked course and professor search: multi-word, prefix, accent-insensitive, small typos, student shorthand.
 import { loadDesc } from './data.js';
+import { descText } from './desc.js';
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -34,7 +35,7 @@ const SHORTHAND = [
   ['con torts', 'constitutional torts', true],
   ['intl|int law', 'international'],
   ['enviro|env law', 'environment'],
-  ['imm|immigration', 'immigra|immigrant'],
+  ['imm', 'immigra|immigrant'],
   ['mfia', 'media freedom and information access', true],
   ['wirac', 'worker and immigrant rights', true],
   ['cjc', '^(advanced )?criminal justice clinic', true],
@@ -50,14 +51,43 @@ const SHORTHAND = [
   ['schell|lowenstein clinic', 'lowenstein', true],
 ];
 // Topics in the words people use, and the titles they stand for (checked against every title in the catalog). A title that has
-// the word itself comes first. `only`, as above, where the letters alone would match other words (AI, aid).
+// the word itself comes first. `only`, as above, where the letters alone would match other words (AI, aid). The words of a topic are
+// also what its descriptions are read for, except those in VAGUE. Last, for a title that does not show the link: [title, why, first?].
+// first: the course most people mean, ahead of titles with the word.
 const TOPICS = [
+  ['corporate|corporate law|company law|companies|shareholders?|corporate governance|delaware', '^business organizations|\\bcorporate\\b|general counsel', false, ['^business organizations', 'The main course on corporate law', true]],
+  ['business|business law|commercial law', '\\bbusiness\\b|\\bcorporate\\b|commercial|\\bdeals\\b|entrepreneur|accounting|\\bmergers?\\b|general counsel'],
+  ['finance|financial|financial law|financial markets', 'financ|capital markets|securities|\\bbank(s|ing|ruptcy)?\\b'],
+  ['contracts?|contract law', '\\bcontracts?\\b|(secured|commercial) transactions'],
+  ['criminal justice|criminal justice reform', '\\bcriminal\\b|sentencing|incarcerat|prison|\\bpolic(e|ing)\\b|public defen|prosecution'],
+  ['public defenders?|public defense|criminal defense', 'public defen|criminal (defense|justice)|incarceration|^criminal procedure'],
+  ['prosecutors?|prosecution|prosecuting', 'prosecution|white collar|^criminal procedure'],
+  ['fourth amendment|4th amendment|search and seizure|miranda', '^criminal procedure investigation', false, ['.', 'Covers searches, arrests and questioning by the police']],
+  ['human rights', 'human rights|humanitarian|refugee'],
+  ['national security|homeland security|foreign policy|foreign affairs|diplomacy', 'national ?security|natlsecurity|foreign (relations|affairs|policy)|diplomacy|\\bwar\\b|cybersecurity|terror'],
+  ['judges?|judiciary|clerkships?|clerks?|clerking|courts', '\\bcourts?\\b|judicial|\\bjudg(e|es|ing)\\b|jurisdiction|appellate'],
+  ['appeals?|appellate|appellate advocacy|moot court|oral argument', 'appellate|supreme court advocacy|advocacy in|\\bbriefs\\b'],
+  ['class actions?|mass torts?', 'aggregate litigation|class action|complex litigation', false, ['^aggregate', 'Class actions and other lawsuits by many people']],
+  ['personal injury|negligence|products? liability|medical malpractice', '^(advanced )?torts\\b|products liability'],
+  ['legislation|statutes?|legislatures?|lobbying|congress', 'legislati|statutory interpretation|congress'],
+  ['agencies|regulators?|bureaucracy|rulemaking', 'administrative law|regulatory|bureaucracy', false, ['^administrative law$', 'The law of government agencies']],
+  ['equal protection|14th amendment|fourteenth amendment|affirmative action', 'equal protection|discrimination|civil rights'],
+  ['separation of powers|executive power|presidents?|presidency', 'separation of powers|presiden|executive'],
+  ['politics|political', '\\bpolitic|elections?\\b|democra|government'],
+  ['philosophy|legal philosophy|jurisprudence|legal theory', 'philosoph|jurisprudence|legal (theory|thought)|private law theory|morality'],
+  ['economics|law and economics|economic policy', '\\beconom|income distribution|game theory'],
+  ['history|legal history', 'histor|originalism|slavery|civil rights movement'],
+  ['public interest|social justice|impact litigation', 'social justice|impact litigation|affirmative litigation|civil rights|legal assistance|public defen|private law clinic'],
+  ['mental health|psychology|psychiatry', 'mental health|\\bbrain\\b|behavioral|psycholog'],
+  ['animals?|animal law|animal rights', '\\banimals?\\b'],
+  ['energy|energy law|electricity|utilities', '\\benergy\\b|electricity|utility|carboni'],
+  ['nonprofits?|non profits?|charities', 'nonprofit|charit'],
   ['death penalty|capital punishment|executions?|death row', 'capital punishment'],
   ['guns?|gun control|gun rights|firearms?|second amendment', '\\bguns?\\b'],
   ['abortions?|reproductive rights|roe|roe v wade|pregnancy|contraception', 'reproductive|abortion'],
   ['immigration|immigrants?|migrants?|migration|deportation|asylum|refugees?|border', 'immigra|migration|refugee'],
   ['startups?|start ups?|entrepreneurs?|founders?|venture capital|vc', 'entrepreneur|venture'],
-  ['police|policing|cops?|police brutality', '\\bpolic(e|ing)\\b|^criminal procedure investigation'],
+  ['police|policing|cops?|police brutality', '\\bpolic(e|ing)\\b|^criminal procedure investigation', false, ['^criminal procedure', 'Covers searches, arrests and questioning by the police']],
   ['prisons?|prisoners?|jails?|incarceration|mass incarceration|solitary confinement|sentencing', 'prison|incarcerat|sentencing'],
   ['climate|climate change|global warming|clean energy|renewables?', 'climate|carboni|energy|warming'],
   ['environment|environmental|pollution|conservation', 'environment|climate|natural resources'],
@@ -89,10 +119,11 @@ const TOPICS = [
   ['laws? of war|war crimes?|genocide|armed conflict|atrocities', 'humanitarian|human rights|armed conflicts?|\\bwar\\b'],
   ['terrorism|terrorists?|guantanamo|counterterrorism', 'terror|guantanamo|national security'],
   ['mergers?|m and|m and a|acquisitions?|takeovers?|deals?', '\\bmergers?\\b|acquisitions|corporate control|\\bdeals?\\b'],
-  ['private equity|hedge funds?|investing|wall street|banking|banks?', 'private equity|hedge funds?|\\bbank(s|ing)?\\b|capital markets|securities|investment'],
+  ['private equity|hedge funds?|investing|investments?|investors?|stocks?|wall street|banking|banks?|capital markets', 'private equity|hedge funds?|\\bbank(s|ing)?\\b|capital markets|securities|investment'],
   ['white collar|fraud|financial crime', 'white collar|\\bfraud'],
   ['negotiations?|negotiating|mediation|arbitration|adr', 'negotiat|mediation|arbitration|dispute resolution'],
-  ['trials?|trial practice|litigation|courtroom', '\\btrials?\\b|litigation'],
+  ['trials?|trial practice|courtroom|juries|jury trials?', '\\btrials?\\b|litigation'],
+  ['litigation|litigators?|litigating', 'litigati|\\btrials?\\b'],
   ['farming|agriculture|food', '\\bfood\\b|agricultur'],
   ['wrongful convictions?|innocence|post conviction|habeas', 'post ?conviction|innocence|habeas|wrongful'],
   ['poverty|inequality|welfare|poor', 'poverty|inequality|welfare|social justice'],
@@ -101,8 +132,7 @@ const TOPICS = [
   ['music|fashion|film|entertainment', '\\b(arts?(?! of argument)|museums?|music|musical|film|entertainment|fashion)\\b', true],
   ['real estate|zoning|land use', 'land use|^property|housing and community'],
   ['restructuring|chapter 11|ch 11|insolvency', 'bankruptcy'],
-  ['corporate governance|shareholders?|delaware', '^business organizations|\\bcorporate\\b(?!.*(taxation|clinic))'],
-  ['patents?|trademarks?|trade secrets', 'intellectual property'],
+  ['patents?|trademarks?|trade secrets?|copyrights?', 'intellectual property|copyright'],
   ['section 1983|1983|qualified immunity|police misconduct', 'constitutional torts|constitutional litigation|civil rights'],
   ['title ix|title vii|sexual harassment', 'discrimination|employment|\\bgender\\b'],
   ['drafting|contract drafting|transactional', 'drafting|deals workshop|transactions'],
@@ -112,8 +142,10 @@ const TOPICS = [
   ['russia|ukraine', '\\brusso|ukraine'],
   ['llms?', 'large language|artificial intelligence|graduate seminar', true],
 ];
+// Words that mean too many other things to look for them in a description: "deals with", "the founders", "a border case".
+const VAGUE = new Set('deals?|founders?|border|poor|press|media|film|music|art|arts|trans|race|executions?|roe|ada|platforms|jobs?|schools?|city|cities|child|kids|family|trade|courts|judges?|clerks?|clerking|political|companies|business|history|statutes?|appeals?|trials?|war|speech|internet|workers?|congress|economics|agencies|health|medical|conservation|stocks?|cops?|robots?|utilities'.split('|'));
 const ALIASES = new Map();
-for (const [list, topic] of [[TOPICS, true], [SHORTHAND, false]]) for (const [says, re, only] of list) { const x = { re: new RegExp(re), only, topic };
+for (const [list, topic] of [[TOPICS, true], [SHORTHAND, false]]) for (const [says, re, only, link] of list) { const x = { re: new RegExp(re), only, topic, also: topic ? says.split('|').filter((s) => !VAGUE.has(s)) : [], ...(link && { why: [new RegExp(link[0]), link[1]], first: link[2] && new RegExp(link[0]) }) };
   for (const s of says.split('|')) for (const w of s.includes('s?') ? [s.replace('s?', ''), s.replace('s?', 's')] : [s]) ALIASES.set(w, x); }
 /** Is this a nickname for a course, such as IP or biz orgs? A topic, such as climate, is not. */
 export const isShorthand = (phrase) => ALIASES.get(norm(phrase))?.topic === false;
@@ -236,7 +268,7 @@ export function makeSearch(D) {
     let total = 0;
     for (const t of terms) {
       let s = 0;
-      if (t.alias?.re.test(d.t)) s = t.alias.topic ? 6 : 30 + (d.t.search(t.alias.re) === 0 ? 15 : 0);
+      if (t.alias?.re.test(d.t)) s = t.alias.topic && !t.alias.first?.test(d.t) ? 6 : 30 + (d.t.search(t.alias.re) === 0 ? 15 : 0);
       let lit = t.maps.length ? 0 : -1;
       for (const [w, m] of t.maps) {
         let v = Math.max(best(d.tw, m), 0.8 * best(d.pw, m));
@@ -283,11 +315,21 @@ export function makeSearch(D) {
   const byPerson = (l, who) => { const t = new Map(l.map((g) => [g, taughtIn(g, who)])); return l.sort((a, b) => t.get(b).localeCompare(t.get(a))); };
 
   // ---- what the descriptions say, for a topic that titles do not name
+  // Without the list of other clinics one may not combine, which would make every clinic match "immigrant rights".
+  const plain = (html) => descText(html).replace(/Note: Students may not be enrolled[^.]*\./g, ' ').replace(/&(#39|rsquo|lsquo);/g, '’').replace(/&[lr]dquo;|&quot;/g, '"').replace(/&[a-z#0-9]+;/gi, ' ');
+  // The topic of a whole search, also with "law" or "clinic" after it, or with a slip in it.
+  const topicOf = (w) => { const less = w.filter((x) => !FILLER.includes(x)), at = (l) => l.length > 0 && l.length <= MAXALIAS && (ALIASES.get(l.join(' ')) ?? (l.every((x) => lookup(x).known) ? null : slipped(l, false))); const whole = at(w); if (whole) return { ...whole, left: w }; const part = less.length < w.length && at(less); return part ? { ...part, left: less } : null; };
+  /** A few words around the first place that made a description match: [before, the words, after]. */
+  function quote(html, re) {
+    const t = plain(html), m = re.exec(t); if (!m) return null; const i = m.index, j = i + m[0].length;
+    let a = t.slice(0, i).split(/[.!?]\s/).at(-1), b = t.slice(j).split(/[.!?](\s|$)/)[0]; const cutA = a.length > 42, cutB = b.length > 42;
+    if (cutA) a = a.slice(-42).replace(/^\S*\s/, ''); if (cutB) b = b.slice(0, 42).replace(/[\s,;:]+\S*$/, ''); return [(cutA ? '…' : '') + a, m[0], b + (cutB ? '…' : '')];
+  }
   const texts = new Map(); // term -> Promise<[offering, padded text]>
   const textsFor = (term) => {
     if (!texts.has(term)) texts.set(term, loadDesc(term).then(async (desc) => {
       const out = []; let t0 = performance.now(); // a year of descriptions takes a while to read: let the typing go on meanwhile
-      for (const o of D.byTerm.get(term) ?? []) { if (desc[o.crn]) out.push([o, ` ${norm(String(desc[o.crn]).replace(/<[^>]*>|&[a-z#0-9]+;/gi, ' '))} `]); if (performance.now() - t0 > 8) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
+      for (const o of D.byTerm.get(term) ?? []) { if (desc[o.crn]) out.push([o, ` ${norm(plain(desc[o.crn]))} `, desc[o.crn]]); if (performance.now() - t0 > 8) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
       return out;
     }).catch((e) => { texts.delete(term); throw e; }));
     return texts.get(term);
@@ -301,21 +343,32 @@ export function makeSearch(D) {
     // Next term's courses are ahead of equal ones.
     groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (real ? CURRENT : 5) + (g.offered.at(-1).startsWith(D.next) ? 3 : 0)), who = people(q); return who.length ? byPerson(l, who) : l; },
     profs: (q) => (blank(q) ? null : run(profDocs(), q)),
-    /** Do so few titles have these very words that the descriptions are worth reading? */
+    /** Are the descriptions worth reading? For a topic always, for another word when few titles have it. */
     wantsDesc(q, term) {
-      const w = words(norm(q)).filter((x) => !STOP.has(x)); const x = ALIASES.get(w.join(' ')); if (w.join('').length < 3 || /\d/.test(q) || (x && (x.only || !x.topic)) || people(q).length) return false; // shorthand (IP, PR) is not in any description
+      const w = words(norm(q)).filter((x) => !STOP.has(x)), x = topicOf(w), named = ALIASES.get(w.join(' ')); if ((w.join('').length < 3 && !x?.topic) || /\d{3}/.test(q) || (named && !named.topic) || people(q).length) return false; // shorthand (IP, PR) is not in any description
+      if (x?.topic) return true;
       const docs = term ? offDocs().get(term) ?? [] : grpDocs(); let n = 0;
       for (const d of docs) if (w.every((x) => d.tw.some((y) => y.startsWith(x) && (x.length > 3 || y === x))) && (++n > 2 || w.length > 2)) return false; // three words of one title are that title
       return true;
     },
-    /** Classes of these terms whose description has the words: [offering], most mentions first. The phrase as typed counts; its words apart only when no class has the phrase. */
+    /** Why a title stands for the search when it does not show it: title -> a few words, or ''. */
+    why(q) { const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why; return (title) => (x?.[0].test(norm(title)) ? x[1] : ''); },
+    /** Classes of these terms whose description is about it, most mentions first: [{o, quote()}]. It has to come up twice, in the words typed or in others for the same topic, unless little else is found.
+     *  Several words that are no topic count together, or else close to each other. */
     async searchDesc(terms, q) {
-      const want = words(norm(q)).filter((w, _, a) => a.length === 1 || !STOP.has(w)).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)), end = (w) => (w.length > 3 ? '' : ' '); if (!want.length) return [];
-      const lists = await Promise.allSettled(terms.map(textsFor)), ok = lists.filter((x) => x.status === 'fulfilled').flatMap((x) => x.value); if (!ok.length && lists.length) throw new Error('no descriptions');
-      const times = (text, w) => text.split(w).length - 1, having = (needles) => ok.map(([o, text]) => [o, needles.reduce((n, w) => { const c = n && times(text, w); return c ? n + c : 0; }, 1)]).filter(([, n]) => n);
-      const phrase = having([` ${want.join(' ')}${end(want.at(-1))}`]);
-      return (phrase.length || want.length < 2 ? phrase : having(want.map((w) => ` ${w}${end(w)}`))).sort((a, b) => b[1] - a[1] || b[0].t.localeCompare(a[0].t)).map(([o]) => o);
+      const typed = words(norm(q)), all = typed.filter((w, _, a) => a.length === 1 || !STOP.has(w)), x = topicOf(all), want = (x?.left ?? all).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)); if (!want.length) return [];
+      const form = (w) => w + (w.length > 4 ? '(?:e?s|ally?|ics?|ions?|ations?|ing|ments?|ity|ive|e?ors?|ers?|y|ies|ed)?' : w.length > 3 ? 's?' : ''), gap = '[^a-zA-Z0-9]+', clinic = typed.includes('clinic');
+      const lists = await Promise.allSettled(terms.map(textsFor)), ok = lists.filter((y) => y.status === 'fulfilled').flatMap((y) => y.value).filter(([o]) => !clinic || o.en === 'clinic'); if (!lists.some((y) => y.status === 'fulfilled') && lists.length) throw new Error('no descriptions');
+      async function having(says, typed) { // patterns with plain spaces, and the one for the words themselves
+        const own = new RegExp(` ${typed}(?= )`), re = new RegExp(` (?:${says.join('|')})(?= )`, 'g'), shown = new RegExp(`\\b(?:${says.join('|').replaceAll(' ', gap)})\\b`, 'i'), out = []; let t0 = performance.now();
+        for (const [o, text, html] of ok) { const n = text.match(re)?.length; if (n) out.push({ o, n, own: own.test(text), quote: () => quote(html, shown) }); if (performance.now() - t0 > 8) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
+        return out;
+      }
+      const also = x?.topic ? x.also : [], phrase = (x?.says ?? want).map(form).join(' '); let hit = await having([...(x && !x.says && VAGUE.has(want.join(' ')) && also.length ? [] : [phrase]), ...also], phrase);
+      if (!hit.length && want.length > 1) { const near = `(?: [a-z0-9]+){0,8}? `; const two = [want.map(form).join(near), [...want].reverse().map(form).join(near)]; hit = await having(two, `(?:${two.join('|')})`); }
+      const strong = hit.filter((y) => y.n > 1), found = terms.length > 1 ? api.groups(q).length : api.offerings(terms[0], q).length, enough = new Set(strong.map((y) => y.o.g)).size + found > 2;
+      return (enough ? strong : hit.filter((y) => y.n > 1 || y.own)).sort((a, b) => b.n - a.n || b.o.t.localeCompare(a.o.t));
     },
   };
-  return { offerings: (t, q) => api.offerings(t, cut(q)), groups: (q) => api.groups(cut(q)), profs: (q) => api.profs(cut(q)), people: (q) => people(cut(q)), taughtIn, wantsDesc: (q, t) => api.wantsDesc(cut(q), t), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
+  return { offerings: (t, q) => api.offerings(t, cut(q)), groups: (q) => api.groups(cut(q)), profs: (q) => api.profs(cut(q)), people: (q) => people(cut(q)), taughtIn, why: (q) => api.why(cut(q)), wantsDesc: (q, t) => api.wantsDesc(cut(q), t), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
 }

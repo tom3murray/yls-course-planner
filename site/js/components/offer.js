@@ -126,6 +126,7 @@ async function sayNext(o, ctx, undo) {
 /** ctx.said: say it in words too, where the page may not show that the class was added. ctx.swap: the class whose place it takes, and ctx.swapped what follows then. */
 export function toggle(o, ctx) {
   const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
+  if (ctx.both?.(o)) return; // the list of classes adds and removes both halves of a clinic together
   const name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
   const undo = store.togglePick(o.t, o.crn);

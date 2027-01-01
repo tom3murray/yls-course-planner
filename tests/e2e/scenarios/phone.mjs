@@ -21,6 +21,14 @@ const tests = {
       assert.equal(await p.locator(`[data-filter=${key}] .tick-words`).innerText(), words); assert.ok(await p.locator(`#f-${key}`).isVisible(), 'the list stays open'); await s.close();
     }
   },
+  async 'with one filter open, a tap on another one opens that one: nothing moves away under the finger, and nothing else is ticked'(t) {
+    for (const view of ['next', 'courses']) {
+      const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters' }).tap(); const keys = await p.locator('[data-filter]').evaluateAll((l) => l.map((e) => e.dataset.filter)), at = (k) => p.locator(`[data-filter=${k}]`);
+      const tap = async (k) => { await at(k).scrollIntoViewIfNeeded(); const r = await at(k).boundingBox(); await p.touchscreen.tap(r.x + 20, r.y + r.height / 2); }, close = () => p.locator('[data-filter][aria-expanded=true]').evaluateAll((l) => l.forEach((b) => b.click()));
+      for (const a of keys) for (const b of keys) if (a !== b) { await tap(a); await tap(b); assert.equal(await at(b).getAttribute('aria-expanded'), 'true', `${view}: ${a}, then ${b}`); assert.equal(await p.locator('.cfilters input:checked').count(), 0); await close(); }
+      assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
   async 'the list keeps its place after a look at the schedule, and its own tab goes to the top'(t) {
     const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); for (const y of [2300, 2500]) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(400); }
     const seen = () => p.evaluate(() => [...document.querySelectorAll('.crow')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }).map((e) => e.dataset.id));

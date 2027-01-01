@@ -9,6 +9,25 @@ const tick = async (p, key, ...words) => { const b = p.locator(`[data-filter=${k
 const search = (s) => s.page.locator('main input[type=search]');
 
 export default {
+  async 'next term: a clinic and its fieldwork are one line, added, undone and removed together, and advanced clinics come last'(t) {
+    const o = nextOfferings.find((x) => /: Seminar$/.test(x.title) && x.pair?.length === 1 && data.offering.get(`${next}-${x.pair[0]}`).pair?.[0] === x.crn), f = data.offering.get(`${next}-${o.pair[0]}`), name = o.title.replace(': Seminar', ''), both = [o.crn, f.crn].sort();
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page, row = p.locator(`article[data-id="${o.id}"]`), picks = async () => [...((await stateOf(p)).sched?.[next]?.list[0].picks ?? [])].sort(); await s.goto('next/part=clinic'); await p.getByRole('heading', { name: 'Advanced clinics, for students who took the first one' }).waitFor({ state: 'attached' });
+      await search(s).fill(name); await row.waitFor(); assert.equal(await p.locator(`article[data-id="${f.id}"]`).count(), 0); assert.equal(await row.locator('h2').innerText(), name); assert.match(await row.innerText(), new RegExp(`${o.u + f.u} units, seminar and fieldwork`));
+      await row.getByRole('button', { name: new RegExp('^Add ' + name) }).click(); const toast = p.locator('.toast'); await toast.getByText('Added, seminar and fieldwork').waitFor(); assert.deepEqual(await picks(), both); await toast.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(), []);
+      await row.locator('.offer-title').click(); const d = p.getByRole('dialog', { name: o.title }); await d.getByRole('button', { name: /^Add to/ }).click(); await p.waitForFunction(() => /^Remove|^Added/.test(document.querySelector('.offer-main')?.textContent ?? 'Added')); assert.deepEqual(await picks(), both, 'from the details too');
+      if (width > 500) await p.keyboard.press('Escape'); await row.getByRole('button', { name: new RegExp('^Remove ' + name) }).click(); assert.deepEqual(await picks(), []); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'how to enroll: the filter finds the clinics whose rows say so, and shows apart those that say nothing'(t) {
+    const s = await t.open({ state: mine }), p = s.page; await s.goto('next/en=permission&part=clinic'); await p.getByRole('heading', { name: 'These do not say how to enroll' }).waitFor({ state: 'attached' });
+    const l = await p.locator('.vlist-row').evaluateAll((rows) => rows.map((r) => (r.querySelector('.cpart') ?? r.querySelector('.c-size')).textContent)), cut = l.indexOf('These do not say how to enroll'), said = l.slice(0, cut).filter((x) => !/^Advanced clinics/.test(x));
+    assert.ok(said.length > 10); assert.ok(said.every((x) => /permission/i.test(x)), said.find((x) => !/permission/i.test(x))); assert.ok(l.slice(cut + 1).every((x) => /See YLS:Courses to enroll/.test(x))); await s.close();
+  },
+  async 'a topic: why a course was found, when its title does not show it'(t) {
+    const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await search(s).fill('corporate'); assert.match(await p.locator('.crow').first().innerText(), /Business Organizations[^]*The main course on corporate law/);
+    await p.getByRole('heading', { name: 'Mentioned in the description' }).waitFor(); assert.ok(await p.locator('.cwhy strong', { hasText: /corporate/i }).count() > 0); await search(s).fill('evidence'); await p.waitForTimeout(300); assert.equal(await p.locator('.cwhy', { hasText: /corporate/i }).count(), 0); assert.deepEqual(s.problems, []); await s.close();
+  },
   async 'next term: add from the list, see the clash in words, the bar and the details'(t) {
     const [a, b] = clashingPair();
     for (const width of [1280, 390]) {

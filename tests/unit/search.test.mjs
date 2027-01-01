@@ -103,3 +103,22 @@ test('while typing, the last word begun does not empty the list or bring an unre
     for (let i = from; i <= q.length; i++) assert.ok(S.groups(q.slice(0, i)).slice(0, 5).some((g) => full.has(g.id)), q.slice(0, i));
   }
 });
+
+test('everyday words find the courses a first-year means', () => {
+  const has = { immigration: /^International Refugee Assistance/, corporate: /^Business Organizations$/, 'corporate law': /^Business Organizations$/, companies: /^Business Organizations$/, business: /^Business Organizations$/, startup: /^Entrepreneurship/, 'criminal justice': /^Criminal Procedure/, prosecutor: /^Prosecution/,
+    environment: /^Environmental/, tax: /^Federal Income Tax/, 'human rights': /Human Rights/, negotiation: /Negotiat/, mergers: /Mergers/, privacy: /Privacy/, AI: /Artificial Intelligence|\bAI\b/, housing: /^Housing/, tech: /Technolog/, finance: /Financ/, contracts: /^Contracts/, 'class action': /^Aggregate Litigation/,
+    police: /^Criminal Procedure: Investigation/, 'fourth amendment': /^Criminal Procedure: Investigation/, 'national security': /National Security/, judges: /Court/, clerkship: /Court/, appeals: /Appellate/, legislation: /^Statutory Interpretation/, politics: /Election Law/, philosophy: /^Philosophy of Law/, economics: /^Law and Economics/,
+    history: /^American Legal History/, 'public interest': /^Legal Assistance/, 'mental health': /^Mental Health/, animals: /Animal/, energy: /^Energy/, nonprofit: /^Nonprofit/, copyright: /^Intellectual Property|Copyright/, investment: /Securities/, 'personal injury': /^Torts/, agencies: /^Administrative Law$/, 'affirmative action': /^Equal Protection/,
+    'executive power': /Separation of Powers/, religion: /Religion|Free Exercise/, race: /Race/, gender: /Gender/, education: /Education/, labor: /Labor/, health: /Health/, veterans: /^Veterans/ };
+  for (const [q, re] of Object.entries(has)) assert.ok(S.groups(q).some((g) => re.test(g.title)), q);
+  assert.equal(top('corporate', 1)[0], 'Business Organizations'); assert.equal(S.why('corporate')('Business Organizations'), 'The main course on corporate law'); assert.equal(S.why('corporate')('Corporate Taxation'), ''); assert.equal(S.why('evidence')('Evidence'), '');
+  assert.ok(!S.groups('corporate finance').some((g) => g.title === 'Business Organizations'));
+});
+test('descriptions: about the topic, in any of its words, with the words that matched', async () => {
+  const o = D.byTerm.get(D.next).filter((x) => x.en !== 'clinic').slice(0, 5), text = ['Students work on asylum cases. Each refugee &amp; family gets counsel.', 'One guest speaks on immigration.', 'Note: Students may not be enrolled in immigration clinics or the asylum clinic. We read poems.', 'The techniques of trial.', 'Theories of the insanity plea and, in defense of it, more.'];
+  const was = globalThis.fetch; globalThis.fetch = async () => ({ ok: true, json: async () => Object.fromEntries(o.map((x, i) => [x.crn, `<p>${text[i]}</p>`])) });
+  try {
+    const S3 = makeSearch(D), l = await S3.searchDesc([D.next], 'immigration'); assert.deepEqual(l.map((x) => x.o), [o[0]], 'twice is about it, once or in the note on other clinics is not'); assert.deepEqual(l[0].quote(), ['Students work on ', 'asylum', ' cases']);
+    assert.deepEqual(await S3.searchDesc([D.next], 'tech'), [], 'technique is not tech'); assert.deepEqual((await S3.searchDesc([D.next], 'insanity defense')).map((x) => x.o), [o[4]], 'words close to each other');
+  } finally { globalThis.fetch = was; }
+});
