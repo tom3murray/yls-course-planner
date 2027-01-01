@@ -8,6 +8,7 @@ import { forecastAll } from './forecast.mjs';
 import { people, listed, realTime } from './diff.mjs';
 import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
+import { readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
 export { people };
 // RAW_DIR and OUT_DIR let tests build from a scratch copy.
@@ -68,8 +69,9 @@ catch (e) { console.log('WARNING relations skipped:', e.message); }
 // `id` and `offered` are derived again by site/js/lib/data.js, which keeps the first load small.
 const slim = (a, k) => a.map((x) => { const y = { ...x }; delete y[k]; return y; });
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
-const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},"rules":${JSON.stringify(rules)},\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
 // The dates of this term, the one before and later ones, and which degree rules Yale's pages still state (scraper/yearly.mjs). Extras: without them the site says that it does not know.
+const degree = readDegree(JSON.parse(await readFile(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url), 'utf8')));
 const known = await extra('rules.json'), before = terms.at(-2)?.code ?? next;
 const dates = Object.fromEntries(Object.entries(calendar.terms ?? {}).filter(([t]) => t >= before));
 const rules = status.parts?.rules ? { at: status.parts.rules.at, changed: Object.entries(known).filter(([id, r]) => !r.ok && RULES[id]).map(([id, r]) => ({ what: RULES[id][1], page: PAGES[RULES[id][0]].name, see: PAGES[RULES[id][0]].see, since: r.since })) } : null;

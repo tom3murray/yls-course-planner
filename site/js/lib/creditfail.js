@@ -2,6 +2,7 @@
 // Sources, all public, in docs/REQUIREMENTS.md: the registrar's grades page, forms, important dates and Spring 2027 slides, and the Bulletin for 51 and 9.
 import { date, termLabel, yaleDay } from './format.js';
 import { GRADING_DAYS } from './dates.js';
+import { RULES } from './degree.js';
 export { GRADING_DAYS };
 
 export const FORMS = 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/forms-policies';
@@ -13,6 +14,6 @@ export function meaning(today = yaleDay()) {
   return `You pass or fail, without a grade. All first-term classes and some later ones are always credit/fail. To change a graded class, ask the registrar${day ? `. For ${termLabel(t)} the last day is ${date(day, { month: 'long', day: 'numeric' })}` : ' early in the term, because there is a last day'}. Some classes do not allow it.`;
 }
 /** The same with the two rules on graded units, for whoever meets the word. */
-export const inShort = (today) => `${meaning(today)} After the first term, at least 51 units must be graded, 9 of them in the second term.`;
+export const inShort = (today) => `${meaning(today)} After the first term, at least ${RULES.graded} units must be graded, ${RULES.graded2} of them in the second term.`;
 /** What no public page says. */
 export const UNKNOWN = 'We found no public list of the classes that allow it, and we do not know how employers see it.';
