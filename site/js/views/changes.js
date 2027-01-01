@@ -1,7 +1,7 @@
 // #/changes: did anything change for me? The answer first, then what changed with its old and new value, then by name what did not, the next date, and everyone else's changes in one fold.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
-import { stageLine } from '../lib/bids.js';
+import { stageLine, situations } from '../lib/bids.js';
 import { surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
@@ -25,7 +25,8 @@ export async function mount(el, { D, store }) {
     fresh.note && h('p.changes-notice', fresh.note),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`))], notice = D.notice && ['Notice from YLS:Courses', D.notice];
   const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
-  const next = !/^Add\/drop ended/.test(stage) && h('p', stage, ' ', h('a', { href: '#/bid' }, 'Bidding and add/drop'));
+  const acts = all.length > 0 && situations(D.next).length > 0; // Bidding says what to do when a class changes
+  const next = !/^Add\/drop ended/.test(stage) && h('p', stage, !acts && [' ', h('a', { href: '#/bid' }, 'Bidding and add/drop')]);
   if (!all.length) {
     mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;
@@ -61,9 +62,9 @@ export async function mount(el, { D, store }) {
         on.length > 0 && line(`${still} your ${has.scheds > 1 ? `${has.scheds} schedules` : 'schedule'}`, names(on)),
         plan.length > 0 && line(mine.length ? 'Also in your plan' : 'In your plan', names(plan)),
         absent.length > 0 && line(`In your plan, not offered in ${term}`, names(absent)),
-        next && line('Next date', next), notice && line(...notice)),
+        next && line('Next date', next), acts && line('If a class changes', h('p', h('a', { href: '#/bid/changed' }, 'What you can do, and by when'))), notice && line(...notice)),
       notes,
-      any && h('p.muted', `A number on the “What changed” tab means news for you${absent.length ? `, also when a course of your plan is added to ${term}` : ''}.`));
+      any && h('p.muted', `We send no email. A number on the “What changed” tab means news for you${absent.length ? `, also when a course of your plan is added to ${term}` : ''}.`));
     const rest = all.filter((e) => !ours.has(e)); fold.hidden = !rest.length;
     sum.replaceChildren(h('h2', any ? 'Other classes' : 'All classes'), h('span', inShort(rest)));
     drawOthers(); return any;
@@ -73,9 +74,11 @@ export async function mount(el, { D, store }) {
     status.textContent = words.length ? n(rest.length, 'change') : '';
     const kinds = KINDS.map(([k, label]) => [k, label, rest.filter((e) => (e.field === 'desc' ? 'desc' : kindOf(e)) === k)]).filter((x) => x[2].length);
     const part = ([k, label, l]) => {
-      if (k === 'desc') return h('section', h('h3', label), h('p', [...new Map(l.map((e) => [e.title, e])).values()].map((e, i) => { const href = courseHref(e, D); return [i ? ', ' : '', href ? h('a', { href }, e.title) : e.title]; })));
+      const bare = k === 'desc' ? l.filter((e) => !e.was && !e.now) : []; if (bare.length) l = l.filter((e) => e.was || e.now); // with the words that came and went it is a row, without them only a name
+      const titles = bare.length > 0 && h('p', [...new Map(bare.map((e) => [e.title, e])).values()].map((e, i) => { const href = courseHref(e, D); return [i ? ', ' : '', href ? h('a', { href }, e.title) : e.title]; }));
+      if (!l.length) return h('section', h('h3', label), titles);
       const cut = !whole.has(k) && !words.length && l.length > PAGE + 2 ? PAGE : l.length, ul = h('ul', l.slice(0, cut).map(row));
-      return h('section', h('h3', label), h('div', ul, cut < l.length && h('button.btn.link', { type: 'button', 'aria-label': `Show all ${l.length}: ${label}`, onClick: (ev) => { whole.add(k); ev.currentTarget.remove(); ul.append(...l.slice(cut).map(row)); const li = ul.children[cut]; li.tabIndex = -1; li.focus(); } }, `Show all ${l.length}`)));
+      return h('section', h('h3', label), h('div', ul, cut < l.length && h('button.btn.link', { type: 'button', 'aria-label': `Show all ${l.length}: ${label}`, onClick: (ev) => { whole.add(k); ev.currentTarget.remove(); ul.append(...l.slice(cut).map(row)); const li = ul.children[cut]; li.tabIndex = -1; li.focus(); } }, `Show all ${l.length}`), titles && h('p', 'Also ', [...titles.childNodes])));
     };
     mountIn(others, !words.length && quiet(all) && h('p', quiet(all)),
       words.length > 0 && !rest.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { query.value = ''; drawOthers(); query.focus(); } }, 'Show all changes')), kinds.map(part));

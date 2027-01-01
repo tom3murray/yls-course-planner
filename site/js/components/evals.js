@@ -33,7 +33,11 @@ export const pageLink = (o, text = `${surnames(o.prof)}, ${termLabel(o.t)}`) => 
 const SHOWN = 3;
 const line = (list, text, q, more) => list.length > 0 && h('p.evals-line.no-print', 'Student evaluations (Yale sign-in): ', list.slice(0, SHOWN).map((o, i) => [i ? '; ' : '', pageLink(o, text(o))]), list.length > SHOWN && ['; ', h('a', { href: '#/evals/' + encodeURIComponent(q), 'aria-label': `More classes: evaluations of ${q}` }, 'more classes')], more);
 export const courseEvals = (g, D) => line(pagesOfCourse(g, D), (o) => `${surnames(o.prof)}, ${termLabel(o.t)}`, g.title);
-export const profEvals = (p, D) => line(pagesOfProf(p, D), (o) => `${o.title}, ${termLabel(o.t)}`, p.name, p.off.some((o) => o.t < D.next && o.prof.length && !hasPage(o, D)) && '. Clinics and reading groups rarely have any.');
+export function profEvals(p, D) {
+  const l = pagesOfProf(p, D), past = p.off.filter((o) => o.t < D.next), rare = past.some((o) => o.prof.length && !hasPage(o, D)) && 'Clinics and reading groups rarely have any.', late = past.findLast((o) => hasPage(o, D));
+  if (!l.length) return past.length > 0 && h('p.evals-line.no-print', `Student evaluations: ${late ? `${termLabel(late.t)} may not be posted yet.` : 'none that we know of.'} `, rare);
+  return line(l, (o) => `${o.title}, ${termLabel(o.t)}`, p.name, rare && '. ' + rare);
+}
 /** For one class of next semester or the past: its professor's latest evaluations. Where they have none in this course, whoever taught it last is named too. */
 export function classEvals(o, D) {
   const all = pagesFor(o, D), l = all.slice(0, all[0]?.elsewhere ? 2 : 1), who = ({ x, other }) => surnames(other ? x.prof : x.prof.filter((n) => !o.prof.length || o.prof.includes(n)));

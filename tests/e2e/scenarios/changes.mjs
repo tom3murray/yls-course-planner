@@ -22,7 +22,8 @@ export default {
     const late = data.nextTerm.season === 'fall' ? String(+next + 98) : String(+next + 2), quiet = [mk(b, 1, { kind: 'changed', field: 'units', was: '3', now: '4' }), mk(c, 3, { kind: 'changed', field: 'prof', add: ['Ann Able'] })];
     const s = await start(t, quiet, { width: 390, state: { ...state(at(0.5)), profile: { start: '202603', grad: '202901' }, plan: { [late]: [{ g: b.g }] } } }), fold = s.page.locator('.changes-others > summary'); await fold.focus(); await s.page.keyboard.press('Enter'); const text = await s.page.locator('main').innerText();
     assert.doesNotMatch(text, /last visit/, 'this page was never open before'); assert.match(text, /1 change in your plan since [A-Z][a-z]+ \d+/); assert.match(text, /Unchanged on your schedule\s+/); assert.match(await s.page.locator('.changes-mine li').innerText(), /is now 4 units[^]*In your plan for (Spring|Fall) \d{4}/); assert.match(text, /Other classes\s*1 change of professor\s+No class was canceled, added or moved to another time since/); assert.equal(await s.page.locator('.changes-list li').count(), 2);
-    await s.page.getByRole('link', { name: 'Bidding and add/drop' }).first().waitFor({ state: 'attached' });
+    const does = s.page.getByRole('link', { name: 'What you can do, and by when' }); // one link to Bidding: to the very answer once bidding is over, else to the page
+    if (await does.count()) { await does.click(); await s.page.waitForFunction(() => /^If a class changes/.test(document.activeElement.textContent)); } else await s.page.getByRole('link', { name: 'Bidding and add/drop' }).first().waitFor({ state: 'attached' });
     const back = await start(t, quiet, { state: { ...state(at(0.5)), prefs: { changes: { seen: at(0.5), on: 1 } } } }); assert.match(await back.page.locator('main').innerText(), /Nothing new since your last visit/, 'who comes back reads it');
   },
   async 'every schedule is looked after by name, a course that is not offered is flagged once it is, and the tab counts the same news'(t) {
@@ -36,6 +37,11 @@ export default {
   async 'nothing changed, and a first visit marks nothing as new'(t) {
     const s = await start(t, [], { state: state() }); assert.match(await s.page.locator('main').innerText(), /Nothing has changed in .* so far/);
     const f = await start(t, entries, { width: 360 }); assert.equal(await f.page.getByLabel('Search the changes').count(), 0, 'a short list needs no search'); assert.equal(await f.page.locator('.changes-new').count(), 0); assert.equal(await f.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  },
+  async 'a description says which sentences came and went, mine and others, and is only named where the old one is not known'(t) {
+    const d = (o, x) => mk(o, 1, { kind: 'changed', field: 'desc', ...x }), s = await start(t, [d(a, { now: 'There is a paper.', was: 'There is an exam.' }), d(b, { now: 'No laptops.' }), d(c, {})], { width: 390, state: state() });
+    assert.match(await s.page.locator('.changes-mine li').innerText(), /new words in its description: “There is a paper\.” They replace “There is an exam\.”/);
+    await s.page.locator('.changes-others > summary').click(); const text = await s.page.locator('.changes-others').innerText(); assert.match(text, /“No laptops\.”/); assert.ok(text.includes(`Also ${c.title}`), text); assert.doesNotMatch(text, /object/); assert.deepEqual(s.problems, []);
   },
   async 'a list that does not load says so'(t) { const s = await start(t, null, {}); assert.match(await s.page.locator('main').innerText(), /did not load/); s.problems.length = 0; },
 };

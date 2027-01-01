@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js';
 import { makeSearch } from '../../site/js/lib/search.js';
+import { useSizes } from '../../site/js/lib/sizes.js';
 import * as ep from '../../site/js/lib/evalpages.js';
 
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), late = '2099-01-01';
@@ -38,4 +39,17 @@ test('a class has a page whenever anyone taught the course, its own professor fi
     assert.ok(l.slice(1).every((p) => !same(p.x)), o.title); assert.equal(new Set(l.map((p) => p.x.id)).size, l.length);
     if (o.prof.length) assert.equal(ep.gapOf(o, D, late) === '', l.some((p) => same(p.x)), o.title);
   }
+});
+test('of one professor’s classes: the latest, unless it was much smaller than another or a first-year small group', () => {
+  const g = 'evidence', mk = (t, crn, req = []) => ({ id: `${t}-${crn}`, t, crn, g, req, prof: ['A'] }), off = [mk('202601', '1'), mk('202503', '2', ['first']), mk('202501', '3', ['first']), mk('202401', '4')], d = { next: '202701', group: new Map([[g, { off }]]) };
+  const pick = (n, list = off) => { useSizes(Object.fromEntries(off.map((o, i) => [o.t, { [o.crn]: [n[i], 0] }]))); try { return ep.telling(list, d).crn; } finally { useSizes(null); } };
+  assert.equal(pick([40, 16, 60, 70]), '1'); assert.equal(pick([8, 16, 60, 30]), '3', 'a class of 8 says little beside one of 60'); assert.equal(pick([5, 16, 50, 20], off.slice(1, 2)), '2', 'a small group when there is nothing else');
+  assert.equal(pick([0, 16, 40, 17], [off[1], off[3]]), '4', 'not the small group while a full class had as many'); assert.equal(ep.telling([], d), null); assert.equal(ep.telling(off, d).crn, '1', 'the latest while enrollment is on its way');
+});
+test('a search for a professor who taught only clinics does not say that no class matches', () => {
+  const s = makeSearch(D), rare = D.profs.find((p) => p.off.some((o) => o.t < D.next) && !p.off.some((o) => ep.hasPage(o, D)));
+  assert.deepEqual(ep.findPages(s, rare.name, D, late), []); assert.equal(ep.onlyRare(s, rare.name, D), true); assert.equal(ep.onlyRare(s, 'zzzzqq', D), false);
+});
+test('a search puts first what those who teach next semester gave', () => {
+  const [x] = ep.findPages(makeSearch(D), 'evidence', D, late); assert.ok(x.now.size); assert.ok(x.list.slice(0, x.now.size).every((o) => x.now.has(o.id)));
 });

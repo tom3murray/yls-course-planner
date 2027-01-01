@@ -60,8 +60,14 @@ export default {
       assert.deepEqual(s.problems, []); await s.close();
     }
   },
+  async 'a clinic planned with both halves stands once in Course evaluations, and a professor of clinics is not unknown'(t) {
+    const halves = data.groups.filter((g) => /^Criminal Justice Clinic:/.test(g.title)).map((g) => ({ g: g.id })); assert.equal(halves.length, 2);
+    const s = await t.open({ width: 390, state: { v: 1, plan: { 202801: halves } } }), p = s.page, none = p.locator('.evals-found .small'); await s.goto('evals'); await none.first().waitFor();
+    assert.equal(await none.innerText(), 'None that we know of: Criminal Justice Clinic.'); await p.getByRole('searchbox').fill('wishnie'); await p.getByText('None that we know of: only clinics').waitFor();
+    await s.goto('prof/' + data.profs.find((x) => x.name === 'Michael Wishnie').id); await p.getByText('Student evaluations: none that we know of.').waitFor(); assert.deepEqual(s.problems, []); await s.close();
+  },
   async 'without a schedule, Course evaluations names the largest classes, each by its largest section'(t) {
     const s = await t.open({ width: 1440, height: 900 }), p = s.page; await s.goto('evals'); await p.getByRole('heading', { name: /^For the largest/ }).waitFor(); const rows = await p.locator('.evals-row').allInnerTexts();
-    assert.equal(rows.length, 6); assert.ok(rows.some((x) => /^Business Organizations\s+Sarath Sanga\s+Sanga, \w+ \d+\s+\d+ enrolled/.test(x)), rows.join()); assert.ok(rows.some((x) => /: none for this course since Fall 2023/.test(x)), 'a professor without any is not mistaken for the one who has'); assert.match(await p.locator('main').innerText(), /No ratings are shown here\./); await s.close();
+    assert.equal(rows.length, 6); assert.ok(rows.some((x) => /^Business Organizations\s+Sarath Sanga\s+Sanga, \w+ \d+\s+Read first, \d+ enrolled/.test(x)), rows.join()); assert.ok(rows.some((x) => /: none for this course since Fall 2023/.test(x)), 'a professor without any is not mistaken for the one who has'); assert.match(await p.locator('main').innerText(), /No ratings are shown here\./); await s.close();
   },
 };
