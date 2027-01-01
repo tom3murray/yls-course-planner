@@ -6,6 +6,7 @@ import { expectedIn, regularity, startsIn } from './regular.js';
 import { recentSizes } from './usual.js';
 import { sizeOf } from './sizes.js';
 import { halfOf } from './planops.js';
+import { gradeRecord } from './grading.js';
 
 // Several values in one filter widen the list, different filters narrow it.
 export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [], off: [], part: '' };
@@ -39,7 +40,7 @@ export const metFree = (g, off) => lastMet(g).reduce((best, o) => Math.max(best,
 // r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan()}.
 const OF = {
   when: (r, { D }) => [r.terms.has(D.next) && 'next', ...['fall', 'spring'].filter((s) => expectedIn(r.g, s) && startsIn(r.g, s))],
-  reg: (r, { D }) => [regularity(r.g, D).regular && 'yes'],
+  reg: (r, { D }) => [regularity(r.g, D).regular ? 'yes' : 'rare'],
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
   kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl'],
 };
@@ -52,20 +53,26 @@ const BY_CLASS = {
     return l.flatMap((x) => (x.u == null ? [null] : UNITS.filter((u) => inUnits(x, u))));
   },
   off: (g) => lastMet(g).flatMap((o) => (o.m.length ? OFF.filter((d) => keepsFree(o, [d])) : [null])),
+  cf: (g, { D }, season) => [/cf|some/.test(gradeRecord(g.id, D, { season }).v) && 'cf'], // as its row says it: "credit/fail with Amar" too
   work: (g) => said(g).flatMap((o) => (o.ev ? works(o.ev) : [null])),
 };
 /** The same for a row, in words: "exam", "exam or paper". '' when the catalog has never said, or its sections differ in some other way. */
 const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; };
-export const workNow = (g) => { const l = [...new Set(said(g).map(workWords))].filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
+/** All the ways it is finished, as said: ['Exam', 'Paper']. */
+export const worksOf = (g) => [...new Set(said(g).map(workWords))];
+export const workNow = (g) => { const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
 const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
-const asked = (f, k) => (k === 'reg' ? (f.reg ? ['yes'] : []) : f[k]);
+// Two choices stand in a group with others and narrow it all the same: "Not offered regularly" under "When to expect it", and "Credit/fail" beside Exam and Paper. Each is a filter of its own here.
+const asked = (f, k) => (k === 'reg' ? [f.reg && 'yes', f.when.includes('rare') && 'rare'].filter(Boolean) : k === 'cf' ? f.work.filter((v) => v === 'cf') : k === 'work' ? f.work.filter((v) => v !== 'cf') : f[k]);
+/** The semesters that were chosen under "When to expect it". */
+export const whenOf = (f) => f.when.filter((v) => v !== 'rare');
 
 /** One list of courses and one state of the student. forget(): the student changed something. */
 export function longFilters(c) {
   const facts = new Map();
   const of = (r, k, season) => {
     const id = BY_CLASS[k] && season ? k + season : k; let m = facts.get(id); if (!m) facts.set(id, (m = new Map()));
-    if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c) : []) : OF[k](r, c)).filter((v) => v !== false))); } return m.get(r);
+    if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c, season) : []) : OF[k](r, c)).filter((v) => v !== false))); } return m.get(r);
   };
   // Does a course pass one filter? 2 yes, 1 our record does not say, 0 no. Any value will do, but one class has to keep every chosen day and hour free.
   const passes = (r, k, l, s) => { const v = of(r, k, s); return k === 'off' && l.length > 1 ? metFree(inSeason(r.g, s), l) : l.some((x) => v.has(x)) ? 2 : +v.has(null); };
@@ -81,7 +88,7 @@ export function longFilters(c) {
       const on = narrowed(f), yes = [], maybe = [];
       for (const r of rows) {
         if (!shown(r, f.plan, all)) continue; let best = 0;
-        for (const s of sides(r, f.when)) {
+        for (const s of sides(r, whenOf(f))) {
           let fit = 2; for (const [k, l] of on) { fit = Math.min(fit, passes(r, k, l, s)); if (!fit) break; }
           best = Math.max(best, fit);
         }
@@ -94,11 +101,11 @@ export function longFilters(c) {
       const on = narrowed(f), n = Object.fromEntries(KEYS.map((k) => [k, {}])), misses = (r, s) => on.filter(([k, l]) => passes(r, k, l, s) < 2).map(([k]) => k);
       for (const r of rows) {
         const got = new Set();
-        for (const s of sides(r, f.when)) { const miss = misses(r, s); if (miss.length < 2) for (const k of miss.length ? miss : REST) for (const v of of(r, k, s)) if (v && shown(r, k === 'plan' ? [v] : f.plan, all)) got.add(k + ' ' + v); }
+        for (const s of sides(r, whenOf(f))) { const miss = misses(r, s); if (miss.length < 2) for (const k of miss.length ? miss : REST) for (const v of of(r, k, s)) if (v && shown(r, k === 'plan' ? [v] : f.plan, all)) got.add(k + ' ' + v); }
         if (shown(r, f.plan, all)) for (const v of of(r, 'when')) if (!misses(r, seasonFor(v, c.D)).length) got.add('when ' + v);
         for (const x of got) { const [k, v] = x.split(' '); n[k][v] = (n[k][v] ?? 0) + 1; }
       }
-      return n;
+      n.when.rare = n.reg.rare; n.work.cf = n.cf.cf; return n;
     },
   };
 }

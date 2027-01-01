@@ -63,3 +63,31 @@ test('every subject to look around in is a topic, and together they reach most o
   const all = D.groups.filter((g) => g.fc && Math.max(g.fc.fall, g.fc.spring) > 0.25), out = all.filter((g) => !seen.has(g)); assert.ok(out.length / all.length < 0.2, out.map((g) => g.title).join('; '));
 });
 test('a word inside another word is no match where the word itself is', () => { assert.ok(!S.groups('labor').some((g) => /collabor/i.test(g.title))); assert.ok(!S.groups('consumer').some((g) => /Antisemitism/.test(g.title))); assert.ok(isShorthand('IP')); });
+
+// ---- one answer on every page, with a reason
+const live = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url)));
+const reading = async (fn) => { const was = globalThis.fetch; globalThis.fetch = async (u) => { const t = await readFile(new URL(u)); return { ok: true, json: async () => JSON.parse(t) }; }; try { const L = indexCore(await live('core.json')); return await fn(L, makeSearch(L)); } finally { globalThis.fetch = was; } };
+test('what the list of next semester finds, by title or by description, the list of all years finds too', () => reading(async (L, S) => {
+  const all = L.terms.map((t) => t.code); for (const q of [...Q.map(([q]) => q), 'climate', 'literature', 'film', 'water', 'housing', 'insurance', 'insanity defense', 'no exam', 'credit/fail', 'tax paper']) {
+    const had = new Set(S.groups(q).map((g) => g.id)), read = S.wantsDesc(q); if (read) for (const x of await S.searchDesc(all, q)) had.add(L.group.get(x.o.g).id);
+    for (const o of [...S.offerings(L.next, q), ...(read ? (await S.searchDesc([L.next], q)).map((x) => x.o) : [])]) assert.ok(had.has(L.group.get(o.g).id), `${q}: ${o.title}`);
+  }
+}));
+test('the builder finds for an interest what Courses finds', () => reading(async (L, S) => {
+  const { interests } = await import('../../site/js/lib/interests.js'); for (const q of ['clerkship', 'climate', 'literature', 'film', 'human rights', 'criminal justice', 'paper', 'no exam']) {
+    let done; const wait = new Promise((ok) => { done = ok; }), read = interests({ D: L, S, onRead: () => done() }); if (read(q)[0].wait) await wait; const [x, ...more] = read(q); assert.equal(more.length, 0, q);
+    const here = new Set([...S.offerings(L.next, q), ...(S.wantsDesc(q) ? (await S.searchDesc([L.next], q)).map((y) => y.o) : [])].map((o) => o.crn)); assert.ok(x.crns.every((c) => here.has(c)), q);
+  }
+}));
+test('a clerkship: the classes older students name, each with the reason', () => {
+  const l = S.offerings(D.next, 'clerkship'), why = S.why('clerkship'); assert.match(l[0].title, /^Federal Courts/); for (const t of ['Evidence', 'Administrative Law']) assert.ok(l.some((o) => o.title === t), t);
+  assert.ok(l.every((o) => why(o.title) === 'Often advised before a clerkship')); assert.equal(S.goal('clerkship'), 'Often advised before a clerkship'); assert.equal(S.goal('climate'), '');
+});
+test('no exam, credit/fail and graded ask the record of a class and never its description', async () => {
+  const { workWords } = await import('../../site/js/lib/format.js'), { gradeRecord } = await import('../../site/js/lib/grading.js'), sure = (q) => { const far = S.loose(q, D.next); return S.offerings(D.next, q).filter((o) => !far.has(o)); }; 
+  assert.ok(sure('no exam').length > 50); assert.ok(sure('no exam').every((o) => !/exam/i.test(workWords(o)))); assert.ok([...S.loose('no exam', D.next)].every((o) => workWords(o) === 'Exam or paper'), 'what has a choice stands below');
+  for (const q of ['credit/fail', 'pass/fail', 'Credit fail classes', 'not graded']) { const l = S.offerings(D.next, q); assert.ok(l.length > 5, q); assert.ok(l.every((o) => o.gm === 3), q); assert.equal(S.wantsDesc(q), false); }
+  assert.ok(S.offerings(D.next, 'graded').every((o) => o.gm !== 3)); for (const g of S.groups('credit/fail')) assert.match(gradeRecord(g.id, D).v, /cf|some/);
+  assert.ok(S.groups('tax no exam').every((g) => /tax/i.test(g.title))); assert.ok(S.groups('kahan exam').length); assert.deepEqual(S.people('kahan exam'), ['Dan Kahan']);
+});
+test('an ordinary word is no slip for a name', () => { for (const q of ['novel', 'faith', 'career', 'news', 'teaching']) assert.deepEqual(S.people(q), [], q); assert.ok(!S.groups('novel').some((g) => /Tax/.test(g.title))); assert.ok(!S.groups('sports').length, 'a film is no answer to sports'); });

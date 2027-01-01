@@ -60,19 +60,19 @@ export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn } =
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   if (f.off.length && !keepsFree(o, f.off)) return false;
   if (f.plan && !planned?.(o)) return false;
-  if (f.fit && !(f.at && swap) && clashesWith(o, picks.filter((p) => !p.g || p.g !== o.g)).length) return false; // another section would take the place of the one that is there, and a class to swap in was compared with the rest above
+  if (f.fit && !(f.at && swap) && clashesWith(o, picks.filter((p) => !p.g || p.g !== o.g)).length) return false; // another section would take its place, and a class to swap in was compared above
   if (f.size.length) { const n = size?.(o), at = o.cap <= 15 ? 'small' : n != null ? bucket(n) : null; if (!f.size.includes(at)) return false; }
   if (f.units.length && !f.units.some((u) => inUnits(o, u))) return false;
   if (f.en.length && !(ways(o) ?? []).some((w) => f.en.includes(w))) return false;
-  if (f.work.length && !works(o.ev).some((w) => f.work.includes(w === 'paper' ? 'noexam' : w))) return false;
+  if (f.work.some((w) => w !== 'cf') && !works(o.ev).some((w) => f.work.includes(w === 'paper' ? 'noexam' : w)) || f.work.includes('cf') && o.gm !== 3) return false; // credit/fail narrows further
   if (f.nocap && !['none', 'maybe'].includes(honorsStatus(o).k)) return false;
   return !f.req.length || f.req.some((k) => counts(o, k));
 }
 const bare = (o) => o.title.replace(/^\[?(the|an?)\]?\s+/i, '');
-// Fieldwork, directed research and the like go with another class or are arranged with a professor, so they come after the classes one chooses from.
+// What goes with another class or is arranged with a professor comes after the classes one chooses from.
 export const addOn = (o) => /fieldwork|directed (research|reading)|supervised|independent (writing|study|research)/i.test(o.title) || (!o.m.length && /^advanced /i.test(o.title));
 export const byTitle = (list) => [...list].sort((a, b) => addOn(a) - addOn(b) || bare(a).localeCompare(bare(b)) || a.sec.localeCompare(b.sec));
-/** Largest or smallest first by past enrollment (size: offering -> number or null). Classes never counted come after the rest, and add-ons last. */
+/** By past enrollment (size: offering -> number or null). Classes never counted come after the rest, and add-ons last. */
 export const bySize = (list, size, up) => byTitle(list).map((o) => [o, size(o)]).sort(([a, x], [b, y]) => addOn(a) - addOn(b) || (x == null) - (y == null) || (up ? x - y : y - x)).map(([o]) => o);
 /** The kind of course is a place in the list and not a filter. */
 export const countFilters = (f) => Object.entries(f).filter(([k, v]) => k !== 'q' && k !== 'part' && (Array.isArray(v) ? v.length : v)).length;

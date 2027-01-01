@@ -71,3 +71,11 @@ test('the number beside a choice is what the choice gives by itself', () => {
     }
   }
 });
+test('"Not offered regularly" and "Credit/fail" narrow the choices beside them, and the numbers say so', async () => {
+  const { readFile } = await import('node:fs/promises'), { indexCore } = await import('../../site/js/lib/data.js'), { gradeRecord } = await import('../../site/js/lib/grading.js'), L = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url))));
+  const all = L.groups.map((g) => ({ key: g.id, g, latest: g.off.at(-1), terms: new Set(g.off.map((o) => o.t)), first: g.off.at(-1).req.includes('first') })), x = longFilters({ D: L, state: { plan: {}, profile: {} }, where: () => null }), yes = (f) => x.pick(all, { ...LONG, ...f }).yes;
+  const rare = yes({ when: ['rare'] }); assert.ok(rare.length > 50 && rare.every((r) => !regularity(r.g, L).regular)); assert.equal(rare.length + yes({ reg: true }).length, yes({}).length, 'the two are opposites');
+  const now = yes({ when: ['next', 'rare'] }); assert.ok(now.length && now.length < rare.length && now.every((r) => r.terms.has(L.next) && !regularity(r.g, L).regular));
+  const cf = yes({ work: ['cf'] }); assert.ok(cf.length > 20 && cf.every((r) => /cf|some/.test(gradeRecord(r.key, L).v))); const both = yes({ work: ['paper', 'cf'] }); assert.ok(both.length && both.length < cf.length && both.every((r) => cf.includes(r)));
+  for (const f of [{}, { work: ['paper'] }, { when: ['fall'] }, { req: ['exp'] }]) { const n = x.tally(all, { ...LONG, ...f }); assert.equal(n.work.cf ?? 0, yes({ ...f, work: [...(f.work ?? []), 'cf'] }).length, JSON.stringify(f)); assert.equal(n.when.rare ?? 0, yes({ ...f, when: [...(f.when ?? []), 'rare'] }).length, JSON.stringify(f)); }
+});
