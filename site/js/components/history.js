@@ -4,6 +4,7 @@
 import { h } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesLoaded } from '../lib/sizes.js';
+import { recordOf } from '../lib/regular.js';
 
 /** The school year a fall or spring belongs to, by the year it starts in, and as text: 2027 and "2027–28". */
 export const schoolYear = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0);
@@ -14,7 +15,7 @@ export function historyOf(g, D) {
   for (const { code: t } of D.terms) {
     if (t > D.next) continue; const s = seasonOf(t); if (s !== 'fall' && s !== 'spring') continue;
     const y = schoolYear(t), r = rows.get(y) ?? { year: yearText(y), fall: null, spring: null };
-    r[s] = { t, next: t === D.next, off: g.off.filter((o) => o.t === t) }; rows.set(y, r);
+    r[s] = { t, next: t === D.next, off: recordOf(g, D).filter((o) => o.t === t) }; rows.set(y, r);
   }
   return [...rows].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
@@ -30,7 +31,7 @@ function cell(c, g, { on, crn, hope, mark }) {
   const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, a line for each. titles: two classes of a term that are not the same
   return h('td' + (many ? '.hg-many' : ''), { class: cls }, c.off.map((o) => {
     const n = sizeOf(o)?.n;
-    return h('div.hg-class', h('span.hg-who', people(o, hope)), titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `Listed, ${o.cap} seats` : 'Listed')
+    return h('div.hg-class', h('span.hg-who', people(o, hope)), o.g !== g.id ? h('span.hg-n', 'Before the split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `Listed, ${o.cap} seats` : 'Listed')
       : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), !many && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Enrollment not known'), one && o.crn === crn && mine);
   }), !one && mine);
 }

@@ -93,7 +93,7 @@ function plan(el, { D, store, data }) {
   const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m), !o?.prof.length && hope(e) || likely(e, t)].filter(Boolean).join(' · '); };
   const hope = (e) => { const g = e.prof && D.group.get(e.g), n = g ? sizeWith(g, [e.prof], D).replace(/ enrolled.*/, '') : ''; return P.hopeText(e) + (n && `, ${n}`); };
   const likely = (e, t) => { const g = D.group.get(e.g); return !g ? '' : t === 'room' ? whoLine(g, e.season, D).join(' ') : t > next ? whoLine(g, seasonOf(t), D, t).join(' ') : ''; }; // who, and how many enroll, as on the cards of My plan
-  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D)); // as on the cards of My plan
+  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D) ?? P.rareIn(e.g, t, D)); // as on the cards of My plan
   const flag = (e, t) => { const c = clash(e, t); return c && h('div.plan-clash', icon('warn'), h('span', h('span.sr-only', 'Check the semester: '), c.short)); };
   const later = [], line = (e, t, more) => { const el = h('div.small.muted'), fill = () => mountIn(el, words(e, t), more); fill(); later.push(fill); return el; };
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});

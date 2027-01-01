@@ -3,7 +3,7 @@
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { get as read } from '../lib/store.js';
 import { termLabel, seasonOf, lastName, meets } from '../lib/format.js';
-import { regularWords } from '../lib/regular.js';
+import { recordOf, regularWords } from '../lib/regular.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { whoIn } from '../lib/usual.js';
 import { historyGrid, schoolYear, yearText } from './history.js';
@@ -43,7 +43,7 @@ export function whoLine(g, season, D, term) {
     if (w.kind === 'unclear' && season === 'either') return add(w.people.map(name).join(' or '), w.short); // the sheet has who drew how many
     const each = w.people.map((x) => add(name(x), x.short)); return w.kind === 'unclear' ? each.join(each.some((x) => x.includes(',')) ? ', or ' : ' or ') : each.join('; ');
   };
-  if (season !== 'either') return [say(season) || (term ? '' : `No ${season} class on record`)].filter(Boolean);
+  if (season !== 'either') return [say(season) || (term || recordOf(g, D).some((o) => seasonOf(o.t) === season) ? '' : `No ${season} class on record`)].filter(Boolean);
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
   return [f && `Fall: ${f}`, s && `Spring: ${s}`].filter(Boolean).map((x, i, l) => (i < l.length - 1 ? x + '.' : x));
 }
@@ -82,7 +82,7 @@ export function openPlan(g, { D, store, extra }) {
   const noted = (s) => { const { crn, live, ...own } = Object.entries(s.plan).flatMap(([k, l]) => (k >= D.next ? l : [])).find((e) => e.g === g.id) ?? {}; return own; }; // what the student noted about it moves along
   const put = (t, crn) => done(t === D.next ? `${g.title} added to ${NOUN.schedule(D)}.` : `${g.title} added to ${termLabel(t)}.`, (s) => {
     const own = noted(s), was = without(s); if (was) Object.assign(own, was); N.edit(s, t, D, (l) => { l.push({ ...own, ...P.makeEntry(g.id, t, D), ...(crn && { crn }) }); });
-  }, P.conflict(g.id, t, (S().prefs.room?.find((e) => e.g === g.id) ?? noted(S())).prof, D, store.termsOf().filter((x) => x > D.next && !P.isAway(S(), x) && x !== S().profile.start)));
+  }, P.conflict(g.id, t, (S().prefs.room?.find((e) => e.g === g.id) ?? noted(S())).prof, D, store.termsOf().filter((x) => x > D.next && !P.isAway(S(), x) && (x !== S().profile.start || P.isTransfer(S())))));
   const want = (season) => { // no year yet. Its place in the group stays when nothing changes
     const at = planned(g.id, { D, store }); if (at.room && at.season === season) return close();
     const undo = at.room ? P.addToWant(g.id, season) : store.update('plan', (s) => { const own = { ...noted(s), g: g.id }; without(s); P.editRoom(s, D, (l) => P.putIn(l, own, season, 0)); });

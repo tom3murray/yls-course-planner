@@ -28,7 +28,7 @@ test('every course: the number beside a name is from that person\'s own classes 
 });
 test('every course: plan card, sheet and requirement picker say the same names and numbers', () => {
   each((g, s, w, at) => {
-    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D), pick = bySemester(g, D).find((x) => x.toLowerCase().startsWith(s)); if (!w) { assert.match(card[0], /class on record/); assert.equal(pick, undefined, at); return; }
+    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D), pick = bySemester(g, D).find((x) => x.toLowerCase().startsWith(s)); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.deepEqual(card, [], at); else assert.match(card[0], /class on record/); assert.equal(pick, undefined, at); return; }
     const apart = w.people.length > 1 ? w.people.flatMap((x) => nums(x.short)) : nums(w.size); assert.deepEqual(nums(pick), w.kind === 'listed' ? apart : nums(w.size), `${at}: ${pick}`); assert.deepEqual(nums(card[0]), apart, `${at}: ${card}`);
     for (const x of w.people) for (const t of [card[0], pick]) assert.ok(t.includes(lastName(x.names[0])), `${at}: ${t}`);
     assert.equal(/last with/i.test(pick), w.word === 'Last with', at); assert.equal(/last with/i.test(card[0]), w.word === 'Last with', at);

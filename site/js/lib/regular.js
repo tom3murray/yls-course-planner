@@ -6,9 +6,12 @@ const year = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // Fall
 export const seasonChance = (ran, of) => (of ? +(0.05 + 0.75 * (ran / Math.max(2, of)) ** 1.5).toFixed(2) : 0.05);
 /** Is it at least Possible in a coming fall or spring? */
 export const expectedIn = (g, season) => (g.fc?.[season] ?? 0) >= 0.25;
+/** The whole record of a course: its own classes and, for a class that was divided into tracks or renamed by halves (g.was), those from before, when the two were one. Oldest first.
+ *  Everything that says how often a course runs counts these, and the history shows them, so neither says "Not offered" of a term in which it ran undivided. */
+export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < off[0]?.t), ...off] : off; };
 /** {fall: {ran, of}, spring: {ran, of}, years, of, last, regular, season: 'fall' | 'spring' | 'either'}. season: when to plan it. */
 export function regularity(g, D) {
-  const ran = new Set((g.off ?? []).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length }; };
+  const ran = new Set(recordOf(g, D).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length }; };
   const fall = side('fall'), spring = side('spring'), all = [...new Set(D.terms.map((t) => year(t.code)))].sort(), on = new Set([...ran].map(year)), years = all.filter((y) => on.has(y)).length;
   // Regular: every school year, or the same semester three times or both of the last two times, which is all that a newer course can show.
   const lately = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s).slice(-2); return l.length > 1 && l.every((t) => ran.has(t.code)); };
