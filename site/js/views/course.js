@@ -1,9 +1,11 @@
-// One course: when can I take it, and with whom? Next semester's class with its button, beside when to expect it again;
-// then what it is about, and every past class side by side.
+// One course: when can I take it, and with whom? Its record, one row for each school year, under our estimate for the two terms to come, and beside that what one can do.
+// Then every class it had with all its facts, and what it is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
-import { historyTable } from '../components/history.js';
+import { historyGrid } from '../components/history.js';
+import { historyTable } from '../components/offered.js';
+import { usualLine } from '../components/coursepane.js';
 import { planButton, planWords } from '../components/addplan.js';
 import { notesOf, limitOf, toggle } from '../components/offer.js';
 import { loadOld } from '../lib/old.js';
@@ -13,7 +15,6 @@ import { loadEvals } from '../lib/evals.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { whoIn } from '../lib/usual.js';
-import { regularWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
@@ -63,10 +64,10 @@ export async function mount(el, { D, store, params }) {
   // Each name with the size of that professor's own classes in that semester (lib/usual.js), because the size follows the professor more than the course.
   const guess = (t) => {
     const p = fc(t), w = p >= 0.25 && whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], big = (n) => [', ', h('b', n || (sizesLoaded() ? 'enrollment not known yet' : ''))];
-    return h('li', h('span', termLabel(t)), h('span', p < 0.25 ? chance(p) : [`${chance(p)}. `,
+    return h('li', h('span', h('strong', termLabel(t)), ', our estimate'), h('span', p < 0.25 ? chance(p) : [`${chance(p)}. `,
       w && w.kind === 'many' ? ['Several professors', big(w.size)] : l.length === 1 ? [`${w.word} ${l[0].text}`, big(w.size)] : l.length ? ['Varies: ', l.slice(0, 2).map((x, i) => [i ? '; ' : '', x.text, big(x.size.replace(' enrolled', ''))])] : 'Professor not clear yet']));
   };
-  const when = h('ul.course-when'), drawWhen = () => mountIn(when, !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess));
+  const usual = h('p'), record = h('div'), when = h('ul.course-when'), drawWhen = () => { mountIn(when, ahead.map(guess)); mountIn(record, historyGrid(g, D)); usual.textContent = usualLine(g, D) + '.'; };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
@@ -93,12 +94,13 @@ export async function mount(el, { D, store, params }) {
 
   el.append(h('div.page.course',
     back, h('h1', g.title),
-    h('div.course-lede', facts),
-    h('div.course-cols' + (listed.length ? '' : '.is-one'),
-        listed.length > 0 && h('section.panel', h('h2', nextName), h('ul.course-secs', secs.slice(0, 3)), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3)))),
-        h('section.panel', h('h2', 'When to expect it'), when, h('p.small.muted', `${regularWords(g, D)}. Later terms are our estimate from past classes.`), planSays, planBtn),
-      h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses')))),
+    h('div.course-lede', usual, facts),
+    h('div.course-cols',
+      h('section', h('h2', 'When it is offered'), when, record),
+      h('section.panel', h('h2', nextName), listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not offered'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
+        h('div.course-later', h('h2', 'Another semester'), planSays, planBtn))),
     h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D })),
+    h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses'))),
     h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'Your note')), note)));
 
   paint();

@@ -1,0 +1,34 @@
+/* Past offerings table (components/offered.js). Its own width decides between a table and cards, so it also fits a dialog. */
+.past{display:block;container:past/inline-size}
+.past table{font-size:15px;line-height:1.4}
+.past th,.past td{padding:12px 20px 12px 0;vertical-align:baseline}
+.past thead th{padding-block:8px;font-size:14px;white-space:nowrap;border-bottom-color:var(--edge)}
+.past tbody th{color:var(--ink);font-size:15px;font-weight:600}.past:not(.past-by-class) tbody .past-term{font-weight:500}.past-term{white-space:nowrap}
+.past-with{display:block;font-size:14px;font-weight:400;color:var(--muted)}.past .past-with a{color:inherit}.past-class{min-width:200px}
+.past-sec{display:block;font-size:14px;font-weight:400;color:var(--muted)}
+.past :is(td,tbody th) a{color:var(--ink);text-decoration-color:var(--edge);text-underline-offset:3px}.past :is(td,tbody th) a:hover{color:var(--link);text-decoration-color:currentColor}
+.past-prof{min-width:140px}.past-name{white-space:nowrap}.past-meets span,.past-work,.past-type,.past-limit,.past-n,.past-cap{white-space:nowrap}
+.past-card{display:none}
+.past :is(.past-units,.past-n,.past-cap,.past-rate){text-align:right}
+.past tr>:last-child{padding-right:0}.past .past-n{padding-right:0;padding-left:8px}.past .past-cap{padding-left:16px}.past .past-rate{padding-right:12px}
+.past thead .past-n{color:var(--ink);font-weight:700}
+.past-n strong{font-size:16px;font-weight:700}
+.past-more{margin-top:var(--s3)}.past-more[hidden]{display:none}
+.past-quiet{color:var(--muted)}
+/* A tight table: words may wrap before anything is cut off. */
+@container past (max-width:1150px){.past table{font-size:14px}.past th,.past td{padding-right:14px}.past-prof{min-width:110px}.past-work,.past-type,.past-limit,.past thead th{white-space:normal}.past-n .past-quiet{white-space:normal}}
+/* Paper keeps the table, however narrow. */
+@media screen{@container past (max-width:899px){
+.past table,.past tbody{display:block}.past thead{display:none}
+.past tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.past.past tbody tr>*{display:block;order:9;padding:0;border:0;text-align:left;min-width:0;white-space:normal;color:var(--muted)}
+.past-card{display:inline}
+.past.past tbody .past-term{order:1;flex:1 1 auto;color:var(--ink);font-size:16px}.past-sec{display:inline}
+.past.past tbody .past-n{order:2;color:var(--ink)}
+.past.past tbody .past-cap{order:3}.past.past .past-n:not(.is-none)+.past-cap{margin-left:-9px}.past.past tbody .is-none{display:none}
+.past.past tbody .past-prof{order:4;flex:1 0 100%;color:var(--ink)}.past.past tbody .past-units{order:5}
+.past.past tbody .past-meets{order:6;flex:1 1 calc(100% - 76px)}.past .past-meets span{display:inline-block;white-space:normal}
+.past.past tbody .past-class{order:0;flex:1 0 100%;color:var(--ink);font-size:16px}.past.past-by-class tbody .past-term{font-size:15px}.past-by-class tbody tr::before{content:"";order:4;flex:1 0 100%}
+}}
+@media print{.past.past table{font-size:8.5pt}.past.past tbody th{font-size:inherit}.past.past :is(th,td){padding:5px 8px 5px 0;white-space:normal!important;min-width:0}.past.past thead th{font-size:8pt}.past.past :is(.past-term,.past-meets span){white-space:nowrap!important}}
+@media(min-width:761px){.past-with a{padding-block:1px 5px;outline-offset:0}}
