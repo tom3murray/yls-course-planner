@@ -98,7 +98,7 @@ export function unitPick(o, ctx, props) {
 export function nextFor(o, { id, dates }, how = enrollHow(o)) {
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
   const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
-  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Seats are limited. Unless you have one, look for an open seat on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`}.`;
+  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `If you have no seat yet, look on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`}.`;
   const permission = /permission/i.test(how), apply = /application/i.test(how), when = early ? 'and rank it when you bid' : id === 'adddrop' ? 'now' : `before ${day}`;
   return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} ${when}.` : 'Its description on YLS:Courses says how to apply.';
 }
@@ -163,4 +163,4 @@ export function classTable(list, { D, store, tones, onRemove, step, label = 'My 
 // The details dialog comes with its own file. It is fetched while the browser is idle, so that it opens at once.
 const details = () => Promise.all([import('./details.js'), loadAll()]).then(([m]) => m); // it lists the earlier terms too
 let wanted = 0; // the class asked for last. The first time the file takes a moment, and by then the student may have pressed another, or left the page
-export const openOffering = (o, ctx) => { const my = ++wanted, page = () => location.hash.split('/')[1], at = page(); return details().then((m) => my === wanted && page() === at && m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Check your connection and try again.'); }); };
+export const openOffering = (o, ctx) => { const my = ++wanted, page = () => location.hash.split('/')[1], at = page(); return details().then((m) => my === wanted && page() === at && m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Try again.'); }); };

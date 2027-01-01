@@ -1,5 +1,4 @@
-// historyTable(gid, {D}): every time a course was offered, side by side. It answers "what is this class really
-// like?", above all how many people were in it. profTable(p, {D}): the same table for every class one professor taught.
+// profTable(p, {D}): every class one professor teaches or taught, newest first, with all its facts, above all how many people were in it.
 // On a narrow page or in a dialog each offering becomes a card (css/views/offered.css).
 // A custom element, so it listens for enrollment and evaluations only while it is on screen.
 import { honorsWords } from '../lib/honors.js';
@@ -15,11 +14,11 @@ const cell = (cls, ...kids) => h('td.' + cls, { role: 'cell' }, ...kids);
 const extra = (text) => h('span.past-card', text);
 const quiet = (text) => h('span.past-quiet', text);
 
-function row(o, { D, multi, rated, slugs, loading, prof, gid }) {
+function row(o, { D, multi, rated, slugs, loading, prof }) {
   const s = sizeOf(o, D), n = s?.n, cap = s?.cap, wait = loading && o.t < D.next, // an empty cell of the right height until the number arrives
     said = honorsWords(o, o.t < D.next ? s : null), old = said === 'None then', limit = old ? 'None' : said, coming = o.t >= D.next;
   const names = (list) => list.map((n, i, l) => [i ? ' ' : '', h('span.past-name', slugs.has(n) ? h('a', { href: '#/prof/' + encodeURIComponent(slugs.get(n)) }, n) : n, i < l.length - 1 && ',')]);
-  const term = [termLabel(o.t), multi && h('span.past-sec', ` Section ${o.sec}`), gid && o.g !== gid && h('span.past-sec', ' Before the split')], others = prof && o.prof.filter((n) => n !== prof);
+  const term = [termLabel(o.t), multi && h('span.past-sec', ` Section ${o.sec}`)], others = prof && o.prof.filter((n) => n !== prof);
   const rating = rated && evalFor(o)?.rating;
   return h('tr', { role: 'row', 'data-id': o.id },
     prof ? [h('th.past-class', { role: 'rowheader', scope: 'row' }, h('a', { href: '#/course/' + encodeURIComponent(o.g) }, o.title), others.length > 0 && h('span.past-with', 'With ', names(others))), cell('past-term', term)]
@@ -46,15 +45,10 @@ if (typeof customElements !== 'undefined' && !customElements.get('course-offered
   });
 }
 
-/** gid: course id. */
-export function historyTable(gid, { D }) {
-  const g = D.group.get(gid), off = g?.off ?? [], before = D.group.get(g?.was)?.off.filter((o) => o.t < off[0]?.t) ?? []; // was: the class this one was a part of
-  return table([...before, ...off], { D, label: 'Past offerings', gid: g?.id });
-}
 /** p: a professor from D.profs. */
 export const profTable = (p, { D }) => table(p.off, { D, label: `Classes taught by ${p.name}`, prof: p.name });
 
-function table(offerings, { D, label, prof, gid }) {
+function table(offerings, { D, label, prof }) {
   const list = [...offerings].sort((a, b) => b.t.localeCompare(a.t) || a.title.localeCompare(b.title) || String(a.sec).localeCompare(String(b.sec)));
   // Section numbers help only where they differ; some terms number every section 01.
   const secs = new Map(), key = (o) => o.t + o.g; for (const o of list) secs.set(key(o), (secs.get(key(o)) ?? new Set()).add(o.sec));
@@ -66,7 +60,7 @@ function table(offerings, { D, label, prof, gid }) {
     mountIn(el,
       h('table', { role: 'table', 'aria-label': label },
         h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map(([t, c, title]) => h('th', { role: 'columnheader', scope: 'col', class: c, title }, t)))),
-        h('tbody', { role: 'rowgroup' }, (all ? list : list.slice(0, SHOWN)).map((o) => row(o, { D, multi: secs.get(key(o)).size > 1, rated, slugs, loading: !sizesLoaded() && !el.gaveUp, prof, gid })))),
+        h('tbody', { role: 'rowgroup' }, (all ? list : list.slice(0, SHOWN)).map((o) => row(o, { D, multi: secs.get(key(o)).size > 1, rated, slugs, loading: !sizesLoaded() && !el.gaveUp, prof })))),
       !all && h('button.btn.past-more', { type: 'button', onClick: () => { all = true; el.draw(); el.querySelectorAll('tbody tr')[SHOWN]?.querySelector('a')?.focus(); } }, `Show all ${list.length}`));
     if (focus && !el.contains(document.activeElement)) el.querySelector('a,button')?.focus({ preventScroll: true });
   };

@@ -13,7 +13,7 @@ export function saveFile(name, type, text) {
 }
 export async function copyText(text, input) {
   try { await navigator.clipboard.writeText(text); toast('Link copied'); }
-  catch { input?.select(); toast('Select the link and copy it with your keyboard or the share menu.'); }
+  catch { input?.select(); toast('Select the link, then copy it.'); }
 }
 // Link field with Copy and, where the device has one, the system share sheet.
 export function linkBox(url, title) {
@@ -54,11 +54,11 @@ export async function openShare({ D, store, kind, term }) {
   let obj, list = [], which = '';
   if (kind === 'schedule') {
     list = picksOf(term, undefined, s).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
-    if (!list.length) return toast('Add a class to this schedule first, then share it.');
+    if (!list.length) return toast('Add a class first, then share.');
     const x = schedOf(term, s); if (shownScheds(term, s).length > 1) which = schedLabel(term, undefined, s);
     obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '' };
   } else {
-    const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class to your plan first, then share it.');
+    const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
     obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
   }

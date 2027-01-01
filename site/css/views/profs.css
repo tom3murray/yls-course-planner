@@ -1,8 +1,8 @@
 /* Professor list */
-.profs .input{max-width:520px;margin-bottom:var(--s3)}.profs .vlist{max-width:820px}
+.profs .input{max-width:520px;margin-bottom:var(--s3)}
 .profs .prof-row{padding:11px 0;border-top:1px solid var(--line)}.profs .prof-row h2{font-size:16px;margin:0;line-height:1.35}.profs .prof-row h2 a{color:var(--ink);text-decoration:none}.profs .prof-row h2 a:hover{color:var(--link);text-decoration:underline}
 .profs .prof-row p{margin:0;max-width:none;font-size:15px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prof-page h1{margin-bottom:0}.prof-page .prof-now{color:var(--muted);margin-bottom:var(--s5)}
-@media(max-width:760px){.profs .prof-row p{white-space:normal}}
-/* How this works */
-@media(min-width:1000px){.about-parts{display:grid;grid-template-columns:repeat(2,minmax(0,68ch));gap:0 var(--s6)}}.about section{margin-top:var(--s4)}.about section p{font-size:15px;margin-bottom:var(--s2)}
+@media(min-width:761px){.profs .prof-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.6fr);gap:var(--s5);align-items:baseline}}@media(max-width:760px){.profs .prof-row p{white-space:normal;line-height:1.4}}
+/* About this site */
+@media(min-width:1000px){.about-parts{display:grid;grid-template-columns:repeat(2,minmax(0,68ch));gap:var(--s2) var(--s6);justify-content:space-between}}.about section{margin-top:var(--s4)}.about section p{font-size:15px;margin-bottom:var(--s2)}

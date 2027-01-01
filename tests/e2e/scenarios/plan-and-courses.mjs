@@ -194,31 +194,29 @@ export default {
       if (where === 'details') { // who and how many, and the rest is one press away
         const list = root.locator('.offer-past'), size = sizes[past.at(-1).t][past.at(-1).crn][0]; await list.getByText(new RegExp(`^${size} enrolled`)).first().waitFor(); assert.match(await list.innerText(), /(Fall|Spring) \d{4}/); assert.ok(await root.getByRole('link', { name: 'Course page' }).isVisible()); await s.close(); continue;
       }
-      const table = root.getByRole('table', { name: 'Past offerings' }); await table.waitFor();
-      const heads = (await table.locator('thead th').allTextContents()).map((x) => x.trim());
-      assert.deepEqual(heads, ['Term', 'Professor', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats'], label);
-      const all = root.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
-      await s.page.waitForFunction((id) => /\d/.test(document.querySelector(`tr[data-id="${id}"] .past-n`)?.textContent ?? ''), past[0].id);
-      assert.equal(await table.locator('tbody tr').count(), g.off.length, 'every offering is listed, ' + label);
-      for (const o of past) {
-        const tr = table.locator(`tr[data-id="${o.id}"]`), text = (await tr.innerText()).replace(/\s+/g, ' '), [n, cap] = sizes[o.t][o.crn], seats = o.cap ?? cap;
-        const cell = async (h) => (await tr.locator('th,td').nth(heads.indexOf(h)).innerText()).replace(/\s+/g, ' ').trim(), at = `${o.id}, ${label}: ${text}`;
-        assert.ok((await cell('Term')).startsWith(termLabel(o.t)), at);
-        for (const p of o.prof) assert.ok((await cell('Professor')).includes(p), 'professor ' + at);
-        assert.equal((await cell('Units')).replace(/ units?$/, ''), units(o).replace(/ units?$/, ''), 'units ' + at);
-        assert.equal((await cell('Meets')).replace(/;\s*/g, '; '), o.m.length ? meets(o.m) : 'No set time', 'meets ' + at);
-        assert.match(await cell('Exam or paper'), !o.ev ? /Not posted|Exam/ : /exam/i.test(o.ev) ? /exam/i : /paper/i.test(o.ev) ? /paper/i : /./, 'work ' + at);
-        assert.ok((await cell('Enrollment type')).startsWith(ENROLL[o.en]), 'type ' + at);
-        assert.match(await cell('Honors limit'), o.gm === 3 ? /Credit\/fail/ : o.t < '202503' ? /^((Honors limit: )?None)?$/ : o.hl === 1 || n > 15 ? /40%/ : /Usually none|Not stated/, 'limit ' + at);
-        assert.equal((await cell('Enrolled')).match(/\d+/)?.[0], String(n), 'enrolled ' + at);
-        if (seats) assert.equal((await cell('Seats')).match(/\d+/)?.[0], String(seats), 'seats ' + at);
+      const more = root.getByRole('button', { name: 'Show times, units and seats' }), record = root.locator('.course-record'); // on a phone the facts wait behind one button
+      await record.getByText(/^\d+ enrolled$/).first().waitFor(); assert.equal(await more.isVisible(), width < 761, label);
+      if (width < 761) { assert.equal(await record.locator('.course-facts').first().isVisible(), false); await more.click(); assert.equal(await root.getByRole('button', { name: 'Hide times, units and seats' }).getAttribute('aria-expanded'), 'true'); }
+      for (const fold of await record.locator('.hg-many summary').all()) await fold.click();
+      assert.equal(await root.getByRole('table').count(), 1, 'the history is told once, ' + label);
+      assert.equal(await record.locator('.hg-class').count(), g.off.length, 'every offering is there, ' + label);
+      for (const o of g.off) {
+        const box = record.locator(`[data-id="${o.id}"]`), text = (await box.innerText()).replace(/\s+/g, ' '), [n, cap] = sizes[o.t]?.[o.crn] ?? [], seats = o.cap ?? cap, at = `${o.id}, ${label}: ${text}`, has = (re, what) => assert.match(text, re, `${what} ${at}`);
+        for (const p of o.prof) assert.ok(text.includes(o.prof.length > 2 ? p.split(' ').at(-1) : p), 'professor ' + at);
+        assert.ok(text.includes(units(o).replace('–', ' to ')), 'units ' + at); assert.ok(text.includes(o.m.length ? meets(o.m) : 'No set time'), 'meets ' + at);
+        has(!o.ev ? /exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, 'work'); has(new RegExp(o.en === 'clinic' ? 'clinic' : `${ENROLL[o.en]} enrollment`, 'i'), 'type');
+        has(o.gm === 3 ? /credit\/fail/i : o.t < '202503' ? /no Honors cap then/ : o.hl === 1 || n > 15 ? /40% Honors cap/ : /Honors cap/, 'limit');
+        if (o.t !== next && n != null) has(new RegExp(`\\b${n} enrolled`), 'enrolled'); if (seats) has(new RegExp(`\\b${seats} seats?`), 'seats');
       }
-      // Two meeting times on one line need a space between them.
-      const joined = await table.locator('.past-meets').evaluateAll((l) => l.filter((c) => /;\S/.test(c.innerText) && [...c.children].some((e, i) => i && Math.abs(e.getBoundingClientRect().y - c.children[i - 1].getBoundingClientRect().y) < 2)).map((c) => c.innerText));
-      if (joined.length) t.note(`meeting times run together, ${label}: ${joined[0]}`);
       const sideways = await s.page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open] .dialog-body')].at(-1) ?? document.documentElement; return d.scrollWidth - d.clientWidth; });
       assert.ok(sideways <= 1, `nothing is cut off at the side, ${label}: ${sideways}px`);
     }
+  },
+  async 'the course page says how to get into a clinic and whether one can leave it, in the words of the pane'(t) {
+    const s = await t.open({ width: 1440, height: 900 }), p = s.page, id = 'media-freedom-and-information-access-clinic', title = data.group.get(id).title; await s.goto('courses');
+    await p.getByRole('searchbox').first().fill(title); await p.locator(`.crow[data-gid="${id}"] h2 a`).first().click();
+    const line = p.locator('.pane-facts p').filter({ hasText: /permission.*application/ }); await line.waitFor(); const said = (await line.innerText()).trim(); assert.match(said, /You cannot drop it once you enroll\.$/);
+    await nav(p, 'course/' + id); await p.locator('.course-side').getByText(said, { exact: true }).waitFor();
   },
   async 'course page adds to the schedule when listed, and to the plan when not'(t) {
     const all = data.groups.map((x) => data.group.get(x.id)), here = (x) => x.off.filter((o) => o.t === next).length;
@@ -247,9 +245,9 @@ export default {
     assert.equal(await table.locator('tbody tr').count(), data.prof.get(prof).off.length, 'every class they taught');
     assert.deepEqual((await table.locator('thead th').allTextContents()), ['Class', 'Term', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats']);
     assert.ok((await table.locator('tbody .past-term').allTextContents()).every((x) => /\d{4}/.test(x)), 'the term is on every row');
-    await table.locator('tbody th > a').first().click(); await s.page.getByRole('table', { name: 'Past offerings' }).waitFor();
-    await s.page.locator('.past-prof a').first().click(); await s.page.getByRole('table', { name: /^Classes taught by/ }).waitFor();
-    await s.page.getByRole('link', { name: 'Back' }).click(); await s.page.getByRole('table', { name: 'Past offerings' }).waitFor();
+    await table.locator('tbody th > a').first().click(); await s.page.locator('.course-record .hg-who a').first().waitFor();
+    await s.page.locator('.course-record .hg-who a').first().click(); await s.page.getByRole('table', { name: /^Classes taught by/ }).waitFor();
+    await s.page.getByRole('link', { name: 'Back' }).click(); await s.page.locator('.course-record .hg-who a').first().waitFor();
   },
   async 'the sheet of a planned course shows its history and the choice together, folds long lists of sections, and opens at its top'(t) {
     for (const [width, height] of [[1280, 720], [390, 844], [320, 568]]) {
@@ -324,7 +322,7 @@ export default {
   },
   async 'after choosing a class, a message shows where the courses already wanted are'(t) {
     const s = await t.open({ width: 390, height: 844, state: { ...OLD, profile: {} } }); await s.goto('plan'); await s.page.getByRole('button', { name: /^1L/ }).click();
-    await s.page.getByText('Your 3 courses are under your terms, in Want to take.').waitFor(); await s.page.getByRole('button', { name: 'Show', exact: true }).click(); await s.page.waitForFunction(() => { const r = document.querySelector('.plan-room h2').getBoundingClientRect(); return r.top >= 0 && r.top < 400; });
+    await s.page.getByText('Your 3 courses are in Want to take.').waitFor(); await s.page.getByRole('button', { name: 'Show', exact: true }).click(); await s.page.waitForFunction(() => { const r = document.querySelector('.plan-room h2').getBoundingClientRect(); return r.top >= 0 && r.top < 400; });
   },
   async 'Want to take: courses are added from the plan, and offered first where a term has space'(t) {
     const s = await t.open({ state: { ...OLD, interest: {} } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog'), box = room(s); assert.ok((await box.boundingBox()).height < 60, 'empty, it is one line'); assert.match(await box.innerText(), /Courses you want, before you know the year/);

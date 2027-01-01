@@ -70,7 +70,7 @@ function schedule(el, { D, store, data }) {
   function copy(i) {
     const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)); x.list[i].picks = list.map((o) => o.crn); x.active = i; });
     const kept = store.schedOf(term).list.some((x, k) => k !== i && x.picks.length);
-    toast(kept ? `Copied to ${store.schedLabel(term, i)}. Your other classes are as you left them.` : 'Copied. You can now change it as you like.', { label: 'Undo', onClick: undo });
+    toast(kept ? `Copied to ${store.schedLabel(term, i)}.` : 'Copied to your schedule.', { label: 'Undo', onClick: undo });
   }
   function choose() { // an empty schedule is used without asking
     const l = store.schedOf(term).list, i = l.findIndex((x) => !x.picks.length); if (i >= 0) return copy(i);
@@ -121,7 +121,7 @@ function plan(el, { D, store, data }) {
   // A separate plan gets their later terms. Finished terms and next semester belong to the student and are the same in every plan.
   const intoNew = () => {
     const before = store.plansOf().list.length, undo = store.addPlan(data.name || 'Shared plan', true);
-    if (store.plansOf().list.length === before) return toast('You already have the most plans we can keep. Delete one first.');
+    if (store.plansOf().list.length === before) return toast('No room for another plan. Delete one first.');
     const name = store.plansOf().list.at(-1).name, crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slot = store.schedOf(next).list.findIndex((x, i, l) => !x.picks.length && i !== store.schedOf(next).active);
     let n = 0; const undo2 = store.update('plan', (s) => {
       for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
@@ -129,7 +129,7 @@ function plan(el, { D, store, data }) {
       if (crns.length && slot >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[slot].picks = crns;
       n = copyRoom(s);
     });
-    toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
+    toast(`Saved as ${name}.${crns.length && slot >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
   };
   const every = data.start ? [...new Set([...P.termCodes(theirs, D), ...terms])].filter((t) => !P.isAway(theirs, t) || data.plan[t]?.length).sort() : terms; // a term with nothing in it is said to be empty, never left out
   const mine = open.length > 0 && own() && store.get().profile.start;

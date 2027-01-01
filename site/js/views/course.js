@@ -1,18 +1,18 @@
-// One course: when can I take it, and with whom? First its record, one row for each school year, then our estimate for the two terms to come, and beside that what one can do.
-// Then every class it had with all its facts, and what it is about.
+// One course: when can I take it, and with whom? Its one record has a row for each school year, every class in it with all its facts, then our estimate for the two terms to come.
+// Beside it is what one can do, under it what the course is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { historyGrid } from '../components/history.js';
-import { historyTable } from '../components/offered.js';
 import { usualLine } from '../components/coursepane.js';
 import { planButton, planWords } from '../components/addplan.js';
-import { notesOf, limitOf, toggle } from '../components/offer.js';
+import { notesOf, limitOf, toggle, howIn } from '../components/offer.js';
 import { loadOld } from '../lib/old.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
-import { loadEvals } from '../lib/evals.js';
-import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
+import { honorsWords } from '../lib/honors.js';
+import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { whoIn } from '../lib/usual.js';
 import { someYears } from '../lib/regular.js';
@@ -24,6 +24,13 @@ const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) 
 const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', x]);
 
 const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a school year, by the fall it starts in
+/** What a past class was, in two short lines: when it met and for how many units, then exam or paper, how one enrolled, the cap on Honors and the seats. */
+function classFacts(o, next) {
+  const s = sizeOf(o), cap = s?.cap || o.cap, w = honorsWords(o, s), work = workWords(o), rating = evalsLoaded() && evalFor(o)?.rating, low = (x) => x[0].toLowerCase() + x.slice(1);
+  const honors = { 'Credit/fail': 'credit/fail', 'None then': 'no Honors cap then', None: 'no Honors cap', 'Usually none': 'usually no Honors cap', 'Not stated': 'Honors cap not stated' }[w] ?? w.replace('40%', '40% Honors cap');
+  const second = [work === 'None' ? 'No exam or paper' : work, o.en === 'clinic' ? 'clinic' : ENROLL[o.en] && `${low(ENROLL[o.en])} enrollment`, honors, o.t !== next && (cap ? `${cap} ${cap === 1 ? 'seat' : 'seats'}` : 'seats not posted'), rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean);
+  return h('div.course-facts', h('p', `${o.m.length ? meets(o.m) : 'No set time'}, ${units(o).replace('–', ' to ')}`), h('p', second.join(', ')));
+}
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function mount(el, { D, store, params }) {
@@ -44,7 +51,9 @@ export async function mount(el, { D, store, params }) {
     pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];
   const profLink = (n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; };
-  const about = (o) => [units(o), workWords(o) !== 'None' && workWords(o).toLowerCase(), o.en === 'clinic' ? 'clinic' : ENROLL[o.en] && `${ENROLL[o.en].toLowerCase()} enrollment`].filter(Boolean).join(', ');
+  const about = (o) => [units(o), workWords(o) !== 'None' && workWords(o).toLowerCase(), o.en === 'clinic' ? 'clinic' : ['open', 'limited'].includes(o.en) && `${ENROLL[o.en].toLowerCase()} enrollment`].filter(Boolean).join(', ');
+  // How to get in, and whether one can get out, in the words of the pane beside the list (rulesOf in components/coursepane.js). For a clinic its description says it.
+  let texts = null; const rules = (o) => { const l = [o.en === 'permission' ? 'Needs the instructor’s permission' : o.en === 'clinic' && texts && howIn(texts[o.crn]), o.req.includes('nodrop') && 'You cannot drop it once you enroll'].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
 
   // ---- next semester: each class with its own button
   const picks = () => picksOf(next).map((c) => D.offering.get(`${next}-${c}`)).filter(Boolean);
@@ -53,7 +62,7 @@ export async function mount(el, { D, store, params }) {
     const box = h('li'), names = o.prof.length > 4 ? [...o.prof.slice(0, 3).map(profLink), `${o.prof.length - 3} others`] : o.prof.map(profLink);
     box.paint = () => {
       const on = picksOf(next).includes(o.crn), had = box.contains(document.activeElement), note = !on && notesOf(o, ctx).find((n) => /overlap/i.test(n.text)), any = listed.some((x) => picksOf(next).includes(x.crn));
-      mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')),
+      mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')), rules(o) && h('p', rules(o)),
         note && h('p.course-note', note.text),
         on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn', { type: 'button', onClick: () => { const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
           : h('button.btn' + (any || listed.length > 1 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => addToSchedule(o) }, 'Add to schedule'));
@@ -74,11 +83,22 @@ export async function mount(el, { D, store, params }) {
   };
   // It follows the record as one more school year, so that one reads down a column from what was to what to expect.
   const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));
-  const usual = !listed.length && h('p'), record = h('div'), drawWhen = () => { mountIn(record, historyGrid(g, D)); if (!tracks.length) record.querySelector('table').append(estimate()); if (usual) usual.textContent = usualLine(g, D); };
+  const usual = !listed.length && h('p'), record = h('div.course-record'), drawWhen = () => {
+    const key = record.contains(document.activeElement) && document.activeElement.getAttribute('href'), grid = historyGrid(g, D);
+    for (const box of grid.querySelectorAll('.hg-class')) {
+      const o = D.offering.get(box.dataset.id); box.append(classFacts(o, next));
+      o.prof.forEach((n, i) => { const x = box.querySelectorAll('.hg-who>*')[i], id = profId(n, D); if (x && D.prof.has(id)) x.replaceWith(h('a' + (o.prof.length > 2 ? '.is-team' : ''), { href: '#/prof/' + encodeURIComponent(id), 'aria-label': n }, x.textContent)); });
+    }
+    if (!tracks.length) grid.append(estimate()); mountIn(record, grid); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
+    if (usual) usual.textContent = `${usualLine(g, D)} ${rules(latest)}`;
+  };
+  // A phone shows who and how many, and the rest of the facts when asked. A wider screen has room for all of it.
+  const more = h('button.btn.link.course-all', { type: 'button', 'aria-expanded': 'false', onClick: () => { const on = record.classList.toggle('is-full'); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? 'Hide times, units and seats' : 'Show times, units and seats'; } }, 'Show times, units and seats');
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
-  drawWhen(); sized.then(() => { drawWhen(); paint(); });
+  const again = () => { drawWhen(); paint(); }; addEventListener('evals-changed', again);
+  drawWhen(); sized.then(again); loadDesc(latest.t).then((m) => { texts = m; again(); }, () => {});
 
   // ---- note
   let timer, typed = false; const note = h('textarea.input', { id: 'course-note', rows: 3, placeholder: 'Only you can see this.', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(saveNote, 400); }, onChange: () => saveNote() });
@@ -93,7 +113,7 @@ export async function mount(el, { D, store, params }) {
       for (const o of [...g.off].reverse()) {
         const html = (await loadDesc(o.t))[o.crn]; if (!html) continue;
         const text = descNode(html), more = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('is-folded'); more.remove(); text.tabIndex = -1; text.focus({ preventScroll: true }); } }, 'Read all of it');
-        mountIn(desc, o.t !== latest.t && h('p.small.muted', `From ${termLabel(o.t)}.`), text); if (text.offsetHeight > 260) { text.classList.add('is-folded'); text.after(more); } return;
+        mountIn(desc, o.t !== latest.t && h('p.small.muted', `From ${termLabel(o.t)}.`), text); if (text.offsetHeight > (matchMedia('(min-width:901px)').matches ? 420 : 260)) { text.classList.add('is-folded'); text.after(more); } return;
       }
       mountIn(desc, h('p.muted', 'The catalog has no description for this course.'));
     } catch { mountIn(desc, h('p.muted', 'The description did not load. Check your connection, then reload.')); }
@@ -103,14 +123,13 @@ export async function mount(el, { D, store, params }) {
     back, h('h1', g.title),
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
     h('div.course-cols',
-      h('section', record, h('div.course-lede', usual, facts)),
-      h('section.panel', h('h2', nextName), listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
-        h('div.course-later', h('h2', 'Another semester'), planSays, planBtn))),
-    h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D })),
-    h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses'))),
-    h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'Your note')), note)));
+      h('section', record, more, h('div.course-lede', usual, facts)),
+      h('div.course-side', h('section.panel', h('h2', nextName), listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
+        h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
+      h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses'))),
+      h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'Your note')), note)))));
 
   paint();
   const off = store.subscribe(() => { paint(); if (!typed) note.value = store.get().notes[g.id] ?? ''; });
-  return { unmount() { off(); saveNote(); } };
+  return { unmount() { off(); removeEventListener('evals-changed', again); saveNote(); } };
 }

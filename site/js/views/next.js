@@ -54,7 +54,7 @@ export function mount(el, { D, store }) {
   function another() { // a second or third schedule, beside the one on screen
     const x = store.schedOf(term), was = x.active, i = [0, 1, 2].find((k) => !shown().includes(k));
     const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { y.list[was].open = true; Object.assign(y.list[i], { picks: [...picks], open: true }); y.active = i; });
-      toast(`This is ${label(i)}. ${label(was)} has not changed.`, { label: 'Undo', onClick: undo }); };
+      toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo }); };
     dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is. You can switch between the two and compare them.'),
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
   }
@@ -70,7 +70,7 @@ export function mount(el, { D, store }) {
   const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', needs || 'Units, clashes and exams appear as you add.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
-    const was = label(), undo = store.setActive(term, i); toast(`${label(i)} is in use. ${was} has not changed.`, { label: 'Undo', onClick: undo });
+    const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {

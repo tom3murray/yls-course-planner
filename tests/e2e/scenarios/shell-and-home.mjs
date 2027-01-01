@@ -46,6 +46,17 @@ export default {
     await undo.focus(); await s.page.clock.runFor(30000); assert.equal(await undo.count(), 1, 'kept while focused');
     await s.page.locator('main a').first().focus(); await s.page.clock.runFor(11000); assert.equal(await undo.count(), 0);
   },
+  async 'a message covers no title, tab or fixed button, and the focus goes back after Undo'(t) {
+    const st = { v: 1, profile: { start: '202603', grad: '202905' } }, hit = (p, sel) => p.evaluate((q) => { const r = document.querySelector('.toast').getBoundingClientRect(); return [...document.querySelectorAll(q)].filter((e) => { const b = e.getBoundingClientRect(); return b.height && b.left < r.right && b.right > r.left && b.top < r.bottom - 1 && b.bottom > r.top + 1; }).map((e) => e.className || e.localName); }, sel), fixed = '.top-in, .tabs, .cbar, dialog[open] .dialog-head, dialog[open] .plan-pickfoot';
+    for (const [width, height] of [[390, 844], [1440, 900], [1280, 720]]) {
+      const s = await t.open({ width, height, state: st }), p = s.page, toast = p.locator('.toast'); await s.goto('courses');
+      const add = p.getByRole('button', { name: /^Add to plan/ }).first(), name = (await add.getAttribute('aria-label')).replace('Add to plan: ', ''); await add.focus(); await p.keyboard.press('Enter'); await toast.waitFor();
+      assert.deepEqual(width > 760 ? (await hit(p, '.top-in, .tabs a')) : await hit(p, fixed), [], `courses at ${width}`); await toast.getByRole('button', { name: 'Undo' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+      assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Add to plan: ' + name, 'back to the button that was pressed');
+      await t.nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course/ }).first().click(); await p.getByRole('dialog').getByRole('button', { name: /^Add / }).first().click(); await toast.waitFor(); await p.waitForTimeout(100);
+      assert.deepEqual(await hit(p, 'dialog[open] .dialog-head, dialog[open] .plan-pickfoot'), [], `picker at ${width}`); const b = await toast.boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= height, 'on the screen'); await s.close();
+    }
+  },
   async 'Back returns to the same row of a long list'(t) {
     for (const width of [1280, 390]) {
       const s = await t.open({ width });
@@ -97,7 +108,7 @@ export default {
       await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });
-      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Backup and evaluations', 'How this works']);
+      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Backup and course evaluations', 'About this site']);
       await menu.getByRole('link', { name: 'Professors' }).click();
       await s.page.waitForFunction(() => location.hash === '#/profs'); assert.ok(!(await menu.isVisible()), 'the menu closes');
     }

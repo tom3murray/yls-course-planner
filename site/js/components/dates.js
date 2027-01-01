@@ -65,7 +65,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
     if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : D.next; }
     close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: joint ? [...away].filter((t) => t > start && t <= grad).sort() : [], credit: c });
-    toast(first ? `Your plan runs from ${termLabel(start)} to ${termLabel(grad)}.` : 'Your dates are saved.', { label: 'Undo', onClick: undo }); onDone?.();
+    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.` : 'Dates saved.', { label: 'Undo', onClick: undo }); onDone?.();
   } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(D, !on).findIndex((x) => x.start === start); transfer = on; if (on) credit.open = true;
     if (start) { const x = classCards(D, on)[i < 0 ? 1 : i]; start = x.off ? null : x.start; if (start) grad = usual(); } draw();
