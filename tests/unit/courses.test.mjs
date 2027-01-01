@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { barLine, expectWords, runsWords } from '../../site/js/views/courses.js';
+import { barLine, expectWords } from '../../site/js/views/courses.js'; import { runsWords } from '../../site/js/lib/regular.js';
 import { enrollHow } from '../../site/js/components/offer.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'];
 test('the schedule bar says where you stand', () => {

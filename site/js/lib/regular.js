@@ -66,11 +66,16 @@ export function offYear(g, term, D) {
 }
 /** "May skip Fall 2028: ran in fall 2023 and 2025". */
 export const offWords = (g, term, D) => `May skip ${termLabel(term)}: ran in ${seasonOf(term)} ${yearsIn(g, seasonOf(term), D)}`;
-/** "Offered 3 of the last 4 falls", "Offered in spring 2025 and 2027", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
+/** THE ONE SENTENCE for how often a course runs, for every list, row, window and message: "Offered 3 of the last 4 falls", "Offered in spring 2025 and 2027", "Offered every fall and in Spring 2027", "Offered once, in Fall 2024".
+ *  It counts recordOf() and leaves out no semester in which the course ran; one that it ran in once is named, so that a class of next semester is never hidden behind "3 of the last 4 falls". */
 export function regularWords(g, D) {
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';
   if (n === 1) return `Offered once, in ${termLabel(r.last)}`;
   for (const [s, x, other] of [['fall', r.fall, r.spring], ['spring', r.spring, r.fall]]) if (x.ran === 2 && x.of > 2 && !x.late && !other.ran) return `Offered in ${s} ${yearsIn(g, s, D)}`; // twice, and nothing else: the years themselves say it best
-  const say = (x, s) => x.ran && (x.ran === x.of ? `every ${s}` : x.late ? `the last 2 ${s}s` : `${x.ran} of the last ${x.of} ${s}s`), f = say(r.fall, 'fall'), s = say(r.spring, 'spring'); // late: only the two most recent, which is why it counts as regular
-  return 'Offered ' + [f, s].filter(Boolean).join(' and ') + (missed(g, D) ? ', not this school year' : '');
+  const say = (x, s) => x.ran && (x.ran === x.of ? `every ${s}` : x.late ? `the last 2 ${s}s` : x.ran === 1 ? `in ${s[0].toUpperCase()}${s.slice(1)} ${yearsIn(g, s, D)}` : `${x.ran} of the last ${x.of} ${s}s`), f = say(r.fall, 'fall'), s = say(r.spring, 'spring'); // late: only the two most recent, which is why it counts as regular
+  return 'Offered ' + [f, s].filter(Boolean).join(' and ') + (r.fall.ran + r.spring.ran > 2 && missed(g, D) ? ', not this school year' : '');
 }
+/** The same, short, for a column or a row: "Every fall and spring", "3 of 4 falls, every spring", "Spring 2025 and 2027", "Every fall, and Spring 2027", "Once, in Fall 2024". */
+export const runsWords = (g, D) => { const t = regularWords(g, D).replace(/^Offered (in (?=fall|spring))?/i, '').replace('every fall and every', 'every fall and').replaceAll('of the last ', 'of ').replace(/ and (?=every spring|the last|\d of)/, ', ').replace(/(\d{4})? and in /, (_, y) => (y ? `${y} and ` : ', and ')); return t[0].toUpperCase() + t.slice(1); };
+/** The sentence beside a list of past terms, for a class of the latest term: a count that holds this class too says so. "Offered 3 of the last 4 springs, including this one". */
+export const withThis = (g, D) => regularWords(g, D).replace(new RegExp(`(of the last \\d|the last 2) ${seasonOf(D.next)}s( and)?`), (x, _, and) => `${and ? x.slice(0, -4) : x}, including this one${and ? ', and' : ''}`);

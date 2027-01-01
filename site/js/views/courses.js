@@ -7,7 +7,7 @@ import { interestedIn } from '../components/interest.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, LATEST } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor, whenOf, typicalSize, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { missed, offYear, regularity, regularWords, unitSpan } from '../lib/regular.js';
+import { missed, offYear, recordOf, regularity, runsWords, unitSpan } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
 import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
@@ -40,8 +40,6 @@ export function expectWords(g, terms, D, season) {
   if (terms.has(D.next)) return [termLabel(D.next), asked ? `${chance(odds(asked)).toLowerCase()} ${termLabel(asked)}, our estimate` : ''];
   return odds(best) >= 0.25 ? [`${chance(odds(best))} ${termLabel(best)}`, 'our estimate'] : ['Not expected soon', 'our estimate'];
 }
-/** How it has run, by the catalog alone and short, for the column "Offered": "Every fall and spring", "3 of 4 falls, every spring", "Spring 2025 and 2027", "Once, in Fall 2024". */
-export const runsWords = (g, D) => { const t = regularWords(g, D).replace(/^Offered (in (?=fall|spring))?/, '').replace('every fall and every', 'every fall and').replaceAll('of the last ', 'of ').replace(/ and (?=every spring|\d of)/, ', '); return t[0].toUpperCase() + t.slice(1); };
 function courseIndex(D) {
   if (cache.has(D)) return cache.get(D);
   const recent = D.terms.map((t) => t.code).sort(), last = recent.slice(-8);
@@ -227,7 +225,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   }
   // Fall and Spring stand side by side, because a student picks the semester by who teaches it and how many enroll.
   function sideCell(g, s) {
-    const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) return cell(cls + '.is-not', w(name + ': '), h('span', 'Not offered'));
+    const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : 'Not offered')); }
     const x = whoIn(g, s, D), l = x.people.map((y) => y.names), names = l.flat(), size = sizeSaid(g, s, x), link = (prof) => (phone ? prof.map((p, i) => [sep(i, prof.length), p]) : profLinks({ prof }, D)); // the same answer as in My plan and on the course page. On a phone the whole row opens the record, so a name in it is no link of its own
     const who = x.kind === 'many' ? 'Several professors' : !names.length ? (x.listed ? 'Professor not posted' : 'Professor not known') : [x.word && x.word + ' ', l.length > 1 && l.every((y) => y.length === 1) ? l.map((y, i) => [i ? ' or ' : '', link(y)]) : names.length > 2 ? [link([names.find((y) => found.who.includes(y)) ?? names[0]]), ' and others'] : [link(names)]]; // of a team the one who was searched for
     return cell(cls, w(name + ': '), h('span', who), h('span.cw.c-comma', ', '), h('small.c-long', size.long), h('small.c-brief', size.brief, /^\D*\d/.test(size.brief) && sr(' enrolled')), F.off.length > 0 && h('small.c-met', metWords(half)));

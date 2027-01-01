@@ -1,8 +1,8 @@
 // The requirement picker: one line per course, regular ones first, and what is chosen (site/js/components/pick.js, reqs.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
-import { lines, inOrder, oftenWords, worth } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, summary, clinicKey } from '../../site/js/components/reqs.js';
-import { audit, wantedFor } from '../../site/js/lib/requirements.js'; import { regularity } from '../../site/js/lib/regular.js';
+import { lines, inOrder, worth } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, summary, clinicKey } from '../../site/js/components/reqs.js';
+import { audit, wantedFor } from '../../site/js/lib/requirements.js'; import { regularity, runsWords } from '../../site/js/lib/regular.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'], falls = ['202303', '202403', '202503', '202603'], springs = ['202401', '202501', '202601', '202701'];
 const defs = { 'housing-seminar': ['Housing Clinic: Seminar', springs, { u: 2, en: 'clinic' }], 'housing-field': ['Housing Clinic: Fieldwork', springs, { u: 2, en: 'clinic' }], 'adv-housing': ['Advanced Housing Clinic: Seminar', springs, { u: 1, en: 'clinic' }],
   'adv-only': ['Advanced Appeals Project', falls, { u: 3, en: 'clinic' }], trial: ['Trial Practice', falls, { u: 2 }], ethics: ['Legal Ethics', falls, { u: 2, req: ['pr'] }], both: ['Ethics Bureau', falls, { u: 3, req: ['pr', 'exp'] }], once: ['Moot Skills', ['202403'], { u: 3 }] };
@@ -19,10 +19,10 @@ test('a clinic is one line with both halves, its advanced version waits, and adv
 test('titles of one clinic share a key', () => {
   for (const t of ['Worker Rights Clinic: Seminar', 'Worker Rights: Fieldwork', 'Advanced Worker Rights Clinic Fieldwork: Direct Representation']) assert.equal(clinicKey(t), 'worker rights');
 });
-test('how often a course runs is two or three words', () => {
-  const of = (...ts) => oftenWords({ off: ts.map((t) => ({ t })) }, D);
+test('how often a course runs is a few words, and no semester it ran in is left out', () => {
+  const of = (...ts) => runsWords({ off: ts.map((t) => ({ t })) }, D);
   assert.deepEqual([of(...falls), of(...codes), of('202401', '202501', '202601'), of('202303', '202401', '202501', '202601'), of(...falls, '202401', '202501'), of('202503', '202603'), of('202403'), of('202401', '202303'), of()],
-    ['Every fall', 'Every fall and spring', 'Most springs', 'Most springs', 'Every fall, some springs', 'The last 2 falls', 'Once, in Fall 2024', 'One fall and spring', 'Not since Fall 2023']);
+    ['Every fall', 'Every fall and spring', '3 of 4 springs, not this school year', 'Fall 2023, 3 of 4 springs, not this school year', 'Every fall, 2 of 4 springs', 'The last 2 falls', 'Once, in Fall 2024', 'Fall 2023 and Spring 2024', 'Not listed since Fall 2023']);
 });
 const wanted = (...room) => { const s = want(...room); return wantedFor(s, D, audit(s, D).items); }, up = (i, ...room) => linedUp(wanted(...room), i);
 test('what is chosen is told in one line, with what is still needed', () => {

@@ -2,7 +2,7 @@
 // against the offerings and the enrollment file themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn, sizeIn, sizeText } from '../../site/js/lib/usual.js'; import { lastName } from '../../site/js/lib/format.js';
-import { whoTeaches, whoLine } from '../../site/js/components/addplan.js'; import { oftenWords } from '../../site/js/components/pick.js';
+import { whoTeaches, whoLine } from '../../site/js/components/addplan.js'; import { runsWords } from '../../site/js/lib/regular.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms;
 const season = (o) => (o.t.endsWith('3') ? 'fall' : 'spring'), n = (o) => (o.t < D.next ? E[o.t]?.[o.crn]?.[0] ?? 0 : 0), first = (o) => o.req.includes('first'), nums = (t) => (t.replace(/(Fall|Spring) \d{4}|\d+ others/g, '').match(/\d+/g) ?? []).map(Number);
 const small = (o, g) => first(o) && n(o) > 0 && n(o) <= 22 && g.off.some((x) => first(x) && n(x) >= 40);
@@ -49,9 +49,9 @@ test('every course: plan card and sheet say the same names and numbers', () => {
 });
 test('every course: how often the picker says it runs is what the record shows', () => {
   each((g, s, w, at) => {
-    const t = oftenWords(g, D), all = D.terms.filter((x) => x.season === s).map((x) => x.code), was = D.group.get(g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], ran = all.filter((c) => [...was, ...g.off].some((o) => o.t === c)).length; if (/^(Once|Not since)/.test(t)) return assert.ok(ran < 2, `${at}: ${t}`);
+    const t = runsWords(g, D), all = D.terms.filter((x) => x.season === s).map((x) => x.code), was = D.group.get(g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], ran = all.filter((c) => [...was, ...g.off].some((o) => o.t === c)).length; if (/^(Once|Not listed since)/.test(t)) return assert.ok(ran < 2, `${at}: ${t}`);
     if (ran === all.length) assert.match(t, new RegExp(`every (fall and )?${s}`, 'i'), at); else assert.doesNotMatch(t, new RegExp(`every (fall and )?${s}\\b`, 'i'), `${at}: ${t}`);
-    if (!ran) assert.ok(!t.toLowerCase().includes(s), `${at}: ${t}`); if (ran > 1) assert.ok(t.toLowerCase().includes(s), `${at}: ${t}`);
+    if (!ran) assert.ok(!t.toLowerCase().includes(s), `${at}: ${t}`); if (ran) assert.ok(t.toLowerCase().includes(s), `${at}: ${t}`);
   });
 });
 test('every course: Probably only where we expect the course and the person still teaches here; one team is always whole', () => {

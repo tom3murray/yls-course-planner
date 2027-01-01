@@ -5,7 +5,7 @@ import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
 import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
-import { regularWords, yearWords } from '../lib/regular.js';
+import { recordOf, withThis, yearWords } from '../lib/regular.js';
 import { yearUnits } from '../lib/planops.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { asksFor, clinicSays, wayIn, bidsOf } from '../lib/bids.js';
@@ -31,13 +31,13 @@ export const bothSay = (o) => { const was = TASKS[workWords({ ev: o.evc })], now
 /** Exam or paper in one line, with what the catalog leaves open and what changed. */
 export const workLine = (o, was, text) => [`${examLine(o)}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${TASKS[workWords(was)] ?? workWords(was).toLowerCase()}`, text !== null && hasExam(o) && examRest(o, text)].filter(Boolean).join('. ');
 /** How often it runs: whether it can wait. */
-const again = (g, o, D) => { const t = o.yl || !g ? '' : regularWords(g, D); return /^Offered once/.test(t) ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
+const again = (g, o, D) => { const t = o.yl || !g ? '' : withThis(g, D); return /^Offered once/.test(t) ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
 
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.
 function pastTerms(o, D, was) { // was: the class whose exam or paper is named above already
-  const unitsOf = (x) => units(wholeOf(x, D)).replace('–', ' to '), g = D.group.get(o.g), off = g?.off ?? [], old = D.group.get(g?.was)?.off.filter((x) => x.t < off[0]?.t) ?? [];
-  const list = [...old, ...off].filter((x) => x.id !== o.id && x.t < D.next).sort((a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(String(b.sec))); if (!list.length) return null;
+  const unitsOf = (x) => units(wholeOf(x, D)).replace('–', ' to '), g = D.group.get(o.g);
+  const list = (g ? recordOf(g, D) : []).filter((x) => x.id !== o.id && x.t < D.next).sort((a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(String(b.sec))); if (!list.length) return null;
   return [h('ul.offer-past', { role: 'list' }, list.slice(0, SHOWN).map((x) => {
     const s = sizeOf(x, D), other = [unitsOf(x) !== unitsOf(o) && unitsOf(x), x !== was && workWords(x) !== workWords(o) && (workWords(x) === 'None' ? 'no exam or paper listed' : workWords(x).toLowerCase()), entryKind(x) !== entryKind(o) && entryWord(x).replace(/^./, (c) => c.toLowerCase())].filter(Boolean).join(', ');
     return h('li', h('span', termLabel(x.t)), h('span', surnames(x.prof) || 'Professor not posted'), h('span', s?.n != null ? `${s.n} enrolled${s.cap && s.n > s.cap ? `, ${s.cap} seats` : ''}` : s?.cap ? `${s.cap} seats` : ''), other && h('small', other[0].toUpperCase() + other.slice(1)));
