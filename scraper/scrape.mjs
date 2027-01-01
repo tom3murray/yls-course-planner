@@ -56,6 +56,12 @@ async function main() {
   const strange = (site.terms.unknown ?? []).filter((u) => !(+u.match(/20\d\d/)?.[0] < +since?.slice(0, 4))); // nobody plans on a session from before our record
   notes.push(...(site.terms.notes ?? [])); for (const u of strange) notes.push(`The term menu lists "${u}", which is not a semester this site knows. It was left out.`);
   let terms = inRecord(site.terms, files).map((t) => ({ ...t, label: t.label ?? labelOf(t.code) })).sort((a, b) => b.code.localeCompare(a.code));
+  // Code and label disagree, and the label names the semester that is due: after a week of the same it is believed.
+  const due = (() => { const c = files.filter((x) => !x.endsWith('02'))[0]; return c ? (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01') : null; })();
+  const disputed = (site.terms.disputed ?? []).filter((t) => (t.code === due || files.includes(t.code)) && !terms.some((x) => x.code === t.code));
+  for (const k of Object.keys(held)) if (k.startsWith('code-') && !disputed.some((t) => k === `code-${t.yale}-${t.code}`)) delete held[k];
+  for (const t of disputed) { const k = `code-${t.yale}-${t.code}`; held[k] ??= { at, first: at, crns: [] }; if (now - Date.parse(held[k].first) < 7 * 864e5) continue; terms.push(t); const i = strange.findIndex((u) => u.includes(t.yale)); if (i >= 0) strange.splice(i, 1); notes.push(`The term menu has called code ${t.yale} "${t.label}" for a week, so it is read as that.`); }
+  terms.sort((a, b) => b.code.localeCompare(a.code));
   let onScreen = null; // the page itself, read at most once
   const fromPage = () => (onScreen ??= site.viaPage(stored));
   if (!terms.length || !site.hasApi) {
@@ -81,7 +87,8 @@ async function main() {
   /** title -> the same course in the newest term before this one that had it. */
   const sameBefore = (code) => new Map([...past.values()].filter((o) => o.term < code).sort((a, b) => a.term.localeCompare(b.term)).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c])));
   /** A coming term that the catalog has taken down again. Believed after four weeks, and never once it has begun. */
-  const withdrawn = (code) => past.get(code)?.courses.some(listed) && !hasBegun(code, now) && second(`${code}-gone`, ['gone'], 'taken down', L.holdLong * 4);
+  const mentioned = (code) => (site.terms.unknown ?? []).some((u) => u.includes(code) || u.includes(labelOf(code))); // in the menu, under a name that was not understood
+  const withdrawn = (code) => !mentioned(code) && past.get(code)?.courses.some(listed) && !hasBegun(code, now) && second(`${code}-gone`, ['gone'], 'taken down', L.holdLong * 4);
   const gone = ({ code, label }) => { const prev = past.get(code); notes.push(`${label}: the catalog has not listed any course of it for four weeks, so it was taken down here as well.`); return { prev, held: false, kept: {}, exams: true, how: 'api', data: { term: code, label, courses: [], exams: [] } }; };
   const readTerm = async (t) => {
     const prev = past.get(t.code) ?? null, over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
@@ -92,7 +99,7 @@ async function main() {
       try { r = await way(); } catch (e) { first ??= [e instanceof ReadError ? e.cause : 'unknown', e.message]; continue; }
       if (r.term && r.term !== t.code) { if (!site.hasApi) return null; continue; } // the page shows another term
       // A term can be in the menu before any course is posted. It is picked up once it has courses.
-      if (!r.courses.length) { if (!prev) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
+      if (!r.courses.length) { if (!prev?.courses.some(listed)) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
       const clean = tidy(r.courses, prev, L);
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
@@ -149,7 +156,7 @@ async function main() {
       if (odd) notes.push(`${t.label}: ${odd} exam record${odd === 1 ? '' : 's'} could not be read.`);
       let moved = null;
       let late = 0; const pages = `${t.code}-exampages`;
-      if (silent) { second(pages, ['x'], 'exam pages', Infinity); if (daysHeld(pages) >= 1) { late = 1; issues.field.push(`${t.label}: the exam of ${silent} class${silent === 1 ? '' : 'es'} could not be read from the class's own page`); about.add(`${t.code} exampages`); } } else delete held[pages];
+      if (silent) { second(pages, ['x'], 'exam pages', Infinity); if (daysHeld(pages) >= 1) { issues.field.push(`${t.label}: the exam of ${silent} class${silent === 1 ? '' : 'es'} could not be read from the class's own page`); about.add(`${t.code} exampages`); } } else delete held[pages];
       for (const x of mendExams(read, prev?.exams ?? [], L, (ids) => { moved = ids; return steady(`${t.code}-examdates`, ids, L.holdLong); })) { late = 1; issues.field.push(`${t.label}: ${x}`); about.add(`${t.code} exams`); }
       const k = `${t.code}-kept-exams`; if (late) { kept.exams = held[k]?.at ?? at; held[k] = { at: kept.exams, crns: [] }; } else delete held[k];
       if (moved && !steady(`${t.code}-examdates`, moved, L.holdLong)) second(`${t.code}-examdates`, moved, 'exams moved', Infinity, goesOn); else delete held[`${t.code}-examdates`];
@@ -220,6 +227,7 @@ async function main() {
   const top = results.find((r) => r.data.term === main && !r.held && !doubtful), prevParts = status.parts?.courses ? status.parts : { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
   // Each term has its own dates: the site shows those of the term it plans.
   const each = Object.fromEntries(Object.entries(isMap(status.parts?.terms) ? status.parts.terms : {}).filter(([c]) => files.includes(c)));
+  for (const c of files) if (!isOver(c, now)) each[c] ??= { at: prevParts.courses?.at, exams: prevParts.exams?.at };
   for (const r of results) if (!isOver(r.data.term, now)) { const c = r.data.term, was = each[c] ?? { at: prevParts.courses?.at, exams: prevParts.exams?.at }; each[c] = r.held || doubtful ? was : { at, exams: r.exams ? at : was.exams, ...(Object.keys(r.kept).length ? { kept: r.kept } : {}) }; } else delete each[r.data.term];
   const unread = results.filter((r) => !r.exams && !isOver(r.data.term, now)).map((r) => r.data.label);
   const parts = { ...prevParts, terms: each, courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };

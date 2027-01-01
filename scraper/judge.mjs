@@ -43,6 +43,8 @@ export function tidy(rows, prev, L) {
   if (mended > few) issues.push({ field: 'crn', text: `${mended} of ${rows.length} classes have ${bad[0][1]}, so the stored one is shown` });
   return { courses: [...seen.values()].sort((a, b) => a.crn.localeCompare(b.crn)), notes, issues };
 }
+/** "Description forthcoming", "TBA": a text that says there is none yet. */
+const noText = (v) => /^\W*(<\w+>)?(course |full |class )?(descriptions? )?(is |are |will be )?(forthcoming|coming soon|pending|tb[ad]|to (be (announced|determined|posted|added)|follow))\b.{0,20}$/i.test(v);
 /** One and the same long text, professor or title in very many classes is a notice or a fault, not a fact about each of them. */
 function alike(rows, f, fine = () => false, of = rows.length) {
   const n = new Map(); for (const c of rows) if (!isBlank(c[f])) n.set(c[f], (n.get(c[f]) ?? 0) + 1);
@@ -73,7 +75,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map()) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
   // "Description forthcoming" on many classes is what the catalog says, but it is never put in place of a real description.
-  alike(rows, 'desc', (v) => /^\W*(<\w+>)?(course |full |class )?(descriptions? )?(is |are |will be )?(forthcoming|coming soon|pending|tb[ad]|to (be (announced|determined|posted|added)|follow))\b.{0,20}$/i.test(v)); alike(rows, 'instructors');
+  alike(rows, 'desc', noText); alike(rows, 'instructors');
   const real = rows.filter((c) => !isBlank(was(c)?.desc) && was(c).desc !== c.desc); alike(real, 'desc', () => false, rows.length);
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
@@ -109,7 +111,8 @@ export function mendExams(list, stored, L, believe = () => true) {
   const old = new Map(stored.map((e) => [e.crn, e])), out = [], dated = (e) => e?.start > '2000', slot = (e) => `${e.start} ${realTime(e.time) ? e.time.slice(0, 5) : ''}`;
   // Many exams do not move at once. When they seem to, the same is asked of them as of meeting times.
   const both = list.filter((e) => dated(e) && dated(old.get(e.crn)) && e.time !== undefined), moved = both.filter((e) => slot(e) !== slot(old.get(e.crn)) && realTime(e.time) >= realTime(old.get(e.crn).time));
-  if (moved.length >= 4 && moved.length > both.length * L.shareFall && !believe(moved.map((e) => `${e.crn}:${slot(e)}`))) {
+  const zone = () => { const n = new Map(), at = (e) => +e.time.slice(0, 2) * 60 + +e.time.slice(3, 5); for (const e of moved) { const o = old.get(e.crn), d = e.start === o.start && realTime(o.time) ? at(e) - at(o) : 1; n.set(d, (n.get(d) ?? 0) + 1); } return [...n].some(([d, k]) => d !== 0 && d % 60 === 0 && k > both.length * 0.6); }; // as hours()
+  if (moved.length >= 4 && moved.length > both.length * L.shareFall && (zone() || !believe(moved.map((e) => `${e.crn}:${slot(e)}`)))) {
     out.push(`${moved.length} of ${both.length} exams moved at once, for example that of CRN ${moved[0].crn} from ${slot(old.get(moved[0].crn))} to ${slot(moved[0])}`);
     for (const e of moved) { const { start, end, time, endTime } = old.get(e.crn); Object.assign(e, { start, end, time, endTime }); }
   }
@@ -175,6 +178,10 @@ export function similar(a, b) { const s = new Set(a); return b.filter((c) => s.h
 /** Does a mass change go on as it began? A few more may join it, and a few may be corrected. a: how it was first seen. */
 export function goesOn(a, b) { const s = new Set(b), n = a.filter((c) => s.has(c)).length; return n >= a.length * 0.85 && n >= b.length * 0.5; }
 
+const COMMON = /^(the|and|of|in|for|law|laws|legal|seminar|clinic|fieldwork|advanced|introduction|topics|policy|practice|rights|history|theory|workshop|practicum|research|studies|american|international|with|from)$/;
+/** Do two names share a word that says something? */
+const sharesName = (a, b) => { const w = (id) => id.split('-').filter((x) => x.length > 3 && !COMMON.test(x)), s = new Set(w(a)); return w(b).some((x) => s.has(x)); };
+
 /** Same term, same CRN, new title, and the same number or professor: a rename. Returns [[oldId, newId]]. `inUse(id)` = other terms list it. */
 export function renames(prev, next, groupId, inUse) {
   const now = new Map(next.courses.map((c) => [c.crn, c])), here = new Set(next.courses.map((c) => groupId(c.title))), before = new Set((prev?.courses ?? []).map((c) => groupId(c.title))), out = new Map(), named = [];
@@ -185,8 +192,8 @@ export function renames(prev, next, groupId, inUse) {
     if (from === to || here.has(from) || before.has(to)) continue; // the old course is still listed, or the new one already was: two courses
     if (inUse(from) && inUse(to)) continue; // both have their own history
     if (numbered(from, to)) continue;
-    const who = clean(o.instructors) !== '' && clean(o.instructors) === clean(c.instructors), num = clean(o.num) !== '' && o.num === c.num, told = clean(o.desc) !== '' && clean(c.desc) !== '';
-    if (!(told || !(who && num) ? alikeCourse(o, c) && (who || num) : true)) continue; // the CRN was reused: neither name nor text is alike
+    const who = clean(o.instructors) !== '' && clean(o.instructors) === clean(c.instructors), num = clean(o.num) !== '' && o.num === c.num, told = [o, c].every((x) => clean(x.desc) !== '' && !noText(x.desc));
+    if (!(told ? alikeCourse(o, c) && (who || num) : sharesName(from, to) && (who || num) || (who && num && !clean(o.desc + c.desc)))) continue; // the CRN was reused: neither name nor text is alike
     out.set(from, to);
   }
   const from = new Map(); for (const [f, t] of out) from.set(t, [...(from.get(t) ?? []), f]);

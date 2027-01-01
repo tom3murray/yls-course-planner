@@ -195,6 +195,13 @@ Object.assign(scenarios, {
     await learn(w); const f = join(w.dir, 'data/requests.json'), o = JSON.parse(await readFile(f, 'utf8')); await writeFile(f, JSON.stringify({ ...o, at: OLD })); const page = (u, send, s) => (u.pathname === '/' && /Chrome/.test(s.req.headers['user-agent']) ? send(200, '<h1>Courses</h1><script>setTimeout(() => { for (;;); }, 300)</script>', 'text/html') ?? null : undefined);
     const t = Date.now(), r = await w.read(news(), { page }, { browserMs: 4000 }); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`); told(r); assert.ok(r.outcome.ok); assert.ok(JSON.parse(await readFile(f, 'utf8')).tried); return 'read with plain requests, and the browser has its next turn tomorrow';
   },
+  'plain: a browser that stops halfway': async (w) => {
+    await learn(w); const f = join(w.dir, 'data/requests.json'), o = JSON.parse(await readFile(f, 'utf8')); await writeFile(f, JSON.stringify({ ...o, at: OLD }));
+    let n = 0; const t = Date.now(), r = await w.read(news(), { api: (u, send, q) => (q.browser && /CoursesPerTerm/.test(q.name) && ++n > 1 ? null : undefined) }, { browserMs: 5000, requestMs: 60000 }); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`); told(r); assert.ok(r.outcome.ok, JSON.stringify(r.outcome)); assert.ok(JSON.parse(await readFile(f, 'utf8')).tried); return 'plain requests do the rest';
+  },
+  'the term on screen is empty': async (w) => {
+    await w.read(copy()); const d = news(); d['202703'] = { term: '202703', label: 'Fall 2027', courses: [], exams: [] }; const r = await w.read(d, {}, {}, { CATALOG_FORCE: 'browser' }); told(r); assert.ok(r.outcome.ok, JSON.stringify(r.outcome)); assert.match(r.out, /with a browser/); return 'the others are read';
+  },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
 });
 

@@ -91,6 +91,26 @@ export const EVENTS = {
     await day(w, 0, copy()); const d = copy(); d['202703'] = { ...posted({}, 60)['202703'], label: 'Fall 2028' }; const a = await day(w, 1, d); assert.equal(a.outcome.cause, 'term', JSON.stringify(a.outcome)); assert.ok(!a.core.terms.concat(a.core.posting).some((t) => t.code === '202803'));
     const r = await day(w, 2, posted(copy(), 60)); assert.equal(r.outcome.cause, null); assert.ok(r.core.terms.concat(r.core.posting).some((t) => t.code === '202703')); return 'left out until it is corrected';
   },
+  'a stored term whose label turns wrong': async (w) => {
+    await day(w, 0, posted(copy(), 60)); for (const label of ['Fall 2026', 'Fall 2028']) for (const t of [2, 31, 62]) { const d = posted(copy(), 60); d['202703'].label = label; await day(w, label === 'Fall 2026' ? t : t + 90, d); assert.equal((await w.json('data/raw/202703.json')).courses.length, 60, label); } return 'its classes stay';
+  },
+  'another scheme for the codes of new terms': async (w) => {
+    await day(w, 0, copy()); const d = posted(copy(), 60); d['202801'] = { ...d['202703'], term: '202801', label: 'Fall 2027' }; delete d['202703'];
+    assert.equal((await day(w, 1, d)).outcome.cause, 'term'); const r = await day(w, 9, d); assert.ok(r.core.terms.concat(r.core.posting).some((t) => t.code === '202703'), JSON.stringify(r.outcome)); assert.equal(r.outcome.cause, null, r.outcome.detail); return 'the label is believed after a week';
+  },
+  'exams in another time zone': async (w) => {
+    const d = copy(); for (const e of d[T].exams) if (e.time > '05') e.time = later(e.time, 300); const id = d[T].exams.find((e) => e.time > '05').crn, a = off(await day(w, 0, copy()), id).ex; await day(w, 1, d); assert.deepEqual(off(await day(w, 20, d), id).ex, a); return 'never believed';
+  },
+  'a taken down term stays in the menu, empty': async (w) => {
+    await day(w, 0, copy()); await day(w, 1, posted(copy(), 60)); const d = copy(); d['202703'] = { term: '202703', label: 'Fall 2027', exams: [], courses: [] }; await day(w, 2, d); await day(w, 31, d); const r = await day(w, 60, d); assert.equal(r.outcome.cause, null, r.outcome.detail); const z = await day(w, 61, posted(copy(), 60)); assert.equal((await w.json('data/raw/202703.json')).courses.length, 60, z.outcome.detail); return 'no alarm, and it may come back';
+  },
+  'a requirement missing in two terms': async (w) => {
+    const no = (q) => !/Experiential/.test(q), strip = (c) => ({ ...c, reqs: c.reqs.filter(no) }); await day(w, 0, copy()); assert.equal((await day(w, 1, posted(copy(), 64, strip))).outcome.cause, 'meaning'); await day(w, 40, posted(copy(), 64));
+    const d = posted(copy(), 64); d['202801'] = { term: '202801', label: 'Spring 2028', exams: [], courses: copy()['202601'].courses.map((c) => strip({ ...c, crn: String(+c.crn + 60000) })) }; assert.equal((await day(w, 330, d)).outcome.cause, 'meaning'); return 'reported both times';
+  },
+  'a description arrives with a new title': async (w) => {
+    const a = copy(), b = copy(), at = (d) => d[T].courses.find((c) => c.crn === '21998'); at(a).desc = 'Description forthcoming.'; at(b).title = `${at(b).title}: Theory and Cases`; await day(w, 0, a); await day(w, 1, a); const r = await day(w, 2, b); assert.equal(r.outcome.notes.filter((n) => /^Renamed/.test(n)).length, 1, JSON.stringify(r.outcome.notes)); return 'still the same course';
+  },
   'another course, same number, no professor': async (w) => {
     const a = copy(), b = copy(), at = (d) => d[T].courses.find((c) => c.crn === '21998'); Object.assign(at(a), { instructors: '' }); Object.assign(at(b), { instructors: '', title: 'Maritime Salvage Law', desc: 'Wrecks, rescue at sea, awards to salvors and the insurance of ships, from the age of sail until the container.' });
     await day(w, 0, a); const r = await day(w, 1, b); assert.deepEqual(r.outcome.notes.filter((n) => /^Renamed/.test(n)), []); return 'not a rename';

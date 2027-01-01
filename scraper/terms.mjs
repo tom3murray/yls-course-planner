@@ -26,14 +26,17 @@ const plain = (label, code) => String(label ?? '').replace(/\b(term|semester)\b/
  * `yale` is there only when it differs from our code. No row is dropped without a word: what cannot be placed is in `unknown`.
  */
 export function placeTerms(rows, now = Date.now()) {
-  const notes = [], unknown = [], by = new Map();
+  const notes = [], unknown = [], disputed = [], by = new Map();
   const say = (r) => r.label || r.yale || `number ${r.id}`, set = (r, code) => by.set(code, [...(by.get(code) ?? []), { ...r, at: code }]);
   // Code and label disagree in one entry and agree in most others: one of them is a typing error, and nobody can say which.
   const pairs = rows.map((r) => [placeLabel(r.label), isCode(r.yale) ? r.yale : null]).filter(([l, c]) => l && c && near(l, now) && near(c, now)), agree = pairs.filter(([l, c]) => l === c).length > pairs.length / 2;
   for (const r of rows) {
     const l = placeLabel(r.label), c = isCode(r.yale) ? r.yale : null, ok = l && near(l, now), fits = c && near(c, now);
     // Another word for a session ("Winter 2028") is not overruled by a code that looks like ours.
-    if (agree && ok && fits && l !== c) { unknown.push(`${r.label}" with the code "${c}`); continue; }
+    if (agree && ok && fits && l !== c) {
+      const sure = (x) => pairs.some(([a, b]) => a === x && b === x); if (sure(l) && !sure(c)) { notes.push(`Two entries of the term menu are called ${labelOf(l)}. The one with code ${c} was read as ${labelOf(c)}.`); set(r, c); continue; }
+      unknown.push(`${r.label}" with the code "${c}`); if (!sure(l)) disputed.push({ id: String(r.id ?? c), code: l, label: labelOf(l), yale: c }); continue;
+    }
     const code = ok ? l : !l && r.label && termLike(r.label) ? null : fits ? c : null;
     if (!code) { unknown.push(say(r)); continue; }
     if (l && c && l !== c) notes.push(ok ? `The term menu calls code ${c} "${r.label}". The label was followed.` : `The term menu says "${r.label}", which cannot be right. Its code ${c} was followed.`);
@@ -49,7 +52,7 @@ export function placeTerms(rows, now = Date.now()) {
     }
     terms.push(l[0]);
   }
-  return { terms: terms.map(({ id, yale, at }) => ({ id: String(id ?? yale ?? at), code: at, label: labelOf(at), ...(yale && yale !== at ? { yale: String(yale) } : {}) })), unknown, notes };
+  return { terms: terms.map(({ id, yale, at }) => ({ id: String(id ?? yale ?? at), code: at, label: labelOf(at), ...(yale && yale !== at ? { yale: String(yale) } : {}) })), unknown, notes, disputed };
 }
 
 /** Terms worth reading. Semesters from before our record began are left out: suddenly listed again, they would pass for news and skew every count. */

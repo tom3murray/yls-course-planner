@@ -94,15 +94,16 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   const base = (l) => tagOf(l) ?? tagOf(mem.req[l]), pairs = both.filter((c) => c.reqs).map((c) => [(old.get(c.crn).reqs ?? []).map(tagOf).filter(Boolean), c.reqs]);
   const { learned, gone } = successors(pairs, base); const strange = new Map();
   // Judged by the same courses in earlier terms, a new name can be learned, but what a class had then is not put on it now.
+  for (const tag of new Set(rows.flatMap((c) => c.reqs ?? []).map(tagOf))) if ((prev?.term ?? '9999') >= mem.seen[`abolished ${tag}`]) delete mem.seen[`abolished ${tag}`]; // back in that term or a later one
   const again = rows.filter((c) => c.reqs && past.has(key(c.title))).map((c) => [(past.get(key(c.title)).reqs ?? []).map(tagOf).filter(Boolean), c.reqs]), before = successors(again, base);
   for (const [l, tag] of before.learned) if (!learned.has(l)) learned.set(l, tag);
-  if (again.length >= 20) for (const tag of before.gone) if (!gone.has(tag) && ![...learned.values()].includes(tag)) issues.push({ kind: 'req', token: 'gone before ' + tag, n: 0, later: !rows.some((c) => c.reqs?.length), mild: true, text: `no class is marked "${STORED.get(tag)}", though the same courses were in earlier terms` });
+  if (again.length >= 20) for (const tag of before.gone) if (!gone.has(tag) && !mem.seen[`abolished ${tag}`] && ![...learned.values()].includes(tag)) issues.push({ kind: 'req', token: 'gone before ' + tag, n: 0, later: !rows.some((c) => c.reqs?.length), mild: true, text: `no class is marked "${STORED.get(tag)}", though the same courses were in earlier terms` });
   for (const [l, tag] of learned) { mem.req[l] = STORED.get(tag); notes.push(`Requirement "${l}" now stands where "${STORED.get(tag)}" stood, on the same classes. It is read as that.`); }
   for (const l of new Set(rows.flatMap((c) => c.reqs ?? []))) if (!tagOf(l) && mem.req[l]) issues.push({ kind: 'req', token: l, n: 0, mild: true, text: `requirement "${l}" took the place of "${mem.req[l]}" on the same classes and is counted as that` });
   // Gone for four weeks without a successor: the catalog no longer has it. Until then the stored marks stay, and the site says since when.
   for (const tag of new Set([...old.values()].flatMap((c) => c.reqs ?? []).map(tagOf).filter(Boolean))) {
     const k = `${prev.term} without ${tag}`; if (!gone.has(tag)) { delete mem.seen[k]; continue; }
-    mem.seen[k] ??= new Date(now).toISOString(); if (now - Date.parse(mem.seen[k]) >= 28 * 864e5) { gone.delete(tag); mem.seen[`req gone before ${tag}`] = new Date(0).toISOString(); delete mem.seen[k]; notes.push(`No class has been marked "${STORED.get(tag)}" for four weeks. The mark is taken off.`); } else kept.reqs = [kept.reqs, mem.seen[k]].filter(Boolean).sort()[0];
+    mem.seen[k] ??= new Date(now).toISOString(); if (now - Date.parse(mem.seen[k]) >= 28 * 864e5) { gone.delete(tag); mem.seen[`abolished ${tag}`] = prev.term; delete mem.seen[k]; notes.push(`No class has been marked "${STORED.get(tag)}" for four weeks. The mark is taken off.`); } else kept.reqs = [kept.reqs, mem.seen[k]].filter(Boolean).sort()[0];
   }
   const denied = new Set(); // requirements whose classes now carry a label that takes something back
   for (const tag of gone) { const l = pairs.filter(([o]) => o.includes(tag)); if (l.filter(([, n]) => n.some((x) => negates(x))).length > l.length / 2) denied.add(tag); }
@@ -117,5 +118,5 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   // A word that is merely new, and shown as it is, is reported for a month. What may be wrong is reported as long as it lasts.
   // A new term without any labels may only be unfinished, so that is reported when it lasts.
   const mild = (i) => i.mild || i.later || !/^(#|gone)/.test(i.token) && ['req', 'enroll', 'work'].includes(i.kind);
-  return { kept, notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}${i.later ? ' ' + new Date(now).getUTCFullYear() + (new Date(now).getUTCMonth() < 7 ? 'a' : 'b') : ''}`; mem.seen[k] ??= new Date(now).toISOString(); const old_ = now - Date.parse(mem.seen[k]) >= 30 * 864e5; return i.later ? old_ : !old_; }) };
+  return { kept, notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}${/^gone before/.test(i.token) ? ' ' + new Date(now).getUTCFullYear() + (new Date(now).getUTCMonth() < 7 ? 'a' : 'b') : ''}`; mem.seen[k] ??= new Date(now).toISOString(); const old_ = now - Date.parse(mem.seen[k]) >= 30 * 864e5; return i.later ? old_ : !old_; }) };
 }
