@@ -1,6 +1,10 @@
 {
  "terms": {
   "202603": {
+   "adddrop": [
+    "2026-08-24",
+    "2026-09-03"
+   ],
    "start": "2026-08-25",
    "end": "2026-12-01",
    "exams": [
@@ -25,13 +29,13 @@
      5
     ]
    ],
-   "adddrop": [
-    "2026-08-24",
-    "2026-09-03"
-   ],
    "source": "https://law.yale.edu/study-law-yale/academic-calendar-resources/2026-2027-academic-calendar"
   },
   "202701": {
+   "adddrop": [
+    "2027-01-14",
+    "2027-01-26"
+   ],
    "start": "2027-01-19",
    "end": "2027-04-26",
    "exams": [
@@ -49,10 +53,6 @@
    "recess": [
     "2027-03-12",
     1080
-   ],
-   "adddrop": [
-    "2027-01-14",
-    "2027-01-26"
    ],
    "source": "https://law.yale.edu/study-law-yale/academic-calendar-resources/2026-2027-academic-calendar"
   },
