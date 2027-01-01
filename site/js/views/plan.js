@@ -228,7 +228,7 @@ export function mount(el, { D, store }) {
 
   // ---- adding
   const say = (el, text) => { if (el.textContent !== text) el.textContent = text; }; // a live region speaks only when its words change
-  let hitsT; const sayHits = (q, n) => { clearTimeout(hitsT); hitsT = setTimeout(() => { if (q.isConnected) announce(n ? count(n, 'course') : 'No course matches'); }, 600); };
+  let hitsT; const sayHits = (q, n) => { clearTimeout(hitsT); hitsT = setTimeout(() => { if (q.isConnected) announce(typeof n === 'string' ? n : n ? count(n, 'course') : 'No course matches'); }, 600); };
   const nextOpen = () => free().includes(D.next) && !firstTerm(D.next);
   const move = (c, to) => { act(`${c.title} now counts for ${ONE_OF[to]}.`, (s) => N.edit(s, c.term, D, (l) => { const e = P.titleOf(l[c.i] ?? {}, D) === c.title ? l[c.i] : l.find((x) => P.titleOf(x, D) === c.title); if (e) e.tag = to; })); };
   const mark = (id, i, then) => { // a requirement met in a way that no course shows

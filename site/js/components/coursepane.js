@@ -4,6 +4,7 @@ import { ENROLL, chance, nextTermCode, seasonOf, surnames, termLabel, units, wor
 import { curve } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
 import { loadDesc } from '../lib/data.js';
+import { textsOf, timeLine } from '../lib/clinics.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
 import { offYear, regularWords, someYears, yearWords } from '../lib/regular.js';
@@ -95,7 +96,7 @@ export function openCourse(g, ctx, stay) {
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
   let now = g, foot, grid, line, about;
   // For a clinic, how to get in decides more than who teaches it. Its description says how, and is read once the pane is open.
-  const rulesOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t), first = asksFirst(x, D), text = [first && `${first}.`, rulesLine(o, x, D, m && howIn(m[o.crn]))].filter(Boolean).join(' '); return text && h('p', text); };
+  const rulesOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t), first = asksFirst(x, D), text = [first && `${first}.`, rulesLine(o, x, D, m && howIn(m[o.crn])), m && timeLine(textsOf(o, m, D))].filter(Boolean).join(' '); return text && h('p', text); };
   const learn = (x) => { const o = x.off.at(-1); if (!texts.get(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); }).catch(() => { texts.set(o.t, null); }).then(() => { if (body.isConnected) draw(); }); };
   // Under the record, what it is about, in the first words of its latest description: three lines, whose room is kept while they load. The course page has all of it. Where others taught it too, it says whose class this is.
   const aboutOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t); if (m === undefined) return about.classList.add('is-loading'); about.classList.remove('is-loading'); const t = descText(m?.[o.crn] ?? m?.[P.halfOf(x.id, D)?.off.find((y) => y.t === o.t)?.crn]); about.hidden = !t; mountIn(about, t && x.off.some((y) => surnames(y.prof) !== surnames(o.prof)) && o.prof.length > 0 && h('strong', `${surnames(o.prof)}: `), t.slice(0, 400)); };

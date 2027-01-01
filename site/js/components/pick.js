@@ -14,6 +14,7 @@ import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { clashesWith } from '../lib/schedule.js';
 import { norm } from '../lib/search.js';
+import { answerTo } from '../lib/answers.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { typicalSize } from '../lib/longfilters.js';
 import { KIND_LINE, ownMatches, UNDECIDED } from '../lib/own.js';
@@ -43,20 +44,22 @@ const last = (g) => g.off.at(-1), isAdv = (g) => /^advanced /i.test(g.title), is
 const isClinic = (g) => last(g).en === 'clinic' || /\bclinic\b|fieldwork/i.test(g.title) || (last(g).en === 'permission' && last(g).req.includes('exp'));
 
 /** One line per course. A clinic's seminar and fieldwork are one line, and its advanced version waits until the first one is taken.
- *  gs: groups to show, in order. keepAdvanced: the student searched for it. taken(g id): already taken. need: a requirement id, for the order. */
-export function lines(gs, D, { need = '', keepAdvanced = false, taken = () => false } = {}) {
+ *  gs: groups to show, in order. keepAdvanced: the student searched for it. taken(g id): already taken. need: a requirement id, for the order. only: this half alone. */
+export function lines(gs, D, { need = '', keepAdvanced = false, taken = () => false, only = false } = {}) {
   const by = new Map(), every = new Map(), put = (m, k, g) => (m.has(k) ? m.get(k).push(g) : m.set(k, [g]));
   for (const g of D.groups) if (g.off?.length && isClinic(g)) put(every, clinicKey(g.title) + isAdv(g), g);
   for (const g of gs) put(by, isClinic(g) ? clinicKey(g.title) + (keepAdvanced && isAdv(g) ? '|adv' : '') : g.id, g);
-  return [...by.values()].map((all) => {
+  return [...by.values()].flatMap((all) => {
     const first = all.filter((g) => !isAdv(g)), l = first.length && !(all.length > first.length && first.some((g) => taken(g.id))) ? first : all.filter(isAdv), adv = isClinic(l[0]) && isAdv(l[0]);
     const lead = [...l].sort((a, b) => isField(a) - isField(b) || last(b).t.localeCompare(last(a).t) || regularity(b, D).years - regularity(a, D).years)[0];
-    const other = isClinic(lead) ? (every.get(clinicKey(lead.title) + isAdv(lead)) ?? []).filter((g) => g !== lead && isField(g) !== isField(lead) && last(g).t === last(lead).t) : [];
+    const other = isClinic(lead) && !only ? (every.get(clinicKey(lead.title) + isAdv(lead)) ?? []).filter((g) => g !== lead && isField(g) !== isField(lead) && last(g).t === last(lead).t) : [];
     const halves = other.length === 1 ? [lead, other[0]].sort((a, b) => isField(a) - isField(b)) : [lead];
     const one = /\b(fieldwork|seminar)$/i.test(lead.title) ? halves[0] : lead, hist = one.was ? { ...one, off: recordOf(one, D) } : one, r = regularity(hist, D); // the record that every page counts (lib/regular.js): a clinic's is its seminar's, whichever half was searched for; a track of a divided fieldwork has its own, with what came before
     const about = ABOUT[need]?.test(lead.title) || (need === 'pr' && last(lead).req.includes('nybar')), narrow = need !== 'exp' && (P.NARROW.test(lead.title) || (need === 'pr' && last(lead).req.includes('exp')));
-    return { g: lead, hist, halves, title: halves.length > 1 ? lead.title.replace(/:? *\b(fieldwork|seminar)$/i, '') : lead.title, r, regular: r.regular, adv, listed: last(lead).t === D.next,
+    const line = { g: lead, hist, halves, title: halves.length > 1 ? lead.title.replace(/:? *\b(fieldwork|seminar)$/i, '') : lead.title, r, regular: r.regular, adv, listed: last(lead).t === D.next,
       rank: [adv ? 3 : about ? 0 : narrow ? 2 : 1, -(P.standing(lead, D) + (P.NARROW.test(lead.title) ? 0.5 : 0))] };
+    // Searched for by name, a half that has no line with the other one stands on its own: the seminar and the fieldwork of an advanced clinic may last have run in different terms. One that was divided goes on in its parts.
+    const alone = keepAdvanced && l.length > 1 && !only ? l.filter((g) => !halves.includes(g) && !D.groups.some((x) => x.was === g.id)) : []; return [line, ...alone.flatMap((g) => lines([g], D, { need, keepAdvanced, taken, only: true }))];
   });
 }
 export const inOrder = (l) => [...l].sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.title.localeCompare(b.title));
@@ -231,7 +234,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   // What the descriptions say, as in Courses: read a moment after the typing stops, where titles may not be enough.
   const texts = { q: '', hits: [], wait: false }; let readT;
   function readTexts() {
-    const text = q.value.trim(); clearTimeout(readT); Object.assign(texts, { q: text, hits: [], wait: !!text && !navigator.connection?.saveData && search.wantsDesc(text) }); if (!texts.wait) return;
+    const text = q.value.trim(); clearTimeout(readT); Object.assign(texts, { q: text, hits: [], wait: !!text && !['bid', 'need', 'clinic'].includes(answerTo(text, D)?.k) && !navigator.connection?.saveData && search.wantsDesc(text) }); if (!texts.wait) return;
     readT = setTimeout(() => search.searchDesc(D.terms.map((t) => t.code), text).catch(() => []).then((l) => { if (texts.q !== text || !body.isConnected) return; const by = new Map(); for (const x of l) if (!by.has(x.o.g)) by.set(x.o.g, x); Object.assign(texts, { hits: [...by.values()], wait: false }); if (!body.contains(document.activeElement) && !unfolded) sayHits(q, draw()); }), 300);
   }
   const suits = (v) => toWant || ((v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0)) && !fitOf(v)?.course); // does it run in this semester?
@@ -240,14 +243,14 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   const related = (l) => { if (!chosen.length) return []; near ??= search.alike(chosen); const at = (v) => near(v.g.id), top = Math.max(...l.map(at)); return top > 0 ? l.map((v) => [v, at(v) / top + points.get(v.g.id)]).filter(([v]) => at(v) > top / 4).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([v]) => v) : []; };
   function draw() {
     rows = []; if (need) used = uses(); const text = q.value.trim(), w = where(), pick = (l) => l.filter((v) => !out(v) || w(v.g.id)), opt = { need, taken: (g) => { const y = w(g); return !!y && (y.taken || (!toWant && y.term < term)); } };
-    let n = 0; const more = (l) => l.length > shown && h('p', btn('', 'Show more', (e) => { const was = shown, lists = () => [...body.querySelectorAll('.plan-pick')], at = lists().indexOf(e.currentTarget.closest('p').previousElementSibling?.querySelector?.('.plan-pick') ?? e.currentTarget.closest('p').previousElementSibling); shown += 60; draw(); lists()[at]?.children[was]?.querySelector('.btn')?.focus(); }));
+    let n = 0, says = ''; const more = (l) => l.length > shown && h('p', btn('', 'Show more', (e) => { const was = shown, lists = () => [...body.querySelectorAll('.plan-pick')], at = lists().indexOf(e.currentTarget.closest('p').previousElementSibling?.querySelector?.('.plan-pick') ?? e.currentTarget.closest('p').previousElementSibling); shown += 60; draw(); lists()[at]?.children[was]?.querySelector('.btn')?.focus(); }));
     if (text) { // everything that matches is in the open, and what is rarely offered still stands apart
-      const ok = new Set(pool), found = search.groups(text, season) ?? [], own = need ? [] : ownMatches(text), l = each(lines(found.filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: true })), shownToo = new Set(l.flatMap((v) => (isClinic(v.g) ? [clinicKey(v.g.title)] : []))), not = new Map(), loose = search.loose(text), bySeason = (l) => [...l.filter(suits), ...l.filter((v) => !suits(v))], exact = (v) => norm(v.title) === norm(text) || norm(v.g.title) === norm(text), all = bySeason(l.filter((v) => !loose.has(v.g))), sure = [...all.filter(exact), ...all.filter((v) => !exact(v))], reg = sure.filter((v) => v.regular || v.listed || exact(v)), rare = sure.filter((v) => !reg.includes(v)), far = bySeason(l.filter((v) => loose.has(v.g)).sort((a, b) => (b.regular || b.listed) - (a.regular || a.listed)));
-      const has = new Set(found), quoted = texts.q === text ? texts.hits.filter((x) => D.group.get(x.o.g) && ok.has(D.group.get(x.o.g)) && !has.has(D.group.get(x.o.g))) : [], told = bySeason(each(lines(quoted.map((x) => D.group.get(x.o.g)), D, { ...opt, keepAdvanced: true })).filter((v) => !l.some((y) => y.title === v.title)).map((v) => ({ ...v, quote: quoted.find((x) => v.halves.some((h) => h.id === x.o.g))?.quote() }))); n = l.length + own.length + told.length;
+      const ok = new Set(pool), found = search.groups(text, season) ?? [], own = need ? [] : ownMatches(text), ask = !own.length && answerTo(text, D), l = each(lines(found.filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: true })), shownToo = new Set(l.flatMap((v) => (isClinic(v.g) ? [clinicKey(v.g.title)] : []))), not = new Map(), loose = search.loose(text), bySeason = (l) => [...l.filter(suits), ...l.filter((v) => !suits(v))], exact = (v) => norm(v.title) === norm(text) || norm(v.g.title) === norm(text), all = bySeason(l.filter((v) => !loose.has(v.g))), sure = [...all.filter(exact), ...all.filter((v) => !exact(v))], reg = sure.filter((v) => v.regular || v.listed || exact(v)), rare = sure.filter((v) => !reg.includes(v)), far = bySeason(l.filter((v) => loose.has(v.g)).sort((a, b) => (b.regular || b.listed) - (a.regular || a.listed)));
+      const has = new Set(found), quoted = texts.q === text ? texts.hits.filter((x) => D.group.get(x.o.g) && ok.has(D.group.get(x.o.g)) && !has.has(D.group.get(x.o.g))) : [], told = bySeason(each(lines(quoted.map((x) => D.group.get(x.o.g)), D, { ...opt, keepAdvanced: true })).filter((v) => !l.some((y) => y.title === v.title)).map((v) => ({ ...v, quote: quoted.find((x) => v.halves.some((h) => h.id === x.o.g))?.quote() }))); n = l.length + own.length + told.length; if (ask && !n) says = `${ask.title}. ${ask.text}`;
       elsewhere.hidden = own.length > 0; // its row says the same
       for (const g of found) if (!ok.has(g) && !(isClinic(g) && shownToo.has(clinicKey(g.title)))) { const f = facts(g.id), why = whyNot(g, f, need, { next: only && !P.sections(g.id, D.next, D).length ? termLabel(D.next) : '' }); const k = isClinic(g) ? clinicKey(g.title) + isAdv(g) : g.id; if (!not.has(why)) not.set(why, new Map()); if (!not.get(why).has(k)) not.get(why).set(k, P.clinicName(g.title)); } // nothing that matches is left out in silence
-      mountIn(body, own.length > 0 && h('ul.plan-pick', own.map((x) => h('li', h('div.grow', h('strong', x.title), h('span.small', KIND_LINE(x.kind))), btn('', x.kind === 'away' ? 'Choose' : 'Add', () => { close(); openCustom(term, x); }, { 'data-add': true, 'aria-haspopup': 'dialog', 'aria-label': x.kind === 'away' ? 'Choose a term away' : `Add ${x.title}` })))),
-        part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, shown)), more(rare), part(`Related to “${text}”`, far.slice(0, shown)), more(far), part('Mentioned in the description', told.slice(0, 15)), !n && !not.size && h('p.pick-none', texts.wait && texts.q === text ? 'No title matches. Reading the course descriptions.' : 'No course matches. Try fewer letters.'),
+      mountIn(body, ask && h('ul.plan-pick', h('li', h('div.grow', h('strong', ask.title), h('span.small', ask.text)), h('a.btn', { href: ask.href, 'aria-label': `Open ${ask.title}`, onClick: () => close() }, 'Open'))), own.length > 0 && h('ul.plan-pick', own.map((x) => h('li', h('div.grow', h('strong', x.title), h('span.small', KIND_LINE(x.kind))), btn('', x.kind === 'away' ? 'Choose' : 'Add', () => { close(); openCustom(term, x); }, { 'data-add': true, 'aria-haspopup': 'dialog', 'aria-label': x.kind === 'away' ? 'Choose a term away' : `Add ${x.title}` })))),
+        part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, shown)), more(rare), part(`Related to “${text}”`, far.slice(0, shown)), more(far), part('Mentioned in the description', told.slice(0, 15)), !n && !not.size && !(ask && !texts.wait) && h('p.pick-none', texts.wait && texts.q === text ? 'No title matches. Reading the course descriptions.' : 'No course matches. Try fewer letters.'),
         not.size > 0 && [h('h3', n ? 'Also matches, but not offered here' : 'Matches, but not offered here'), [...not].map(([why, m]) => { const t = [...m.values()]; return h('p.small.pick-not', h('strong', why), `: ${(t.length > 5 ? [...t.slice(0, 4), `${t.length - 4} more`] : t).join('; ')}.`); })]);
     } else {
       elsewhere.hidden = false; const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = ordered(pick(lines(pool.filter((g) => { const y = w(g.id); if (!need && !y && sameIn(g.id, store.get(), D)) return false; return !y || mine.has(g.id) || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term) || (x.now && !y.taken && y.term !== D.next); }), D, opt))); n = l.length; if (asPaper) { const at = new Map(l.map((v) => [v, roomy(v.hist, only ? seasonOf(D.next) : '', D)])); l.sort((a, b) => at.get(a) - at.get(b)); }
@@ -260,7 +263,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       mountIn(body, part(WANT, l.filter(wanted).sort((a, b) => rank(a) - rank(b) || suits(b) - suits(a))), holds && h('ul.plan-pick', block()), part('Related to what you chose', like), main,
         fold('listed', `Not offered regularly, but listed for ${termLabel(D.next)}`, need ? listed : []), fold('late', 'Too late for your first paper', [...tooLate.filter((v) => v.regular), ...tooLate.filter((v) => !v.regular)]), fold('other', `Usually offered in ${name}`, other), fold('rare', 'Not offered regularly', !need ? [...listed, ...rare] : rare));
     }
-    q.hidden = !!need && !text && n < 9; refresh(); return n;
+    q.hidden = !!need && !text && n < 9; refresh(); return says || n;
   }
   function refresh() {
     const tell = (text, mark) => { if (total.textContent !== text) mountIn(total, text); total.dataset.is = mark ?? ''; };

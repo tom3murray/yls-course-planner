@@ -8,6 +8,7 @@ import { clinicRule } from './requirements.js';
 import { clinicPair, HIGH, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
 import { descNow } from './data.js';
+import { yearCatch } from './clinics.js';
 import { get, picksOf } from './store.js';
 
 // What stands between a student and a seat. Pages have a place of their own for it, so notesOf() leaves it out.
@@ -18,8 +19,9 @@ const on = (t, D, state) => picksOf(t, undefined, state).map((c) => D.offering.g
 export const entryKind = (o) => (o.req?.includes('first') ? 'first' : o.en), entryWord = (o) => (entryKind(o) === 'first' ? 'Assigned by the school' : ENROLL[o.en] ?? o.en);
 /** How a class can be entered, when not simply by adding it: {k: 'only' | 'closed' | 'permission' | 'limited', text}, or null. Nothing once the student said that they are in. html: its description, when it is not the loaded one. */
 export function wayOf(o, { D, state = get(), html = descNow(o.t)?.[o.crn], today = yaleDay() }) {
-  if (o.en === 'open' && !o.yl || state.bids?.[o.t]?.status?.[o.crn] === 'in') return null;
+  if (state.bids?.[o.t]?.status?.[o.crn] === 'in') return null; const year = yearCatch(o, html, state); if (o.en === 'open' && !o.yl) return year?.k === 'only' ? year : null;
   const from = o.yl && D.group.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t) && !wasIn(o, D, state)) return { k: 'only', text: `Only if you took it in ${from}` }; if (from && from !== seasonOf(o.t)) return null; // it goes on for those who began
+  if (year?.k === 'only') return year;
   if (o.en === 'limited') return { k: 'limited', soft: true, text: 'Limited seats' };
   const tag = wayTag(o, html, today, { D, state }); if (tag) return { k: /^Only/.test(tag) ? 'only' : /^Apply/.test(tag) ? 'permission' : 'closed', text: tag };
   if (tag === '') return null; const how = o.en === 'permission' ? 'Needs the professor’s permission' : html === undefined ? 'May need an application' : howIn(html).replace('the instructor’s ', ''); // bidding is still ahead
@@ -45,6 +47,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
     two && { k: 'two', soft: two.soft, text: two.short, other: two.other },
     took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || `You took this in ${termLabel(took)}` },
     pre && { k: 'pre', soft: true, text: pre },
+    way?.k !== 'only' && [yearCatch(o, html ?? descNow(o.t)?.[o.crn], state)].find((x) => x?.k === 'year'),
     sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units
       text: `Makes ${sum} units, over the maximum of ${HIGH}` },
     exam.length > 0 && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${andList(exam.map((x) => x.title))}` },
