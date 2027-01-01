@@ -79,7 +79,7 @@ export default {
     const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(), press = (name) => d.getByRole('button', { name, exact: true }).click(); await start();
     assert.match(await lead.innerText(), /^3 different schedules\. Each has Criminal Law/); await d.getByText('Papers, exams, units, class size').click(); await press('2'); await press('Friday'); await d.getByLabel('No class before').selectOption('600'); await press('31 or more');
     assert.match(await lead.innerText(), /with at most 2 exams, no class before 10 AM, no class on Friday, and large graded classes\./);
-    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d+\s+units\s+(No\s+exams|[12]\s+exams?)\s+\d+( to \d+)?\s+enrolled last time/); assert.match(c, /\d+ enrolled in (Fall|Spring) 20\d\d[^\n]*\s+(\d+ seats in (Fall|Spring) 20\d\d\s+)?Graded/); }
+    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d+\s+units\s+(No\s+exams|[12]\s+exams?)/); assert.match(c, /\d+ enrolled in (Fall|Spring) 20\d\d/); assert.doesNotMatch(c, /150 seats|Graded|enrolled last time/, 'a card says only what tells classes apart'); }
     await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByLabel('No class before').inputValue(), '600'); for (const name of ['Friday', '2', '31 or more']) assert.equal(await d.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
     for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await press(name); assert.match(await lead.innerText(), /^Nothing fits with/);
     await d.locator('.sg-out .row button').first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); const first = await picks(s.page); assert.ok(first.length);
@@ -95,6 +95,12 @@ export default {
       await p.keyboard.press('Escape'); await c.waitFor({ state: 'hidden' }); await p.waitForTimeout(200); assert.ok(await d.isVisible()); assert.equal(await p.evaluate(() => document.activeElement.textContent), title);
       await d.getByRole('button', { name: 'Use this schedule' }).first().click(); await t.nav(p, 'plan'); assert.doesNotMatch(await mainText(p), /What year of law school/); await p.close();
     }
+  },
+  async 'a clinic in the builder is one class under its own name, and no label breaks inside a word'(t) {
+    const o = nextOfferings.find((x) => /^Legal Assistance: Immigrant Rights Clinic: Seminar$/.test(x.title)); if (!o) return;
+    const s = await t.open({ width: 1360, height: 800, state: { ...on([o.crn, ...o.pair]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { papers: true } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await more(s.page, 'Build a schedule for me'); await d.locator('.sg-out p').first().waitFor();
+    assert.match(await d.locator('.sg-out p').first().innerText(), /around Immigrant Rights Clinic[ .]/); assert.equal(await d.getByRole('group', { name: 'Keep in every schedule' }).getByRole('button').innerText(), 'Immigrant Rights Clinic');
+    for (const c of await d.locator('.sg-card').all()) { assert.equal(await c.locator('.sg-picks .offer-title', { hasText: 'Immigrant Rights' }).count(), 1, 'seminar and fieldwork are one'); for (const h of await c.locator('.sg-sum > div').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height))) assert.ok(h < 52, `two lines, not three: ${h}`); }
   },
   async 'an interest names every class and why it is left out, and exam or paper counts as no exam'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { about: 'history' } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await d.locator('.sg-card').first().waitFor();

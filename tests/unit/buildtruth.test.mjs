@@ -25,6 +25,14 @@ function checkReason(o, why, { c, keep, state, r, at }) {
   eat(/^would fit too/, () => o.en === 'open' || !c.closed); eat(/^fits no schedule that follows your answers/, () => !r.some((x) => x.crns.includes(o.crn)));
   assert.match(left, /^[, ]*$/, `a reason nobody checked, “${left}”: ${say}`);
 }
+// Where a class that is not open to everyone would fit, before anything is pressed.
+function checkWhere(o, where, r, c, at) {
+  const say = `${o.title}: ${where} | ${at}`, l = r.map((x) => x.crns.map(of)), hits = l.map((os) => os.filter((x) => x.g !== o.g && hit(x, o))); if (!where) return assert.ok(o.en === 'open' || !r.length || (o.en === 'limited' && !c.closed), say);
+  const clash = /^Clashes with (.+?)( here)?$/.exec(where); wheres[clash ? 'clash' : 'fits']++; if (clash) { assert.ok(r.every((x, i) => hits[i].length || l[i].some((y) => exam(y) && exam(o) && y.ex?.s === o.ex?.s)), `it fits one after all: ${say}`); assert.ok(hits.flat().some((x) => clash[1].includes(short(x.title))) || !hits.flat().length, say); return; }
+  const named = [...where.matchAll(/“([^”]+)”/g)].map((m) => m[1]); for (const [i, x] of r.entries()) if (named.length ? named.includes(x.label) : /each of these|this one|section$/.test(where)) assert.equal(hits[i].length, 0, say);
+  if (/^Fits only/.test(where)) assert.ok(hits.some((h) => !h.length), say); assert.match(where, /^Fits( in place of \S+’s section)?( in (each of these|this one|“.+”))?$|^Fits only in place of another class$/, say);
+}
+const wheres = { clash: 0, fits: 0 };
 // Every sentence above the schedules. Each pattern takes its sentence away, and nothing may be left.
 function checkLead(out, x, at) {
   const { c, held, state, use = false, others = false, fresh = false, full = false } = x, { lead, then } = leadOf(out, { D, ...x }), text = [lead, ...then].join(' '); let left = ` ${text}`; held.forEach((o, i) => { left = left.replaceAll(o.title, `<${i}>`).replaceAll(short(o.title), `<${i}>`); }); const say = `${text} | ${at}`, k = out.length, l = out.map((r) => r.crns.map(of));
@@ -56,6 +64,7 @@ test('every reason, count, label and note is true, and every class on an interes
     const closed = (i + j) % 4 > 0, c = { exams: null, off: [], from: null, until: null, papers: false, size: null, units: [12, 16], ...wish, closed }, past = year > 1 && (i + j) % 2 ? { [`${y0 - year + 2}01`]: [{ g: crimG }, { g: 'evidence' }, { g: 'federal-income-taxation' }] } : {};
     const keep = (i + j) % 3 === 0 ? [all.find((o) => o.g === 'administrative-law' && o.en === 'open')].filter((o) => o && !(c.exams === 0) && !o.m.some((m) => c.off.includes(m[0])) && !(o.m[0][1] < c.from) && !(c.until && o.m.some((m) => m[2] > c.until))) : [], state = student(year, past), topics = words.map(topic);
     const r = buildSchedules({ D, state, choices: c, topics, keep: keep.map((o) => o.crn) }), at = JSON.stringify({ year, words, wish, closed, keep: keep.map((o) => o.title), past: !!past }); runs++; checkLead(r, { c, held: keep, state }, at);
+    assert.equal(new Set(r.map((x) => x.label)).size, r.length, `two schedules with one name: ${at}`);
     for (const x of r) {
       const l = x.crns.map(of), write = /^In (.+), choose the paper, not the exam\.$/.exec(x.notes.find((n) => /choose the paper/.test(n.text))?.text ?? ''), sat = l.filter((o) => exam(o) && !(write && choice(o)));
       assert.equal(x.exams, sat.length, at); assert.ok(c.exams == null || x.exams <= c.exams, at); if (write) { papers++; for (const o of l.filter(choice)) assert.ok(write[1].includes(short(o.title)), at); }
@@ -65,11 +74,15 @@ test('every reason, count, label and note is true, and every class on an interes
       if (/^Meets [^(.]*Criminal Law/.test(x.line)) assert.ok(l.some(isCrim), `${x.line} ${at}`); if (/professional responsibility/.test(x.line)) assert.ok(l.some((o) => o.req.includes('pr')), at); if (/cross-cultural/.test(x.line)) assert.ok(l.some((o) => o.req.includes('ccc')), at); const e = /(\d+) of 6 experiential \(hands-on\)/.exec(x.line); if (e) assert.equal(l.filter((o) => o.req.includes('exp')).reduce((k, o) => k + o.u, 0), +e[1], at);
       for (const [, what, by] of x.line.matchAll(/(cross-cultural competency|professional responsibility|experiential \(hands-on\) units) \(([^)]+)\)/g)) { const k = { cr: 'ccc', pr: 'pr', ex: 'exp' }[what.slice(0, 2)], mine = []; let left = by; for (const o of [...l].sort((y, z) => z.title.length - y.title.length)) if (left.includes(short(o.title))) { mine.push(o); left = left.replace(short(o.title), ''); } assert.ok(mine.length && mine.every((o) => o.req.includes(k)), `${by} does not meet ${what}: ${at}`); }
       const best = (f) => r.every((z) => z === x || f(x, z)), free = DAY.slice(1).filter((d, k) => !l.some((o) => o.m.some((m) => m[0] === k + 1)));
-      if (x.label === 'No exams') assert.equal(x.exams, 0, at); if (x.label === 'Fewest exams') assert.ok(best((a, b) => a.exams < b.exams), at); if (x.label === 'Most units') assert.ok(best((a, b) => a.units > b.units), at); if (x.label === 'Fewest units') assert.ok(best((a, b) => a.units < b.units), at); if (/ free$/.test(x.label)) assert.deepEqual(x.label.match(/\w+day/g), free, at); const own = /^With (.+)/.exec(x.label); if (own) assert.ok(l.some((o) => [short(o.title), o.title].includes(own[1])), at);
+      if (x.label === 'No exams') assert.equal(x.exams, 0, at); if (x.label === 'Fewest exams') assert.ok(best((a, b) => a.exams < b.exams), at); if (x.label === 'Lightest load') assert.ok(best((a, b) => a.units < b.units && a.exams <= b.exams), at); if (x.label === 'Most units') assert.ok(best((a, b) => a.units > b.units), at); if (x.label === 'Fewest units') assert.ok(best((a, b) => a.units < b.units), at); if (/ free$/.test(x.label)) assert.deepEqual(x.label.match(/\w+day/g), free, at); const own = /^With (.+)/.exec(x.label); if (own) assert.ok(l.some((o) => [short(o.title), o.title].some((t) => own[1] === t || own[1] === `${t}, ${o.prof.map((p) => p.split(' ').at(-1)).join(' and ')}`)), `${x.label} ${at}`);
+      if (x.label === 'No back-to-back exams') { const days = sat.map((o) => o.ex?.s && !o.ex.e && Date.parse(o.ex.s) / 864e5); assert.ok(days.every(Boolean), `every date is fixed: ${at}`); assert.ok(days.every((a, k) => days.every((b, m) => k === m || Math.abs(a - b) > 1)), at); }
+      const title = /^Meets (?!the most)(.+)/.exec(x.label); if (title) for (const [w, k] of [['professional responsibility', 'pr'], ['cross-cultural competency', 'ccc']]) if (title[1].includes(w)) assert.ok(l.some((o) => o.req.includes(k)), at); if (x.label === 'Adds hands-on units') assert.ok(l.some((o) => o.req.includes('exp')), at); assert.doesNotMatch(x.label, /furthest|most for your degree/, at);
+      const law = /(?:^|\. )([^.:“]+) (?:is|are) black letter(?: classes)?\.$/.exec(x.line); if (law) assert.ok(l.some((o) => law[1].includes(short(o.title))), `${x.line} ${at}`); assert.ok(!/Meets Criminal Law/.test(x.line) || !r.every((y) => y.crns.some((k) => isCrim(of(k)))), `what all have is said above them, once: ${at}`);
+      for (const o of l.filter((y) => !keep.includes(y) && y.en !== 'open' && !/fieldwork/i.test(y.title))) assert.ok(x.notes.some((n) => n.text.startsWith(short(o.title))), `${o.title} says how one gets in: ${at}`);
       if (year === 1 && !words.length) assert.ok(!l.some((o) => !keep.includes(o) && /^(Federal Courts|Advanced )/.test(o.title)), `a 1L is not led to upper courses: ${x.line} ${at}`);
     }
     for (const m of r.missed) assert.ok(!r.some((x) => x.crns.some((k) => topics.find((t) => t.word === m.word).crns.includes(k))), `${m.word} is there after all: ${at}`);
-    for (const { o, why } of r.asks) { assert.ok(!r.some((x) => x.crns.includes(o.crn)), at); checkReason(o, why, { c, keep, state, r, at }); }
+    for (const { o, why, where } of r.asks) { assert.ok(!r.some((x) => x.crns.includes(o.crn)), at); checkWhere(o, where, r, c, at); checkReason(o, why, { c, keep, state, r, at }); }
     for (const t of [...r.missed, ...r.more]) for (const { o, why } of t.left) { reasons++; checkReason(o, why, { c, keep, state, r, at }); }
     // Every way out that is offered does what it says, at the first press.
     if (r.crim) for (const f of r.crim.fixes) { fixes++; const left = keep.filter((o) => !f.drop?.includes(o.crn)), y = buildSchedules({ D, state, choices: { ...c, ...f.patch }, topics, keep: left.map((o) => o.crn), skip: keep.filter((o) => !left.includes(o)).map((o) => o.g) }); assert.ok(y.some((x) => x.crns.some((k) => isCrim(of(k)))) && !y.crim, `${f.label} does not bring Criminal Law: ${at}`); }
@@ -79,7 +92,7 @@ test('every reason, count, label and note is true, and every class on an interes
     const named = new Set([...r.flatMap((x) => x.crns.map(of)), ...keep, ...r.asks.map((y) => y.o), ...[...r.missed, ...r.more].flatMap((t) => t.left.map((y) => y.o))].map((o) => lineOf(o, D).id)), groups = new Set([...r.flatMap((x) => x.crns.map((k) => of(k).g)), ...keep.map((o) => o.g)]);
     if (r.length) for (const t of topics) for (const k of t.crns) assert.ok(named.has(lineOf(of(k), D).id) || groups.has(of(k).g) || groups.has(lineOf(of(k), D).g), `${of(k).title} is not named for “${t.word}”: ${at}`);
   }
-  assert.ok(reasons > 1000 && papers > 30 && runs > 500 && fixes > 20, `${reasons}, ${papers}, ${runs}, ${fixes}`);
+  assert.ok(wheres.clash > 20 && wheres.fits > 20, JSON.stringify(wheres)); assert.ok(reasons > 1000 && papers > 30 && runs > 500 && fixes > 20, `${reasons}, ${papers}, ${runs}, ${fixes}`);
 });
 test('the findings of first-time students stay fixed', { skip: N !== '202701' }, () => {
   useSizes(E); const go = (year, words, c = {}) => buildSchedules({ D, state: student(year), choices: { closed: true, ...c }, topics: words.map(topic) }), has = (r, re) => r.some((x) => x.crns.some((k) => re.test(of(k).title)));
@@ -101,6 +114,19 @@ test('what stands above the schedules is true for kept classes, backups, classes
   }
   assert.ok(some > 2, `some schedules with Criminal Law beside some without, the case that was told wrong: ${some}`); assert.ok(backups > 10);
 });
+test('a schedule built with a clinic keeps the main class on the interest, or says so, and tells the cross-cultural rule before the press', { skip: N !== '202701' }, () => {
+  useSizes(E); let rule = 0; const clinics = all.filter((o) => o.en === 'clinic' && /Clinic|Externship/.test(o.title) && !o.hid && o.m.length && !/^Advanced/.test(o.title) && !o.yl), base = { D, state: student(1), choices: { closed: true } };
+  for (const o of clinics) for (const r of buildSchedules({ ...base, topics: [topic('corporate law'), topic('clinic')], use: [o.crn] })) {
+    const l = r.crns.map(of), say = `${o.title}: ${r.notes.map((n) => n.text).join(' ')}`; assert.ok(l.some((x) => x.g === 'business-organizations') || /Leaves out Business Organizations/.test(say), say);
+    const told = r.notes.some((n) => /^First (clinic|externship): take a cross-cultural course/.test(n.text)); assert.equal(told, !l.some((x) => x.req.includes('ccc')), say); rule += told;
+    assert.doesNotMatch([r.label, r.line, ...r.notes.map((n) => n.text)].join(' '), /undefined|Legal Assistance|Clinic: Seminar|Clinic: Fieldwork|(\b\w+ Clinic): \1/, say);
+  }
+  assert.ok(rule > 0); assert.ok(buildSchedules({ ...base, topics: [topic('clinic')] }).missed[0].left.every((x) => !/undefined/.test(x.why)));
+});
+test('an interest asks for a new class, not for one the student has', { skip: N !== '202701' }, () => {
+  useSizes(E); const energy = all.find((o) => /^Energy Law/.test(o.title)), t = topic('climate'), r = buildSchedules({ D, state: student(2), choices: { closed: true }, keep: [energy.crn], topics: [t] }); assert.ok(r.length); for (const x of r) assert.ok(x.crns.some((k) => k !== energy.crn && t.crns.includes(k)), x.label);
+});
+test('most open classes are listed with 150 seats, as the class details say', { skip: N !== '202701' }, () => { const open = all.filter((o) => o.en === 'open'); assert.ok(open.filter((o) => o.cap === 150).length * 2 > open.length); });
 test('two courses never share one name, in a line, a label or a reason', { skip: N !== '202701' }, () => {
   useSizes(E); const con = all.filter((o) => /^Advanced Constitutional Law/.test(o.title)); assert.equal(con.length, 2);
   for (const r of buildSchedules({ D, state: student(2), choices: { closed: true }, topics: [topic('constitutional law')] })) for (const o of r.crns.map(of).filter((o) => con.includes(o))) assert.ok(r.line.includes(o.title), r.line);

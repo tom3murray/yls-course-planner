@@ -60,6 +60,7 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
       if (next && ready) { const text = wayIn(o, { D, html: posted, status: bidsOf(store.get(), o.t).status[o.crn] }); const [first, ...more] = text.split(/(?<=\.) /); if (stage.textContent !== text) mountIn(stage, h('strong', first), more.length > 0 && ` ${more.join(' ')}`); stage.hidden = !text; }
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
       if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });
+      if (next && o.en === 'open' && size?.cap === 150) [...facts.children].find((e) => /150 seats in all$/.test(e.textContent))?.append(', the number Yale lists for most open classes'); // the one place that explains the number
     };
     import('./evals.js').then((m) => { evals = m; paint(); }).catch(() => {});
     paint(); load(); unsub = store.subscribe((_, w) => { if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);
