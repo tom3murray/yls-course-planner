@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, situations } from '../../site/js/lib/bids.js';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, clinicSays, situations } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -84,8 +84,9 @@ test('a row says in a few words how a clinic stands, and never more than its det
   assert.equal(askNow('202701', '2026-10-25'), false); assert.equal(askNow('202701', '2026-11-05'), true);
 });
 test('after the results each way bidding can have ended has its own next step, with the dates of the calendar', () => {
-  const at = (today, notice) => Object.fromEntries(situations('202701', { today, notice })), jan = at('2027-01-01', 'Waiting list offers will resume in early January.'); assert.equal(Object.keys(jan).length, 4);
-  assert.match(jan['If you are on a waitlist'], /Answer any offer.*“Waiting list offers will resume/); assert.match(jan['If you want a clinic'], /before January 14\. We do not know which ones you can add from January 14 to 26, so check with the Registrar\..*Fall 2027, about June 25 to July 9\.$/);
+  const at = (today, notice) => Object.fromEntries(situations('202701', { today, notice })), jan = at('2027-01-01', 'Waiting list offers will resume in early January.'); assert.equal(Object.keys(jan).length, 5);
+  assert.match(jan['If you are on a waitlist'], /Answer any offer.*“Waiting list offers will resume/); assert.match(jan['If you want a clinic'], /the Registrar if you can add it from January 14 to 26\. Some clinics settle their students before then\. First-year students can begin clinics in spring\..*Fall 2027, about June 25 to July 9\.$/);
+  const drop = 'If you want to drop a class'; assert.match(jan[drop], /^Before January 14, email registrar\.law@yale\.edu\. From then on, drop it on Yale Hub\. The last day is January 26\..*cannot be dropped/); assert.match(at('2027-01-20')[drop], /^Drop it on Yale Hub\. The last day is January 26\./);
   assert.doesNotMatch(jan['If you got classes'], /Confirm/); assert.match(at('2026-12-01')['If you got classes'], /Confirm .* by December 7\./); assert.match(at('2027-01-20')['If you want a clinic'], /until January 26/); assert.doesNotMatch(at('2027-01-01', 'The server is down on Friday.')['If you are on a waitlist'], /server/);
   for (const d of ['2026-10-25', '2026-11-10', '2027-02-01']) assert.deepEqual(situations('202701', { today: d }), []);
 });
@@ -94,4 +95,12 @@ test('one asks a professor by name, and a waitlisted class never reads as if one
   const say = (x, status, html = '', today = '2027-01-01') => wayIn(o('9', x), { html, status, today }); assert.match(say({ en: 'clinic', prof: ['Ann Lee'] }), /Ask Ann Lee if a place is still free/); assert.equal(say({ en: 'limited' }, 'in'), '');
   assert.equal(say({ en: 'limited' }, 'wait'), 'You are on the waitlist. Answer any offer you get.'); assert.match(say({ en: 'limited' }, 'wait', 'First-day attendance is required to hold a place in the class or on the waiting list.'), /Go to the first class/);
   assert.equal(firstClass('The first class is on Monday. Ask about the waiting list.'), false);
+});
+test('a clinic says who can take it and how much time it takes, only in the words of its description', () => {
+  const o = (title) => ({ title, en: 'clinic', req: [], prof: [] }), at = (title, html) => clinicSays(o(title), html);
+  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), 'Open to JD and LLM students. Not posted: any limit by year, hours a week');
+  assert.equal(at('Housing Clinic: Seminar', 'Students are expected to devote at least 8 to 12 hours outside of class to their clients’ cases each week.'), 'At least 8 to 12 hours a week outside class. Not posted: any limit by year');
+  assert.equal(at('Reentry Clinic', 'Open only to J.D. students.'), 'Open only to JD students. Not posted: any limit by year, hours a week');
+  assert.doesNotMatch(at('Appellate Clinic', 'The course is open to second-year and third-year JD students.'), /limit by year/);
+  for (const x of ['Advanced Housing Clinic']) assert.equal(at(x, 'Open only to JD students.'), ''); assert.equal(at('Housing Clinic', undefined), ''); assert.equal(clinicSays({ ...o('Evidence'), en: 'open' }, 'Open only to JD students.'), '');
 });

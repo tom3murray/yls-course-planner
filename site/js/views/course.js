@@ -13,13 +13,13 @@ import { otherHalf, wholeOf } from '../lib/filters.js';
 import { fullName, halfOf, yearUnits } from '../lib/planops.js';
 import { clinicRule } from '../lib/requirements.js';
 import { limitOf, paintAdd, swapFor, toggle, wholeToggle, howIn } from '../components/offer.js';
-import { notesOf } from '../lib/catches.js';
+import { entryKind, notesOf } from '../lib/catches.js';
 import { loadOld } from '../lib/old.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 import { honorsWords } from '../lib/honors.js';
-import { gradeWords } from '../lib/grading.js';
+import { gradeChoice } from '../lib/grading.js';
 import { loadSizes, sizesLoaded, sizeOf, smallGroup } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { OTHERS, sizeRange, whoIn } from '../lib/usual.js';
@@ -37,7 +37,7 @@ const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a 
 function classFacts(o, D, usual) {
   const all = wholeOf(o, D), u = units(all).replace('–', ' to '), seats = seatsOf(o, D), rating = evalsLoaded() && evalFor(o)?.rating, w = honorsWords(o, sizeOf(o)), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
   const honors = w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? `graded${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && limited && 'no limit on Honors';
-  const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper listed' : workWords(o).toLowerCase()), o.en !== usual.en && (enrollWords(o.en) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
+  const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper listed' : workWords(o).toLowerCase()), entryKind(o) !== usual.en && (enrollWords(entryKind(o)) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
   return h('div.course-facts', h('p', all.m.length ? meets(all.m).split('; ').map((x, i) => [i > 0 && '; ', x.split(/ (?=\d)/).map((y, k) => [k > 0 && ' ', h('span', y)])]) : 'No set time'), other && h('p', other[0].toUpperCase() + other.slice(1)));
 }
 /** What to expect of a course in a term after the catalog's last: {chance, who: 'Probably Dan Kahan', size: '16 to 34 enrolled', each, small: '15 to 18', some: 'Offered 3 of the last 4 springs'}. Each name has the size of that professor's own
@@ -45,7 +45,7 @@ function classFacts(o, D, usual) {
 export function laterWords(g, t, D) {
   const p = g.fc?.[seasonOf(t)] ?? 0, some = someYears(g, seasonOf(t), D); if (p < 0.25) return { chance: chance(p), who: '', size: '', some };
   const w = whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], small = w?.kind === 'many' ? sizeRange(g.off.filter((o) => seasonOf(o.t) === seasonOf(t) && smallGroup(o, D)), D).replace(/ enrolled.*/, '') : '';
-  return { chance: offYear(g, t, D) ? 'May skip this year' : chance(p), some, small, grade: gradeWords(g.id, D, { term: t }), each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
+  return { chance: offYear(g, t, D) ? 'May skip this year' : chance(p), some, small, grade: gradeChoice(g.id, D, { term: t }), each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
 }
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -68,7 +68,7 @@ export async function mount(el, { D, store, params }) {
     !halfOf(g.id, D) && pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];
   const profLink = (n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; };
-  const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : ['open', 'limited'].includes(o.en) && ENROLL[o.en].toLowerCase()].filter(Boolean).join(', ');
+  const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.gm !== 3 && gradeChoice(g.id, D, { term: o.t, crn: o.crn }), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : ['open', 'limited'].includes(o.en) && ENROLL[o.en].toLowerCase()].filter(Boolean).join(', ');
   // What a class asks of a student beyond its own hours: a second term, or staying in it.
   const fixed = (o) => [g.yl && `${yearWords(g)}. ${yearUnits(g, D)}.`, rulesLine({ ...o, en: '' }, g, D)].filter(Boolean);
   let texts = null;

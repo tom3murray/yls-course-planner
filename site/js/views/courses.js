@@ -90,7 +90,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['noexam', 'Paper'], ['cf', 'Credit/fail']]],
     ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
-    ['en', 'How to enroll', 'set', [['open', 'Open to anyone'], ['limited', 'Limited seats'], ...(late ? [['permission', 'Only if you ask']] : [['permission', 'Instructor’s permission'], ['application', 'Application']])], 'Any way'], // once bidding is over nobody can apply any more, and one asks for every such class
+    ['en', 'How to enroll', 'set', [['open', 'Open to anyone'], ['limited', 'Limited seats'], ...(late ? [['permission', 'Only if you ask']] : [['permission', 'Needs the professor’s permission'], ['application', 'Application']])], 'Any way'], // once bidding is over nobody can apply any more, and one asks for every such class
   ] : [
     // In the order the owner chooses by. "Only if offered regularly" stands under the first one.
     ['when', 'When to expect it', 'set', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`], ['rare', 'Not offered regularly']], 'Any term'],

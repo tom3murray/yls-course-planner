@@ -94,7 +94,7 @@ const TOPICS = [
   ['bail|pretrial detention', '\\bbail\\b', '^criminal procedure adjudication|criminal pretrial'],
   ['fourth amendment|4th amendment|search and seizure|miranda', '^criminal procedure investigation', '\\bpolic(e|ing)\\b', { why: ['^criminal procedure investigation', 'Covers searches, arrests and questioning by the police'] }],
   ['human rights|human rights law', 'human rights|humanitarian', 'refugee|third world|armed conflict|ukraine|social movements and the law'],
-  ['clerkships?|clerks?|clerking|judicial clerkships?', `${CLERK}|\\bclerks\\b`, '', { first: '^federal courts', why: [CLERK, 'Often advised before a clerkship'], goal: true }],
+  ['clerkships?|clerks?|clerking|judicial clerkships?|federal clerkships?|appellate clerkships?|appeals clerkships?', `${CLERK}|\\bclerks\\b`, '', { first: '^federal courts', why: [CLERK, 'Often advised before a clerkship'], goal: true }],
   ['judges?|judiciary|courts', '\\bcourts?\\b|judicial|\\bjudg(e|es|ing)\\b|jurisdiction', 'appellate|adjudication'],
   ['appeals?|appellate|appellate advocacy|oral argument|brief writing|briefs?', 'appellate|supreme court advocacy|advocacy in|\\bbriefs\\b', 'persuasive writing|written advocacy|^constitutional law at the supreme'],
   ['writing|legal writing|writing class|writing seminar|research and writing', '\\bwriting\\b|written|\\bbriefs\\b', 'poetic|drafting|legal research|pleadings|advocacy'],

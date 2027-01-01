@@ -155,14 +155,14 @@ export default {
     assert.doesNotMatch(await mainText(s.page), /You are in/); await s.page.getByRole('button', { name: 'In', exact: true }).first().click(); assert.match(await mainText(s.page), /You are in \d/);
   },
   async '"Not in" takes a clinic and its fieldwork off the schedule, and a replacement can be added and undone'(t) {
-    const clinic = nextOfferings.find((o) => o.en === 'clinic' && o.pair?.length === 1 && o.m.length && !/^Advanced/.test(o.title)), crim = nextOfferings.find((o) => /^Criminal Law and Admin/.test(o.title) && o.en === 'open'), s = await t.open({ state: on([clinic.crn, clinic.pair[0], crim.crn]) }), p = s.page;
+    const clinic = nextOfferings.find((o) => o.en === 'clinic' && o.pair?.length === 1 && o.m.length && !/^Advanced/.test(o.title)), crim = nextOfferings.find((o) => /^Criminal Law and Admin/.test(o.title) && o.en === 'open'), name = clinic.title.replace(/:? Seminar$/, ''), s = await t.open({ state: on([clinic.crn, clinic.pair[0], crim.crn]) }), p = s.page;
     await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto('bid'); assert.equal(await p.locator('.bid-result').count(), 2, 'a clinic is one row');
-    await p.getByRole('group', { name: 'Result for ' + clinic.title }).getByRole('button', { name: 'Not in' }).click(); assert.deepEqual(await picks(p), [crim.crn]); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Not in');
+    await p.getByRole('group', { name: 'Result for ' + name }).getByRole('button', { name: 'Not in' }).click(); assert.deepEqual(await picks(p), [crim.crn]); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Not in');
     await t.nav(p, ''); assert.match(await p.locator('.next-sum').innerText(), new RegExp(`^${crim.u} units`)); assert.equal(await p.locator('.week-block').count(), crim.m.length); assert.match(await p.locator('.next-missed').innerText(), /Not in: .* and its fieldwork/);
     await p.getByRole('button', { name: 'Put back' }).click(); await p.getByText('is back on your schedule').first().waitFor(); assert.equal((await picks(p)).length, 3); await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [crim.crn]);
-    await p.getByRole('link', { name: 'Find a replacement' }).click(); await t.ready(p); await p.waitForFunction((x) => document.activeElement?.textContent === x, clinic.title);
+    await p.getByRole('link', { name: 'Find a replacement' }).click(); await t.ready(p); await p.waitForFunction((x) => document.activeElement?.textContent === x, name);
     await p.locator('.bid-alts button', { hasText: 'Add' }).first().click(); assert.ok((await picks(p)).length > 1); assert.equal(await p.locator('.bid-alts').count(), 0); await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [crim.crn]);
-    await p.getByRole('button', { name: 'Remove ' + clinic.title }).click(); await t.nav(p, ''); assert.equal(await p.locator('.next-missed').isVisible(), false);
+    await p.getByRole('button', { name: 'Remove ' + name }).click(); await t.nav(p, ''); assert.equal(await p.locator('.next-missed').isVisible(), false);
   },
   async 'each class on the schedule asks "Got a seat?" once results are out, and a waitlisted one is never counted as sure'(t) {
     const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), ev = pick(/^Evidence$/), admin = pick(/^Administrative Law$/), crim = pick(/^Criminal Law and Admin/), day = (id) => new Date(datesFor(next).find((x) => x.id === id).start + 'T12:00:00');

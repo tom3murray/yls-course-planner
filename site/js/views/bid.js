@@ -4,6 +4,7 @@ import * as dom from '../lib/dom.js';
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { loadChanges } from '../lib/changes.js';
 import { meets, units, andList, date, termLabel, nextTermCode, yaleDay, catalogURL } from '../lib/format.js';
+import { wholeOf } from '../lib/filters.js';
 import { lastSize, sizeWords } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
@@ -30,8 +31,8 @@ export function nowText(phase, name) {
     default: return { text: `Add/drop for ${name} has ended, so there is nothing to do now.`, used: ['adddrop'] };
   }
 }
-const PAGES = { 'YLS:Courses': SEATS, Registrar: 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/course-registration' };
-const linked = (text) => { const used = new Set(); return text.split(/(YLS:Courses|Registrar)/).map((x) => (PAGES[x] && !used.has(x) && used.add(x) ? h('a', { href: PAGES[x], target: '_blank', rel: 'noopener' }, x) : x)); };
+const PAGES = { 'YLS:Courses': SEATS, Registrar: 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/course-registration', 'First-year students can begin clinics in spring': 'https://law.yale.edu/clinics', 'registrar.law@yale.edu': 'mailto:registrar.law@yale.edu' };
+const linked = (text) => { const used = new Set(); return text.split(new RegExp(`(${Object.keys(PAGES).join('|')})`)).map((x) => (PAGES[x] && !used.has(x) && used.add(x) ? h('a', { href: PAGES[x], ...(!/^mailto/.test(PAGES[x]) && { target: '_blank', rel: 'noopener' }) }, x) : x)); };
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
@@ -41,7 +42,8 @@ export function mount(el, { D, store, params = [] }) {
   const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
   const edit = (what, fn) => store.update(what, (s) => { const b = bidsOf(s, term); fn(b); s.bids[term] = b; });
-  const link = (o) => h('button.offer-title.bid-title', { type: 'button', 'data-key': 'open' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title);
+  const titleOf = (o) => (/fieldwork/i.test(o.title) ? o.title : wholeOf(o, D).title); // a clinic is one class
+  const link = (o) => h('button.offer-title.bid-title', { type: 'button', 'data-key': 'open' + o.crn, onClick: () => openOffering(o, { D, store }) }, titleOf(o));
   let named = false; const crn = () => (named ? 'CRN' : ((named = true), term_('crn', 'CRN'))); // explained once, in the first row
   const facts = (o, more) => [h('p', andList(o.prof) || 'Professor not posted'), h('p.small.muted', `${[meets(o.m), units(o)].join(', ')}, `, crn(), ` ${[o.crn, o.req.includes('nodrop') && 'cannot be dropped', more].filter(Boolean).join(', ')}`)];
   const warn = (text) => h('p.bid-warn', icon('warn'), h('span', text));
@@ -51,23 +53,23 @@ export function mount(el, { D, store, params = [] }) {
     const o = items[from];
     edit('rank', (b) => { b.order = { ...b.order, [cat]: move(items.map((x) => x.crn), from, to) }; });
     (at(dir + o.crn) ?? at((dir === 'up' ? 'down' : 'up') + o.crn) ?? root.querySelector('h1'))?.focus();
-    dom.announce(`${o.title} is now choice ${to + 1}`);
+    dom.announce(`${titleOf(o)} is now choice ${to + 1}`);
   }
 
   function ranked(c, s, list, listed) {
     return h('ol.bid-list', c.items.map((o, i) => {
       const backups = c.id === 'limited' ? alternatives({ D, state: s, term, target: o, keep: list.filter((x) => x !== o), listed: list, max: 2 }) : [];
-      const arrow = (dir, to) => h('button.btn.icon-btn.bid-' + dir, { type: 'button', 'data-key': dir + o.crn, disabled: to < 0 || to >= c.items.length, 'aria-label': `Move ${o.title} ${dir}`, onClick: () => reorder(c.id, c.items, i, to, dir) }, icon('down'));
+      const arrow = (dir, to) => h('button.btn.icon-btn.bid-' + dir, { type: 'button', 'data-key': dir + o.crn, disabled: to < 0 || to >= c.items.length, 'aria-label': `Move ${titleOf(o)} ${dir}`, onClick: () => reorder(c.id, c.items, i, to, dir) }, icon('down'));
       return h('li.bid-item', {
         draggable: 'true',
-        onDragstart: (e) => { drag = { cat: c.id, i }; e.dataTransfer.setData('text/plain', o.title); },
+        onDragstart: (e) => { drag = { cat: c.id, i }; e.dataTransfer.setData('text/plain', titleOf(o)); },
         onDragover: (e) => { if (drag?.cat === c.id) e.preventDefault(); },
         onDrop: (e) => { if (drag?.cat !== c.id) return; e.preventDefault(); reorder(c.id, c.items, drag.i, i, 'up'); },
       },
       h('span.bid-rank', h('span.sr-only', 'Choice '), String(i + 1)),
       h('div.bid-body', link(o), facts(o),
         backups.length > 0 && h('div.small', 'Possible backup with no time clash: ', backups.map((b) => h('div', link(b)))),
-        h('button.btn.link.small', { type: 'button', 'data-key': 'out' + o.crn, 'aria-label': `Leave out of this list: ${o.title}`, onClick: () => { const l = c.items, near = l[i + 1] ?? l[i - 1]; edit('leave out', (b) => { b.skip = { ...b.skip, [o.crn]: true }; }); (at('out' + near?.crn) ?? root.querySelector('[data-key^=out]') ?? root.querySelector('h1')).focus(); dom.announce(`${o.title} left out. You can put it back below the list.`); } }, 'Leave out of this list')),
+        h('button.btn.link.small', { type: 'button', 'data-key': 'out' + o.crn, 'aria-label': `Leave out of this list: ${titleOf(o)}`, onClick: () => { const l = c.items, near = l[i + 1] ?? l[i - 1]; edit('leave out', (b) => { b.skip = { ...b.skip, [o.crn]: true }; }); (at('out' + near?.crn) ?? root.querySelector('[data-key^=out]') ?? root.querySelector('h1')).focus(); dom.announce(`${titleOf(o)} left out. You can put it back below the list.`); } }, 'Leave out of this list')),
       c.items.length > 1 && h('div.bid-arrows', arrow('up', i - 1), arrow('down', i + 1)));
     }));
   }
@@ -79,7 +81,7 @@ export function mount(el, { D, store, params = [] }) {
         : !found.length ? h('p.muted', 'We detected no extra materials for these courses. Check each description to be sure.')
           : [h('p.small.muted', 'Detected from course descriptions, so read each description before relying on this.'),
             h('ul.bid-check', found.map(([o, m]) => h('li', h('label', h('input', { type: 'checkbox', checked: !!done[o.crn], 'data-key': 'done' + o.crn, onChange: (e) => edit('materials', (b) => { b.done = { ...b.done, [o.crn]: e.target.checked }; }) }),
-              h('span', h('strong', o.title), h('span.small.muted', ` Detected: ${m.needs.join(', ')} (“${m.quote}”)`))))))]);
+              h('span', h('strong', titleOf(o)), h('span.small.muted', ` Detected: ${m.needs.join(', ')} (“${m.quote}”)`))))))]);
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast('Copied your list.'); } catch { dialog('Copy your list', h('textarea.input', { rows: 14, readonly: true, 'aria-label': 'Your list' }, text)); }
@@ -87,12 +89,12 @@ export function mount(el, { D, store, params = [] }) {
   const places = []; // a class keeps its place on this page when it leaves the schedule and when it returns
   /** Each class with what the student heard. "Not in" takes it off the schedule (lib/results.js) and lists what truly fits in its place. */
   function results(s, list, marks) {
-    const b = bidsOf(s, term), all = list.filter((o) => !b.skip[o.crn]), halves = new Map(all.map((o) => [o, halvesOf(o, s, D).filter((x) => all.includes(x))])), under = new Set(all.filter((o) => !/fieldwork/i.test(o.title)).flatMap((o) => halves.get(o))); // a clinic is one row
+    const b = bidsOf(s, term), all = list.filter((o) => !b.skip[o.crn]), halves = new Map(all.map((o) => [o, halvesOf(o, s, D).filter((x) => all.includes(x))])), under = new Set(all.filter((o) => !/fieldwork/i.test(titleOf(o))).flatMap((o) => halves.get(o))); // a clinic is one row
     for (const o of all) if (!places.includes(o.crn)) places.push(o.crn);
     const live = all.filter((o) => !under.has(o)).sort((x, y) => places.indexOf(x.crn) - places.indexOf(y.crn)), on = new Set(store.picksOf(term, undefined, s)), mine = all.filter((o) => on.has(o.crn));
     const got = (v) => totals(withUnits(mine.filter((o) => b.status[o.crn] === v), s.plan[term])), t = got('in'), w = got('wait');
     const set = (o, v) => { const off = b.status[o.crn] === v; store.update('schedule', (x) => setResult(x, D, o, off ? null : v));
-      const n = v !== 'in' && !off ? at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length : 0, text = [v === 'out' && !off && `${o.title} is off your schedule.`, n && `${n} replacement${n === 1 ? '' : 's'} listed below.`].filter(Boolean).join(' '); if (text) dom.announce(text); }; // they appear without a word otherwise
+      const n = v !== 'in' && !off ? at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length : 0, text = [v === 'out' && !off && `${titleOf(o)} is off your schedule.`, n && `${n} replacement${n === 1 ? '' : 's'} listed below.`].filter(Boolean).join(' '); if (text) dom.announce(text); }; // they appear without a word otherwise
     const undoable = (text, fn, next) => { const undo = store.update('schedule', fn); toast(text, { label: 'Undo', onClick: undo }); if (!root.contains(document.activeElement) || document.activeElement.localName === 'h1') (at(next) ?? root.querySelector('h1')).focus({ preventScroll: true }); };
     const other = (x) => h('p.small.muted', `${/fieldwork/i.test(x.title) ? 'With its fieldwork' : 'With its seminar'}, ${[x.m.length && meets(x.m), units(x)].filter(Boolean).join(', ')}`);
     return h('section', h('h2', `Your ${name} classes`),
@@ -100,14 +102,14 @@ export function mount(el, { D, store, params = [] }) {
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
         const topics = read?.(own(s).about) ?? [], ask = { D, state: s, target: o, liked: liked(topics), wishes: own(s), near: search?.alike([o.g]) }, st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements(ask) : [], none = topics.filter((t) => !t.wait && !alts.some((x) => t.crns.includes(x.o.crn))), step = marks && wayOf(o, { D, state: s })?.k !== 'only' && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
-        return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other), step && h('p.small', /^Ask/.test(step) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${step}: ${o.title}, on YLS:Courses` }, step) : `${step}.`),
-          lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => undoable(`${o.title} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
-          marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + o.title }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
+        return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other), step && h('p.small', /^Ask/.test(step) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${step}: ${titleOf(o)}, on YLS:Courses` }, step) : `${step}.`),
+          lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${titleOf(o)} from this list`, onClick: () => undoable(`${titleOf(o)} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
+          marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + titleOf(o) }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
           lost && !now && h('div.bid-alts', h('h3', st === 'wait' ? 'If you do not get in' : 'Possible replacements'),
             !alts.length ? h('p.small', whyNone(ask))
               : [none.length > 0 && h('p.small.muted', `None of these matches ${none.map((t) => `“${t.word}”`).join(' or ')}.`), h('ul', alts.map(({ o: a, also, counts, paper, liked: like, clash, against }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
                 h('p.small.muted', [a.g === o.g && 'Another section', meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : `${(wayOf(a, { D, state: s })?.text ?? 'Limited seats').replace(/^./, (x) => x.toLowerCase())}${a.wl && a.en === 'limited' ? ', and if it is full you can join its waitlist' : ''}`, counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), clash && warn(catchesOf(a, { D, state: s, swap: o }).filter((x) => ['clash', 'exam'].includes(x.k)).map((x) => x.text).join('. ')), against.length > 0 && warn(`Not what you asked for in the builder: ${andList(against)}`), also.map(other)),
-                h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))]));
+                h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${titleOf(o)} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${titleOf(o)} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))]));
       })));
   }
   function ranking(s, list) {
@@ -115,7 +117,7 @@ export function mount(el, { D, store, params = [] }) {
     return [
       conflicts(shown).map(([a, b]) => warn(`${a.title} and ${b.title} meet at the same time. You can keep only one of them.`)),
       plan.filter((c) => c.items.length).map((c) => h('section', h('h2', c.label), h('p.small.muted', c.help), ranked(c, s, shown, list))),
-      skipped.length > 0 && h('p.small', 'Left out: ', skipped.map((o) => h('button.btn.link.small', { type: 'button', onClick: () => { edit('include', (b) => { b.skip = { ...b.skip }; delete b.skip[o.crn]; }); at('out' + o.crn)?.focus(); dom.announce(`${o.title} is back on the list.`); } }, 'Put back ' + o.title))),
+      skipped.length > 0 && h('p.small', 'Left out: ', skipped.map((o) => h('button.btn.link.small', { type: 'button', onClick: () => { edit('include', (b) => { b.skip = { ...b.skip }; delete b.skip[o.crn]; }); at('out' + o.crn)?.focus(); dom.announce(`${titleOf(o)} is back on the list.`); } }, 'Put back ' + titleOf(o)))),
       shown.length > 0 && h('p.bid-copy', h('button.btn.primary', { type: 'button', onClick: () => copy(listText(plan, name)) }, 'Copy my list')),
       checklist(s, shown),
     ];
