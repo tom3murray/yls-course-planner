@@ -412,7 +412,7 @@ export function makeSearch(D) {
   function holds(x, k, season) {
     if (k === 'clinic') return 2 * (partOfCourse(x.title, x.off ?? [x]) === 1); if (k === 'small') return 2 * (x.off ?? [x]).some((o) => smallGroup(o, D)); if (k === 'first') return 2 * (x.off ?? [x]).some((o) => o.req.includes(k)); if (COUNTS[k]) return x.off ? { yes: 2, sometimes: 1 }[countsFor(x, k)] ?? 0 : 2 * counts(x, k);
     if (k === 'cf' || k === 'graded') { const v = x.off ? gradeRecord(x.id, D, { season }).v : x.gm === 3 ? 'cf' : 'graded'; return v === k ? 2 : +(v === 'some'); }
-    const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [workFor(x, D, { season: season || undefined }).text || 'None']).map((w) => (/ with /.test(w) ? 1 : k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
+    const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [workFor(x, D, { season: season || undefined }).text || 'None']).map((w) => (/not stated/i.test(w) ? 0 : / with /.test(w) ? 1 : k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
   }
   // What a search finds by titles, names and facts. docs: where to look. find(words) -> the courses. What rests on a choice comes after the others, as what is only close to a topic does.
   // All there is, what most students take on top. The required first-year classes are left out unless they are asked for.

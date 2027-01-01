@@ -75,7 +75,7 @@ jobs:
           curl -fsSL --retry 2 --max-time 60 "${SITE_URL}data/core.json" -o "$RUNNER_TEMP/live.json" || true
           when() { jq -r ".$1 // empty" "$RUNNER_TEMP/live.json" 2>/dev/null || true; }
           classes() { jq -cS .offerings "$1" 2>/dev/null; }
-          build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
+          build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" OUTCOME_FILE="$RUNNER_TEMP/outcome.json" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
           # The live check time may be kept only if the live list is the very same. Otherwise an older list would look newly checked.
           publish() {
             unset LAST_CHECKED LAST_EXAMS; build || return 1

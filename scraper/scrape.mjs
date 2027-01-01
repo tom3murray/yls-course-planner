@@ -10,14 +10,14 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
-import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, withPast, renames, judgeLog, mergeLog } from './judge.mjs';
+import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
 import { translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
 import { inRecord, goodLink, labelOf } from './terms.mjs';
 import { collapsed, diffTerm, listed, people } from '../scripts/diff.mjs';
-import { groupId, setAutoAliases, addAlias, slug, baseTitle } from '../scripts/titles.mjs';
-import { joinTerms } from '../scripts/joins.mjs';
+import { groupId, setAutoAliases, addAlias, ownId } from '../scripts/titles.mjs';
+import { joinTerms, stillIs } from '../scripts/joins.mjs';
 import { keepWindows } from './calendar.mjs';
 
 const ALL = process.argv.includes('--all'), ACCEPT = process.argv.includes('--accept');
@@ -46,7 +46,7 @@ async function main() {
   const history = await readJSON(LOG, [], Array.isArray);
   const aliases = await readJSON(ALIAS, null) ?? {};
   // A lost list of renames is rebuilt from the changes we recorded: saved plans refer to the old names.
-  if (damaged.includes('aliases.json')) for (const e of history) if (e.field === 'title' && e.was && e.now) { const [a, b] = [e.was, e.now].map((t) => slug(baseTitle(t))); if (a !== b) addAlias(aliases, a, b); }
+  if (damaged.includes('aliases.json')) for (const e of history) if (e.field === 'title' && e.was && e.now) { const [a, b] = [e.was, e.now].map(ownId); if (a !== b) addAlias(aliases, a, b); }
   setAutoAliases(aliases);
   const past = new Map((await Promise.all(files.map(stored))).filter(Boolean).map((r) => [r.term, r]));
   cfg.known = new Map([...past.values()].flatMap((r) => r.courses.flatMap((c) => people(c.instructors))).map((n) => [n.toLowerCase(), n])); // names as we know them
@@ -103,7 +103,7 @@ async function main() {
       if (r.term && r.term !== t.code) { if (!site.hasApi) return null; continue; } // the page shows another term
       // A term can be in the menu before any course is posted. It is picked up once it has courses.
       if (!r.courses.length) { if (!prev?.courses.some(listed)) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
-      const clean = tidy(r.courses, prev, L);
+      const clean = tidy(r.courses, prev, L, [...past.values()].flatMap((o) => o.courses));
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', id.why]; continue; }
@@ -114,7 +114,7 @@ async function main() {
       }
       const v = !id || id.verdict === 'refuse' ? id ?? fits : fits.verdict === 'refuse' ? fits : { ...id, days: Math.max(id.days, fits.days ?? 0), why: fits.why ? `${id.why}, and ${fits.why}` : id.why }; // new CRNs for a part of the list: the longer wait counts
       if (v.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', v.why]; continue; }
-      const now_ = { courses: mended.courses, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
+      const now_ = { courses: mended.courses, left: clean.left, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
       if (now_.verdict.verdict === 'hold') { got ??= now_; continue; }
       got = now_; break;
     }
@@ -171,7 +171,7 @@ async function main() {
       exams = list;
     } catch (e) { log('WARNING: keeping stored exams for', t.label, '-', e.message.split('\n')[0]); }
     log(t.label, courses.length, 'courses,', exams ? exams.length + ' exams' : 'exams not read', `(${how})`);
-    return { prev, held: isHeld, kept, exams: !!exams, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [] } };
+    return { prev, held: isHeld, kept, exams: !!exams, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [], ...(got.left ? { left: got.left } : {}) } };
   };
   // Terms we hold go first: what their classes teach about new words then helps to read a new term.
   const safely = (t) => readTerm(t).catch((e) => { console.error(e); problems.push(say('unknown', `${t.label}: ${e.message.split('\n')[0]}`)); return null; }); // one term must not stop the others
@@ -179,14 +179,16 @@ async function main() {
   const all = [...left, ...await pool(wanted.filter((t) => past.has(t.code)), 3, safely), ...await pool(wanted.filter((t) => !past.has(t.code)), 3, safely)].filter(Boolean), results = all.filter((r) => r.data);
 
   // Renames: the same CRN in the same term with a new title.
-  const others = new Map(); // course id -> terms that list it
-  for (const [t, f] of past) for (const c of f.courses) { const g = groupId(c.title); if (!others.has(g)) others.set(g, new Set()); others.get(g).add(t); }
-  let renamed = damaged.includes('aliases.json') ? 1 : 0;
-  for (const r of results) if (r.prev) for (const [from, to] of renames(r.prev, r.data, groupId, (g) => [...(others.get(g) ?? [])].some((c) => c !== r.data.term))) { addAlias(aliases, from, to); renamed++; notes.push(`Renamed: ${from} is now ${to}.`); }
+  const fresh = () => [...new Map([...past, ...results.map((r) => [r.data.term, r.data])]).values()]; let renamed = damaged.includes('aliases.json') ? 1 : 0;
+  for (const r of results) if (r.prev) {
+    const inUse = (g) => [...past.values()].some((f) => f.term !== r.data.term && f.courses.some((c) => listed(c) && groupId(c.title, `${f.term}-${c.crn}`, c.instructors) === g)), back = takenBack(r.prev, r.data, aliases, ownId, inUse);
+    for (const [a, b] of back) { renamed++; notes.push(`Renamed back: ${a} no longer leads to ${b}.`); }
+    for (const [from, to] of renames(r.prev, r.data, groupId, inUse, (g, c) => stillIs(fresh(), r.data.term, g, c, listed))) if (!back.some(([a, b]) => a === to && b === from)) { addAlias(aliases, from, to); renamed++; notes.push(`Renamed: ${from} is now ${to}.`); }
+  }
   setAutoAliases(aliases);
   // Renames between terms, over every stored term, so that a missed term or a fresh copy heals too.
   try {
-    const { joined, parted } = joinTerms([...new Map([...past, ...results.map((r) => [r.data.term, r.data])]).values()], aliases, listed);
+    const { joined, parted } = joinTerms(fresh(), aliases, listed);
     for (const [a, b] of joined) { renamed++; notes.push(`Renamed between terms: ${a} is now ${b}.`); }
     for (const [a, b] of parted) { renamed++; notes.push(`Not the same course after all: ${a} and ${b} are listed side by side.`); }
   } catch (e) { notes.push(`Renames between terms were not checked: ${e.message}.`); }

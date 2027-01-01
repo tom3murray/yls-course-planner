@@ -1,5 +1,5 @@
 // Who taught a course in a fall or a spring, and how many enrolled: facts of the recent record (lib/record.js), each with its year. Every page takes its names and numbers from here.
-import { andList, lastName, seasonOf, termLabel, workWords } from './format.js';
+import { andList, lastName, NO_WORD, seasonOf, termLabel, workWords } from './format.js';
 import { lastTaught } from './profhist.js';
 import { eitherWay } from './exams.js';
 import { SIDES, OTHER, since, windowOf } from './record.js';
@@ -60,8 +60,8 @@ export function goBy(g, s, D) { const l = SIDES.includes(s) ? recent(g, s, D) : 
  *  A listed term answers for itself, later the latest classes of the professor hoped for, or of each one who taught it in that semester lately. where: {term or season, prof, crn}. */
 export function workFor(g, D, { term, season, prof, crn } = {}) {
   const real = term && D.term.has(term) ? g.off.filter((o) => o.t === term) : [], one = real.filter((o) => o.crn === crn), his = prof ? (real.length ? real : g.off).filter((o) => o.prof.includes(prof)) : [], off = one.length ? one : his.length ? his : real.length ? real : goBy(g, term ? seasonOf(term) : season, D), by = new Map();
-  for (const o of off) { const k = his.length ? prof : o.prof.join(); if (workWords(o) !== 'None') by.set(k, by.get(k)?.t === o.t ? by.get(k) : o); } // the latest class of each
-  const l = [...by.values()].map((o) => ({ o, w: workWords(o).toLowerCase() })), kinds = [...new Set(l.map((x) => x.w))]; if (!l.length) return { text: '', lo: 0, hi: 0 };
+  for (const o of off) { const k = his.length ? prof : o.prof.join(); if (!['None', NO_WORD].includes(workWords(o))) by.set(k, by.get(k)?.t === o.t ? by.get(k) : o); } // the latest class of each
+  const l = [...by.values()].map((o) => ({ o, w: workWords(o).toLowerCase() })), kinds = [...new Set(l.map((x) => x.w))]; if (!l.length) return { text: off.some((o) => workWords(o) === NO_WORD) ? NO_WORD.toLowerCase() : '', lo: 0, hi: 0 };
   const lo = l.every((x) => /^exam(?! or)/.test(x.w)) ? 1 : 0, hi = l.some((x) => /^exam/.test(x.w)) ? 1 : 0, paper = l.filter((x) => !/^exam/.test(x.w)), named = kinds.length === 2 && kinds.includes('exam') && paper.length > 0 && paper.length < 3 && paper.every((x) => x.o.prof.length);
   return { text: kinds.length === 1 ? kinds[0] : named ? `${paper[0].w} with ${paper.map((x) => team(x.o.prof)).join(' or ')}` : hi ? 'exam or paper' : 'paper', lo, hi };
 }
@@ -70,6 +70,6 @@ export function workFor(g, D, { term, season, prof, crn } = {}) {
 export function worksOfTerm(entries, term, D, write = []) {
   let e = 0, x = 0, p = 0; for (const y of entries) {
     const g = D.group.get(y.g), marked = ['saw', 'sp'].includes(y.tag); if (!g) { if (!y.g && (marked || y.kind === 'research')) p++; continue; }
-    const w = workFor(g, D, { term, prof: y.prof, crn: y.crn }), may = !w.lo && w.hi; if (may && (marked || (write.includes(y.crn) && eitherWay(D.offering.get(`${term}-${y.crn}`) ?? {})))) p++; else { e += w.lo; x += +!!may; p += +(!!w.text && (!w.hi || / and .*paper/.test(w.text) || marked)); } }
+    const w = workFor(g, D, { term, prof: y.prof, crn: y.crn }), may = !w.lo && w.hi; if (may && (marked || (write.includes(y.crn) && eitherWay(D.offering.get(`${term}-${y.crn}`) ?? {})))) p++; else { e += w.lo; x += +!!may; p += +(!!w.text && ((!w.hi && /paper(?! not)/.test(w.text)) || / and .*paper/.test(w.text) || marked)); } }
   return [e && `${e} exam${e === 1 ? '' : 's'}`, x && `${x} exam or paper`, p && `${p} paper${p === 1 ? '' : 's'}`].filter(Boolean).join(', ');
 }

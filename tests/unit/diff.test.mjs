@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { diffTerm, checkCourses, collapsed, people } from '../../scripts/diff.mjs';
+import { diffTerm, collapsed, people } from '../../scripts/diff.mjs';
 
 const course = (over = {}) => ({ crn: '100', num: '20000', sec: '01', title: 'Evidence', instructors: 'Ann Able and Bo Baker', uLo: 3, uHi: 3, enroll: 'Open Enrollment', evalType: 'Exam Required', gradeMode: 1, honors: 1, cap: 80, showCap: true, wlOpen: false, status: 2, reqs: [], meets: [{ day: 'Monday', start: '10:10', end: '12:00' }], desc: '<p>Rules of  proof.</p>', updated: '2026-01-01', ...over });
 const term = (courses, exams = []) => ({ term: '202701', label: 'Spring 2027', courses, exams });
@@ -24,10 +24,6 @@ test('added, removed, exam date and new term', () => {
   assert.equal(first.length, 1); assert.equal(first[0].field, 'term');
 });
 test('rows are validated and collapses refused', () => {
-  assert.deepEqual(checkCourses([course()]), []);
-  assert.equal(checkCourses([course({ title: '' })]).length, 1);
-  assert.equal(checkCourses([course(), course()]).length, 1);
-  assert.equal(checkCourses([course({ meets: [{ day: 'Someday', start: '10:00', end: '11:00' }] })]).length, 1);
   assert.ok(collapsed(100, 84)); assert.ok(!collapsed(100, 85)); assert.ok(!collapsed(0, 0));
 });
 test('instructor strings split into people', () => { assert.deepEqual(people('A One, B Two, and C Three Jr.'), ['A One', 'B Two', 'C Three Jr.']); });

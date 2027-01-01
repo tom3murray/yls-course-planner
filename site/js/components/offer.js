@@ -1,6 +1,6 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, announce } from '../lib/dom.js';
-import { meets, units, time, date, DAYS, ENROLL, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
+import { meets, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
@@ -21,7 +21,7 @@ export const picksIn = (o, D, store) => store.picksOf(o.t).map((c) => D.offering
 // The course title, plus professor and first meeting when the term has more than one section of it.
 export function nameOf(o, D) {
   const many = D.byTerm.get(o.t).filter((x) => x.g === o.g).length > 1; if (!many) return o.title;
-  return `${o.title} (${[o.prof.length ? surnames(o.prof) : `section ${o.sec}`, o.m[0] && `${DAYS[o.m[0][0]]} ${time(o.m[0][1])}`].filter(Boolean).join(', ')})`;
+  return `${o.title} (${[o.prof.length ? surnames(o.prof) : `section ${o.sec}`, o.m[0]?.[0] > 0 && `${DAYS[o.m[0][0]]} ${time(o.m[0][1])}`].filter(Boolean).join(', ')})`;
 }
 // Exam or paper for a line of facts. '' when there is neither.
 export const workOf = (o) => { const w = workWords(o); return w === 'None' ? '' : w; };
@@ -48,7 +48,7 @@ function wantTexts(D) {
 export const textOf = (o) => descNow(o.t)?.[o.crn];
 /** How to enroll, short enough for a table: "Limited", "Permission and application". */
 export function enrollHow(o, html = textOf(o)) {
-  if (o.en !== 'clinic') return ENROLL[o.en] ?? '';
+  if (o.en !== 'clinic') return wayWord(o.en);
   if (html === undefined && !descNow(o.t)) return ENROLL.clinic;
   const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'Ask the clinic';
 }

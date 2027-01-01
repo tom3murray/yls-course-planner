@@ -1,6 +1,6 @@
 // One course across the years, opened from the long-term list: when it ran, with whom, at what size. On a computer a panel beside the list, on a phone a sheet.
 import { h, dialog, linkIn, mountIn, toast, clearToast } from '../lib/dom.js';
-import { ENROLL, surnames, termLabel, units, workWords } from '../lib/format.js';
+import { wayWord, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve, noLimit } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
 import { loadDesc } from '../lib/data.js';
@@ -27,7 +27,7 @@ function usually(l, of, skip) {
   if (skip != null && (l.length - all.length) * 2 > l.length) return { v: skip }; return v != null && all.filter((x) => of(x) === v).length * 2 > all.length ? { v } : { v: null, now: one };
 }
 /** "open to anyone", and the seats of a class. */
-export const enrollWords = (en) => ({ clinic: '', first: 'assigned by the school' }[en] ?? ENROLL[en]?.toLowerCase() ?? ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
+export const enrollWords = (en) => ({ clinic: '', first: 'assigned by the school' }[en] ?? (en ? wayWord(en).toLowerCase() : '')), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
 /** The units of these classes: what more than half of them had, else all that they had: "3 or 4 units", "1 to 3 units". */
 function spanOf(l) {
   const a = l.filter((x) => x.u != null), v = usually(a, units).v; if (v || !a.length) return v; const lo = Math.min(...a.map((x) => x.u)), hi = Math.max(...a.map((x) => x.u2 ?? x.u)); return `${lo} ${hi - lo === 1 && !a.some((x) => x.u2) ? 'or' : 'to'} ${hi} units`;

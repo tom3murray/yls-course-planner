@@ -9,7 +9,8 @@ export const PAGES = {
 };
 const U = '(?:units?|credit hours?|credits?)';
 // The numbers stand in data/degree-rules.json, and the page is searched for those of the newest class. So a rule is changed in one place.
-const FILE = JSON.parse(readFileSync(new URL('../data/degree-rules.json', import.meta.url), 'utf8')), filled = (s) => s.replace(/\{(\w+)\}(?!\d)/g, (m, k) => FILE.numbers[k]?.is.at(-1).is ?? m);
+const at = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), published = () => ({ numbers: Object.fromEntries(Object.entries(at('../site/data/core.json').degree.numbers).map(([k, l]) => [k, { is: l.map(([, is]) => ({ is })) }])) });
+const FILE = (() => { try { const f = at('../data/degree-rules.json'); if (f.numbers) return f; } catch {} return published(); })(), filled = (s) => s.replace(/\{(\w+)\}(?!\d)/g, (m, k) => FILE.numbers[k]?.is.at(-1).is ?? m);
 /** id: [page, what it says in our words, the words on the page]. */
 export const RULES = Object.fromEntries(Object.entries({
   total: ['bulletin', '{units} units to graduate', `\\b{units} (?:units|credit hours)`],

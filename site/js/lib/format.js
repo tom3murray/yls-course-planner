@@ -5,10 +5,10 @@ export const time = (m) => { const H = Math.floor(m / 60), M = m % 60; return `$
 export const timeRange = (a, b) => { const x = time(a), y = time(b); return (x.slice(-2) === y.slice(-2) ? x.slice(0, -3) : x) + '–' + y; };
 export function meets(m) { // [[1,815,960],[3,815,960]] -> "Mon, Wed 1:35–4:00 PM"
   if (!m?.length) return 'No set meeting time'; const by = new Map();
-  for (const [d, a, b] of m) { const k = timeRange(a, b); by.has(k) ? by.get(k).push(d) : by.set(k, [d]); }
-  return [...by].map(([k, ds]) => [...new Set(ds)].map((d) => DAYS[d]).join(', ') + ' ' + k).join('; ');
+  for (const [d, a, b] of m) { if (!d) { by.set('Time not clear, see YLS:Courses', []); continue; } /* day 0: the build could not read it */ const k = timeRange(a, b); by.has(k) ? by.get(k).push(d) : by.set(k, [d]); }
+  return [...by].map(([k, ds]) => ([...new Set(ds)].map((d) => DAYS[d]).join(', ') + ' ' + k).trim()).join('; ');
 }
-export const units = (o) => (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units');
+export const units = (o) => (o.u == null ? 'units not stated' : (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units'));
 export const ENROLL = { open: 'Open to anyone', limited: 'Limited seats', permission: 'Professor’s permission', clinic: 'Clinic' };
 export const REQ = { exp: 'Experiential units', pr: 'Professional responsibility', ccc: 'Cross-cultural competency', crim: 'Criminal Law', torts: 'Torts', nybar: 'New York bar ethics', nodrop: 'No-drop policy', first: 'First term', rg: 'Reading group', remote: 'Taught remotely' };
 export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail only' };
@@ -25,9 +25,12 @@ export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fal
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
 export const date = (iso, opt = { weekday: 'short', month: 'short', day: 'numeric' }) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt); };
+/** The catalog did not say it, or not in words we can read. That is not "no exam". */
+export const wayWord = (en) => ENROLL[en] ?? (!en || en === 'Not stated' ? 'How to enroll is not stated' : en); // or the catalog's own words
+export const NO_WORD = 'Exam or paper not stated';
 /** Exam or paper, in as few words as possible, everywhere. The catalog shows an empty field as "Not Applicable", which is "None". */
 export function workWords({ ev: e, ex, exu }) {
-  if (!e || /not applicable/i.test(e)) return ex || exu ? 'Exam' : 'None';
+  if (!e || /not applicable/i.test(e)) return ex || exu ? 'Exam' : 'None'; if (e === 'Not stated') return ex || exu ? 'Exam' : NO_WORD;
   return /and paper/i.test(e) ? 'Exam and paper' : /and short/i.test(e) ? 'Exam and short papers' : /paper option/i.test(e) ? 'Exam or paper' : /response/i.test(e) ? 'Short papers' : /exam/i.test(e) ? 'Exam' : /paper/i.test(e) ? 'Paper' : e;
 }
 /** "Fiona Scott Morton" -> "Scott Morton". The names listed here are first halves of surnames, as the catalog files them. */

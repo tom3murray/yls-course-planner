@@ -44,11 +44,19 @@ test('numbers mean what the catalog\'s own list says', () => {
 test('one field that cannot be read does not stop the others', () => {
   const rows = copy().courses; for (const c of rows) c.instructors = undefined; rows[0].title = 'A Newer Title'; rows.push({ ...structuredClone(rows[1]), crn: '29998', title: 'Brand New', instructors: undefined });
   const m = mend(rows, T, L); assert.deepEqual(m.kept, ['instructors']); assert.equal(m.courses.find((c) => c.crn === T.courses[0].crn).title, 'A Newer Title'); assert.equal(m.courses.find((c) => c.crn === T.courses[0].crn).instructors, T.courses[0].instructors); assert.equal(m.courses.find((c) => c.crn === '29998').instructors, '');
-  const u = copy().courses; for (const c of u) { c.uLo *= 2; c.uHi *= 2; } u.push({ ...structuredClone(u[1]), crn: '29998', title: 'Brand New' }); const x = mend(u, T, L); assert.ok(x.courses.every((c) => c.uLo === T.courses.find((o) => o.crn === c.crn).uLo)); assert.ok(!x.courses.some((c) => c.crn === '29998'), 'its units are in the doubted form too');
+  const u = copy().courses; for (const c of u) { c.uLo *= 2; c.uHi *= 2; } u.push({ ...structuredClone(u[1]), crn: '29998', title: 'Brand New' }); const x = mend(u, T, L); assert.ok(x.courses.every((c) => c.uLo === (T.courses.find((o) => o.crn === c.crn)?.uLo ?? null)));
+  const late = x.courses.find((c) => c.crn === '29998'); assert.equal(late.uLo, null, 'its units are in the doubted form too'); assert.deepEqual(late.odd, ['units'], 'the class is shown, and its units are not stated'); assert.equal(m.courses.find((c) => c.crn === '29998').odd[0], 'professor');
+  const again = mend([...copy().courses, { ...structuredClone(T.courses[1]), crn: '29998', uLo: 2, uHi: 0 }], { ...T, courses: x.courses }, L).courses.find((c) => c.crn === '29998'); assert.equal(again.uLo, 2); assert.equal(again.odd, undefined, 'read at last');
+  const still = mend([...copy().courses, { ...structuredClone(T.courses[1]), crn: '29998', uLo: undefined }], { ...T, courses: x.courses }, L).courses.find((c) => c.crn === '29998'); assert.deepEqual(still.odd, ['units'], 'as long as nobody can read it');
 });
 test('a row that cannot be placed gives way, and the rest goes on', () => {
   const rows = copy().courses; rows[0].crn = undefined; rows[1].title = '\uFFFD'; const t = tidy(rows, T, L); assert.ok(!t.bad); assert.equal(t.courses.length, T.courses.length); assert.equal(t.courses.find((c) => c.crn === T.courses[1].crn).title, T.courses[1].title);
-  const fresh = copy().courses.slice(0, 40); for (const c of fresh.slice(0, 5)) c.crn = undefined; const f = tidy(fresh, null, L); assert.equal(f.courses.length, 35); assert.equal(f.issues.length, 1); for (const c of fresh.slice(0, 20)) c.crn = undefined; assert.ok(tidy(fresh, null, L).bad);
+  const fresh = copy().courses.slice(0, 40); for (const c of fresh.slice(0, 5)) c.crn = undefined; const f = tidy(fresh, null, L); assert.equal(f.courses.length, 35); assert.equal(f.left, 5, 'the site can say that they are missing'); assert.equal(f.issues.length, 1); for (const c of fresh.slice(0, 20)) c.crn = undefined; assert.ok(tidy(fresh, null, L).bad);
+});
+test('a whole new term with units nobody can read is not taken, and capitals are no new titles', () => {
+  const rows = copy().courses; for (const c of rows) c.uLo = undefined; const m = mend(rows, null, L); assert.ok(m.courses.every((c) => c.odd.includes('units'))); assert.match(judge(null, m.courses, L).why, /units of/);
+  const loud = copy().courses; for (const c of loud) c.title = c.title.toUpperCase(); loud.push({ ...structuredClone(loud[0]), crn: '29998', title: 'LAW OF THE SEA: AN INTRODUCTION TO U.S. AND EU RULES' }); const t = tidy(loud, T, L).courses;
+  assert.equal(t.find((c) => c.crn === '29998').title, 'Law of the Sea: An Introduction to U.S. and EU Rules'); for (const c of T.courses) assert.equal(t.find((x) => x.crn === c.crn).title.toLowerCase(), c.title.toLowerCase()); assert.ok(t.filter((c) => c.title === T.courses.find((o) => o.crn === c.crn)?.title).length >= T.courses.length - 2);
 });
 test('whose courses are these, and may they replace ours', () => {
   const others = [base['202603'], base['202601']]; assert.equal(whose(T, copy().courses, L, { others }), null); assert.match(whose(T, base['202603'].courses, L, { others }).why, /these are the courses of Fall 2026/);

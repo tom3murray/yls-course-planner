@@ -35,7 +35,7 @@ function recessDays(t) {
 }
 function classEvents(o, t, stamp, wait) {
   const slots = new Map();
-  for (const [d, a, b] of o.m) { const k = a + '-' + b; (slots.get(k) ?? slots.set(k, { a, b, days: new Set() }).get(k)).days.add(d); }
+  for (const [d, a, b] of o.m) if (d) { const k = a + '-' + b; (slots.get(k) ?? slots.set(k, { a, b, days: new Set() }).get(k)).days.add(d); }
   const out = [];
   for (const [k, { a, b, days }] of slots) {
     const start = utc(t.start), end = utc(t.end), sorted = [...days].sort();

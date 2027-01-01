@@ -5,11 +5,17 @@ export function baseTitle(title) {
   return clean(title)
     .replace(/^\[The\]\s*/i, 'The ')
     .replace(/:\s*(Group|Section)\s+([A-Z]|\d{1,2}|[IVX]+)$/i, '')
-    .replace(/^RdgGrp:\s*/i, 'Reading Group: ')
+    .replace(/^(?:The\s+)?(?:Rdg\.?\s?Grp\.?|Reading\s+Group)\s*[:–—-]\s*/i, 'Reading Group: ')
     .replace(/^The\s+(?=[A-Z])/, '');
 }
-export const slug = (s) => clean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90);
+// Ids have at most 90 letters. A longer one ends in a mark of the whole text, or two long titles that begin alike would be one course.
+// The ones below are from before that rule and keep the id that saved plans know. The list never grows.
+const CUT = new Set(['seminar-in-private-law-globalization-and-deglobalization-at-the-nexus-of-public-and-private-law', 'criminal-procedure-investigations-seizures-and-the-constitutional-constraints-on-the-police', 'reading-group-prima-facie-law-in-mind-and-body-through-cognitive-and-phenomenological-practice', 'reading-group-the-power-of-dissent-in-judicial-opinions-lawmaking-legitimacy-and-state-courts', 'reading-group-economic-governance-in-a-post-neoliberal-world-networks-platforms-and-utility-law']);
+const LONG = 90, mark = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
+export const slug = (s) => {
+  const t = clean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return t.length <= LONG ? t : CUT.has(t) ? t.slice(0, LONG) : `${t.slice(0, LONG - 8).replace(/-$/, '')}-${mark(t)}`;
+};
 // Known renames: old slug -> current slug. Add a line here when the registrar renames a course (reasons in docs/RECORD.md).
 // Students' saved picks refer to group ids: never delete a line, and keep targets one hop (no chains).
 export const ALIASES = {
@@ -65,10 +71,12 @@ export const ALIASES = {
   'reading-group-asian-pacific-americans-and-the-law-identity-community-movements': 'reading-group-apas-and-the-law',
   'reading-group-natlsecuritylaw-and-policy': 'reading-group-challenges-in-national-security',
 };
-// Different courses that share one title: 'term-CRN' of the odd one out -> [its own id, its title here]. The current course keeps the plain id.
+// Different courses that share one title: the id of that title -> whose classes are another course, its own id, and its title here. In every term, or the two would be one again the next time. The other professors keep the plain id.
 export const SPLITS = {
-  '202601-24771': ['regulating-artificial-intelligence-ramakrishnan', 'Regulating Artificial Intelligence (Ramakrishnan)'],
+  'regulating-artificial-intelligence': { who: 'Ketan Ramakrishnan', id: 'regulating-artificial-intelligence-ramakrishnan', title: 'Regulating Artificial Intelligence (Ramakrishnan)' },
 };
+/** The entry of SPLITS that a class falls under, or undefined. who: its professors, as one text. */
+export const splitOf = (title, who) => { const x = own(SPLITS, slug(baseTitle(title))); return x && String(who ?? '').includes(x.who) ? x : undefined; };
 // Classes that were divided into tracks: track -> the undivided class. Its page also shows the terms from before, labelled as such.
 export const DIVIDED = {
   'advanced-challenging-mass-incarceration-clinic-fieldwork-state-postconviction': 'advanced-challenging-mass-incarceration-clinic-fieldwork',
@@ -87,7 +95,7 @@ export const DIVIDED = {
 // Renames the scraper found by itself (data/aliases.json): same term, same CRN, new title. Same rules as above.
 let auto = {};
 export const setAutoAliases = (map) => { auto = map ?? {}; };
-const own = (map, k) => (Object.hasOwn(map, k) ? map[k] : undefined); // a course called "Constructor" must not find the one every object has
+function own(map, k) { return Object.hasOwn(map, k) ? map[k] : undefined; } // a course called "Constructor" must not find the one every object has
 /** An id, and the id it leads to today. */
 export const follow = (s) => { for (let n = 0, seen = new Set(); n < 20 && !seen.has(s); n++) { seen.add(s); s = own(ALIASES, s) ?? own(auto, s) ?? s; } return s; };
 /** Records a rename. A course that gets its old name back must not point in a circle. */
@@ -100,5 +108,7 @@ export function addAlias(map, from, to) {
 export const autoAliasesOf = (id) => [...new Set([...Object.keys(auto), ...Object.keys(ALIASES)])].filter((a) => a !== id && follow(a) === id);
 /** "Title TBD": a class that has no name yet. Two of them are not one course. */
 export const isPlaceholder = (title) => /^(new |course |class |seminar |name |title )*(title|name)?\s*(tb[ad]\b|to be (announced|determined)\b|(untitled|forthcoming)\W*$)/i.test(clean(title));
-/** id: 'term-CRN', needed only to tell apart the courses in SPLITS and those without a name. */
-export const groupId = (title, id) => own(SPLITS, id)?.[0] ?? follow(id && isPlaceholder(title) ? `${slug(title)}-${id}` : slug(baseTitle(title)) || 'course-' + [...clean(title)].map((x) => x.codePointAt(0).toString(36)).join('').slice(0, 80)); // a title without Latin letters still gets an id of its own
+/** id: 'term-CRN', needed only for a course without a name. who: the professors, needed only to tell apart the courses in SPLITS. */
+export const groupId = (title, id, who) => splitOf(title, who)?.id ?? follow(id && isPlaceholder(title) ? `${slug(title)}-${id}` : ownId(title));
+/** The id that a title gives by itself, before any rename is followed. */
+export const ownId = (title) => slug(baseTitle(title)) || 'course-' + [...clean(title)].map((x) => x.codePointAt(0).toString(36)).join('').slice(0, 80); // a title without Latin letters still gets an id of its own

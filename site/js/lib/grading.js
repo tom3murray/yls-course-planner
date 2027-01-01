@@ -5,12 +5,12 @@ import { comparable, recent } from './usual.js';
 const cf = (o) => o.gm === 3, cache = new WeakMap();
 const say = (v, gm, short = '') => ({ v, gm, short }), low = (t) => t[0].toLowerCase() + t.slice(1);
 // What these classes were: 'cf', 'graded', or 'some' when the last two terms of them differ.
-const judge = (off) => { const two = [...new Set(off.map((o) => o.t))].sort().slice(-2), l = off.filter((o) => two.includes(o.t)); return l.every(cf) ? 'cf' : l.some(cf) ? 'some' : 'graded'; };
+const judge = (off) => { const two = [...new Set(off.map((o) => o.t))].sort().slice(-2), l = off.filter((o) => o.gm && two.includes(o.t)); return l.length && l.every(cf) ? 'cf' : l.some(cf) ? 'some' : 'graded'; };
 /** -> {v, gm, short}. v: 'graded', 'cf', 'some' when it depends on the professor or the year, '' when nothing is known. gm: as in the catalog (1 graded, 2 graded or credit/fail, 3 credit/fail), and 0 for 'some', so that nothing uncertain counts as graded.
  *  short: "Credit/fail", "Credit/fail with Amar", "Credit/fail in some years", and '' for a graded course, which is the usual kind.
  *  A listed term answers for itself. A later one goes by the last two terms of the professor hoped for, and without one by those of each professor who taught it in that semester lately (lib/usual.js). where: {term or season, prof, crn}; without a term or season, the course as a whole. */
 export function gradeRecord(gid, D, { term, season, prof, crn } = {}) {
-  const g = D.group.get(gid), all = g?.off ?? [], last = all.at(-1); if (!last?.gm) return say('', 0);
+  const g = D.group.get(gid), now = term ? (g?.off ?? []).filter((o) => o.t === term && (!crn || o.crn === crn)) : [], all = (g?.off ?? []).filter((o) => o.gm), last = all.at(-1); if (!last || (now.length && !now.some((o) => o.gm))) return say('', 0); // gm 0: the catalog does not say
   if (all.every(cf)) return say('cf', 3, 'Credit/fail'); if (!all.some(cf)) return say('graded', last.gm);
   const real = term && D.term.has(term) ? all.filter((o) => o.t === term) : [], one = real.filter((o) => o.crn === crn), when = term ? seasonOf(term) : ['fall', 'spring'].includes(season) ? season : '';
   let m = cache.get(D); if (!m || m.n !== D.offering.size) cache.set(D, (m = Object.assign(new Map(), { n: D.offering.size })));

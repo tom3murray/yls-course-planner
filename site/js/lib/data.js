@@ -13,9 +13,10 @@ export function ago(iso, now = clock()) {
 }
 const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
 /** How current the listings are, for any view. Within a day nothing needs saying. After that `text` names the last good day, and after a week `old` and `examsOld` are true: components/age.js then says so on top of the page. */
-export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept }, now = clock()) {
+export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept, unsaid, left }, now = clock()) {
   const days = (iso) => { const d = (now - Date.parse(iso)) / DAY; return Number.isNaN(d) ? Infinity : d; }, known = days(at) < Infinity, old = days(at) >= 7, on = known ? longDate(at) : '';
-  return { at, examsAt, kept: kept ? `Last read on ${longDate(kept.at)}: ${kept.what.join(', ')}.` : null, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, examsOld: !old && days(examsAt) >= 7, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
+  const facts = [kept && `Last read on ${longDate(kept.at)}: ${kept.what.join(', ')}.`, unsaid?.length && `Not known for this term: ${unsaid.join(', ')}.`, left > 0 && `${left === 1 ? 'One class' : `${left} classes`} of this term could not be read and ${left === 1 ? 'is' : 'are'} missing here.`].filter(Boolean).join(' ') || null; // what the reader could not read, or reads no more (scripts/facts.mjs)
+  return { at, examsAt, kept: facts, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, examsOld: !old && days(examsAt) >= 7, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
 }
 export function indexCore(core) {
   useDates(core);
