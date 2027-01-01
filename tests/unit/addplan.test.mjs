@@ -7,7 +7,7 @@ test('who teaches it in a semester: separate classes keep their own size, a team
   const past = [o('202503', '1', ['Ann Big']), o('202601', '2', ['Roberta Romano']), o('202601', '3', ['Tara Sanga']), o('202603', '4', ['Ann Big'])];
   const [g, D] = make([...past, o('202701', '5', ['Roberta Romano']), o('202701', '6', ['Tara Sanga'])]);
   assert.deepEqual(whoTeaches(g, 'spring', D).people.map((x) => [x.text, x.size.match(/\d+/)[0]]), [['Roberta Romano', '10'], ['Tara Sanga', '73']]);
-  assert.deepEqual(whoLine(g, 'spring', D), ['Romano, 10; Sanga, 73']); assert.deepEqual(whoLine(g, 'fall', D), ['Last with Ann Big, 30 to 40']); assert.deepEqual(whoLine(g, 'either', D), ['Fall: Last with Big, 30 to 40.', 'Spring: Romano, 10; Sanga, 73']);
+  assert.deepEqual(whoLine(g, 'spring', D), ['Romano, 10; Sanga, 73']); assert.deepEqual(whoLine(g, 'fall', D), ['Taught by Big, 30 to 40']); assert.deepEqual(whoLine(g, 'either', D), ['Fall: taught by Big, 30 to 40.', 'Spring: Romano, 10; Sanga, 73']);
   const [g2, D2] = make([...past.slice(0, 1), o('202701', '5', ['Roberta Romano', 'Tara Sanga'])]); assert.equal(whoTeaches(g2, 'spring', D2).people.length, 1); assert.match(whoLine(g2, 'spring', D2)[0], /^Roberta Romano and Tara Sanga/);
   const [g3, D3] = make(past.slice(0, 1)); assert.equal(whoTeaches(g3, 'spring', D3), null); assert.deepEqual(whoLine(g3, 'spring', D3), ['No spring class on record']); useSizes(null);
 });

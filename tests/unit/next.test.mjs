@@ -92,9 +92,9 @@ test('another class at this time meets when the class does and fits the rest', (
 
 test('enrollment and the Honors cap in one line, with no more than the record supports', () => {
   const past = (n, x = {}) => ({ n, term: '202601', prof: ['Ann Lee'], sameProf: true, was: '', newer: null, ...x }), c = (x, last) => curve(o({ crn: '1', ...x }), { last });
-  assert.deepEqual(c({ hl: 1 }, past(34)), { short: '40% Honors cap', text: '34 enrolled last time (Spring 2026). Honors capped at 40%.' });
-  assert.deepEqual(c({}, past(34)), { short: 'Likely 40% Honors cap', text: '34 enrolled last time (Spring 2026). Honors capped at 40% if more than 15 enroll again.' });
-  assert.deepEqual(c({ cap: 12 }, past(7)), { short: 'Usually no Honors cap', text: '7 enrolled last time (Spring 2026). Usually no Honors cap, confirm on YLS:Courses.' });
+  assert.deepEqual(c({ hl: 1 }, past(34)), { short: '40% Honors cap', plain: 'At most 40% get Honors', text: '34 enrolled last time (Spring 2026). Honors capped at 40%.' });
+  assert.deepEqual(c({}, past(34)), { short: 'Likely 40% Honors cap', plain: 'Probably at most 40% get Honors', text: '34 enrolled last time (Spring 2026). Honors capped at 40% if more than 15 enroll again.' });
+  assert.deepEqual(c({ cap: 12 }, past(7)), { short: 'Usually no Honors cap', plain: 'Usually no limit on Honors', text: '7 enrolled last time (Spring 2026). Usually no Honors cap, confirm on YLS:Courses.' });
   assert.equal(c({}, past(13)).short, 'Honors cap if over 15', 'many seats, so one small year promises nothing'); assert.equal(c({}, past(40, { was: 'a larger class' })).short, 'Honors cap if over 15');
   assert.equal(c({ cap: 12 }).text, 'No past enrollment, 12 seats. Usually no Honors cap, confirm on YLS:Courses.'); assert.match(c({}, past(20, { sameProf: false })).text, /^20 enrolled last time \(Spring 2026, with Lee\)\./);
   assert.match(c({}, past(73, { newer: past(58) })).text, /^73 enrolled when Lee last taught it \(Spring 2026\)\./); assert.equal(c({ gm: 3 }, past(25)).short, 'Credit/fail'); assert.equal(c({ hl: 3 }, past(25)).short, 'No Honors cap');

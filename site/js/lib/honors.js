@@ -22,9 +22,11 @@ const KINDS = { // kind, and one sentence for a detail view
 };
 export const honorsStatus = (o, size) => { const [k, long] = KINDS[honorsWords(o, size)]; return { k, long }; }; // k: 'none' | 'cap' | 'maybe' | 'unknown'
 
+// The same for someone who does not know the rule yet, where there is room for a sentence.
+const PLAIN = { '40% Honors cap': 'At most 40% get Honors', 'Likely 40% Honors cap': 'Probably at most 40% get Honors', 'Honors cap if over 15': 'At most 40% get Honors if over 15 enroll', 'No Honors cap': 'No limit on Honors', 'Usually no Honors cap': 'Usually no limit on Honors' };
 /** The answer to "how many are on the curve", as far as the catalog and past enrollment can say. size: sizeOf(o), last: lastSize(o), seats: this term's.
  *  Enrollment counts everyone in the class, graded or not, so neither text gives a number of students on the curve.
- *  -> {short: two words or so for a row, '' when the catalog does not say, text: one plain line}. */
+ *  -> {short: two words or so for a row, '' when the catalog does not say, plain: the same in everyday words, text: one plain line}. */
 export function curve(o, { size, last } = {}) {
   const cap = size?.cap ?? o.cap, n = size?.n, w = honorsWords(o, size), like = last && !last.was ? last.n : null; // a past class of another kind says nothing about this one
   const [short, rule] = w === 'Credit/fail' ? ['Credit/fail', 'Credit/fail, so there is no curve'] : w === 'None then' ? ['', 'The cap on Honors began in Fall 2025'] : w === 'None' ? ['No Honors cap', 'No Honors cap']
@@ -33,5 +35,5 @@ export function curve(o, { size, last } = {}) {
   const names = surnames(last?.prof ?? []), at = last && termLabel(last.term);
   const count = n != null ? `${n} enrolled in ${termLabel(o.t)}` : !last ? (o.cap ? `No past enrollment, ${o.cap} seat${o.cap === 1 ? '' : 's'}` : 'No past enrollment')
     : (last.newer ? `${last.n} enrolled when ${names} last taught it (${at})` : `${last.n} enrolled last time (${at}${last.sameProf || !names ? '' : `, with ${names}`})`) + (last.was ? `, in ${last.was}` : '');
-  return { short, text: `${count}. ${rule}.` };
+  return { short, plain: PLAIN[short] ?? short, text: `${count}. ${rule}.` };
 }

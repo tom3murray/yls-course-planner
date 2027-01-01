@@ -63,11 +63,21 @@ export function sizeText(g, D) {
 }
 
 // ---- who teaches it in a fall or a spring, and how many enroll with them
-/** The classes of a semester that a student choosing courses can compare: upper-level ones, or where there are none the required first-year lectures without their small groups. */
+// A class held for one group of students, by its own title: "Federal Courts for Federal Clerks". The catalog has no other reliable sign, and a small class alone is none.
+const isSpecial = (o) => /\bfor (\w+ )?clerks\b/i.test(o.title ?? '');
+/** The classes of a semester that a student choosing courses can compare: upper-level ones, or where there are none the required first-year lectures without their small groups.
+ *  A class for one group of students counts only where there is no other. */
 export function comparable(g, s, D) {
-  const off = g.off.filter((o) => seasonOf(o.t) === s), later = off.filter((o) => !isFirst(o)), big = off.filter((o) => !smallGroup(o, D));
+  const ran = g.off.filter((o) => seasonOf(o.t) === s), open = ran.filter((o) => !isSpecial(o)), off = open.length ? open : ran, later = off.filter((o) => !isFirst(o)), big = off.filter((o) => !smallGroup(o, D));
   return later.length ? later : big.length ? big : off;
 }
+const FAR = 20; // this many students more or fewer is another kind of class
+/** Do class sizes depend on who teaches? The average class of one professor or team is much larger than that of another. */
+function byWhom(off, D) {
+  const m = new Map(); for (const { o, n } of known(off, D)) { const k = [...o.prof].sort().join(); if (k) m.set(k, [...(m.get(k) ?? []), n]); }
+  const avg = [...m.values()].map((l) => l.reduce((a, b) => a + b) / l.length), lo = Math.min(...avg), hi = Math.max(...avg); return avg.length > 1 && hi - lo >= FAR && hi >= lo * 1.5;
+}
+const spanOf = (off, D) => range(known(off, D).map((x) => x.n)), elsewhere = (off, D) => `${spanOf(off, D)} in ${off.length > 1 ? `${seasonOf(off[0].t)} classes` : `a ${seasonOf(off[0].t)} class`}`;
 const enrolled = (off, D) => { const r = sizeRange(off, D); return !r || /enrolled/.test(r) ? r : r + ' enrolled'; };
 /** THE RULE for the size beside a name: {size, short, off}. Classes of this semester that all of them taught, else those that any of them did, else theirs in the other semester,
  *  which the words then say. '' when we know none. off: the classes it counts. short: the same for a card. s: 'fall', 'spring' or 'either'. */
@@ -75,13 +85,15 @@ export function sizeIn(g, names, s, D) {
   const either = s === 'either', here = either ? ['fall', 'spring'].flatMap((x) => comparable(g, x, D)) : comparable(g, s, D), first = here.length > 0 && here.every(isFirst), there = either ? [] : comparable(g, s === 'fall' ? 'spring' : 'fall', D).filter((o) => isFirst(o) === first);
   const all = (l) => l.filter((o) => names.every((n) => o.prof.includes(n))), any = (l) => l.filter((o) => o.prof.some((n) => names.includes(n)));
   const off = [all(here), any(here), all(there), any(there)].map((l) => known(l, D).map((x) => x.o)).find((l) => l.length) ?? [], other = !either && off.length > 0 && seasonOf(off[0].t) !== s;
-  const text = enrolled(off, D), one = / in /.test(text), size = text + (other && !one ? ` in ${seasonOf(off[0].t)}` : '');
-  return { size, short: other ? size.replace(' enrolled', '') : size.replace(/ enrolled.*/, ''), off };
+  if (other) { const size = elsewhere(off, D); return { size, short: size, off }; } // "15 in a fall class"
+  const size = enrolled(off, D); return { size, short: size.replace(/ enrolled.*/, ''), off };
 }
 /** THE ONE ANSWER to "who teaches it in this season, and how many enroll with them". Every page takes its names, its words and its numbers from here.
- *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off}.
- *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Last with";
+ *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off, varies}.
+ *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Taught by";
  *  'unclear' the two likeliest of several. size, short and off speak of all the people together, or of every class when no one is named or a new professor has no class yet.
+ *  A name leads with its own numbers, and classes of other professors far from them are added: "30 to 81, others 102". varies: several could teach it and the size depends on whom,
+ *  so the words are the range of every class of the semester: "10 to 91, depends on professor".
  *  later: a term after the catalog's last, for which next semester's listing says nothing. */
 export function whoIn(g, s, D, later) {
   const pool = comparable(g, s, D); if (!pool.length) return null;
@@ -89,9 +101,11 @@ export function whoIn(g, s, D, later) {
   const teams = (off) => [...new Map(off.filter((o) => o.prof.length).map((o) => [[...o.prof].sort().join(), o.prof])).values()];
   const answer = (kind, people = [], more) => {
     const near = people.filter((x) => x.off.length && seasonOf(x.off[0].t) === s), l = near.length ? near : people.filter((x) => x.off.length), off = [...new Set(l.flatMap((x) => x.off))];
-    if (people.length === 1 && off.length) { const { size, short } = people[0]; return { kind, people, size, short, off, ...more }; }
-    const all = off.length ? off : known(pool, D).map((x) => x.o), text = enrolled(all, D), far = off.length && !near.length ? ` in ${s === 'fall' ? 'spring' : 'fall'}` : '', others = people.length && !off.length && text ? ' with others' : '';
-    return { kind, people, size: text + (/ in /.test(text) ? '' : far) + others, short: text && text.replace(/ enrolled.*/, '') + (far || others), off: all, ...more };
+    const every = known(pool, D).map((x) => x.o);
+    if (kind !== 'many' && people.length !== 1 && byWhom(every, D)) { const size = `${spanOf(every, D)}, depends on professor`; return { kind, people, size, short: size, off: every, varies: true, ...more }; }
+    if (!off.length) { const text = enrolled(every, D), others = people.length && text ? ' with others' : ''; return { kind, people, size: text + others, short: text && text.replace(/ enrolled.*/, '') + others, off: every, ...more }; }
+    const ns = known(off, D).map((x) => x.n), rest = every.filter((o) => !off.includes(o)), far = known(rest, D).some((x) => x.n >= Math.max(...ns) + FAR || x.n <= Math.min(...ns) - FAR), text = near.length ? enrolled(off, D) : elsewhere(off, D), short = text.replace(/ enrolled.*/, '');
+    return far ? { kind, people, size: `${short}, others ${spanOf(rest, D)}`, short: `${short}, others ${spanOf(rest, D)}`, off, ...more } : { kind, people, size: text, short, off, ...more };
   };
   const listed = later ? [] : pool.filter((o) => o.t === D.next);
   if (listed.length) { const l = teams(listed); return l.length > 3 ? answer('many', [], { listed: true }) : answer('listed', l.map((x) => one(x)), { listed: true }); }
@@ -100,10 +114,10 @@ export function whoIn(g, s, D, later) {
   const l = !rare && likelyTeacher(like, s, D), team = l && teams(pool); // the one team of this semester stays whole, whoever else taught in the other
   if (l) return answer('likely', [team.length === 1 && l.names.every((n) => team[0].includes(n)) ? one(team[0]) : one(l.names, l.name)], { word: likelyWord(l) });
   const past = teams(rare ? pool.filter((o) => o.t === pool.filter((x) => x.prof.length).at(-1)?.t) : pool); if (!past.length) return answer('unclear');
-  if (past.length === 1) return answer('likely', [one(past[0])], { word: 'Last with' });
+  if (past.length === 1) return answer('likely', [one(past[0])], { word: 'Taught by' });
   // Several: the two likeliest, where people who only ever taught it together are one.
   const units = new Map(); for (const { name } of recentTeachers(like, s, D)) { const k = pool.filter((o) => o.prof.includes(name) && past.some((t) => t.includes(name))).map((o) => o.id).join(); if (k) units.get(k)?.push(name) ?? units.set(k, [name]); }
-  const people = [...units.values()].slice(0, 2).map((x) => one(x)); return people.length > 1 ? answer('unclear', people) : answer('likely', people, { word: 'Last with' });
+  const people = [...units.values()].slice(0, 2).map((x) => one(x)); return people.length > 1 ? answer('unclear', people) : answer('likely', people, { word: 'Taught by' });
 }
 /** "Fall 2023": the first term of a season that we have, for "No fall class on record (since Fall 2023)". */
 export const neverRan = (s, D) => { const t = D.terms.map((x) => x.code).filter((c) => seasonOf(c) === s).sort()[0]; return `No ${s} class on record${t ? ` (since ${termLabel(t)})` : ''}`; };

@@ -95,7 +95,7 @@ export function likelyTeacher(group, season, D, floor = TUNING.floor) {
   const ranked = rank(group, season, D);
   if (!ranked.length || ranked[0].p < floor) return null;
   const team = teamOf(group, ranked); if (!team) return null; // co-teachers tie with each other, also one who teaches nothing else here; other ties mean we cannot say
-  if (team.every((x) => x.away)) return null; // no past term tests such a name (scripts/backtest.mjs), so the pages say "Last with"
+  if (team.every((x) => x.away)) return null; // no past term tests such a name (scripts/backtest.mjs), so the pages say "Taught by"
   const names = team.map((x) => x.name);
   return { id: team[0].id, name: teamName(names), names, p: team[0].p, why: explain(group, season, D, names[0]) };
 }

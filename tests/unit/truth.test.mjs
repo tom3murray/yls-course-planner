@@ -1,12 +1,12 @@
 // Every page names the same people for a course in a season, and the numbers beside them are those of their own classes. Checked on every course in the real data,
 // against the offerings and the enrollment file themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { whoIn, sizeIn, sizeText } from '../../site/js/lib/usual.js'; import { lastName } from '../../site/js/lib/format.js';
+import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn, sizeIn, sizeText } from '../../site/js/lib/usual.js'; import { lastName } from '../../site/js/lib/format.js';
 import { whoTeaches, whoLine } from '../../site/js/components/addplan.js'; import { bySemester } from '../../site/js/components/pick.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms;
 const season = (o) => (o.t.endsWith('3') ? 'fall' : 'spring'), n = (o) => (o.t < D.next ? E[o.t]?.[o.crn]?.[0] ?? 0 : 0), first = (o) => o.req.includes('first'), nums = (t) => (t.replace(/(Fall|Spring) \d{4}|\d+ others/g, '').match(/\d+/g) ?? []).map(Number);
 const small = (o, g) => first(o) && n(o) > 0 && n(o) <= 22 && g.off.some((x) => first(x) && n(x) >= 40);
-const kind = (g, s) => { const l = g.off.filter((o) => season(o) === s), up = l.filter((o) => !first(o)), big = l.filter((o) => !small(o, g)); return up.length ? up : big.length ? big : l; };
+const kind = (g, s) => { const ran = g.off.filter((o) => season(o) === s), open = ran.filter((o) => !/for federal clerks/i.test(o.title)), l = open.length ? open : ran, up = l.filter((o) => !first(o)), big = l.filter((o) => !small(o, g)); return up.length ? up : big.length ? big : l; };
 const span = (l) => { const ns = l.map(n).filter((x) => x > 0); return ns.length ? [...new Set([Math.min(...ns), Math.max(...ns)])] : []; };
 // What a person or team should have beside them: classes of this semester they all taught, else any of them did.
 const own = (g, s, names) => { const l = kind(g, s), all = span(l.filter((o) => names.every((x) => o.prof.includes(x)))); return all.length ? all : span(l.filter((o) => o.prof.some((x) => names.includes(x)))); };
@@ -18,20 +18,22 @@ test('every course: the number beside a name is from that person\'s own classes 
     for (const x of w.people) {
       const mine = own(g, s, x.names); assert.ok(x.names.every((p) => g.off.some((o) => o.prof.includes(p))), at); seen++;
       if (mine.length) assert.deepEqual([nums(x.size), nums(x.short)], [mine, mine], `${at}: ${x.text}, ${x.size}`);
-      else if (x.size) { const o = s === 'fall' ? 'spring' : 'fall'; assert.match(x.size, new RegExp(`in ${o}`, 'i'), at); assert.match(x.short, new RegExp(`in ${o}`, 'i'), at); assert.deepEqual(nums(x.size), own(g, o, x.names), at); }
+      else if (x.size) { const o = s === 'fall' ? 'spring' : 'fall'; assert.match(x.size, new RegExp(` in (a ${o} class|${o} classes)$`), at); assert.equal(x.short, x.size, at); assert.deepEqual(nums(x.size), own(g, o, x.names), at); }
     }
-    if (!w.people.length) assert.deepEqual(nums(w.size), span(kind(g, s)), at);
+    if (!w.people.length || w.varies) assert.deepEqual(nums(w.size), span(kind(g, s)), at);
     else if (/with others/.test(w.size)) { assert.ok(w.people.every((x) => !x.size), at); assert.deepEqual(nums(w.size), span(kind(g, s)), at); }
-    else if (w.people.some((x) => own(g, s, x.names).length)) { const l = w.people.flatMap((x) => own(g, s, x.names)); assert.deepEqual(nums(w.size), [...new Set([Math.min(...l), Math.max(...l)])], at); }
+    else if (w.people.some((x) => own(g, s, x.names).length)) { const l = w.people.flatMap((x) => own(g, s, x.names)); assert.deepEqual(nums(w.size.split(', others ')[0]), [...new Set([Math.min(...l), Math.max(...l)])], at); }
   });
   assert.ok(seen > 600, String(seen));
 });
 test('every course: plan card, sheet and requirement picker say the same names and numbers', () => {
   each((g, s, w, at) => {
-    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D), pick = bySemester(g, D).find((x) => x.toLowerCase().startsWith(s)); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.deepEqual(card, [], at); else assert.match(card[0], /class on record/); assert.equal(pick, undefined, at); return; }
-    const apart = w.people.length > 1 ? w.people.flatMap((x) => nums(x.short)) : nums(w.size); assert.deepEqual(nums(pick), w.kind === 'listed' ? apart : nums(w.size), `${at}: ${pick}`); assert.deepEqual(nums(card[0]), apart, `${at}: ${card}`);
-    for (const x of w.people) for (const t of [card[0], pick]) assert.ok(t.includes(lastName(x.names[0])), `${at}: ${t}`);
-    assert.equal(/last with/i.test(pick), w.word === 'Last with', at); assert.equal(/last with/i.test(card[0]), w.word === 'Last with', at);
+    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D), pick = bySemester(g, D).find((x) => x.toLowerCase().startsWith(s)); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.ok(card.every((x) => /^Offered/.test(x)), at); else assert.match(card[0], /class on record/); assert.equal(pick, undefined, at); return; }
+    const apart = w.people.flatMap((x) => nums(x.short)), two = w.people.length > 1; assert.deepEqual(nums(pick), two && w.listed ? apart : nums(w.size), `${at}: ${pick}`);
+    const split = two && (w.listed || (w.varies && !/depends/.test(card[0]))); assert.deepEqual(nums(card[0]), split ? apart : nums(w.size), `${at}: ${card}`);
+    if (split && !w.listed) assert.deepEqual([Math.min(...apart), Math.max(...apart)], span(kind(g, s)), at); // two names stand for the whole range only when they cover it
+    for (const x of w.people) for (const t of /depends/.test(card[0]) ? [pick] : [card[0], pick]) assert.ok(t.includes(lastName(x.names[0])), `${at}: ${t}`);
+    assert.equal(/taught by/.test(pick), w.word === 'Taught by', at); assert.equal(/^Taught by/.test(card[0]), w.word === 'Taught by', at); assert.equal(/^Probably/.test(card[0]), w.word === 'Probably', at); assert.equal(/probably/.test(pick), w.word === 'Probably', at);
   });
 });
 test('every course: Probably only where we expect the course and the person still teaches here; one team is never "varies"', () => {
@@ -49,4 +51,31 @@ test('a professor hoped for in either semester has the range of both, and empty 
     if (g.off.some((o) => o.t < D.next && E[o.t]?.[o.crn]?.[0] === 0)) assert.match(sizeText(g, D), /no students|No students/, g.id);
   }
   useSizes(null);
+});
+test('every course: a summary never hides a class of 20 more or 20 fewer, and a professor it names has taught, or will teach, in that season', () => {
+  each((g, s, w, at) => {
+    if (!w || w.kind === 'many') return; const all = span(kind(g, s)), said = nums(w.size), l = g.off.filter((o) => season(o) === s);
+    for (const x of w.people) for (const p of x.names) assert.ok(l.some((o) => o.prof.includes(p)), `${at}: ${p}`);
+    if (all.length) { assert.ok(said.length, at); assert.ok(Math.min(...said) - Math.min(...all) < 20 && Math.max(...all) - Math.max(...said) < 20, `${at}: ${w.size}, but ${all}`); }
+    if (w.varies) { const by = new Map(); for (const o of kind(g, s)) if (n(o) > 0) by.set([...o.prof].sort().join(), [...(by.get([...o.prof].sort().join()) ?? []), n(o)]); const m = [...by.values()].map((v) => v.reduce((a, b) => a + b) / v.length); assert.ok(Math.max(...m) - Math.min(...m) >= 20, at); }
+  });
+});
+test('how often it runs is said only for a semester it sometimes skips, as the record has it, and never beside a warning about the same', () => {
+  const at3 = (s) => D.terms.filter((t) => t.season === s).map((t) => t.code); let seen = 0;
+  each((g, s, w, at) => {
+    const before = D.groups.find((x) => x.id === g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], ran = at3(s).filter((t) => [...before, ...g.off].some((o) => o.t === t)).length, of = at3(s).length, term = s === 'fall' ? '202703' : '202801';
+    for (const when of [null, term]) {
+      const said = whoLine(g, s, D, when).filter((x) => /^Offered/.test(x)), c = when ? P.conflict(g.id, when, null, D) ?? P.rareIn(g.id, when, D) : P.conflict(g.id, s, null, D);
+      assert.deepEqual(said, c || !ran || ran === of ? [] : [`Offered ${ran} of the last ${of} ${s}s`], at); seen += said.length;
+    }
+  });
+  assert.ok(seen > 100, String(seen));
+});
+test('the examples that testers found', () => {
+  each((g, s, w) => {
+    if (g.id === 'business-organizations' && s === 'spring') { assert.equal(w.size, '10 to 91, depends on professor'); assert.deepEqual(whoLine(g, s, D, '202801'), ['10 to 91, depends on professor']); }
+    if (g.id === 'federal-courts' && s === 'fall') assert.deepEqual(whoLine(g, s, D), ['Probably Amar, 30 to 81, others 102']);
+    if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Offered 2 of the last 4 springs']);
+    if (g.id === 'corporate-taxation' && s === 'spring') assert.equal(w.size, '13 in a fall class');
+  });
 });

@@ -19,6 +19,8 @@ export function regularity(g, D) {
   const season = !spring.ran || fall.ran - spring.ran >= 2 ? (fall.ran ? 'fall' : 'either') : !fall.ran || spring.ran - fall.ran >= 2 ? 'spring' : 'either';
   return { fall, spring, years, of: all.length, last: [...ran].sort().at(-1) ?? '', regular, season };
 }
+/** "Offered 2 of the last 4 springs", for a course that skips years in this season. '' when it ran every time, or never. */
+export function someYears(g, s, D) { const r = regularity(g, D)[s]; return r?.ran && r.ran < r.of ? `Offered ${r.ran} of the last ${r.of} ${s}s` : ''; }
 /** "Offered 3 of the last 4 falls", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
 export function regularWords(g, D) {
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';

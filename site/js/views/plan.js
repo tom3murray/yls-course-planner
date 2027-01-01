@@ -10,7 +10,7 @@ import { sizeIn } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
-import { openPlan, recordLink, whenChoice, whoLine } from '../components/addplan.js';
+import { openPlan, recordLink, skips, whenChoice, whoLine } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
 import { reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 
@@ -108,11 +108,11 @@ export function mount(el, { D, store }) {
   const secText = (o) => [o.prof.join(', ') || `Section ${o.sec}, professor not posted`, part(o), o.m?.length && meets(o.m)].filter(Boolean).join(' · ');
 
   const whoOf = (e, term) => { if (P.supervised(e) && !e.prof && (term === ROOM || term > D.next)) return ['Supervisor not chosen']; // what the semester was chosen for: who teaches it then, and how many enroll with them
-    if (e.prof) { const g = D.group.get(e.g), n = g && sizeIn(g, [e.prof], term === ROOM ? e.season : seasonOf(term), D).short; return [P.hopeText(e) + (n ? `, ${n}` : '')]; }
+    if (e.prof) { const g = D.group.get(e.g), s = term === ROOM ? e.season : seasonOf(term), n = g && sizeIn(g, [e.prof], s, D).short; return [P.hopeText(e) + (n ? `, ${n}` : '') + (g && skips(g, s, D, term) ? '.' : ''), g && skips(g, s, D, term)].filter(Boolean); }
     const g = D.group.get(e.g); return g && (term === ROOM || term > D.next) ? whoLine(g, term === ROOM ? e.season : seasonOf(term), D, term === ROOM ? null : term) : [];
   };
   function card(e, i, term, all) {
-    const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = P.offeringOf(e, term, D)?.prof ?? [], room = term === ROOM, sub = [...(prof.length || (room && flag && !e.prof && !D.group.get(e.g).off.some((o) => seasonOf(o.t) === e.season)) ? [] : whoOf(e, term)), e.tag && COUNTS_SHORT[e.tag]].filter(Boolean), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = P.titleOf(e, D), show = () => openCard(term, i);
+    const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = P.offeringOf(e, term, D)?.prof ?? [], room = term === ROOM, sub = [...(prof.length ? [term === D.next && e.g && sizeIn(D.group.get(e.g), prof, seasonOf(term), D).size] : (room && flag && !e.prof && !D.group.get(e.g).off.some((o) => seasonOf(o.t) === e.season)) ? [] : whoOf(e, term)), e.tag && COUNTS_SHORT[e.tag]].filter(Boolean), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = P.titleOf(e, D), show = () => openCard(term, i);
     return h('li' + (open_ && !room ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, 'data-drag': leaves(term), onClick: show, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } } },
     h('span.plan-line', h('span', h('strong', P.titleOf(e, D)), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', (room || !open_) && h('span.plan-u', P.rangeText(u.v, u.max).split(' ')[0], h('span.sr-only', u.v === 1 && u.max === 1 ? ' unit' : ' units'))),
     sub.length > 0 && h('span.plan-sub', sub.map((x) => [h('span', x), ' '])), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), !room && !flag && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D)), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),

@@ -221,7 +221,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const wheres = new Map(), placeOf = (g) => { if (!D.group.has(g)) return null; if (!wheres.has(g)) wheres.set(g, whereInPlan(g)); return wheres.get(g); };
   let sieve = null, base = []; // base: the courses the filters choose from
   const filters = () => (sieve ??= longFilters({ D, state: store.get(), where: placeOf }));
-  const topIn = (g, s) => Math.max(0, ...(whoIn(g, s, D)?.off ?? []).filter((o) => seasonOf(o.t) === s).map((o) => sizeOf(o, D)?.n ?? 0)); // the larger number that the row shows for this semester
+  const topIn = (g, s) => Math.max(0, ...(whoIn(g, s, D)?.off ?? []).filter((o) => seasonOf(o.t) === s).map((o) => sizeOf(o, D)?.n ?? 0)); // the largest class of the professors the row names
   function courses(f, q) { // -> {yes, maybe}
     const hits = index.search.groups(q); base = hits ? hits.map((g) => index.byId.get(g.id)).filter(Boolean) : index.rows;
     const out = filters().pick(base, f, !!hits); if (hits) return out;

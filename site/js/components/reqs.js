@@ -45,7 +45,7 @@ export const covered = (i, l = i.lined ?? []) => i.status === 'short' && l.lengt
 /** names: to name them all. "Trial Practice lined up", "2 courses lined up, 1 more unit needed". '' when nothing is. */
 export function linedText(i, l = i.lined ?? [], names = null) {
   if (!l.length) return ''; const n = lack(i, l), sure = l.every((x) => x.u === x.hi);
-  return `${l.length === 1 ? l[0].title : names ? names(l.map((x) => x.title)) : `${l.length} courses`} lined up${n ? `, ${sure ? '' : 'up to '}${n} more ${n === 1 ? 'unit' : 'units'} needed` : i.by ? `, needed by ${termLabel(i.by)}` : ''}`;
+  return `${l.length === 1 ? l[0].title : names ? names(l.map((x) => x.title)) : `${l.length} courses`} chosen${n ? `, ${sure ? '' : 'up to '}${n} more ${n === 1 ? 'unit' : 'units'} needed` : i.by ? `, needed by ${termLabel(i.by)}` : ''}`;
 }
 /** "1 done, 2 planned, 2 in Want to take, 1 still needed": every line of the checklist once. */
 export function tally(rows) {

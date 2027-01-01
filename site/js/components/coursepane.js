@@ -9,9 +9,9 @@ import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
-/** What the course usually is, in one line: "Usually 4 units, exam, likely 40% Honors cap". */
+/** What the course usually is, in one line: "Usually 4 units, exam, probably at most 40% get Honors". */
 export function usualLine(g, D) {
-  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
+  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).plain, often = l.length > 1;
   const u = most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, often ? cap.replace(/^Usually /, '') : cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
   return often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1);
 }

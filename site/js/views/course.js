@@ -15,6 +15,7 @@ import { loadEvals } from '../lib/evals.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { whoIn } from '../lib/usual.js';
+import { someYears } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
@@ -66,8 +67,8 @@ export async function mount(el, { D, store, params }) {
   const guess = (t) => {
     if (!t) return h('td');
     const p = fc(t), w = p >= 0.25 && whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], big = (n) => [', ', h('b', n || (sizesLoaded() ? 'enrollment not known yet' : ''))];
-    const who = p < 0.25 ? '' : w && w.kind === 'many' ? ['Several professors', big(w.size)] : l.length === 1 ? [`${w.word} ${l[0].text}`, big(w.size)] : l.length ? ['Varies: ', l.slice(0, 2).map((x, i) => [i ? '; ' : '', x.text, big(x.size.replace(' enrolled', ''))])] : 'Professor not clear yet';
-    return h('td', h('strong', chance(p)), who && h('span', who));
+    const who = p < 0.25 ? '' : w && w.kind === 'many' ? ['Several professors', big(w.size)] : l.length === 1 ? [`${w.word} ${l[0].text}`, big(w.size)] : l.length ? [l.map((x) => x.text).join(' or '), big(w.size)] : 'Professor not clear yet', some = someYears(g, seasonOf(t), D);
+    return h('td', h('strong', chance(p)), who && h('span', who), some && [who && h('br'), h('span', some)]);
   };
   // It follows the record as one more school year, so that one reads down a column from what was to what to expect.
   const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));
