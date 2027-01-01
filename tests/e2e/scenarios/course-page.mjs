@@ -22,4 +22,17 @@ export default {
       await nav(p, 'courses'); await nav(p, 'profs'); assert.equal(await box.inputValue(), '');
     }
   },
+  async 'the professors who teach next semester stand first, with their classes and sizes, and a class finds its professors'(t) {
+    const label = data.term.get(next).label, on = data.profs.filter((x) => x.off.some((o) => o.t === next)).length;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('profs'); await p.getByRole('heading', { name: `Teaching in ${label} ${on}`.replace(/ (\d+)$/, '$1') }).waitFor();
+      const carter = p.locator('.prof-row', { has: p.getByRole('link', { name: 'Stephen Carter' }) }); assert.match((await carter.locator('li').first().textContent()).replace(/\s+/g, ' '), /^Evidence\s*121 enrolled in Spring 2026$/);
+      await p.getByRole('searchbox').fill('evidence'); await p.getByRole('link', { name: 'Paul Shechtman' }).waitFor(); assert.ok(await carter.isVisible()); assert.equal(await p.getByRole('link', { name: 'Akhil Reed Amar' }).count(), 0);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'on a phone the description opens the course page, short, with the record on the first screen'(t) {
+    const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto('course/evidence'); const about = p.locator('.course-about'), record = p.locator('.course-record'); await p.getByRole('button', { name: 'Read all of it' }).waitFor();
+    const a = await about.boundingBox(), b = await record.boundingBox(); assert.ok(a.y < b.y && b.y < 450, `${a.y} ${b.y}`); await p.getByRole('button', { name: 'Read all of it' }).click(); assert.ok((await about.boundingBox()).height > a.height); assert.deepEqual(s.problems, []);
+  },
 };

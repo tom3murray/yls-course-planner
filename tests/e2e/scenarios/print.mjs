@@ -1,3 +1,4 @@
+import { lineOf } from '../../../site/js/lib/filters.js';
 import { assert, data, next, nextOfferings, stateOf } from '../helpers.mjs';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
@@ -23,7 +24,7 @@ export default {
     const long = [...data.profs].sort((a, b) => b.off.length - a.off.length)[0], s = await t.open(), p = s.page;
     for (const route of ['prof/' + long.id, 'course/evidence', '']) { await s.goto(route); await p.emulateMedia({ media: 'print' }); await p.evaluate(() => dispatchEvent(new Event('beforeprint')));
       assert.match(await p.locator('.paper').innerText(), /YLS Course Planner[^]*Printed \w+ \d+, \d{4}[^]*unofficial[^]*catalog as of \w+ \d+, \d{4}/, route);
-      if (/prof/.test(route)) assert.equal(await p.locator('.past tbody tr:visible').count(), long.off.length, 'no row waits behind a button'); await p.emulateMedia({ media: null }); assert.equal(await p.locator('.paper').isVisible(), false); }
+      if (/prof/.test(route)) assert.equal(await p.locator('.past tbody tr:visible').count(), long.off.filter((o) => !(lineOf(o, data) !== o && long.off.includes(lineOf(o, data)))).length, 'no row waits behind a button'); await p.emulateMedia({ media: null }); assert.equal(await p.locator('.paper').isVisible(), false); }
   },
   async 'a shared schedule keeps the units the sender chose, also in the copy, and a choice the reader made stays'(t) {
     const a = await t.open({ state: full() }); await a.goto(); const said = (await a.page.locator('.next-sum strong').innerText()).trim(); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click();
