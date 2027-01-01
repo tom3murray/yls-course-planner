@@ -465,8 +465,8 @@ export function dueNow(state, D, { items, blank, terms = [] } = audit(state, D))
   const req = it('crim') ?? it('torts'), c = second && req?.status === 'ontrack' && req.courses?.find((x) => x.on && x.term === next); if (c && dependsOn(effectiveTerm(state, next, D).entries[c.i], next, state, D)?.k === 'section') out.push(req); // planned for next semester, and a section is still to be chosen
   if (open(ccc) && ccc.by === next) out.push(ccc);
   if (!second && open(wd) && wd.pen <= res.find((t) => t > next)) out.push(wd);
-  const { lo = 0, hi = 0 } = terms.find((t) => t.code === next) ?? {}, ok = second && out.every((i) => i.status !== 'short') && hi >= R.min && sound(state, D); // never beside a page that says what is wrong with them
-  return { second, items: out, met: !!ok, text: ok ? `${ok === 'if' ? 'If you get in, your' : 'Your'} classes meet the rules for this term.` : second && lo > R.max ? `${un(lo)}, over the maximum of ${R.max}.` : '' };
+  const { lo = 0, hi = 0 } = terms.find((t) => t.code === next) ?? {}, ok = second && out.every((i) => i.status !== 'short') && lo >= R.min && sound(state, D); // never beside a page that says what is wrong with them
+  return { second, items: out, met: !!ok, text: ok ? `${ok === 'if' ? 'If you get in, your' : 'Your'} classes meet the rules for this term.` : second && lo < R.min && hi >= R.min ? `You have ${lo} to ${hi} units. Choose enough to reach ${R.min}.` : second && lo > R.max ? `${un(lo)}, over the maximum of ${R.max}.` : '' };
 }
 /** The rule one meets by adding a clinic, said before it is added: "First clinic: take a cross-cultural course by the same term". '' when it is not the first, supplies the experience itself, or a course by that term does.
  *  gids: both halves of it. term: when it would be taken, or nothing when that is open. */

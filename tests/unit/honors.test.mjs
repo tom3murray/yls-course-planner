@@ -29,3 +29,6 @@ test('the words for a course whose classes differ', () => {
   assert.equal(curveOf([x(cap), x('Probably at most 40% get Honors')]), 'Probably at most 40% get Honors'); assert.equal(curveOf([x(''), x('Credit/fail')]), '');
   assert.match(curve({ t: '202701', hl: 1, cap: 12, gm: 1 }).text, /At most 40% get Honors, in this class even with 15 or fewer\.$/);
 });
+test('a course that was larger than 15 before the limit began, and is not offered next semester, promises no unlimited Honors', () => {
+  useSizes(E); try { const u = usualOf(D.group.get('securities-regulation'), D, true); assert.equal(u.honors, 'At most 40% get Honors if over 15 enroll'); } finally { useSizes(null); }
+});

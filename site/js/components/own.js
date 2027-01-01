@@ -17,7 +17,7 @@ export function openOwn(term, preset, { D, store, open, places, opens, add }) {
   const supervised = () => ['research', 'reading'].includes(kind.value);
   const entry = () => ({ g: null, custom: title.value.trim(), u: +u.value || 0, kind: kind.value, ...(supervised() && prof.value.trim() && { prof: prof.value.trim() }), ...(use.value && { tag: use.value }) });
   function tell() {
-    const l = runsInto({ ...entry(), custom: entry().custom || KINDS[kind.value] }, when.value, store.get(), D), low = RULES[use.value] > +u.value && use.value !== 'exp' ? `${use.value === 'sp' ? 'The Substantial Paper' : ONE_OF[use.value]} needs at least ${RULES[use.value]} units.` : '';
+    const l = runsInto({ ...entry(), custom: entry().custom || KINDS[kind.value] }, when.value, store.get(), D), low = RULES[use.value] > +u.value && use.value !== 'exp' ? `${use.value === 'sp' ? 'The Substantial Paper' : ONE_OF[use.value]} needs at least ${RULES[use.value]} units in all. You can spread them over two terms.` : '';
     mountIn(catches, [low, ...l].filter(Boolean).map((t) => h('p.plan-note', t)));
   }
   function fresh() { // the questions of this kind of work, and only those

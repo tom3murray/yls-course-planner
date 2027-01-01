@@ -36,7 +36,8 @@ function spanOf(l) {
 /** What is true of a course, of which these are classes: their curve().short where they agree, else what holds for each of them. '' when none says. l: [{o, short}]. */
 export function curveOf(l) {
   const say = l.filter((x) => x.short && x.short !== 'Credit/fail'), all = [...new Set(say.map((x) => x.short))], free = all.filter(noLimit);
-  if (all.length < 2) return all[0] ?? ''; if (free.length === all.length) return 'Usually no limit on Honors';
+  const past = free.length > 0 && free.length === all.length && !l.some((x) => x.now) && say.every(({ o }) => o.hl !== 3) && l.some((x) => x.n > 15); // none next semester, and it had more than 15 before the limit began: a small class since then promises nothing
+  if (all.length < 2 && !past) return all[0] ?? ''; if (free.length === all.length && !past) return 'Usually no limit on Honors';
   const over = 'At most 40% get Honors if over 15 enroll'; if (!free.length && !all.includes(over)) return all.find((x) => /^Probably/.test(x));
   return say.some(({ o }) => o.hl === 1 || o.hl === 3) ? 'The limit on Honors depends on the class' : over;
 }
@@ -44,7 +45,7 @@ export function curveOf(l) {
 export const usualLine = (g, D) => usualOf(g, D).text;
 const low = (x) => x[0].toLowerCase() + x.slice(1), saysWork = (w) => (w === 'None' ? 'no exam or paper listed' : w);
 export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honors, mixed}. mixed: not every class of it is graded, so each past class says what it was
-  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), W = usually(l, workWords, 'None'), work = W.v, cap = grade.short || curveOf(l.map((x) => ({ o: x, short: curve(x, { size: x.t < D.next ? sizeOf(x, D) : null, last: lastSize(x, D) }).short }))) || curve(l[0]).short, often = l.length > 1, E = usually(l, entryKind), en = E.v, latest = [saysWork(W.now), full && enrollWords(E.now)].filter(Boolean).map(low), common = full && usually(l, (x) => seatsOf(x, D)).v, seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
+  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), W = usually(l, workWords, 'None'), work = W.v, cap = grade.short || curveOf(l.map((x) => ({ o: x, n: sizeOf(x, D)?.n, now: x.t === D.next, short: curve(x, { size: x.t < D.next ? sizeOf(x, D) : null, last: lastSize(x, D) }).short }))) || curve(l[0]).short, often = l.length > 1, E = usually(l, entryKind), en = E.v, latest = [saysWork(W.now), full && enrollWords(E.now)].filter(Boolean).map(low), common = full && usually(l, (x) => seatsOf(x, D)).v, seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
   const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : spanOf(l), text = [u?.replace('–', ' to '), saysWork(work) ?? (W.now ? '' : 'exam or paper depends on the class'), work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map(low).join(', ');
   return { units: u?.replace('–', ' to ') ?? '', work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), latest.length && `In ${termLabel(l[0].t)}: ${latest.join(', ')}`, !grade.short && cap, full && seats === 150 && SEATS_150].filter(Boolean).join('. ') + '.' };
 }

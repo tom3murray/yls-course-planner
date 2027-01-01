@@ -34,7 +34,7 @@ export async function openBackups({ D, store, term }) {
     const notes = [way && way.text, lost, x.against.length && `Not what you asked for in the builder: ${andList(x.against)}`, meet ? `Also your backup for ${name(meet.o)}` : hit && `Clashes with ${name(hit.x.o)}, your backup for ${name(hit.o)}`].filter(Boolean);
     return h(first ? 'div.bk-take' : 'li.bk-take', h('div', h('p', h('button.offer-title', { type: 'button', 'data-f': `t${o.crn}/${x.o.crn}`, onClick: () => openOffering(x.o, look) }, name(x.o)), ' ', h('span', andList(x.o.prof) || 'Professor not posted')),
       h('p.muted', [meets(both(x).flatMap((y) => y.m)) || 'No set time', units(wholeOf(x.o, D)), examLine(x.o), last && sizeWords({ ...last, was: '', newer: null })].filter(Boolean).join('. ')),
-      h('p.bk-differs', explain([x.why, ...says].filter(Boolean).map((t) => `${t}.`).join(' '))), notes.length > 0 && h('p.bk-note', icon('warn'), h('span', `${notes.map((t) => t.replace(/\.$/, '')).join('. ')}.`))),
+      h('p.bk-differs', explain([notes.some((t) => /No longer met/.test(t)) ? x.why?.replace(/^Meets (the same requirement|one of the same requirements)(, |$)/, '').replace(/^./, (c) => c.toUpperCase()) : x.why, ...says].filter(Boolean).map((t) => `${t}.`).join(' '))), notes.length > 0 && h('p.bk-note', icon('warn'), h('span', `${notes.map((t) => t.replace(/\.$/, '')).join('. ')}.`))),
       h('button.btn.bk-keep', { type: 'button', 'data-f': first ? 'k' + o.crn : `k${o.crn}/${x.o.crn}`, 'aria-pressed': String(!!x.mine), 'aria-label': `${x.mine ? 'Your backup' : 'Keep as backup'}: ${name(x.o)}, if you do not get ${name(o)}`, onClick: () => choose(o, x) }, x.mine ? [icon('check'), 'Your backup'] : 'Keep as backup'));
   }
   function paint() {
