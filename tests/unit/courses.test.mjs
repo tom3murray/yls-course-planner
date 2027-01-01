@@ -14,7 +14,7 @@ test('when to expect a course: a posted class is a fact, the rest is our estimat
 });
 test('how it has run, plainly', () => {
   const D = { terms: codes.map((code) => ({ code })) }, g = (...t) => ({ off: t.map((x) => ({ t: x })) });
-  assert.equal(runsWords(g(...codes), D), 'Every fall and spring'); assert.equal(runsWords(g('202303', '202403', '202603'), D), '3 of 4 falls'); assert.equal(runsWords(g('202403'), D), 'Once, in Fall 2024');
+  assert.equal(runsWords(g(...codes), D), 'Every fall and spring'); assert.equal(runsWords(g('202303', '202403', '202603'), D), '3 of 4 falls'); assert.equal(runsWords(g('202403'), D), 'Once, in Fall 2024'); assert.equal(runsWords(g('202501', '202701'), D), 'Spring 2025 and 2027'); assert.equal(runsWords(g('202303', '202403', '202501', '202701'), D), '2 of 4 falls, 2 of 4 springs');
 });
 test('how to enroll, short enough for a table', () => {
   assert.equal(enrollHow({ en: 'limited' }), 'Limited'); assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required. Students should submit a brief statement of interest.'), 'Permission and application');

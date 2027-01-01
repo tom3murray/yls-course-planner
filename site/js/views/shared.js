@@ -108,7 +108,7 @@ function plan(el, { D, store, data }) {
     const o = P.offeringOf(e, t, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next && o ? [o.prof.join(', '), sizeOf(o, D)?.n && `${sizeOf(o, D).n} enrolled`].filter(Boolean).join(', ') : '';
     return [P.rangeText(sum('v'), sum('max')), past || cardLine(e, t, D) || (e.g ? '' : P.KINDS[e.kind]), o && t === next && meets(o.m)].filter(Boolean).join(' · ');
   };
-  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D, [], theirs) ?? P.rareIn(e.g, t, D, theirs)); // as on the cards of My plan
+  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D, [], theirs) ?? P.unsureIn(e.g, t, D, theirs)); // as on the cards of My plan
   const warn = (text, sr) => h('div.plan-clash', icon('warn'), h('span', sr && h('span.sr-only', sr), text));
   const flag = (e, t) => { // what a later term still has to settle, as on the cards of My plan: the semester, a repeat, a course that must come first
     const c = clash(e, t); if (c) return warn(c.short, 'Check the semester: '); if (!e.g || t === 'room' || t <= next || !D.group.has(e.g) || t === data.start) return null;

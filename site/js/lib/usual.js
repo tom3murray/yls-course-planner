@@ -74,11 +74,6 @@ export function comparable(g, s, D) {
 const FAR = 20; // this many students more or fewer is another kind of class
 /** Is a class of n students another kind of class than those of lo to hi? By 20 students, or among small classes by 8 when it is also half as large again: 23 beside 12 to 13. */
 const isFar = (n, lo, hi) => n >= hi + FAR || n <= lo - FAR || (n >= hi + 8 && n >= hi * 1.5) || (n <= lo - 8 && n * 1.5 <= lo);
-/** Do class sizes depend on who teaches? The average class of one professor or team is much larger than that of another. */
-function byWhom(off, D) {
-  const m = new Map(); for (const { o, n } of known(off, D)) { const k = [...o.prof].sort().join(); if (k) m.set(k, [...(m.get(k) ?? []), n]); }
-  const avg = [...m.values()].map((l) => l.reduce((a, b) => a + b) / l.length), lo = Math.min(...avg), hi = Math.max(...avg); return avg.length > 1 && hi - lo >= FAR && hi >= lo * 1.5;
-}
 const spanOf = (off, D) => range(known(off, D).map((x) => x.n)), elsewhere = (off, D) => `${spanOf(off, D)} in ${off.length > 1 ? `${seasonOf(off[0].t)} classes` : `a ${seasonOf(off[0].t)} class`}`;
 const enrolled = (off, D) => { const r = sizeRange(off, D); return !r || /enrolled/.test(r) ? r : r + ' enrolled'; };
 /** THE RULE for the size beside a name: {size, short, off}. Classes of this semester that all of them taught, else those that any of them did, else theirs in the other semester,
@@ -92,22 +87,17 @@ export function sizeIn(g, names, s, D) {
 }
 /** The classes of other professors, by name: "102 with Smith", "16 to 64 with Meares or Mitchell", "12 to 30 with other professors" where there are more than two to name. */
 export const OTHERS = /, or [\d to]+ with .*$/; // what it adds to a line, for a place where the past classes stand beside it
-/** Only the numbers, where a card or a phone row has no room for whose they are: "10 to 91". Its window has the names. */
-export const sizeBrief = (x) => x.replace(/^(\d+)(?: enrolled)? with .*, up to (\d+) with .*$/, '$1 to $2').replace(OTHERS, '').replace(/, depending .*$| with other professors$/, '');
+/** Only the numbers, where a card or a phone row has no room for whose they are: "10 to 73". Its window has the names. */
+export const sizeBrief = (x) => { const t = x.replace(OTHERS, '').replace(/ with other professors$/, ''); if (!/ with /.test(t)) return t; const l = t.split(', '), here = l.filter((y) => !/ class(es)? with /.test(y)); return range((here.length ? here : l).join().match(/\d+/g).map(Number)); }; // a class of the other semester is not in the range of this one
 const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(lastName).join(' and '));
 const teamsOf = (off) => [...new Map(off.map((o) => [[...o.prof].sort().join(), o.prof])).values()];
 const withWhom = (off, D) => { const l = teamsOf(off.filter((o) => sizeOf(o, D)?.n > 0)); return `${spanOf(off, D)} with ${l.length < 3 && l.every((x) => x.length && x.length < 3) ? l.map(team).join(' or ') : 'other professors'}`; };
-/** "10 with Romano, up to 91 with Myers": the smallest and the largest class, each with its professor. Where one professor had both, the range and no name. */
-function fromTo(off, D) {
-  const l = known(off, D).sort((a, b) => a.n - b.n), lo = l[0], hi = l.findLast((x) => x.n === l.at(-1).n), named = [lo, hi].every((x) => x.o.prof.length) && team(lo.o.prof) !== team(hi.o.prof);
-  return named ? `${lo.n} with ${team(lo.o.prof)}, up to ${hi.n} with ${team(hi.o.prof)}` : `${spanOf(off, D)}, depending on the professor`;
-}
 /** THE ONE ANSWER to "who teaches it in this season, and how many enroll with them". Every page takes its names, its words and its numbers from here.
- *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off, varies}.
+ *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off, each}.
  *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Usually" (the same people every time, three times or more) and "Last taught by";
  *  'unclear' the two likeliest of several. size, short and off speak of all the people together, or of every class when no one is named or a new professor has no class yet.
- *  A name leads with its own numbers, and classes of other professors far from them are added: "30 to 81, or 102 with Smith". varies: several could teach it and the size depends on whom,
- *  so the words give the smallest and the largest class of the semester, each with its professor: "10 with Romano, up to 91 with Myers".
+ *  A name leads with its own numbers, and classes of other professors are added where one is far from them, or was the latest and is outside of them: "30 to 81, or 102 with Smith". each: several could teach it, and their numbers differ, so
+ *  each has the range of their own classes, and a class of anyone else far from these is added: "10 to 26 with Romano, 73 with Sanga, or 91 with Myers".
  *  later: a term after the catalog's last, for which next semester's listing says nothing. */
 export function whoIn(g, s, D, later) {
   const pool = comparable(g, s, D); if (!pool.length) return null;
@@ -116,9 +106,10 @@ export function whoIn(g, s, D, later) {
   const answer = (kind, people = [], more) => {
     const near = people.filter((x) => x.off.length && seasonOf(x.off[0].t) === s), l = near.length ? near : people.filter((x) => x.off.length), off = [...new Set(l.flatMap((x) => x.off))];
     const every = known(pool, D).map((x) => x.o);
-    if (kind !== 'many' && people.length !== 1 && byWhom(every, D)) { const size = fromTo(every, D); return { kind, people, size, short: size, off: every, varies: true, ...more }; }
     if (!off.length) { const text = enrolled(every, D), others = people.length && text ? ' with other professors' : ''; return { kind, people, size: text + others, short: text && text.replace(/ enrolled.*/, '') + others, off: every, ...more }; }
-    const ns = known(off, D).map((x) => x.n), rest = every.filter((o) => !off.includes(o)), far = known(rest, D).some((x) => isFar(x.n, Math.min(...ns), Math.max(...ns))), text = near.length ? enrolled(off, D) : elsewhere(off, D), short = text.replace(/ enrolled.*/, '');
+    const ns = known(off, D).map((x) => x.n), lo = Math.min(...ns), hi = Math.max(...ns), rest = every.filter((o) => !off.includes(o)), each = kind !== 'many' && people.length > 1 && new Set(people.map((x) => x.short)).size > 1, late = every.at(-1)?.t, far = known(rest, D).some((x) => isFar(x.n, lo, hi) || (x.t === late && (x.n < lo || x.n > hi)));
+    if (each) { const size = people.filter((x) => x.short).map((x) => `${x.short} with ${team(x.names)}`).join(', ') + (far ? `, or ${withWhom(rest, D)}` : ''); return { kind, people, size, short: size, off, each, ...more }; }
+    const text = near.length ? enrolled(off, D) : elsewhere(off, D), short = text.replace(/ enrolled.*/, '');
     return far ? { kind, people, size: `${short}, or ${withWhom(rest, D)}`, short: `${short}, or ${withWhom(rest, D)}`, off, ...more } : { kind, people, size: text, short, off, ...more };
   };
   const listed = later ? [] : pool.filter((o) => o.t === D.next);

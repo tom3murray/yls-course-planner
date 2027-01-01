@@ -36,8 +36,8 @@ export function expectWords(g, terms, D, season) {
   if (terms.has(D.next)) return [termLabel(D.next), asked ? `${chance(odds(asked)).toLowerCase()} ${termLabel(asked)}, our estimate` : ''];
   return odds(best) >= 0.25 ? [`${chance(odds(best))} ${termLabel(best)}`, 'our estimate'] : ['Not expected soon', 'our estimate'];
 }
-/** How it has run, by the catalog alone and short, for the column "Offered": "Every fall and spring", "3 of 4 falls, every spring", "Once, in Fall 2024". */
-export const runsWords = (g, D) => { const t = regularWords(g, D).replace(/^Offered /, '').replace('every fall and every', 'every fall and').replaceAll('of the last ', 'of ').replace(/ and (?=every spring|\d)/, ', '); return t[0].toUpperCase() + t.slice(1); };
+/** How it has run, by the catalog alone and short, for the column "Offered": "Every fall and spring", "3 of 4 falls, every spring", "Spring 2025 and 2027", "Once, in Fall 2024". */
+export const runsWords = (g, D) => { const t = regularWords(g, D).replace(/^Offered (in (?=fall|spring))?/, '').replace('every fall and every', 'every fall and').replaceAll('of the last ', 'of ').replace(/ and (?=every spring|\d of)/, ', '); return t[0].toUpperCase() + t.slice(1); };
 function courseIndex(D) {
   if (cache.has(D)) return cache.get(D);
   const recent = D.terms.map((t) => t.code).sort(), last = recent.slice(-8);

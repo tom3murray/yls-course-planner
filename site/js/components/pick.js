@@ -4,7 +4,7 @@ import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, surnames, meets, nextTermCode, andList } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
-import { regularity, seasonChance } from '../lib/regular.js';
+import { regularity, regularWords, seasonChance } from '../lib/regular.js';
 import { paperRecord, resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
 import { comparable, sizeRange } from '../lib/usual.js';
 import { clashesWith } from '../lib/schedule.js';
@@ -59,9 +59,9 @@ export function misfit({ g, r }, term, D, hope) {
   const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (c) return c.level !== 'year' && seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
   const [a, b] = teachers(g, D), prof = hope ?? (a?.times > 1 && a.times > (b?.times ?? 0) ? a.name : null), p = prof && P.conflict(g.id, term, prof, D); return p ? { short: p.short } : null;
 }
-/** Can I count on it? In two or three words: "Every fall", "Most springs", "Some falls and springs". The full record opens from the title. */
+/** Can I count on it? In two or three words: "Every fall", "Most springs", "Spring 2025 and 2027", "Some falls and springs". The full record opens from the title. */
 export function oftenWords(g, D) {
-  const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not since Fall 2023'; if (n === 1) return `Once, in ${termLabel(r.last)}`;
+  const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not since Fall 2023'; if (n === 1) return `Once, in ${termLabel(r.last)}`; const two = /^Offered in (.)(.*)/.exec(regularWords(g, D)); if (two) return two[1].toUpperCase() + two[2];
   const word = ({ ran, of, late }) => (!ran ? '' : ran === of ? 'every' : late ? 'the last 2' : ran / of > 0.5 ? 'most' : ran > 1 ? 'some' : 'one'), f = word(r.fall), s = word(r.spring), many = (w, x) => (['every', 'one'].includes(w) ? x : x + 's');
   const sure = ['every', 'most', 'the last 2'], t = f === s ? `${f} ${many(f, 'fall')} and ${many(s, 'spring')}` : !s || (sure.includes(f) && s === 'one') ? `${f} ${many(f, 'fall')}` : !f || (sure.includes(s) && f === 'one') ? `${s} ${many(s, 'spring')}` : `${f} ${many(f, 'fall')}, ${s} ${many(s, 'spring')}`;
   return t[0].toUpperCase() + t.slice(1);

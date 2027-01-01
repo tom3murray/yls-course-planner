@@ -20,7 +20,7 @@ export function teachesNext(p, t, D) {
     const w = whoIn(g, s, D, t); if (!w) continue; const ran = g.off.filter((o) => seasonOf(o.t) === s), last = ran.filter((o) => o.t === ran.map((x) => x.t).sort().at(-1));
     const mine = w.kind === 'many' ? last.some((o) => o.prof.includes(p.name)) : w.people.some((x) => x.names.includes(p.name)); if (!mine) continue;
     const one = whole(g, D), title = fullName(one, D); if (out.has(one.id)) continue; const own = ran.filter((o) => o.prof.includes(p.name)), others = w.people.length === 1 ? w.people[0].names.filter((n) => n !== p.name) : [];
-    const who = w.kind === 'many' ? 'One of several professors' : w.people.length > 1 ? w.people.map((x) => x.text).join(' or ') : others.length ? `With ${others.length > 2 ? `${others[0]} and others` : others.join(' and ')}` : w.word === 'Probably' || w.word === 'Usually' ? '' : `${w.word} ${w.people[0].text}`;
+    const who = w.kind === 'many' ? 'One of several professors' : w.each ? '' : w.people.length > 1 ? w.people.map((x) => x.text).join(' or ') : others.length ? `With ${others.length > 2 ? `${others[0]} and others` : others.join(' and ')}` : w.word === 'Probably' || w.word === 'Usually' ? '' : `${w.word} ${w.people[0].text}`;
     out.set(one.id, { g: id, title, odds, chance: chance(odds), who, size: (w.kind === 'many' && sizeRange(own, D).replace(/^[\d to]+$/, '$& enrolled')) || w.size, first: last.every((o) => o.req?.includes('first')) });
   }
   return [...out.values()].sort((a, b) => a.first - b.first || b.odds - a.odds || a.title.localeCompare(b.title));

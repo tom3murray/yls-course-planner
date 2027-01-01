@@ -47,23 +47,29 @@ give less, and the same record gives the same word in fall and spring. `scripts/
 | 1 | 0.14 | Unlikely |
 | 0 | 0.05 | Unlikely |
 
+**The words say when it ran, and promise nothing.** Beside the estimate stands the record of that semester (`someYears`): "Every other spring so far: 2025 and 2027", "Ran in spring 2025 and 2026", "Offered 3 of the last 4 falls".
+A course that is only Possible in a later term says so on its card in My plan too, in its window and in a shared plan, and a requirement that rests on it reads "Planned, if the course runs" (`unsureIn` in `site/js/lib/planops.js`).
+
+The number does not follow the pattern of every other year. We tried it, and it forecasts worse: of the courses that had run every other year for three terms of a season, those not due ran in 53% of cases (n = 76) and those due in 17% (n = 234).
+On these cases the rule scores 0.169, and one that says 0.32 for the due year and 0.14 for the other scores 0.221. Over all forecasts it would go from 0.147 to 0.151. So Spring 2028 and Spring 2029 have one estimate, and the years stand beside it for the student to judge.
+
 The filter "When to expect it" passes a course for a season when it is at least Possible there.
 
 ### Backtest (`node scripts/backtest.mjs`, after `npm run build`)
 Each term from Spring 2025 to Spring 2027 is forecast from the terms before it only, one term ahead and two. Figures from January 2027:
 
-| | Next unlisted term (2,382) | The term after that (1,819) |
+| | Next unlisted term (2,369) | The term after that (1,810) |
 |---|---|---|
-| Brier score (lower is better), this rule | 0.149 | 0.142 |
+| Brier score (lower is better), this rule | 0.151 | 0.143 |
 | The regression used until December 2026 | 0.127 | 0.129 |
-| Listed same season last year | 0.244 | 0.244 |
-| Base rate | 0.212 | 0.215 |
+| Listed same season last year | 0.245 | 0.244 |
+| Base rate | 0.213 | 0.216 |
 
 | Wording | Next unlisted term: n, we said, listed | The term after that: n, we said, listed |
 |---|---|---|
-| Likely (0.5+) | 409, 80%, 78% | 402, 80%, 78% |
-| Possible (0.25 to 0.5) | 663, 35%, 39% | 455, 36%, 32% |
-| Unlikely (under 0.25) | 1310, 9%, 11% | 962, 10%, 11% |
+| Likely (0.5+) | 412, 80%, 78% | 405, 80%, 78% |
+| Possible (0.25 to 0.5) | 660, 35%, 39% | 452, 36%, 32% |
+| Unlikely (under 0.25) | 1297, 9%, 11% | 953, 10%, 12% |
 
 What it costs: the old regression was on the right side of one half in 83.5% of forecasts, this rule in 80.0%. It also used the other season, the
 professor and the kind of course, which a student could not see, and so it called a course offered every fall only "Possible".
@@ -89,6 +95,7 @@ The one answer behind every warning: cards, the sheet's choices, drag hints, mes
 |---|---|---|
 | `no` | The coming term is posted, and does not list the course or the professor hoped for | "Not listed in Spring 2027" |
 | `unlikely` | At most 1 of 4 in this season, and more in the other | "Usually in fall", "Rarely in spring", "Only in fall so far", "Offered once, in fall" |
+| `year` | A yearlong course that starts in the other season, or has no second term in the plan | "Starts in fall", or "Yearlong since 2025, starts in fall" where the record shows one-term classes before |
 | `prof` | The professor hoped for taught it only in the other season; or once in this one, not the last time it ran, and more often in the other | "Carter teaches it in spring", "Kahan mostly teaches it in spring" |
 
 It never speaks against the semester where the site itself puts a course, nor against a professor the pages name for that season. `better` is the nearest open term without a conflict of its own, or nothing: a course offered
@@ -100,9 +107,9 @@ One rule, wherever a range of class sizes is shown (list of courses, course page
 classes it speaks of whose enrollment we know** (since Fall 2023). For a course, all its classes; for a professor, all of that professor's classes in the course. No class is left out as
 old or unusual, so a range always agrees with the table of past classes, and a test checks that for every course.
 **In the short summaries** (a course's fall or spring in a list, a plan card, the estimate) a named professor leads with their own classes in that semester, and classes of others
-that had 20 students more or fewer (or 8, when that is also half as large again) are added with their names: "30 to 81, or 102 with Smith" ("with other professors" when there are more than two to name). Where several could teach it and the average class of one is at least 20 students and half as large again as that of another, the line gives the
-smallest and the largest class of the semester, each with its professor: "10 with Romano, up to 91 with Myers". One kind of class is left out there when the course has others in that semester: one whose title says that it is for clerks, such as "Federal Courts for
-Federal Clerks". Nothing else in the catalog marks a special section reliably. Numbers from the other semester say so: "15 in a fall class". The plan card and the estimate add "Offered 2 of the last 4 springs" (`someYears`) for a
+that had 20 students more or fewer (or 8, when that is also half as large again) are added with their names: "30 to 81, or 102 with Smith" ("with other professors" when there are more than two to name). Where several could teach it, the line gives the
+whole range of each one's own classes, and then the others: "10 to 26 with Romano, 73 with Sanga, or 59 to 91 with Morley or Myers". A single class is never picked out of a professor's range. The latest class of the semester is never left out, however close it is. The cards have only the names and their own numbers: "Romano, 10 to 26 enrolled, or Sanga, 73". One kind of class is left out there when the course has others in that semester: one whose title says that it is for clerks, such as "Federal Courts for
+Federal Clerks". Nothing else in the catalog marks a special section reliably. Numbers from the other semester say so: "15 in a fall class". The plan card and the estimate add the record of that semester (`someYears`) for a
 semester the course sometimes skips, unless a warning says the same. `tests/unit/truth.test.mjs` holds every course to this.
 A wide range is explained, never narrowed: the course page adds what divides it, by kind of class (first-year small groups, large classes, upper-level classes) or by professor.
 The word "usually" is not used for a range. An expected size is given next to a professor, because the size follows the professor more than the course.

@@ -2,7 +2,7 @@
 // waits in a fold. A line opens what counts for it (components/pick.js). The rules that follow from ordinary course loads sit in one fold until one needs attention.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { audit, dueNow, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
-import { clinicName, conflict, effectiveTerm, isTransfer, isAway, listingOf, LOW, offeringOf, rangeText, rareIn, sections, WEAK } from '../lib/planops.js';
+import { clinicName, conflict, effectiveTerm, isTransfer, isAway, listingOf, LOW, offeringOf, rangeText, sections, unsureIn, WEAK } from '../lib/planops.js';
 import { termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
@@ -21,7 +21,7 @@ export function progress(i) { // "Done", "Planned", "2 of 6 units"
 export function dependsOn(e, term, state, D) {
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
   if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: `Not listed in ${termLabel(term)}` };
-  const c = conflict(e.g, term, null, D) ?? rareIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
+  const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
   return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs permission' } }[o?.en] ?? null;
 }

@@ -20,7 +20,9 @@ test('every course: the number beside a name is from that person\'s own classes 
       if (mine.length) assert.deepEqual([nums(x.size), nums(x.short)], [mine, mine], `${at}: ${x.text}, ${x.size}`);
       else if (x.size) { const o = s === 'fall' ? 'spring' : 'fall'; assert.match(x.size, new RegExp(` in (a ${o} class|${o} classes)$`), at); assert.equal(x.short, x.size, at); assert.deepEqual(nums(x.size), own(g, o, x.names), at); }
     }
-    if (!w.people.length || w.varies) assert.deepEqual(nums(w.size), span(kind(g, s)), at);
+    const latest = kind(g, s).filter((o) => n(o) > 0), now = latest.filter((o) => o.t === latest.at(-1).t), said = nums(w.size); if (w.kind !== 'many') assert.ok(now.every((o) => n(o) >= Math.min(...said) && n(o) <= Math.max(...said)), `${at}: the latest class is left out of ${w.size}`);
+    if (!w.people.length) assert.deepEqual(nums(w.size), span(kind(g, s)), at);
+    else if (w.each) assert.equal(w.size.replace(/, or [\d to]+ with .*$/, ''), w.people.filter((x) => x.short).map((x) => `${own(g, s, x.names).join(' to ') || x.short} with ${x.names.length > 2 ? lastName(x.names[0]) + ' and others' : x.names.map(lastName).join(' and ')}`).join(', '), at);
     else if (/^[\d to]+ with other professors$/.test(w.size)) { assert.ok(w.people.every((x) => !x.size), at); assert.deepEqual(nums(w.size), span(kind(g, s)), at); }
     else if (w.people.some((x) => own(g, s, x.names).length)) { const l = w.people.flatMap((x) => own(g, s, x.names)); assert.deepEqual(nums(w.size.replace(/, or [\d to]+ with .*$/, '')), [...new Set([Math.min(...l), Math.max(...l)])], at); }
   });
@@ -31,18 +33,17 @@ test('every course: a professor named beside a number taught a class of that siz
     if (!w) return; const l = kind(g, s).filter((o) => n(o) > 0), taught = (name) => l.filter((o) => o.prof.some((p) => name.startsWith(lastName(p))));
     const rest = /, or ([\d to]+) with (.*)$/.exec(w.size); // everyone who is not named first, and only they
     if (rest) { const theirs = l.filter((o) => !w.off.includes(o)); assert.deepEqual(nums(rest[1]), span(theirs), at); other++; if (rest[2] !== 'other professors') { const names = rest[2].split(' or '); assert.ok(names.every((x) => taught(x).some((o) => theirs.includes(o))), `${at}: ${w.size}`); assert.ok(theirs.every((o) => names.some((x) => taught(x).includes(o))), `${at}: ${w.size}`); } }
-    const ends = w.varies && /^(\d+) with (.*), up to (\d+) with (.*)$/.exec(w.size);
-    if (ends) { apart++; for (const [size, name] of [[ends[1], ends[2]], [ends[3], ends[4]]]) assert.ok(taught(name).some((o) => n(o) === +size), `${at}: ${w.size}`); }
+    if (w.each) { apart++; for (const [, size, name] of w.size.replace(/, or [\d to]+ with .*$/, '').matchAll(/([\d to]+) with ([^,]+)/g)) for (const k of nums(size)) assert.ok(taught(name).some((o) => n(o) === k), `${at}: ${w.size}`); }
   });
   assert.ok(other > 3 && apart > 3, `${other}, ${apart}`);
 });
 test('every course: plan card and sheet say the same names and numbers', () => {
   each((g, s, w, at) => {
-    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.ok(card.every((x) => /^Offered/.test(x)), at); else assert.match(card[0], /class on record/); return; }
+    assert.deepEqual(whoTeaches(g, s, D), w, at); const card = whoLine(g, s, D); if (!w) { const before = D.groups.find((x) => x.id === g.was)?.off.some((o) => season(o) === s && o.t < g.off[0].t); if (before) assert.ok(card.every((x) => /^(Offered|Ran in|Every other)/.test(x)), at); else assert.match(card[0], /class on record/); return; }
     const apart = w.people.flatMap((x) => nums(x.short)), two = w.people.length > 1;
-    const split = two && (w.listed || (w.varies && !/up to|depending/.test(card[0]))); assert.deepEqual(nums(card[0]), split ? apart : nums(w.size), `${at}: ${card}`);
-    if (split && !w.listed) assert.deepEqual([Math.min(...apart), Math.max(...apart)], span(kind(g, s)), at); // two names stand for the whole range only when they cover it
-    for (const x of w.people) if (!/up to|depending/.test(card[0])) assert.ok(card[0].includes(lastName(x.names[0])), `${at}: ${card[0]}`);
+    assert.deepEqual(nums(card[0]), two && w.listed ? apart : nums(w.size), `${at}: ${card}`);
+    if (two && w.each) for (const x of w.people) if (nums(x.short).length) assert.ok(card[0].includes(`${lastName(x.names.at(x.names.length > 2 ? 0 : -1))}${x.names.length > 2 ? ' and others' : ''}, ${x.short}`), `${at}: ${card[0]}`); // each name with its own numbers
+    for (const x of w.people) assert.ok(card[0].includes(lastName(x.names[0])), `${at}: ${card[0]}`);
     assert.equal(/^Last taught by/.test(card[0]), w.word === 'Last taught by', at); assert.equal(/^Usually/.test(card[0]), w.word === 'Usually', at); assert.equal(/^Probably/.test(card[0]), w.word === 'Probably', at);
   });
 });
@@ -53,7 +54,7 @@ test('every course: how often the picker says it runs is what the record shows',
     if (!ran) assert.ok(!t.toLowerCase().includes(s), `${at}: ${t}`); if (ran > 1) assert.ok(t.toLowerCase().includes(s), `${at}: ${t}`);
   });
 });
-test('every course: Probably only where we expect the course and the person still teaches here; one team is never "varies"', () => {
+test('every course: Probably only where we expect the course and the person still teaches here; one team is always whole', () => {
   const late = D.terms.map((t) => t.code).sort().slice(-2);
   each((g, s, w, at) => {
     if (!w) return; const l = kind(g, s), teams = new Set(l.filter((o) => o.prof.length).map((o) => [...o.prof].sort().join()));
@@ -74,25 +75,27 @@ test('every course: a summary never hides a class of 20 more or 20 fewer, and a 
     if (!w || w.kind === 'many') return; const all = span(kind(g, s)), said = nums(w.size), l = g.off.filter((o) => season(o) === s);
     for (const x of w.people) for (const p of x.names) assert.ok(l.some((o) => o.prof.includes(p)), `${at}: ${p}`);
     if (all.length) { assert.ok(said.length, at); assert.ok(Math.min(...said) - Math.min(...all) < 20 && Math.max(...all) - Math.max(...said) < 20, `${at}: ${w.size}, but ${all}`); }
-    if (w.varies) { const by = new Map(); for (const o of kind(g, s)) if (n(o) > 0) by.set([...o.prof].sort().join(), [...(by.get([...o.prof].sort().join()) ?? []), n(o)]); const m = [...by.values()].map((v) => v.reduce((a, b) => a + b) / v.length); assert.ok(Math.max(...m) - Math.min(...m) >= 20, at); }
+    if (w.people.length > 1 && w.kind !== 'many' && !w.each) assert.equal(new Set(w.people.map((x) => x.short)).size, 1, at); // one number for several names only when it is the number of each
   });
 });
 test('how often it runs is said only for a semester it sometimes skips, as the record has it, and never beside a warning about the same', () => {
+  const words = (s, l, of) => { const y = l.map((t) => t.slice(0, 4)), alt = l.length === 2 && of.every((t, i) => !i || l.includes(t) !== l.includes(of[i - 1])); return alt ? `Every other ${s} so far: ${y.join(' and ')}` : l.length < 3 ? `Ran in ${s} ${y.join(' and ')}` : `Offered ${l.length} of the last ${of.length} ${s}s`; };
   const at3 = (s) => D.terms.filter((t) => t.season === s).map((t) => t.code); let seen = 0;
   each((g, s, w, at) => {
-    const before = D.groups.find((x) => x.id === g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], ran = at3(s).filter((t) => [...before, ...g.off].some((o) => o.t === t)).length, of = at3(s).length, term = s === 'fall' ? '202703' : '202801';
+    const before = D.groups.find((x) => x.id === g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], on = at3(s).filter((t) => [...before, ...g.off].some((o) => o.t === t)), ran = on.length, of = at3(s).length, term = s === 'fall' ? '202703' : '202801';
     for (const when of [null, term]) {
-      const said = whoLine(g, s, D, when).filter((x) => /^Offered/.test(x)), c = when ? P.conflict(g.id, when, null, D) ?? P.rareIn(g.id, when, D) : P.conflict(g.id, s, null, D);
-      assert.deepEqual(said, c || !ran || ran === of ? [] : [`Offered ${ran} of the last ${of} ${s}s`], at); seen += said.length;
+      const said = whoLine(g, s, D, when).filter((x) => /^(Offered|Ran in|Every other)/.test(x)), c = when ? P.conflict(g.id, when, null, D) ?? P.rareIn(g.id, when, D) : P.conflict(g.id, s, null, D);
+      assert.deepEqual(said, c || !ran || ran === of ? [] : [words(s, on, at3(s))], at); seen += said.length;
     }
   });
   assert.ok(seen > 100, String(seen));
 });
 test('the examples that testers found', () => {
   each((g, s, w) => {
-    if (g.id === 'business-organizations' && s === 'spring') { assert.equal(w.size, '10 with Romano, up to 91 with Myers'); assert.deepEqual(whoLine(g, s, D, '202801'), ['10 with Romano, up to 91 with Myers']); }
+    if (g.id === 'business-organizations' && s === 'spring') { assert.equal(w.size, '10 to 26 with Romano, 73 with Sanga, or 59 to 91 with Morley or Myers'); assert.deepEqual(whoLine(g, s, D, '202801'), ['Romano, 10 to 26, or Sanga, 73, or 59 to 91 with Morley or Myers']); }
     if (g.id === 'federal-courts' && s === 'fall') assert.deepEqual(whoLine(g, s, D), ['Probably Amar, 30 to 81, or 102 with Smith']);
-    if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Offered 2 of the last 4 springs']);
+    if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Ran in spring 2025 and 2026']);
+    if (g.id === 'american-legal-history' && s === 'spring') for (const t of ['202801', '202901']) { assert.deepEqual(whoLine(g, s, D, t), ['Probably Witt and James, 33.', 'Every other spring so far: 2025 and 2027']); const c = P.unsureIn(g.id, t, D); assert.deepEqual([c.rare, c.short], [false, 'Every other spring so far: 2025 and 2027']); }
     if (g.id === 'corporate-taxation' && s === 'spring') assert.equal(w.size, '13 in a fall class');
   });
 });
