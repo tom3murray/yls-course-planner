@@ -127,7 +127,7 @@ export default {
   },
   async 'an interest names every class and why it is left out, and exam or paper counts as no exam'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { about: 'history' } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await d.locator('.sg-card').first().waitFor();
-    const all = nextOfferings.filter((o) => /history/i.test(o.title)), text = await d.locator('.sg-right').innerText(); for (const o of all) assert.ok(text.includes(o.title), o.title);
+    const all = nextOfferings.filter((o) => /history/i.test(o.title)), text = await d.locator('.sg-right').textContent(); /* some under "Other classes" */ for (const o of all) assert.ok(text.includes(o.title), o.title);
     await d.getByText('Papers, exams, units, class size').click(); await d.getByRole('group', { name: 'Most exams' }).getByRole('button', { name: '0', exact: true }).click(); await d.getByText(/with no exams/).first().waitFor();
     for (const x of await d.locator('.sg-picks li').allInnerTexts()) assert.doesNotMatch(x, /Exam [A-Z]/, x);
   },
@@ -352,8 +352,8 @@ export default {
     const pick = (f) => nextOfferings.find((o) => !o.u2 && !o.req.includes('first') && f(o)), ask = pick((o) => o.en === 'permission'), half = pick((o) => o.pair?.length === 1 && /seminar/i.test(o.title)), open = pick((o) => o.en === 'open' && o.m.length);
     const s = await t.open({ state: on([]) }), toast = s.page.locator('.toast'); await s.page.clock.setFixedTime(new Date('2026-12-31T12:00:00')); await s.goto('next');
     const add = async (o) => { await s.page.getByRole('searchbox').fill(o.title); await s.page.locator(`[data-id="${o.id}"] .cadd`).click(); };
-    await add(ask); await toast.getByText(/^Added\. (Ask the professor for permission|Bidding is over\. Ask the professor if a place is still free)/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
-    await add(half); await toast.getByText('Added. It is taken together with its fieldwork.').waitFor(); await toast.getByRole('button', { name: 'Add fieldwork' }).click(); assert.ok((await picks(s.page)).includes(half.pair[0]));
+    await add(ask); await toast.getByText(/^Added(, now [\d to]+ units?)?\. (Ask the professor for permission|Bidding is over\. Ask the professor if a place is still free)/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
+    await add(half); await toast.getByText(/^Added.*\. It is taken together with its fieldwork\./).waitFor(); await toast.getByRole('button', { name: 'Add fieldwork' }).click(); assert.ok((await picks(s.page)).includes(half.pair[0]));
     if (data.offering.get(`${next}-${half.pair[0]}`).u2) await s.page.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click();
     await s.page.getByRole('searchbox').fill(open.title); await s.page.locator(`[data-id="${open.id}"] .offer-title`).click(); await s.page.locator('.offer-main').click(); await s.page.getByRole('button', { name: /^Remove from my schedule/ }).waitFor(); // the panel stays and says so
     assert.ok((await picks(s.page)).includes(open.crn));
