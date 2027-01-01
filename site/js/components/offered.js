@@ -18,7 +18,7 @@ const quiet = (text) => h('span.past-quiet', text);
 
 function row(x, { D, multi, rated, slugs, loading, prof }) {
   const o = prof ? wholeOf(x, D) : x, s = sizeOf(x, D), n = s?.n, cap = s?.cap, wait = loading && o.t < D.next, // an empty cell of the right height until the number arrives
-    said = honorsWords(o, o.t < D.next ? s : null), old = said === 'None then', limit = old ? 'None' : said, coming = o.t >= D.next;
+    said = honorsWords(o, o.t < D.next ? s : null), old = said === 'None then', limit = { '40%': 'At most 40% get Honors', '40% if over 15 enroll': 'At most 40% get Honors if over 15 enroll', 'Usually none': 'Usually no limit on Honors' }[said] ?? (old ? 'Graded' : said === 'None' ? 'No limit on Honors' : said), coming = o.t >= D.next;
   const names = (list) => list.map((n, i, l) => [i ? ' ' : '', h('span.past-name', slugs.has(n) ? h('a', { href: '#/prof/' + encodeURIComponent(slugs.get(n)) }, n) : n, i < l.length - 1 && ',')]);
   const term = [termLabel(o.t), multi && h('span.past-sec', ` Section ${o.sec}`)], others = prof && o.prof.filter((n) => n !== prof);
   const rating = rated && evalFor(o)?.rating;
@@ -27,9 +27,9 @@ function row(x, { D, multi, rated, slugs, loading, prof }) {
       : [h('th.past-term', { role: 'rowheader', scope: 'row' }, term), cell('past-prof', o.prof.length ? names(o.prof) : quiet('Not posted'))],
     cell('past-units', units(o).replace(/ units?$/, ''), extra(o.u === 1 && !o.u2 ? ' unit' : ' units')),
     cell('past-meets', o.m.length ? meets(o.m).split('; ').map((p, i, l) => [i ? ' ' : '', h('span', p + (i < l.length - 1 ? ';' : ''))]) : quiet('No set time')),
-    cell('past-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None')] : workWords(o)),
+    cell('past-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None listed')] : workWords(o)),
     cell('past-type', (coming && wayOf(o, { D })?.text.replace(/^Limited seats$/, 'Limited')) || (ENROLL[o.en] ?? o.en)),
-    cell('past-limit', extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
+    cell('past-limit', extra('Grading: '), /^(Not|No|Credit|Graded)/.test(limit) ? quiet(limit) : limit),
     n != null || wait ? h('td.past-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('past-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
     cell('past-cap' + (cap || (n == null && !wait) ? '' : '.is-none'), wait && !cap ? '' : cap ? [String(cap), extra(cap === 1 ? ' seat' : ' seats')] : [extra('Seats: '), quiet('Not posted')]),
     rated && cell('past-rate', rating != null && rating !== false ? [extra('Rated '), rating.toFixed(1), extra(' of 5')] : [extra('Rating: '), quiet('None')]));
@@ -59,7 +59,7 @@ function table(offerings, { D, label, prof }) {
   const el = h('course-offered.past' + (prof ? '.past-by-class' : '')); let all = list.length <= SHOWN + SPARE;
   el.draw = () => {
     const rated = evalsLoaded() && list.some((o) => evalFor(o)?.rating != null), focus = el.contains(document.activeElement);
-    const heads = [...(prof ? [['Class'], ['Term']] : [['Term'], ['Professor']]), ['Units', 'past-units'], ['Meets'], ['Exam or paper'], ['How to enroll'], ['Honors limit'], ['Enrolled', 'past-n'], ['Seats', 'past-cap'], rated && ['Rating', 'past-rate', 'Professor rating from student evaluations, out of 5']].filter(Boolean);
+    const heads = [...(prof ? [['Class'], ['Term']] : [['Term'], ['Professor']]), ['Units', 'past-units'], ['Meets'], ['Exam or paper'], ['How to enroll'], ['Grading'], ['Enrolled', 'past-n'], ['Seats', 'past-cap'], rated && ['Rating', 'past-rate', 'Professor rating from student evaluations, out of 5']].filter(Boolean);
     mountIn(el,
       h('table', { role: 'table', 'aria-label': label },
         h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map(([t, c, title]) => h('th', { role: 'columnheader', scope: 'col', class: c, title }, t)))),

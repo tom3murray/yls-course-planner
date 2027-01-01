@@ -58,7 +58,7 @@ test('the way into one class follows the stage, how it enrolls and its descripti
   const cv = 'Permission of the instructors required. Students should submit a CV by 4:30 p.m. on the last day of the bidding period.';
   assert.equal(way({ en: 'limited' }), 'Bidding is over. You can add this class from January 14 to 26 if a seat is free. YLS:Courses shows free seats after you sign in.');
   assert.match(way({ wl: 1 }, '', '2027-01-20'), /until January 26 if a seat is free, or join its waitlist\./); assert.match(way({ en: 'limited' }, '', '2026-10-25'), /^Bidding is open until October 29\. Seats go mostly by/);
-  assert.match(way({ en: 'permission' }, cv), /^Applications closed with bidding, on October 29\. Ask the professor/);
+  assert.match(way({ en: 'permission' }, cv), /^Bidding is over\. Ask the professor/);
   assert.match(way({ en: 'clinic' }, cv, undefined, ran('202603', '202701')), /The next chance is normally bidding for Fall 2027, about June 25 to July 9\.$/);
   assert.match(way({ en: 'clinic' }, cv, undefined, ran('202601', '202701')), /bidding for Spring 2028, about October 22 to 29\.$/); assert.match(way({ en: 'clinic' }, cv, undefined, ran('202301')), /Ask the clinic when it next takes students\.$/);
   assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'Open only to students who have completed the Aid Clinic.'), /^Only if you were in the clinic before\./);
@@ -68,7 +68,7 @@ test('the way into one class follows the stage, how it enrolls and its descripti
 test('a class with its own last day to apply stays open until then', () => {
   const html = '<p>Interested students should add themselves to the waiting list and submit a CV to Professor Lee by 5:00 pm on Monday, January 11th.</p>', way = (today) => wayIn(o('9', { en: 'permission' }), { html, today });
   assert.equal(ownDeadline(html, '202701'), '2027-01-11'); assert.equal(ownDeadline('Statements should be submitted by November 1.', '202701'), '2026-11-01'); assert.equal(ownDeadline('Papers must be submitted by May 6.', '202701'), null);
-  assert.equal(way('2027-01-11'), 'You can still apply, until January 11. The description says how.'); assert.match(way('2027-01-12'), /^Applications closed January 11\. Ask the professor/);
+  assert.equal(way('2027-01-11'), 'You can still apply, until January 11. The description says how.'); assert.match(way('2027-01-12'), /^Bidding is over\. Ask the professor/);
 });
 test('the second term of a yearlong class is for those who began, and the next chance is the season it starts in', () => {
   const D = (from) => ({ group: new Map([['x', { id: 'x', yl: { from }, off: ['202503', '202601', '202603', '202701'].map((t) => ({ t })) }]]) }), o = { t: '202701', g: 'x', title: 'X', en: 'clinic', yl: 1, req: [] }, today = '2027-01-01';

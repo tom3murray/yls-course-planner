@@ -333,7 +333,7 @@ export default {
     const table = s.page.getByRole('table', { name: `Classes taught by ${name}` }); await table.waitFor();
     const all = s.page.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
     assert.equal(await table.locator('tbody tr').count(), data.prof.get(prof).off.filter((o, _, l) => !(/fieldwork/i.test(o.title) && l.includes(otherHalf(o, data)))).length, 'every class they taught, a clinic and its fieldwork as one');
-    assert.deepEqual((await table.locator('thead th').allTextContents()), ['Class', 'Term', 'Units', 'Meets', 'Exam or paper', 'How to enroll', 'Honors limit', 'Enrolled', 'Seats']);
+    assert.deepEqual((await table.locator('thead th').allTextContents()), ['Class', 'Term', 'Units', 'Meets', 'Exam or paper', 'How to enroll', 'Grading', 'Enrolled', 'Seats']);
     assert.ok((await table.locator('tbody .past-term').allTextContents()).every((x) => /\d{4}/.test(x)), 'the term is on every row');
     await table.locator('tbody th > a').first().click(); await s.page.locator('.course-record .hg-who a').first().waitFor();
     await s.page.locator('.course-record .hg-who a').first().click(); await s.page.getByRole('table', { name: /^Classes taught by/ }).waitFor();

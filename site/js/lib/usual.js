@@ -92,11 +92,11 @@ export function sizeIn(g, names, s, D) {
 }
 /** The classes of other professors, by name: "102 with Smith", "16 to 64 with Meares or Mitchell", "12 to 30 with other professors" where there are more than two to name. */
 export const OTHERS = /, or [\d to]+ with .*$/; // what it adds to a line, for a place where the past classes stand beside it
-/** Only the numbers, where a card or a phone row has no room for whose they are: "10 to 73". Its window has the names. */
-export const sizeBrief = (x) => { const t = x.replace(OTHERS, '').replace(/ with other professors$/, ''); if (!/ with /.test(t)) return t; const l = t.split(', '), here = l.filter((y) => !/ class(es)? with /.test(y)); return range((here.length ? here : l).join().match(/\d+/g).map(Number)); }; // a class of the other semester is not in the range of this one
+/** Only the numbers, where a card or a phone row has no room for more: "10 to 73". They are always those of the people named beside them. A number that is not says so: "3 with Klee". */
+export const sizeBrief = (x) => { const t = x.replace(OTHERS, '').replace(/ with other professors$/, ' with others'), l = t.split(', '); if (l.length < 2) return t; const here = l.filter((y) => !/ class(es)? with /.test(y)); return range((here.length ? here : l).join().match(/\d+/g).map(Number)); }; // a class of the other semester is not in the range of this one
 const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(lastName).join(' and '));
 const teamsOf = (off) => [...new Map(off.map((o) => [[...o.prof].sort().join(), o.prof])).values()];
-const withWhom = (off, D) => { const l = teamsOf(off.filter((o) => sizeOf(o, D)?.n > 0)); return `${spanOf(off, D)} with ${l.length < 3 && l.every((x) => x.length && x.length < 3) ? l.map(team).join(' or ') : 'other professors'}`; };
+const whom = (off, D) => { const l = teamsOf(off.filter((o) => sizeOf(o, D)?.n > 0)); return ` with ${l.length < 3 && l.every((x) => x.length && x.length < 3) ? l.map(team).join(' or ') : 'other professors'}`; }, withWhom = (off, D) => spanOf(off, D) + whom(off, D);
 /** THE ONE ANSWER to "who teaches it in this season, and how many enroll with them". Every page takes its names, its words and its numbers from here.
  *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off, each}.
  *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Usually" (the same people every time, three times or more) and "Last taught by";
@@ -111,7 +111,7 @@ export function whoIn(g, s, D, later) {
   const answer = (kind, people = [], more) => {
     const near = people.filter((x) => x.off.length && seasonOf(x.off[0].t) === s), l = near.length ? near : people.filter((x) => x.off.length), off = [...new Set(l.flatMap((x) => x.off))];
     const every = known(pool, D).map((x) => x.o);
-    if (!off.length) { const text = enrolled(every, D), others = people.length && text ? ' with other professors' : ''; return { kind, people, size: text + others, short: text && text.replace(/ enrolled.*/, '') + others, off: every, ...more }; }
+    if (!off.length) { const text = enrolled(every, D), others = people.length && text ? whom(every, D) : ''; return { kind, people, size: text + others, short: text && text.replace(/ enrolled.*/, '') + others, off: every, ...more }; }
     const ns = known(off, D).map((x) => x.n), lo = Math.min(...ns), hi = Math.max(...ns), rest = every.filter((o) => !off.includes(o)), each = kind !== 'many' && people.length > 1 && new Set(people.map((x) => x.short)).size > 1, late = every.at(-1)?.t, far = known(rest, D).some((x) => isFar(x.n, lo, hi) || (x.t === late && (x.n < lo || x.n > hi)));
     if (each) { const size = people.filter((x) => x.short).map((x) => `${x.short} with ${team(x.names)}`).join(', ') + (far ? `, or ${withWhom(rest, D)}` : ''); return { kind, people, size, short: size, off, each, ...more }; }
     const text = near.length ? enrolled(off, D) : elsewhere(off, D), short = text.replace(/ enrolled.*/, '');

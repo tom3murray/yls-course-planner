@@ -31,7 +31,7 @@ export function curve(o, { size, last } = {}) {
     : w === '40%' ? ['At most 40% get Honors', 'At most 40% get Honors'] : w === 'Not stated' ? ['', 'The catalog does not say whether Honors are limited']
     : n != null ? ['No limit on Honors', 'No limit on Honors, because 15 or fewer enrolled'] : cap <= 15 && !(like > 15) ? ['Usually no limit on Honors', 'Usually no limit on Honors, confirm on YLS:Courses'] : [like > 15 && !(cap <= 15) ? 'Probably at most 40% get Honors' : 'At most 40% get Honors if over 15 enroll', `At most 40% get Honors if more than 15 enroll${like > 15 ? ' again' : ''}`];
   const names = surnames(last?.prof ?? []), at = last && termLabel(last.term);
-  const count = n != null ? `${n} enrolled in ${termLabel(o.t)}` : !last ? (o.cap ? `No past enrollment, ${o.cap} seat${o.cap === 1 ? '' : 's'}` : 'No past enrollment')
+  const count = n != null ? `${n} enrolled in ${termLabel(o.t)}` : !last ? 'No past enrollment'
     : (last.newer ? `${last.n} enrolled when ${names} last taught it (${at})` : `${last.n} enrolled last time (${at}${last.sameProf || !names ? '' : `, with ${names}`})`) + (last.was ? `, in ${last.was}` : '');
   return { short, text: `${count}. ${rule}.` };
 }

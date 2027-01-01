@@ -47,7 +47,7 @@ give less, and the same record gives the same word in fall and spring. `scripts/
 | 1 | 0.14 | Unlikely |
 | 0 | 0.05 | Unlikely |
 
-**The words say when it ran, and promise nothing.** Beside the estimate stands the record of that semester (`someYears`): "Every other spring so far: 2025 and 2027", "Ran in spring 2025 and 2026", "Offered 3 of the last 4 falls".
+**The words say when it ran, and promise nothing.** Beside the estimate stands the record of that semester (`someYears`): "Every other spring so far: 2025 and 2027", "Ran in spring 2025 and 2026", "Offered 3 of the last 4 falls, not in 2026" (the year is named when it was the latest one).
 A course that is only Possible in a later term says so on its card in My plan too, in its window and in a shared plan, and a requirement that rests on it reads "Planned, if the course runs" (`unsureIn` in `site/js/lib/planops.js`).
 
 The number does not follow the pattern of every other year. We tried it, and it forecasts worse: of the courses that had run every other year for three terms of a season, those not due ran in 53% of cases (n = 76) and those due in 17% (n = 234).

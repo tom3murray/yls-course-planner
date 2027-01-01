@@ -19,7 +19,6 @@ export function historyOf(g, D) {
   }
   return [...rows].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
-const FULL = 150; // the longest bar: the largest class on record has 144. One scale for every course, so a small class looks small everywhere
 const people = (o, hope) => { // one or two in full, a clinic's team by last name
   const l = o.prof; if (!l.length) return 'Professor not posted';
   return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), h(n === hope ? 'mark' : 'span', l.length > 2 ? lastName(n) : n)]);
@@ -28,12 +27,12 @@ const unfolded = new Set(); // the long lists of sections that are open, since t
 function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stands here with both halves, so it was never split
   if (!c) return h('td');
   const mine = on === c.t && h('span.hg-mine', mark), one = mine && c.off.some((o) => o.crn === crn), cls = mine ? 'is-on' : '';
-  if (!c.off.length) return h('td.hg-none', { class: cls }, c.next ? 'Not listed' : 'Not offered', mine);
+  if (!c.off.length) return h('td.hg-none', { class: cls }, 'Not offered', mine);
   const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, which open on demand. titles: two classes of a term that are not the same
   const line = (o, k) => {
     const n = sizeOf(o)?.n;
     return h('div.hg-class', { 'data-id': o.id }, h('span.hg-who', people(o, hope)), o.g !== g.id && !whole ? h('span.hg-n', 'Before it was split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `${o.cap} seats` : 'Listed')
-      : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), k !== 'in' && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Size not recorded'), k !== 'in' && one && o.crn === crn && mine);
+      : n != null ? h('span.hg-n', h('b', n), ' enrolled') : sizesLoaded() && h('span.hg-n', 'Size not recorded'), k !== 'in' && one && o.crn === crn && mine);
   };
   if (!many) return h('td', { class: cls }, c.off.map(line), !one && mine);
   const ns = c.off.map((o) => sizeOf(o)?.n).filter((n) => n != null), lo = Math.min(...ns), hi = Math.max(...ns), key = g.id + c.t;

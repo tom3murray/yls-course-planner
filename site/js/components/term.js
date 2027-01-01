@@ -4,7 +4,7 @@ import { h, announce } from '../lib/dom.js';
 
 export const SAYS = { exp: 'Learning by doing: clinics, externships, and classes that practice lawyers’ work. 6 units in all.', pr: 'The ethics rules that lawyers must follow. One course of at least 2 units.',
   ccc: 'Learning to work with people of other cultures and backgrounds. Orientation was the first of two parts, and one course or clinic that counts is the second.',
-  crim: 'Everyone takes one course in criminal law after the first term.', torts: 'Your class takes Torts after the first term.', bl: 'Core legal rules, by our estimate.', crn: 'The number Yale gives each class.' };
+  crim: 'Everyone takes one course in criminal law after the first term.', torts: 'Your class takes Torts after the first term.', bl: 'Core legal rules, by our estimate.', honors: 'The top grade. In most classes of more than 15 students, at most 40% can get it. Smaller classes usually have no limit.', crn: 'The number Yale gives each class.' };
 const WORDS = [['exp', 'experiential units?'], ['ccc', 'cross-cultural competency'], ['pr', 'professional responsibility'], ['bl', 'black letter']], ANY = new RegExp(`(${WORDS.map(([, w]) => w).join('|')})`, 'i');
 
 let count = 0;
@@ -18,5 +18,7 @@ export function term(key, text) {
   });
   return [btn, tip];
 }
+/** A line about the limit on Honors, with the word made pressable. */
+export const honorsTerm = (text) => { const [a, ...b] = text.split(/\bHonors\b/); return b.length ? [a, term('honors', 'Honors'), b.join('Honors')] : text; };
 /** A sentence with each such word made pressable. */
 export const explain = (text) => text.split(ANY).map((x) => { const w = WORDS.find(([, w]) => new RegExp(`^${w}$`, 'i').test(x)); return w ? term(w[0], x) : x; });
