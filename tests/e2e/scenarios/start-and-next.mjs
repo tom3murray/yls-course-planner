@@ -25,7 +25,7 @@ export default {
       await first.locator('ul .bk-keep').nth(0).click(); assert.equal((await titles())[0], was[1], 'the kept one stands first'); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Your backup'); await p.keyboard.press('Escape'); await d.waitFor({ state: 'hidden' });
       assert.deepEqual(await picks(p), [crim, admin, ev].map((o) => o.crn).sort(), 'the schedule is as it was'); await p.locator('.next-mine').getByText('Backup: ' + was[1]).waitFor();
       await t.nav(p, 'bid'); await p.locator('.bid-alts').waitFor(); assert.deepEqual(await p.locator('.bid-alts .bid-title').allTextContents(), [was[1], was[0], was[2]]); await t.nav(p, '');
-      await p.getByLabel('Your seat in Evidence').selectOption({ label: 'Not in' }); const add = p.getByRole('button', { name: `Add ${was[1]}, your backup` }); await add.waitFor(); assert.equal(await add.evaluate((b) => b === document.activeElement), true); await add.click();
+      await p.getByLabel('Your seat in Evidence').selectOption({ label: 'Not in' }); const add = p.getByRole('button', { name: new RegExp(`^Add ${was[1]} \\(.+\\), your backup$`) }); await add.waitFor(); assert.equal(await add.evaluate((b) => b === document.activeElement), true); await add.click();
       assert.ok(!(await picks(p)).includes(ev.crn)); assert.equal((await picks(p)).length, 3); assert.equal(await p.locator('.next-missed').isVisible(), false); await p.getByRole('button', { name: 'Undo' }).click(); await add.waitFor();
     }
   },
