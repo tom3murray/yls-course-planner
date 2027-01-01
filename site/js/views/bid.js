@@ -9,8 +9,8 @@ import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
 import { conflicts, totals, withUnits } from '../lib/schedule.js';
 import { openOffering, openClash, wantSizes, workOf } from '../components/offer.js';
-import { setResult, forget, replace, replacements, halvesOf, standIn } from '../lib/results.js';
-import { wayOf } from '../lib/catches.js';
+import { setResult, forget, replace, replacements, whyNone, halvesOf, standIn } from '../lib/results.js';
+import { catchesOf, wayOf } from '../lib/catches.js';
 import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, situations, SEATS } from '../lib/bids.js';
 
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
@@ -35,7 +35,7 @@ const linked = (text) => { const used = new Set(); return text.split(/(YLS:Cours
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
-  let desc = null, failed = false, drag = null, read = null; // read: what the student typed under "Interested in" in the builder
+  let desc = null, failed = false, drag = null, read = null, search = null; // read: what the student typed under "Interested in" in the builder
   const liked = (s) => { const m = new Map(); for (const { word, crns } of read?.(s.prefs.suggest?.own?.about) ?? []) for (const c of crns) if (!m.has(c)) m.set(c, word); return m; }; // class -> the interest it matches
   const gone = new Map(); // crn -> title of a section removed from the catalog
   const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
@@ -99,14 +99,14 @@ export function mount(el, { D, store, params = [] }) {
       t.count + w.count > 0 ? h('p', `You are ${[t.count && `in ${span(t)} ${word(t)}`, w.count && `waitlisted for ${span(w)}${t.count ? '' : ` ${word(w)}`}`].filter(Boolean).join(' and ')}.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark what you got. “Not in” takes a class off your schedule and lists what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
-        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o, liked: liked(s) }) : [], step = marks && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
+        const ask = { D, state: s, target: o, liked: liked(s), near: search?.alike([o.g]) }, st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements(ask) : [], step = marks && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
         return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other), step && h('p.small', /^Ask/.test(step) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${step}: ${o.title}, on YLS:Courses` }, step) : `${step}.`),
           lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => undoable(`${o.title} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
           marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + o.title }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
-          lost && !now && h('div.bid-alts', h('h3', st === 'wait' ? 'If you do not get in, these fit' : 'Replacements that still fit'),
-            !alts.length ? h('p.small.muted', 'No open class or open waitlist fits with the rest of your schedule.')
-              : h('ul', alts.map(({ o: a, also, counts, paper, liked: like }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
-                h('p.small.muted', [meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : a.wl ? 'waitlist open' : (wayOf(a, { D, state: s })?.text ?? 'Limited seats').replace(/^./, (x) => x.toLowerCase()), counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), also.map(other)),
+          lost && !now && h('div.bid-alts', h('h3', st === 'wait' ? 'If you do not get in' : 'Possible replacements'),
+            !alts.length ? h('p.small', whyNone(ask))
+              : h('ul', alts.map(({ o: a, also, counts, paper, liked: like, clash }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
+                h('p.small.muted', [a.g === o.g && 'Another section', meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : `${(wayOf(a, { D, state: s })?.text ?? 'Limited seats').replace(/^./, (x) => x.toLowerCase())}${a.wl && a.en === 'limited' ? ', and if it is full you can join its waitlist' : ''}`, counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), clash && warn(catchesOf(a, { D, state: s, swap: o }).filter((x) => ['clash', 'exam'].includes(x.k)).map((x) => x.text).join('. ')), also.map(other)),
                 h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))));
       })));
   }
@@ -144,9 +144,9 @@ export function mount(el, { D, store, params = [] }) {
   }
   const off = store.subscribe(render); wantSizes(); addEventListener('sizes-changed', render); render();
   if (/^\d+$/.test(params[0] ?? '')) setTimeout(() => { const first = at('open' + params[0]); if (!first) return; first.closest('li').scrollIntoView({ block: 'start' }); first.focus({ preventScroll: true }); }, 60); // from a class on the schedule page
-  if (store.get().prefs.suggest?.own?.about) Promise.all([import('../lib/interests.js'), import('../lib/search.js')]).then(([a, b]) => { read = a.interests({ D, S: b.makeSearch(D), onRead: render }); render(); }).catch(() => {});
+  // The subject of the lost class, and what the student typed under "Interested in" in the builder, put matching replacements first.
+  Promise.all([import('../lib/interests.js'), import('../lib/search.js')]).then(([a, b]) => { search = b.makeSearch(D); read = a.interests({ D, S: search, onRead: render }); render(); }).catch(() => {});
   loadChanges().then((all) => { for (const e of all) if (e.t === term && e.kind === 'removed') gone.set(String(e.crn), e.title); if (gone.size) render(); }, () => {});
-  // What the student typed under "Interested in" in the builder puts matching replacements first.
   loadDesc(term).then((d) => { desc = d; render(); }, () => { failed = true; render(); });
   return { unmount() { off(); removeEventListener('sizes-changed', render); } };
 }
