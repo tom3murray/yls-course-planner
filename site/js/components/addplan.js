@@ -52,13 +52,13 @@ export function whoLine(g, season, D, term) {
  *  hope: {name, pick(name)}, to hope for a professor by pressing the name. */
 export function whenChoice(g, D, { on, terms, secs = [], crn, any, put, hope }) {
   const next = termLabel(D.next);
-  const one = (k, text, is, onClick, small) => h('button.btn', { type: 'button', 'aria-pressed': String(is), 'data-k': k, onClick }, h('span', text, small && h('span.small', small)), icon('check'));
+  const one = (k, text, is, onClick, small, warn) => h('button.btn', { type: 'button', 'aria-pressed': String(is), 'data-k': k, onClick }, h('span', text, small && h('span.small', small), warn && h('span.small.is-conflict', warn)), icon('check'));
   const names = (o) => (o.prof.length ? (o.prof.length > 2 ? `${lastName(o.prof[0])} and others` : o.prof.map(lastName).join(' and ')) : `Section ${o.sec}`);
   const listed = () => (!secs.length ? [] : secs.length > 1 && secs.length <= 4 ? secs.map((o) => one(D.next + o.crn, next, on === D.next && crn === o.crn, () => put(D.next, o.crn), names(o))) : [one(D.next, next, on === D.next, () => put(D.next, secs.length === 1 ? secs[0].crn : undefined), secs.length > 1 && `${secs.length} sections`)]);
   const years = new Map(); // one row for each school year ahead
-  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t), P.conflict(g.id, t, hope?.name, D)?.short)] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
+  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t), '', P.conflict(g.id, t, hope?.name, D)?.short)] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
   const after = h('tbody.hg-pick', h('tr', h('th.hg-ask', { scope: 'rowgroup', colspan: 3 }, 'When do you want to take it?')),
-    h('tr', h('th', { scope: 'row' }, 'Any year'), ['fall', 'spring'].map((s) => h('td', one(s, `Any ${s}`, on === s, () => any(s), P.conflict(g.id, s, hope?.name, D)?.short)))),
+    h('tr', h('th', { scope: 'row' }, 'Any year'), ['fall', 'spring'].map((s) => h('td', one(s, `Any ${s}`, on === s, () => any(s), '', P.conflict(g.id, s, hope?.name, D)?.short)))),
     h('tr', h('td'), h('td', { colspan: 2 }, one('either', 'Fall or spring, decide later', on === 'either', () => any('either')))),
     [...years].map(([y, r]) => h('tr', h('th', { scope: 'row' }, yearText(y)), h('td', r.fall), h('td', r.spring))));
   return [hopeLine(hope), historyGrid(g, D, { hope, after }), recordLink(g)];
