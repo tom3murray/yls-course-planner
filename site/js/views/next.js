@@ -5,7 +5,7 @@ import { n, unitLine, waitWords, conflicts, examIssues, examDays, totals, withUn
 import { loadAll, loadDesc } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair } from '../lib/relations.js';
-import { otherHalf } from '../lib/filters.js';
+import { otherHalf, wholeOf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, withCatches } from '../components/offer.js';
 import { menu } from '../components/menu.js';
@@ -73,9 +73,12 @@ export function mount(el, { D, store }) {
     const say = ({ title: t }) => (mine.some((x) => x.title !== t && x.title.startsWith(brief(t))) ? t : brief(t)); // two with one short name have their full titles
     for (const { a, b, meet, exam } of both.values()) add(`${say(a)} and ${say(b)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
-    for (const o of mine) {
+    const two = new Set(); for (const o of mine) {
       const pair = missingPair(o, mine, D);
-      if (rows.includes(o)) for (const c of C?.catchesOf(o, { D, state: s }) ?? []) if (['only', 'taken', 'pre'].includes(c.k)) add(`${o.title}: ${c.text.replace(/^(Only|You|Usually)/, (w) => w.toLowerCase())}.`, null, null, null, c.k !== 'only'); // in the words of the page it was added from
+      if (rows.includes(o)) for (const c of C?.catchesOf(o, { D, state: s }) ?? []) { // in the words of the page it was added from
+        const name = wholeOf(o, D).title; if (!['only', 'taken', 'pre', 'two'].includes(c.k) || two.has(name + c.other)) continue; if (c.other) two.add(c.other + name); // two clinics are one sentence
+        add(`${name}: ${c.text.replace(/^(Only|You|Usually|Not|May)/, (w) => w.toLowerCase())}.`, null, null, null, c.soft || c.k === 'taken');
+      }
       if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
     }
     return out;

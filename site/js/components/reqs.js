@@ -21,8 +21,8 @@ export function progress(i) { // "Done", "Planned", "2 of 6 units"
 }
 /** The courses of a requirement with both halves of a clinic as one, which `label` then names. Each keeps the title and the buttons of the half that decides. */
 export function oneClinic(l) {
-  const out = []; for (const c of l) { const half = /\b(seminar|fieldwork)$/i.test(c.title), k = clinicKey(c.title), x = half && out.find((y) => y.on === c.on && y.term === c.term && y.title !== c.title && /\b(seminar|fieldwork)$/i.test(y.title) && clinicKey(y.title) === k); if (!x) { out.push({ ...c }); continue; }
-    const lead = /fieldwork$/i.test(x.title) ? c : x, by = x.to.length ? x : c; Object.assign(x, { label: clinicName(lead.title), title: by.title, i: by.i, to: by.to, why: lead.why || x.why, u: x.u + c.u, hi: x.hi + c.hi }); }
+  const out = []; for (const c of l) { const half = (y) => y.label || /\b(seminar|fieldwork)$/i.test(y.title), k = clinicKey(c.title), x = half(c) && out.find((y) => y.on === c.on && y.term === c.term && y.title !== c.title && half(y) && (y.label && y.label === c.label || clinicKey(y.title) === k)); if (!x) { out.push({ ...c }); continue; }
+    const lead = /fieldwork$/i.test(x.title) ? c : x, by = x.to.length ? x : c; Object.assign(x, { label: clinicName(lead.title), title: by.title, i: by.i, to: by.to, why: lead.why || x.why, ...(!x.both && { u: x.u + c.u, hi: x.hi + c.hi }) }); } // both: the row has the units of both halves already
   return out;
 }
 /** What meets a requirement, each with its term: "Immigration Law, Fall 2027", "Trial Practice, Spring 2028, and 2 more". '' when no course does. A clinic is one course, and a yearlong one has both its terms. */

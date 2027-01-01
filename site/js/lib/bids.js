@@ -101,12 +101,12 @@ export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/)
 /** Once results are out: what to do now, for each way bidding can have ended. [[who, what]], where "YLS:Courses" and "the Registrar" are links on the page. [] at any other time. */
 export function situations(term, { notice = '', today = yaleDay() } = {}) {
   const { id, add } = stageOf(term, today); if (id !== 'results' && id !== 'adddrop') return [];
-  const confirm = datesFor(term).find((x) => x.id === 'confirm'), next = nextTermCode(term), again = datesFor(next).find((x) => x.id === 'bidding'), now = id === 'results';
+  const confirm = datesFor(term).find((x) => x.id === 'confirm'), next = nextTermCode(term), after = nextTermCode(next), [again, later] = [next, after].map((t) => datesFor(t).find((x) => x.id === 'bidding')), now = id === 'results';
   return [
     ['If you got classes', `YLS:Courses shows them after you sign in. Put those on your schedule here first.${today <= confirm.start ? ` Confirm any marked “cannot be dropped” by ${dayOf(confirm)}.` : ''}`],
     ['If you are on a waitlist', `Answer any offer you get.${/wait/i.test(notice) ? ` YLS:Courses says: “${notice}”` : ''}`],
     ['If you did not bid, or need more', 'Add any class with a free seat on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.'],
-    ['If you want a clinic', `Ask its professors now if a place is still free, and the Registrar if you can add it ${now ? `from ${spanOf(add)}. Some clinics settle their students before then` : `until ${dayOf(add, add.end)}`}. First-year students can begin clinics in spring. The next time to apply is normally bidding for ${termLabel(next)}, ${spanOf(again)}.`],
+    ['If you want a clinic', `Ask its professors now if a place is still free, and the Registrar if you can add it ${now ? `from ${spanOf(add)}. Some clinics settle their students before then` : `until ${dayOf(add, add.end)}`}. First-year students can begin clinics in spring. The next bidding is for ${termLabel(next)}, ${spanOf(again)}. Clinics that start only in ${seasonOf(after)} have theirs ${spanOf(later)}.`],
     ['If you want to drop a class', `${now ? `Before ${dayOf(add)}, email registrar.law@yale.edu. From then on, drop it` : 'Drop it'} on Yale Hub. The last day is ${dayOf(add, add.end)}. Tell the professor and the Registrar too, unless the class is open to anyone. You cannot drop one marked “cannot be dropped”.`],
   ];
 }
@@ -131,7 +131,7 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
   if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, because it counts for the waitlist.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
-  if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding. Ask the clinic when it ${early ? '' : 'next '}takes applications.`;
+  if (first) { const n = /at least (\w+) months in advance/i.exec(gate(o, html).text)?.[1]; return `Students ${early ? 'are' : 'were'} chosen before bidding. ${n ? `Places are arranged at least ${n} months ahead, so ask the clinic early.` : `Ask the clinic when it ${early ? '' : 'next '}takes applications.`}`; }
   if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ` Bidding is over, so ask ${who} if you can still join.`}`;
   if (early) {
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';

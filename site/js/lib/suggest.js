@@ -264,7 +264,7 @@ function report({ s, l }, ctx) {
     if (/fieldwork/i.test(o.title) && os.includes(otherHalf(o, D))) continue;
     const against = catchesOf(o, { D, state: own }), kept = x.role === 'kept', has = (k) => against.find((y) => y.k === k); if (has('ccc')) first.add(has('ccc').text); if (kept) continue;
     const way = wayOf(o, { D, state }); if (way && way.k !== 'limited') tell(o, way.text); else if (o.en === 'limited') tell(o, c.closed ? 'Limited seats, and bidding is over' : 'Limited seats, filled mostly by your rank in bidding'); else if (needsAsking(o) && !way) tell(o, 'Limited seats');
-    if (way?.k !== 'only') for (const y of against) if (['taken', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
+    if (way?.k !== 'only') for (const y of against) if (['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
   }
   const unsure = l.filter((x) => { const m = markOf(x.o, state); return m === 'wait' || (x.role !== 'kept' && m !== 'in' && shut(x.o, c)); }), sure = s.lo - unsure.reduce((k, x) => k + x.lo, 0);
   if (unsure.length && sure < 12 && s.lo >= 12) note(`Without ${names(unsure)}, this has ${n(sure, 'unit')}, and you need at least 12.`);

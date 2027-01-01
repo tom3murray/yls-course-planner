@@ -5,7 +5,7 @@ import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, missingPre, preText, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
 import { clinicRule } from './requirements.js';
-import { HIGH, readNext, sections, unitsOf } from './planops.js';
+import { clinicPair, HIGH, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
 import { descNow } from './data.js';
 import { get, picksOf } from './store.js';
@@ -36,11 +36,13 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   const way = wayOf(o, { D, state, html, today }), took = repeatOf(o, state, D) || (f && repeatOf(f, state, D)), pre = took || way?.k === 'only' ? [] : missingPre(o, state, D), pair = f ? [] : missingPair(o, [...rest, o], D);
   // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
   const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
+  const two = clinicPair(D.group.get(o.g)?.id, o.t, rest.map((x) => x.g), state, D, !!o.yl && wasIn(o, D, state)) ?? (f && clinicPair(f.g, o.t, rest.map((x) => x.g), state, D, !!f.yl && wasIn(f, D, state)));
   return [
     twin && twin !== swap && { k: 'twin', text: 'Another section is on your schedule' },
     c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
     ...[way && way.k !== 'limited' && way],
     state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
+    two && { k: 'two', soft: two.soft, text: two.short, other: two.other },
     took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || `You took this in ${termLabel(took)}` },
     pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
     sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units
@@ -72,6 +74,6 @@ export function nextCatch(gid, { D, state = get(), crn }) {
 /** May this page say that the schedule keeps the rules of the term? No with too many units, classes at the same time, two sections of one course, or a class this student cannot take or has taken. 'if': yes, once they get in. */
 export function sound(state, D) {
   const list = on(D.next, D, state), all = list.flatMap((o) => catchesOf(o, { D, state }));
-  if (readNext(state, D).reduce((n, e) => n + unitsOf(e, D.next, D).v, 0) > HIGH || conflicts(list).length || all.some((x) => ['twin', 'only', 'taken', 'exam'].includes(x.k))) return false;
+  if (readNext(state, D).reduce((n, e) => n + unitsOf(e, D.next, D).v, 0) > HIGH || conflicts(list).length || all.some((x) => ['twin', 'only', 'taken', 'exam'].includes(x.k) || (x.k === 'two' && !x.soft))) return false;
   return all.some((x) => ['closed', 'permission'].includes(x.k)) ? 'if' : true;
 }

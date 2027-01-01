@@ -139,7 +139,7 @@ export function mount(el, { D, store, params = [] }) {
         : early ? ranking(s, list) : results(s, list, phase.id !== 'review')),
       h('section.panel', h('h2', 'Later dates'), h('ul.bid-dates',
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),
-        !open && h('li', `Bidding for ${termLabel(follow)}, clinics included: ${day(next)} to ${date(next.end, far)}`, guess())),
+        !open && h('li', `Bidding for ${termLabel(follow)}: ${day(next)} to ${date(next.end, far)}`, guess())),
       h('p.small.muted.bid-end', phase.dates[0].source.startsWith('http') ? ['Before you act, check the Registrar’s ', h('a', { href: phase.dates[0].source, target: '_blank', rel: 'noopener' }, 'course selection slides'), '.'] : 'Before you act, check the dates with the Registrar.'))));
     if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }
