@@ -21,7 +21,7 @@ import { gradeWords } from '../lib/grading.js';
 import { historyGrid } from './history.js';
 import { cardLine } from './addplan.js';
 import { SAYS } from './term.js';
-import { reopened, nameOf, progress, reqsView, courseList, missing, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
+import { reopened, nameOf, progress, reqsView, courseList, missing, oneClinic, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
 import { AGAIN, subscribe } from '../lib/store.js';
 export { FITS } from './reqs.js';
 let seen = null; subscribe(() => { seen = null; }); // the checklist, worked out once after each change
@@ -34,7 +34,7 @@ const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /
 const PAPER = { saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 // One plain line for a student who has never heard the word. The rules and their sources are in docs/REQUIREMENTS.md.
 const WHAT = { ...SAYS,
-  saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees.', sp: 'A second paper, of at least 2 units. Ask first: it counts only if the professor agrees.',
+  saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees, and many want two terms for it.', sp: 'A second paper, of at least 2 units. Ask first: it counts only if the professor agrees.',
   graded2: 'Everyone takes at least 9 graded units in the second term. Credit/fail classes do not count.' };
 const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency', crim: 'the criminal law requirement', torts: 'the Torts requirement' };
 // One course meets one of the four in ONE_OF, and cross-cultural competency or a required course besides.
@@ -259,14 +259,14 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     q.hidden = !!need && !text && n < 9; refresh(); return n;
   }
   function refresh() {
-    const tell = (text, mark) => { if (total.textContent !== text) mountIn(total, mark === 'ok' && icon('check'), text); total.dataset.is = mark ?? ''; };
+    const tell = (text, mark) => { if (total.textContent !== text) mountIn(total, text); total.dataset.is = mark ?? ''; };
     if (!need) { if (toWant) return; const l = list(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D); return tell(!l.length ? `No courses yet, ${P.LOW} to ${P.HIGH} units a term` : lo > P.HIGH ? `${P.rangeText(lo, hi)}, over the maximum of ${P.HIGH}` : `${P.rangeText(lo, hi).replace(/ units?$/, '')} of ${P.LOW} to ${P.HIGH} units`, lo > P.HIGH && 'over'); }
     const v = view(), i = itemOf(v) ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), up = i.lined ?? [], ok = i.status !== 'short' && !i.word, wait = ok && !i.unsure ? [] : linedUp(v.wanted, i);
     const was = JSON.stringify([...used]); used = uses(); if (JSON.stringify([...used]) !== was) for (const f of rows) f(); // one more course can change what another is used for
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };
     tell(i.status !== 'short' && wait.length ? 'Choose a term, and your new choice counts' : ok ? i.unsure ?? 'This requirement is lined up' : covered(i) ? up.every((x) => x.may) ? `${P.clinicName(up[0].title)} may count. Not in a term yet` : 'Chosen, but not in a term yet' : i.word === 'Possible' ? `${progress(i)}. It did not count every time` : need === 'ccc' && i.by && i.courses?.length ? `Still needed by ${termLabel(i.by)}` : `Still needed: ${(up.length && gapText(i)) || (missing(i) || nameOf(i)).replace(/^One/, 'one')}`, ok && !i.unsure && 'ok');
-    mountIn(intro, WHAT[need] && h('p', WHAT[need], i.sub && !i.help && ` ${i.sub}.`), i.help && h('p.pick-up', i.help),
-      moves ? courseList(i, (c, to) => { move(c, to); again(); }) : on.length > 0 && on.length < 7 && h('p', `${i.word === 'Possible' ? 'In your plan' : 'Counted'}: ${on.map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
+    mountIn(intro, WHAT[need] && h('p', WHAT[need], i.sub && !i.help && ` ${i.sub}.`, asPaper && i.sub && !i.help && i.pen > D.next && ` Without a final grade for the first you cannot register for ${termLabel(i.pen)}.`), i.help && h('p.pick-up', i.help),
+      moves ? courseList(i, (c, to) => { move(c, to); again(); }) : on.length > 0 && on.length < 7 && h('p', `${i.word === 'Possible' ? 'In your plan' : 'Counted'}: ${oneClinic(on).map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
   }
   const close_ = () => intro.closest('dialog')?.querySelector('.dialog-head button');
 

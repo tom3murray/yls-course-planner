@@ -54,8 +54,8 @@ test('real data: fast, and every item has text and an official source', () => {
 
 const st = (plan, profile, more) => { const s = blank(); Object.assign(s.profile, { start: '202503' }, profile); s.plan = plan; return Object.assign(s, more); };
 const pick = (...picks) => ({ active: 0, list: [{ name: 'A', picks }] }), item = (s, id) => audit(s, D).items.find((i) => i.id === id);
-test('a course repeated in another term counts, with a note to ask; listed twice in one term it counts once', () => {
-  const s = st({ 202601: [{ g: 'crim' }], 202703: [{ g: 'crim' }] }), a = audit(s, D); assert.equal(a.items[0].have + a.items[0].planned, 23); assert.match(a.terms.find((t) => t.code === '202703').warnings.join(), /already have crim in Spring 2026\. We count both, so ask the registrar/);
+test('the units of a repeated course are not sure, so they only raise the upper end of the total; listed twice in one term it counts once', () => {
+  const s = st({ 202601: [{ g: 'crim' }], 202703: [{ g: 'crim' }] }), a = audit(s, D); assert.equal(a.items[0].have + a.items[0].planned, 20); assert.equal(a.items[0].hi, 23); assert.equal(a.terms.find((t) => t.code === '202703').lo, 3, 'the term still holds them'); assert.match(a.terms.find((t) => t.code === '202703').warnings.join(), /already have crim in Spring 2026\. Its units may not count, so ask the registrar/);
   assert.match(a.items.find((i) => i.id === 'graded').courses.find((c) => c.term === '202703').why, /Repeats Spring 2026\. Ask the registrar/);
   assert.equal(audit(st({ 202703: [{ g: 'crim' }, { g: 'crim' }] }), D).items[0].planned, 3);
 });
@@ -211,10 +211,10 @@ test('nothing blocks graduation only with 12 units in the last term, 9 graded un
   const E = list(4); E[202501][0] = { g: 'small' }; assert.match(line(E, last).text, /Spring 2025 shows 4 graded units, and the rule is 9/);
 });
 test('a verdict comes before every past term is entered', () => {
-  const p = { start: '202403', grad: '202701' }, full = [{ g: 'nine' }, { g: 'small' }, { g: 'ethics' }], line = (plan) => on(plan, p).headline;
-  assert.deepEqual(line({ 202501: full, 202503: [...full, own('SAW', 3, 'research', 'saw')], 202603: full }), { tone: 'ok', text: 'On track so far, with Spring 2026 not entered.' });
-  assert.match(line({ 202501: full, 202503: full, 202603: [...full, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, August 1, 2026, unless/);
-  assert.equal(line({ 202501: full, 202503: full, 202603: full }).text, 'On track for units so far, with Spring 2026 not entered. Mark your first paper too.');
+  const p = { start: '202403', grad: '202701' }, full = [{ g: 'nine' }, { g: 'small' }, { g: 'ethics' }], others = [own('Others', 14, 'class'), own('Outside', 5, 'outside')], line = (plan) => on(plan, p).headline;
+  assert.deepEqual(line({ 202501: full, 202503: [...others, own('SAW', 3, 'research', 'saw')], 202603: others }), { tone: 'ok', text: 'On track so far, with Spring 2026 not entered.' });
+  assert.match(line({ 202501: full, 202503: others, 202603: [...others, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, August 1, 2026, unless/);
+  assert.equal(line({ 202501: full, 202503: others, 202603: others }).text, 'On track for units so far, with Spring 2026 not entered. Mark your first paper too.');
   const young = on({ 202601: full }, { start: '202503' }).headline; assert.deepEqual(young, { tone: 'ok', text: 'On track so far, with Fall 2026 not entered.' });
   assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /Even with 16 units in every open term, you would be \d+ units short\. Fall 2026 is not entered/);
   assert.match(line({}).text, /^Add what you took/);

@@ -18,13 +18,16 @@ const SAYS = {
   outside: (i) => `At most ${i.need} units from outside the Law School count.`,
   language: (i) => `At most ${i.need} units of language classes count.`,
 };
+/** THE ONE ANSWER to "done, planned or open?", for the sign of every line and the word a screen reader says: done is finished, planned is not. A limit has no sign, because it is nothing to reach. */
+export const LOOK = { done: 'Done', ontrack: 'Planned', short: 'Still needed', info: 'Within the limit', over: 'Over the limit', check: 'Ask the registrar' };
+export const lookOf = (i) => (i.check || i.word === 'Check' ? 'check' : i.status);
 /** {text: the rule, mine: the student's own number, why: what keeps it from being sure or met, met: whether it is kept}. i: an item of audit(), or termLoad(). */
 export function ruleOf(i) {
   const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'Possible' && !(i.id === 'writingdeadline' && i.status === 'ontrack' && !i.sure);
   const text = SAYS[i.id]?.(i) ?? `${i.title}.`; if (i.id === 'load') return { text, mine: i.mine, why: i.why, met };
   if (i.id === 'writingdeadline') return { text, mine: i.end ? termLabel(i.end) : met ? 'Done' : 'None yet', why: met || !i.end ? '' : i.status === 'short' ? 'Too late' : i.sure ? 'If the professor agrees' : 'Not certain', met };
-  const open = i.status === 'ontrack' && n < i.need; // the units without a chosen class can still close the gap
-  return { text, mine: `${n} ${i.status === 'done' ? 'taken' : i.status === 'ontrack' && !open ? 'planned' : 'so far'}`, why: i.unsure ?? (open ? 'Met if you keep enough units graded' : i.status === 'over' ? `${n - i.need} over the limit` : i.free != null && !met ? `Room for ${i.free} more credit/fail ${i.free === 1 ? 'unit' : 'units'}` : ''), met };
+  const open = i.status === 'ontrack' && n < i.need;
+  return { text, mine: `${n} ${i.status === 'done' ? 'taken' : i.status === 'ontrack' && !open ? 'planned' : 'so far'}`, why: i.unsure ?? (i.status === 'over' ? `${n - i.need} over the limit` : i.free != null && !met ? `Room for ${i.free} more credit/fail ${i.free === 1 ? 'unit' : 'units'}` : ''), met };
 }
 /** What each empty term has to hold so that the degree is reached: ", so 13 to 14 units in each". gap: the units still missing. */
 const pace = (n, gap) => { if (!(gap > 0)) return ''; const lo = Math.max(R.min, Math.floor(gap / n)), hi = Math.max(R.min, Math.ceil(gap / n)); return hi > R.max ? '' : `, so ${lo === hi ? lo : `${lo} to ${hi}`} units${n > 1 ? ' in each' : ''} to reach ${R.units}`; };
