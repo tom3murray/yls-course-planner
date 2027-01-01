@@ -133,7 +133,7 @@ function lock(from) { // the page beneath stays still, and keeps the width of it
 // Accessible modal. body: node or (close, side)=>node. Returns close().
 // side: on a computer it stands beside the page instead, which stays in use; opening another one takes its place. key: what it is about, when the title does not say.
 export function dialog(title, body, { wide, side, key = title } = {}) {
-  side &&= matchMedia('(min-width:1100px) and (min-height:481px)').matches;
+  side &&= matchMedia('(min-width:1100px) and (min-height:481px)').matches && !stack.some((x) => !x.side); // over a window that blocks the page it is a window too
   const now = performance.now(), last = stack.at(-1); if (last?.key === key && (last.side || now - last.at < 600)) return last.close; // a double click asks twice while the first dialog is still loading
   const from = document.activeElement, opener = twinOf(from); clearToast(); if (side) while (stack.at(-1)?.side) stack.at(-1).close();
   const d = h('dialog.dialog' + (side ? '.side' : wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, key, side, at: now };

@@ -7,7 +7,7 @@ import { conflicts, examIssues } from '../../site/js/lib/schedule.js';
 import { useSizes, lastSize } from '../../site/js/lib/sizes.js';
 import { relate } from '../../scripts/relations.mjs';
 import { missingPre } from '../../site/js/lib/relations.js';
-import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, UNITS } from '../../site/js/lib/suggest.js';
+import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, UNITS, CHOICES } from '../../site/js/lib/suggest.js';
 
 const T = '202701';
 let crn = 100;
@@ -35,10 +35,11 @@ test('a day off picks the other section, and a course that cannot fit is named w
   assert.ok(r.some((x) => os(D, x).some((o) => o.g === 'tax' && o.prof[0] === 'Davis')));
   assert.match(run(D, wants('evidence'), { off: [1] }).out[0].why, /meets on Monday/);
 });
-test('kept classes stay, one of two that clash gives way, and courses the student clashes with are named', () => {
+test('kept classes stay, two that clash are put to the student, and courses the student clashes with are named', () => {
   const D = small(), r = run(D, wants('admin'), {}, { keep: [crnOf(D, 'evidence')] });
   assert.ok(r.length && r.every((x) => x.crns.includes(crnOf(D, 'evidence')))); assert.deepEqual(r.out, [{ title: 'Admin', why: 'clashes with Evidence' }]);
-  const two = run(D, blank(), {}, { keep: [crnOf(D, 'evidence'), crnOf(D, 'admin')] }); assert.ok(two.length); for (const x of two) assert.equal(conflicts(os(D, x)).length, 0); assert.equal(two.out[0].why, 'clashes with Evidence');
+const two = run(D, blank(), {}, { keep: [crnOf(D, 'evidence'), crnOf(D, 'admin')] }); assert.equal(two.length, 0, 'nothing is dropped for them'); assert.deepEqual([two.clash.a.g, two.clash.b.g, two.clash.both], ['evidence', 'admin', []]);
+  const W = world([off('Evidence', 'Adams', [[1, 600, 700]]), off('Crim', 'Bell', [[2, 600, 700]], { en: 'permission' }), off('Crim', 'Kahan', [[1, 650, 750]])]), both = run(W, blank(), {}, { keep: [crnOf(W, 'evidence'), W.byTerm.get(T)[2].crn] }).clash.both; assert.deepEqual(both.map((x) => [x.from.prof[0], x.to.prof[0], x.ask]), [['Kahan', 'Bell', true]], 'another section that lets both stay is offered, and said to need permission');
 });
 test('when nothing fits, each fix is enough by itself and changes as little as possible', () => {
   const D = small(), choices = { ...open, units: [15, 16], off: [2, 4] }, r = run(D, blank(), choices); assert.equal(r.length, 0);
@@ -67,22 +68,25 @@ const past = (year, g) => Object.fromEntries(terms.filter((t) => t > `${y - year
 test('300 random choices: every suggestion obeys every choice, has no clash, meets the unit limits and is clearly different', () => {
   let seed = 7, found = 0, none = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = (l) => l[Math.floor(rnd() * l.length)], all = real.byTerm.get(N), groups = [...new Set(all.map((o) => o.g))];
   for (let i = 0; i < 300; i++) {
-    const c = { units: any(UNITS), exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small', 'both']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
+    const c = { units: any(UNITS), from: any([null, null, 540, 600, 720]), closed: rnd() < 0.5, exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small', 'both']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
     const state = year ? student(year, { plan: rnd() < 0.5 ? past(year, ['criminal-law-and-administration', 'evidence', 'administrative-law', 'federal-courts']) : {} }) : blank(); for (let k = Math.floor(rnd() * 5); k > 0; k--) state.interest[any(groups)] = 'want';
     const keep = []; for (let k = any([0, 0, 0, 1, 2]); k > 0; k--) { const o = any(all); if (!conflicts([...keep, o]).length && !keep.some((x) => x.g === o.g)) keep.push(o); }
-    const r = buildSchedules({ D: real, state, choices: c, keep: keep.map((o) => o.crn) }), say = JSON.stringify({ i, c, year, keep: keep.map((o) => o.title) }); r.length ? found++ : none++;
+    const topics = rnd() < 0.5 ? [] : [0, 1].map((k) => ({ word: 't' + k, crns: [any(all).crn, any(all).crn] }));
+    const r = buildSchedules({ D: real, state, choices: c, topics, keep: keep.map((o) => o.crn) }), say = JSON.stringify({ i, c, year, keep: keep.map((o) => o.title) }); r.length ? found++ : none++;
     for (const x of r) {
       const l = os(real, x), units = l.reduce((k, o) => k + o.u, 0), added = l.filter((o) => !keep.includes(o));
       assert.equal(units, x.units, say); assert.ok(units >= c.units[0] && units <= c.units[1], say); assert.equal(conflicts(l).length, 0, say); assert.equal(new Set(l.map((o) => o.g)).size, l.length, say); assert.ok(keep.every((o) => l.includes(o)), say); assert.ok(added.length, say);
-      assert.equal(l.filter(exam).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]))), say);
-      if (c.noPerm) assert.ok(added.every((o) => o.en === 'open' || o.en === 'limited'), say);
+      assert.equal(l.filter(exam).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]) && m[1] >= (c.from ?? 0))), say);
+      if (c.noPerm) assert.ok(added.every((o) => o.en === 'open' || (o.en === 'limited' && !c.closed)), say); for (const o of added.filter((o) => o.en !== 'open')) assert.ok(x.notes.some((n) => /permission|application|limited seats|dropped/.test(n.text)), say);
+      topics.forEach((t, k) => { if (x.top & (1 << k)) assert.ok(l.some((o) => t.crns.includes(o.crn)) && x.line.includes(`“${t.word}”`), say); });
       if (c.size === 'both') assert.deepEqual([...new Set(l.filter((o) => o.gm !== 3).map((o) => sizeClass(o, real)).filter(Boolean))].sort(), ['large', 'small'], say);
       for (const o of c.size && c.size !== 'both' ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
-      assert.ok((x.why.length || x.degree) && x.label, say); assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
+      assert.ok(x.line && x.label, say); assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
     }
     r.forEach((a, k) => r.slice(k + 1).forEach((b) => assert.ok(a.chosen.filter((g) => b.chosen.includes(g)).length <= 1, 'near copies ' + say))); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
     if (!r.length) for (const f of r.fixes) assert.ok(buildSchedules({ D: real, state, choices: { ...c, ...f.patch }, keep: keep.map((o) => o.crn).filter((x) => !f.drop?.includes(x)), skip: f.drop ? keep.filter((o) => f.drop.includes(o.crn)).map((o) => o.g) : [] }).length, `${f.label} is not enough: ${say}`);
     if (!r.length) assert.ok(r.fixes.length, 'no way out: ' + say);
+    for (const t of r.length ? topics : []) assert.ok(r.some((x) => x.line.includes(`“${t.word}”`)) || r.missed.some((m) => m.word === t.word), 'an interest is met or said not to be: ' + say);
   }
   assert.ok(found > 100 && none > 5, `${found} found, ${none} without`);
 });
@@ -94,7 +98,8 @@ test('good first answers: three schedules for a 1L, 2L and 3L, with what they st
   if (!N.endsWith('01')) return;
   const s = student(1), r = buildSchedules({ D: real, state: s, choices: defaultsFor(s, real) }); assert.ok(standing(s, real).second);
   for (const x of r) { const o = os(real, x).find((y) => y.g === 'criminal-law-and-administration'); assert.ok(o); assert.equal(o.en, 'open'); assert.ok(os(real, x).reduce((k, y) => k + (y.gm !== 3 ? y.u : 0), 0) >= 9); }
-  assert.match(buildSchedules({ D: real, state: s, skip: ['criminal-law-and-administration'] })[0].notes.map((x) => x.text).join(), /Leaves out Criminal Law/);
+  assert.match(buildSchedules({ D: real, state: s, skip: ['criminal-law-and-administration'] }).crim.why, /chose not to keep/); assert.ok(r.every((x) => real.offering.get(`${N}-${x.crns[0]}`).req.includes('crim')), 'it comes first'); assert.equal(r.crim, null);
+  const kahan = real.byTerm.get(N).find((o) => o.g === 'criminal-law-and-administration' && o.en === 'open'), choices = { off: [kahan.m[0][0]], closed: true }, no = buildSchedules({ D: real, state: s, choices }); assert.ok(no.length); assert.match(no.crim.why, /^meets on/); assert.ok(no.crim.fixes.length); const f = no.crim.fixes[0], yes = buildSchedules({ D: real, state: s, choices: { ...choices, ...f.patch } }); assert.ok(yes.some((x) => x.crns.includes(kahan.crn)), 'the change that is offered brings it in');
   assert.ok(standing(student(2), real).unknown, 'an empty record is said to be unknown'); assert.ok(!standing(student(2), real).needs.some((x) => x.key === 'crim'));
 });
 test('added courses are never ones the student could not or should not just add', () => {
@@ -108,13 +113,23 @@ test('a clinic on the list brings its other half and turns the permission choice
 });
 test('a full schedule opens with alternatives, one with space keeps its classes', () => {
   const s = student(2), full = os(real, buildSchedules({ D: real, state: s, choices: { units: [15, 16], exams: null } })[0]).map((o) => o.crn), o = openWith({ D: real, state: s, keep: full }); assert.ok(o.fresh);
-  assert.deepEqual(openWith({ D: real, state: s, keep: full.slice(0, 1) }), { keep: full.slice(0, 1), choices: defaultsFor(s, real, full.slice(0, 1)), fresh: false });
+  assert.deepEqual(openWith({ D: real, state: s, keep: full.slice(0, 1) }), { keep: full.slice(0, 1), choices: defaultsFor(s, real), fresh: false });
   assert.deepEqual(openWith({ D: real, state: s, own: { off: [5] } }).choices.off, [5]);
+  const d = real.offering.get(`${N}-${full[0]}`).m[0][0], kept = openWith({ D: real, state: s, keep: full.slice(0, 1), own: { off: [d] } }); assert.deepEqual(kept.keep, full.slice(0, 1), 'a wish never drops a class'); assert.deepEqual({ ...kept.choices, off: [] }, CHOICES, 'and no wish changes by itself');
 });
 
-test('each schedule says how far it brings each requirement, and what stays open', () => {
+test('each schedule says what it meets of the degree, its sizes, and nothing of a student we do not know', () => {
   const D = world([off('Clinic A', 'Adams', [[1, 600, 700]], { u: 3, req: ['exp'] }), off('Tax', 'Clark', [[2, 600, 700]]), off('History', 'Evans', [[3, 800, 900]]), off('Jury', 'Frank', [[4, 800, 900]])]);
   const state = { ...blank(), profile: { ...blank().profile, start: '202603', grad: '202901' } }, r = run(D, state, {}, { keep: [crnOf(D, 'clinic-a')] });
-  assert.ok(r.length); for (const x of r) { assert.match(x.degree, /^3 of 6 experiential units\./); assert.match(x.degree, /Substantial Paper still open\.$/); assert.doesNotMatch(x.why.join(' '), /Covers/); }
+  assert.ok(r.length); for (const x of r) { assert.match(x.line, /3 of 6 experiential units\./); }
   assert.deepEqual(openNeeds({ ...state, profile: { ...state.profile, start: '202701', grad: '202803', transfer: true } }, D).map((x) => x.key).filter(Boolean), ['exp', 'writing'], 'only what a class of this term can meet'); assert.deepEqual(openNeeds(blank(), D), [], 'nothing is said of a student we do not know');
+});
+
+test('a schedule that is saved, or was shown before, is not offered again', () => {
+  const s = student(1), key = (r) => [...r.crns].sort().join(), a = buildSchedules({ D: real, state: s }), b = buildSchedules({ D: real, state: s, never: [a[0].crns, [...a[1].crns].reverse()] }); assert.ok(b.length); for (const x of b) assert.ok(![a[0], a[1]].some((y) => key(x) === key(y)));
+});
+test('an interest leads the schedules, and one that needs permission is named and never added', () => {
+  const s = student(1), crns = (f) => real.byTerm.get(N).filter(f).map((o) => o.crn), open = real.byTerm.get(N).find((o) => o.en === 'open' && o.u >= 3 && o.m.length && !o.req.length && !conflicts([o, ...real.byTerm.get(N).filter((x) => x.req.includes('crim') && x.en === 'open')]).some((p) => p.includes(o)) && !missingPre(o, s, real).length); if (!open) return;
+  const r = buildSchedules({ D: real, state: s, topics: [{ word: 'this', crns: [open.crn] }, { word: 'clinics', crns: crns((o) => o.en === 'clinic' && o.u >= 2 && !o.hid) }] }); assert.ok(r.every((x) => x.crns.includes(open.crn)));
+  assert.deepEqual(r.missed.map((m) => [m.word, m.why]), [['clinics', 'needs an application']]); assert.ok(r.asks.every(({ o }) => o.en !== 'open'));
 });

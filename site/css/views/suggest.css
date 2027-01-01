@@ -1,15 +1,22 @@
 /* The schedule builder (components/suggest.js). Every selector starts with .sg. */
-.sg,.sg-out{display:grid;gap:var(--s4)}.sg p{margin:0}.sg-out>p{max-width:none}.sg p:focus{outline:0}
-.sg-ask{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3) var(--s5);padding-bottom:var(--s4);border-bottom:1px solid var(--line)}
-.sg-q{display:grid;gap:4px;align-content:start}.sg-q>span{font-size:14px;font-weight:600}.sg-q .seg{display:flex}.sg-q .seg button{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}.sg-q .seg button+button{border-left:1px solid var(--line)}.sg-q .seg button:focus-visible{outline-offset:-4px}
-.sg-q[aria-label^=Keep]{grid-column:1/-1}.sg-q[aria-label^=Keep] .seg{flex-wrap:wrap;gap:8px;border:0;overflow:visible}.sg-q[aria-label^=Keep] .seg button{flex:none;padding:0 12px;border:1px solid var(--line);border-radius:var(--r)}
-.sg-check{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;line-height:1.3;grid-column:1/-1}.sg-check input{width:20px;height:20px;flex:none;margin:0}
-.sg-list,.sg-picks,.sg-notes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.sg-list{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--s4)}.sg-list>li{display:grid}
-.sg-card{display:flex;flex-direction:column;gap:var(--s3);border:1px solid var(--line);border-radius:12px;padding:var(--s4)}.sg-card>.btn{margin-top:auto;width:100%}
-.sg-sum{margin-top:-10px!important;font-size:15px}.sg-sum span{display:block}
-.sg-degree{font-size:15px;line-height:1.4}.sg-degree span{display:block}.sg-degree span+span{margin-top:4px}.sg-degree span:first-child{font-weight:600}
-.sg-notes li{display:flex;gap:8px;line-height:1.4}.sg-notes .icon{width:16px;height:16px;flex:none;margin-top:2px}.sg-notes .is-exam{color:var(--accent)}
-.sg-picks li{display:flex;gap:10px}.sg-picks .classes-dot{width:3px;height:auto;flex:none}.sg-picks div>span{display:block;line-height:1.4}.sg-picks .offer-title{line-height:1.3;font-size:15px}
+.sg{display:grid;gap:var(--s4)}.sg-right,.sg-out{display:grid;gap:var(--s4);align-content:start;min-width:0}.sg p{margin:0}.sg-out>p{max-width:none}.sg p:focus{outline:0}
+.sg-ask{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3) var(--s5);align-content:start;scroll-margin-top:72px}
+.sg-q{display:grid;gap:4px;align-content:start;min-width:0}.sg-q>span,.sg-q>label{font-size:14px;font-weight:600}.sg-q label .muted{font-weight:400}.sg-q .seg{display:flex}.sg-q .seg button{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}.sg-q .seg button+button{border-left:1px solid var(--line)}.sg-q .seg button:focus-visible{outline-offset:-4px}
+.sg-q[aria-label^=Keep] .seg{flex-wrap:wrap;gap:8px;border:0;overflow:visible}.sg-q[aria-label^=Keep] .seg button{flex:none;max-width:100%;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;text-overflow:ellipsis}
+.sg-more{align-self:start}.sg-more summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--link);font-size:15px}.sg-more>div{display:grid;gap:var(--s3);padding-top:4px}
+.sg-check{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;line-height:1.3}.sg-check input{width:20px;height:20px;flex:none;margin:0}
+.sg-list,.sg-picks,.sg-notes,.sg-asks ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sg-list{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s4)}.sg-list>li{display:grid;min-width:0}
+.sg-card{display:flex;flex-direction:column;gap:var(--s3);border:1px solid var(--line);border-radius:12px;padding:var(--s4);min-width:0}.sg-card>.btn{margin-top:auto;width:100%}
+.sg-sum{margin-top:-10px!important;font-size:15px}.sg-line{font-size:15px;line-height:1.4}
+.sg-notes li{display:flex;gap:8px;line-height:1.4}.sg-notes .icon,.sg-warn .icon{width:16px;height:16px;flex:none;margin-top:3px}.sg-notes .is-exam{color:var(--accent)}
+.sg-picks li{display:flex;gap:10px}.sg-picks .classes-dot{width:3px;height:auto;flex:none}.sg-picks div>span,.sg-asks li>span{display:block;line-height:1.4}.sg .offer-title{line-height:1.3;font-size:15px}.sg-out>p .offer-title{font-size:inherit}
+.sg-warn{display:grid;gap:var(--s3);background:var(--panel);border-radius:8px;padding:var(--s3) var(--s4)}.sg-warn p{display:flex;gap:8px}
+.sg-asks{display:grid;gap:10px;justify-items:start}.sg-asks .btn{padding-inline:0}
+.sg-pick{display:grid;gap:var(--s4);justify-items:start}.sg-pick .btn{white-space:normal;height:auto;min-height:44px;text-align:left}.sg-pick p{margin-top:4px}
+.sg-back[hidden]{display:none}.sg-back{position:sticky;bottom:12px;justify-self:center;z-index:2;border-radius:22px;background:var(--raise);box-shadow:var(--shadow)}
+.sg-week{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;font-size:12px;color:var(--muted);text-align:center}.sg-day{position:relative;height:104px;background:var(--panel);border-radius:4px}.sg-day .week-block{left:2px;right:2px;margin:0;padding:0;border-radius:4px;pointer-events:none}.sg-day .week-block::before{inset:1px auto 1px 1px;width:2px}
+.sg-card .sg-day{height:156px}.sg-card .week-block{font-size:12px;justify-content:center;padding-left:7px;font-style:normal;overflow:hidden}
+/* With room, the wishes stand beside the schedules and stay in sight. */
+@media(min-width:1200px){.dialog.wide:has(>.dialog-body>.sg){width:min(1280px,calc(100vw - 48px));height:88dvh}.sg{grid-template-columns:272px minmax(0,1fr);gap:var(--s5)}.sg-ask{grid-template-columns:minmax(0,1fr);gap:var(--s4);position:sticky;top:72px;max-height:calc(88dvh - 96px);overflow-y:auto;padding:0 4px 4px 0}.sg-ask .is-four{display:grid;grid-template-columns:1fr 1fr}.sg-ask .is-four button:nth-child(3){border-left:0}.sg-ask .is-four button:nth-child(n+3){border-top:1px solid var(--line)}}
 @media(max-width:760px){.sg-ask{grid-template-columns:minmax(0,1fr)}}
-.sg-week{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;font-size:12px;color:var(--muted);text-align:center}.sg-day{position:relative;height:104px;background:var(--panel);border-radius:4px}.sg-day .week-block{left:2px;right:2px;margin:0;padding:0;border-radius:4px;cursor:default}.sg-day .week-block::before{inset:1px auto 1px 1px;width:2px}

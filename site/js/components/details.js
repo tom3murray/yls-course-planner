@@ -26,8 +26,9 @@ function pastTerms(o, D) {
   })), list.length > SHOWN && h('p.muted.small', `${list.length - SHOWN} earlier on the course page`)];
 }
 
+/** ctx.look: opened from a window to come back to, such as the schedule builder. It only informs: nothing is added here, and its links open in a new tab. */
 export function openOffering(o, ctx) {
-  const { D, store } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, ready = false, choice = ''; wantSizes();
+  const { D, store, look } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, ready = false, choice = ''; wantSizes();
   return dialog(o.title, (close, side) => {
     const desc = h('div.offer-desc', h('p.muted', 'Loading the description…'));
     const load = () => loadDesc(o.t).then((m) => {
@@ -38,12 +39,12 @@ export function openOffering(o, ctx) {
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach
     })
       .catch(() => { ready = true; paint(); mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: () => { desc.tabIndex = -1; desc.focus({ preventScroll: true }); load(); } }, 'Try again'))); });
-    const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side && !ctx.swap) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
+    const add = next && !look && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side && !ctx.swap) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
     const notes = h('ul.offer-notes'), who = h('p.offer-who', profLinks(o, D)), when = h('div.offer-when'), stage = h('p.offer-stage', { hidden: !next }), facts = h('ul.offer-facts', { role: 'list' }), past = h('section');
     const paint = () => {
       if (add) paintAdd(add, o, store, nameOf(o, D), true, ctx.swap);
-      const mine = next && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
-      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
+      const mine = next && !look && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
+      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...notesOf(o, ctx, true).filter((n) => !look || !['clash', 'twin'].includes(n.k)), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
       const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
@@ -59,7 +60,7 @@ export function openOffering(o, ctx) {
     const body = h('div.offer-full', h('div.offer-lead', who, when, stage, facts), notes, h('section', h('h3', 'Description'), desc), past,
       h('section', h('h3', h('label', { for: 'offer-note' }, 'My note')), note),
       h('div.offer-foot', add, h('a.btn.link', { href: catalogURL(o), target: '_blank', rel: 'noopener' }, 'Open in YLS:Courses'), g && h('a.btn.link', { href: '#/course/' + encodeURIComponent(o.g) }, 'Course page')));
-    body.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) { save(); close(); } });
+    body.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && look) a.target = '_blank'; else if (a) { save(); close(); } });
     queueMicrotask(() => body.closest('dialog')?.addEventListener('close', () => { save(); unsub(); removeEventListener('sizes-changed', paint); }));
     return body;
   }, { side: true, key: o.id });

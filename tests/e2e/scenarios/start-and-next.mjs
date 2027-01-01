@@ -75,12 +75,32 @@ export default {
   },
   async 'the builder follows every choice at once, says so, shows sizes and grading, and remembers'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'), lead = d.locator('.sg-out p').first(); await s.goto();
-    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await start(); await d.getByRole('button', { name: '2', exact: true }).click(); await d.getByRole('button', { name: 'Friday' }).click(); await d.getByRole('button', { name: '31 or more' }).click();
-    assert.match(await lead.innerText(), /at most 2 exams, no class on Friday, and large graded classes\./);
-    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /No class on [^\n]*Friday/); assert.match(c, /\d units, (no exams|[12] exams?)/); assert.match(c, /Graded, \d+ enrolled in (Fall|Spring) 20\d\d/); }
-    await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed'), 'true');
-    for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await d.getByRole('button', { name }).click(); assert.match(await lead.innerText(), /^Nothing fits with/);
-    await d.locator('.sg-out .row button').first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); assert.ok((await picks(s.page)).length);
+    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(), press = (name) => d.getByRole('button', { name, exact: true }).click(); await start();
+    assert.match(await lead.innerText(), /^3 different schedules\. Each has Criminal Law/); await d.getByText('Units, exams, class size').click(); await press('2'); await press('Friday'); await press('10 AM'); await press('31 or more');
+    assert.match(await lead.innerText(), /with at most 2 exams, no class before 10 AM, no class on Friday, and large graded classes\./);
+    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d units, (no exams|[12] exams?)/); assert.match(c, /Graded, \d+ enrolled in (Fall|Spring) 20\d\d/); assert.match(c, /Classes had \d+ to \d+ students last time\./); }
+    await s.page.keyboard.press('Escape'); await start(); for (const name of ['Friday', '10 AM', '2', '31 or more']) assert.equal(await d.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
+    for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await press(name); assert.match(await lead.innerText(), /^Nothing fits with/);
+    await d.locator('.sg-out .row button').first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); const first = await picks(s.page); assert.ok(first.length);
+    const offered = async () => d.locator('.sg-card').evaluateAll((l) => l.map((c) => [...c.querySelectorAll('.sg-picks [data-f]')].map((e) => e.dataset.f.slice(1)).sort().join())); await more(s.page, 'Build a schedule for me'); assert.ok((await offered()).every((x) => x !== first.join()), 'a schedule that is saved is not offered');
+  },
+  async 'the builder keeps the year for My plan, reads an interest, opens a class in front and comes back'(t) {
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844 }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await p.getByRole('button', { name: 'Build a schedule for me' }).click();
+      await d.getByRole('button', { name: '1L' }).click(); assert.match(await d.locator('.sg-out p').first().innerText(), /Each has Criminal Law/); assert.match(await d.locator('.sg-picks button').first().innerText(), /^Criminal Law/);
+      await d.getByLabel(/^Interested in/).fill('climate, zzqqx'); await d.getByText('matches “zzqqx”').waitFor(); await d.getByText(/For “climate”: |None has “climate”/).first().waitFor();
+      const name = d.locator('.sg-picks button').nth(1), title = await name.innerText(); await name.click(); const c = p.getByRole('dialog', { name: title, exact: true }); await c.waitFor();
+      assert.ok(await c.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 80)); }), 'the class is in front'); assert.equal(await c.getByRole('button', { name: /^Add to/ }).count(), 0);
+      await p.keyboard.press('Escape'); await c.waitFor({ state: 'hidden' }); await p.waitForTimeout(200); assert.ok(await d.isVisible()); assert.equal(await p.evaluate(() => document.activeElement.textContent), title);
+      await d.getByRole('button', { name: 'Use this schedule' }).first().click(); await t.nav(p, 'plan'); assert.doesNotMatch(await mainText(p), /What year of law school/); await p.close();
+    }
+  },
+  async 'two kept classes that clash are put to the student, and none is dropped'(t) {
+    const [a, b] = [nextOfferings.find((o) => o.g === 'first-amendment'), nextOfferings.find((o) => o.g === 'criminal-law-and-administration' && o.en === 'open')]; if (!a || !b || !a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2]))) return;
+    const s = await t.open({ state: { ...on([a.crn, b.crn]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'); await s.goto(); await more(s.page, 'Build a schedule for me');
+    assert.match(await d.locator('.sg-out p').first().innerText(), /First Amendment and Criminal Law and Administration meet at the same time\. Which one stays\?/); assert.equal(await d.locator('.sg-card').count(), 0);
+    assert.match(await d.locator('.sg-pick').innerText(), /Keep both, with Crim Law taught by \w+\n+.*needs permission/); await d.locator('.sg-pick button').first().click();
+    assert.match(await d.locator('.sg-warn').innerText(), /Criminal Law, which you need to graduate/); for (const c of await d.locator('.sg-card').allInnerTexts()) assert.match(c, /First Amendment/);
   },
   async 'bid page ranks the schedule until bidding closes, then asks for results'(t) {
     const s = await t.open({ state: seeded() }), on = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00'));

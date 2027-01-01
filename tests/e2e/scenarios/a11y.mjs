@@ -26,6 +26,7 @@ const dialogs = {
   'share': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); }],
   'schedule builder': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); }],
   'builder when nothing fits': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await p.getByRole('button', { name, exact: true }).click(); }],
+  'builder with every kind of message': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); const d = p.locator('dialog[open]'); for (let i = 0; i < 4 && await d.locator('.sg-pick button').count(); i++) await d.locator('.sg-pick button').first().click(); await d.getByLabel(/^Interested in/).fill('immigration, zzqqx'); await d.getByText('Units, exams, class size').click(); await p.waitForTimeout(600); }],
   'add to plan': ['courses', async (p) => { await p.locator('.plan-it').first().click(); if (!(await p.locator('dialog[open]').count())) await p.locator('.plan-it.is-on').first().click(); }],
   'plan card': ['plan', (p) => p.locator(`[data-f="${later}|0"]`).click()],
   'add a course': ['plan', (p) => p.locator(`[data-f="${later}|add"]`).click()],
