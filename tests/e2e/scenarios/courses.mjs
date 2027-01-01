@@ -166,7 +166,7 @@ export default {
     const s = await t.open({ width: 390, height: 844, state: { ...mine, plan: { ...mine.plan, 202801: [{ g: 'evidence' }, { g: 'federal-courts' }] } } }), p = s.page;
     await s.goto('courses'); for (const id of ['evidence', 'federal-courts', 'constitutional-law-i', 'administrative-law']) {
       await nav(p, 'course/' + id); await p.locator('.course-when td').first().waitFor(); await p.waitForTimeout(400);
-      for (const text of await p.locator('.course-when td').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /(Probably|Usually|Last taught by|Several|\S or) [^]*\d|enrollment not known yet|Professor not clear yet/, id);
+      for (const text of await p.locator('.course-when td').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /(Probably|Usually|Last taught by|Several|\S\sor) [^]*\d|enrollment not known yet|Professor not clear yet/, id);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.locator('.hg').getByText(/\d enrolled/).first().waitFor(); assert.match(await d.locator('.hg-pick [aria-pressed=true]').innerText(), /^Spring 2028/); assert.ok(await d.evaluate((x) => x.scrollWidth <= x.clientWidth)); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }

@@ -1,3 +1,4 @@
+main .page .printed-by{display:none;margin-top:var(--s4);font-size:9pt}@media print{main .page .printed-by{display:block}}
 /* Past offerings table (components/offered.js). Its own width decides between a table and cards, so it also fits a dialog. In em, so that larger letters count too. */
 .past{display:block;container:past/inline-size}
 .past table{font-size:15px;line-height:1.4}

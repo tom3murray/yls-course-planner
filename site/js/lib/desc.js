@@ -9,6 +9,6 @@ export function descNode(html) {
       else if (n.tagName === 'A' && /^https:\/\//.test(n.getAttribute('href') ?? '')) { e = document.createElement('a'); e.href = n.getAttribute('href'); e.rel = 'noopener'; e.target = '_blank'; to.append(e); }
       walk(n, e);
     } } };
-  walk(src, out); while (out.lastChild?.tagName === 'BR') out.lastChild.remove(); return out;
+  walk(src, out); while (out.lastChild && (out.lastChild.tagName === 'BR' || (out.lastChild.nodeType === 3 && !out.lastChild.textContent.trim()))) out.lastChild.remove(); return out;
 }
 export const descText = (html) => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
