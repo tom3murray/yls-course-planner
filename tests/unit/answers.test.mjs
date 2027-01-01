@@ -53,3 +53,11 @@ test('a course by its name that next semester does not have is said to be one of
   const x = notNow('property', D); assert.equal(x.title, 'Property'); assert.match(x.text, /^Not offered in Spring 2027\. Offered every fall/); assert.match(x.href, /#\/course\/property$/);
   for (const q of ['', 'evidence', 'property and regulation', 'tax', 'clinic']) assert.equal(notNow(q, D), null, q);
 });
+test('the bar: one careful answer with a page of the school, and no title is taken for it', () => {
+  for (const q of ['bar exam', 'new york bar', 'NY bar', 'bar admission', 'which classes for the bar exam', 'bar']) { const a = answerTo(q, D); assert.equal(a?.k, 'bar', q); assert.match(a.href, /^https:\/\/law\.yale\.edu\//); assert.match(a.text, /Each state sets its own rules.*does not check/); }
+  for (const q of ['barred', 'bar fight', 'embargo']) assert.equal(asksAbout(q), '', q);
+});
+test('two topics side by side find what answers to either', () => {
+  const S = makeSearch(D), titles = (q) => S.groups(q).map((g) => g.title), both = titles('tax, immigration'); for (const q of ['tax', 'immigration']) for (const x of titles(q)) assert.ok(both.includes(x), x); assert.deepEqual(titles('tax or immigration'), both);
+  assert.ok(S.offerings(D.next, 'tax, immigration').length >= S.offerings(D.next, 'tax').length); assert.ok(!S.loose('tax, immigration').has(S.groups('tax')[0]));
+});

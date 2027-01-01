@@ -1,7 +1,7 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
 import { h, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep, chance } from '../lib/format.js';
+import { andList, DAYS, DAYS_LONG, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep, chance } from '../lib/format.js';
 import { makeSearch, smallSays, subjectOf } from '../lib/search.js';
 import { interestedIn } from '../components/interest.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, LATEST } from '../lib/filters.js';
@@ -14,7 +14,7 @@ import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/s
 import { recentSizes, sizeRange, whoIn, sizeBrief, OTHERS } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeOf, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
-import { standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
+import { HIGH, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
 import { wayTag, askNow } from '../lib/bids.js';
 import { answerTo, asksAbout, notNow } from '../lib/answers.js';
 import { firstSpring } from '../lib/clinics.js';
@@ -136,7 +136,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     if (next && 'at' in patch) for (const r of drawnRows.values()) r.refresh(); // Swap or Add
     paint(); if ('q' in patch) { clearTimeout(later); later = setTimeout(address, 400); } else address();
   }
-  const FOOT = !next && { off: 'From the last time each course met. Times can change.' };
+  const FOOT = next ? { en: 'Open to anyone does not mean that a seat is free.' } : { off: 'From the last time each course met. Times can change.' };
   const resort = () => { if (next) { mineFirst = new Set(mine()); kept.clash = clash = clashing(); } }; // a new list: my own classes stand on top of it
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
   // "Regularly" and "Not regularly" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
@@ -274,7 +274,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   let descs = null, asking = false; const ways = (o, anyone) => (!anyone && wayOf(o, { D, state: store.get() })?.k === 'only' ? [] : late && o.en === 'clinic' ? [descs && wayTag(o, descs[o.crn]) === '' ? 'limited' : 'permission'] : waysIn(o, o.en === 'clinic' && descs ? enrollHow(o, descs[o.crn] ?? '') : ''));
   const shut = new Map(), barred = (o) => { if (!shut.has(o.crn)) shut.set(o.crn, cannotTake(o, { D, state: store.get() })); return shut.get(o.crn); };
   const needDescs = () => { if (!descs && !asking) { asking = true; loadDesc(term).then((m) => { descs = m; if (alive) paint(); }, () => { asking = false; }); } };
-  const full = new Map(), unfit = (o) => { if (!full.has(o.crn)) full.set(o.crn, catchesOf(o, { D, state: store.get() }).some((c) => ['units', 'exam'].includes(c.k))); return full.get(o.crn); };
+  const full = new Map(), unfit = (o) => { if (!full.has(o.crn)) full.set(o.crn, catchesOf(o, { D, state: store.get() }).find((c) => ['units', 'exam'].includes(c.k))?.k); return full.get(o.crn); }; // why it does not fit, other than by its hours
   const fits = (l, f, out = barred) => { if (countFilters(f)) needDescs(); /* who may take a clinic stands there too */ const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned, ways: (o) => ways(o, !out), barred: out, over: unfit, last: (o) => lastSize(o, D) }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
   // Clinics that do not say how to get in: the filter "How to enroll" cannot judge them, so they are shown apart.
   const unsaid = (f) => (f.en.some((v) => v !== 'open') && descs ? fits((hitsFor(f.q) ?? inOrder(lines)).filter((o) => !ways(o) && !barred(o)), { ...f, en: [] }) : []);
@@ -311,7 +311,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const who = q.trim() ? S().people(q) : [], was = found.who.join(); found.who = who; if (was !== who.join() && !next) invalidateRows();
     const l = who.map((p) => D.prof.get(profId(p, D))).filter(Boolean), own = l.length ? [] : ownMatches(q).filter((x) => !next || x.title !== UNDECIDED), ask = l.length || own.length ? null : answerTo(q, D, asksAbout(q) || (next && F.part === 'clinic' && !q.trim() && firstSpring(store.get(), term) ? 'clinic' : '')) ?? (next ? notNow(q, D) : null); // electives not chosen yet are for later terms
     people.hidden = !l.length && !own.length && !ask; if (ask && q.trim() && ask.k !== answered) announce(`${ask.title}. ${ask.text}`); answered = ask?.k ?? (own.some((x) => x.kind === 'away') ? 'away' : '');
-    mountIn(people, ask && h('a.cperson', { href: ask.href }, h('strong', ask.title), h('span', ask.text)), own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = new Set(p.off.filter((o) => o.t === term).map((o) => o.g)).size; return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches ${n(k, 'class')} in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
+    mountIn(people, ask && h('a.cperson', { href: ask.href, ...(ask.k === 'bar' && { target: '_blank', rel: 'noopener' }) }, h('strong', ask.title), h('span', ask.text)), own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = new Set(p.off.filter((o) => o.t === term).map((o) => o.g)).size; return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches ${n(k, 'class')} in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
   }
   // Supervised research, a journal, a course elsewhere: no list has them, so the search offers the form that My plan uses.
   async function addOwn(x) {
@@ -324,7 +324,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const tell = (r, x) => { const q3 = x.quote(); whys.set(r, q3 ? [q3[0], h('strong', q3[1]), q3[2]] : ''); }; // the words of its description that it was found by
   function described(list, q) { // -> the rows to add under the ones found by title
     if (found.q !== q) { found.q = q; found.also = null; found.rows = []; if (whys.size && !next) invalidateRows(); whys.clear(); clearTimeout(readT);
-      if (q.trim() && !['bid', 'need', 'clinic'].includes(answered) && S().wantsDesc(q, next && term) && !navigator.connection?.saveData) { found.also = 'reading'; readT = setTimeout(() => S().searchDesc(next ? [term] : D.terms.map((t) => t.code), q).catch(() => []).then((l) => { if (alive && found.q === q) { found.also = l; asked = true; paint(); } }), 300); } }
+      if (q.trim() && !['bid', 'need', 'clinic', 'bar'].includes(answered) && S().wantsDesc(q, next && term) && !navigator.connection?.saveData) { found.also = 'reading'; readT = setTimeout(() => S().searchDesc(next ? [term] : D.terms.map((t) => t.code), q).catch(() => []).then((l) => { if (alive && found.q === q) { found.also = l; asked = true; paint(); } }), 300); } }
     if (!Array.isArray(found.also)) return [];
     const have = new Set(list.map((x) => (next ? x.id : x.key))), rowFor = (o) => (next ? lineOf(o, D) : index.byId.get(o.g)), from = new Map(); for (const x of found.also) { const r = rowFor(x.o); if (r && !from.has(r)) from.set(r, x); } found.rows = [...from.keys()];
     const close = S().loose(q, next && term); for (const x of found.also.all ?? []) { const r = rowFor(x.o); if (r && !whys.has(r) && close.has(next ? r : r.g)) tell(r, x); } // one mention says why it is close
@@ -350,7 +350,10 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     }
     if (next) { // a filter leaves out what this student cannot take, and says so
       const l = countFilters(F) && !F.at ? inPart(fits(hitsFor(q) ?? lines, F, null)).filter((o) => !list.includes(o) && !maybe.includes(o) && barred(o)) : [], took = l.filter((o) => wayOf(o, { D, state: store.get() })?.k !== 'only').length, only = l.length - took;
-      left.hidden = !l.length; if (l.length) left.textContent = `Not shown: ${[only && `${n(only, 'class')} only for students who were in ${only === 1 ? 'it' : 'them'} before`, took && `${only ? took : n(took, 'class')} you took`].filter(Boolean).join(', and ')}.`;
+      // "Fits my schedule" keeps to the most units too, which its name does not show. Where nothing is left, every reason is named.
+      const gone = F.fit && !F.at ? inPart(fits(hitsFor(q) ?? lines, { ...F, fit: false })).filter((o) => !list.includes(o) && !maybe.includes(o)) : [], meet = gone.length ? clashing() : null, clashes = gone.filter((o) => meet.has(o.id)), over = (k) => gone.filter((o) => !clashes.includes(o) && unfit(o) === k).length, units_ = over('units'), exam = !list.length && over('exam'), met = !list.length && clashes.length;
+      const why = [[units_, `would take you over ${HIGH} units`], [met, `${met === 1 ? 'clashes' : 'clash'} with your schedule`], [exam, `${exam === 1 ? 'has its exam' : 'have their exams'} at the time of another`], [only, `only for students who were in ${only === 1 ? 'it' : 'them'} before`], [took, 'you took']].filter(([k]) => k);
+      left.hidden = !why.length; if (why.length) left.textContent = `Not shown: ${andList(why.map(([k, t], i) => `${i ? k : n(k, 'class')} ${/^(you|only)/.test(t) ? t : `that ${t}`}`))}.`;
     }
     none.hidden = rows.length > 0 || !!thin && !thin.hidden || !!q.trim() && !!answered && found.also !== 'reading' && !countFilters(F); if (none.hidden) return;
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q).yes).length : 0, quoted = `“${q.trim()}”`;

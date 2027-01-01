@@ -31,8 +31,8 @@ test('who stands under "Teaching" on a subject teaches a class on it next semest
   assert.ok(n > 20, String(n)); const every = whoTeaches(null, D); assert.equal(every.now.length + every.before.length, D.profs.length);
 });
 test('what is likely later in the list is what the page of the professor calls likely, for them', () => {
-  let n = 0;
-  for (const p of D.profs) for (const x of likelyLater(p, D)) { n++; const c = teachesNext(p, x.t, D).find((y) => y.title === x.title); assert.equal(c?.chance, 'Likely', `${p.name}: ${x.title}`); assert.ok(!c.first && !/ or |One of several|Maybe/.test(c.who), `${p.name}: ${x.title}, ${c.who}`); }
+  let n = 0; const later = new Map(D.profs.map((p) => [p, likelyLater(p, D)]));
+  for (const p of D.profs) for (const x of later.get(p)) { n++; const c = teachesNext(p, x.t, D).find((y) => y.title === x.title); assert.equal(c?.chance, 'Likely', `${p.name}: ${x.title}`); assert.ok(!c.first && !/One of several|Maybe/.test(c.who), `${p.name}: ${x.title}, ${c.who}`); if (/ or /.test(c.who)) assert.ok(x.or, `${p.name}: ${x.title}`); const twins = D.profs.filter((y) => y !== p && later.get(y).some((z) => z.id === x.id && z.t === x.t)).filter((y) => !D.group.get(x.id).off.some((o) => o.prof.includes(p.name) && o.prof.includes(y.name))); if (twins.length && !/^With /.test(c.who)) assert.ok(x.or, `${p.name} and ${twins[0].name}: one class, two rows, ${x.title}`); }
   assert.ok(n > 20, String(n));
 });
 test('a class they never taught has the size it had with someone else, and says whose, as on every other page', () => {
