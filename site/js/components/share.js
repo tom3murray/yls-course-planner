@@ -3,7 +3,7 @@ import { termLabel, date } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
-import { picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
+import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
 export const siteBase = () => location.origin + location.pathname;
 export function saveFile(name, type, text) {
@@ -24,6 +24,16 @@ export function linkBox(url, title) {
     navigator.share && !sys && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
   box.link = (to) => { url = input.value = to; }; return box;
 }
+
+// Everything that is saved here, as a link for the student's own other device.
+export async function moveBox() {
+  const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: get() });
+  if (url.length > 60000) return h('p', 'You have too much saved for a link. ', h('a', { href: '#/data/backup' }, 'Download a backup file'), ' and load it on the other device.');
+  return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
+    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. What you change later does not follow, so make a new link then.'));
+}
+/** Prints the page under the open window. */
+const printPage = (close) => { close(); setTimeout(() => print(), 80); };
 
 function calendarBox(term, list, store) {
   const known = TERM_DATES[term];
@@ -67,9 +77,13 @@ export async function openShare({ D, store, kind, term }) {
   const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by }), box = linkBox(await make(), title);
   let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, autocomplete: 'given-name', onInput: async () => { const n = ++turn, url = await make(name.value); if (n === turn) box.link(url); } });
   const mine = s.profile.transfer ? 'your units with those you transferred' : s.profile.credit?.units ? 'your units with those you finished earlier' : 'your units';
-  const close = dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.share-body.stack',
+  const others = h('div.stack',
     h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${list.length === 1 ? 'one class' : list.length + ' classes'}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${kind === 'schedule' && which ? 'Your notes and other schedules are' : 'Your notes are'} left out.`),
     h('label.share-by', h('span', 'Your name (optional) ', h('span.muted.small', 'Kept only in the link')), name),
-    box, h('p.small.muted', 'New laptop or phone? ', h('a', { href: '#/data/backup', onClick: () => close() }, 'Move everything to it'))));
+    box, h('p', h('button.btn.link.share-print', { type: 'button', onClick: () => printPage(close) }, 'Print or save as PDF')));
+  const own = h('div', { hidden: true }), tabs = [['Someone else', others], ['My other device', own]].map(([text, part], i) => h('button', { type: 'button', 'aria-pressed': String(!i), onClick: async (e) => {
+    tabs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); others.hidden = part !== others; own.hidden = part !== own; if (part === own && !own.firstChild) own.append(await moveBox());
+  } }, text));
+  const close = dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.share-body.stack', h('div.share-for', { role: 'group', 'aria-label': 'Who is it for?' }, h('span', 'Who is it for?'), h('div.seg', tabs)), others, own));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');

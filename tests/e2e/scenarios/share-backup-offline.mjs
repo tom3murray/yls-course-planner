@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { assert, seeded, next, nextOfferings, stateOf, mainText } from '../helpers.mjs';
+import { assert, data, seeded, next, nextOfferings, stateOf, mainText } from '../helpers.mjs';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
 async function shareLink(s) {
@@ -19,7 +19,7 @@ export default {
     assert.ok(!url.includes('Ask around'), 'notes are not in the link');
     const b = await t.open();
     await b.page.goto(url); await t.ready(b.page);
-    assert.match(await b.page.locator('h1').innerText(), /classmate.s Spring 2027 schedule/i);
+    assert.match(await b.page.locator('h1').innerText(), /Shared Spring 2027 schedule/);
     await b.page.getByRole('button', { name: 'Copy to my schedule' }).click();
     assert.deepEqual(activePicks(await stateOf(b.page)), activePicks(seeded()));
     assert.deepEqual((await stateOf(b.page)).notes, {});
@@ -53,7 +53,46 @@ export default {
     const b = await t.open({ width: 390, height: 844 }); await b.page.goto(url); await t.ready(b.page); assert.equal(await b.page.locator('h1').innerText(), 'Maya <b>’s law school plan');
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click(); assert.equal((await stateOf(b.page)).profile.start, null, 'the year of the sender is not taken over');
     await b.page.getByRole('link', { name: 'Open my plan' }).click(); await b.page.getByRole('heading', { name: 'What year of law school are you in now?' }).waitFor();
-    await a.page.getByRole('link', { name: 'Move everything to it' }).click(); await a.page.getByRole('button', { name: 'Move to another device' }).waitFor();
+  },
+  async 'Share also moves everything to the student’s own device, which says what will happen and loses nothing'(t) {
+    const a = await t.open({ state: seeded() }); await a.goto('plan'); await a.page.getByRole('button', { name: 'Share plan' }).click(); await shareLink(a);
+    await a.page.getByRole('button', { name: 'My other device' }).click(); const box = a.page.getByLabel('Link to move your data'); await box.waitFor(); const url = await box.inputValue(); assert.match(url, /#\/data\/1/);
+    assert.equal(await a.page.getByLabel(/^Your name/).isVisible(), false); await a.page.getByRole('button', { name: 'Someone else' }).click(); assert.match(await shareLink(a), /#\/s\//);
+    const b = await t.open({ width: 390, height: 844 }), p = b.page; await p.goto(url); await t.ready(p); assert.equal(await p.locator('h1').innerText(), 'Bring your planner to this device'); assert.equal(new URL(p.url()).hash, '#/data', 'the private link leaves the address');
+    assert.match(await mainText(p), /On this device now\s+Nothing yet/); assert.equal(await stateOf(p), null, 'nothing changes before the answer');
+    await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my schedule' }).waitFor(); assert.deepEqual((await stateOf(p)).notes, seeded().notes); assert.equal(await p.getByRole('button', { name: 'Bring it back' }).count(), 0, 'there was nothing to keep');
+    // A device with its own classes: they are named, kept, and come back after a reload.
+    const own = { v: 1, profile: { start: null, grad: null }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [nextOfferings[3].crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } }, c = await t.open({ state: own }), q = c.page;
+    await q.goto(url); await t.ready(q); assert.match(await mainText(q), /On this device now\s+1 class for Spring 2027\./); await q.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); assert.deepEqual(activePicks(await stateOf(q)), activePicks(seeded()));
+    await q.reload(); await t.ready(q); await q.getByRole('button', { name: 'Bring it back' }).click(); assert.deepEqual(activePicks(await stateOf(q)), [nextOfferings[3].crn]);
+    await q.getByRole('button', { name: 'Bring it back' }).click(); assert.deepEqual(activePicks(await stateOf(q)), activePicks(seeded()), 'and the other way round'); assert.deepEqual([...a.problems, ...b.problems, ...c.problems], []);
+  },
+  async 'a friend compares a shared schedule with their own in one press: both weeks, the classes both have, and when both are free'(t) {
+    const [x, y, z] = [...new Map(nextOfferings.filter((o) => o.m.length).map((o) => [o.g, o])).values()], link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [x.crn, y.crn], by: 'Maya' });
+    const state = { v: 1, profile: { start: null, grad: null }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [z.crn, x.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } };
+    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state }); await s.goto(link); await s.page.getByRole('button', { name: 'Compare' }).click(); const d = s.page.getByRole('dialog', { name: 'Compare with my schedule' });
+      assert.equal(await d.locator('.sg-week').count(), 2); assert.equal(await d.locator('.shared-same').innerText(), `You share ${x.title}.`); assert.equal(await d.getByText('Both', { exact: true }).count(), 2); assert.match(await d.innerText(), /Maya’s[^]*Mine[^]*When you are both free/);
+      const dots = await d.locator('li:has(strong) .classes-dot').evaluateAll((l) => l.map((e) => e.className)); assert.equal(dots[0], dots[1], 'one color for the class both have'); assert.ok(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)); await s.close(); }
+  },
+  async 'My plan, a shared plan and a schedule print from a button, and paper has a heading for every year'(t) {
+    const printed = (s) => s.page.evaluate(() => { window.prints = 0; window.print = () => { window.prints += document.querySelector('dialog[open]') ? 100 : 1; }; }), count = (s) => s.page.waitForFunction(() => window.prints).then((x) => x.jsonValue());
+    const a = await t.open({ state: seeded() }); await a.goto('plan'); await printed(a); await a.page.getByRole('button', { name: 'Print', exact: true }).click(); assert.equal(await count(a), 1);
+    await a.page.getByRole('button', { name: 'Share plan' }).click(); const url = await shareLink(a); await printed(a); await a.page.getByRole('button', { name: 'Print or save as PDF' }).click(); assert.equal(await count(a), 1, 'the page prints, not the window over it');
+    await a.goto(); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click(); await printed(a); await a.page.getByRole('button', { name: 'Print or save as PDF' }).click(); assert.equal(await count(a), 1);
+    const b = await t.open(); await b.page.goto(url); await t.ready(b.page); await printed(b); await b.page.getByRole('button', { name: 'Print', exact: true }).click(); assert.equal(await count(b), 1);
+    for (const s of [a, b]) { if (s === a) await s.goto('plan'); await s.page.setViewportSize({ width: 740, height: 1000 }); await s.page.emulateMedia({ media: 'print' }); const { years, wide, row } = await s.page.evaluate(() => { const y = [...document.querySelectorAll('.plan-year,.shared-year')]; return { years: y.map((e) => e.querySelector('h2').textContent), wide: document.documentElement.scrollWidth - innerWidth, row: y.every((e) => { const [p, q] = [...e.children].filter((x) => !x.matches('h2,header')); return !q || Math.abs(p.getBoundingClientRect().top - q.getBoundingClientRect().top) < 2; }) }; });
+      assert.deepEqual(years, ['1L', '2L', '3L']); assert.ok(wide <= 0, 'nothing is cut off'); assert.ok(row, 'fall beside spring'); }
+  },
+  async 'evaluations lead with Yale’s own page, and a saved page is read in this browser only'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page, past = data.offerings.find((x) => x.t < next && x.prof.length); let asked = 0; await s.context.route(/oce\.law\.yale\.edu/, (r) => { asked++; return r.abort(); });
+    await s.goto('evals'); const link = p.getByRole('link', { name: 'Open Yale’s course evaluations' }); assert.equal(await link.getAttribute('href'), 'https://oce.law.yale.edu/'); assert.equal(await p.getByRole('button', { name: 'Choose the saved page' }).isVisible(), false, 'the rest is folded'); assert.doesNotMatch(await mainText(p), /script|console/i);
+    await p.locator('.evals-how summary').click(); assert.match(await mainText(p), /not been able to test this with a real page/);
+    const page = (rows) => ({ name: 'list.html', mimeType: 'text/html', buffer: Buffer.from(`<table><tr><th>Title</th></tr>${rows}</table><img src="https://oce.law.yale.edu/x.png"><script>window.ran = 1</script>`) }), put = (f) => p.getByLabel('Evaluations file').setInputFiles(f);
+    await put(page('')); await p.getByText('no list of classes that we can read').waitFor();
+    await put(page(`<tr><td><a href="CourseEvaluations_review.aspx?crn=${past.crn}&amp;termCode=${past.t}">Invented</a></td><td>Invented</td><td>Fall</td><td>x</td><td>4.1</td><td>4.6</td><td>92%</td></tr>`)); await p.getByText('Ratings of 1 class are loaded').waitFor();
+    assert.equal(await p.evaluate(() => window.ran), undefined); assert.equal(asked, 0, 'nothing is loaded from Yale'); assert.ok(!JSON.stringify(await stateOf(p)).includes('4.6'));
+    await t.nav(p, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id); assert.equal(await p.getByRole('link', { name: 'Yale’s course evaluations' }).getAttribute('href'), 'https://oce.law.yale.edu/'); await p.getByRole('columnheader', { name: 'Rating' }).waitFor();
+    assert.deepEqual(s.problems, []);
   },
   async 'backup file restores everything in another browser'(t) {
     const a = await t.open({ state: seeded() });

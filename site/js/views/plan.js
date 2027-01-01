@@ -311,7 +311,7 @@ export function mount(el, { D, store }) {
       btn('', 'Delete this plan', () => { const undo = store.removePlan(p.active); toast(`Deleted ${name}.`, { label: 'Undo', onClick: undo }); }, { 'data-f': 'top|delete' })];
   }
 
-  const share = () => btn('', 'Share plan', async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
+  const printIt = () => btn('', 'Print', () => print(), { 'data-f': 'top|print' }), share = () => btn('', 'Share plan', async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
   function render() {
     if (!dropping) page.style.minHeight = ''; // a shorter page would scroll by itself under the pointer
     const st = S(), phone = matchMedia('(max-width:760px)').matches; if (!st.profile.start) { reqs = null; return setup(); }
@@ -322,7 +322,7 @@ export function mount(el, { D, store }) {
     if (bare.length || gone.some((t) => either(t) || missing(t).length || P.totalUnits(list(t), t, D) !== P.maxUnits(list(t), t, D))) past ??= true; const fold = phone && gone.length > 1 && !past;
     const lost = Object.entries(st.plan).filter(([t, l]) => !ts.includes(t) && l.length).reduce((n, [, l]) => n + l.length, 0);
     mountIn(page, pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change my year', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my year or dates' })),
-      h('div.plan-actions.no-print', oldPlans(), !phone && share())),
+      h('div.plan-actions.no-print', oldPlans(), !phone && [printIt(), share()])),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
     word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('div', word.lead ?? word.text, word.more && h('details', { open: wordOpen, onToggle: (e) => { wordOpen = e.currentTarget.open; } }, h('summary', { 'data-f': 'top|word' }, 'More about this'), word.more))),
     h('div.plan-main', reqs.el, h('div', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, fold && h('button.btn.link.plan-past.no-print', { type: 'button', 'data-f': 'top|past', onClick: () => { past = true; render(); page.querySelector('.plan-board h2').focus(); } }, `Show ${count(gone.length, 'finished term')}`, icon('down')), years.map((y) => [y, fold ? y.terms.filter((t) => t >= D.next) : y.terms]).map(([y, l]) => l.length > 0 && h('section.plan-year', h('h2', { tabindex: '-1' }, y.label), l.map((t) => column(t, all, rows.get(t) ?? [], step))))), room(all), phone && h('p.plan-share.no-print', share()))));

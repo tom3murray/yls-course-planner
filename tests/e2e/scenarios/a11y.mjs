@@ -7,7 +7,7 @@ import { encodeShare, makeBackup } from '../../../site/js/lib/share.js';
 
 const { group, prof } = sample(), used = seeded();
 const [a, b] = clashingPair(), L = termLabel(next), later = '202703';
-const routes = { home: '', next: 'next', courses: 'courses', plan: 'plan', changes: 'changes', course: `course/${group}`, 'course next term': `course/${a.g}`, prof: `prof/${prof}`, profs: 'profs', bid: 'bid', data: 'data', about: 'about' };
+const routes = { home: '', next: 'next', courses: 'courses', plan: 'plan', changes: 'changes', course: `course/${group}`, 'course next term': `course/${a.g}`, prof: `prof/${prof}`, profs: 'profs', bid: 'bid', data: 'data', evals: 'evals', about: 'about' };
 const links = async () => ({ 'shared schedule': 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [a.crn, b.crn], name: 'A' }), 'shared plan': 's/' + await encodeShare({ kind: 'plan', start: used.profile.start, grad: used.profile.grad, plan: used.plan, profile: used.profile }) });
 const focus = (page) => page.evaluate(() => { const e = document.activeElement; return `${e.localName}: ${(e.getAttribute('aria-label') ?? e.textContent).trim()}`; });
 const press = async (page, ...keys) => { for (const k of keys) await page.keyboard.press(k); };
@@ -141,7 +141,7 @@ export default {
     await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course to Fall/ }).first().click(); await d.getByRole('button', { name: 'Show more' }).click(); await kept('Show more', /^button: Add /); await shut();
     await p.getByRole('button', { name: 'Delete this plan' }).click(); await kept('Delete this plan', /^h1/);
     await nav(p, ''); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Try another version' }).click(); await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); await p.getByRole('button', { name: /^Schedule A, / }).click(); await kept('the empty schedule goes when another is opened');
-    await nav(p, 'data'); await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(seeded())) }); await p.getByRole('button', { name: 'Replace with this backup' }).click(); await kept('a backup');
+    await nav(p, 'data'); await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(seeded())) }); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await kept('a backup');
   },
   async 'the focus stays on its row while a long list scrolls and is drawn again'(t) {
     const s = await t.open({ state: seeded() }), p = s.page; await s.goto('courses'); const at = () => p.evaluate(() => document.activeElement.closest('.crow')?.dataset.gid);
