@@ -15,7 +15,7 @@ import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/s
 import { lastSizes, personSaid, sizeSaid, whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, sizesNote, sizesOld, lastSize, recentSize, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
-import { HIGH, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
+import { HIGH, filling, isRunning, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
 import { wayTag, askNow } from '../lib/bids.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
@@ -61,7 +61,7 @@ const timeGroups = (all, legend, tail = '') => [['off', legend, 'times', freeDay
 /** A course that was searched for by its whole name and does not run next term: "property" in a spring, which finds only its neighbors. */
 export function notNow(q, D) {
   const clean = (t) => norm(t).replace(/ law$/, ''), t = clean(q), g = t && [...D.group.values()].find((x) => clean(x.title) === t); if (!g || !g.off.length || g.off.some((o) => o.t === D.next)) return null;
-  return { title: g.title, text: `Not offered in ${termLabel(D.next)}. ${ranWords(g, D)}`, href: `#/course/${encodeURIComponent(g.id)}` };
+  return { title: g.title, text: `${filling(D.next, D) ? 'Not listed yet' : `Not offered in ${termLabel(D.next)}`}. ${ranWords(g, D)}`, href: `#/course/${encodeURIComponent(g.id)}` };
 }
 
 // Remembered while the page stays open, for each view on its own. came: the link that brought the student here, {set, before, hash}, until they come back another way.
@@ -190,7 +190,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const w = (t) => h('span.cw', t), sr = (t) => h('span.sr-only', t), cell = (cls, ...v) => h('div.' + cls, ...v);
   const opens = (fn) => (e) => { if (!e.target.closest('a,button') && !String(getSelection())) fn(e); };
   // In the place of the button, for a course already taken. Taking it again starts from its details, where the button is.
-  function tookIt() { const when = h('span'), el = h('span.ctaken', { hidden: true }, 'Taken', h('small', sr(' in '), when)); el.say = (btn, t) => { btn.hidden = !!t; el.hidden = !t; when.textContent = t ? termLabel(t) : ''; }; return el; }
+  function tookIt() { const when = h('span'), what = h('span'), el = h('span.ctaken', { hidden: true }, what, h('small', sr(' in '), when)); el.say = (btn, t) => { btn.hidden = !!t; el.hidden = !t; what.textContent = t && isRunning(t, D) ? 'Taking' : 'Taken'; when.textContent = t ? termLabel(t) : ''; }; return el; }
   function classRow(o) {
     const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) && !swapping() ? wholeToggle(o, ctx, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', o.yl && 'yearlong', wk ? wk.toLowerCase() : !f && 'no exam or paper listed'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': name, onClick: opens(() => openOffering(o, ctx)) },

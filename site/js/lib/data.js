@@ -1,5 +1,5 @@
 // Loads and indexes site/data. See docs/ARCHITECTURE.md for record shapes.
-import { useDates } from './dates.js';
+import { stillListing, useDates } from './dates.js';
 import { coveredTerms, makeRecord } from './record.js';
 import { clock, setClock } from './format.js';
 export let D = null;
@@ -35,7 +35,7 @@ export function indexCore(core) {
   for (const g of core.groups) for (const a of g.aliases ?? []) if (!d.group.has(a)) d.group.set(a, g); // old links keep working
   d.nextTerm = d.term.get(core.next);
   d.posting ??= []; // terms the school has started to post: [{code, label, count}]. Not in `terms`, and not to plan on yet.
-  d.covered = coveredTerms(d); for (const g of core.groups) g.record = makeRecord(g, d); // when each course ran, counted once
+  d.covered = coveredTerms(d).filter((t) => t !== d.next || !stillListing(t)); for (const g of core.groups) g.record = makeRecord(g, d); // when each course ran, counted once. A term that is still being listed shows no absence yet
   Object.defineProperty(d, 'freshness', { get: () => freshnessOf(d) });
   return d;
 }

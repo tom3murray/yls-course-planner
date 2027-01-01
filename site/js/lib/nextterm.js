@@ -42,7 +42,9 @@ export function edit(s, term, D, fn) {
 const same = (a, b) => (b.g ? a.g === b.g : !a.g && a.custom === b.custom && a.kind === b.kind);
 /** The answer to "Which did you take?" for some of what was asked. It holds in every plan. */
 export function answer(s, term, D, list, yes) {
-  const was = P.askedIn(s, term, D).filter((e) => list.some((x) => same(x, e))); edit(s, term, D, (l) => { if (yes) l.push(...was.map(({ ask, ...e }) => e)); });
+  const was = P.askedIn(s, term, D).filter((e) => list.some((x) => same(x, e))).map((e) => { const l = !e.crn && e.g ? P.sections(e.g, term, D) : []; return l.length === 1 ? { ...e, crn: l[0].crn } : e; });
+  if (P.isAway(s, term)) { for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].flatMap((e) => (!list.some((x) => same(x, e)) ? [e] : yes ? [(({ ask, ...x }) => x)(e)] : [])); (s.sched[term] ??= schedOf(term, s)).done = 1; return; } // credit from another school
+  edit(s, term, D, (l) => { if (yes) l.push(...was.map(({ ask, ...e }) => e)); });
   if (!yes) for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].filter((e) => !(e.ask && list.some((x) => same(x, e))));
 }
 export const whole = (s, terms, D) => ({ ...s, plan: { ...s.plan, ...Object.fromEntries(terms.map((t) => [t, entriesOf(s, t, D)])) } }); // for helpers that read state.plan

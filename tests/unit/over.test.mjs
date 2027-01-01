@@ -1,8 +1,9 @@
 // "Finished" is a matter of the calendar, not of which semester the site plans: it moves on in June and October, and exams end in May and December.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { setClock } from '../../site/js/lib/format.js'; import { termOver, lastDay, TERM_DATES } from '../../site/js/lib/dates.js'; import { indexCore } from '../../site/js/lib/data.js';
+import { audit, dependsOn } from '../../site/js/lib/requirements.js'; import { progress, reqsView, takenText } from '../../site/js/components/reqs.js';
+import { nextTermCode, setClock } from '../../site/js/lib/format.js'; import { termOver, lastDay, TERM_DATES } from '../../site/js/lib/dates.js'; import { indexCore } from '../../site/js/lib/data.js';
 import { blank, termsOf } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js'; import { matcher, newsFor } from '../../site/js/lib/changes.js'; import { publishedChanges } from '../../scripts/changes.mjs';
-const on = (day) => setClock(Date.parse(day + 'T17:00:00Z'), true);
+const on = (day) => setClock(0, true) && setClock(Date.parse(day + 'T17:00:00Z'), true);
 const O = (t, crn, g, x = {}) => ({ t, crn, g, title: g, prof: ['A B'], u: 3, req: [], m: [], ...x }), T = (code) => ({ code, label: code });
 const site = (next, offerings) => indexCore({ next, terms: [...new Set(offerings.map((o) => o.t))].sort().map(T), offerings, profs: [], groups: [...new Set(offerings.map((o) => o.g))].map((id) => ({ id, title: id, offered: offerings.filter((o) => o.g === id).map((o) => `${o.t}-${o.crn}`) })) });
 const both = [['202703', '202801', '2027-10-20', '2027-12-22', '2027-12-23'], ['202801', '202803', '2028-04-20', '2028-05-17', '2028-05-18']]; // running, planned, a day after the switch, the last exam day, the day after
@@ -27,4 +28,19 @@ test('the list of changes keeps those of the running term made after add/drop', 
 test('a plan can be twenty terms long, and is as short as before for everyone else', () => {
   const s = blank(); s.profile = { start: '202603', grad: '203601', joint: true }; assert.equal(termsOf(s).at(-1), '203601'); assert.equal(termsOf(s).length, 20);
   s.profile = { start: '202603', grad: null, joint: false }; assert.equal(termsOf(s).length, 6);
+});
+test('a class that is running is "Taking now", and its units are neither taken nor planned', () => {
+  for (const [t, next, mid, , after] of both) { const D = site(next, [O(t, '1', 'ethics', { req: ['pr'] }), O(t, '2', 'other'), O(next, '3', 'later')]), s = blank(); s.profile = { start: '202603', grad: '202901', joint: false }; s.sched[t] = { active: 0, done: 1, list: [{ name: 'A', picks: ['1', '2'] }] }; s.plan[t] = [{ g: 'ethics', crn: '1' }, { g: 'other', crn: '2' }];
+    const look = () => { const i = audit(s, D).items, pr = i.find((x) => x.id === 'pr'); return [pr.status, progress(pr), pr.text.split(':')[0], takenText(i[0], s, D).includes('6 taking now')]; };
+    on(mid); assert.deepEqual(look(), ['ontrack', 'Taking now', 'Taking now', true]); on(after); assert.deepEqual(look(), ['done', 'Done', 'Taken', false]); }
+});
+test('the date of the first paper has passed when it has, whichever term is planned', () => {
+  const s = blank(); s.profile = { start: '202603', grad: '202901', joint: false }; const wd = (next) => audit(s, site(next, [O(next, '3', 'later')])).items.find((i) => i.id === 'writingdeadline'), view = (next) => reqsView(s, site(next, [O(next, '3', 'later')]));
+  on('2028-06-15'); assert.deepEqual([wd('202803').due, wd('202803').passed], ['August 1, 2028', false]); on('2028-08-01'); assert.equal(wd('202803').passed, false); on('2028-08-02'); assert.equal(wd('202803').passed, true); assert.equal(wd('202801').passed, true);
+  on('2028-06-15'); assert.doesNotMatch(JSON.stringify(view('202803')), /was due|Was due/);
+});
+test('until bidding opens, a course that is missing from the new term is not listed yet, and nobody is told to move it', () => {
+  for (const [next, early, later] of [['202703', '2027-06-05', '2027-07-01'], ['202801', '2027-10-15', '2027-10-25']]) { const ran = ['202303', '202401', '202403', '202501', '202503', '202601'], off = [...ran.map((t, i) => O(t, '5' + i, 'mine')), O(next, '3', 'later')];
+    on(early); let D = site(next, off), c = P.conflict('mine', next, null, D, [nextTermCode(next), nextTermCode(nextTermCode(next))], blank()); assert.deepEqual([c.short, c.better], ['Not listed yet', null]); assert.ok(!D.covered.includes(next)); assert.equal(dependsOn({ g: 'mine' }, next, blank(), D).text, 'Not listed yet');
+    on(later); D = site(next, off); c = P.conflict('mine', next, null, D, [], blank()); assert.match(c.short, /^Not listed in /); assert.ok(D.covered.includes(next)); }
 });

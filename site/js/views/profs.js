@@ -2,7 +2,7 @@
 import { h, mountIn } from '../lib/dom.js';
 import { lastName, termLabel } from '../lib/format.js';
 import { partOfCourse } from '../lib/filters.js';
-import { effectiveTerm, fullName, offeringOf, termCodes } from '../lib/planops.js';
+import { effectiveTerm, filling, fullName, offeringOf, termCodes } from '../lib/planops.js';
 import { lastSize, lastWords, loadSizes, sizeOf, sizesLoaded, sizesNote, sizesOld, smallGroup } from '../lib/sizes.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { isTopic, makeSearch, norm, smallSays, SUBJECTS } from '../lib/search.js';
@@ -77,7 +77,7 @@ export async function mount(el, { D, store, params }) {
   const said = h('p.sr-only', { role: 'status' }); let shown = { now: [], near: [], before: [] }, plain = false, small = '';
   function draw() { // plain: a name was searched for, and the best match comes first
     const by = (l) => (plain ? l : [...l].sort(ORDER[aged ? 'name' : view.sort])), { now, near, before } = shown, n = now.length + near.length + before.length; order.value = view.sort; sort.parentElement.hidden = plain || aged || n < 3; invalidateRows();
-    list.set([...(now.length ? [{ head: `Teaching in ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: small ? 'Taught a first-year small group' : topic ? 'Taught before' : `Not teaching in ${name}`, n: before.length, sub: small || `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
+    list.set([...(now.length ? [{ head: `Teaching in ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: small ? 'Taught a first-year small group' : topic ? 'Taught before' : filling(D.next, D) ? `Nothing listed for ${name} yet` : `Not teaching in ${name}`, n: before.length, sub: small || `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
   }
   // ---- the page as it opens
   let front = null; const home = h('div.prof-home');

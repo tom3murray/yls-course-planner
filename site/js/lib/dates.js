@@ -21,3 +21,5 @@ export function useDates({ dates, grading, rules, degree } = {}) { if (degree) c
 export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + ({ '03': '-12-31', '02': '-08-31' }[t.slice(4)] ?? '-05-31');
 /** THE ONE CLOCK RULE for "finished": a term is over once its last exam day has passed. That another term is being planned (D.next) says nothing of it: the site moves on months before. */
 export const termOver = (t, today = yaleDay()) => today > lastDay(t);
+/** Is the school still adding classes to a coming term? Until bidding opens, as a rule on June 25 or October 22 (lib/bids.js). A course that is missing then is "Not listed yet". */
+export const stillListing = (t, today = yaleDay()) => today < (t.endsWith('03') ? t.slice(0, 4) + '-06-25' : `${t.slice(0, 4) - 1}-10-22`);
