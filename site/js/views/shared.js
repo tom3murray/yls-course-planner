@@ -3,7 +3,7 @@ import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
 import { andList, brief, date, lastName, surnames, termLabel, timeRange, DAYS_LONG } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { worksOfTerm } from '../lib/usual.js';
-import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
 import { cardLine } from '../components/addplan.js';
 import { audit } from '../lib/requirements.js';
 import { countsAs, shownNotes } from '../lib/plannotes.js';
@@ -216,6 +216,6 @@ function plan(el, { D, store: own_, data, mark }) {
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
     (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : any ? 'Your plan already has all of these.' : 'These terms are over, so this plan can be read but not copied.'),
     h('div.shared-plan', reqs && reqs.el, board), sheet,
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
+    sizesNote(D) && h('p.small.muted', sizesNote(D)), terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
 }
