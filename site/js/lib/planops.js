@@ -19,9 +19,14 @@ export const asksEither = (start, l) => start >= '202403' && start < '202503' &&
 // Older versions filled in today's five for everyone. Untouched, that list says nothing about Torts. A Fall 2024 student who names Torts has it last on the list.
 export const wrongFirst = (start, l) => !!start && start < '202503' && !!l?.some((e) => e.g === TORTS) && l.every((e) => REQUIRED.includes(e.g) && !e.crn) && (start < '202403' || l.at(-1).g !== TORTS);
 export const isPrefill = (start, l) => !!l && (wrongFirst(start, l) || (l.length === requiredOf(start).length && l.every((e) => requiredOf(start).includes(e.g) && !e.crn)));
-export const KINDS = { research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', field: 'Externship fieldwork', outside: 'Course outside the Law School', language: 'Foreign language class', group: 'Reading group', class: 'Law School class not chosen yet, or not in our list' };
+export const KINDS = { research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', field: 'Externship fieldwork', outside: 'Course outside the Law School', language: 'Foreign language class', visit: 'Semester at another law school', group: 'Reading group', class: 'Law School class not chosen yet, or not in our list' };
 export const LOW = 12, HIGH = 16;
 export const WEAK = 0.25;
+
+/** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */
+export const isVisit = (s, term) => !!s.plan[term]?.some((e) => e.kind === 'visit');
+/** The terms a student spends here. */
+export const isHere = (s, term) => !isAway(s, term) && !isVisit(s, term);
 
 // ---- terms and years
 export const addTerms = (code, n) => { let c = code; for (let i = 0; i < n; i++) c = nextTermCode(c); return c; };
@@ -95,7 +100,7 @@ export function staysOf(state, gid, D) {
 /** The term a yearlong course started in, when `term` is its second one. Else null. */
 export const startOf = (state, gid, term, D) => staysOf(state, gid, D).find((x) => x.end === term)?.start ?? null;
 /** Can a student be enrolled in this term? Yes too when we do not know their years. */
-const hasTerm = (state, t) => { const span = termsOf(state); return !isAway(state, t) && (!span.length || span.includes(t)); };
+const hasTerm = (state, t) => { const span = termsOf(state); return isHere(state, t) && (!span.length || span.includes(t)); };
 /** The second term that a yearlong course in `term` still lacks in the plan, or null. */
 export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
 /** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */
@@ -234,7 +239,7 @@ export function leaveRoom(state, g, D) {
   saveRoom(state, all, D); return e;
 }
 // What the student hopes for, in words. A paper or a reading has a supervisor.
-export const supervised = (e) => !e.g && (['research', 'reading'].includes(e.kind) || ['saw', 'sp'].includes(e.tag) || (!e.kind && /supervis|paper|writing/i.test(e.custom ?? '')));
+export const supervised = (e) => !e.g && !['outside', 'language', 'visit', 'student', 'group'].includes(e.kind) && (['research', 'reading'].includes(e.kind) || ['saw', 'sp'].includes(e.tag) || (!e.kind && /supervis|paper|writing/i.test(e.custom ?? '')));
 export const hopeText = (e) => (!e.prof ? '' : supervised(e) ? `Supervisor: ${e.prof}` : `Hoping for ${e.prof}`);
 // Where a course is, for lists and filters: null, { term }, { term, taken: true }, or { want: true, season, rank } with rank 1 on top of its group (room: true, its older name, stays).
 let where = null; subscribe(() => { where = null; });

@@ -20,7 +20,7 @@ test('what is left and what is missing always agree: left is never claimed where
   assert.equal(creditFail({ ...i, status: 'done', have: 51, planned: 0 }).line, '');
 });
 test('the unit limits are the same list for everyone, and one that breaks leaves it for the requirements', () => {
-  const ids = (s) => reqsView(s, D).limits.map((i) => i.id), all = LIMITS.filter((id) => id !== 'language'); assert.deepEqual(ids(me({})), all); assert.deepEqual(ids(me({ 202703: [e(3, 'research')] })), all);
+  const ids = (s) => reqsView(s, D).limits.map((i) => i.id), all = LIMITS.filter((id) => !['language', 'visit'].includes(id)); assert.deepEqual(ids(me({})), all); assert.deepEqual(ids(me({ 202703: [e(3, 'research')] })), all);
   const s = me({ 202703: [e(6, 'student'), e(11)] }), v = reqsView(s, D); assert.deepEqual(v.limits.map((i) => i.id), all.filter((id) => !['load', 'student'].includes(id)));
   assert.equal(missing(v.rows.find((i) => i.id === 'student')), '6 units, only 5 count'); assert.equal(missing(v.rows.find((i) => i.id === 'load')), 'Fall 2027 has 17 units, and 16 is the most');
   for (const i of reqsView(me({}), D).limits) { const { text, mine } = limitOf(i); assert.match(text, /^(\d+ to \d+|At (most|least) \d+) units/); assert.ok(mine); }
