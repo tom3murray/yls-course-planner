@@ -45,8 +45,8 @@ Unit tests run in CI on the frozen `tests/fixtures/core.json`, so a new term can
 
 ## Module interfaces (stubs exist; the owner fills them in without changing signatures)
 - `components/vlist.js` `vlist({items, render(item,i)->node, key(item), estimate, empty}) -> {el, set(items)}` windowed list.
-- `lib/search.js` `makeSearch(D) -> {offerings(term,q), groups(q), profs(q)}` ranked arrays, or `null` for an empty query. Understands student shorthand (crim pro, biz orgs, admin, con law, fed courts, IP, T&E, PR).
-- `lib/filters.js`: next term's filters, and `toAddress`/`fromAddress` for `#/courses/plan=in&size=small`. `lib/longfilters.js` `longFilters({D, state, where}) -> {pick(rows, f, all) -> {yes, maybe}, tally(rows, f, all), forget()}`: the long-term ones; `maybe` holds rows our record cannot answer for.
+- `lib/search.js` `makeSearch(D) -> {offerings(term,q), groups(q), profs(q)}` ranked arrays, or `null` for an empty query. Understands student shorthand (crim pro, biz orgs, admin, con law, fed courts, IP, T&E, PR) and topics (`TOPICS`, whose words are also looked for in descriptions). `why(q) -> (title) => words or ''`, `wantsDesc(q, term?)`, `searchDesc(terms, q) -> [{o, n, quote()}]`.
+- `lib/filters.js`: `otherHalf(o, D)`, `lineOf(o, D)` and `wholeOf(o, D)` make one line of a clinic and its fieldwork, `waysIn(o, how)` says how to enroll; next term's filters, and `toAddress`/`fromAddress` for `#/courses/plan=in&size=small`. `lib/longfilters.js` `longFilters({D, state, where}) -> {pick(rows, f, all) -> {yes, maybe}, tally(rows, f, all), forget()}`: the long-term ones; `maybe` holds rows our record cannot answer for.
 - `lib/schedule.js` `clashesWith(o, list)`, `conflicts(list) -> [[a,b]]`, `examIssues(list) -> [{k:'overlap'|'sameday'|'backtoback', a, b, text}]`, `totals(list) -> {lo,hi,count,graded,days:Set,exams,papers}`.
 - `components/week.js` `week({offerings, ghost?, onPick(o)?, compact?}) -> {el, set({offerings, ghost})}`; `ghost` is an offering previewed on hover.
 - `components/offer.js` `offeringRow(o, {D, store, term, onChange?})`, `openOffering(o, {D, store})` detail dialog. Used by every view that shows an offering.

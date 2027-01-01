@@ -2,7 +2,7 @@
 @media screen and (max-width:760px){
 /* A dialog is a sheet from the bottom edge. Swipe its top down to close it. --kb and --seen: what the keyboard covers and what it leaves (lib/phone.js). */
 .dialog.dialog.dialog{margin:auto 0 var(--kb,0px);width:100%;max-width:100%;max-height:calc(var(--seen,100dvh) - 28px - env(safe-area-inset-top));border-radius:18px 18px 0 0;scrollbar-width:none;overflow-anchor:none}
-.dialog.dialog.dialog:has(input[type=search],.dates){height:calc(var(--seen,100dvh) - 28px)}/* one height, so that nothing jumps while a list gets shorter */
+.dialog.dialog.dialog:has(input[type=search],.dates,.cfilters){height:calc(var(--seen,100dvh) - 28px)}/* one height, so that nothing jumps while a list gets shorter */
 .dialog .dialog-head{padding:18px 8px 6px 16px;touch-action:none;z-index:3}.dialog-head::before{content:"";position:absolute;top:7px;left:calc(50% - 18px);width:36px;height:4px;border-radius:2px;background:var(--edge);opacity:.55}.dialog-head .btn{border:0;background:none}
 .dialog .dialog-body{padding:0 16px max(20px,env(safe-area-inset-bottom))}.offer-foot,.plan-pickfoot,.plan-edit-foot{--gap:max(12px,env(safe-area-inset-bottom))}
 .dialog .offer-foot{margin:0 -16px calc(-1*max(20px,env(safe-area-inset-bottom)));padding:10px 16px calc(var(--gap) - 6px)}.plan-dlg :is(.plan-pickfoot,.plan-edit-foot).stack,.plan-dlg .plan-pickfoot.plan-pickfoot,.plan-dlg .plan-edit-foot.plan-edit-foot{margin:0 -16px calc(-1*max(20px,env(safe-area-inset-bottom)));padding:10px 16px var(--gap);z-index:2}

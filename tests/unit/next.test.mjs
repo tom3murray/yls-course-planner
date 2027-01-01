@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { NONE, askedFor, keeps, byTitle, bySize, 
-countFilters, toAddress, fromAddress } from '../../site/js/lib/filters.js';
+countFilters, toAddress, fromAddress, otherHalf, lineOf, wholeOf, waysIn } from '../../site/js/lib/filters.js';
 import { unitLine } from '../../site/js/lib/schedule.js';import { nameOf, workOf, limitOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
 import { honorsWords, curve } from '../../site/js/lib/honors.js';
 import { tones, shortTitle, fitWord } from '../../site/js/components/week.js';
@@ -98,4 +98,17 @@ test('enrollment and the Honors cap in one line, with no more than the record su
   assert.equal(c({}, past(13)).short, 'At most 40% get Honors if over 15 enroll', 'many seats, so one small year promises nothing'); assert.equal(c({}, past(40, { was: 'a larger class' })).short, 'At most 40% get Honors if over 15 enroll');
   assert.equal(c({ cap: 12 }).text, 'No past enrollment, 12 seats. Usually no limit on Honors, confirm on YLS:Courses.'); assert.match(c({}, past(20, { sameProf: false })).text, /^20 enrolled last time \(Spring 2026, with Lee\)\./);
   assert.match(c({}, past(73, { newer: past(58) })).text, /^73 enrolled when Lee last taught it \(Spring 2026\)\./); assert.equal(c({ gm: 3 }, past(25)).short, 'Credit/fail'); assert.equal(c({ hl: 3 }, past(25)).short, 'No limit on Honors');
+});
+
+test('a clinic with its fieldwork is one line, with both halves added up', () => {
+  const s = { id: 't-1', t: 't', crn: '1', title: 'Housing Clinic: Seminar', u: 2, m: [[2, 610, 720]], req: ['exp'], pair: ['2'] }, f = { id: 't-2', t: 't', crn: '2', title: 'Housing Clinic: Fieldwork', u: 2, m: [[5, 600, 660]], req: ['exp', 'nodrop'], pair: ['1'] };
+  const adv = { id: 't-3', t: 't', crn: '3', title: 'Advanced Housing Clinic: Seminar', u: 1, m: [], req: [], pair: ['4'] }, alone = { id: 't-4', t: 't', crn: '4', title: 'Advanced Housing Clinic: Fieldwork', u: 1, u2: 4, m: [], req: [] };
+  const D = { offering: new Map([s, f, adv, alone].map((x) => [x.id, x])) }, w = wholeOf(s, D);
+  assert.equal(lineOf(f, D), s); assert.equal(lineOf(s, D), s); assert.equal(w.title, 'Housing Clinic'); assert.equal(w.u, 4); assert.equal(w.u2, undefined); assert.deepEqual(w.m, [[2, 610, 720], [5, 600, 660]]); assert.deepEqual(w.req, ['exp', 'nodrop']); assert.equal(w.half, f);
+  assert.equal(otherHalf(adv, D), null); assert.equal(lineOf(alone, D), alone, 'a fieldwork that may be taken alone keeps its line'); assert.equal(wholeOf(alone, D), alone);
+});
+test('how to enroll: a clinic is judged by the words its row shows', () => {
+  const c = { id: 'c', en: 'clinic', title: 'X Clinic', u: 4, m: [], req: [] }, f = (...en) => ({ ...NONE, en }), by = (how) => ({ ways: (o) => waysIn(o, how) });
+  assert.equal(keeps(c, f('permission'), by('Permission and application')), true); assert.equal(keeps(c, f('application'), by('Permission and application')), true); assert.equal(keeps(c, f('permission'), by('Application')), false);
+  assert.equal(waysIn(c, 'See YLS:Courses'), null); assert.equal(keeps(c, f('open', 'limited', 'permission', 'application'), by('See YLS:Courses')), false); assert.deepEqual(waysIn({ en: 'limited' }), ['limited']);
 });

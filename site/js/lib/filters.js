@@ -21,8 +21,28 @@ const SIMULATION = /trial practice|pretrial litigation|simulat|crisis management
 export const PARTS = ['Classes', 'Clinics', 'Reading groups, workshops, research'], PART = { class: 0, clinic: 1, group: 2 };
 export const partOfCourse = (title, l) => (l.some(isClinic) || /fieldwork|externship|legal partnership/i.test(title) ? 1 : /directed (research|reading)|supervised|independent (writing|study|research)|reading group|rdggrp/i.test(title) || (/forum|colloquium|workshop/i.test(title) && !l.some((o) => o.req?.includes('exp'))) ? 2 : 0);
 export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)) && !SIMULATION.test(o.title);
+// ---- a clinic whose seminar and fieldwork are taken together is one line of the list
+const wholes = new WeakMap();
+/** The other half of a class next term: the fieldwork of a seminar, or the seminar of a fieldwork. Null unless the catalog ties exactly these two to each other. */
+export function otherHalf(o, D) {
+  if (!wholes.has(D)) wholes.set(D, new Map()); const m = wholes.get(D); if (m.has(o.id)) return m.get(o.id);
+  const to = (x) => (x?.pair?.length === 1 ? D.offering.get(`${x.t}-${x.pair[0]}`) : null), x = to(o), field = (y) => /fieldwork/i.test(y.title);
+  m.set(o.id, x && to(x) === o && field(x) !== field(o) ? x : null); return m.get(o.id);
+}
+/** The class that stands in the list for this one: a fieldwork stands on its seminar's line. */
+export const lineOf = (o, D) => (/fieldwork/i.test(o.title) ? otherHalf(o, D) : null) ?? o;
+/** What the line says, both halves added up. half: the fieldwork. A class without one is itself. */
+export function wholeOf(o, D) {
+  const f = otherHalf(o, D); if (!f) return o; const hi = (o.u2 ?? o.u) + (f.u2 ?? f.u), u = o.u + f.u;
+  return { ...o, title: o.title.replace(/:? *\bseminar$/i, ''), half: f, u, u2: hi > u ? hi : undefined, m: [...o.m, ...f.m.filter((x) => !o.m.some((y) => x.join() === y.join()))], req: [...new Set([...(o.req ?? []), ...(f.req ?? [])])] };
+}
+/** The ways into a class: 'open', 'limited', 'permission', 'application'. how: what its row and details say of a clinic (enrollHow in components/offer.js). Null when they do not say. */
+export function waysIn(o, how = '') {
+  if (o.en !== 'clinic') return [o.en];
+  const l = ['permission', 'application'].filter((w) => how.toLowerCase().includes(w)); return l.length ? l : null;
+}
 /** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
-export function keeps(o, f, { picks = [], size, swap, planned } = {}) {
+export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
   if (f.at && swap && (o.id === swap.id || !clashesWith(o, [swap]).length || clashesWith(o, picks.filter((p) => p.id !== swap.id)).length)) return false;
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
@@ -32,7 +52,7 @@ export function keeps(o, f, { picks = [], size, swap, planned } = {}) {
   if (f.fit && clashesWith(o, picks).length) return false;
   if (f.size.length) { const n = size?.(o), at = o.cap <= 15 ? 'small' : n != null ? bucket(n) : null; if (!f.size.includes(at)) return false; }
   if (f.units.length && !f.units.some((u) => inUnits(o, u))) return false;
-  if (f.en.length && !f.en.includes(o.en)) return false;
+  if (f.en.length && !(ways(o) ?? []).some((w) => f.en.includes(w))) return false;
   if (f.work.length && !works(o.ev).some((w) => f.work.includes(w === 'paper' ? 'noexam' : w))) return false;
   if (f.nocap && !['none', 'maybe'].includes(honorsStatus(o).k)) return false;
   return !f.req.length || f.req.some((k) => counts(o, k));

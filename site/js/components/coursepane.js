@@ -19,6 +19,11 @@ export function usualLine(g, D) {
   return [often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
 }
 
+/** Torts and Regulation beside Torts and Regulation I: the catalog says that the first also satisfies the "Torts and Regulation graduation requirement", which the second is the first-term class for. '' for any other course. */
+export function sameNeed(g, D) {
+  const need = (x) => /^torts and regulation/i.test(x.title), first = (x) => x.off.at(-1)?.req?.includes('first'); if (!need(g) || first(g)) return '';
+  const other = D.groups.find((x) => x !== g && need(x) && first(x)); return other ? `Meets the same requirement as ${other.title.replace(/ I$/, "\u00a0I")}` : '';
+}
 /** What to expect of the next fall and spring that the catalog does not reach, in one line: "Our estimate: likely in Fall 2027 with Jolls, and in Spring 2028 with Parrillo." '' for a course that was divided, since its parts go on. */
 export function aheadLine(g, D) {
   if (D.groups.some((x) => x.was === g.id)) return ''; const a = nextTermCode(D.next), both = [a, nextTermCode(a)]; let said = '';
@@ -76,7 +81,7 @@ export function openCourse(g, ctx, stay) {
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
   let now = g, foot, grid, line;
   // How to get in, and whether one can get out: for a clinic that decides more than who teaches it. Its description says how, and is read once the pane is open.
-  const rulesOf = (x) => { const o = x.off.at(-1), way = o.en === 'clinic' ? (texts.get(o.t) ? howIn(texts.get(o.t)[o.crn]) : '') : o.en === 'permission' ? 'Needs the instructor’s permission' : '', l = [P.halfOf(x.id, D) && 'The seminar and the fieldwork are taken together', way, o.req.includes('nodrop') && 'You cannot drop it once you enroll'].filter(Boolean); return l.length > 0 && h('p', l.join('. ') + '.'); };
+  const rulesOf = (x) => { const o = x.off.at(-1), way = o.en === 'clinic' ? (texts.get(o.t) ? howIn(texts.get(o.t)[o.crn]) : '') : o.en === 'permission' ? 'Needs the instructor’s permission' : '', l = [P.halfOf(x.id, D) && 'The seminar and the fieldwork are taken together', way, o.req.includes('nodrop') && 'You cannot drop it once you enroll', sameNeed(x, D)].filter(Boolean); return l.length > 0 && h('p', l.join('. ') + '.'); };
   const learn = (x) => { const o = x.off.at(-1); if (o.en === 'clinic' && !texts.has(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); if (body.isConnected) draw(); }).catch(() => {}); };
   const draw = () => { mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), h('p', aheadLine(now, D))); };
   const fill = () => { grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, foot); draw(); };

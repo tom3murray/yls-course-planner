@@ -1,3 +1,4 @@
+import { lineOf } from '../../../site/js/lib/filters.js';
 import { readFile } from 'node:fs/promises';
 import { assert, seeded, sample, next, data, stateOf, mainText, nav } from '../helpers.mjs';
 import { meets, units, termLabel, ENROLL } from '../../../site/js/lib/format.js';
@@ -93,7 +94,7 @@ export default {
   async 'in the last term a requirement leads to the classes listed for it'(t) {
     const s = await t.open({ state: { v: 1, profile: { start: `${+next.slice(0, 4) - 3}03`, grad: next } } }), p = s.page; await s.goto('plan');
     await p.getByRole('button', { name: /^Cross-cultural competency/ }).click(); await p.waitForFunction(() => location.hash === '#/next/req=ccc'); await p.locator('article[data-crn], .crow').first().waitFor();
-    const want = data.byTerm.get(next).filter((o) => o.req.includes('ccc')).length; assert.ok(want > 5); assert.match(await p.getByRole('button', { name: /^All \d+/ }).innerText(), new RegExp(`\\b${want}\\b`));
+    const want = new Set(data.byTerm.get(next).filter((o) => o.req.includes('ccc')).map((o) => lineOf(o, data))).size; /* a clinic and its fieldwork are one line */ assert.ok(want > 5); assert.match(await p.getByRole('button', { name: /^All \d+/ }).innerText(), new RegExp(`\\b${want}\\b`));
     await p.goBack(); await p.getByRole('button', { name: /^Cross-cultural competency/ }).waitFor();
   },
   async 'a third-year student moves a clinic, marks a requirement as done and chooses units on the term'(t) {
