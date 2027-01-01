@@ -15,9 +15,12 @@ export const CAUSES = {
   build: ['The new course data did not pass the checks', 'Open the linked run and read the "Check the data" step. Ask Claude Code to fix it with that message.'],
   log: ['The catalog\'s own change log could not be read', 'Usually nothing: the course list itself is current, and changes are still found by comparing it with the last read. If this issue stays open for a week, the Change Log tab was probably redesigned. ' + LAYOUT],
   save: ['New course data was published but could not be saved to the repository', 'Check that Actions may write to the main branch (Settings, Actions, General, Workflow permissions) and that no branch rule blocks it.'],
-  deploy: ['The website could not be published', 'Open the linked run and try "Re-run failed jobs". If it fails again, check Settings, Pages: the source must be "GitHub Actions".'],
-  stale: ['The live website has not been updated lately', 'Open the Actions tab. If "Update and publish" is disabled, enable it. Then run it by hand.'],
+  deploy: ['The website could not be published', 'Open the linked run and try "Re-run failed jobs". If it fails again, check Settings, Pages: the source must be "GitHub Actions". If a job stops before its first step, ask Claude Code to "renew the actions in .github/workflows/site.yml".'],
+  stale: ['The live website has not been updated lately', 'Open the Actions tab. If "Update and publish" or "Clock" is disabled, enable it. Then run "Update and publish" by hand.'],
+  stopped: ['The update stopped before it could finish', 'Open the linked run and "Re-run failed jobs". If a job stops before its first step, an add-on action it names was probably retired by GitHub: ask Claude Code to "renew the actions in .github/workflows/site.yml".'],
   site: ['The live website or its course list is not reachable', 'Open the website. If it does not load, run "Update and publish" by hand and check Settings, Pages.'],
+  tests: ['New code did not pass its tests, so it is not on the website', 'Open the linked run and read "Pick the code to publish". The website stays on the code that passed last, and its course list is still updated. Ask Claude Code to fix it with that message.'],
+  test: ['Test alert: nothing is wrong', 'Nothing: this only checks that alerts reach you. The issue closes by itself.'],
   unknown: ['The catalog reader stopped with an unexpected error', LAYOUT],
 };
 export const say = (cause, detail = '') => ({ cause, title: (CAUSES[cause] ?? CAUSES.unknown)[0], todo: (CAUSES[cause] ?? CAUSES.unknown)[1], detail, kept: KEPT });
