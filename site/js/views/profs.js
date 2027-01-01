@@ -3,7 +3,7 @@ import { h, mountIn } from '../lib/dom.js';
 import { lastName, nextTermCode, termLabel } from '../lib/format.js';
 import { partOfCourse } from '../lib/filters.js';
 import { effectiveTerm, fullName, offeringOf, termCodes } from '../lib/planops.js';
-import { lastSize, lastWords, loadSizes, sizeOf, sizesLoaded, smallGroup } from '../lib/sizes.js';
+import { lastSize, lastWords, loadSizes, sizeOf, sizesLoaded, sizesNote, sizesOld, smallGroup } from '../lib/sizes.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { isTopic, makeSearch, norm, smallSays, SUBJECTS } from '../lib/search.js';
 import { backLink } from '../components/back.js';
@@ -65,11 +65,11 @@ export async function mount(el, { D, store, params }) {
   // Back to this page finds its search again. Opened anew, as from the Menu, it starts empty.
   const at = history.state?.vk; if (!at || view.at !== at) Object.assign(view, { at, q: '', sort: params[0] === 'all' ? 'name' : 'big' }); let idle = false, topic = null;
   if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]);
-  const search = makeSearch(D), name = termLabel(D.next), own = myProfs(store.get(), D), subject = SUBJECTS.find((s) => slug(s) === params[0]), mine = params[0] === 'mine' && own.length > 0, every = params[0] === 'all', one = subject || mine || every;
+  const aged = sizesOld(D), search = makeSearch(D), name = termLabel(D.next), own = myProfs(store.get(), D), subject = SUBJECTS.find((s) => slug(s) === params[0]), mine = params[0] === 'mine' && own.length > 0, every = params[0] === 'all', one = subject || mine || every;
   function row({ p, main, rest }) {
     const on = main[0].t === D.next, teaches = on || rest.some((x) => x.t === D.next), [l, more] = some(main), hit = (x) => !!topic?.ids.has(x.id), [first_, rest_] = some([...expected(p, D)].sort((a, b) => hit(b) - hit(a))), soon = first_.sort((a, b) => a.t.localeCompare(b.t)), [also, others] = some(rest);
     return h('article.prof-row', h('h3', h('a', { href: '#/prof/' + encodeURIComponent(p.id) }, p.name), !on && h('small', teaches ? `Other classes in ${name}` : `Not in ${name}`)),
-      h('ul', l.map((x) => h('li', h('span', x.title), h('span.prof-n', x.n ? [h('b', x.n), h('span.sr-only', ' enrolled'), x.says ?? ` in ${termLabel(x.at)}`] : on ? sizesLoaded() && 'Not known' : termLabel(x.t)))), more > 0 && h('li', h('span.muted', `and ${more} more`))),
+      h('ul', l.map((x) => h('li', h('span', x.title), h('span.prof-n', x.n ? [h('b', x.n), h('span.sr-only', ' enrolled'), x.says ?? ` in ${termLabel(x.at)}`] : on ? sizesLoaded() && !aged && 'Not known' : termLabel(x.t)))), more > 0 && h('li', h('span.muted', `and ${more} more`))),
       h('div.prof-later', soon.length ? [soon.map((x) => h('p', h('b', termLabel(x.t)), `: ${x.title}${x.tail ? `, ${x.tail}` : ''}, ${x.chance.toLowerCase()}`)), rest_ > 0 && h('p', `and ${rest_} more`)] : also.length > 0 && h('p', `Taught before: ${also.map((x) => x.title).join('; ')}${others ? `; and ${others} more` : ''}`)));
   }
   const cols = () => h('div.prof-cols', { 'aria-hidden': 'true' }, h('span', 'Professor'), h('span', 'Classes'), h('span', 'Enrolled last time'), h('span', 'After that, our estimate'));
@@ -79,7 +79,7 @@ export async function mount(el, { D, store, params }) {
   const order = h('select', { onChange: () => { view.sort = order.value; draw(); } }, [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'By last name']].map(([v, t]) => h('option', { value: v }, t))), sort = h('label.csort', 'Order', order), table = h('div.prof-table', h('div.prof-order', sort), cols(), list.el);
   const said = h('p.sr-only', { role: 'status' }); let shown = { now: [], near: [], before: [] }, plain = false, small = '';
   function draw() { // plain: a name was searched for, and the best match comes first
-    const by = (l) => (plain ? l : [...l].sort(ORDER[view.sort])), { now, near, before } = shown, n = now.length + near.length + before.length; order.value = view.sort; sort.parentElement.hidden = plain || n < 3; invalidateRows();
+    const by = (l) => (plain ? l : [...l].sort(ORDER[aged ? 'name' : view.sort])), { now, near, before } = shown, n = now.length + near.length + before.length; order.value = view.sort; sort.parentElement.hidden = plain || aged || n < 3; invalidateRows();
     list.set([...(now.length ? [{ head: `Teaching in ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: small ? 'Taught a first-year small group' : topic ? 'Taught before' : `Not teaching in ${name}`, n: before.length, sub: small || `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
   }
   // ---- the page as it opens
@@ -87,7 +87,7 @@ export async function mount(el, { D, store, params }) {
   function drawHome() {
     const here = D.profs.filter((p) => p.off.some((o) => o.t === D.next)), twice = new Map(); for (const p of D.profs) twice.set(last(p), (twice.get(last(p)) ?? 0) + 1); const call = (p) => (twice.get(last(p)) > 1 ? p.name : last(p));
     const who = ({ now, near }) => { // one name for each class first, so that a clinic with five teachers is not the whole answer
-      const l = [now, near].flatMap((x) => { const seen = new Set(), sorted = [...x].sort((a, b) => a.main[0].part - b.main[0].part || ORDER.big(a, b)), fresh = sorted.filter((y) => { const g = y.main[0].ids[0], was = seen.has(g); seen.add(g); return !was; }); return [...fresh, ...sorted.filter((y) => !fresh.includes(y))]; }), s = l.slice(0, l.length > NAMES + 1 ? NAMES : l.length).map((y) => call(y.p));
+      const l = [now, near].flatMap((x) => { const seen = new Set(), sorted = [...x].sort((a, b) => a.main[0].part - b.main[0].part || ORDER[aged ? 'name' : 'big'](a, b)), fresh = sorted.filter((y) => { const g = y.main[0].ids[0], was = seen.has(g); seen.add(g); return !was; }); return [...fresh, ...sorted.filter((y) => !fresh.includes(y))]; }), s = l.slice(0, l.length > NAMES + 1 ? NAMES : l.length).map((y) => call(y.p));
       return `${s.join(', ')}${l.length > s.length ? ` and ${l.length - s.length} more` : ''}`;
     };
     const first = own.slice(0, MINE).flatMap((p) => { const { now, before } = whoTeaches(null, D, [p]); return [...now, ...before]; });
@@ -107,6 +107,6 @@ export async function mount(el, { D, store, params }) {
     draw(); const n = shown.now.length + shown.near.length + shown.before.length; if (!one) said.textContent = `${n} ${n === 1 ? 'professor' : 'professors'}`;
   };
   const input = h('input.input', { type: 'search', 'aria-label': 'Search professors', placeholder: 'Name or class', autocomplete: 'off', value: one ? '' : view.q, onPointerdown: (e) => { idle = document.activeElement !== e.currentTarget; }, onClick: (e) => { if (idle) e.currentTarget.select(); idle = false; }, onInput: (e) => { view.q = e.target.value; refresh(); } });
-  el.append(h('div.page.profs', one && backLink('#/profs', 'Professors'), h('h1', subject || (mine ? 'My professors' : every ? 'All professors' : 'Professors')), !one && input, said, home, table));
+  el.append(h('div.page.profs', one && backLink('#/profs', 'Professors'), h('h1', subject || (mine ? 'My professors' : every ? 'All professors' : 'Professors')), !one && input, aged && h('p.muted.small', sizesNote(D)), said, home, table));
   refresh(); if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && el.isConnected) { front = false; refresh(); } });
 }

@@ -13,7 +13,7 @@ const rows = [
   row('once', [O('202403', 'o1', 'once', { ev: '', cap: 12, u: 1 })], { title: 'Reading Group: Once' }), row('first', [O('202603', 'f1', 'first', { req: ['first'] })], { first: true }),
   row('parts', [O('202403', 'p0', 'parts', { req: ['exp'] }), O('202503', 'p1', 'parts', { u: 2, ev: 'Paper Required', req: ['ccc'] }), O('202503', 'p2', 'parts', { u: 4 })]),
 ];
-useSizes({ 202503: { fall2: [120, 130], p1: [16, 20], p2: [120, 130], both2: [30, 40] }, 202403: { fall1: [16, 20], both1: [35, 40] } });
+useSizes({ 202503: { fall2: [120, 130], p1: [16, 20], p2: [120, 130], both2: [30, 40] }, 202403: { fall1: [16, 20], both1: [35, 40] }, 202603: { none: [9, 9] } }); // the last: sizes of the newest term, without which the others are too old to filter by
 const plan = { both: { term: '202703' }, fall: { room: true, rank: 1 }, spring: { want: true, season: 'spring' }, first: { term: '202603', taken: true } }, F = longFilters({ D, state: {}, where: (g) => plan[g] ?? null });
 const ids = (f, all) => { const { yes, maybe } = F.pick(rows, { ...LONG, ...f }, all); return [yes, maybe].map((l) => l.map((r) => r.key).join(' ')); };
 test.after(() => useSizes(null));

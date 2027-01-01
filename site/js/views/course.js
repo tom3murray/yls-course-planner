@@ -17,13 +17,14 @@ import { limitOf, paintAdd, swapFor, toggle, wholeToggle, howIn } from '../compo
 import { bothSay } from '../components/details.js';
 import { entryKind, notesOf } from '../lib/catches.js';
 import { loadOld } from '../lib/old.js';
+import { earlier, pastList } from '../components/earlier.js';
 import { loadDesc } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
 import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 import { honorsWords, noLimit } from '../lib/honors.js';
 import { gradeChoice } from '../lib/grading.js';
-import { loadSizes, sizesLoaded, sizeOf, smallGroup } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded, sizesNote, sizeOf, smallGroup } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { OTHERS, sizeRange, whoIn } from '../lib/usual.js';
 import { offYear, someYears, yearWords } from '../lib/regular.js';
@@ -61,7 +62,7 @@ export async function mount(el, { D, store, params }) {
   let g = D.group.get(params[0]); const back = backLink('#/courses', 'All courses');
   if (!g) {
     await loadOld(D, [params[0]]); const old = D.old?.get(params[0]);
-    el.append(h('div.page.course', back, h('h1', old?.title ?? 'Course not found'), old ? h('p', `This site covers ${D.terms[0].label} on, and this course was last listed before that. `, h('a', { href: '#/courses' }, 'See the course list'), '.') : h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return;
+    el.append(h('div.page.course', back, h('h1', old?.title ?? 'Course not found'), old ? h('p', `This site covers ${D.terms[0].label} on, and this course was last listed before that. `, h('a', { href: '#/courses' }, 'See the course list'), '.', D.past?.off.some((o) => o.g === params[0]) && pastList(D.past.off.filter((o) => o.g === params[0]))) : h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return;
   }
   if (/fieldwork/i.test(g.title)) g = halfOf(g.id, D) ?? g; // a clinic has one page, its seminar with the fieldwork
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1), listed = g.off.filter((o) => o.t === next), ctx = { D, store, term: next };
@@ -161,7 +162,7 @@ export async function mount(el, { D, store, params }) {
     back, h('h1', fullName(g, D)),
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
     h('div.course-cols',
-      h('section', record, h('div.course-lede', usual, facts), courseEvals(g, D)), first && what,
+      h('section', record, earlier(g, D), sizesNote(D) && h('p.muted.small', sizesNote(D)), h('div.course-lede', usual, facts), courseEvals(g, D)), first && what,
       h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not offered'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
       !first && what,

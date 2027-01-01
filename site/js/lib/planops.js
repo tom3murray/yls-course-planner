@@ -5,7 +5,7 @@ import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, s
 import { halfUnits, leftOut, offWords, offYear, recordOf, regularity, regularWords, seasonChance, someYears, startsIn, usualClass, yearSince } from './regular.js';
 import { teachers } from './profhist.js';
 import { whoIn } from './usual.js';
-import { sizeOf } from './sizes.js';
+import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
 import { coursesIn } from './relations.js';
 export { isTransfer, isAway };
@@ -348,7 +348,7 @@ export function addToWant(gid, season) {
 export const NARROW = /clinic|fieldwork|directed research|externship|project|reading group|rdggrp|forum|colloquium|workshop/i;
 // How common a choice it is, 0 to 1: the courses most students take, in most years, come before a seminar of twelve. Seats stand in until enrollment has loaded.
 export const standing = (g, D) => {
-  const last = [...new Set(g.off.map((o) => o.t))].sort().slice(-4), ns = g.off.filter((o) => last.includes(o.t)).map((o) => sizeOf(o, D)?.n ?? Math.min(o.cap ?? 0, 60) / 2);
+  const last = [...new Set(g.off.map((o) => o.t))].sort().slice(-4), ns = g.off.filter((o) => last.includes(o.t)).map((o) => (sizesOld(D) ? null : sizeOf(o, D)?.n) ?? Math.min(o.cap ?? 0, 60) / 2);
   return Math.min(Math.max(0, ...ns), 80) / 80 * 0.7 + last.length / 4 * 0.3 - (NARROW.test(g.title) ? 0.5 : 0);
 };
 export function rankFor(term, state, D, groups) { // term 'room': any season will do // no groups given: browse, best first; given (search hits): keep offered ones first

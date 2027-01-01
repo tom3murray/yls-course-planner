@@ -2,7 +2,7 @@
 import { h, icon, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
 import { stageLine } from '../lib/bids.js';
-import { surnames, termLabel } from '../lib/format.js';
+import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
 import { loadChanges, logReadAt, matcher, isNew, byWeight, oneClass } from '../lib/changes.js';
@@ -11,7 +11,7 @@ import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWord
 
 const PAGE = 5, MANY = 25, n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 export async function mount(el, { D, store }) {
-  const term = termLabel(D.next), fresh = D.freshness, title = [h('h1', `Changes to ${term} classes`), h('p.changes-lead', `When YLS adds, cancels or changes a ${term} class, it is listed here. Your own classes come first.`)];
+  const term = termLabel(D.next), title = [h('h1', `Changes to ${term} classes`), h('p.changes-lead', `When YLS adds, cancels or changes a ${term} class, it is listed here. Your own classes come first.`)];
   let all, logAt;
   try { [all, logAt] = await Promise.all([loadChanges(), logReadAt()]); } catch (e) {
     console.warn(e);
@@ -19,10 +19,9 @@ export async function mount(el, { D, store }) {
   }
   all = oneClass(all, D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
-  const late = !logAt || Date.now() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
+  const late = !logAt || clock() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
   const notes = [
     late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} We also compare the course list itself, last checked ${ago(D.checkedAt)}, so changes still appear here.`),
-    fresh.note && h('p.changes-notice', fresh.note),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`))], notice = D.notice && ['Notice from YLS:Courses', D.notice];
   const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
   const next = !/^Add\/drop ended/.test(stage) && h('p', stage);

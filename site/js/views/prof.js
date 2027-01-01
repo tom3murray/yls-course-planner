@@ -2,13 +2,15 @@
 import { h, mountIn } from '../lib/dom.js';
 import { chance, meets, nextTermCode, seasonOf, surnames, termLabel } from '../lib/format.js';
 import { fullName, halfOf } from '../lib/planops.js';
-import { lastWords, loadSizes } from '../lib/sizes.js';
+import { lastWords, loadSizes, sizesNote } from '../lib/sizes.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeRange, whoIn } from '../lib/usual.js';
 import { offYear } from '../lib/regular.js';
 import { backLink } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
+import { earlier, pastList } from '../components/earlier.js';
+import { loadPast } from '../lib/old.js';
 import { catchLine } from '../lib/catches.js';
 import { lawPage } from '../lib/lawpages.js';
 import { loadDesc } from '../lib/data.js';
@@ -33,8 +35,9 @@ export function teachesNext(p, t, D) {
   return [...out.values()].sort((a, b) => a.first - b.first || b.odds - a.odds || a.title.localeCompare(b.title));
 }
 
-export function mount(el, { D, store, params }) {
+export async function mount(el, { D, store, params }) {
   const p = D.prof.get(params[0]), back = backLink('#/profs', 'Professors');
+  if (!p && D.goesBack) try { const { off, prof } = await loadPast(D), name = prof.get(params[0]); if (name) return void el.append(h('div.page.prof-page', back, h('h1', name), h('p', `No class since ${D.terms[0].label}.`), pastList(off.filter((o) => o.prof.includes(name)), true))); } catch (e) { console.warn(e); }
   if (!p) return void el.append(h('div.page.prof-page', back, h('h1', 'Professor not found'), h('p', 'This link does not match a professor in the catalog.')));
   const link = (g, name) => h('a', { href: '#/course/' + encodeURIComponent(g) }, name);
   const last = p.off.filter((o) => o.t < D.next).map((o) => o.t).sort().at(-1), now = [...new Set(p.off.filter((o) => o.t === D.next).map((o) => lineOf(o, D)))]; // a clinic's seminar and fieldwork are one
@@ -52,6 +55,6 @@ export function mount(el, { D, store, params }) {
   ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
   el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
     lawPage(p.name) && h('p.no-print', h('a', { href: lawPage(p.name), target: '_blank', rel: 'noopener' }, 'Profile on law.yale.edu'), ', where most professors give an email address'),
-    box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D })));
+    box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), sizesNote(D) && h('p.muted.small', sizesNote(D)), profTable(p, { D }), earlier(p, D, true)));
   return { unmount: subscribe(again) };
 }

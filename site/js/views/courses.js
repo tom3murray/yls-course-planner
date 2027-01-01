@@ -12,7 +12,7 @@ import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
 import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
 import { recentSizes, sizeRange, whoIn, sizeBrief, OTHERS } from '../lib/usual.js';
-import { loadSizes, sizesLoaded, lastSize, sizeOf, sizeWords } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded, sizesNote, sizesOld, lastSize, recentSize, sizeOf, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { HIGH, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
 import { wayTag, askNow } from '../lib/bids.js';
@@ -85,7 +85,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const term = D.next, late = next && askNow(term), name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const lines = next ? all.filter((o) => lineOf(o, D) === o) : [], hitsFor = (q) => { const l = search.offerings(term, q); return l && [...new Set(l.map((o) => lineOf(o, D)))]; }; // a clinic with its fieldwork is one line
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
-  const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, SORTS = next ? [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', 'Most taken first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']], sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
+  const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, aged = sizesOld(D), /* nothing goes by class sizes of long ago: no order and no filter */ SORTS = (next ? [['big', aged ? 'By kind, then name' : 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', aged ? 'Most often offered first' : 'Most taken first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']]).filter(([v]) => !aged || !['small', 'fall', 'spring', next ? '' : 'big'].includes(v)), sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
   // ---- the filters: [key, legend, kind, choices, words when none is chosen]. A choice is [value, words on the button, words on its chip]. Kind 'set': any number of the choices.
   const GROUPS = next ? [
     // What does most stands first, as buttons with their numbers: what fits, when, how large, exam or paper. The rest are lists.
@@ -110,7 +110,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['plan', 'My plan', 'set', [['in', 'In my plan'], ['taken', 'Taken'], ['out', 'Not in my plan']], 'All courses'],
     ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
-  ];
+  ].filter((g) => !aged || g[0] !== 'size');
   // What the list shows at first: a link that asks for one thing (#/next/pr), else the filters in the address, else those of the last visit.
   const swapFor = (crn) => all.find((o) => o.crn === crn), swapping = () => { const o = F.at && swapFor(F.at); return o && picks().includes(o) ? o : null; }; // "Find another class at this time": what is chosen here takes the place of that class
   async function swapped(o, was) { // the week then shows what came of it
@@ -126,6 +126,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(late ? location.hash.replace(/\ben=([a-z.]*)\bapplication\b/, 'en=$1permission') : location.hash, inAddress, (k, v) => (k === 'part' ? Object.hasOwn(PART, v) : k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'when' && v === 'rare' || GROUPS.find((g) => g[0] === k)?.[3]?.some(([x]) => x === v)));
   if (linked) { const { q, sort: by, ...f } = linked; kept.q[view] = q; kept[view] = next ? { ...f, q } : f; if (!want) kept.sort[view] = by; kept.active[view] = null; }
   if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order needs them, and must not change under a hand
+  if (aged) { kept[view] = { ...kept[view], size: [] }; if (!SORTS.some(([v]) => v === kept.sort[view])) kept.sort[view] = SORTS[0][0]; }
   let F = kept[view], items = [], alive = true, sayT, asked = false; // asked: the student changed something, so the new count is worth saying
   const picks = () => picksIn({ t: term }, D, store);
   // Keeps the address in step. While a dialog is open the history entry is the dialog's own, so this waits until it is closed.
@@ -209,8 +210,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
       const said = wayOf(o, { D, state: store.get() }), tag = late || ['only', 'closed'].includes(said?.k), way = !said || said.k === 'limited' ? '' : said.text, lim = o.en === 'limited' ? `Limited${o.cap ? `, ${n(o.cap, 'seat')}` : ''}` : '', drop = line.req.includes('nodrop') && 'cannot be dropped', entry = (low) => { const a = way || lim, t = low ? a && a[0].toLowerCase() + a.slice(1) : a || (drop && drop[0].toUpperCase() + drop.slice(1)); return a ? [tag ? h('b.c-way', t) : t, drop && `, ${drop}`] : low ? drop : t; }, cap = curve(o, { last }).short; // open to anyone is the usual way, so only another one is worth a word
       // The students last time, and never the seats of that year: the seats here are this term's.
       const past = last && sizeWords({ ...last, cap: null, newer: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, '');
-      mountIn(size, past ? [sr('Enrolled last time: '), past] : sizesLoaded() && h('span.muted', 'No past enrollment'), cap && h('small', cap), (way || lim || drop) && h('small', entry()));
-      mountIn(facts, h('span', [past ? `${past.replace(' in ', ' enrolled in ')}` : sizesLoaded() && 'No past enrollment', cap].filter(Boolean).join('. ')), h('span', what, (way || lim || drop) && [', ', entry(true)]));
+      mountIn(size, past ? [sr('Enrolled last time: '), past] : sizesLoaded() && !aged && h('span.muted', 'No past enrollment'), cap && h('small', cap), (way || lim || drop) && h('small', entry()));
+      mountIn(facts, h('span', [past ? `${past.replace(' in ', ' enrolled in ')}` : sizesLoaded() && !aged && 'No past enrollment', cap].filter(Boolean).join('. ')), h('span', what, (way || lim || drop) && [', ', entry(true)]));
     };
     row.refresh(); track(row, ctx); return row;
   }
@@ -265,12 +266,12 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const tierOf = (r) => (r.part || F.req.length || kept.sort.long !== 'common' ? 0 : !regularity(r.g, D).regular ? 3 : r.w >= MANY ? 1 : 2);
   const often = (a, b) => b.w - a.w || +b.terms.has(term) - +a.terms.has(term) || b.n - a.n || b.terms.size - a.terms.size || a.g.title.localeCompare(b.g.title); // what most students take, in most years, comes first
   // The enrollment to compare by: the last time, if that was the same kind of class.
-  const usualSize = (o) => { const s = lastSize(o, D); return s && !s.was ? s.n : null; };
+  const usualSize = (o) => { const s = recentSize(o, D); return s && !s.was ? s.n : null; };
   // Ordinary classes, then those that clash with the schedule, then clinics, reading groups and workshops, then fieldwork and directed research. What is on
   // the schedule is above them all. Both are sorted anew when the student opens the page or changes the list, never at the press of Add: no row may move
   // under a finger. The row itself always says at once that it is on the schedule, or what it clashes with.
   // By name the list is one alphabet, where a class is looked up: a clash does not move it.
-  const mine = () => [...new Set(picks().map((o) => lineOf(o, D).id))]; let mineFirst = new Set(next ? mine() : []); const bySizes = () => kept.sort.next !== 'name' && sizesLoaded();
+  const mine = () => [...new Set(picks().map((o) => lineOf(o, D).id))]; let mineFirst = new Set(next ? mine() : []); const bySizes = () => kept.sort.next !== 'name' && (sizesLoaded() || aged);
   const atTop = (id) => mineFirst.has(id) && !kept.q.next.trim(); // in a search nothing is pinned
   const clashing = () => { const l = picks(); return new Set(l.length ? lines.filter((o) => clashesWith(wholeOf(o, D), l.filter((x) => x !== otherHalf(o, D) && x.g !== o.g)).length).map((o) => o.id) : []); };
   let clash = null; if (next) { const now = clashing(); clash = kept.clash = kept.clash ? new Set([...kept.clash].filter((id) => now.has(id))) : now; }
@@ -300,7 +301,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const topIn = (g, s) => Math.max(0, ...(whoIn(g, s, D)?.off ?? []).filter((o) => seasonOf(o.t) === s).map((o) => sizeOf(o, D)?.n ?? 0)); // the largest class of the professors the row names
   function courses(f, q) { // -> {yes, maybe}
     const hits = index.search.groups(q); base = hits ? [...new Set(hits.map((g) => index.byId.get(g.id)).filter(Boolean))] : index.rows;
-    for (const r of index.rows) r.w ??= sizesLoaded() ? studentsAYear(r.g, D) : standing(r.g, D); // until the enrollment is there, seats and terms decide
+    for (const r of index.rows) r.w ??= aged ? 0 : sizesLoaded() ? studentsAYear(r.g, D) : standing(r.g, D); // until the enrollment is there, seats and terms decide
     const out = filters().pick(base, f, !!hits); if (hits) { if (subjectOf(q)) out.yes.sort((a, b) => further(a) - further(b) || often(a, b)); return out; } // a whole subject is looked around in, so what most students take comes first
     // For a requirement, courses about it come before those that also happen to count: legal ethics before a clinic.
     const one = askedSeason(), fit = (r) => (f.req.includes('pr') && ethics(r) ? 2 : 0) + (f.req.some((k) => has(inSeason(r.g, one).off.at(-1) ?? r.latest, k)) ? 1 : 0), named = kept.sort.long === 'name', big = ['big', 'fall', 'spring'].includes(kept.sort.long), side = big && kept.sort.long !== 'big' && kept.sort.long, most = new Map(big ? index.rows.map((r) => [r, r.gone ? 0 : side ? topIn(r.g, side) : Math.max(0, ...recentSizes(inSeason(r.g, one), D).map((x) => x.n))]) : []);
@@ -308,7 +309,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const by = (l) => l.sort((a, b) => a.part - b.part || a.tier - b.tier || (kept.sort.long === 'common' && further(a) - further(b)) || (named ? a.g.title.localeCompare(b.g.title) : big ? most.get(b) - most.get(a) || often(a, b) : fit(b) - fit(a) || often(a, b))); return { yes: by(out.yes), maybe: by(out.maybe) };
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
-    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !F.at && usualSize(o) == null ? 'No past enrollment, or not comparable' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
+    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !aged && !F.at && usualSize(o) == null ? 'No past enrollment, or not comparable' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
     const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; if (t) out.push(x.tier ? { ...TIERS[x.tier], head: x.tier === 2 && !list.some((y) => y.tier === 1) ? 'Classes offered regularly' : t, n: list.filter((y) => y.tier === x.tier).length } : { head: t }); } out.push(x); } return out; // my own classes are on top, marked by their rows and not by a heading
   };
   // What a search found beyond titles. who: the professors it names. also: classes whose description has the words, read only when few titles do, a moment after the typing stops.
@@ -349,7 +350,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const q = kept.q[view]; shut.clear(); full.clear(); drawPeople(q); const every = next ? { yes: classes(F), maybe: unsaid(F) } : courses(F, q), had = whys.size, more = described([...every.yes, ...every.maybe], q); if (q.trim()) { const why = S().why(q); for (const x of every.yes) { const t = why((next ? x : x.g).title); if (t && !whys.has(x)) whys.set(x, t); } } if (next) for (const [id, row] of drawnRows) row.say(whys.get(D.offering.get(id)) ?? ''); else if (whys.size !== had) invalidateRows(); tabs.forEach((b) => b.show([...every.yes, ...more]));
     const close = q.trim() ? S().loose(q, next && term) : new Set(), far = (x) => close.has(next ? x : x.g), yes = inPart(every.yes), maybe = inPart(every.maybe), extra = inPart(more), others = q.trim() && F.part ? [...every.yes, ...more].filter((x) => !yes.includes(x) && !extra.includes(x)) : [], list = [...yes, ...extra], total = inPart(next ? classes({ ...NONE }) : index.rows.filter((r) => !r.first)).length, w1 = F.part === 'clinic' ? 'clinic' : next ? 'class' : 'course';
     const rows = [...(!q.trim() ? heads(yes) : sorted(yes, far, q)), ...(others.length ? [{ head: `Other ${next ? 'classes' : 'courses'} that match` }, ...others] : []), ...(extra.length ? [{ head: 'Mentioned in the description' }, ...extra] : []), ...(maybe.length ? [{ head: next ? 'These do not say how to enroll' : 'These might match, but our record does not say' }, ...maybe] : [])];
-    items = rows.filter((x) => !x.head); vl.set(rows); for (const [id, row] of drawnRows) row.classList.toggle('is-top', atTop(id)); mark(kept.active[view]); sort.hidden = !!q.trim(); if (next) [...order.options].forEach((x, i) => { x.textContent = mineFirst.size ? `My classes, then ${['largest', 'smallest', 'by name'][i]}` : SORTS[i][1]; }); /* the words are true of the first row too */ vl.el.hidden = head.hidden = listName.hidden = !rows.length;
+    items = rows.filter((x) => !x.head); vl.set(rows); for (const [id, row] of drawnRows) row.classList.toggle('is-top', atTop(id)); mark(kept.active[view]); sort.hidden = !!q.trim(); if (next) [...order.options].forEach((x, i) => { x.textContent = mineFirst.size ? `My classes, then ${{ big: aged ? 'by kind' : 'largest', small: 'smallest', name: 'by name' }[x.value]}` : SORTS[i][1]; }); /* the words are true of the first row too */ vl.el.hidden = head.hidden = listName.hidden = !rows.length;
     count.textContent = list.length === total || q.trim() && list.length > total ? n(list.length, w1) : `${list.length} of ${n(total, w1)}`; if (others.length) count.textContent += `, and ${n(others.length, next ? 'other class' : 'other course')}`; // a search also finds what is not of the kind that was chosen
     { const k = list.length || others.length, t = n(k, list.length ? w1 : next ? 'class' : 'course'); // the number on the button of the kind that is chosen
        panel.lastChild.textContent = 'Show ' + (waiting() ? t.replace(k, k + '+') : t); } told = null; syncs.forEach((f) => f()); drawChips(); clearTimeout(sayT); if (asked && !waiting()) { sayT = setTimeout(() => { asked = false; announce(count.textContent); }, 600); }
@@ -381,11 +382,9 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term], store.get().bids[term]?.status), store.get().plan[term]), store.shownScheds(term).length > 1 && store.schedLabel(term));
     const two = conflicts(picks()).find(([a, b]) => a.g !== b.g); mountIn(fix, two && h('button.btn.link', { type: 'button', 'aria-label': `Clash: choose one, ${two[0].title} or ${two[1].title}`, onClick: () => openClash(...two, { D, store, term }) }, 'Clash: choose one')); }
   function flash(id) { for (const x of [where, rowsIn().find((r) => idIn(r) === id)?.querySelector('.cadd')]) if (x) { x.classList.remove('is-hit'); void x.offsetWidth; x.classList.add('is-hit'); } } // says that it worked
-  const { text, note } = D.freshness, line = h('p.muted');
-  line.textContent = note ?? '';
   el.append(h('div.page.courses' + (next ? '.is-next' : '.is-long'),
-    h('header.cheadline', h('h1', { tabindex: '-1' }, next ? `${name} classes` : 'All YLS courses'), note && next && line),
-    h('div.controls', h('div.search', icon('search'), input), toggleBtn), panel, h('div.cstatus', h('div.ckinds', { role: 'group', 'aria-label': 'Kind of course' }, tabs), count, chips, clear, sort, !next && h('a.cprofs', { href: '#/profs' }, 'Professors')), people, head, listName, vl.el, none, thin, left, next && !note && h('p.cfresh.muted.small', `${text}.`), bar));
+    h('header.cheadline', h('h1', { tabindex: '-1' }, next ? `${name} classes` : 'All YLS courses')),
+    h('div.controls', h('div.search', icon('search'), input), toggleBtn), panel, h('div.cstatus', h('div.ckinds', { role: 'group', 'aria-label': 'Kind of course' }, tabs), count, chips, clear, sort, !next && h('a.cprofs', { href: '#/profs' }, 'Professors')), aged && h('p.csizes.muted.small', sizesNote(D)), people, head, listName, vl.el, none, thin, left, next && h('p.cfresh.muted.small', `${D.freshness.text}.`), bar));
 
   // ---- the keyboard, while the list or the search has the focus
   const idOf = (x) => (next ? x.id : x.key), idIn = (e) => e.dataset.id ?? e.dataset.gid, rowsIn = () => [...vl.el.querySelectorAll('.crow')];
