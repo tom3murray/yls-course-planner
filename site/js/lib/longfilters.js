@@ -1,7 +1,7 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
 import { bucket, COUNTS, counts, UNITS, inUnits, works, OFF, keepsFree } from './filters.js';
-import { seasonOf, workWords } from './format.js';
+import { seasonOf, termLabel, workWords } from './format.js';
 import { expectedIn, regularity, startsIn } from './regular.js';
 import { recentSizes } from './usual.js';
 import { sizeOf } from './sizes.js';
@@ -60,7 +60,8 @@ const BY_CLASS = {
 const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; };
 /** All the ways it is finished, as said: ['Exam', 'Paper']. */
 export const worksOf = (g) => [...new Set(said(g).map(workWords))];
-export const workNow = (g) => { const last = g.off.at(-1); if (last && g.off.filter((o) => o.t === last.t).every((o) => workWords(o) === 'None')) return ''; /* the latest class lists neither: an older word would contradict its page */ const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
+const was = (g) => { const o = g.off.findLast((x) => workWords(x) !== 'None'); return o && worksOf(g).includes(workWords(o)) ? `${workWords(o).toLowerCase()} in ${termLabel(o.t)}` : ''; };
+export const workNow = (g) => { const last = g.off.at(-1); if (last && g.off.filter((o) => o.t === last.t).every((o) => workWords(o) === 'None')) return was(g); /* the latest class lists neither, so an older word stands with its term */ const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
 const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
 // Two choices stand in a group with others and narrow it all the same: "Not offered regularly" under "When to expect it", and "Credit/fail" beside Exam and Paper. Each is a filter of its own here.
 const asked = (f, k) => (k === 'reg' ? [f.reg && 'yes', f.when.includes('rare') && 'rare'].filter(Boolean) : k === 'cf' ? f.work.filter((v) => v === 'cf') : k === 'work' ? f.work.filter((v) => v !== 'cf') : f[k]);

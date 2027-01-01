@@ -5,7 +5,8 @@ import { gradeRecord } from './grading.js';
 import { countsFor, worksOf } from './longfilters.js';
 import { workFor } from './usual.js';
 import { COUNTS, counts, partOfCourse } from './filters.js';
-import { workWords } from './format.js';
+import { termLabel, workWords } from './format.js';
+import { smallGroup } from './sizes.js';
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -230,7 +231,9 @@ const FACTLESS = /\b(class|classes|courses?|seminars?|only|and|or|with|a|an|but|
 /** -> {is: the facts a search asks for, rest: its other words}. */
 export function asks(q) { let rest = norm(q); const is = FACTS.flatMap(([k, re]) => { const t = rest.replace(re, ' '); if (t === rest) return []; rest = t; return [k]; }); return is.length ? { is, rest: rest.replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : { is, rest: q }; }
 // A kind of class or a requirement that the record holds, whether or not a title says so: the Refugee Assistance Project is a clinic.
-const RECORD = [['clinic', /\bclinics?\b/], ['exp', /\b(experiential|hands on)\b/], ['ccc', /\bcross cultural( competency)?\b/], ['first', /\b(1ls?|first years?)\b/]], recordOf = (q) => { const t = norm(q), x = !named(t) && RECORD.find(([, re]) => re.test(t)); return x ? { k: x[0], rest: t.replace(x[1], ' ').replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : null; };
+const RECORD = [['clinic', /\bclinics?\b/], ['exp', /\b(experiential|hands on)\b/], ['ccc', /\bcross cultural( competency)?\b/], ['small', /\b(?:(?:1ls?|first years?) )?small (?:groups?|sections?)\b/], ['first', /\b(1ls?|first years?)\b/]], recordOf = (q) => { const t = norm(q), x = !named(t) && RECORD.find(([, re]) => re.test(t)); return x ? { k: x[0], rest: t.replace(x[1], ' ').replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : null; };
+/** What a small group is, for a page whose search asks for one and has none: they are only in fall, and nobody chooses one. '' for any other search. */
+export const smallSays = (q) => (recordOf(q)?.k === 'small' ? 'Small groups are first-year classes of 15 to 20 students. They meet in fall, and the school assigns them.' : '');
 // A workshop or a seminar whose title does not say so says it of itself: "this seminar", "taught jointly with the ... Workshop". One that only holds workshops is none.
 const KINDS = new Set(['workshop', 'seminar', 'reading group']), calls = (k) => [`this(?: (?!among)[a-z]+){0,3} ${k}`, `be an?(?: [a-z]+){0,2} ${k}`, `jointly with the(?: [a-z]+){1,6} ${k}`];
 const CURRENT = 1000, MAXALIAS = 4, STOP = new Set([...SMALL, 'prof', 'professor']), FILLER = ['law', 'class', 'courses', 'seminar', 'clinic', 'yale'], PLAIN = new Set(['law', 'laws', 'class', 'classes', 'course', 'courses', 'lawyer', 'lawyers', 'attorney', 'attorneys', 'lawyering', 'be', 'become', 'becoming', 'about']);
@@ -272,7 +275,7 @@ export function makeSearch(D) {
     offDocs(); grpDocs(); profDocs(); // every word must be in before an answer is kept: a page can open with a search in its address
     let m = hits.get(q); if (m) return m;
     m = new Map(); const digits = /^\d+$/.test(q), one = single(q);
-    for (const w of vocab) if (w === q) m.set(w, 10); else if (w === one || w.length - one.length < 4 && w.startsWith(one.slice(0, -1)) && single(w) === one) m.set(w, 9); else if (w.startsWith(q)) m.set(w, 7); else if (q.length >= 5 && w.includes(q)) m.set(w, 2);
+    for (const w of vocab) if (w === q) m.set(w, 10); else if (w === one || w.length - one.length < 4 && w.startsWith(one.slice(0, -1)) && single(w) === one) m.set(w, 9); else if (q !== 'i' && w.startsWith(q)) m.set(w, 7); /* Contracts I, and not every word with an i */ else if (q.length >= 5 && w.includes(q)) m.set(w, 2);
     for (const w of SAME.get(q) ?? []) if (vocab.has(w)) m.set(w, 9);
     if (!m.size && q.length > 2) for (const [k, l] of SAME) if (k.startsWith(q)) for (const w of l) if (vocab.has(w)) m.set(w, 7); // "mik", on the way to Mike
     m.initials = letters.has(q) && !vocab.has(q);
@@ -403,7 +406,7 @@ export function makeSearch(D) {
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
   /** Does the record of a class, or of a course over the years, say this? 2 yes, 1 only if the student chooses so or not every time, 0 no. season: as "Add a course" says it, for 'fall', 'spring' or '' for either. */
   function holds(x, k, season) {
-    if (k === 'clinic') return 2 * (partOfCourse(x.title, x.off ?? [x]) === 1); if (k === 'first') return 2 * (x.off ?? [x]).some((o) => o.req.includes(k)); if (COUNTS[k]) return x.off ? { yes: 2, sometimes: 1 }[countsFor(x, k)] ?? 0 : 2 * counts(x, k);
+    if (k === 'clinic') return 2 * (partOfCourse(x.title, x.off ?? [x]) === 1); if (k === 'small') return 2 * (x.off ?? [x]).some((o) => smallGroup(o, D)); if (k === 'first') return 2 * (x.off ?? [x]).some((o) => o.req.includes(k)); if (COUNTS[k]) return x.off ? { yes: 2, sometimes: 1 }[countsFor(x, k)] ?? 0 : 2 * counts(x, k);
     if (k === 'cf' || k === 'graded') { const v = x.off ? gradeRecord(x.id, D, { season }).v : x.gm === 3 ? 'cf' : 'graded'; return v === k ? 2 : +(v === 'some'); }
     const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [workFor(x, D, { season: season || undefined }).text || 'None']).map((w) => (/ with /.test(w) ? 1 : k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
   }
@@ -411,7 +414,7 @@ export function makeSearch(D) {
   // All there is, what most students take on top. The required first-year classes are left out unless they are asked for.
   const every = (docs, first) => docs.map((d) => d.x).filter((x) => first || !(x.req ?? x.off.at(-1).req).includes('first')).map((x) => [x, 10 * partOfCourse(x.title, x.off ?? [x]) - usual(x.off ? x : D.group.get(x.g)) + 5 * /^advanced/i.test(x.title)]).sort((a, b) => a[1] - b[1]).map(([x]) => x);
   function byRecord(q, docs, find) { // the ones of this kind: by all the words first, then those that only the record knows. None: what the other words find, as only close
-    const ask = recordOf(q); if (!ask) return find(q); const { k, rest } = ask, is = (l) => l.filter((x) => holds(x, k)), one = find(q), far = near_[1], l = is(one), two = is(rest ? find(rest) : every(docs, k === 'first')).filter((x) => !l.includes(x)), all = [...l, ...two]; if (!all.length && !rest) { near_ = [q, new Set()]; return []; }
+    const ask = recordOf(q); if (!ask) return find(q); const { k, rest } = ask, is = (l) => l.filter((x) => holds(x, k)), one = find(q), far = near_[1], l = is(one), two = is(rest ? find(rest) : every(docs, k === 'first' || k === 'small')).filter((x) => !l.includes(x)), all = [...l, ...two]; if (!all.length && !rest) { near_ = [q, new Set()]; return []; }
     const close = new Set(all.length ? all.filter((x) => (l.includes(x) ? far : rest ? near_[1] : far).has(x) || holds(x, k) < 2) : one); near_ = [q, close]; const out = all.length ? all : one; return [...out.filter((x) => !close.has(x)), ...out.filter((x) => close.has(x))];
   }
   function byFact(q, docs, search, season) {
@@ -437,7 +440,7 @@ export function makeSearch(D) {
       return few(w, offDocs().get(D.next) ?? []);
     },
     /** Why a title stands for the search when it does not show it: title -> a few words, or ''. */
-    why(q) { q = asks(q).rest; const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why; return (title) => (x?.[0].test(norm(title)) ? x[1] : ''); },
+    why(q) { if (smallSays(q)) return (title) => { const o = D.groups.find((g) => g.title === title)?.off.findLast((x) => smallGroup(x, D)); return o ? `First-year small groups, last in ${termLabel(o.t)}` : ''; }; q = asks(q).rest; const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why; return (title) => (x?.[0].test(norm(title)) ? x[1] : ''); },
     /** Classes of these terms whose description is about it, most mentions first: [{o, quote()}]. It has to come up twice, in the words typed or in others for the same topic, unless little else is found.
      *  Several words that are no topic count together, or else close to each other. */
     async searchDesc(terms, q) {

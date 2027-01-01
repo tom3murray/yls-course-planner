@@ -10,6 +10,14 @@ const tests = {
     await pull(30); await p.waitForTimeout(400); assert.equal(await d.count(), 1, 'a small pull springs back'); assert.equal(Math.round((await d.boundingBox()).y), Math.round(box.y));
     await pull(260); await d.waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => location.hash), '#/next');
   },
+  async 'the dates and the way to backups on the schedule never catch each other’s taps'(t) {
+    const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open').crn, picks = [/^Evidence$/, /^Criminal Law and Admin/, /^Property and Reg/, /^Federal Income/].map(pick), state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks }] } } };
+    for (const width of [360, 390]) {
+      const s = await t.open({ width, height: 664, state }), p = s.page; await s.goto(); await p.locator('.next-step button').waitFor();
+      const hits = await p.evaluate(() => [...document.querySelectorAll('.next-step>*')].map((e) => { const r = e.getBoundingClientRect(); let wrong = 0; for (let y = r.top + 1; y < r.bottom; y += 3) for (const x of [0.1, 0.5, 0.9]) if (document.elementFromPoint(r.left + r.width * x, y) !== e) wrong++; return [wrong, r.height]; }));
+      assert.equal(hits.length, 2); for (const [wrong, height] of hits) { assert.equal(wrong, 0, `${width} px`); assert.ok(height >= 44); } await s.close();
+    }
+  },
   async 'filters open in a sheet, and the list below keeps its place unless a filter changed'(t) {
     const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); const all = await p.locator('.count').innerText();
     await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByRole('button', { name: /^Exam \d+$/ }).tap(); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });

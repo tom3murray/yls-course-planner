@@ -5,7 +5,7 @@ import { andList, surnames, termLabel } from '../lib/format.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { evalsLoaded, loadEvals } from '../lib/evals.js';
 import { findPages, gapOf, pagesFor, posted } from '../lib/evalpages.js';
-import { makeSearch } from '../lib/search.js';
+import { makeSearch, smallSays } from '../lib/search.js';
 import { ROOM, fullName, roomOf } from '../lib/planops.js';
 import { lastSize, loadSizes, sizeOf, sizesLoaded } from '../lib/sizes.js';
 import { picksOf, schedOf } from '../lib/store.js';
@@ -47,7 +47,7 @@ export function mount(el, { D, store, params }) {
     const found = findPages(search, q, D), more = found.length - SHOWN;
     const named = (o, list) => `${surnames(o.prof) || 'Professor not posted'}, ${termLabel(o.t)}`.concat(list.some((x) => x !== o && x.t === o.t && String(x.prof) === String(o.prof)) ? `, section ${o.sec}` : '');
     said.textContent = found.length ? `${found.length} ${found.length === 1 ? 'course' : 'courses'}` : '';
-    mountIn(box, found.length ? (all ? found : found.slice(0, SHOWN)).map((x) => row(x.title, '', x.list.map((o) => link(o, named(o, x.list))))) : h('p', { role: 'status' }, `No finished class since ${D.terms[0].label} matches.`),
+    mountIn(box, found.length ? (all ? found : found.slice(0, SHOWN)).map((x) => row(x.title, smallSays(q) && 'First-year small groups', x.list.map((o) => link(o, named(o, x.list))))) : h('p', { role: 'status' }, `No finished class since ${D.terms[0].label} matches.`),
       !all && more > 0 && h('button.btn', { type: 'button', onClick: () => { all = true; draw(); const first = box.querySelectorAll('.evals-row')[SHOWN]; first?.querySelector('a')?.focus(); } }, `Show ${more} more`));
   }
   const input = h('input.input', { type: 'search', 'aria-label': 'Course or professor', placeholder: 'Course or professor', autocomplete: 'off', value: view.q, onInput: () => { view.q = input.value; all = false; draw(); } });

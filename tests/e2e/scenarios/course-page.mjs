@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { assert, data, next, nav, ready } from '../helpers.mjs';
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 export default {
+  async 'the classes of a professor never run off the right edge'(t) {
+    const s = await t.open({ width: 1440, height: 800 }), p = s.page;
+    for (const who of ['abbe-gluck', 'monica-bell', 'harold-hongju-koh']) { await s.goto('prof/' + who); await p.locator('.past tbody tr').first().waitFor(); for (const width of [1440, 1366, 1280, 1180, 1024, 940, 800, 390, 360]) { await p.setViewportSize({ width, height: 800 }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${who} at ${width} px`); } }
+    await s.close();
+  },
   async 'sections with their own descriptions each show theirs, under the professor and term'(t) {
     const D = JSON.parse(readFileSync(new URL(`../../../site/data/desc-${next}.json`, import.meta.url), 'utf8'));
     const g = data.groups.find((x) => { const l = x.off.filter((o) => o.t === next && o.prof.length === 1); return l.length === 2 && l.every((o) => D[o.crn]) && text(D[l[0].crn]) !== text(D[l[1].crn]); }); if (!g) return;

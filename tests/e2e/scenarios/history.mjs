@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { assert, data, next, nav } from '../helpers.mjs';
 import { lastName } from '../../../site/js/lib/format.js';
-const E = JSON.parse(readFileSync(new URL('../../../site/data/enrollment.json', import.meta.url), 'utf8')).terms, me = { v: 1, profile: { start: '202603', grad: '202901' } };
+import { smallGroup, useSizes } from '../../../site/js/lib/sizes.js';
+const E = JSON.parse(readFileSync(new URL('../../../site/data/enrollment.json', import.meta.url), 'utf8')).terms, me = { v: 1, profile: { start: '202603', grad: '202901' } }; useSizes(E);
 const record = (g) => { const was = data.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; };
 /** What the table must say: {"2023–24": [fall, spring]}, each cell a list of classes [[names], "116 enrolled"], or null for a term outside our records. */
-const wanted = (g) => { const out = {}; for (const { code: t } of data.terms) { const s = t.endsWith('3') ? 0 : 1, y = +t.slice(0, 4) - s, k = `${y}–${String(y + 1).slice(2)}`; (out[k] ??= [null, null])[s] = { t, off: record(g).filter((o) => o.t === t).map((o) => [o.prof, t === next ? (o.cap ? `${o.cap} seats` : 'Listed') : E[t]?.[o.crn] ? `${E[t][o.crn][0]} enrolled` : 'Size not recorded']) }; } return out; };
+const wanted = (g) => { const out = {}; for (const { code: t } of data.terms) { const s = t.endsWith('3') ? 0 : 1, y = +t.slice(0, 4) - s, k = `${y}–${String(y + 1).slice(2)}`; (out[k] ??= [null, null])[s] = { t, off: record(g).filter((o) => o.t === t).map((o) => [o.prof, t === next ? (o.cap ? `${o.cap} seats` : 'Listed') : E[t]?.[o.crn] ? `${E[t][o.crn][0]} enrolled${smallGroup(o, data) ? ', small group' : ''}` : 'Size not recorded']) }; } return out; };
 // A season without one class is a single tall cell, which stands for every row.
 export const readTable = (table) => { const tall = []; return [...(table.querySelector('.hg-past') ?? table.querySelector('tbody:not(.course-when)')).rows].filter((r) => !r.querySelector('.hg-title')).map((r) => { const own = [...r.cells].slice(1), cells = [0, 1].map((i) => { if (tall[i]) return tall[i]; const c = own.shift(); if (c.rowSpan > 1) tall[i] = c; return c; }); return [r.cells[0].textContent, cells.map((c) => ({ text: c.textContent, classes: [...c.querySelectorAll('.hg-class')].map((d) => [d.querySelector('.hg-who').textContent, [...d.querySelectorAll('.hg-n')].map((n) => n.textContent)]) }))]; }); };
 export function compare(g, rows, where = '') {

@@ -39,6 +39,11 @@ export function usualClass(g, D, prof) {
   const l = last(rec, 4), n = new Map(); for (const o of l) n.set(same(o), (n.get(same(o)) ?? 0) + 1);
   const top = Math.max(0, ...n.values()); return l.findLast((o) => n.get(same(o)) === top) ?? null;
 }
+/** Its units for a list over the years, {u, u2}: the usual ones, and those of next semester's classes where they differ, so that the list never denies a class that stands on the schedule. */
+export function unitSpan(g, D) {
+  const x = usualClass(g, D); if (!x) return null; const l = [x, ...g.off.filter((o) => o.t === D.next && o.u != null)], u = Math.min(...l.map((o) => o.u)), hi = Math.max(...l.map((o) => o.u2 || o.u));
+  return { u, u2: hi > u ? hi : 0 };
+}
 /** The years of the falls or springs in which it ran: "2025 and 2027". */
 const ranIn = (g, s, D) => { const ran = new Set(recordOf(g, D).map((o) => o.t)); return D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().map((t) => ran.has(t) && t.slice(0, 4)); }, yearsIn = (g, s, D) => andList(ranIn(g, s, D).filter(Boolean));
 /** For a course that skips years in this season, what happened and no promise: "Every other spring so far: 2025 and 2027", "Offered 2 of the last 4 springs: 2024 and 2025", "Offered 3 of the last 4 springs". '' when it ran every time, or never.
