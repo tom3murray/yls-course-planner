@@ -57,6 +57,12 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
   hideToast = hide; top().box.append(t); run();
 }
 
+// ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
+// that has just closed, or a button that now says something else. It presses nothing, and it selects no text, on a row or a card either.
+let changed = -1e4; export const ignoreSecond = () => { changed = performance.now(); };
+const second = (e) => { if (!(e.detail > 1)) return; if (performance.now() - changed < 600) { e.preventDefault(); e.stopImmediatePropagation(); } else if (e.type === 'mousedown' && e.target.closest?.('.crow,.plan-card')) e.preventDefault(); };
+for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
+
 // ---- dialogs and the Back button. An open dialog owns a history entry (state.dlg = how many dialogs are open), so Back
 // closes it and leaves the page alone. Closing it any other way takes that entry off again.
 const stack = []; let backing = false, waiting = [], late = 0;
@@ -124,7 +130,7 @@ export function dialog(title, body, { wide, side, key = title } = {}) {
   const d = h('dialog.dialog' + (side ? '.side' : wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, key, side, at: now };
   function gone() { // runs once, however the dialog was closed
     const i = stack.indexOf(me); if (i < 0) return;
-    stack.splice(i, 1); lock(); setTimeout(settle);
+    stack.splice(i, 1); lock(); setTimeout(settle); ignoreSecond();
     if (me.layer.box.firstChild) top().box.append(...me.layer.box.childNodes);
   }
   function close() { gone(); d.close(); }
@@ -135,7 +141,7 @@ export function dialog(title, body, { wide, side, key = title } = {}) {
   d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
   me.layer = layer(d, d.firstChild); document.body.append(d);
   if (matchMedia('(max-width:760px) and (pointer:coarse)').matches) for (const e of d.querySelectorAll('input[autofocus]')) { e.removeAttribute('autofocus'); const t = d.querySelector('h2'); t.tabIndex = -1; t.setAttribute('autofocus', ''); } // the keyboard waits until it is asked for
-  side ? d.show() : d.showModal(); stack.push(me); lock(from); settle(); return close;
+  side ? d.show() : d.showModal(); stack.push(me); lock(from); settle(); ignoreSecond(); return close;
 }
 
 globalThis.document?.addEventListener?.('keydown', (e) => { const x = stack.at(-1); if (e.key === 'Escape' && x?.side && !e.defaultPrevented) { e.preventDefault(); x.close(); } });

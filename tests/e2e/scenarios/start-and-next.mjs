@@ -16,13 +16,13 @@ export default {
   async 'the long-term plan asks one question and remembers the answer'(t) {
     const s = await t.open();
     await s.goto('plan');
-    assert.match(await mainText(s.page), /Which class are you in\?/);
+    assert.match(await mainText(s.page), /What year of law school are you in\?/);
     await s.page.getByRole('button', { name: /^1L/ }).first().click();
     await s.page.getByRole('region', { name: data.nextTerm.label }).waitFor();
     const { profile } = await stateOf(s.page);
     assert.equal(profile.start, '202603'); assert.ok(profile.grad, 'graduation term set');
     await s.page.reload(); await t.ready(s.page);
-    assert.doesNotMatch(await mainText(s.page), /Which class are you in/); assert.ok(await s.page.getByRole('region', { name: data.nextTerm.label }).isVisible());
+    assert.doesNotMatch(await mainText(s.page), /What year of law school are you in/); assert.ok(await s.page.getByRole('region', { name: data.nextTerm.label }).isVisible());
   },
   async 'schedules are separate, only those in use show, and removal can be undone'(t) {
     const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) });
