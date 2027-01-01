@@ -21,7 +21,7 @@ export function historyOf(g, D) {
 const FULL = 150; // the longest bar: the largest class on record has 144. One scale for every course, so a small class looks small everywhere
 function people(o, hope) { // one or two in full, a clinic's team by last name
   const l = o.prof, say = (n) => (l.length > 2 ? lastName(n) : n); if (!l.length) return 'Professor not posted';
-  return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), hope ? h('button.hg-name', { type: 'button', 'aria-pressed': String(hope.name === n), 'aria-label': n, 'data-k': `hope ${o.id} ${n}`, onClick: () => hope.pick(hope.name === n ? '' : n) }, say(n)) : say(n)]);
+  return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), hope ? h('button.hg-name', { type: 'button', 'aria-pressed': String(hope.name === n), 'aria-label': n, 'data-k': `hope ${o.id} ${n}`, onClick: () => hope.pick(hope.name === n ? '' : n) }, h('span', say(n))) : say(n)]);
 }
 function cell(c, g, { on, crn, hope, mark }) {
   if (!c) return h('td');
