@@ -16,13 +16,13 @@ function byText(list) {
 function inUnits(i) {
   if (i.mine) return `${i.mine}${/\d$/.test(i.mine) ? ' units' : ''}${i.why ? `. ${i.why}` : ''}`; // the units of each term
   const n = i.have + i.planned, u = `${n} ${n === 1 ? 'unit' : 'units'}`, met = ['done', 'ontrack'].includes(i.status) && LOOK[i.status];
-  if (i.status === 'info') return `${u} so far, at most ${i.need} count`; if (!met) return missing(i) || progress(i);
+  if (i.status === 'info') return `${u} so far, at most ${i.need} count`; if (i.id === 'graded' && !met) return `${u}, ${i.need} needed. ${missing(i).split('. ')[0].replace(/^(\d+) (left|too many)$/, '$1 credit/fail $2').replace(/^None left$/, 'No credit/fail left')}`; if (!met) return missing(i) || progress(i);
   if (i.id === 'writingdeadline') return i.status === 'done' || !i.due ? met : `${i.unsure ?? (i.sure === false ? 'Planned, but not certain' : i.sure ? 'Planned, if the professor agrees' : met)}: a paper by ${i.due}`;
-  if (['terms', 'first'].includes(i.id)) return met; return i.unsure ? `${u}, ${i.need} needed. ${i.unsure}` : `${met}: ${u}, ${i.need} needed`;
+  if (['terms', 'first'].includes(i.id)) return met; const left = i.id === 'graded' && i.free > 0 && i.status !== 'done' ? `. ${i.free} credit/fail left` : ''; return i.unsure ? `${u}, ${i.need} needed. ${i.unsure}${left}` : `${met}: ${u}, ${i.need} needed${left}`;
 }
 /** {ones, rules}: every requirement once. ones: [{id, name, text}], met by particular courses, which are named with their term. rules: those that go by units, such as graded units. */
 export function sheetRows(state, D, v = reqsView(state, D)) {
-  const all = [...v.rows, ...v.totals, ...v.settled].filter((i, k, l) => i.id !== 'units' && l.findIndex((x) => x.id === i.id) === k), is = (i) => ONE.includes(i.id);
+  const all = [...v.rows, ...v.totals, ...v.settled].filter((i, k, l) => i.id !== 'units' && i.look !== 'over' && l.findIndex((x) => x.id === i.id) === k), is = (i) => ONE.includes(i.id);
   return { ones: all.filter(is).map((i) => { const by = byText((i.courses ?? []).filter((c) => c.on)), says = (i.id !== 'writingdeadline' && linedText(i)) || (i.status === 'short' ? missing(i) : i.id === 'writingdeadline' && inUnits(i)) || progress(i); return { id: i.id, name: nameOf(i), text: !by ? says : i.status === 'short' ? `${says}. Counted: ${by}` : `${says}: ${by}` }; }),
     rules: all.filter((i) => !is(i)).map((i) => ({ id: i.id, name: nameOf(i), text: inUnits(i) })) };
 }

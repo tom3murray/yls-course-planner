@@ -15,7 +15,7 @@ const CLINIC = ['worker-and-immigrant-rights-advocacy-clinic-seminar', 'worker-a
 
 test('graded units that rest on undecided classes are planned with a condition, in the list, in the count on top and on paper', () => {
   const s = S({ 202601: [own('A', 14)], 202603: [own('B', 14)], 202701: [own('C', 14)], 202703: [own('D', 14)], 202801: [own('E', 14)] }), v = reqsView(s, D), i = v.rows.find((x) => x.id === 'graded');
-  assert.ok(i, 'it stands in the list'); assert.equal(lookOf(i), 'ontrack'); assert.equal(says(i), 'Met only if 51 of your 70 units without a chosen class are graded');
+  assert.ok(i, 'it stands in the list'); assert.equal(lookOf(i), 'ontrack'); assert.equal(says(i), '19 left. Keep 51 of your 70 undecided units graded');
   assert.match(v.sum, /not certain/); const paper = sheetRows(s, D, v).rules.find((r) => r.id === 'graded').text; assert.match(paper, /0 units, 51 needed\. Met only if 51 of your 70/); assert.doesNotMatch(paper, /^Met|^Done/);
 });
 test('only what is finished is called done, on the screen and on paper', () => {

@@ -5,6 +5,8 @@ import { edit } from './nextterm.js';
 import { termLabel } from './format.js';
 
 // kind: a key of KINDS in planops.js. words: what a student types. line: what it is. u: units to start with. rule: what counts at most, said before anything is added.
+/** The name of units whose classes the student has not chosen yet. */
+export const UNDECIDED = 'Electives, not chosen yet';
 const SUPERVISED = `At most ${R.research} units of supervised work and reading groups count, and ${R.researchTerm} of supervised work in a term. More than ${R.oneProf} with one professor needs the registrar’s permission.`;
 const ELSEWHERE = `At most ${R.outside} units from outside the Law School count, ordinarily one course a term. None can be one of your two papers.`;
 export const OWN = {
@@ -15,7 +17,7 @@ export const OWN = {
   outside: { title: '', line: 'In another school or department', u: 3, rule: ELSEWHERE, words: ['outside the law school', 'outside course', 'course outside the law school', 'non law course', 'another school', 'graduate school', 'business school', 'school of management', 'som course', 'yale college', 'cross registration'] },
   language: { title: '', line: 'Outside the Law School', u: 3, rule: `At most ${R.language} units of language study count. ${ELSEWHERE}`, words: ['foreign language', 'language class', 'language course'] },
   group: { title: '', line: '', u: 1, rule: `At most ${R.groups} units of reading groups count.`, words: [] },
-  class: { title: '', line: '', u: 3, rule: '', words: [] },
+  class: { title: '', line: 'Hold the units until you choose classes', u: 3, rule: '', words: ['electives', 'undecided', 'not decided yet', 'not chosen yet', 'any course', 'any class', 'placeholder'] },
 };
 /** One line about it in a list of search results. */
 export const KIND_LINE = (kind) => OWN[kind].line;
@@ -24,7 +26,7 @@ const clean = (q) => q.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 /** What a search means besides the catalog: [{kind, title}], best first. Four letters are enough, and more words than ours do no harm ("supervised research with Amy Chua"). */
 export function ownMatches(q) {
   const t = clean(q); if (t.length < 4) return [];
-  return Object.entries(OWN).flatMap(([kind, x]) => { const w = x.words.find((p) => p === t) ?? x.words.find((p) => p.startsWith(t) || ` ${t} `.includes(` ${p} `) || ` ${t} `.includes(` ${p}s `)) ?? (kind === 'language' ? TONGUE.exec(t)?.[1] : null); return w ? [{ kind, title: x.title || (kind === 'outside' ? 'Course outside the Law School' : w[0].toUpperCase() + w.slice(1)) }] : []; });
+  return Object.entries(OWN).flatMap(([kind, x]) => { const w = x.words.find((p) => p === t) ?? x.words.find((p) => p.startsWith(t) || ` ${t} `.includes(` ${p} `) || ` ${t} `.includes(` ${p}s `)) ?? (kind === 'language' ? TONGUE.exec(t)?.[1] : null); return w ? [{ kind, title: x.title || (kind === 'class' ? UNDECIDED : kind === 'outside' ? 'Course outside the Law School' : w[0].toUpperCase() + w.slice(1)) }] : []; });
 }
 /** What adding `entry` to `term` would run into: sentences, in the words the plan would use after it. It asks audit() before and after, so a warning never comes only once the work is there. '' term: no term yet, so no limit is touched. */
 export function runsInto(entry, term, state, D) {

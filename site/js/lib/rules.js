@@ -1,7 +1,7 @@
-// "Other rules" in My plan and in a shared plan: one plain sentence for each rule, with the student's own number beside it. Pure, no DOM. The counting is done in lib/requirements.js.
+// The rules that go by units, in My plan and in a shared plan: what each asks, with the student's own number beside it. Pure, no DOM. The counting is done in lib/requirements.js.
 import { RULES as R } from './requirements.js';
 import { andList, termLabel } from './format.js';
-import { isAway, isTransfer, rangeText } from './planops.js';
+import { isAway, isTransfer, maxUnits, rangeText, totalUnits } from './planops.js';
 
 const SAYS = {
   load: (i) => `Take ${R.min} to ${R.max} units in every term${i.first ? ' after the first' : ''}.`,
@@ -29,6 +29,26 @@ export function ruleOf(i) {
   const open = i.status === 'ontrack' && n < i.need;
   return { text, mine: `${n} ${i.status === 'done' ? 'taken' : i.status === 'ontrack' && !open ? 'planned' : 'so far'}`, why: i.unsure ?? (i.status === 'over' ? `${n - i.need} over the limit` : i.free != null && !met ? `Room for ${i.free} more credit/fail ${i.free === 1 ? 'unit' : 'units'}` : ''), met };
 }
+/** "Unit limits": always the same few, in this order, so that none comes as a surprise. A limit that is broken stands among the requirements instead. */
+export const LIMITS = ['load', 'classroom', 'research', 'groups', 'student', 'outside', 'language'];
+const SHORT = { load: (i) => `${R.min} to ${R.max} units in each term${i.first ? ' after the first' : ''}`, classroom: (i) => `At least ${i.need} units in regular classes and clinics`, research: (i) => `At most ${i.need} units of supervised work and reading groups`, groups: (i) => `At most ${i.need} units of reading groups`, student: (i) => `At most ${i.need} units of journals and moot court`, outside: (i) => `At most ${i.need} units outside the Law School`, language: (i) => `At most ${i.need} units of language classes` };
+/** A line of that list: {text, mine}. */
+export const limitOf = (i) => ({ text: SHORT[i.id](i), mine: i.id === 'load' ? i.mine : `${i.have + i.planned}`, why: i.id === 'load' ? i.why : i.unsure ?? '' });
+/** THE ONE ANSWER to "how much can I still take credit/fail?": {line, long}. i: the graded units of audit(). '' when they are all taken: then it does not matter any more. */
+export function creditFail(i) {
+  const n = i.have + i.planned, gap = i.need - n, u = (k) => `${k} ${k === 1 ? 'unit' : 'units'}`; if (i.status === 'done') return { line: '', long: `You have taken ${u(n)} graded, and ${i.need} are needed. The rest may be credit/fail.` };
+  if (i.unknown) return { line: 'Say how many of your finished units were graded', long: `At least ${i.need} units must be graded. We cannot tell how many you have until you add how many of your finished units were graded.` };
+  const rule = `Of your ${i.of} units${/after the first/.test(i.title) ? ' after the first term' : ''}, at least ${i.need} must be graded. That leaves room for ${i.of - i.need} credit/fail.`, used = i.cf ? ` Your plan uses ${i.cf}, so ${i.free < 0 ? `${-i.free} too many` : i.free ? `${i.free} ${i.free === 1 ? 'is' : 'are'} left` : 'none is left'}.` : '';
+  const more = `${i.blank ? ` You have ${u(i.blank)} without a chosen class${gap > 0 ? `: keep ${Math.min(gap, i.blank)} of them graded` : ''}.` : ''}${i.opt ? ` ${u(i.opt)} ${i.opt === 1 ? 'is' : 'are'} in classes where you may choose, and we count them as graded.` : ''}`;
+  return { line: i.free < 0 ? i.unsure ?? `${-i.free} too many. At least ${i.need} units must be graded` : i.free && gap > 0 && i.blank >= gap ? `${i.free} left. Keep ${gap} of your ${i.blank} undecided units graded` : i.free ? `${i.free} left. At least ${i.need} units must be graded` : 'None left. Every other class must be graded', long: rule + used + more };
+}
+/** What a change did to the units of a term: "Fall 2028 now has 10 units, under the minimum of 12." Only what it broke or made worse. was, now: from loadsOf(). */
+export const loadsOf = (terms, D) => new Map(terms.map(([t, l]) => [t, { lo: totalUnits(l, t, D), hi: maxUnits(l, t, D) }]));
+export const overfull = (lo) => (lo > R.max ? `${lo} units, over the maximum of ${R.max}` : '');
+export function offLoad(was, now) {
+  const l = [...now].filter(([t, n]) => { const w = was.get(t) ?? { lo: 0, hi: 0 }; return (n.lo > R.max && n.lo > w.lo) || (n.hi > 0 && n.hi < R.min && w.hi >= R.min); }), [[t, n] = []] = l; if (!l.length) return '';
+  return l.length > 1 ? `Now ${andList(l.map(([x, y]) => `${termLabel(x)} has ${rangeText(y.lo, y.hi)}`))}, and the rule is ${R.min} to ${R.max}.` : `${termLabel(t)} now has ${n.lo > R.max ? overfull(n.lo) : `${rangeText(n.lo, n.hi)}, under the minimum of ${R.min}`}.`;
+}
 /** What each empty term has to hold so that the degree is reached: ", so 13 to 14 units in each". gap: the units still missing. */
 const pace = (n, gap) => { if (!(gap > 0)) return ''; const lo = Math.max(R.min, Math.floor(gap / n)), hi = Math.max(R.min, Math.ceil(gap / n)); return hi > R.max ? '' : `, so ${lo === hi ? lo : `${lo} to ${hi}`} units${n > 1 ? ' in each' : ''} to reach ${R.units}`; };
 /** The rule of 12 to 16 units a term, as one more item of the checklist. terms: from audit(). Nothing is said of a finished term that the student's running total may cover. null without a term to judge. */
@@ -37,6 +57,7 @@ export function termLoad(state, D, terms, gap = 0) {
   const low = l.filter((t) => t.hi > 0 && t.hi < R.min), over = l.filter((t) => t.lo > R.max), empty = l.filter((t) => !t.hi), full = l.filter((t) => t.hi), name = (t) => termLabel(t.code), units = (t) => rangeText(t.lo, t.hi).replace('–', ' to ');
   const odd = [...low, ...over].sort((a, b) => a.code - b.code), why = [odd.length > 2 ? `${odd.length} terms are ${!over.length ? 'under' : !low.length ? 'over' : 'not within'} ${!over.length ? R.min : !low.length ? R.max : 'this'}` : andList(odd.map((t) => `${name(t)} has ${units(t).replace(/ units?$/, '')}`)), empty.length > 0 && (empty.length > 1 ? `${empty.length} terms are empty` : `${name(empty[0])} is empty`) + pace(empty.length, gap)].filter(Boolean).join('. ');
   const lo = Math.min(...full.map((t) => t.lo)), hi = Math.max(...full.map((t) => t.hi)), need = (t) => (!t.hi ? `needs at least ${R.min}` : low.includes(t) ? `${units(t)}, ${R.min - t.hi} more needed` : over.includes(t) ? `${units(t)}, ${t.lo - R.max} too many` : units(t));
-  return { id: 'load', title: 'Units in each term', need: R.min, have: 0, planned: 0, first: !transfer, status: why ? 'short' : l.every((t) => t.code < D.next) ? 'done' : 'ontrack', why, mine: !full.length ? 'None yet' : lo === hi ? String(lo) : `${lo} to ${hi}`,
+  const many = over.map((t) => `${name(t)} has ${units(t)}, and ${R.max} is the most`).join('. ');
+  return { id: 'load', title: 'Units in each term', need: R.min, ...(many && { many, high: over[0].code }), have: 0, planned: 0, first: !transfer, status: why ? 'short' : l.every((t) => t.code < D.next) ? 'done' : 'ontrack', why, mine: !full.length ? 'None yet' : lo === hi ? String(lo) : `${lo} to ${hi}`,
     text: `Every term needs ${R.min} to ${R.max} units${transfer ? '' : ', except the first'}. That includes the last one, and a full term does not make another one shorter. Anything else needs the registrar’s approval.`, list: l.map((t) => `${name(t)}: ${need(t)}`) };
 }
