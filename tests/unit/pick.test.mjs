@@ -36,7 +36,7 @@ test('a course that is only wanted counts for one requirement, so that the most 
 });
 test('the summary counts every line once', () => {
   const l = (n) => Array.from({ length: n }, () => ({ title: 'A', u: 2, hi: 2 })), row = (status, x) => ({ id: 'exp', need: 6, have: 0, planned: 0, status, ...x });
-  assert.equal(tally([row('done'), row('ontrack'), row('short', { lined: l(3) }), row('short', { lined: l(1) }), row('short')]), '1 done, 1 planned, 1 lined up, 2 open');
+  assert.equal(tally([row('done'), row('ontrack'), row('short', { lined: l(3) }), row('short', { lined: l(1) }), row('short')]), '1 done, 1 planned, 1 in Want to take, 2 still needed');
 });
 test('regular means a semester one can count on', () => {
   const of = (...ts) => regularity({ off: ts.map((t) => ({ t })) }, D).regular;

@@ -84,7 +84,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     const { g, halves, title, r, hist } = v, li = h('li'), us = halves.map((k) => P.unitsOf({ g: k.id }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
     const units = (halves.length > 1 ? 'seminar and fieldwork, ' : '') + P.rangeText(sum(us, 'lo'), sum(us, 'hi')) + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} of them experiential` : '');
     const paint = (focus) => {
-      const on = status(g, r), again = () => { refresh(); paint(true); };
+      const on = status(g, r), again = () => { const box = li.closest('dialog'), below = li.nextElementSibling ?? li, y = below.getBoundingClientRect().top; refresh(); paint(true); box.scrollTop += below.getBoundingClientRect().top - y; }; // the rows below stay under the finger
       const add = () => {
         const entries = halves.filter((k) => !status(k).done).map((k) => ({ g: k.id, ...(asPaper && { tag: need }) }));
         const undo = toWant ? addToWant(entries, r.season) : store.update('plan', (s) => { for (const e of entries) dropIn(term, { ...P.makeEntry(e.g, term, D), ...e })(s); });
