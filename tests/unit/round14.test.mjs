@@ -6,7 +6,6 @@ import { makeSearch, smallSays } from '../../site/js/lib/search.js';
 import { indexCore } from '../../site/js/lib/data.js';
 import { useSizes, smallGroup } from '../../site/js/lib/sizes.js';
 import { smallGroups, about } from '../../site/js/views/profs.js';
-import { findPages } from '../../site/js/lib/evalpages.js';
 import { unitSpan } from '../../site/js/lib/regular.js';
 import { workNow, worksOf } from '../../site/js/lib/longfilters.js';
 import { workWords } from '../../site/js/lib/format.js';
@@ -37,9 +36,6 @@ test('Professors lists who taught a small group, the latest first, and nobody wh
   for (const n of ['Anne Alstott', 'Ian Ayres', 'Yair Listokin', 'Sarath Sanga']) assert.ok(names.includes(n), n);
   for (const n of ['Amy Chua', 'Stephen Carter', 'Harold Hongju Koh']) assert.ok(!names.includes(n), n);
   assert.ok(l.every((x) => x.main.every((y) => y.n <= 22)), 'the size is that of the small group'); assert.ok(l.every((x, i) => !i || x.main[0].t <= l[i - 1].main[0].t));
-});
-test('the evaluations of small groups are those of small groups', () => {
-  const l = findPages(S, 'small group', D, '2027-01-01').flatMap((x) => x.list); assert.ok(l.length > 20); assert.ok(l.every((o) => smallGroup(o, D)));
 });
 test('"contracts I" is no search for every word with an i', () => assert.deepEqual(S.groups('contracts I').filter((g) => !S.loose('contracts I').has(g)).map((g) => g.title), ['Contracts I']));
 test('the units of a course over the years include those of its classes next semester', () => {

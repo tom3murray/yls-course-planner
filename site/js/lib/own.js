@@ -31,10 +31,13 @@ export function ownMatches(q) {
   return Object.entries(OWN).flatMap(([kind, x]) => { const w = x.words.find((p) => p === t) ?? x.words.find((p) => p.startsWith(t) || ` ${t} `.includes(` ${p} `) || ` ${t} `.includes(` ${p}s `)) ?? (kind === 'language' ? TONGUE.exec(t)?.[1] : null); return w ? [{ kind, title: x.title || (kind === 'class' ? UNDECIDED : kind === 'outside' ? 'Course outside the Law School' : w[0].toUpperCase() + w.slice(1)) }] : []; });
 }
 /** What adding `entry` to `term` would run into: sentences, in the words the plan would use after it. It asks audit() before and after, so a warning never comes only once the work is there. '' term: no term yet, so no limit is touched. */
+const SECOND = /second term needs/; // short of graded units before and after: adding this is no reason to say so
 export function runsInto(entry, term, state, D) {
   if (!/^\d/.test(term)) return []; const next = structuredClone(state); edit(next, term, D, (l) => { l.push({ ...entry }); });
   const [a, b] = [audit(state, D), audit(next, D)], of = (x) => x.terms.find((t) => t.code === term)?.warnings ?? [], was = new Set(of(a));
-  const over = b.items.filter((i) => i.status === 'over' && i.text !== a.items.find((x) => x.id === i.id)?.text).map((i) => i.text), all = of(b).filter((w) => !was.has(w) && !/12-unit minimum/.test(w));
+  const over = b.items.filter((i) => i.status === 'over' && i.text !== a.items.find((x) => x.id === i.id)?.text).map((i) => i.text), all = of(b).filter((w) => !was.has(w) && !/12-unit minimum/.test(w) && !(SECOND.test(w) && [...was].some((x) => SECOND.test(x))));
   const d = b.items.find((i) => i.id === 'writingdeadline'), first = ['saw', 'sp'].includes(entry.tag) && d?.status === 'short' && term >= d.pen ? [`One of your two papers is due by ${d.due}. ${termLabel(term)} is too late for the first.`] : [];
   return [...first, ...over, ...all];
 }
+/** The state with this work in its term. */
+export const withOwn = (entry, term, state, D) => { if (!/^\d/.test(term)) return state; const s = structuredClone(state); edit(s, term, D, (l) => { l.push({ ...entry }); }); return s; };

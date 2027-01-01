@@ -48,7 +48,7 @@ test('a plan that is complete but for the dean says so', () => {
   const u = { need: 83, have: 17, planned: 66 }; assert.equal(summary({ units: u, open: [], rest: [], visit: '202803' }), 'All planned, but Fall 2028 needs the dean’s permission');
 });
 test('the window of credit/fail units names the classes where one may choose, and a graded paper is none', () => {
-  const g = reqsView(me({ [C]: [{ ...own(3, 'research', 'My SAW'), tag: 'saw' }, own(2, 'research', 'On tariffs')] }), D).items.find((i) => i.id === 'graded'); assert.match(creditFail(g).long, /2 units are in classes where you may choose \(On tariffs\)/);
+  const g = reqsView(me({ [C]: [{ ...own(3, 'research', 'My SAW'), tag: 'saw' }, own(2, 'research', 'On tariffs')] }), D).items.find((i) => i.id === 'graded'); assert.match(creditFail(g).long, /You have not marked On tariffs graded or credit\/fail yet, so we count it as credit\/fail\./); assert.doesNotMatch(creditFail(g).long, /My SAW/);
 });
 test('a change that breaks the credit/fail allowance or a limit says so, once, and only then', () => {
   const field = (u) => ({ [C]: [own(u, 'field')] }); assert.doesNotMatch(says(field(3), field(15)), /credit\/fail/); assert.match(says(field(12), field(16)), /1 credit\/fail unit too many\. At least 51 units must be graded\./);

@@ -47,28 +47,6 @@ export default {
       await s.goto('course/federal-courts'); await p.locator('.course-secs').waitFor(); assert.match(await p.locator('.course-side').innerText(), /graded/); assert.deepEqual(s.problems, []); await s.close();
     }
   },
-  async 'Course evaluations has the schedule, the other versions, the plan and the list, each course once, and says the same as the class details'(t) {
-    const offs = data.offerings.filter((o) => o.t === data.next && !o.hid), one = (title, prof) => offs.find((o) => o.title === title && (!prof || o.prof.includes(prof))), gid = (title) => data.groups.find((g) => g.title === title).id;
-    const a = one('Remedies', 'Garrett West'), b = one('Environmental Law and Policy'), state = { v: 1, profile: { start: '202503', grad: '202801' }, interest: { [gid('Antitrust')]: 'want' }, plan: { 202703: [{ g: gid('Evidence') }], 202801: [{ g: gid('Evidence') }] }, sched: { [data.next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }, { name: 'B', picks: [a.crn, b.crn] }, { name: 'C', picks: [] }] } } };
-    for (const width of [1366, 390]) {
-      const s = await t.open({ width, height: 860, state }), p = s.page; await s.goto('evals'); await p.locator('.evals-row').first().waitFor();
-      assert.deepEqual(await p.locator('.evals-found h2').allInnerTexts(), ['For your Spring 2027 classes', 'For your other versions', 'For the courses in your plan', 'For your list “Want to take”']);
-      assert.deepEqual(await p.locator('.evals-found h3').allInnerTexts(), ['Remedies', 'Environmental Law and Policy', 'Evidence', 'Antitrust']);
-      const links = (sel) => p.locator(sel).evaluateAll((l) => l.map((x) => x.href)), here = await links('.evals-row:first-of-type a[target=_blank]');
-      await s.goto('next'); await p.getByRole('button', { name: /^Remedies/ }).first().click(); await p.locator('.evals-line a').first().waitFor(); assert.deepEqual(await links('.evals-line a[target=_blank]'), here.slice(0, 2), 'the other professor is named there too');
-      assert.deepEqual(s.problems, []); await s.close();
-    }
-  },
-  async 'a clinic planned with both halves stands once in Course evaluations, and a professor of clinics is not unknown'(t) {
-    const halves = data.groups.filter((g) => /^Criminal Justice Clinic:/.test(g.title)).map((g) => ({ g: g.id })); assert.equal(halves.length, 2);
-    const s = await t.open({ width: 390, state: { v: 1, plan: { 202801: halves } } }), p = s.page, none = p.locator('.evals-found .small'); await s.goto('evals'); await none.first().waitFor();
-    assert.equal(await none.innerText(), 'None that we know of: Criminal Justice Clinic.'); await p.getByRole('searchbox').fill('wishnie'); await p.getByText('None that we know of: only clinics').waitFor();
-    await s.goto('prof/' + data.profs.find((x) => x.name === 'Michael Wishnie').id); await p.getByText('Student evaluations: none that we know of.').waitFor(); assert.deepEqual(s.problems, []); await s.close();
-  },
-  async 'without a schedule, Course evaluations names the largest classes, each by its largest section'(t) {
-    const s = await t.open({ width: 1440, height: 900 }), p = s.page; await s.goto('evals'); await p.getByRole('heading', { name: /^For the largest/ }).waitFor(); const rows = await p.locator('.evals-row').allInnerTexts();
-    assert.equal(rows.length, 6); assert.ok(rows.some((x) => /^Business Organizations\s+Sarath Sanga\s+Sanga, \w+ \d+\s+Read first, \d+ enrolled/.test(x)), rows.join()); assert.ok(rows.some((x) => /: none for this course since Fall 2023/.test(x)), 'a professor without any is not mistaken for the one who has'); assert.match(await p.locator('main').innerText(), /No ratings are shown here\./); await s.close();
-  },
   async 'back-to-back classes with a walk between them say so, a short class has its start, and two numbers of places stand side by side'(t) {
     const of = (re) => nextOfferings.find((o) => re.test(o.title) && !/advanced/i.test(o.title)), walk = of(/Reentry Clinic/), near = nextOfferings.find((o) => o.g !== walk.g && o.m.length && o.m.some(([d, , b]) => walk.m.some(([e, c]) => d === e && c - b === 10)) && /^Criminal Procedure/.test(o.title)), short = nextOfferings.find((o) => o.m.length > 2 && o.m.some(([, a, b]) => b - a === 50) && /Legal Thought/.test(o.title));
     for (const width of [1440, 390]) { const s = await t.open({ width, height: 900, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [walk, near, short].map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } } }), p = s.page; await s.goto();

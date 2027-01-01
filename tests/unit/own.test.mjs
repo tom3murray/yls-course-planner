@@ -52,3 +52,8 @@ test('a small class comes before a large one for a paper', () => {
   const g = (n) => ({ id: 'a' + n, title: 'A', off: [{ id: `202503-z${n}`, t: '202503', crn: 'z' + n, g: 'a' + n, title: 'A', req: [], prof: [] }] }); useSizes({ 202503: { z1: [9, 0], z2: [25, 0], z3: [90, 0] } });
   assert.deepEqual([1, 2, 3, 4].map((n) => roomy(g(n), '', D)), [0, 1, 2, 1], 'not known: in the middle'); useSizes(null);
 });
+test('research counts as graded only when the student says so, a Supervised Analytic Writing paper always, and two supervisors are not one', () => {
+  const at = (x) => resolve(own('research', 3, x), F(1), D); assert.deepEqual([at().gm, at({ gr: 'g' }).gm, at({ gr: 'cf' }).gm, at({ tag: 'saw' }).gm], [0, 1, 3, 1]); assert.match(at().mix, /^Not marked/); assert.equal(at({ gr: 'cf' }).mix, undefined);
+  assert.equal(cleanPlan({ [F(1)]: [own('research', 3, { gr: 'cf' })] })[F(1)][0].gr, 'cf'); assert.equal(cleanPlan({ [F(1)]: [own('research', 3, { gr: 'x' })] })[F(1)][0].gr, undefined);
+  const two = (a, b) => audit(me({ [F(1)]: [own('research', 3, a), own('research', 3, { ...b, custom: 'Other' })] }), D).terms.find((t) => t.code === F(1)).warnings.join(); assert.match(two({ prof: 'Ann Bell' }, { prof: 'ann bell ' }), /one professor/); assert.match(two({ prof: 'Ann Bell' }, {}), /one professor/); assert.doesNotMatch(two({ prof: 'Ann Bell' }, { prof: 'Cy Dee' }), /one professor/);
+});

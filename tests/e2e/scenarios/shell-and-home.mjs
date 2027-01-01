@@ -108,7 +108,7 @@ export default {
       await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });
-      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Professors', 'Course evaluations', 'New device or backup', 'About this site']);
+      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Professors', 'New device or backup', 'About this site']);
       await menu.getByRole('link', { name: 'About this site' }).click();
       await s.page.waitForFunction(() => location.hash === '#/about'); assert.ok(!(await menu.isVisible()), 'the menu closes');
       await t.nav(s.page, 'courses'); assert.deepEqual(await (async () => { const x = await to(s.page.getByRole('main').getByRole('link', { name: 'Professors', exact: true }), '#/profs'); return [x.space, x.tab]; })(), ['long', '']);
@@ -178,7 +178,7 @@ export default {
   },
   async 'every page has the same left edge and width'(t) {
     const s = await t.open({ width: 1680, state: seeded() }), { group, prof } = sample(), seen = {};
-    for (const r of ['', 'next', 'plan', 'courses', 'course/' + group, 'profs', 'prof/' + prof, 'changes', 'data', 'evals', 'about']) {
+    for (const r of ['', 'next', 'plan', 'courses', 'course/' + group, 'profs', 'prof/' + prof, 'changes', 'data', 'about']) {
       await s.goto(r); seen[r || 'home'] = await s.page.evaluate(() => { const b = document.querySelector('main .page').getBoundingClientRect(); return `${Math.round(b.left)} ${Math.round(b.width)}`; });
     }
     assert.equal(new Set(Object.values(seen)).size, 1, JSON.stringify(seen));

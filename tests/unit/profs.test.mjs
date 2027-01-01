@@ -6,7 +6,8 @@ import { indexCore } from '../../site/js/lib/data.js';
 import { useSizes } from '../../site/js/lib/sizes.js';
 import { makeSearch, SUBJECTS } from '../../site/js/lib/search.js';
 import { lastWords } from '../../site/js/lib/sizes.js';
-import { about, coursesOf, likelyLater, myProfs, ORDER, whoTeaches } from '../../site/js/views/profs.js';
+import { about, coursesOf, expected, myProfs, ORDER, whoTeaches } from '../../site/js/views/profs.js';
+import { nextTermCode } from '../../site/js/lib/format.js';
 import { teachesNext } from '../../site/js/views/prof.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8')));
 test('each professor has every course once, the latest first, and no half of a clinic by itself', () => {
@@ -30,9 +31,9 @@ test('who stands under "Teaching" on a subject teaches a class on it next semest
   }
   assert.ok(n > 20, String(n)); const every = whoTeaches(null, D); assert.equal(every.now.length + every.before.length, D.profs.length);
 });
-test('what is likely later in the list is what the page of the professor calls likely, for them', () => {
-  let n = 0; const later = new Map(D.profs.map((p) => [p, likelyLater(p, D)]));
-  for (const p of D.profs) for (const x of later.get(p)) { n++; const c = teachesNext(p, x.t, D).find((y) => y.title === x.title); assert.equal(c?.chance, 'Likely', `${p.name}: ${x.title}`); assert.ok(!c.first && !/One of several|Maybe/.test(c.who), `${p.name}: ${x.title}, ${c.who}`); if (/ or /.test(c.who)) assert.ok(x.or, `${p.name}: ${x.title}`); const twins = D.profs.filter((y) => y !== p && later.get(y).some((z) => z.id === x.id && z.t === x.t)).filter((y) => !D.group.get(x.id).off.some((o) => o.prof.includes(p.name) && o.prof.includes(y.name))); if (twins.length && !/^With /.test(c.who)) assert.ok(x.or, `${p.name} and ${twins[0].name}: one class, two rows, ${x.title}`); }
+test('the list expects of a professor exactly what their own page does, the surest first', () => {
+  let n = 0; const later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))];
+  for (const p of D.profs) { const l = expected(p, D), key = (t, title, chance) => `${t} ${title} ${chance}`; n += l.length; assert.deepEqual(l.map((x) => key(x.t, x.title, x.chance)).sort(), later.flatMap((t) => teachesNext(p, t, D).map((c) => key(t, c.title, c.chance))).sort(), p.name); const k = l.map((x) => +(x.chance !== 'Likely')); assert.deepEqual(k, [...k].sort(), p.name); }
   assert.ok(n > 20, String(n));
 });
 test('a class they never taught has the size it had with someone else, and says whose, as on every other page', () => {

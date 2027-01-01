@@ -9,7 +9,7 @@ const NEW = { v: 1, profile: { start: '202603', grad: '202905' } }, started = Da
 // The list of pages is read from the site, so a new page that has no example here fails until it gets one.
 const names = [...readFileSync(new URL('js/app.js', site), 'utf8').match(/const ROUTES = \{([^]*?)\n\};/)[1].matchAll(/(?:^|[\s,])(''|\w+): \(\) => import/g)].map((m) => m[1].replace("''", ''));
 const split = data.groups.find((g) => g.was)?.id ?? group, old = Object.keys(JSON.parse(readFileSync(new URL('data/old-courses.json', site), 'utf8')))[0];
-const PAGES = { '': [''], next: ['next'], plan: ['plan'], courses: ['courses'], course: [`course/${group}`, `course/${split}`, ...(old ? [`course/${old}`] : [])], profs: ['profs'], prof: [`prof/${prof}`], changes: ['changes'], data: ['data'], about: ['about'], evals: ['evals'], s: null };
+const PAGES = { '': [''], next: ['next'], plan: ['plan'], courses: ['courses'], course: [`course/${group}`, `course/${split}`, ...(old ? [`course/${old}`] : [])], profs: ['profs'], prof: [`prof/${prof}`], changes: ['changes'], data: ['data'], about: ['about'], s: null };
 const BROKEN = /did not load|went wrong|not found|could not be (read|opened)/i, modules = readdirSync(new URL('js/', site), { recursive: true }).filter((f) => f.endsWith('.js') && f !== 'app.js');
 
 const server = await startServer(), browser = await launch({ local: true }); let opened = 0;

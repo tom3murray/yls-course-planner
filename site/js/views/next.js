@@ -1,6 +1,6 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, mountIn, announce } from '../lib/dom.js';
-import { brief, termLabel, date } from '../lib/format.js';
+import { andList, brief, termLabel, date } from '../lib/format.js';
 import { n, unitLine, waitWords, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll, loadDesc } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
@@ -25,7 +25,7 @@ export function mount(el, { D, store }) {
   const picks = (i) => store.picksOf(term, i).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
-  const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine');
+  const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine'), ownBox = h('p.next-own', { hidden: true }); // ownBox: work of this term that is no class, whose units are in the total
   const wk = week({ offerings: picks(), onPick: (o) => openOffering(o, ctx) });
   const sums = (l) => totals(withUnits(l, store.get().plan[term], marks()), store.get().plan[term]), marks = () => store.get().bids[term]?.status ?? {};
   const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed${left()}`, { label: 'Undo', onClick: undo }); };
@@ -93,7 +93,7 @@ export function mount(el, { D, store }) {
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
-    paintStep();
+    paintStep(); const own = (store.get().plan[term] ?? []).filter((e) => !e.g && +e.u > 0); ownBox.hidden = !own.length; mountIn(ownBox, own.length > 0 && [`Includes ${andList(own.map((e) => `${e.custom} (${n(e.u, 'unit')})`))} from `, h('a', { href: '#/plan' }, 'My plan'), '.']);
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
     mountIn(sum, h('strong', total), good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? t.lo < 12 && ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
@@ -110,7 +110,7 @@ export function mount(el, { D, store }) {
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');
   const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: compare }, 'Compare');
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), needs, banner, issues, wk.el, mineBox);
+  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), needs, ownBox, banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});

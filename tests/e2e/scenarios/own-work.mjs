@@ -14,9 +14,20 @@ export default {
       await find(p, 'supervised research'); await pane(p).getByRole('button', { name: 'Add Supervised research' }).click(); const f = p.getByRole('dialog', { name: 'Add research, a journal or other work' }); await f.waitFor();
       assert.equal(await f.getByLabel('Term').inputValue(), F(1)); await f.getByText(/At most 10 units of supervised work/).waitFor();
       await f.getByRole('spinbutton', { name: 'Units' }).fill('7'); await f.getByText(/At most 6 units of supervised research and reading are allowed/).waitFor();
-      await f.getByLabel('Counts for').selectOption('sp'); await f.getByRole('spinbutton', { name: 'Units' }).fill('2'); await f.getByText(/is too late for the first/).waitFor();
+      await f.getByLabel('Counts for').selectOption('saw'); assert.equal(await f.getByLabel('Graded or credit/fail?').isVisible(), false, 'this paper is always graded'); assert.equal(await f.getByRole('spinbutton', { name: 'Units' }).inputValue(), '7', 'a typed number stays'); await f.getByLabel('Counts for').selectOption('sp'); await f.getByText(/Until you decide/).waitFor(); await f.getByLabel('Graded or credit/fail?').selectOption('g'); await f.getByRole('spinbutton', { name: 'Units' }).fill('2'); await f.getByText(/is too late for the first/).waitFor();
       await f.getByLabel('Supervising professor, if you know').fill('Ann Bell'); await f.getByRole('button', { name: 'Add', exact: true }).click(); await p.locator(`[data-term="${F(1)}"]`).getByText('Supervisor: Ann Bell').waitFor();
-      assert.deepEqual((await stateOf(p)).plan[F(1)], [{ g: null, custom: 'Supervised research', u: 2, kind: 'research', prof: 'Ann Bell', tag: 'sp' }]);
+      assert.deepEqual((await stateOf(p)).plan[F(1)], [{ g: null, custom: 'Supervised research', u: 2, kind: 'research', prof: 'Ann Bell', tag: 'sp', gr: 'g' }]);
+    }
+  },
+  async 'research over two terms, graded or not, is counted as the student says and can be changed on its card'(t) {
+    if (data.nextTerm.season !== 'spring') return;
+    for (const width of [1440, 390]) {
+      const s = await t.open({ state: second, width, height: 844 }), p = s.page; await s.goto('plan'); await p.locator(`[data-f="${next}|own"]`).click(); const f = p.getByRole('dialog', { name: 'Add research, a journal or other work' }), units = f.getByRole('spinbutton');
+      await f.getByLabel('Counts for').selectOption('saw'); assert.equal(await units.first().inputValue(), '3'); await f.getByLabel(/^Continue it in/).check(); assert.deepEqual([await units.nth(0).inputValue(), await units.nth(1).inputValue()], ['2', '1']);
+      await f.getByLabel('Counts for').selectOption(''); await f.getByLabel('Graded or credit/fail?').selectOption('cf'); await f.getByRole('button', { name: 'Add', exact: true }).click(); const plan = async () => Object.entries((await stateOf(p)).plan).flatMap(([k, l]) => l.filter((e) => e.kind === 'research').map((e) => [k >= next, e.u, e.gr ?? '']));
+      await p.locator('.toast', { hasText: /^Added Supervised research to .* and / }).waitFor(); const l = await plan(); assert.equal(l.length, 2); assert.ok(l.every((x) => x[2] === 'cf'));
+      await p.locator('.plan-card', { hasText: 'Supervised research' }).first().click(); await pane(p).getByLabel('Graded or credit/fail?').selectOption('g'); await pane(p).getByRole('button', { name: 'Done' }).click(); assert.deepEqual((await plan()).map((x) => x[2]), ['g', 'cf']);
+      await s.goto(''); await p.locator('.next-own', { hasText: /^Includes Supervised research \(\d units?\) from My plan\.$/ }).waitFor(); assert.deepEqual(s.problems, []); await s.close();
     }
   },
   async 'a search in Add a course never leaves a match out in silence'(t) {

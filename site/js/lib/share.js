@@ -20,6 +20,7 @@ function entry(e, own) { // own: the student's own backup, which also keeps `liv
   if (crn(e.crn)) out.crn = e.crn;
   if (Number.isFinite(e.u) && e.u > 0 && e.u <= 30) out.u = e.u;
   if (TAGS.includes(e.tag)) out.tag = e.tag;
+  if (['g', 'cf'].includes(e.gr)) out.gr = e.gr;
   if (KINDS.includes(e.kind)) out.kind = e.kind;
   if (str(e.custom, 120).trim()) out.custom = str(e.custom, 120);
   if (str(e.prof, 80).trim()) out.prof = str(e.prof, 80);
@@ -45,8 +46,8 @@ function facts(p) {
   return Object.keys(out).length ? out : undefined;
 }
 // compact array form <-> object form
-const row = (e) => { const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a; };
-const unrow = (l) => (Array.isArray(l) ? l.map((e) => (Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6] } : null)) : null);
+const row = (e) => { const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0, e.gr ?? 0]; while (a.at(-1) === 0) a.pop(); return a; };
+const unrow = (l) => (Array.isArray(l) ? l.map((e) => (Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6], gr: e[7] } : null)) : null);
 const by = (x) => str(x, 200).replace(/[\s\p{C}]+/gu, ' ').trim().slice(0, 40).trim(); // whose it is, if the sender said so. It stands in the link and nowhere else
 // How many units the sender takes a class for, where the catalog gives a range: {crn: units}. A link without it is from before, or has nothing to say.
 const chosen = (u, crns) => { const l = isObj(u) ? Object.entries(u).filter(([c, n]) => crns.includes(c) && Number.isFinite(n) && n > 0 && n <= 30) : []; return l.length ? Object.fromEntries(l) : undefined; };

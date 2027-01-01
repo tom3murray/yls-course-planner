@@ -3,7 +3,7 @@ import * as audit from '../audit.mjs';
 import { sample, seeded, data } from '../helpers.mjs';
 
 const { group, prof } = sample();
-const routes = { home: '', next: 'next', plan: 'plan', courses: 'courses', course: `course/${group}`, profs: 'profs', prof: `prof/${prof}`, changes: 'changes', data: 'data', evals: 'evals', about: 'about', shared: 's/not-a-real-link' };
+const routes = { home: '', next: 'next', plan: 'plan', courses: 'courses', course: `course/${group}`, profs: 'profs', prof: `prof/${prof}`, changes: 'changes', data: 'data', about: 'about', shared: 's/not-a-real-link' };
 const sizes = [[360, 740], [768, 1000], [1280, 800]];
 
 const check = (route, width, height, stateName) => async (t) => {

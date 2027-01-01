@@ -328,7 +328,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const [{ openOwn }, P, N, { audit }] = await Promise.all([import('../components/own.js'), import('../lib/planops.js'), import('../lib/nextterm.js'), import('../lib/requirements.js')]);
     openOwn(next ? term : 'room', x, { D, store, places: store.termsOf().filter((t) => !P.isAway(store.get(), t)), opens: (id) => audit(store.get(), D).items.some((i) => i.id === id && i.status === 'short'),
       open: (title, body) => { const close = dialog(title, body); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); return close; },
-      add: (entry, to) => { const undo = store.update('plan', P.together(D, (s) => (to === 'room' ? P.editRoom(s, D, (l) => P.putIn(l, entry, 'either')) : N.edit(s, to, D, (l) => { l.push({ ...entry }); })), N.edit)); toast(`Added ${entry.custom} to ${to === 'room' ? P.ROOM : termLabel(to)}.`, { label: 'Undo', onClick: undo }); } });
+      add: (all) => { const undo = store.update('plan', P.together(D, (s) => { for (const [entry, to] of all) to === 'room' ? P.editRoom(s, D, (l) => P.putIn(l, entry, 'either')) : N.edit(s, to, D, (l) => { l.push({ ...entry }); }); }, N.edit)); toast(`Added ${all[0][0].custom} to ${all.map(([, to]) => (to === 'room' ? P.ROOM : termLabel(to))).join(' and ')}.`, { label: 'Undo', onClick: undo }); } });
   }
   const tell = (r, x) => { const q3 = x.quote(); whys.set(r, q3 ? [q3[0], h('strong', q3[1]), q3[2]] : ''); }; // the words of its description that it was found by
   function described(list, q) { // -> the rows to add under the ones found by title

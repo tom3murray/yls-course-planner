@@ -97,7 +97,7 @@ export async function mount(el, { D, store, params }) {
     kept,
     h('section', backup, fileText,
       h('div.row', h('button.btn', { type: 'button', onClick: () => { downloadBackup(store); drawMove(); } }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup')), file, restoreSlot),
-    h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => { const all = [holds(store.get(), D) || 'everything saved here', before() && 'the copy of what was here before'].filter(Boolean).join(', and '); confirmBox(wipeSlot, h('p', `This deletes ${all}, and any evaluations. It cannot be undone.`), { text: 'Delete everything on this device', run: () => { wipe(store); } }); } }, 'Delete everything on this device')), wipeSlot);
+    h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => { const all = [holds(store.get(), D) || 'everything saved here', before() && 'the copy of what was here before'].filter(Boolean).join(', and '); confirmBox(wipeSlot, h('p', `This deletes ${all}, and any evaluations. It cannot be undone.`), { text: 'Delete everything on this device', run: () => { wipe(store); } }); } }, 'Delete everything on this device')), wipeSlot); import('../components/evals.js').then((m) => rest.append(m.evalsKept())).catch(() => {});
   name(); mountIn(el, h('div.page.data', title, incoming, rest)); drawKept();
   if (!canSave()) dispatchEvent(new Event('store-full')); // app.js shows the warning, on every page
 

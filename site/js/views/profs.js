@@ -49,8 +49,9 @@ export function smallGroups(ids, D) {
 const most = (x) => Math.max(0, ...x.main.map((y) => y.n)), least = (x) => Math.min(...x.main.map((y) => y.n || Infinity)), last = (p) => lastName(p.name), byName = (a, b) => last(a.p).localeCompare(last(b.p)) || a.p.name.localeCompare(b.p.name);
 /** Whose classes have no known size stands last. */
 export const ORDER = { big: (a, b) => most(b) - most(a) || byName(a, b), small: (a, b) => (least(a) === least(b) ? 0 : least(a) - least(b)) || byName(a, b), name: byName };
-/** What this professor will likely teach in the two semesters after next: [{t, title, id, or}]. or: "Ayres or Kapczynski", where it is one of them. Only what their own page calls likely, and neither a first-year course nor an advanced clinic, which is for those who took the first one. */
-export const likelyLater = (p, D) => [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))].flatMap((t) => teachesNext(p, t, D).filter((c) => c.chance === 'Likely' && !c.first && !c.from && (!c.who || c.or || /^With /.test(c.who)) && !/^advanced .*(clinic|project|fieldwork)/i.test(c.title)).map((c) => ({ t, title: c.title, or: c.or, id: whole(D.group.get(c.g), D).id })));
+/** What their own page expects of this professor in the two semesters after next, all of it and in the same words: [{t, title, chance, tail, id}]. The surest first, then what fewer students can plan on: a first-year course, the second half of a yearlong one, an advanced clinic, one of several teachers. */
+export const expected = (p, D) => [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))].flatMap((t) => teachesNext(p, t, D).map((c) => ({ t, title: c.title, chance: c.chance, tail: c.or ? `with ${c.or}` : c.who && !/^With /.test(c.who) ? c.who.replace(/^(One|Maybe)/, (w) => w.toLowerCase()) : '', id: whole(D.group.get(c.g), D).id, rank: +(c.chance !== 'Likely') * 2 + +!!(c.first || c.from || /^One of several/.test(c.who) || /^advanced .*(clinic|project|fieldwork)/i.test(c.title)) })))
+  .sort((a, b) => a.rank - b.rank || a.t.localeCompare(b.t));
 /** The student's own professors: of the classes on the schedule, then those hoped for in the plan, then of classes taken, the latest first. Where the plan does not say which section it was, nobody is guessed. */
 export function myProfs(state, D) {
   const names = [], terms = [...new Set([D.next, ...termCodes(state, D)])], of = (t) => effectiveTerm(state, t, D).entries.filter((e) => e.g);
@@ -66,12 +67,12 @@ export async function mount(el, { D, store, params }) {
   if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]);
   const search = makeSearch(D), name = termLabel(D.next), own = myProfs(store.get(), D), subject = SUBJECTS.find((s) => slug(s) === params[0]), mine = params[0] === 'mine' && own.length > 0, every = params[0] === 'all', one = subject || mine || every;
   function row({ p, main, rest }) {
-    const on = main[0].t === D.next, teaches = on || rest.some((x) => x.t === D.next), [l, more] = some(main), hit = (x) => !!topic?.ids.has(x.id), later = likelyLater(p, D), soon = [...later].sort((a, b) => hit(b) - hit(a)).slice(0, SHOWN).sort((a, b) => a.t.localeCompare(b.t)), [also, others] = some(rest);
+    const on = main[0].t === D.next, teaches = on || rest.some((x) => x.t === D.next), [l, more] = some(main), hit = (x) => !!topic?.ids.has(x.id), [first_, rest_] = some([...expected(p, D)].sort((a, b) => hit(b) - hit(a))), soon = first_.sort((a, b) => a.t.localeCompare(b.t)), [also, others] = some(rest);
     return h('article.prof-row', h('h3', h('a', { href: '#/prof/' + encodeURIComponent(p.id) }, p.name), !on && h('small', teaches ? `Other classes in ${name}` : `Not in ${name}`)),
       h('ul', l.map((x) => h('li', h('span', x.title), h('span.prof-n', x.n ? [h('b', x.n), h('span.sr-only', ' enrolled'), x.says ?? ` in ${termLabel(x.at)}`] : on ? sizesLoaded() && 'Not known' : termLabel(x.t)))), more > 0 && h('li', h('span.muted', `and ${more} more`))),
-      h('div.prof-later', soon.length ? soon.map((x) => h('p', h('span.prof-also', 'Likely in '), h('b', termLabel(x.t)), `: ${x.title}${x.or ? `, with ${x.or}` : ''}`)) : also.length > 0 && h('p', `Taught before: ${also.map((x) => x.title).join('; ')}${others ? `; and ${others} more` : ''}`)));
+      h('div.prof-later', soon.length ? [soon.map((x) => h('p', h('b', termLabel(x.t)), `: ${x.title}${x.tail ? `, ${x.tail}` : ''}, ${x.chance.toLowerCase()}`)), rest_ > 0 && h('p', `and ${rest_} more`)] : also.length > 0 && h('p', `Taught before: ${also.map((x) => x.title).join('; ')}${others ? `; and ${others} more` : ''}`)));
   }
-  const cols = () => h('div.prof-cols', { 'aria-hidden': 'true' }, h('span', 'Professor'), h('span', 'Classes'), h('span', 'Enrolled last time'), h('span', 'Likely later, our estimate'));
+  const cols = () => h('div.prof-cols', { 'aria-hidden': 'true' }, h('span', 'Professor'), h('span', 'Classes'), h('span', 'Enrolled last time'), h('span', 'After that, our estimate'));
   const list = vlist({ items: [], estimate: matchMedia('(max-width:760px)').matches ? 92 : 62, key: (x) => x.p?.id ?? 'head ' + x.head, empty: 'No name or class matches. Try fewer letters.',
     render: (x) => (x.head ? h('h2.prof-head', { 'aria-label': [x.head, x.n, x.sub].filter(Boolean).join(', ') }, x.head, h('span', String(x.n)), x.sub && h('small', x.sub)) : row(x)) });
   // ---- the table of a subject, of a search or of everyone

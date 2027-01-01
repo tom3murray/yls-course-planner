@@ -13,7 +13,7 @@ import { worksOfTerm } from '../lib/usual.js';
 import { keptLine } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
 import { missingPre, preNote, preText, sameWords } from '../lib/relations.js';
-import { audit, ONE_OF, RULES, paperRecord, repeats, resolve, tagFor, tooFew, VISIT_IF, VISIT_RULE } from '../lib/requirements.js';
+import { asksGrade, audit, ONE_OF, RULES, paperRecord, repeats, resolve, tagFor, tooFew, VISIT_IF, VISIT_RULE } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
 import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, removedText, saidAfter, sheetFoot, spanWords, standing, whenChoice, whoThen, withNext } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
@@ -22,6 +22,7 @@ import { aim, coming, creditFail, loadsOf, offLoad, overfull } from '../lib/rule
 import { askPaper, COUNTS_SHORT, countsAs, metTogether, oneNote, rareWant, REPEATS } from '../lib/plannotes.js';
 import { reqsSheet } from '../components/reqssheet.js';
 import { takeAlong, cameBack } from '../components/planback.js';
+import { gradeField } from '../components/own.js';
 import { menu } from '../components/menu.js';
 import { keepUndo } from '../lib/planundo.js';
 import * as V from '../lib/plans.js';
@@ -192,6 +193,7 @@ export function mount(el, { D, store }) {
         !e.g ? h('label', 'Units', h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: String(u.v), 'data-k': 'u', onChange: (ev) => keep((x) => { x.u = Math.min(16, Math.max(0, +ev.target.value || 0)); }) }))
           : u.lo !== u.hi && h('label', 'Units', h('select.input', { 'data-k': 'u', onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }) }, unitOptions(e, u, 'Not decided: '))),
         !room && uses.length > 0 && h('label', 'Counts for', h('select.input', { 'data-k': 'tag', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.tag = v) : delete x.tag; }); } }, h('option', { value: '' }, 'Best fit for my degree'), uses.map(([k, t]) => h('option', { value: k, selected: e.tag === k }, t)))));
+      const grading = asksGrade(e) && tagFor(e) !== 'saw' && !/intensive semester/i.test(e.custom) && gradeField(e.gr, (v) => save((x) => { v ? (x.gr = v) : delete x.gr; }), { 'data-k': 'gr' });
       const half = g && P.halfWith(e, list(term), D), set = [!room && (e.tag ? COUNTS_SHORT[e.tag] : g && countsFor([e, half].filter(Boolean).map((x) => resolve(x, term, D)), reqsView(S(), D).items, D)), e.u != null && u.lo !== u.hi && P.rangeText(u.v)].filter(Boolean).join(', '); // what the student has chosen shows while the options are closed
       mountIn(body,
         !chooses && notices,
@@ -200,7 +202,7 @@ export function mount(el, { D, store }) {
         !e.g && h('label', 'Title', h('input.input', { value: e.custom ?? '', maxlength: 120, 'data-k': 'title', onChange: (ev) => { const v = ev.target.value.trim(); if (v) keep((x) => { x.custom = v; }); } })),
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
         ...when.flat(),
-        g ? !room && h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, h('span', 'Options', set && h('span.muted.small', set)), icon('down')), h('div.stack', fields, why && !room && h('p.muted.small', why))) : [fields, why && !room && h('p.muted.small', why)],
+        g ? !room && h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, h('span', 'Options', set && h('span.muted.small', set)), icon('down')), h('div.stack', fields, why && !room && h('p.muted.small', why))) : [fields, grading, why && !room && h('p.muted.small', why)],
         sheetFoot(btn('', next && e.crn ? `Remove from ${schedName()}` : 'Remove', () => { place(); removeAt(term, i); }), undos, () => close()));
       if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     }
@@ -266,7 +268,7 @@ export function mount(el, { D, store }) {
   const needOpen = (id) => reqsView(S(), D).items.find((i) => i.id === id)?.status === 'short';
   async function openCustom(term, preset = { kind: 'research' }) { // work that is not a class in the catalog
     if (preset.kind === 'away') return openDates({ D, store, preset: { leave: term } });
-    (await import('../components/own.js')).openOwn(term, preset, { D, store, open, places: free(), opens: needOpen, add: (entry, to) => act(`Added ${entry.custom} to ${placeName(to)}.`, dropIn(to, entry)) });
+    (await import('../components/own.js')).openOwn(term, preset, { D, store, open, places: free(), opens: needOpen, add: (l) => act(`Added ${l[0][0].custom} to ${l.map(([, to]) => placeName(to)).join(' and ')}.`, (s) => { for (const [entry, to] of l) dropIn(to, entry)(s); }) });
   }
 
   // ---- terms
