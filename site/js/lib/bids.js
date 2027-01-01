@@ -98,7 +98,7 @@ export function situations(term, { notice = '', today = yaleDay() } = {}) {
   return [
     ['If you got classes', `YLS:Courses shows them after you sign in. Put those on your schedule here first.${today <= confirm.start ? ` Confirm any marked “cannot be dropped” by ${dayOf(confirm)}.` : ''}`],
     ['If a class is full, or you are on its waitlist', `Join its waitlist if it has one, and answer any offer you get.${/wait/i.test(notice) ? ` YLS:Courses says: “${notice}”` : ''} Until you get in, add a backup with a free seat, by ${dayOf(add, add.end)}.`],
-    ['If you did not bid, or need more', 'Add any class with a free seat on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.'],
+    ['If you did not bid, or need more', 'Add any class with a free seat. YLS:Courses is for bidding and shows free seats. Yale Hub is for adding and dropping. This site cannot see seats.'],
     ['If you want a clinic', `Ask its professors now if a place is still free, and the Registrar if you can add it ${now ? `from ${spanOf(add)}. Some clinics settle their students before then` : `until ${dayOf(add, add.end)}`}. First-year students can begin clinics in spring. The next bidding is for ${termLabel(next)}, ${spanOf(again)}. Clinics that start only in ${seasonOf(after)} have theirs ${spanOf(later)}.`],
     ['If a class changes, or you want to drop it', `${now ? `Before ${dayOf(add)}, email registrar.law@yale.edu. From then on, drop it` : 'Drop it'} on Yale Hub. The last day is ${dayOf(add, add.end)}. Tell the professor and the Registrar too, unless the class is open to anyone. You cannot drop one marked “cannot be dropped”.`],
   ];
