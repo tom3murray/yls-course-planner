@@ -56,8 +56,10 @@ export function examDays(list) {
 
 // Classes with the units the student chose for them, where the catalog gives a range. entries: state.plan[term]. marks: state.bids[term]?.status, so that totals() knows which are waitlisted.
 export const withUnits = (list, entries, marks) => list.map((o) => { const u = o.u2 && entries?.find((e) => e.crn === o.crn)?.u, x = u ? { ...o, u, u2: undefined } : o; return marks?.[o.crn] === 'wait' ? { ...x, wait: true } : x; });
-export function totals(list) {
-  let lo = 0, hi = 0, waitLo = 0, waitHi = 0, open = 0, graded = 0, exams = 0, papers = 0; const days = new Set();
+/** entries: the plan's entries of the term, whose own work (supervised research, a journal) also takes units, as in My plan. */
+export function totals(list, entries) {
+  const own = (entries ?? []).reduce((k, e) => k + (e.g ? 0 : +e.u || 0), 0);
+  let lo = own, hi = own, waitLo = 0, waitHi = 0, open = 0, graded = 0, exams = 0, papers = 0; const days = new Set();
   for (const o of list) {
     lo += o.u ?? 0; hi += o.u2 ?? o.u ?? 0; if (o.wait) { waitLo += o.u ?? 0; waitHi += o.u2 ?? o.u ?? 0; } if (o.u2) open++; // open: how many units is still to be chosen
     if (o.gm === 1 || o.gm === 2) graded++;
@@ -66,7 +68,7 @@ export function totals(list) {
     for (const m of meetings(o)) days.add(m[0]);
   }
   const tied = (o) => /fieldwork/i.test(o.title ?? '') && o.pair?.length === 1 && list.some((x) => x.t === o.t && x.crn === o.pair[0] && x.pair?.length === 1 && x.pair[0] === o.crn); // the fieldwork of a clinic whose seminar is there: one class, as in the lists
-  return { lo, hi, waitLo, waitHi, open, count: list.filter((o) => !tied(o)).length, graded, days, exams, papers };
+  return { lo, hi, waitLo, waitHi, open, own, count: list.filter((o) => !tied(o)).length, graded, days, exams, papers };
 }
 
 // Weekdays (1 = Monday) with no class meeting.
@@ -92,8 +94,8 @@ export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es
 export const waitWords = ({ lo, hi, waitLo, waitHi }) => (!waitHi ? '' : waitLo === lo && waitHi === hi ? ', all waitlisted' : `, ${waitLo === waitHi ? waitLo : `${waitLo} to ${waitHi}`} of them waitlisted`);
 /** -> [total, what is worth knowing about it]. Terms need 12 to 16 units. */
 export function unitLine(t) {
-  const { lo, hi, count, open } = t, wait = waitWords(t);
-  if (!count) return ['No classes yet', ''];
+  const { lo, hi, count, open, own } = t, wait = waitWords(t);
+  if (!count && !own) return ['No classes yet', ''];
   const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
-  return [total, (hi < 12 ? ` of at least 12${wait}` : lo > 16 ? `${wait}, over the maximum of 16` : lo === 16 ? `${wait}, the maximum` : hi > 16 ? `${wait}, maximum 16` : wait || ` in ${n(count, 'class')}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
+  return [total, (hi < 12 ? ` of at least 12${wait}` : lo > 16 ? `${wait}, over the maximum of 16` : lo === 16 ? `${wait}, the maximum` : hi > 16 ? `${wait}, maximum 16` : wait || ` in ${n(count, 'class')}${own ? ' and other work' : ''}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
 }

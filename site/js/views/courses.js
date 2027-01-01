@@ -306,7 +306,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const listName = h('h2.sr-only', { id: 'course-list' }, next ? 'List of classes' : 'List of courses'); vl.el.setAttribute('aria-labelledby', 'course-list');
   const cols = next ? ['Class', 'When, units, exam or paper', 'Enrolled last time, Honors', ''] : ['Course', 'Fall', 'Spring', 'Offered', ''];
   const head = h('div.chead', { 'aria-hidden': 'true' }, cols.map((x) => h('span', x))), where = h('span'), bar = next && h('div.cbar.no-print', { role: 'region', 'aria-label': 'My schedule' }, where, h('a.btn.primary', { href: '#/' }, 'View schedule'));
-  function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term], store.get().bids[term]?.status)), store.shownScheds(term).length > 1 && store.schedLabel(term)); }
+  function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term], store.get().bids[term]?.status), store.get().plan[term]), store.shownScheds(term).length > 1 && store.schedLabel(term)); }
   function flash(id) { for (const x of [where, rowsIn().find((r) => idIn(r) === id)?.querySelector('.cadd')]) if (x) { x.classList.remove('is-hit'); void x.offsetWidth; x.classList.add('is-hit'); } } // says that it worked
   const { text, note } = D.freshness, line = h('p.muted');
   line.textContent = next ? note ?? '' : `${termLabel(index.codes[0])} to ${termLabel(index.codes.at(-1))}`; // the years we cover

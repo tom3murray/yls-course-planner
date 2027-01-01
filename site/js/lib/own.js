@@ -1,0 +1,36 @@
+// Work that is not a class in the catalog: a paper or a reading with a professor, an externship, a journal, moot court, a course elsewhere. What to call it, how to find it, and what the rules allow.
+// The rules themselves are in requirements.js (RULES, audit). Pure, no DOM.
+import { audit, RULES as R } from './requirements.js';
+import { edit } from './nextterm.js';
+import { termLabel } from './format.js';
+
+// kind: a key of KINDS in planops.js. words: what a student types. line: what it is. u: units to start with. rule: what counts at most, said before anything is added.
+const SUPERVISED = `At most ${R.research} units of supervised work and reading groups count, and ${R.researchTerm} of supervised work in a term. More than ${R.oneProf} with one professor needs the registrar’s permission.`;
+const ELSEWHERE = `At most ${R.outside} units from outside the Law School count, ordinarily one course a term. None can be one of your two papers.`;
+export const OWN = {
+  research: { title: 'Supervised research', line: 'A paper with a professor of your choice', u: 3, rule: SUPERVISED, words: ['supervised research', 'supervised writing', 'supervised paper', 'supervised analytic writing', 'independent research', 'independent study', 'independent writing', 'independent paper', 'research with a professor', 'paper with a professor', 'research paper', 'substantial paper'] },
+  reading: { title: 'Supervised reading', line: 'Readings with a professor of your choice', u: 2, rule: `At most ${R.readingTerm} units of supervised reading in a term. At most ${R.research} units of supervised work and reading groups count.`, words: ['supervised reading', 'independent reading', 'independent study'] },
+  student: { title: '', line: 'Student activity', u: 1, rule: `At most ${R.student} ungraded units of journals, moot court and other student activities count.`, words: ['moot court', 'mock trial', 'trial competition', 'journal', 'law journal', 'law review'] },
+  field: { title: 'Externship', line: 'One that is not in our list', u: 3, rule: `It does not count toward the ${R.classroom} units in scheduled classes.`, words: ['externship', 'field placement', 'fieldwork'] },
+  outside: { title: '', line: 'In another school or department', u: 3, rule: ELSEWHERE, words: ['outside the law school', 'outside course', 'course outside the law school', 'non law course', 'another school', 'graduate school', 'business school', 'school of management', 'som course', 'yale college', 'cross registration'] },
+  language: { title: '', line: 'Outside the Law School', u: 3, rule: `At most ${R.language} units of language study count. ${ELSEWHERE}`, words: ['foreign language', 'language class', 'language course'] },
+  group: { title: '', line: '', u: 1, rule: `At most ${R.groups} units of reading groups count.`, words: [] },
+  class: { title: '', line: '', u: 3, rule: '', words: [] },
+};
+/** One line about it in a list of search results. */
+export const KIND_LINE = (kind) => OWN[kind].line;
+const TONGUE = /^(arabic|chinese|mandarin|french|german|hebrew|italian|japanese|korean|latin|portuguese|russian|spanish)( language| class| course)?$/; // alone: "Chinese law" is not a language class
+const clean = (q) => q.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+/** What a search means besides the catalog: [{kind, title}], best first. Four letters are enough, and more words than ours do no harm ("supervised research with Amy Chua"). */
+export function ownMatches(q) {
+  const t = clean(q); if (t.length < 4) return [];
+  return Object.entries(OWN).flatMap(([kind, x]) => { const w = x.words.find((p) => p === t) ?? x.words.find((p) => p.startsWith(t) || ` ${t} `.includes(` ${p} `) || ` ${t} `.includes(` ${p}s `)) ?? (kind === 'language' ? TONGUE.exec(t)?.[1] : null); return w ? [{ kind, title: x.title || (kind === 'outside' ? 'Course outside the Law School' : w[0].toUpperCase() + w.slice(1)) }] : []; });
+}
+/** What adding `entry` to `term` would run into: sentences, in the words the plan would use after it. It asks audit() before and after, so a warning never comes only once the work is there. '' term: no term yet, so no limit is touched. */
+export function runsInto(entry, term, state, D) {
+  if (!/^\d/.test(term)) return []; const next = structuredClone(state); edit(next, term, D, (l) => { l.push({ ...entry }); });
+  const [a, b] = [audit(state, D), audit(next, D)], of = (x) => x.terms.find((t) => t.code === term)?.warnings ?? [], was = new Set(of(a));
+  const over = b.items.filter((i) => i.status === 'over' && i.text !== a.items.find((x) => x.id === i.id)?.text).map((i) => i.text), all = of(b).filter((w) => !was.has(w) && !/12-unit minimum/.test(w));
+  const d = b.items.find((i) => i.id === 'writingdeadline'), first = ['saw', 'sp'].includes(entry.tag) && d?.status === 'short' && term >= d.pen ? [`One of your two papers is due by ${d.due}. ${termLabel(term)} is too late for the first.`] : [];
+  return [...first, ...over, ...all];
+}

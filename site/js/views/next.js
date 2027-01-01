@@ -42,7 +42,7 @@ export function mount(el, { D, store }) {
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
   const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine');
   const wk = week({ offerings: picks(), onPick: (o) => openOffering(o, ctx) });
-  const sums = (l) => totals(withUnits(l, store.get().plan[term], marks())), marks = () => store.get().bids[term]?.status ?? {};
+  const sums = (l) => totals(withUnits(l, store.get().plan[term], marks()), store.get().plan[term]), marks = () => store.get().bids[term]?.status ?? {};
   const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed${left()}`, { label: 'Undo', onClick: undo }); };
   const edit = (what, fn) => store.update(what, (s) => fn((s.sched[term] ??= store.schedOf(term, s))));
   const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);

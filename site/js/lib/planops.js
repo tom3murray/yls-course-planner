@@ -17,7 +17,7 @@ export const asksEither = (start, l) => start >= '202403' && start < '202503' &&
 // Older versions filled in today's five for everyone. Untouched, that list says nothing about Torts. A Fall 2024 student who names Torts has it last on the list.
 export const wrongFirst = (start, l) => !!start && start < '202503' && !!l?.some((e) => e.g === TORTS) && l.every((e) => REQUIRED.includes(e.g) && !e.crn) && (start < '202403' || l.at(-1).g !== TORTS);
 export const isPrefill = (start, l) => !!l && (wrongFirst(start, l) || (l.length === requiredOf(start).length && l.every((e) => requiredOf(start).includes(e.g) && !e.crn)));
-export const KINDS = { outside: 'Course outside the Law School', research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', group: 'Reading group', field: 'Externship fieldwork', class: 'Law School course not in our list' };
+export const KINDS = { research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', field: 'Externship fieldwork', outside: 'Course outside the Law School', language: 'Foreign language class', group: 'Reading group', class: 'Law School course not in our list' };
 export const LOW = 12, HIGH = 16;
 export const WEAK = 0.25;
 
