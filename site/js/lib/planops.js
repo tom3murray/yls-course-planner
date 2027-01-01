@@ -5,7 +5,7 @@ import { get, update, isTransfer, isAway, termsOf, scheduled, sorted, tookIn, ca
 import { stillListing, termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
 import { counted, lately, notIn, OTHER, record, recordOf, windowOf, withYears } from './record.js';
-import { teachers } from './profhist.js';
+import { lastTaught, teachers, teachesHere } from './profhist.js';
 import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
 import { came, firstOf } from './dates.js';
@@ -153,7 +153,7 @@ function pairIn(g, term, state, D) {
 const people = (l) => (l.length > 3 ? surnames(l) : andList(l));
 /** THE ONE ANSWER to "does this semester fit?". when: a term, or 'fall', 'spring', 'either'. prof: the professor hoped for. open: the terms it could move to.
  *  null when nothing speaks against it, else {level, short, long, better}. level: 'no', a fact of the posted catalog, which always comes before the record; 'season', the course has not run in this season lately or ever (lib/record.js);
- *  'prof', this professor has not taught it in this season in the last four; 'two', a clinic that may not stand beside another one of that term (clinicPair above);
+ *  'prof', this professor has not taught it in this season in the last four, or nothing at all here in the last four terms; 'two', a clinic that may not stand beside another one of that term (clinicPair above);
  *  'year', a yearlong course that cannot start then, or that would have no second term. state: whose plan it is; the second term of a course that started before never conflicts.
  *  better: the nearest open term (or the other season, for a season) that has no conflict, or null. */
 export function conflict(gid, when, prof, D, open = [], state = get()) {
@@ -176,8 +176,9 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
   }
   const y = year(); if (y) return y; const two = term && pairIn(g, term, state, D); if (two) return answer('two', two.short, two.long);
   if (!lately(r[s])) return answer('season', notIn(r[s]), `${withYears(r[s])}.${r[o].ran && r[s].level !== 'new' ? ` ${withYears(r[o])}.` : ''}`);
-  if (!prof) return null; const mine = all.find((x) => x.name === prof)?.terms ?? [], within = (k) => windowOf(k, D).filter((t) => mine.includes(t)); if (within(s).length) return null;
-  const there = within(o), others = [...new Set(recordOf(g, D).filter((x) => r[s].terms.includes(x.t)).reverse().flatMap((x) => x.prof))];
+  if (!prof) return null; if (lastTaught(prof, D) && !teachesHere(prof, D)) return answer('prof', `${name} has not taught at YLS lately`, `The last class that ${prof} taught at YLS was in ${termLabel(lastTaught(prof, D))}.`);
+  const mine = all.find((x) => x.name === prof)?.terms ?? [], within = (k) => windowOf(k, D).filter((t) => mine.includes(t)); if (within(s).length) return null;
+  const there = within(o), others = [...new Set(recordOf(g, D).filter((x) => r[s].terms.includes(x.t)).reverse().flatMap((x) => x.prof))].filter((n) => teachesHere(n, D));
   return answer('prof', `${name} has not taught it in a ${s} lately`, `${there.length ? `${prof} taught it in ${andList(there.map(termLabel))}` : mine.length ? `${prof} last taught it in ${termLabel(mine.at(-1))}` : `Our record has no class of this course with ${prof}`}.${others.length ? ` In ${s} it was taught by ${surnames(others)}.` : ''}`);
 }
 /** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "New in Fall 2026". */

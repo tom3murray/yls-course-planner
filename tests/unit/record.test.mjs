@@ -1,6 +1,6 @@
 // The recent record (site/js/lib/record.js, docs/RECORD.md): in which of the last four falls and springs a course ran. Small catalogs made here, then every real course counted again without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { setClock } from '../../site/js/lib/format.js'; import { indexCore } from '../../site/js/lib/data.js'; import { counted, lately, makeRecord, notIn, ranWords, runsWords, windowOf, withYears, word } from '../../site/js/lib/record.js'; import { conflict, seasonFor, unsureIn } from '../../site/js/lib/planops.js';
+import { setClock } from '../../site/js/lib/format.js'; import { indexCore } from '../../site/js/lib/data.js'; import { counted, lately, makeRecord, notIn, ranWords, recordOf, runsWords, windowOf, withYears, word } from '../../site/js/lib/record.js'; import { conflict, seasonFor, unsureIn } from '../../site/js/lib/planops.js';
 import { whoIn, sizeSaid } from '../../site/js/lib/usual.js'; import { useSizes } from '../../site/js/lib/sizes.js';
 import { backtest } from '../../scripts/backtest.mjs';
 const label = (c) => `${c.endsWith('03') ? 'Fall' : 'Spring'} ${c.slice(0, 4)}`, run = (from, n) => { const l = []; let y = +from.slice(0, 4), f = from.endsWith('03'); while (l.length < n) { l.push(`${y}${f ? '03' : '01'}`); if (f) y++; f = !f; } return l; };
@@ -61,7 +61,7 @@ test('8 terms or 28: the window is the same four falls and four springs, and old
 });
 test('professors: those of the window, newest first, and nobody who taught nothing here in the last four terms', () => {
   const f = falls(T28), t = T28.at(-1), D = make(T28, { x: [[f.at(-6), 'Old Hand'], [f.at(-4), 'Gone Away'], [f.at(-3), 'Still Here'], [f.at(-1), 'New Face']], y: [[t, 'Still Here'], [t, 'Old Hand']] }), w = whoIn(D.group.get('x'), 'fall', D);
-  assert.deepEqual(w.people.map((p) => p.text), ['New Face', 'Still Here']); assert.equal(conflict('x', '203703', 'Old Hand', D).short, 'Hand has not taught it in a fall lately'); assert.equal(conflict('x', '203703', 'Old Hand', D).long, `Old Hand last taught it in ${label(f.at(-6))}. In fall it was taught by Away, Here and Face.`.replace('Away, Here and Face', 'Face, Here and Away'));
+  assert.deepEqual(w.people.map((p) => p.text), ['New Face', 'Still Here']); assert.equal(conflict('x', '203703', 'Old Hand', D).short, 'Hand has not taught it in a fall lately'); assert.equal(conflict('x', '203703', 'Old Hand', D).long, `Old Hand last taught it in ${label(f.at(-6))}. In fall it was taught by Face and Here.`);
   assert.equal(conflict('x', '203703', 'New Face', D), null);
 });
 test('class sizes: the latest class, always with its year, and an older one only where the window has none', () => {
@@ -70,7 +70,7 @@ test('class sizes: the latest class, always with its year, and an older one only
 });
 
 // ---- the real catalog, counted again by hand
-const real = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url))));
+const real = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
 test('every real course: the word and the count are those of a recount from the listings alone', () => {
   const on = (code) => real.offerings.some((o) => o.t === code), terms = real.terms.map((t) => t.code).filter((t) => /0[13]$/.test(t) && on(t)).sort(), seen = new Set();
   for (const g of real.groups) for (const [s, end] of [['fall', '03'], ['spring', '01']]) {
@@ -83,4 +83,10 @@ test('every real course: the word and the count are those of a recount from the 
 test('the words are in the right order: held out terms, and how often courses at each word ran in them (scripts/backtest.mjs)', () => {
   const rows = backtest(real), share = (k) => { const l = rows.filter((r) => r.level === k); assert.ok(l.length > 20, k); return l.filter((r) => r.came).length / l.length; }; assert.ok(share('every') > share('most') && share('most') > share('some') && share('some') > share('past'), JSON.stringify(['every', 'most', 'some', 'past'].map(share)));
   assert.equal(new Set(rows.map((r) => r.term)).size, real.terms.filter((t) => /0[13]$/.test(t.code)).length - 4);
+});
+test('a course without a class in the last four school years is gone: under its own heading, and out of every count', () => {
+  const D = make(T28, { old: [[T28.at(-9), 'Ann Bell']], late: [[T28.at(-8), 'Ann Bell']], now: [[T28.at(-1), 'Ann Bell']] }); assert.deepEqual(['old', 'late', 'now'].map((k) => D.group.get(k).record.gone), [true, false, false]);
+});
+test('a course divided before the catalog in core.json begins shows no class of the undivided one from after the division', () => {
+  const D = make(T28, { whole: [[T28.at(-4), 'Ann Bell']], half: [[T28.at(-2), 'Ann Bell']] }), g = { ...D.group.get('half'), was: 'whole' }; assert.equal(recordOf(g, D).length, 2); assert.equal(recordOf({ ...g, since: T28[0] }, D).length, 1);
 });

@@ -13,7 +13,7 @@ import { paperRecord, paperIn } from '../../site/js/lib/requirements.js';
 import { keeps, NONE } from '../../site/js/lib/filters.js';
 
 const json = async (x) => JSON.parse(await readFile(new URL(x, import.meta.url)));
-const D = indexCore(await json('../fixtures/core.json')), S = makeSearch(D); useSizes((await json('../../site/data/enrollment.json')).terms);
+const D = indexCore(await json('../fixtures/core.json')), S = makeSearch(D); useSizes((await json('../fixtures/enrollment.json')).terms);
 
 test('"small group" finds the first-year small groups in every search, and says what they are where there are none', () => {
   for (const q of ['small group', 'small groups', 'Small Group', '1L small group', 'first-year small groups', 'small section']) {

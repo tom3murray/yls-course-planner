@@ -5,7 +5,7 @@ import { cannotTake, catchLine, catchesOf, courseCatches, notesOf, sound, wayOf,
 import { wayIn, wayShort, wayTag } from '../../site/js/lib/bids.js'; import { dependsOn, dueNow, audit } from '../../site/js/lib/requirements.js'; import { openNeeds } from '../../site/js/lib/needs.js';
 import { compareRows } from '../../site/js/components/compare.js'; import { keeps, NONE, otherHalf } from '../../site/js/lib/filters.js'; import { buildSchedules, CHOICES } from '../../site/js/lib/suggest.js'; import { clashesWith, conflicts } from '../../site/js/lib/schedule.js';
 import { readNext, totalUnits } from '../../site/js/lib/planops.js'; import { yaleDay } from '../../site/js/lib/format.js';
-const file = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')), N = D.next, now = D.byTerm.get(N), texts = await file(`desc-${N}.json`), today = yaleDay();
+const file = async (f) => JSON.parse(await readFile(new URL(`../fixtures/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')), N = D.next, now = D.byTerm.get(N), texts = await file(`desc-${N}.json`), today = yaleDay();
 globalThis.fetch = async () => ({ ok: true, json: async () => texts }); await loadDesc(N);
 const y = +N.slice(0, 4), fall = `${y - 1}03`, year = (n) => ({ start: `${y - n}03`, grad: `${y - n + 3}01`, joint: false });
 const make = (profile, plan = {}, os = []) => Object.assign(blank(), { profile: { ...blank().profile, ...profile }, plan: { ...plan, [N]: os.map((o) => ({ g: o.g, crn: o.crn })) }, sched: { [N]: { active: 0, list: [{ picks: os.map((o) => o.crn) }] } } });

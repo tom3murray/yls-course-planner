@@ -1,6 +1,7 @@
 // Is a course graded or credit/fail? THE ONE ANSWER for every page: the totals of My plan, its cards and windows, the pickers, the list of courses, the course page and a shared plan.
 import { seasonOf, surnames } from './format.js';
 import { comparable, recent } from './usual.js';
+import { byThoseHere } from './profhist.js';
 
 const cf = (o) => o.gm === 3, cache = new WeakMap();
 const say = (v, gm, short = '') => ({ v, gm, short }), low = (t) => t[0].toLowerCase() + t.slice(1);
@@ -21,7 +22,7 @@ function work(g, D, real, when, prof) {
   const of = (names) => every.filter((o) => o.prof.some((n) => names.includes(n)));
   if (real.length) for (const o of real) add(o.prof, real.filter((x) => x.prof.join() === o.prof.join()));
   else if (prof && of([prof]).length) add([prof], of([prof]));
-  else for (const s of when && pool(when).length ? [when] : ['fall', 'spring']) for (const o of recent(g, s, D)) o.prof.length ? add(o.prof, of(o.prof)) : add([], pool(s)); // everyone who taught it lately
+  else for (const s of when && pool(when).length ? [when] : ['fall', 'spring']) for (const o of byThoseHere(recent(g, s, D), D)) o.prof.length ? add(o.prof, of(o.prof)) : add([], pool(s)); // everyone who taught it lately
   const l = [...by.values()].map((x) => ({ ...x, v: judge(x.off) })), off = l.flatMap((x) => x.off), yes = l.filter((x) => x.v === 'cf');
   if (l.length && yes.length === l.length) return say('cf', 3, 'Credit/fail'); if (!yes.length && l.every((x) => x.v === 'graded')) return say('graded', off.findLast((o) => !cf(o))?.gm ?? 1);
   const named = yes.length > 0 && yes.length < 3 && l.every((x) => x.v !== 'some') && yes.every((x) => x.names.length);

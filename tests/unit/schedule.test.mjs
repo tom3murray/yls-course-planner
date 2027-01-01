@@ -34,7 +34,7 @@ test('totals and free days', () => {
   assert.deepEqual(freeDays(list), [2, 4, 5]);
 });
 test('every exam kind in the data is handled', () => {
-  const core = JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)));
+  const core = JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)));
   const known = new Set(['SE', 'BS', 'US', 'SR', 'SS', 'RS', 'SB', 'SU', 'SD', 'OR']);
   assert.deepEqual([...new Set(core.offerings.filter((x) => x.ex && !known.has(x.ex.k)).map((x) => x.ex.k))], []);
 });

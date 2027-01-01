@@ -5,7 +5,7 @@ import { andList, termLabel, seasonOf, meets, lastName } from '../lib/format.js'
 import * as P from '../lib/planops.js';
 import { waitText } from '../lib/waiting.js';
 import * as N from '../lib/nextterm.js';
-import { teachers } from '../lib/profhist.js';
+import { hopeable } from '../lib/profhist.js';
 import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
 import { paperOf } from '../lib/exams.js';
@@ -178,9 +178,9 @@ export function mount(el, { D, store }) {
     function draw() {
       if (!find()) return close?.(); const e = now(), room = term === ROOM;
       const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), next = term === D.next, chooses = g && leaves(term), ns = notes(e, term, whole()).filter((n) => n.long && (!chooses || n.say || !(n.clash || n.rare))), key = document.activeElement?.dataset?.k;
-      const past = g ? teachers(g, D) : [];
+      const past = g ? hopeable(g, D) : [];
       const why = { exp: last && !last.req.includes('exp') && !last.unk?.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && !last.unk?.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'It counts only if the professor agrees, so ask first.', saw: 'It counts only if a professor agrees to supervise and approve it, so ask first.' }[tagFor(e)], uses = Object.entries(COUNTS).filter(([k]) => tagFor({ ...e, tag: k }));
-      const canHope = g && !secs.length && (ahead || room) && past.length > 0, setHope = (v) => save((x) => { v ? (x.prof = v) : delete x.prof; });
+      const canHope = g && !secs.length && (ahead || room) && (past.length > 0 || !!e.prof), setHope = (v) => save((x) => { v ? (x.prof = v) : delete x.prof; });
       const to = [...targets(term, e), ...(!room && leaves(term) ? [ROOM] : [])];
       const notices = ns.map((n) => h('div.plan-note', h('p', n.long), n.to && btn('', `Move to ${termLabel(n.to)}`, () => { place(); moveTo(term, i, n.to); }), n.at ? btn('', `Add ${termLabel(n.at)}`, () => { place(); act(`Added ${n.add.title} to ${termLabel(n.at)}.`, dropIn(n.at, P.makeEntry(n.add.id, n.at, D))); }) : n.add && btn('', `Add ${n.add.title}`, () => { place(); act(`Added ${n.add.title} to ${termLabel(term)}.`, dropIn(term, term === D.next ? { g: n.add.g, crn: n.add.crn } : P.makeEntry(n.add.g, term, D))); }))); // in the sheet with the choice of a semester they stand under it, so that a choice never moves the others
       const when = [

@@ -8,6 +8,7 @@ import { lastSizes } from './usual.js';
 import { sizeOf, sizesEnd, sizesOld } from './sizes.js';
 import { halfOf } from './planops.js';
 import { gradeRecord } from './grading.js';
+import { steady } from './requirements.js';
 
 // Several values in one filter widen the list, different filters narrow it.
 export const LONG = { when: [], reg: false, dom: [], plan: [], req: [], kind: [], size: [], units: [], work: [], off: [], from: [], until: [], part: '' };
@@ -19,14 +20,17 @@ export function inSeason(g, season) {
   if (!season) return g; if (!halves.has(g)) halves.set(g, {}); const h = halves.get(g);
   return (h[season] ??= { ...g, off: g.off.filter((o) => seasonOf(o.t) === season) });
 }
-/** How many students take a course in a year, on average since our record begins: everyone in its past classes, divided by the school years. "Most taken" goes by this and by nothing else. The required first-year classes,
+/** How many students take a course in a year, on average over the last four school years whose enrollment we know, or since it began, but never over less than two years. "Most taken" goes by this and by nothing else. The required first-year classes,
  *  which nobody chooses, do not count. */
-export function studentsAYear(g, D) { const past = D.terms.filter((t) => t.code <= sizesEnd(D)), years = past.length / 2; return years ? Math.round(g.off.reduce((n, o) => n + (o.t < D.next && !o.req?.includes('first') ? sizeOf(o, D)?.n ?? 0 : 0), 0) / years) : 0; }
+export function studentsAYear(g, D) {
+  const past = D.terms.map((t) => t.code).filter((t) => t <= sizesEnd(D)).slice(-8), began = g.since ?? g.off[0]?.t ?? '', years = Math.max(past.filter((t) => t >= began).length, Math.min(past.length, 4)) / 2;
+  return years ? Math.round(g.off.reduce((n, o) => n + (past.includes(o.t) && !o.req?.includes('first') ? sizeOf(o, D)?.n ?? 0 : 0), 0) / years) : 0;
+}
 export const MANY = 50; // a class year is about 200 students, so one in four takes it at some point
 /** The sections of the term a student would go by: the coming one if the course is listed, else the latest. */
 export const latestOf = (g) => g.off.filter((o) => o.t === g.off.at(-1).t);
-/** Does it count for a requirement? 'yes', 'sometimes' when not every past class or section did, '' when it does not in the term one would go by. */
-export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' : g.off.every((o) => counts(o, k)) ? 'yes' : 'sometimes');
+/** Does it count for a requirement? 'yes', also where it counted in the last two terms it ran (steady in lib/requirements.js, the rule of every other page), 'sometimes' when not every class or section did, '' when it does not in the term one would go by. */
+export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' : g.off.every((o) => counts(o, k)) || steady(g, k) ? 'yes' : 'sometimes');
 
 /** Its classes of the latest fall and the latest spring: their days and times are what we know of its usual ones. A required first-year class says nothing about the others. */
 export const lastMet = (g) => ['fall', 'spring'].flatMap((s) => { const l = inSeason(g, s).off, open = l.filter((o) => !o.req?.includes('first')), use = open.length ? open : l; return use.filter((o) => o.t === use.at(-1).t); });

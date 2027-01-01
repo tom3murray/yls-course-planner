@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { indexCore } from '../../site/js/lib/data.js'; import { AGAIN, blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
 import { audit, paperRecord } from '../../site/js/lib/requirements.js'; import { workFor, worksOfTerm } from '../../site/js/lib/usual.js'; import { cardNotes, metTogether, oneNote, shownNotes } from '../../site/js/lib/plannotes.js';
 import { doubt } from '../../site/js/components/addplan.js'; import { seatsOf, usualOf } from '../../site/js/components/coursepane.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { reopened, reqsView } from '../../site/js/components/reqs.js'; import { ruleOf } from '../../site/js/lib/rules.js';
-const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), CRIM = 'criminal-law-and-administration', PR = 'professional-responsibility', season = (t) => (t.endsWith('03') ? 'fall' : 'spring');
+const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), CRIM = 'criminal-law-and-administration', PR = 'professional-responsibility', season = (t) => (t.endsWith('03') ? 'fall' : 'spring');
 const later = [1, 2, 3, 4].map((n) => P.addTerms(D.next, n)), me = (plan) => { const s = blank(); Object.assign(s.profile, { start: '202603', grad: '202901' }); s.plan = { 202603: P.prefill(D, '202603'), ...plan }; return s; };
 
 test('a paper is judged by who taught it in that semester lately, and by the professor hoped for', () => {
@@ -47,7 +47,7 @@ test('a course on Want to take that has not run lately says so on its card, in t
   assert.ok(said > 50, String(said));
 });
 test('seats are called usual only where most classes had them, and never against the classes right above', () => {
-  useSizes(JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url)))); let said = 0;
-  try { for (const g of D.groups) { const u = usualOf(g, D, true), l = g.off.map((o) => seatsOf(o, D)).filter(Boolean); if (u.seats) { said++; assert.ok(l.filter((x) => x === u.seats).length * 2 > l.length, `${g.id}: ${l}, usually ${u.seats}`); } else assert.doesNotMatch(u.text, /\d seats/, g.id); } } finally { useSizes(null); }
+  useSizes(JSON.parse(readFileSync(new URL('../fixtures/enrollment.json', import.meta.url)))); let said = 0;
+  try { for (const g of D.groups) { const u = usualOf(g, D, true), ran = [...new Set(g.off.map((o) => o.t))].slice(-4), l = g.off.filter((o) => ran.includes(o.t)).map((o) => seatsOf(o, D)).filter(Boolean); if (u.seats) { said++; assert.ok(l.filter((x) => x === u.seats).length * 2 > l.length, `${g.id}: ${l}, usually ${u.seats}`); } else assert.doesNotMatch(u.text, /\d seats/, g.id); } } finally { useSizes(null); }
   assert.ok(said > 100, String(said));
 });

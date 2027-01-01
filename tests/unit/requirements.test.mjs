@@ -1,4 +1,5 @@
 import { onDay } from '../onday.mjs';
+import { cpu } from '../cpu.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './known.mjs';
@@ -48,9 +49,9 @@ test('next term counts the active schedule together with anything added on the p
 });
 test('a cross-cultural course after a finished first clinic counts, but its timing is flagged', () => { const c = run({ 202603: [{ g: 'clinic' }], 202703: [{ g: 'culture' }] }).get('ccc'); assert.deepEqual([c.status, c.check], ['ontrack', true]); assert.equal(run({ 202603: [{ g: 'culture' }] }).get('ccc').status, 'done'); assert.equal(run({}, { start: '202203' }).get('ccc'), undefined); });
 test('real data: fast, and every item has text and an official source', () => {
-  const R = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), s = blank(); s.profile.start = '202503';
+  const R = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), s = blank(); s.profile.start = '202503';
   for (const t of T.slice(1)) s.plan[t] = R.groups.slice(0, 5).map((g) => ({ g: g.id }));
-  const t0 = performance.now(); for (let i = 0; i < 100; i++) audit(s, R); assert.ok((performance.now() - t0) / 100 < 50); // ten times the goal: this stops code that became far too slow, not a busy machine
+  const t0 = cpu(); for (let i = 0; i < 100; i++) audit(s, R); assert.ok((cpu() - t0) / 100 < 5);
   for (const i of audit(s, R).items) { assert.ok(i.text.length > 10); assert.match(i.source.url, /yale\.edu/); assert.doesNotMatch(i.text, /undefined|NaN|—/); }
 });
 

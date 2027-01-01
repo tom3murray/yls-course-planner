@@ -21,7 +21,7 @@ test('each requirement that My plan counts a course for stands on its page', () 
 test('a clinic that only prefers its former students is not closed to others', () => {
   const o = (title) => ({ title, en: 'clinic', t: '202701' }), note = ' Students may not be enrolled in both, whether as a fieldwork-only returning student, continuing student, or otherwise.';
   assert.equal(gate(o('Advanced A Clinic'), `<p>Preference given to second and third-year students who previously enrolled in the A Clinic in Spring 2026.${note}</p>`).only, false); assert.equal(gate(o('Advanced B Clinic'), `<p>Open only to students who have completed the B Clinic.${note}</p>`).only, true);
-  const text = JSON.parse(readFileSync(new URL('../../site/data/desc-202701.json', import.meta.url), 'utf8')); // every one of next semester, so that a new wording is read by someone
+  const text = JSON.parse(readFileSync(new URL('../fixtures/desc-202701.json', import.meta.url), 'utf8')); // every one of next semester, so that a new wording is read by someone
   for (const x of D.byTerm.get('202701').filter((y) => y.en === 'clinic' && /^Advanced/.test(y.title) && text[y.crn])) { const plain = text[x.crn].replace(/<[^>]+>/g, ' '), says = wayTag(x, text[x.crn], '2027-01-01', { D, state: me() }); if (/preference given to [^.]*previously/i.test(plain)) assert.doesNotMatch(says ?? '', /^Only/, x.title); if (gate(x, text[x.crn]).only) assert.match(plain, /complet|prerequisite|returning students|were enrolled/i, x.title); }
 });
 test('dates with too few terms at the Law School say so', () => {

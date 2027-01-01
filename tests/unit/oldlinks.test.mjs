@@ -46,7 +46,7 @@ test('a copy whose semester is over is counted by what was taken, and only an em
 });
 let pages = 0; // a fresh page each time
 test('today() says what the store makes of the same saved data, in any later catalog', async () => {
-  for (const [n, seed] of [[1, 1], [2, 2], [4, 3], [9, 4], [20, 5]]) { const X = later(n, n > 8 ? 8 : 99, seed), strip = (s) => { const x = copy(s); for (const t of Object.values(x.sched)) { delete t.g; delete t.c; } return x; };
+  for (const [n, seed] of [[1, 1], [2, 2], [4, 3], [9, 4], [20, 5]]) { const X = later(n, n > 8 ? 8 : 99, seed), strip = (s) => { const x = copy(s); for (const t of Object.values(x.sched)) { delete t.g; delete t.c; delete t.other; } return x; };
     for (const more of [{}, { notes: Object.fromEntries(D.groups.slice(0, 200).map((g) => [g.id, 'on ' + g.id])), plan: { 202703: D.groups.map((g) => ({ g: g.id })) } }]) { const s = S.migrate({ ...copy(SAVED), ...more }); box.clear(); box.set(S.KEY, JSON.stringify(s)); const page = await import(`../../site/js/lib/store.js?page=${++pages}`); page.useCatalog(X); assert.deepEqual(strip(today(S.migrate(copy(s)), X)), strip(page.get()), `${n} terms later`); } }
 });
 test('a new semester alone does not make a copy out of date, and a change of the student does', () => {

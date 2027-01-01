@@ -6,7 +6,7 @@ import { blank } from '../../site/js/lib/store.js';
 import { relate } from '../../scripts/relations.mjs';
 import { missingPre, preNote, missingPair, repeatOf, siblingOf, sameIn, sameWords, needWords } from '../../site/js/lib/relations.js';
 
-const read = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url), 'utf8'));
+const read = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url), 'utf8'));
 const core = read('core.json'), desc = new Map(); for (const t of core.terms) for (const [c, d] of Object.entries(read(`desc-${t.code}.json`))) desc.set(`${t.code}-${c}`, d);
 relate(core.groups, core.offerings, desc); const D = indexCore(core), g = (id) => D.group.get(id), sec = (id, t) => g(id).off.find((o) => !t || o.t === t);
 

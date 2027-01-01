@@ -39,7 +39,7 @@ export function migrate(s) {
   for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
     const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i] ?? `Schedule ${i + 1}`, picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{3,12}$/.test(c)), ...(l.out && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{3,12}$/.test(c)) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
+    b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.other && { other: keep(x.other, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
   }
   b.bids = keep(s.bids, (v, k) => isObj(v) && isTerm(k));
   const list = []; for (const x of (Array.isArray(s.plans?.list) ? s.plans.list : []).filter(isObj)) { const name = freeName(planName(x.name) || (list.length ? `Plan ${list.length + 1}` : 'My plan'), list); const y = { ...x, id: freeName(planName(x.id) || name, list, 'id'), name, plan: planTerms(x.plan) }; for (const k of ['want', 'seen']) if (!isObj(y[k])) delete y[k]; list.push(y); } // id: undo finds a plan by it, also under a new name
@@ -77,7 +77,7 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past, picks = picksOf
     let i = left.findIndex((e) => e.g === g && e.crn === crn); if (i < 0) i = left.findIndex((e) => e.g === g && !picks.includes(e.crn));
     out.push({ ...(i < 0 ? {} : left.splice(i, 1)[0]), g, crn, live: 1 });
   }
-  return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
+  return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g || (e.crn && x.crn === e.crn)))]; // one number is one seat, also where the school gave it to another course
 }
 const FIRST = '202701'; // the first term this site planned: what a saved plan holds for an earlier one was entered as taken
 /** Which schedule of a term was enrolled in: the one with the most classes marked In, else the one that is open, else the only one with classes. */
@@ -114,10 +114,12 @@ export function finishAll(s, D, next = D.next) {
     finish(s, t, D);
   }
 }
+const sameAs = (old, id) => gidOf(old) === id || cat.group.get(id)?.was === gidOf(old); // under a new name, or one half of a course that was divided
 function tend(s) {
   if (!cat) return;
   for (const [t, x] of Object.entries(s.sched)) {
-    if (ahead(s, t)) continue; const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
+    if (ahead(s, t)) continue; const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g, was = x.g?.[c]; if (id ?? was) g[c] = id ?? was; if (id && was && !x.done && !sameAs(was, id)) (x.other ??= {})[c] ??= was; } // which course a pick was, should its class leave the catalog
+    for (const c of Object.keys(x.other ?? {})) if (!g[c] || x.done || sameAs(x.other[c], g[c])) delete x.other[c]; if (x.other && !Object.keys(x.other).length) delete x.other; // other: what the student chose, where the school has since given the number to another course. The Schedule tab asks (views/next.js)
     Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
   }
   finishAll(s, cat);

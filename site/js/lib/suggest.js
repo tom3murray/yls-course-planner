@@ -58,7 +58,7 @@ export function breaks(o, c, D, added = true) {
   const early = c.from && (o.m ?? []).filter((x) => x[1] < c.from).sort((a, b) => a[1] - b[1])[0]; if (early) out.push({ key: 'from', text: `starts at ${time(early[1])}` });
   const late = c.until && Math.max(...(o.m ?? []).map((x) => x[2])); if (late > c.until) out.push({ key: 'until', text: `ends at ${time(late)}` });
   if (added && c.noPerm && shut(o, c)) out.push({ key: 'noPerm', text: askWords(o) });
-  if (added && c.size && c.size !== 'both' && o.gm !== 3 && sizeClass(o, D) !== c.size) { const last = lastSize(o, D)?.n; out.push({ key: 'size', text: last ? `had ${last} enrolled last time` : 'has no enrollment on record' }); }
+  if (added && c.size && c.size !== 'both' && o.gm !== 3 && sizeClass(o, D) !== c.size) { const last = lastSize(o, D); out.push({ key: 'size', text: last ? `had ${last.n} enrolled in ${termLabel(last.term)}` : 'has no enrollment on record' }); }
   return out;
 }
 

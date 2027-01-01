@@ -11,11 +11,12 @@ import { taughtIn } from '../../site/js/views/prof.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8')));
 const SIDES = ['fall', 'spring'];
 
+// A professor's page lists what they taught under the title of that time, so for a divided course it may name the one it came from.
 test('whoever a course page names for a fall or spring has that course on their own page', () => {
   let checked = 0;
   for (const s of SIDES) for (const g of D.groups) {
-    const w = g.record[s].ran > 0 && !D.groups.some((x) => x.was === g.id) && whoIn(g, s, D); if (!w) continue;
-    for (const name of w.people.flatMap((x) => x.names)) { const l = taughtIn(D.profs.find((x) => x.name === name), s, D); checked++; assert.ok(l.some((x) => x.g === g.id || x.g === halfOf(g.id, D)?.id || g.title.startsWith(x.title)), `${name}: ${g.title} in ${s}`); }
+    const w = g.record[s].ran > 0 && whoIn(g, s, D), was = g.was && D.group.get(g.was); if (!w) continue;
+    for (const name of w.people.flatMap((x) => x.names)) { const l = taughtIn(D.profs.find((x) => x.name === name), s, D); checked++; assert.ok(l.some((x) => x.g === g.id || x.g === halfOf(g.id, D)?.id || (was && [was.id, halfOf(was.id, D)?.id].includes(x.g))), `${name}: ${g.title} in ${s}`); }
   }
   assert.ok(checked > 50, String(checked));
 });
@@ -28,7 +29,7 @@ test('a professor page names every term of the last four falls and springs in wh
   }
 });
 test('the size beside a course is that of a class of their own, in the year it names', () => {
-  const E = JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms; useSizes(E); let n = 0;
+  const E = JSON.parse(readFileSync(new URL('../fixtures/enrollment.json', import.meta.url))).terms; useSizes(E); let n = 0;
   try { for (const p of D.profs) for (const s of SIDES) for (const x of taughtIn(p, s, D)) if (x.size) { n++; for (const k of x.size.n.match(/\d+/g)) assert.ok(D.offerings.some((o) => o.t === x.size.t && o.prof.includes(p.name) && E[o.t]?.[o.crn]?.[0] === +k), `${p.name}: ${x.title}`); assert.ok(x.size.when.endsWith(x.size.t.slice(0, 4))); } } finally { useSizes(null); }
   assert.ok(n > 300, String(n));
 });

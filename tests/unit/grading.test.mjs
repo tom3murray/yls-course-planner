@@ -6,13 +6,13 @@ import { cardLine } from '../../site/js/components/addplan.js'; import { usualOf
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), F = '202703', S = '202801', courses = D.groups.filter((g) => g.off?.length);
 const state = (plan, profile) => { const s = blank(); s.profile = { start: '202603', grad: '202901', joint: false, ...profile }; s.plan = plan; return s; }, graded = (s) => audit(s, D).items.find((i) => i.id === 'graded');
 
-test('Federal Courts follows its professor: credit/fail with Amar, graded with Smith or West', () => {
-  const g = 'federal-courts', v = (w) => gradeRecord(g, D, w).v; assert.deepEqual([v({ term: F }), v({ term: F, prof: 'Fred Smith' }), v({ term: F, prof: 'Akhil Reed Amar' }), v({ term: '202701' }), v()], ['some', 'graded', 'cf', 'graded', 'some']);
-  assert.equal(gradeWords(g, D), 'credit/fail with Amar'); assert.match(cardLine({ g }, F, D), /^Amar in 20\d\d.*, credit\/fail with Amar$/); assert.doesNotMatch(cardLine({ g, prof: 'Fred Smith' }, F, D), /credit/);
-  const i = graded(state({ [F]: [{ g }] })); assert.equal(i.planned, 0); assert.equal(i.courses.find((c) => c.term === F).why, 'Credit/fail with Amar, so it may not count'); assert.equal(graded(state({ [F]: [{ g, prof: 'Fred Smith' }] })).planned, 4);
+test('Federal Courts follows its professor: credit/fail with Amar, graded with Smith or West, and Smith, who left, no longer speaks for a coming fall', () => {
+  const g = 'federal-courts', v = (w) => gradeRecord(g, D, w).v; assert.deepEqual([v({ term: F }), v({ term: F, prof: 'Fred Smith' }), v({ term: F, prof: 'Akhil Reed Amar' }), v({ term: '202701' }), v()], ['cf', 'graded', 'cf', 'graded', 'some']);
+  assert.equal(gradeWords(g, D), 'credit/fail with Amar'); assert.match(cardLine({ g }, F, D), /^Amar in 20\d\d.*, credit\/fail$/); assert.doesNotMatch(cardLine({ g, prof: 'Fred Smith' }, F, D), /credit/);
+  const i = graded(state({ [F]: [{ g }] })); assert.equal(i.planned, 0); assert.equal(i.courses.find((c) => c.term === F).why, 'Credit/fail'); assert.equal(graded(state({ [F]: [{ g, prof: 'Fred Smith' }] })).planned, 4);
 });
 test('where a semester is chosen, a course that is credit/fail only with some says both', () => {
-  const g = 'federal-courts'; assert.equal(gradeChoice(g, D, { term: F }), 'credit/fail with Amar'); assert.equal(gradeChoice(g, D, { term: '202701' }), 'graded'); assert.equal(gradeChoice('evidence', D, { term: F }), '');
+  const g = 'federal-courts'; assert.equal(gradeChoice(g, D, { term: F }), 'credit/fail'); assert.equal(gradeChoice(g, D, { term: '202701' }), 'graded'); assert.equal(gradeChoice('evidence', D, { term: F }), '');
 });
 test('every page gives the same answer for every course, and no Honors limit for one that is credit/fail', () => {
   for (const g of courses) {

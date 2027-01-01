@@ -15,8 +15,8 @@ const newest = (a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(S
 const ready = (list, D, today) => list.filter((o) => o.prof.length && hasPage(o, D) && posted(o.t, today)).sort(newest);
 /** THE RULE for which of several classes of one professor to read: the latest with at least half as many students as the largest, and no first-year small group where another class had as many. More answers say more, and newer ones are nearer to what comes. list: newest first. */
 export function telling(list, D) {
-  const n = (o) => sizeOf(o, D)?.n ?? 0, most = Math.max(0, ...list.map(n));
-  return list.find((o) => n(o) * 2 >= most && !(smallGroup(o, D) && list.some((x) => !smallGroup(x, D) && n(x) >= n(o)))) ?? list[0] ?? null;
+  const n = (o) => sizeOf(o, D)?.n, most = Math.max(0, ...list.map((o) => n(o) ?? 0)); // a class whose size nobody told us is not a small one
+  return list.find((o) => (n(o) == null || n(o) * 2 >= most) && !(smallGroup(o, D) && list.some((x) => !smallGroup(x, D) && n(x) >= n(o)))) ?? list[0] ?? null;
 }
 const bestOf = (list, key, D) => { const m = new Map(); for (const o of list) m.set(key(o), [...(m.get(key(o)) ?? []), o]); return [...m.values()].map((l) => telling(l, D)).sort(newest); };
 

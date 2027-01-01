@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js'; import * as S from '../../site/js/lib/store.js'; import * as V from '../../site/js/lib/plans.js'; import * as P from '../../site/js/lib/planops.js'; import { saveDates, classCards } from '../../site/js/components/dates.js';
-const D = indexCore(JSON.parse(await readFile(new URL('../../site/data/core.json', import.meta.url), 'utf8')));
+const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8')));
 const span = { start: '202503', grad: '202801' }, save = (p) => saveDates({ D, store: S }, p);
 test('turning transfer on clears the first-term courses, in every start term and plan, and keeps the rest', () => {
   save(span); assert.equal(S.get().plan['202503'].length, 5); S.update('plan', (s) => { s.plan['202503'][0].crn = '10001'; s.plan['202503'].push({ g: 'evidence' }); }); V.addPlan('Two');

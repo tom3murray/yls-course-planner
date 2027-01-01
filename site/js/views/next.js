@@ -61,6 +61,8 @@ export function mount(el, { D, store }) {
   function problems(mine, lost) { // only what is wrong and can be fixed here
     const s = store.get(), rows = asLines(mine, D), out = [], add = (text, label, fn, key, soft) => out.push(h('li' + (soft ? '.is-soft' : ''), icon('warn'), h('p', text, label && [' ', h('button.btn.link', { type: 'button', 'data-f': key, onClick: fn }, label)])));
     for (const c of lost) add(`${goneTitle(c)} is no longer in the YLS catalog.`, 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c);
+    for (const o of mine) { const was = s.sched[term]?.other?.[o.crn]; if (!was || D.group.get(was)?.id === o.g) continue; const t = D.group.get(was)?.title; // the school gave the number to another course
+      add(`Class ${o.crn} is now ${o.title}. ${t ? `It was ${t}` : 'It had another title'} when you chose it.`, 'Remove it', () => drop(o.crn, o.title), 'other' + o.crn); out.at(-1).lastChild.append(' ', h('button.btn.link', { type: 'button', onClick: () => store.update('schedule', (y) => { delete y.sched[term].other[o.crn]; }) }, 'Keep it')); }
     // One sentence for two classes, whether they clash in class, in the exam or in both.
     const both = new Map(), pairOf = (a, b) => { const k = [a.id, b.id].sort().join(), x = both.get(k) ?? { a, b }; both.set(k, x); return x; };
     for (const [a, b] of conflicts(mine)) if (a.g !== b.g) pairOf(a, b).meet = true;
