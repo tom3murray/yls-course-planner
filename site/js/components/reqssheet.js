@@ -1,6 +1,7 @@
 // The degree on paper, for a student and an adviser: each requirement, where it stands, and the course and term that meet it, then the rules that go by units, such as graded units.
 // My plan and a shared plan both print it. The screen has the checklist (components/reqs.js), and both read reqsView() and its words.
 import { h } from '../lib/dom.js';
+import { LOOK } from '../lib/rules.js';
 import { andList, termLabel } from '../lib/format.js';
 import { effectiveTerm, isTucked, roomOf, SEASONS, termCodes, yearsOf } from '../lib/planops.js';
 import { clinicKey, linedText, missing, nameOf, progress, reqsView } from './reqs.js';
@@ -13,11 +14,11 @@ function byText(list) {
 }
 // A rule that goes by units, in numbers: "Met by your plan: 76 units, 51 needed".
 function inUnits(i) {
-  if (i.mine) return `${i.mine} units${i.why ? `. ${i.why}` : ''}`; // the units of each term
-  const n = i.have + i.planned, u = `${n} ${n === 1 ? 'unit' : 'units'}`, met = { done: 'Met', ontrack: 'Met by your plan' }[i.status];
+  if (i.mine) return `${i.mine}${/\d$/.test(i.mine) ? ' units' : ''}${i.why ? `. ${i.why}` : ''}`; // the units of each term
+  const n = i.have + i.planned, u = `${n} ${n === 1 ? 'unit' : 'units'}`, met = ['done', 'ontrack'].includes(i.status) && LOOK[i.status];
   if (i.status === 'info') return `${u} so far, at most ${i.need} count`; if (!met) return missing(i) || progress(i);
   if (i.id === 'writingdeadline') return i.status === 'done' || !i.due ? met : `${i.unsure ?? (i.sure === false ? 'Planned, but not certain' : i.sure ? 'Planned, if the professor agrees' : met)}: a paper by ${i.due}`;
-  if (['terms', 'first'].includes(i.id)) return met; return i.unsure ? `${u}, ${i.need} needed. ${i.unsure}` : n < i.need ? 'Met if you keep enough units graded' : `${met}: ${u}, ${i.need} needed`;
+  if (['terms', 'first'].includes(i.id)) return met; return i.unsure ? `${u}, ${i.need} needed. ${i.unsure}` : `${met}: ${u}, ${i.need} needed`;
 }
 /** {ones, rules}: every requirement once. ones: [{id, name, text}], met by particular courses, which are named with their term. rules: those that go by units, such as graded units. */
 export function sheetRows(state, D, v = reqsView(state, D)) {

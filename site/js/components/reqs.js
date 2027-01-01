@@ -5,7 +5,7 @@ import { ifNotIn } from '../lib/waiting.js';
 import { audit, dependsOn, dueNow, riskText, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
 import { clinicName, effectiveTerm, isTransfer, isAway, LOW, rangeText, WEAK } from '../lib/planops.js';
-import { ruleOf, termLoad } from '../lib/rules.js';
+import { LOOK, lookOf, ruleOf, termLoad } from '../lib/rules.js';
 import { termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
@@ -19,9 +19,15 @@ export function progress(i) { // "Done", "Planned", "2 of 6 units"
   const n = i.have + i.planned; if (i.word) { const x = i.word === 'Possible' && i.courses?.find((c) => c.on); return x ? `${clinicName(x.title)} may count (${termLabel(x.term)})` : i.word; } if (i.check) return 'Ask the registrar'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return i.unsure ?? (i.ask ? 'Planned, if the professor agrees' : 'Planned'); if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
   return i.id === 'writingdeadline' ? (i.end ? 'Too late' : 'Not yet') : ['crim', 'torts', 'ccc'].includes(i.id) || !n ? 'Not yet' : `${n} of ${i.need} ${i.id === 'terms' ? 'terms' : 'units'}`;
 }
+/** The courses of a requirement with both halves of a clinic as one, which `label` then names. Each keeps the title and the buttons of the half that decides. */
+export function oneClinic(l) {
+  const out = []; for (const c of l) { const half = /\b(seminar|fieldwork)$/i.test(c.title), k = clinicKey(c.title), x = half && out.find((y) => y.on === c.on && y.term === c.term && y.title !== c.title && /\b(seminar|fieldwork)$/i.test(y.title) && clinicKey(y.title) === k); if (!x) { out.push({ ...c }); continue; }
+    const lead = /fieldwork$/i.test(x.title) ? c : x, by = x.to.length ? x : c; Object.assign(x, { label: clinicName(lead.title), title: by.title, i: by.i, to: by.to, why: lead.why || x.why, u: x.u + c.u, hi: x.hi + c.hi }); }
+  return out;
+}
 /** What meets a requirement, each with its term: "Immigration Law, Fall 2027", "Trial Practice, Spring 2028, and 2 more". '' when no course does. A clinic is one course, and a yearlong one has both its terms. */
 export function byWhat(i) {
-  const m = new Map(); for (const c of i.courses ?? []) if (c.on) { const k = clinicName(c.title); m.set(k, [...new Set([...(m.get(k) ?? []), termLabel(c.term)])]); }
+  const m = new Map(); for (const c of oneClinic((i.courses ?? []).filter((c) => c.on))) { const k = c.label ?? clinicName(c.title); m.set(k, [...new Set([...(m.get(k) ?? []), termLabel(c.term)])]); }
   const l = [...m].map(([k, t]) => `${k}, ${andList(t)}`); return l.length > 2 ? `${l[0]}, and ${l.length - 1} more` : l.join(', and ');
 }
 const FIRST = (i) => `your first ${/externship/i.test(i.byTitle ?? '') ? 'externship' : 'clinic'} in ${termLabel(i.by)}`; // the rule: before or with it
@@ -134,11 +140,11 @@ export function reqsView(state, D) {
 // The courses behind a requirement: what counts, then what does not and why. onMove(course, requirement id) moves one; without it the list is only to read.
 export function courseList(i, onMove) {
   if (i.list) return [h('ul.reqs-terms', i.list.map((t) => h('li', t)))]; // the units of each term
-  const l = i.courses ?? [], on = l.filter((x) => x.on), off = l.filter((x) => !x.on), units = on.reduce((n, x) => n + x.u, 0);
-  const line = (x) => h('li', h('div.grow', h('strong', x.title), h('span.muted.small', [termLabel(x.term), rangeText(x.u, x.hi), x.why].filter(Boolean).join(' · '))),
-    onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')));
+  const l = oneClinic(i.courses ?? []), on = l.filter((x) => x.on), off = l.filter((x) => !x.on), units = on.reduce((n, x) => n + x.u, 0);
+  const line = (x) => h('li', h('div.grow', h('strong', x.label ?? x.title), h('span.muted.small', [termLabel(x.term), rangeText(x.u, x.hi), x.why].filter(Boolean).join(' · '))),
+    onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.label ?? x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')));
   const part = (title, list) => list.length > 0 && (list.length > 6 ? h('details', h('summary', title), h('ul.plan-pick.reqs-list', list.map(line))) : h('div', h('h3', title), h('ul.plan-pick.reqs-list', list.map(line))));
-  return [part(i.word === 'Possible' ? 'May count' : i.unsure && ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Planned' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Counted' : `${i.unsure || i.ask ? 'Planned' : 'Counted'}: ${rangeText(units)}`, on), part('Not counted', off)];
+  return [part(i.word === 'Possible' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? LOOK[i.status] : `${i.unsure || i.ask ? 'Planned' : 'Counted'}: ${rangeText(units)}`, on), part('Not counted', off)];
 }
 /** What a line of the checklist says after its name: what is missing, or what meets it and when. Every course it rests on is named with its term. */
 export function says(i) {
@@ -149,11 +155,11 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
   // all: no fold on a phone
   const el = h('section.reqs', { 'aria-label': 'Degree requirements' }); let last = null, fold = false, shown = whole, met = whole, span = ''; const stay = new Set(), was = new Map(); // was: what each line said, so that a new choice can be shown
   // stay: what was open when the page came up keeps its place once it is planned // shown: the whole list on a phone, where at first only what is urgent shows
-  const row = (i) => { const up = MAIN.includes(i.id) && linedText(i), odd = i.check || i.word === 'Check', says_ = !up && says(i), now = up || i.status + (i.by ?? ''), fresh = was.has(i.id) && was.get(i.id) !== now && (up || i.status === 'ontrack' || (i.status === 'short' && !!i.by) || was.get(i.id).startsWith('ontrack')); was.set(i.id, now); return h('li', { 'data-left': !settledRow(i) }, h('button.reqs-row' + (fresh ? '.is-new' : ''), { type: 'button', 'data-s': odd ? 'check' : (up && covered(i)) || (i.status === 'ontrack' && !settledRow(i)) ? 'lined' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
-    h('span.reqs-dot', { 'aria-hidden': 'true' }, odd ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', i.label ?? nameOf(i), up ? [' ', h('span.reqs-up', up)] : says_ && [' ', h('span' + (i.id === 'writingdeadline' ? '.is-late' : ''), says_)]), !up && !says_ && h('span.reqs-note', progress(i)), (odd || i.word || i.status === 'short') && icon('right'))); };
+  const row = (i) => { const up = MAIN.includes(i.id) && linedText(i), look = lookOf(i), odd = look === 'check', says_ = !up && says(i), now = up || i.status + (i.by ?? ''), fresh = was.has(i.id) && was.get(i.id) !== now && (up || i.status === 'ontrack' || (i.status === 'short' && !!i.by) || was.get(i.id).startsWith('ontrack')); was.set(i.id, now); return h('li', { 'data-left': !settledRow(i) }, h('button.reqs-row' + (fresh ? '.is-new' : ''), { type: 'button', 'data-s': look, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
+    h('span.reqs-dot', { 'aria-hidden': 'true' }, odd ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', i.label ?? nameOf(i), up ? [' ', h('span.reqs-up', up)] : says_ && [' ', h('span' + (i.id === 'writingdeadline' ? '.is-late' : ''), says_)]), !up && !says_ && h('span.reqs-note', progress(i)), look === 'short' && h('span.sr-only', `. ${LOOK[look]}`), (odd || i.word || i.status === 'short') && icon('right'))); };
   // One of the other rules: what it asks, in a sentence, and the student's own number beside it.
-  const ruleRow = (i) => { const r = ruleOf(i); return h('li', h('button.reqs-row', { type: 'button', 'data-s': r.met ? 'done' : i.unsure || i.word ? 'lined' : 'short', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
-    h('span.reqs-dot', { 'aria-hidden': 'true' }, r.met && icon('check')), h('span.reqs-name', r.text, r.why && [' ', h('span', r.why)]), h('span.reqs-mine', h('span.sr-only', ` ${r.met ? 'Met' : 'Not met yet'}. Yours: `), r.mine))); };
+  const ruleRow = (i) => { const r = ruleOf(i); return h('li', h('button.reqs-row', { type: 'button', 'data-s': lookOf(i), 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
+    h('span.reqs-dot', { 'aria-hidden': 'true' }, i.status === 'done' && icon('check')), h('span.reqs-name', r.text, r.why && [' ', h('span', r.why)]), h('span.reqs-mine', h('span.sr-only', ` ${LOOK[lookOf(i)]}. Yours: `), r.mine))); };
   function refresh() {
     const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
     if (key === last) return; last = key;
@@ -165,7 +171,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
     mountIn(el,
       due && (dueRows.length > 0 || due.text) && h('div.reqs-now', h('h2', due.title), (!due.term || !dueRows.length) && due.text && h('p', due.text), h('ul', dueRows.map((i) => row(i)))),
       h('h2', { class: 'reqs-h' + (whole ? '' : ' has-peek') }, h('span', 'Degree requirements'), !whole && h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, 'Degree requirements', icon('down'))),
-      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), (u.planned > 0 || u.lost > 0) && h('span', [u.planned > 0 && `${u.have} taken, ${u.planned} planned`, u.lost > 0 && `${u.lost} over a limit ${u.lost === 1 ? 'does' : 'do'} not count`].filter(Boolean).join('. '))),
+      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), (u.planned > 0 || u.lost > 0 || u.twice > 0) && h('span', [u.planned > 0 && `${u.have} taken, ${u.planned} planned`, u.lost > 0 && `${u.lost} over a limit ${u.lost === 1 ? 'does' : 'do'} not count`, u.twice > 0 && `${u.twice} may not count`].filter(Boolean).join('. '))),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
       (!near || reader) && h('p.reqs-sum', sum),
       isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(28, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),
