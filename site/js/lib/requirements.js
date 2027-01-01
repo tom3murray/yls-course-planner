@@ -112,7 +112,7 @@ export function dependsOn(e, term, state, D) {
 /** A course marked for a paper, or that could be the ethics course, with too few units chosen for it: what it needs, beside the units on its card. '' when it has enough, or when other parts of the same paper make it up. */
 export function tooFew(e, term, state, D) {
   const u = unitsOf(e, term, D), id = ['saw', 'sp'].includes(tagFor(e)) ? e.tag : (!e.tag || e.tag === 'pr') && e.g && u.hi >= R.pr && listingOf(e, term, D)?.req.includes('pr') ? 'pr' : ''; if (!id || u.max >= R[id]) return '';
-  if (id !== 'pr' && termCodes(state, D).flatMap((t) => effectiveTerm(state, t, D).entries.filter((x) => x.tag === id).map((x) => unitsOf(x, t, D).v)).reduce((a, b) => a + b, 0) >= R[id]) return '';
+  if (id !== 'pr' && termCodes(state, D).flatMap((t) => effectiveTerm(state, t, D).entries.filter((x) => x.tag === id || (e.g && x.g && !x.tag && D.group.get(canonical(e.g, D))?.yl && canonical(x.g, D) === canonical(e.g, D))).map((x) => unitsOf(x, t, D).v)).reduce((a, b) => a + b, 0) >= R[id]) return '';
   return `Needs ${R[id]} units to count for ${ONE_OF[id]}`;
 }
 const RISK = { no: 3, run: 2, in: 1 };
@@ -221,6 +221,7 @@ export function audit(state, D) {
   // Fall 2024, and the student has not said yet which of the two it was: its units still count.
   else if (firstOnes.length && !stale && asksEither(start, firstOnes) && sum(byTerm.get(start)) + 4 <= C.first) byTerm.get(start).push({ term: start, title: 'Criminal Law or Torts', u: 4, hi: 4, kind: 'class', req: ['first'], gm: 3 });
   const every = [...byTerm.values()].flat(); markRepeats(every, state, D);
+  for (const x of every) if (x.year && ['saw', 'sp'].includes(x.tag)) for (const y of every) if (y !== x && y.year && !y.tag && y.g && canonical(y.g, D) === canonical(x.g, D)) y.tag = x.tag; // one paper over both terms: the mark on one half stands for the whole
   for (const l of byTerm.values()) join(l, D);
   const all = every.filter((x) => !x.again), past = (x) => x.term < next, later = transfer ? all : start ? all.filter((x) => x.term > start) : all.filter((x) => !x.req.includes('first'));
   // Earlier credit. A transfer's comes from another school, so it adds to everything here. For anyone else it is the total so far

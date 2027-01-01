@@ -16,13 +16,15 @@ export function coursesOf(p, D) {
   const by = new Map();
   for (const o of p.off) {
     const g = D.group.get(o.g), one = (g && whole(g, D)) ?? { id: o.g, title: o.title }, part = partOfCourse(one.title, [o]), full = g ? fullName(one, D) : o.title, title = part === 1 ? full.replace(/:? *\b(seminar|fieldwork)\b.*$/i, '') : full, more = part === 1 && /^advanced /i.test(title), key = part === 1 ? title.replace(/^advanced /i, '').toLowerCase() : one.id;
-    const x = by.get(key) ?? { ids: [], now: [], title, part, more, t: '', n: 0, at: '' }; by.set(key, x); x.ids.push(one.id); if (o.t === D.next) x.now.push(one.id); if (o.t > x.t) x.t = o.t;
+    const x = by.get(key) ?? { ids: [], now: [], title, part, more, t: '', n: 0, at: '' }; by.set(key, x); x.ids.push(one.id); if (o.t === D.next) { x.now.push(one.id); x.as = more && x.as !== '' ? title : ''; } // as: only the advanced clinic runs next semester
+    if (more && sizeOf(o, D)?.n > 0 && o.t > (x.adv?.at ?? '')) x.adv = { n: sizeOf(o, D).n, at: o.t }; if (o.t > x.t) x.t = o.t;
     if (x.more && !more) Object.assign(x, { title, more, n: 0, at: '' }); // the first clinic speaks for the advanced one
     const n = more === x.more && sizeOf(o, D)?.n; if (n > 0 && (o.t > x.at || (o.t === x.at && n > x.n))) { x.n = n; x.at = o.t; }
   }
   for (const x of by.values()) if (!x.n && x.t === D.next) { // never taught by them before: how many the class had with someone else, in the words of every other page
     const o = p.off.find((y) => y.t === D.next && x.ids.includes(D.group.get(y.g) ? whole(D.group.get(y.g), D).id : y.g)), s = o && lastSize(o, D); if (s) Object.assign(x, { n: s.n, at: s.term, says: lastWords(o, D).replace(/^\d+ enrolled/, '') });
   }
+  for (const x of by.values()) if (x.as) Object.assign(x, { title: x.as, n: x.adv?.n ?? 0, at: x.adv?.at ?? '' });
   return [...by.values()].sort((a, b) => a.part - b.part || b.t.localeCompare(a.t) || b.n - a.n || a.title.localeCompare(b.title));
 }
 /** The courses a subject or a search stands for, by the search of Courses: {ids, near}. near: those only close to it, which Courses has under "Related to". A clinic counts under its one name. */

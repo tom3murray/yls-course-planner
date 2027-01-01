@@ -13,7 +13,7 @@ import { clinicSays } from '../lib/clinics.js';
 import { clashesWith, examIssues } from '../lib/schedule.js';
 import { SAYS, honorsTerm, term } from './term.js';
 import { profLinks, picksIn, nameOf, wantSizes, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
-import { placesIn, saysDue, SEATS_150, shortPapers } from '../lib/says.js';
+import { placesIn, saysDue, SEATS_150, shortPapers, weeklyPapers } from '../lib/says.js';
 import { catchesOf, entryKind, entryWord, notesOf, wayOf } from '../lib/catches.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
@@ -22,7 +22,7 @@ const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && !o.ex?.e && 'you
 const examRest = (o, text) => { const t = String(text ?? '').replace(/<[^>]+>/g, ' '), hours = o.ex?.h > 0 && o.ex.h <= 12 && String(o.ex.h).replace('.5', '½'); // some entries give the whole window as the length
   return /\b(hours?|take-?home|open[- ]book|closed[- ]book|in-class)[^.]{0,60}\bexam|\bexam(ination)?\b[^.]{0,60}\b(hours?|take-?home|open[- ]book|closed[- ]book|in class)\b/i.test(t) ? 'The description says more about it' : hours ? `${hours} hours. Not posted: open book or not` : 'Not posted: its length, open book or not'; };
 /** The same for a paper: its due date, which the catalog has no field for. */
-const paperRest = (o, text) => { const many = /short|response/i.test(o.ev) && !/^exam/i.test(o.ev), all = many && /week$/.test(shortPapers(text)); return all ? '' : saysDue(text) ? `The description says more about when ${many ? 'they are' : 'it is'} due` : `Not posted: ${many ? 'when they are' : 'when it is'} due`; };
+const paperRest = (o, text) => { const many = /short|response/i.test(o.ev) && !/^exam/i.test(o.ev), all = many && /week$/.test(shortPapers(text)); return all ? '' : !many && weeklyPapers(text) ? 'The description asks for weekly response papers' : saysDue(text) ? `The description says more about when ${many ? 'they are' : 'it is'} due` : `Not posted: ${many ? 'when they are' : 'when it is'} due`; };
 /** Who can enroll, how many seats there are in all, and what one sends along. seats: a number, or nothing. html: the description, while one can still ask. text: the description, which now and then has another number. When and whom to ask stands above (wayIn in lib/bids.js). */
 const enrollLine = (o, seats, next, html, text) => { const how = next && o.en === 'clinic' ? '' : o.en === 'permission' ? 'Needs the professor’s permission' : entryWord(o), asks = html && asksFor(html), says = seats && placesIn(text);
   return [[how, seats && `${seats}${o.en === 'limited' ? '' : seats === 1 ? ' seat' : ' seats'} in all${says && says !== seats ? `, but the description says up to ${says} students` : ''}`].filter(Boolean).join(', '), asks && `Asks for ${asks}`].filter(Boolean).join('. '); };

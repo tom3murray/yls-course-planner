@@ -1,8 +1,10 @@
 name: Update and publish
-# Started by a push, by hand, or by clock.yml when a reading is due.
+# Started by a push, by hand, or by clock.yml when a reading is due. Its own schedule is the spare, in case the clock does not run.
 # read (no write access) -> save the data, deploy the exact files that were checked -> report. See docs/RESILIENCE.md.
 on:
   push: { branches: [main] }
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
   workflow_dispatch:
     inputs:
       accept: { description: 'I compared the catalog with the site. Accept the new list even if it looks wrong.', type: boolean, default: false }
