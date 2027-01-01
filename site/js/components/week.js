@@ -64,15 +64,15 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
 
   function block(b, lo, ppm, colW) {
     const real = ppm; ppm /= zoom; colW /= zoom;
-    const big = zoom > 1, inner = colW / b.lanes - (narrow() ? 4 : 6) / zoom, lineH = big ? 15 : colW / b.lanes > 148 ? 17 : inner <= 80 ? 14 : 15, tall = (b.lanes > 1 || big) && inner <= 56, slim = big && inner <= 117, space = inner - (inner <= 80 ? 8 : inner < 145 ? 14 : 22), fits = (x) => wide(x, inner < 145 ? 12 : 14) - (inner <= 80 && !big ? x.length * 0.24 : 0) <= space; // the paddings in week.css
+    const big = zoom > 1, inner = colW / b.lanes - (narrow() ? 4 : 6) / zoom, lineH = big ? 15 : colW / b.lanes > 148 ? 17 : inner <= 80 ? 14 : 15, tall = (b.lanes > 1 || big) && inner <= 56, slim = big && inner <= 117, space = inner - (inner <= 80 ? 8 : inner < 145 ? 14 : 22), pt = lineH < 17 ? 12 : inner < 220 ? 14 : 15, fits = (x) => wide(x, inner < 145 ? 12 : pt) - (inner <= 80 && !big ? x.length * 0.24 : 0) <= space; // the paddings in week.css
     const words = b.o.title.split(' '), name = inner > 80 && words.every((x) => x.split('-').every(fits)) ? b.o.title : shortTitle(b.o.title);
     const s = lastSize(b.o), w = colW / b.lanes, size = s ? sizeWords({ ...s, was: '', cap: 0, newer: null }, w > 178 ? undefined : '') : b.o.cap ? `${b.o.cap} seats` : '';
     const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= (lineH === 17 && o.title.length * 7.2 < w - 24 ? 39 : 50) + flag, full = lineH < 17 ? Math.min(3, name.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
-    let showProf = height >= (full ? Math.max(74, 41 + full) : 58) + flag && (o.prof?.length ?? 0) > 0 && !printing; // on paper the table names them
+    let showProf = height >= (full ? Math.max(74, 41 + full) : 58) + flag && (o.prof?.length ?? 0) > 0 && !printing && (big || inner > 80 || wide(profs(o), 12) - profs(o).length * 0.48 <= space); // on paper the table names them
     const foot = size && w >= 126 && lineH === 17 && height >= 55 + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title leaves room
     const room = height - (lineH < 15 ? 7 : 9) - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor((x + 1) / lineH));
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs; let lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
-    const names = namesOf(o.title), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, lineH === 17 ? 14 : 12, space) <= Math.min(lines, 5);
+    const names = namesOf(o.title), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, pt, space) <= Math.min(lines, 5);
     const among = (l) => l.find(holds), known = () => among(names.slice(0, 3)) ?? among([broken(names[2])]); let label, snug = false, mark = clash;
     if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)), word = () => names[2].split(' ').find((x) => !HANGS.test(x) && runs(x, height)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= word() ?? names.at(-1); } // the frame still shows the clash
     else {
