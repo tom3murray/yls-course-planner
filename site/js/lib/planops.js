@@ -25,6 +25,8 @@ export const WEAK = 0.25;
 
 /** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */
 export const isVisit = (s, term) => !!s.plan[term]?.some((e) => e.kind === 'visit');
+/** Units from the other school of a joint degree, as one entry of a term there. They count like other work outside the Law School (Bulletin, Joint Degrees), and nothing else in such a term does. */
+export const JOINT = 'Credit from your other degree', creditThere = (s, term) => (s.profile.joint ? (s.plan[term] ?? []).filter((e) => e.custom === JOINT) : []);
 /** The terms a student spends here. */
 export const isHere = (s, term) => !isAway(s, term) && !isVisit(s, term);
 
@@ -79,7 +81,7 @@ export const maxUnits = (list, term, D) => (list ?? []).reduce((n, e) => n + uni
 export const readNext = (s, D) => scheduled(s, D.next, D); // the entries of next semester, for the board
 export function effectiveTerm(state, term, D) {
   const none = (origin) => ({ entries: [], origin }), { start } = state.profile;
-  if (isAway(state, term)) return none('away');
+  if (isAway(state, term)) { const entries = creditThere(state, term); return entries.length ? { entries, origin: 'plan' } : none('away'); }
   if (start && term < start) return none('before');
   if (term === D.next) { const entries = readNext(state, D); return entries.length ? { entries, origin: state.plan[term]?.length ? 'plan' : 'schedule' } : none('none'); }
   const entries = term > D.next ? state.plan[term] ?? [] : tookIn(state, term, D);

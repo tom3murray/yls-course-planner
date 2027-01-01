@@ -67,7 +67,7 @@ export default {
     await s.page.getByRole('button', { name: /^Remove / }).click(); await two.waitForTimeout(200); await s.page.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.equal((await stateOf(s.page)).plan[next]?.[0].u, o.u2);
   },
   async 'a joint degree can be ticked before the class is chosen'(t) {
-    const s = await t.open(); await s.goto('plan'); await s.page.getByRole('button', { name: 'I am in a joint degree program' }).click(); const d = s.page.getByRole('dialog'), box = d.getByRole('checkbox', { name: 'I am in a joint degree program' }); await box.uncheck(); await box.check();
+    const s = await t.open(); await s.goto('plan'); await s.page.getByRole('button', { name: 'Plan for a joint degree' }).click(); const d = s.page.getByRole('dialog'), box = d.getByRole('checkbox', { name: 'Plan for a joint degree' }); await box.uncheck(); await box.check();
     await d.locator('.dates-card').nth(1).click(); await d.getByRole('button', { name: 'Show my plan' }).click(); await d.waitFor({ state: 'detached' }); const { profile } = await stateOf(s.page); assert.equal(profile.joint, true); assert.equal(+profile.grad.slice(0, 4) - profile.start.slice(0, 4), 4);
   },
   async 'two classes pressed while the details load open one dialog, the last, and none on another page'(t) {

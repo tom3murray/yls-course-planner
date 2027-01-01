@@ -1,7 +1,7 @@
 // What My plan says beside a planned course: exam or paper, two courses at one time, a repeat, and what a change opens again. Courses come from the real record.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { AGAIN, blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
-import { audit, paperRecord } from '../../site/js/lib/requirements.js'; import { examsOf, workFor } from '../../site/js/lib/usual.js'; import { cardNotes, metTogether, oneNote, shownNotes } from '../../site/js/lib/plannotes.js';
+import { audit, paperRecord } from '../../site/js/lib/requirements.js'; import { workFor, worksOfTerm } from '../../site/js/lib/usual.js'; import { cardNotes, metTogether, oneNote, shownNotes } from '../../site/js/lib/plannotes.js';
 import { doubt } from '../../site/js/components/addplan.js'; import { seatsOf, usualOf } from '../../site/js/components/coursepane.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { reopened, reqsView } from '../../site/js/components/reqs.js'; import { ruleOf } from '../../site/js/lib/rules.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), CRIM = 'criminal-law-and-administration', PR = 'professional-responsibility', season = (t) => (t.endsWith('03') ? 'fall' : 'spring');
 const later = [1, 2, 3, 4].map((n) => P.addTerms(D.next, n)), me = (plan) => { const s = blank(); Object.assign(s.profile, { start: '202603', grad: '202901' }); s.plan = { 202603: P.prefill(D, '202603'), ...plan }; return s; };
@@ -11,10 +11,11 @@ test('a paper is judged by the semester and by who is expected then, not by a cl
   assert.equal(at('202703'), 'no', 'Katz asks for a paper, and is not expected in fall'); assert.equal(at('202703', 'Joette Katz'), 'yes'); assert.equal(at('202801', 'Joette Katz'), 'yes');
   assert.equal(at('202801', undefined, CRIM), 'no', 'Kahan gives an exam'); assert.equal(at('202801', 'Monica Bell', CRIM), 'yes');
 });
-test('the exams of a term are the sum of its cards', () => {
-  for (const t of later) { let lo = 0, hi = 0; const l = D.groups.filter((g) => g.off.some((o) => season(o.t) === season(t))).slice(0, 60).map((g) => ({ g: g.id })); for (const e of l) { const w = workFor(D.group.get(e.g), D, { term: t }); assert.ok(w.lo <= w.hi && w.hi <= 1, e.g); assert.equal(w.hi > 0, /exam/.test(w.text), e.g); lo += w.lo; hi += w.hi; }
-    assert.equal(examsOf(l, t, D), `${lo === hi ? hi : `${lo} to ${hi}`} exams`); }
-  assert.equal(examsOf([], '202703', D), ''); assert.equal(examsOf([{ g: PR }, { g: CRIM }], '202703', D), '2 exams'); assert.equal(examsOf([{ g: CRIM, prof: 'Monica Bell' }], '202703', D), '1 exam');
+test('the exams and papers of a term are the sum of its cards', () => {
+  for (const t of later) { let lo = 0, hi = 0, papers = 0; const l = D.groups.filter((g) => g.off.some((o) => season(o.t) === season(t))).slice(0, 60).map((g) => ({ g: g.id })); for (const e of l) { const w = workFor(D.group.get(e.g), D, { term: t }); assert.ok(w.lo <= w.hi && w.hi <= 1, e.g); assert.equal(w.hi > 0, /exam/.test(w.text), e.g); lo += w.lo; hi += w.hi; papers += +(/paper/.test(w.text) && (!w.hi || !!w.lo)); }
+    assert.equal(worksOfTerm(l, t, D), [lo && `${lo} exam${lo === 1 ? '' : 's'}`, hi > lo && `${hi - lo} exam or paper`, papers && `${papers} paper${papers === 1 ? '' : 's'}`].filter(Boolean).join(', ')); }
+  assert.equal(worksOfTerm([{ custom: 'Research with Witt', kind: 'research', u: 3, tag: 'saw' }, { custom: 'Moot court', kind: 'student', u: 1 }], '202703', D), '1 paper', 'a paper without a class is work too');
+  assert.equal(worksOfTerm([], '202703', D), ''); assert.equal(worksOfTerm([{ g: PR }, { g: CRIM }], '202703', D), '2 exams'); assert.equal(worksOfTerm([{ g: CRIM, prof: 'Monica Bell' }], '202703', D), '1 exam, 1 paper');
 });
 test('two courses that met at one time: the later card says so, in later terms only, and only when every class of both overlaps', () => {
   const l = [{ g: PR }, { g: CRIM }], s = me({ 202703: l }); assert.equal(metTogether(l[0], '202703', l, D), null); assert.equal(metTogether(l[1], '202703', l, D).short, 'Same time as Professional Responsibility in Fall 2026');

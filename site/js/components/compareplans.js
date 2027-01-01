@@ -1,8 +1,8 @@
 // Two versions of the long-term plan side by side, in the table of Compare schedules: what each still needs, and every term that differs.
 import { h, dialog, mountIn } from '../lib/dom.js';
-import { termLabel } from '../lib/format.js';
+import { andList, termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
-import { examsOf } from '../lib/usual.js';
+import { worksOfTerm } from '../lib/usual.js';
 import { plansOf } from '../lib/store.js';
 import { paperOf } from '../lib/exams.js';
 import { withPlan } from '../lib/plans.js';
@@ -20,7 +20,8 @@ export function planRows(states, D) {
   const list = (l, where) => l.filter((e) => !P.isTucked(e, l, D)).map((e) => { const text = P.halfWith(e, l, D) ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D); return { key: [e.g ?? text, e.prof ?? '', where === 'term' ? e.u ?? '' : e.season].join('|'), text, sub: e.prof ?? '' }; });
   return [
     row('needs', 'Degree', (s) => { const v = reqsView(s, D), sum = [v.sum].flat().filter(Boolean).map((x) => x.text ?? x).join('. '); return { lead: `${v.units.have + v.units.planned} of ${v.units.need} units`, notes: [sum || 'Everything you need is planned'] }; }),
-    ...terms.map((t) => row(t, termLabel(t), (s) => { const l = s.plan[t] ?? []; return { lead: l.length ? `${P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D))}${examsOf(l, t, D, paperOf(s, t)).replace(/^./, ', $&')}` : 'Nothing planned yet', items: list(l, 'term') }; })),
+    row('dates', 'Graduation', (s) => { const v = reqsView(s, D).items.find((i) => i.id === 'writingdeadline'), ts = P.termCodes(s, D), away = ts.filter((t) => P.isAway(s, t)); return { lead: s.profile.start ? termLabel(ts.at(-1)) : 'Not chosen yet', notes: [away.length > 0 && `${s.profile.joint ? 'At your other school' : 'Away'}: ${andList(away.map(termLabel))}`, v && v.status !== 'done' && `First paper due by ${v.due}`].filter(Boolean) }; }),
+    ...terms.map((t) => row(t, termLabel(t), (s) => { const away = P.isAway(s, t), l = away ? P.creditThere(s, t) : s.plan[t] ?? []; if (away) return { lead: `${s.profile.joint ? 'At your other school' : 'Away'}${l.length ? `, ${P.rangeText(P.totalUnits(l, t, D))}` : ''}` }; if (!l.length && s.profile.start && !P.termCodes(s, D).includes(t)) return { lead: 'After graduation' }; return { lead: l.length ? `${P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D))}${worksOfTerm(l, t, D, paperOf(s, t)).replace(/^./, ', $&')}` : 'Nothing planned yet', items: list(l, 'term') }; })),
     row('room', P.ROOM, (s) => { const l = P.roomOf(s, D); return { lead: l.length ? '' : 'Nothing', items: list(l, 'room') }; }),
   ];
 }
@@ -36,7 +37,7 @@ export async function openComparePlans({ D, onUse }) {
       h('table', { role: 'table', 'aria-label': 'What differs' },
         h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, h('td.cmp-corner', { role: 'cell' }), cols.map((i) => h('th', { role: 'columnheader', scope: 'col' }, h('span.cmp-name', name(i)))))),
         h('tbody', { role: 'rowgroup' }, diff.map((r) => h('tr', { role: 'row', 'data-row': r.id }, h('th', { role: 'rowheader', scope: 'row' }, r.title), r.cells.map((c) => h('td', { role: 'cell' }, cell(c))))))),
-      !diff.length ? h('p', 'Nothing differs between the two.') : same.length > 0 && h('p.cmp-note', `The same in both: ${same.map((r) => r.title.replace(/^Degree/, 'degree')).join(', ')}.`),
+      !diff.length ? h('p', 'Nothing differs between the two.') : same.length > 0 && h('p.cmp-note', `The same in both: ${same.map((r) => r.title.replace(/^(Degree|Graduation)/, (x) => x.toLowerCase())).join(', ')}.`),
       h('div.cmp-foot', h('span.cmp-corner'), h('div', h('span.cmp-who', { 'aria-hidden': 'true' }, name(active)), h('p', h('span.sr-only', name(active) + ': '), 'In use now')),
         h('div', h('span.cmp-who', { 'aria-hidden': 'true' }, name(to)), h('button.btn.primary', { type: 'button', 'aria-label': `Use this one: ${name(to)}`, onClick: () => { close(); onUse(to); } }, 'Use this one'))));
     if (had) box.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
