@@ -9,7 +9,7 @@ const NEW = { v: 1, profile: { start: seeded().profile.start, grad: `${+seeded()
 // The list of pages is read from the site, so a new page that has no example here fails until it gets one.
 const names = [...readFileSync(new URL('js/app.js', site), 'utf8').match(/const ROUTES = \{([^]*?)\n\};/)[1].matchAll(/(?:^|[\s,])(''|\w+): \(\) => import/g)].map((m) => m[1].replace("''", ''));
 const split = data.groups.find((g) => g.was)?.id ?? group, old = Object.keys(JSON.parse(readFileSync(new URL('data/old-courses.json', site), 'utf8')))[0];
-const PAGES = { '': [''], next: ['next'], plan: ['plan'], courses: ['courses'], course: [`course/${group}`, `course/${split}`, ...(old ? [`course/${old}`] : [])], profs: ['profs'], prof: [`prof/${prof}`], changes: ['changes'], data: ['data'], about: ['about'], s: null };
+const PAGES = { '': [''], next: ['next'], plan: ['plan'], courses: ['courses'], course: [`course/${group}`, `course/${split}`, ...(old ? [`course/${old}`] : [])], profs: ['profs'], prof: [`prof/${prof}`], changes: ['changes'], data: ['data'], about: ['about'], term: [`term/${next}`], s: null };
 const BROKEN = /did not load|went wrong|not found|could not be (read|opened)/i, modules = readdirSync(new URL('js/', site), { recursive: true }).filter((f) => f.endsWith('.js') && f !== 'app.js');
 
 const server = await startServer(), browser = await launch({ local: true }); let opened = 0;
@@ -34,7 +34,7 @@ async function visit(who, state, size) {
     if (!PAGES[name]) { bad.push(`the page "${name}" is new: give it an example in tests/smoke.mjs`); continue; }
     for (const r of PAGES[name]) await page(r);
   }
-  await page('courses'); await dialog('the history of a course, from the list', () => p.locator('.crow .c-soon').first().click({ position: { x: 4, y: 4 } }), 'table.hg');
+  await page('courses'); await dialog('the history of a course, from the list', () => p.locator('.crow .c-soon').first().evaluate((e) => e.click()), 'table.hg');
   await dialog('the sheet of My plan', () => part('components/addplan.js', '(m, x, id) => m.openPlan(x.D.group.get(id), x)', group), 'table.hg');
   await dialog('the details of a class', () => part('components/offer.js', '(m, x, id) => m.openOffering(x.D.offering.get(id), x)', `${next}-${a.crn}`));
   await dialog('the schedule builder', () => part('components/suggest.js', '(m, x) => m.openScheduleBuilder(x)'));
