@@ -12,6 +12,7 @@ import { profTable } from '../components/offered.js';
 import { catchLine } from '../lib/catches.js';
 import { lawPage } from '../lib/lawpages.js';
 import { loadDesc } from '../lib/data.js';
+import { paintAdd, swapFor, toggle } from '../components/offer.js';
 import { get, subscribe } from '../lib/store.js';
 
 /** A clinic has one page and one name, its seminar's. */
@@ -32,20 +33,21 @@ export function teachesNext(p, t, D) {
   return [...out.values()].sort((a, b) => a.first - b.first || b.odds - a.odds || a.title.localeCompare(b.title));
 }
 
-export function mount(el, { D, params }) {
+export function mount(el, { D, store, params }) {
   const p = D.prof.get(params[0]), back = backLink('#/profs', 'Professors');
   if (!p) return void el.append(h('div.page.prof-page', back, h('h1', 'Professor not found'), h('p', 'This link does not match a professor in the catalog.')));
   const link = (g, name) => h('a', { href: '#/course/' + encodeURIComponent(g) }, name);
   const last = p.off.filter((o) => o.t < D.next).map((o) => o.t).sort().at(-1), now = [...new Set(p.off.filter((o) => o.t === D.next).map((o) => lineOf(o, D)))]; // a clinic's seminar and fieldwork are one
-  const later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))], box = h('section.prof-next', { 'aria-label': 'What to expect' });
+  const later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))], box = h('section.prof-next', { 'aria-label': 'What to expect' }), ctx = { D, store, said: true };
+  const addTo = (o, name) => { const b = h('button.btn.no-print', { type: 'button', 'data-crn': o.crn, onClick: () => toggle(o, ctx) }); paintAdd(b, o, store, name, false, swapFor(o, ctx)); return b; };
   // Next semester is a fact, with the time and the size of the last time. The two terms after it are our estimate.
-  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D); return h('li', link(one?.id ?? o.g, one ? fullName(one, D) : o.title), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() }))); });
+  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D), name = one ? fullName(one, D) : o.title; return h('li', link(one?.id ?? o.g, name), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() })), addTo(o, name)); });
   const guessed = (t) => teachesNext(p, t, D).map((c) => h('li', link(c.g, c.title), h('p', h('strong', c.chance), `. ${c.first ? 'First-year course. ' : ''}${c.from ? `Only if you took it in ${c.from}. ` : ''}${[c.who, c.size].filter(Boolean).join(', ')}`)));
   function ahead() {
-    const held = box.contains(document.activeElement) && document.activeElement.getAttribute('href'), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
+    const held = box.contains(document.activeElement) && (document.activeElement.getAttribute('href') ?? document.activeElement.dataset.crn), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
     mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `Not teaching.${last ? ` Last taught in ${termLabel(last)}.` : ''}`)),
       later.map((t) => h('div', h('h2', termLabel(t), ' ', h('span.tag.guess', 'Our estimate')), list(guessed(t), `Past ${seasonOf(t)}s show no pattern.`)))));
-    if (held) [...box.querySelectorAll('a')].find((a) => a.getAttribute('href') === held)?.focus({ preventScroll: true });
+    if (held) [...box.querySelectorAll('a,button')].find((a) => (a.getAttribute('href') ?? a.dataset.crn) === held)?.focus({ preventScroll: true });
   }
   ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
   el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),

@@ -26,7 +26,7 @@
 .courses .vlist-row{margin-inline:-12px;padding-inline:12px}.crow:focus{outline:0}.vlist-row:has(>.crow:focus-visible){outline:3px solid var(--link);outline-offset:-3px;border-radius:var(--r)}.crow:is(:focus-visible,.is-in)::before{content:"";position:absolute;inset:14px auto 14px -12px;width:3px;border-radius:2px;background:var(--link)}
 @media(hover:hover){.vlist-row:has(>.crow:hover){background:color-mix(in srgb,var(--panel),transparent 35%)}}
 .crow p{margin:0}.is-long .crow h2+p{font-size:14px}.crow h2{margin:0;font-size:16px;line-height:1.35;font-weight:600;letter-spacing:0;text-wrap:wrap}.crow h2 a{color:var(--ink);text-decoration:none}.crow h2 a:hover{color:var(--link);text-decoration:underline}
-.crow :is(.c-prof,.c-side) a{color:inherit;text-decoration:none}.crow :is(.c-prof,.c-side) a:hover{color:var(--link);text-decoration:underline}
+.crow :is(.c-prof,.c-side) a{color:inherit}.crow :is(.c-prof,.c-side) a:hover{color:var(--link)}
 .crow small{display:block;font-size:14px;color:var(--muted)}:is(.c-side,.c-soon) small::first-letter{text-transform:uppercase}.c-when>span{display:block}.c-when span span{white-space:nowrap}
 /* On a computer the second line of every column stands on one baseline. */
 @media(min-width:901px){.is-next .crow .c-prof{font-size:14px}.is-next .crow.crow .c-prof a{padding-block:2px 5px}.crow h2{line-height:21px}}

@@ -11,15 +11,15 @@ const ROUTES = {
 const LIKELY = { '': ['next', 'course'], next: ['course', ''], plan: ['course', 'courses'], courses: ['course', 'plan'], course: ['prof'], profs: ['prof'], prof: ['course'] };
 // The site is two places, and the header wears the colours of the one you are in. A page that belongs to neither, such as
 // a course, keeps the place it was opened from, also after Back or a reload. Each place remembers its last tab.
-const SPACE = { home: 'next', next: 'next', changes: 'next', bid: 'next', courses: 'long', plan: 'long' }, BAND = { next: ['#00356b', '#0b2748'], long: ['#0f4a30', '#0d3021'] }, root = document.documentElement;
+const SPACE = { home: 'next', next: 'next', changes: 'next', bid: 'next', courses: 'long', plan: 'long', profs: 'long' }, BAND = { next: ['#00356b', '#0b2748'], long: ['#0f4a30', '#0d3021'] }, root = document.documentElement;
 let last = {}; try { last = JSON.parse(sessionStorage.getItem('tabs')) ?? {}; } catch { /* no storage: the first tab */ }
 function enter(name, space = SPACE[name] ?? (Object.hasOwn(BAND, history.state?.space ?? '') ? history.state.space : root.dataset.space)) { // -> has the place changed?
   const turned = root.dataset.space !== space; root.dataset.space = space;
   if (history.state?.space !== space) history.replaceState({ ...history.state, space }, '');
-  const of = { next: 'next', long: 'courses' }[/^(course|profs?)$/.test(name) && space]; // a course or a professor belongs to the Courses tab of its place
+  const of = /^(course|prof)$/.test(name) && (space === 'next' ? 'next' : name + 's'); // a course or a professor belongs to the list of its place
   const mark = (a, on, how) => (on ? a.setAttribute('aria-current', how) : a.removeAttribute('aria-current'));
   for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav === name; mark(a, on || (a.dataset.nav === of), on ? 'page' : 'true'); if (on && a.closest('.tabs')) last[space] = a.getAttribute('href'); }
-  for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan)?$/.test(last[k])) a.href = last[k]; }
+  for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan|profs)?$/.test(last[k])) a.href = last[k]; }
   try { sessionStorage.setItem('tabs', JSON.stringify(last)); } catch { /* as above */ }
   document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => { m.content = BAND[space][i]; });
   return turned;

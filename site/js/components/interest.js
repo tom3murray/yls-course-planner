@@ -1,4 +1,4 @@
-// "Interested in": a way into a long list for someone with no course or name in mind. Choosing a subject is the same as typing it in the search below. Used by Courses and Professors.
+// "Interested in": a way into a long list for someone with no course or name in mind. Choosing a subject is the same as typing it in the search below. Used by Courses. Professors has the same subjects as a list.
 import { h } from '../lib/dom.js';
 import { SUBJECTS, subjectOf } from '../lib/search.js';
 
