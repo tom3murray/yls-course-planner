@@ -6,7 +6,7 @@ export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u0
   .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 const words = (s) => (s ? s.split(' ') : []);
 
-// [what students type, pattern over the normalised title, only?]. `only` means the letters are not also matched literally.
+// [what students type, pattern over the normalised title, only?, titles close to it]. `only` means the letters are not also matched literally.
 const SHORTHAND = [
   ['crim pro|crimpro|criminal pro', '^criminal procedure|criminal procedure'],
   ['crim adjudication|bail to jail', '^criminal procedure adjudication'],
@@ -14,20 +14,21 @@ const SHORTHAND = [
   ['crim law|crimlaw', '^criminal law( and administration)?( i)?$|^criminal law and'],
   ['biz orgs|bizorgs|biz org|bizorg|business orgs|business org|bus orgs|corporations|corps', '^business organizations', true],
   ['admin|admin law', '^administrative law'],
-  ['con law|conlaw|con law 1|con law 2|con law i|con law ii', '^constitutional law|constitutional law'],
-  ['fed courts|fedcourts', '^federal courts|federal courts|federal jurisdiction'],
+  ['con law|conlaw|con law 1|con law 2|con law i|con law ii', '^constitutional law|constitution', true, '^first amendment|equal protection|separation of powers|originalis|unitary executive'],
+  ['fed courts|fedcourts|federal courts', '^federal courts|federal courts|federal jurisdiction', false, 'federal and state courts|habeas|rtsclaims|fifth circuit|aggregate litigation'],
   ['fed jur|fed juris', '^federal jurisdiction'],
   ['fed income tax|fed income|fed tax|income tax|fit', '^federal income tax', true],
-  ['tax', '^federal income tax|tax'],
-  ['ip', '^intellectual property|intellectual property|patent|copyright|trademark', true],
+  ['tax', '^federal income tax|\\btax'],
+  ['ip', '^intellectual property|intellectual property|patent|copyright|trademark|\\bip\\b', true, '\\barts? (law|and the lawyer|and artifacts)|fashion'],
   ['t and|t and e|trusts and estates|wills', '^wills|trusts? and estates|gift taxation|estate planning', true],
   ['trial ad|trial adv|trial advocacy', 'trial practice|pretrial', true],
-  ['pr|prof resp|professional resp|legal ethics', '^professional responsibility|professional ethics', true],
-  ['ethics', '^professional responsibility|ethic'],
+  ['pr|mpre|prof resp|professional resp|legal ethics', '^professional responsibility|professional ethics', true, 'legal profession|ethic|lawyering in crises|general counsel'],
+  ['ethics', '^professional responsibility|ethic', false, 'legal profession|moral'],
   ['civ pro|civpro|civil procedure', '^procedure i$|^civil procedure|civil pretrial', true],
   ['stat interp|statutory interp|leg reg|legreg', '^statutory interpretation|statutory interpretation|^legislation'],
-  ['antitrust|anti trust', '^antitrust'],
+  ['antitrust|anti trust', '^antitrust', false, 'competition|robber barons'],
   ['natsec|nat sec', 'national security|natlsecurity'],
+  ['lpe', 'political economy|\\blpe\\b|glob poli econ'],
   ['scotus', 'supreme court'],
   ['sec reg', 'securities regulation', true],
   ['corp fin', 'corporate finance'],
@@ -50,103 +51,132 @@ const SHORTHAND = [
   ['sfalp', 'san francisco affirmative litigation', true],
   ['schell|lowenstein clinic', 'lowenstein', true],
 ];
-// Topics in the words people use, and the titles they stand for (checked against every title in the catalog). A title that has
-// the word itself comes first. `only`, as above, where the letters alone would match other words (AI, aid). The words of a topic are
-// also what its descriptions are read for, except those in VAGUE. Last, for a title that does not show the link: [title, why, first?].
-// first: the course most people mean, ahead of titles with the word.
+// Subjects and topics, in the words people use: [what students type, titles that are about it, titles close to it, more]. A title that has the word itself, or is about it, matches well. One that is only close
+// (Prosecution Externship for "criminal") comes after all of those, under a heading that says so. Checked against every title in the catalog. more: {only, as above, where the letters alone would match other
+// words (AI, aid); broad: a whole subject, where a title about it is as good as one that has the word; quiet: its descriptions are not read, because half of the catalog has the word; why: [title, words] for a title that does not show the link, which then matches well; first: what most people mean, true for that title}.
+// The words of a topic are also what the descriptions are read for, except those in VAGUE.
+const CRIME = 'prosecution|capital punishment|white collar|sentencing|prison|incarcerat|imprison|carceral|solitary|reentry|\\bbail\\b|public defen|\\bpolic(e|ing)\\b|habeas|post ?conviction|internal investigations|reasonable doubt|juvenile|abolition|illicit finance|^trial practice';
 const TOPICS = [
-  ['corporate|corporate law|company law|companies|shareholders?|corporate governance|delaware', '^business organizations|\\bcorporate\\b|general counsel', false, ['^business organizations', 'The main course on corporate law', true]],
-  ['business|business law|commercial law', '\\bbusiness\\b|\\bcorporate\\b|commercial|\\bdeals\\b|entrepreneur|accounting|\\bmergers?\\b|general counsel'],
-  ['finance|financial|financial law|financial markets', 'financ|capital markets|securities|\\bbank(s|ing|ruptcy)?\\b'],
-  ['contracts?|contract law', '\\bcontracts?\\b|(secured|commercial) transactions'],
-  ['criminal justice|criminal justice reform', '\\bcriminal\\b|sentencing|incarcerat|prison|\\bpolic(e|ing)\\b|public defen|prosecution'],
-  ['public defenders?|public defense|criminal defense', 'public defen|criminal (defense|justice)|incarceration|^criminal procedure'],
-  ['prosecutors?|prosecution|prosecuting', 'prosecution|white collar|^criminal procedure'],
-  ['fourth amendment|4th amendment|search and seizure|miranda', '^criminal procedure investigation', false, ['.', 'Covers searches, arrests and questioning by the police']],
-  ['human rights', 'human rights|humanitarian|refugee'],
-  ['national security|homeland security|foreign policy|foreign affairs|diplomacy', 'national ?security|natlsecurity|foreign (relations|affairs|policy)|diplomacy|\\bwar\\b|cybersecurity|terror'],
-  ['judges?|judiciary|clerkships?|clerks?|clerking|courts', '\\bcourts?\\b|judicial|\\bjudg(e|es|ing)\\b|jurisdiction|appellate'],
-  ['appeals?|appellate|appellate advocacy|moot court|oral argument', 'appellate|supreme court advocacy|advocacy in|\\bbriefs\\b'],
-  ['class actions?|mass torts?', 'aggregate litigation|class action|complex litigation', false, ['^aggregate', 'Class actions and other lawsuits by many people']],
-  ['personal injury|negligence|products? liability|medical malpractice', '^(advanced )?torts\\b|products liability'],
-  ['legislation|statutes?|legislatures?|lobbying|congress', 'legislati|statutory interpretation|congress'],
-  ['agencies|regulators?|bureaucracy|rulemaking', 'administrative law|regulatory|bureaucracy', false, ['^administrative law$', 'The law of government agencies']],
-  ['equal protection|14th amendment|fourteenth amendment|affirmative action', 'equal protection|discrimination|civil rights'],
-  ['separation of powers|executive power|presidents?|presidency', 'separation of powers|presiden|executive'],
-  ['politics|political', '\\bpolitic|elections?\\b|democra|government'],
-  ['philosophy|legal philosophy|jurisprudence|legal theory', 'philosoph|jurisprudence|legal (theory|thought)|private law theory|morality'],
-  ['economics|law and economics|economic policy', '\\beconom|income distribution|game theory'],
-  ['history|legal history', 'histor|originalism|slavery|civil rights movement'],
-  ['public interest|social justice|impact litigation', 'social justice|impact litigation|affirmative litigation|civil rights|legal assistance|public defen|private law clinic'],
-  ['mental health|psychology|psychiatry', 'mental health|\\bbrain\\b|behavioral|psycholog'],
-  ['animals?|animal law|animal rights', '\\banimals?\\b'],
-  ['energy|energy law|electricity|utilities', '\\benergy\\b|electricity|utility|carboni'],
-  ['nonprofits?|non profits?|charities', 'nonprofit|charit'],
-  ['death penalty|capital punishment|executions?|death row', 'capital punishment'],
-  ['guns?|gun control|gun rights|firearms?|second amendment', '\\bguns?\\b'],
-  ['abortions?|reproductive rights|roe|roe v wade|pregnancy|contraception', 'reproductive|abortion'],
-  ['immigration|immigrants?|migrants?|migration|deportation|asylum|refugees?|border', 'immigra|migration|refugee'],
-  ['startups?|start ups?|entrepreneurs?|founders?|venture capital|vc', 'entrepreneur|venture'],
-  ['police|policing|cops?|police brutality', '\\bpolic(e|ing)\\b|^criminal procedure investigation', false, ['^criminal procedure', 'Covers searches, arrests and questioning by the police']],
-  ['prisons?|prisoners?|jails?|incarceration|mass incarceration|solitary confinement|sentencing', 'prison|incarcerat|sentencing'],
-  ['climate|climate change|global warming|clean energy|renewables?', 'climate|carboni|energy|warming'],
-  ['environment|environmental|pollution|conservation', 'environment|climate|natural resources'],
-  ['tech|technology|big tech|tech law|internet|social media|cyber|platforms', '\\btech\\b|\\btechnology\\b|technologies|internet|cyber|artificial intelligence|privacy|digital|\\bdata\\b'],
-  ['ai|a i|artificial intelligence|machine learning|chatgpt|robots?|algorithms?', 'artificial intelligence|\\bai\\b|robotics', true],
-  ['privacy|surveillance|data privacy', 'privacy|surveillance|cybersecurity|\\bdata governance'],
-  ['crypto|cryptocurrency|bitcoin|blockchain|fintech', 'blockchain|digital assets|financial technology'],
-  ['vote|votes|voters?|voting|voting rights|elections?|redistricting|gerrymandering|campaign finance', '\\belections?\\b|electionlaw|law of democracy'],
-  ['taxes|taxation|irs', '\\btax'],
-  ['inheritance|estates?|estate planning|probate', 'trusts? and estates|estate (planning|and gift|gift)'],
-  ['healthcare|health care|health|medicine|medical|doctors?|hospitals?|public health', 'health|\\bmedic(al|ine)\\b|bioethics|food and drug'],
-  ['bioethics|medical ethics', 'bioethics|medical ethics|medicine ethics'],
-  ['drugs?|marijuana|cannabis|pharma|opioids?|fda', '\\bdrugs?\\b'],
-  ['free speech|speech|first amendment|1a|1st amendment|censorship|press|journalism|media', 'first amendment|free speech|\\bspeech\\b|media freedom|freedom of expression'],
-  ['religion|religious freedom|religious liberty|church and state', 'relig|free exercise|church'],
-  ['housing|landlord tenant|landlords?|tenants?|evictions?|homeless|homelessness', 'housing|landlord|eviction|homeless'],
-  ['education|schools?', 'education|\\bschools?\\b(?! clinic)'],
-  ['labor|labor law|unions?|employment|employment law|workers?|jobs?', '\\blabor\\b|employment|\\bworkers?\\b|workplace'],
-  ['child|children|kids|juvenile|foster care|youth', '\\bchild|juvenile|\\byouth\\b'],
-  ['divorce|marriage|custody|family|adoption', 'family law|marriage|divorce'],
-  ['lgbt|lgbtq|gay|gay rights|trans|transgender|queer|sexuality', 'sexual|same sex|\\bgender\\b'],
-  ['women|womens rights|feminism|feminist|sexism|gender', '\\bgender\\b|\\bwomen|feminis|reproductive'],
-  ['domestic violence|sexual assault|gender violence', 'gender (based )?violence'],
-  ['race|racism|racial justice|discrimination|civil rights', '\\brac(e|ial|ism)\\b|civil rights|discrimination'],
-  ['native americans?|tribal|tribes?|indigenous|indian law', '\\bindian law|american indian|indigenous|tribal|native american'],
-  ['disability|disabilities', 'disabilit'],
-  ['ada', 'disabilit', true],
-  ['war|military|veterans?', '\\bwar\\b|humanitarian law|military|armed conflict|veterans|national security'],
-  ['laws? of war|war crimes?|genocide|armed conflict|atrocities', 'humanitarian|human rights|armed conflicts?|\\bwar\\b'],
-  ['terrorism|terrorists?|guantanamo|counterterrorism', 'terror|guantanamo|national security'],
-  ['mergers?|m and|m and a|acquisitions?|takeovers?|deals?', '\\bmergers?\\b|acquisitions|corporate control|\\bdeals?\\b'],
-  ['private equity|hedge funds?|investing|investments?|investors?|stocks?|wall street|banking|banks?|capital markets', 'private equity|hedge funds?|\\bbank(s|ing)?\\b|capital markets|securities|investment'],
-  ['white collar|fraud|financial crime', 'white collar|\\bfraud'],
-  ['negotiations?|negotiating|mediation|arbitration|adr', 'negotiat|mediation|arbitration|dispute resolution'],
-  ['trials?|trial practice|courtroom|juries|jury trials?', '\\btrials?\\b|litigation'],
-  ['litigation|litigators?|litigating', 'litigati|\\btrials?\\b'],
-  ['farming|agriculture|food', '\\bfood\\b|agricultur'],
-  ['wrongful convictions?|innocence|post conviction|habeas', 'post ?conviction|innocence|habeas|wrongful'],
-  ['poverty|inequality|welfare|poor', 'poverty|inequality|welfare|social justice'],
-  ['trade|tariffs?|international trade|globalization', '\\btrade\\b|international economic|globaliz'],
-  ['art|museums?', '\\b(arts?|museums?)\\b', true],
-  ['music|fashion|film|entertainment', '\\b(arts?(?! of argument)|museums?|music|musical|film|entertainment|fashion)\\b', true],
-  ['real estate|zoning|land use', 'land use|^property|housing and community'],
-  ['restructuring|chapter 11|ch 11|insolvency', 'bankruptcy'],
-  ['patents?|trademarks?|trade secrets?|copyrights?', 'intellectual property|copyright'],
-  ['section 1983|1983|qualified immunity|police misconduct', 'constitutional torts|constitutional litigation|civil rights'],
-  ['title ix|title vii|sexual harassment', 'discrimination|employment|\\bgender\\b'],
-  ['drafting|contract drafting|transactional', 'drafting|deals workshop|transactions'],
-  ['state and local|local government|cities|city', 'local (government|law)'],
-  ['statistics|stats|quantitative|data science', 'empirical'],
-  ['slavery|reparations', 'slavery'],
-  ['russia|ukraine', '\\brusso|ukraine'],
-  ['llms?', 'large language|artificial intelligence|graduate seminar', true],
+  // the subjects a list can be opened by (SUBJECTS below), with the words for a whole subject
+  ['business and corporate law|business law|business|commercial law|corporate|corporate law|company law|companies|shareholders?|corporate governance|delaware|big law|biglaw|in house', '^business organizations|\\bcorporate\\b|\\bmergers?\\b|commercial transactions|general counsel|\\bbusiness\\b|\\bfirms?\\b', 'securities|capital markets|\\bbanks?\\b|bankruptcy|secured transactions|antitrust|^partnership|entrepreneur|accounting|private law clinic|crisis management|^agents and|contracts|\\beconomics\\b|empirical methods|income distribution|law economics|insurance|^competition|consumer|financial|robber barons|start up', { broad: true, why: ['^business organizations', 'The main course on corporate law'], first: true }],
+  ['criminal law|criminal|crim|crime|crimes', '\\bcrim(inal)?\\b', CRIME, { broad: true, quiet: true, first: '^criminal (law and|procedure)' }],
+  ['constitutional law|constitutional|constitution|constitutional rights', 'constitution|canada const|weimar const', 'first amendment|media freedom|equal protection|federalism|separation of powers|originalis|executive|supreme court|free exercise|establishment clause|election law|^federal courts|conservative legal|brown v|post dobbs|religion state|foreign relations', { broad: true, quiet: true, first: '^constitutional law i$' }],
+  ['civil rights and equality|civil rights|equality|equal rights|antidiscrimination', 'civil rights|discrimination|equal protection', '\\brac(e|ial|ism)\\b|worker and immigrant|disabilit|reproductive|sexuality|lgbtq|\\bgender\\b|voting|elections?\\b|constitutional torts|brown v|indigenous|slavery|antisemitism|feminis|anti racism|^litigating state|enforcing rights', { broad: true }],
+  ['environment and energy|environment|environmental|environmental law|pollution|conservation', 'environment|climate|natural resources|envt', '\\benergy\\b|electricity|utility|decarboni|carboni|net zero|warming|nature|food systems|animals|land use|infrastructure', { broad: true, first: '^environmental law' }],
+  ['health|health law|healthcare|health care|medicine|medical|doctors?|hospitals?|public health', 'health|\\bmedic(al|ine)\\b|bioethics', 'food and drug|reproductive|disabilit|\\bbrain\\b|donor conception|insurance law|biosecurity', { broad: true, first: '^health law' }],
+  ['international and human rights|international law|international|foreign law|global', 'international|human rights|comparative|third world|\\bforeign\\b|global(?! fame)|\\bint law\\b|law of the sea', 'refugee|ukrain|\\bwar\\b|armed conflict|china|chinese|israeli|palestine|\\bindia\\b|korea|new zealand|canada|diplomacy|space law|authoritarian|statecraft|world perspectives', { broad: true, quiet: true, first: '^international law$' }],
+  ['immigration|immigration law|immigrants?|migrants?|migration|deportation|asylum|refugees?|border', 'immigra|migration|refugee', ''],
+  ['intellectual property|intellectual property law|inventions?|patents?|trademarks?|trade secrets?|copyrights?', 'intellectual property|patent|copyright|trademark|\\bip\\b', '\\bart(s)? (law|and the lawyer|and artifacts)|fashion|entrepreneurship and innovation'],
+  ['labor and employment|labor|labor law|unions?|employment|employment law|workers?|jobs?', '\\blabor\\b|employment|\\bworkers?\\b|workplace|unions', 'organizing'],
+  ['property and housing|housing|housing law|landlord tenant|landlords?|tenants?|evictions?|homeless|homelessness', 'housing|landlord|eviction|homeless', '^property|land use|community and economic|community lawyering|trusts and estates|estate and gift', { broad: true }],
+  ['taxes|tax law|taxation|irs', '\\btax', ''],
+  ['technology and ai|tech|technology|technology law|big tech|tech law|internet|social media|cyber|platforms|computer science|computers?|coding', '\\btech\\b|\\btechnology\\b|technologies|internet|cyber|artificial intelligence|\\bai\\b|large language|privacy|digital|\\bcomputers\\b', '\\bdata\\b|intellectual property|platforms|entrepreneurship and innovation'],
+  ['history|legal history|historical', 'histor|originalism|slavery|civil rights movement|common law|roman|brown v|gibbon', 'foundations of american|framing|robber barons|nobility|first millennium|enlightenment', { broad: true }],
+  ['courts and litigation|litigation|litigators?|litigating|civil litigation', 'litigati|\\btrials?\\b|pleadings|litigate', 'federal (and state )?courts|appellate|supreme court advocacy|remedies|^evidence|dispute resolution|arbitration|conflict of laws|class action|constitutional torts|procedure|burden of proof|briefs|^torts and', { broad: true }],
+  ['national security|national security law|homeland security|foreign policy|foreign affairs|diplomacy', 'national ?security|natlsecurity|foreign (relations|affairs|policy)|diplomacy|intelligence law', '\\bwar\\b|cybersecurity|biosecurity|terror|armed conflict|statecraft|humanitarian law|military|global role'],
+  ['public interest|social justice|impact litigation|legal aid', 'social justice|impact litigation|affirmative litigation|legal assistance|public defen|community lawyering|access to law school', 'civil rights|mass incarceration|justice clinic|housing clinic|veterans|movement lawyering|nonprofit|immigrant|reentry|private law clinic'],
+  ['history and philosophy', 'histor|originalism|slavery|common law|roman law|philosoph|jurisprudence|legal (theory|thought)|private law theory', 'foundations of|framing|nobility|millennium|enlightenment|moral|epistemology|legitimacy|talmud|divine|critical race|brown v|gibbon', { broad: true }],
+  ['government and regulation', 'administrative|^regulat|regulation (of|at)|regulatory|legislation|local (government|law)|policymaking|civil service|public law|unilateral executive', 'statutory interpretation|executive branch|rule of law|white house|government|public leadership|federal indian|tribal|democra|food and drug|election|insurance law|economic policy|political economy', { broad: true }],
+  ['family and gender', 'family law|\\bgender\\b|reproductive|sexuality|lgbt|repro justice', 'families|parenting|children|youth|donor conception|feminis|dobbs|discrimination', { broad: true }],
+  ['legal practice and writing', '\\bwriting\\b|written|\\bbriefs\\b|legal research|negotiat|professional responsib|professional ethics|legal profession|pleadings|drafting', 'research methods|trial practice|pretrial|dispute resolution|leader|interpersonal|managing|ethical|general counsel|business of law|lawyering in|internal investigations|legal practicum|rare books|argument|simulated', { broad: true }],
+  // narrower
+  ['finance|finance law|financial|financial law|financial markets', 'financ|capital markets|securities', '\\bbanks?\\b|bankruptcy|accounting|^corporate taxation'],
+  ['contracts?|contract law', '\\bcontracts?\\b', '(secured|commercial|property) transactions|^business organizations|private law|insurance law'],
+  ['criminal justice|criminal justice reform', 'criminal (justice|legal)', `\\bcriminal\\b|${CRIME}`],
+  ['public defenders?|public defense|criminal defense', 'public defen|criminal justice|mass incarceration', 'criminal defense|^criminal procedure|criminal pretrial|capital punishment|sentencing|\\bbail\\b'],
+  ['prosecutors?|prosecution|prosecuting|district attorneys?|da', 'prosecution', 'white collar|^criminal procedure|criminal pretrial|federal criminal|department of justice|internal investigations'],
+  ['bail|pretrial detention', '\\bbail\\b', '^criminal procedure adjudication|criminal pretrial'],
+  ['fourth amendment|4th amendment|search and seizure|miranda', '^criminal procedure investigation', '\\bpolic(e|ing)\\b', { why: ['^criminal procedure investigation', 'Covers searches, arrests and questioning by the police'] }],
+  ['human rights|human rights law', 'human rights|humanitarian', 'refugee|third world|armed conflict|ukraine|social movements and the law'],
+  ['judges?|judiciary|clerkships?|clerks?|clerking|courts', '\\bcourts?\\b|judicial|\\bjudg(e|es|ing)\\b|jurisdiction', 'appellate|adjudication'],
+  ['appeals?|appellate|appellate advocacy|oral argument|brief writing|briefs?', 'appellate|supreme court advocacy|advocacy in|\\bbriefs\\b', 'persuasive writing|written advocacy|^constitutional law at the supreme'],
+  ['writing|legal writing|writing class|writing seminar|research and writing', '\\bwriting\\b|written|\\bbriefs\\b', 'poetic|drafting|legal research|pleadings|advocacy'],
+  ['class actions?|mass torts?', 'aggregate litigation|class action|complex litigation', 'funding claimants|nationwide wrongs', { why: ['^aggregate', 'Class actions and other lawsuits by many people'] }],
+  ['personal injury|negligence|products? liability|medical malpractice|malpractice|tort law|torts?', '^(advanced )?torts\\b|products liability', 'constitutional torts|private law|insurance law|aggregate litigation'],
+  ['legislation|statutes?|legislatures?|lobbying|congress', 'legislati|statutory interpretation|congress', 'policymaking|policy lab|administrative law'],
+  ['agencies|regulators?|bureaucracy|rulemaking|regulation|regulatory law|government agencies', 'administrative law|administrative state|regulatory|regulation of|regulating|bureaucracy|civil service', 'statutory interpretation|legislation|food and drug|unilateral executive', { why: ['^administrative law$', 'The law of government agencies'] }],
+  ['equal protection|14th amendment|fourteenth amendment|affirmative action', 'equal protection', 'discrimination|civil rights|brown v|\\bdei\\b|\\brac(e|ial|ism)\\b'],
+  ['separation of powers|executive power|presidents?|presidency|trump', 'separation of powers|presiden|executive', 'white house|administrative law|trump|rule of law'],
+  ['politics|political|democracy', 'democra|\\bpolitic|elections?\\b', 'authoritarian|self government|public leadership|democratiz'],
+  ['government|public service|policy|public policy', '\\bgovernment\\b|policymaking|policy making|public (law|leadership)|\\bpolicy\\b', 'white house|administrative law|legislation|affirmative litigation'],
+  ['philosophy|legal philosophy|jurisprudence|legal theory|theory', 'philosoph|jurisprudence|legal (theory|thought)|private law theory|\\btheor(y|ies)\\b', 'moral|law phil|epistemology|ethical|utopia|legitimacy'],
+  ['economics|law and economics|economic policy', '(?<!community and )\\beconom', 'income distribution|game theory|antitrust|competition|empirical'],
+  ['antitrust law|monopoly|monopolies|competition|competition law', 'antitrust|competition', 'robber barons'],
+  ['consumer protection|consumers?|consumer law', 'consumer', '^antitrust$|financial regulation|^competition'],
+  ['mental health|psychology|psychiatry', 'mental health|psycholog', '\\bbrain\\b|behavioral|cognitive|emotion'],
+  ['animals?|animal law|animal rights', '\\banimals?\\b', 'rights of nature|food systems'],
+  ['energy|energy law|electricity|utilities', '\\benergy\\b|electricity|utility', 'decarboni|net zero|climate|infrastructure'],
+  ['nonprofits?|non profits?|charities', 'nonprofit|charit', 'community and economic'],
+  ['death penalty|capital punishment|executions?|death row', 'capital punishment', ''],
+  ['guns?|gun control|gun rights|firearms?|second amendment', '\\bguns?\\b', ''],
+  ['abortions?|reproductive rights|reproductive justice|roe|roe v wade|dobbs|pregnancy|contraception', 'reproductive|abortion|dobbs|repro justice', 'sexuality|donor conception|feminis'],
+  ['startups?|start ups?|entrepreneurs?|entrepreneurship|founders?|venture capital|vc', 'entrepreneur|venture|start up', '^business organizations|intellectual property transactions'],
+  ['police|policing|cops?|police brutality', '\\bpolic(e|ing)\\b|^criminal procedure investigation', 'constitutional torts|criminal justice', { why: ['^criminal procedure investigation', 'Covers searches, arrests and questioning by the police'] }],
+  ['prisons?|prisoners?|jails?|incarceration|mass incarceration|solitary confinement|sentencing', 'prison|incarcerat|sentencing|carceral|solitary', 'reentry|post ?conviction|abolition|^criminal justice clinic'],
+  ['climate|climate change|climate law|global warming|clean energy|renewables?', 'climate|decarboni|net zero|warming', '\\benergy\\b|environment|electricity|rights of nature'],
+  ['ai|a i|ai law|artificial intelligence|machine learning|chatgpt|robots?|algorithms?', 'artificial intelligence|\\bai\\b|robotics|large language', 'emerging technologies|law and economics in the age of computers|technology law', { only: true }],
+  ['privacy|surveillance|data privacy|privacy law', 'privacy|surveillance|\\bdata governance', 'cybersecurity|internet|media freedom'],
+  ['cybersecurity|cyber security|hacking', 'cybersecurity', 'privacy|internet|technolog'],
+  ['crypto|cryptocurrency|bitcoin|blockchain|fintech', 'blockchain|digital assets|financial technology', 'financial regulation|securities'],
+  ['vote|votes|voters?|voting|voting rights|elections?|election law|redistricting|gerrymandering|campaign finance', '\\belections?\\b|electionlaw|law of democracy', 'democracy|politics'],
+  ['inheritance|estates?|estate planning|probate', 'trusts? and estates|estate (planning|and gift|gift)', ''],
+  ['bioethics|medical ethics', 'bioethics|medical ethics|medicine ethics', 'donor conception|health care|healthcare'],
+  ['drugs?|marijuana|cannabis|pharma|opioids?|fda', '\\bdrugs?\\b', 'health care|public health'],
+  ['free speech|speech|first amendment|1a|1st amendment|censorship|press|journalism|media|media law', 'first amendment|free speech|\\bspeech\\b|media freedom|freedom of expression', 'internet'],
+  ['religion|religious freedom|religious liberty|church and state', 'relig|free exercise|church|establishment clause|christianity', 'divine|talmud|jewish|higher law'],
+  ['education|education law|schools?', 'education|\\bschools?\\b(?! clinic)', 'brown v'],
+  ['child|children|childrens rights|kids|juvenile|juvenile justice|foster care|youth', '\\bchild|juvenile|\\byouth\\b', 'family|families|parenting'],
+  ['divorce|marriage|custody|family|family law|adoption', 'family law|marriage|divorce', 'families|parenting|children|donor conception|sexuality'],
+  ['lgbt|lgbtq|gay|gay rights|trans|transgender|queer|sexuality', 'sexual|same sex|lgbt', '\\bgender\\b'],
+  ['women|womens rights|feminism|feminist|sexism|gender|gender and sexuality', '\\bgender\\b|\\bwomen|feminis|reproductive|repro justice', 'sexuality|discrimination|dobbs'],
+  ['domestic violence|sexual assault|gender violence', 'gender (based )?violence', 'gender'],
+  ['race|racism|race and the law|racial justice|discrimination', '\\brac(e|ial|ism)\\b|discrimination|anti racism|slavery', 'civil rights|brown v|\\bdei\\b|asian pacific|latin|equal protection|capital punishment'],
+  ['native americans?|tribal|tribal law|tribes?|indigenous|indian law', '\\bindian law|american indian|indigenous|tribal|native american', ''],
+  ['disability|disabilities|disability rights', 'disabilit', 'mental health'],
+  ['ada', 'disabilit', 'mental health', { only: true }],
+  ['war|military|veterans?', '\\bwar\\b|humanitarian law|military|armed conflict|veterans', 'national ?security'],
+  ['laws? of war|war crimes?|genocide|armed conflict|atrocities', 'humanitarian|armed conflicts?|\\bwar\\b', 'human rights|international law$'],
+  ['terrorism|terrorists?|guantanamo|counterterrorism', 'terror|guantanamo', 'national ?security|humanitarian'],
+  ['mergers?|m and|m and a|mergers and acquisitions|acquisitions?|takeovers?|deals?', '\\bmergers?\\b|acquisitions|corporate control|\\bdeals?\\b', ''],
+  ['private equity|hedge funds?|investing|investments?|investors?|stocks?|wall street|banking|banks?|capital markets', 'private equity|hedge funds?|\\bbank(s|ing)?\\b|capital markets|securities|investment', 'corporate finance|financial (regulation|crisis|markets)'],
+  ['white collar|fraud|financial crimes?|money laundering|corruption', 'white collar|\\bfraud|corruption|illicit finance', 'internal investigations|securities'],
+  ['negotiations?|negotiating|mediation|arbitration|adr', 'negotiat|mediation|arbitration|dispute resolution', 'game theory|interpersonal'],
+  ['trials?|trial practice|courtroom|juries|jury trials?', '\\btrials?\\b', 'litigation|^evidence$|burden of proof|moot'],
+  ['farming|agriculture|food|food law', '\\bfood\\b|agricultur', 'animals|\\bwine\\b'],
+  ['wrongful convictions?|innocence|post conviction|habeas|innocence project', 'post ?conviction|innocence|habeas|wrongful', 'mass incarceration|capital punishment'],
+  ['poverty|poverty law|inequality|welfare|poor', 'poverty|inequality|welfare|basic income', 'social justice|income distribution|legal assistance|housing'],
+  ['trade|tariffs?|international trade|globalization', '\\btrade\\b|international economic|globaliz', 'international business|statecraft'],
+  ['art|art law|museums?', '\\b(arts?|museums?)\\b(?! of)', '', { only: true }],
+  ['music|fashion|film|entertainment|entertainment law|sports|sports law', '\\b(music|musical|film|entertainment|fashion|bob dylan|fame|sports)\\b', '\\barts?\\b(?! of)|copyright|^intellectual property$', { only: true }],
+  ['real estate|real estate law|zoning|land use|property law', 'land use|^property', 'housing and community|housing connecticut|infrastructure|secured transactions'],
+  ['restructuring|chapter 11|ch 11|insolvency|debt', 'bankruptcy', 'secured transactions'],
+  ['section 1983|1983|qualified immunity|police misconduct', 'constitutional torts|constitutional litigation', 'civil rights|policing'],
+  ['employment discrimination|workplace discrimination|title ix|title vii|sexual harassment', 'workplace discrimination', 'discrimination|employment|\\bgender\\b'],
+  ['drafting|contract drafting|transactional|transactional law', 'drafting|deals workshop|transactions', 'entrepreneurship and innovation|financial markets and corporate law clinic|community and economic|written|memos'],
+  ['state and local|local government|state government|cities|city', 'local (government|law)|san francisco|state constitutional', 'land use|states litigating|community vitality|connecticut'],
+  ['statistics|stats|quantitative|data science', 'empirical', ''],
+  ['slavery|reparations', 'slavery', 'critical race|civil rights movement'],
+  ['russia|ukraine', '\\brusso|ukraine', ''],
+  ['china|chinese law', 'china|chinese', ''],
+  ['israel|israeli law|jewish law|judaism|palestine', 'israel|jewish|talmud|zionis|palestin', 'antisemitism'],
+  ['accounting|corporate accounting', 'accounting', 'business finance|finance basics|corporate finance'],
+  ['leadership|management', 'leader|managing|management', 'interpersonal|business of law firms'],
+  ['externships?|internships?|fieldwork externship', 'externship', ''],
+  ['elder law|aging|elderly', 'aging', 'trusts and estates'],
+  ['oceans?|law of the sea|maritime|maritime law|admiralty', 'law of the sea', 'environmental law'],
+  ['llms?', 'large language', 'artificial intelligence|graduate seminar', { only: true }],
 ];
 // Words that mean too many other things to look for them in a description: "deals with", "the founders", "a border case".
 const VAGUE = new Set('deals?|founders?|border|poor|press|media|film|music|art|arts|trans|race|executions?|roe|ada|platforms|jobs?|schools?|city|cities|child|kids|family|trade|courts|judges?|clerks?|clerking|political|companies|business|history|statutes?|appeals?|trials?|war|speech|internet|workers?|congress|economics|agencies|health|medical|conservation|stocks?|cops?|robots?|utilities'.split('|'));
 const ALIASES = new Map();
-for (const [list, topic] of [[TOPICS, true], [SHORTHAND, false]]) for (const [says, re, only, link] of list) { const x = { re: new RegExp(re), only, topic, also: topic ? says.split('|').filter((s) => !VAGUE.has(s)) : [], ...(link && { why: [new RegExp(link[0]), link[1]], first: link[2] && new RegExp(link[0]) }) };
-  for (const s of says.split('|')) for (const w of s.includes('s?') ? [s.replace('s?', ''), s.replace('s?', 's')] : [s]) ALIASES.set(w, x); }
+const put = (says, x) => { for (const s of says.split('|')) for (const w of s.includes('s?') ? [s.replace('s?', ''), s.replace('s?', 's')] : [s]) ALIASES.set(w, x); }, pattern = (t) => (t ? new RegExp(t) : null);
+for (const [says, re, close, { only, broad, quiet, why, first } = {}] of TOPICS) put(says, { re: pattern(re), close: pattern(close), only, topic: true, broad, quiet, also: says.split('|').filter((s) => !VAGUE.has(s)), why: why && [pattern(why[0]), why[1]], first: first && pattern(first === true ? why?.[0] ?? re : first) });
+for (const [says, re, only, close] of SHORTHAND) put(says, { re: pattern(re), close: pattern(close), only, topic: false, also: [] });
+/** The subjects one can look around in, in Courses and in Professors. Each is a topic above, so choosing one is the same as typing it. Under a name with two parts nothing is only close: Antitrust belongs to Business and corporate law. */
+export const SUBJECTS = ['Business and corporate law', 'Civil rights and equality', 'Constitutional law', 'Courts and litigation', 'Criminal law', 'Environment and energy', 'Family and gender', 'Government and regulation', 'Health', 'History and philosophy', 'Immigration', 'Intellectual property', 'International and human rights', 'Labor and employment', 'Legal practice and writing', 'National security', 'Property and housing', 'Public interest', 'Tax', 'Technology and AI'];
+for (const l of SUBJECTS) if (/ and /.test(l)) { const k = norm(l), x = ALIASES.get(k); ALIASES.set(k, { ...x, re: pattern([x.re, x.close].filter(Boolean).map((r) => r.source).join('|')), close: null, quiet: true }); }
+/** The subject that a search names, in its own words or in others for the same: "crim" is Criminal law. */
+export const subjectOf = (q) => { const x = ALIASES.get(norm(q)); return (x && SUBJECTS.find((s) => ALIASES.get(norm(s)) === x)) || ''; };
 /** Is this a nickname for a course, such as IP or biz orgs? A topic, such as climate, is not. */
 export const isShorthand = (phrase) => ALIASES.get(norm(phrase))?.topic === false;
 export const isTopic = (phrase) => ALIASES.has(norm(phrase)); // a nickname or a topic
@@ -176,7 +206,7 @@ function initials(title) {
   }
   return out;
 }
-const CURRENT = 1000, MAXALIAS = 4, STOP = new Set(['and', 'the', 'of', 'in', 'a', 'an', 'to', 'prof', 'professor', 'with']), FILLER = ['law', 'class', 'courses', 'seminar', 'clinic', 'yale'];
+const CURRENT = 1000, MAXALIAS = 4, STOP = new Set(['and', 'the', 'of', 'in', 'a', 'an', 'to', 'prof', 'professor', 'with']), FILLER = ['law', 'class', 'courses', 'seminar', 'clinic', 'yale'], PLAIN = new Set(['law', 'laws', 'class', 'classes', 'course', 'courses', 'lawyer', 'lawyers', 'attorney', 'attorneys', 'lawyering', 'be', 'become', 'becoming', 'about']);
 
 // Is the edit distance (with swapped letters) between a and b at most `max`? Also accepts a matching prefix of b.
 const masks = new Map(), rows = [0, 1, 2].map(() => new Uint8Array(256)); // which letters a word has
@@ -255,6 +285,7 @@ export function makeSearch(D) {
       if (!x && STOP.has(phrase) && all.length > 1) continue;
       terms.push({ alias: x, lit: x?.only ? [] : words(phrase).filter((w) => w === phrase || (!STOP.has(w) && (!x || w.length > 1))) }); // the "m" of M&A is not every word with an m
     }
+    for (const t of terms) t.extra = !t.alias && PLAIN.has(t.lit[0]); if (terms.every((t) => t.extra)) for (const t of terms) t.extra = false; // "housing law", "be a trial lawyer": a title need not say "law" or "lawyer"
     for (const t of terms) {
       t.maps = t.lit.map((w) => [w, lookup(w)]);
       if (t.alias?.says) t.maps = t.maps.map(([w, m], i) => [w, m.known || t.alias.says.length !== t.lit.length ? m : both(m, lookup(t.alias.says[i]))]); // what was meant, and what it is close to
@@ -265,11 +296,11 @@ export function makeSearch(D) {
 
   const both = (a, b) => { const m = new Map(a); for (const [w, v] of b) m.set(w, Math.max(v, m.get(w) ?? 0)); return m; };
   const best = (list, m) => { let s = 0; for (const w of list) { const v = m.get(w); if (v > s) s = v; } return s; };
-  function score(d, terms, q) { // -> [score, does every word really match, or is it only part of a word or a small slip?]
-    let total = 0;
+  function score(d, terms, q) { // -> [score, does every word really match, or is it only part of a word or a small slip?, is the title only close to the topic?]
+    let total = 0, loose = false, asked = 0;
     for (const t of terms) {
       let s = 0;
-      if (t.alias?.re.test(d.t)) s = t.alias.topic && !t.alias.first?.test(d.t) ? 6 : 30 + (d.t.search(t.alias.re) === 0 ? 15 : 0);
+      if (t.alias?.re.test(d.t) || t.alias?.why?.[0].test(d.t)) s = t.alias.topic && !t.alias.first?.test(d.t) ? (t.alias.broad ? 10 : 6) : 30 + (d.t.search(t.alias.re) === 0 ? 15 : 0);
       let lit = t.maps.length ? 0 : -1;
       for (const [w, m] of t.maps) {
         let v = Math.max(best(d.tw, m), 0.8 * best(d.pw, m));
@@ -278,25 +309,28 @@ export function makeSearch(D) {
         if (!v) { lit = -1; break; }
         lit += v;
       }
-      if (lit > 0) { lit /= t.maps.length; s = Math.max(s, lit + (t.alias?.topic && lit >= 7 ? 5 : 0)); } // a title with the word itself is ahead of its topic
+      if (lit > 0) { lit /= t.maps.length; s = Math.max(s, lit + (t.alias?.topic && !t.alias.broad && lit >= 7 ? 5 : 0)); } // a title with the word itself is ahead of its topic
       if (!s && terms.length > 1 && t.lit.length && 'clinic'.startsWith(t.lit[0]) && /\b(project|practicum|partnerships)\b/.test(d.t)) s = 5; // "irap clinic"
-      if (!s) return null;
-      total += s;
+      if (!s && t.alias?.close?.test(d.t)) { s = 2; loose = true; }
+      if (!s && !t.extra) return null;
+      total += t.extra ? Math.min(s, 2) : s; asked += !t.extra;
     }
-    const real = total >= 5 * terms.length;
-    if (d.t === q) total += 100; else if (d.t.startsWith(q)) total += 12;
+    const real = !loose && total >= 5 * asked;
+    if (d.t === q) total += 100; else if (d.t.startsWith(q)) total += terms.length === 1 && terms[0].alias?.topic ? 3 : 12;
     if (/^reading group|directed (research|reading)|fieldwork|^advanced/.test(d.t)) total -= 4;
-    return [total - d.t.length * 0.02, real];
+    return [total - d.t.length * 0.02, real, loose];
   }
   // boost: (course, really matches?) -> what else decides
   function run(docs, q, boost) {
     const terms = parse(q), out = [], nq = words(norm(q)).slice(0, 30).map((w) => { const m = lookup(w); return m.known || m.size !== 1 || w.length < 5 ? w : [...m.keys()][0]; }).join(' '); // with a slip put right, to compare with whole titles
     if (!terms.length) return [];
-    const go = (terms) => { for (const d of docs) { const s = score(d, terms, nq); if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0) }); } };
+    const go = (terms) => { for (const d of docs) { const s = score(d, terms, nq); if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0), real: s[1], loose: s[2], weak: !s[1] && !s[2] && s[0] < 3 }); } };
     go(terms);
     if (!out.length && terms.length > 1) { const l = terms.filter((t) => !FILLER.some((w) => t.lit.length === 1 && w.startsWith(t.lit[0]))); if (l.length && l.length < terms.length) go(l); } // "startup law", when no such title says "law"
-    return out.sort((a, b) => b.s - a.s || (a.d.t < b.d.t ? -1 : a.d.t > b.d.t ? 1 : 0)).map((r) => r.d.x);
+    const good = out.some((r) => r.real), l = (good ? out.filter((r) => !r.weak) : out).sort((a, b) => a.loose - b.loose || b.s - a.s || (a.d.t < b.d.t ? -1 : a.d.t > b.d.t ? 1 : 0)); // part of a word ("labor" in collaboration) is no match where the word itself is
+    near_ = [q, new Set(l.filter((r) => r.loose).map((r) => r.d.x))]; return l.map((r) => r.d.x);
   }
+  let near_ = [];
 
   // The professors a search names: [name]. Every word must be a name of theirs, whole or (when no title starts that way) its first letters. Too many
   // people, such as everyone called John, is no answer. names: () => every name there is.
@@ -338,16 +372,19 @@ export function makeSearch(D) {
   // Build the index before the first keystroke.
   globalThis.requestIdleCallback?.(() => { offDocs(); grpDocs(); profDocs(); names(); }, { timeout: 1500 });
 
+  const usual = (g) => 6 * Math.max(g.fc?.fall ?? 0, g.fc?.spring ?? 0) + 3 * Math.min(1, Math.max(...g.off.slice(-4).map((o) => o.cap ?? 0)) / 80) + (g.off.at(-1).t === D.next ? 1 : 0);
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
   const api = {
     offerings(term, q) { if (blank(q)) return null; const l = run(offDocs().get(term) ?? [], q), who = people(q), theirs = (o) => o.prof.some((n) => who.includes(n)); return who.length ? l.sort((a, b) => theirs(b) - theirs(a)) : l; },
-    // Next term's courses are ahead of equal ones.
-    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (real ? CURRENT : 5) + (g.offered.at(-1).startsWith(D.next) ? 3 : 0)), who = people(q); return who.length ? byPerson(l, who) : l; },
+    // Of equal ones, the courses that come back and that many students take are ahead.
+    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (real ? CURRENT : 5) + usual(g)), who = people(q); return who.length ? byPerson(l, who) : l; },
     profs: (q) => (blank(q) ? null : run(profDocs(), q)),
+    /** Those of its results whose title is only close to the topic, such as Sentencing for "criminal". They come last, and the page says so. */
+    loose(q, term) { if (blank(q)) return new Set(); if (near_[0] !== q || near_[2] !== term) { term ? api.offerings(term, q) : api.groups(q); near_[2] = term; } return near_[1] ?? new Set(); },
     /** Are the descriptions worth reading? For a topic always, for another word when few titles have it. */
     wantsDesc(q, term) {
       const w = words(norm(q)).filter((x) => !STOP.has(x)), x = topicOf(w), named = ALIASES.get(w.join(' ')); if ((w.join('').length < 3 && !x?.topic) || /\d{3}/.test(q) || (named && !named.topic) || people(q).length) return false; // shorthand (IP, PR) is not in any description
-      if (x?.topic) return true;
+      if (x?.topic) return !x.quiet;
       const docs = term ? offDocs().get(term) ?? [] : grpDocs(); let n = 0;
       for (const d of docs) if (w.every((x) => d.tw.some((y) => y.startsWith(x) && (x.length > 3 || y === x))) && (++n > 2 || w.length > 2)) return false; // three words of one title are that title
       return true;
@@ -371,5 +408,11 @@ export function makeSearch(D) {
       return (enough ? strong : hit.filter((y) => y.n > 1 || y.own)).sort((a, b) => b.n - a.n || b.o.t.localeCompare(a.o.t));
     },
   };
-  return { offerings: (t, q) => api.offerings(t, cut(q)), groups: (q) => api.groups(cut(q)), profs: (q) => api.profs(cut(q)), people: (q) => people(cut(q)), taughtIn, why: (q) => api.why(cut(q)), wantsDesc: (q, t) => api.wantsDesc(cut(q), t), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
+  let about = null; // course id -> [[subject, weight]]: twice as much for a course about the subject as for one that is only close to it, and a little more in a narrow subject
+  const subjects = () => { if (!about) { about = new Map(); for (const s of SUBJECTS) { const l = api.groups(s), close = api.loose(s); for (const g of l) about.set(g.id, [...(about.get(g.id) ?? []), [s, (close.has(g) ? 1 : 2) / l.length ** 0.25]]); } } return about; };
+  /** How much two courses, or one and a whole plan, have in common: (ids) -> (course id -> a number, 0 for nothing). */
+  const alike = (ids) => { const of = subjects(), sum = new Map(); for (const id of ids) for (const [s, w] of of.get(id) ?? []) sum.set(s, (sum.get(s) ?? 0) + w); return (id) => (of.get(id) ?? []).reduce((n, [s, w]) => n + w * (sum.get(s) ?? 0), 0); };
+  /** The classes of one term that match well, or those that are close when nothing does: a schedule with Intellectual Property alone does not meet an interest in technology. */
+  const well = (t, q) => { const l = api.offerings(t, cut(q)), close = api.loose(cut(q), t), sure = l?.filter((o) => !close.has(o)); return sure?.length ? sure : l; };
+  return { subjects, alike, well, offerings: (t, q) => api.offerings(t, cut(q)), groups: (q) => api.groups(cut(q)), profs: (q) => api.profs(cut(q)), people: (q) => people(cut(q)), loose: (q, t) => api.loose(cut(q), t), taughtIn, why: (q) => api.why(cut(q)), wantsDesc: (q, t) => api.wantsDesc(cut(q), t), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
 }

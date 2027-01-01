@@ -24,7 +24,7 @@ export function interests({ D, S, onRead }) {
   const term = D.next, texts = new Map(); let desc = null; const offs = D.byTerm.get(term) ?? [];
   const load = () => { desc ??= loadDesc(term).then((d) => { desc = d; onRead(); }, () => { desc = {}; }); }, about = (t) => (desc && !desc.then ? aboutWords(t, offs, desc).length : 0);
   return (text) => splitInterests(text ?? '', { D, S, about }).map((word) => {
-    const goal = goalFor(word, D), crns = [...new Set([...(goal?.crns ?? []), ...(S.offerings(term, word) ?? []).slice(0, 40).map((o) => o.crn)])];
+    const goal = goalFor(word, D), crns = [...new Set([...(goal?.crns ?? []), ...(S.well(term, word) ?? []).slice(0, 40).map((o) => o.crn)])];
     if (/\s/.test(word)) load();
     if (S.wantsDesc(word, term) && !texts.has(word)) { texts.set(word, null); Promise.all([S.searchDesc([term], word), loadDesc(term)]).then(([l, d]) => [...l.slice(0, 40).map((y) => y.o.crn), ...aboutWords(word, offs, d)], () => []).then((l) => { texts.set(word, l); onRead(); }); }
     const told = (texts.get(word) ?? []).filter((x) => !crns.includes(x)); return { word, says: goal?.says, crns: [...new Set([...crns, ...told])], told, wait: texts.get(word) === null };

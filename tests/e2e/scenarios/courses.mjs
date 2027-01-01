@@ -127,7 +127,7 @@ export default {
     const nx = nextOfferings.find((o) => o.title === 'Evidence') ?? nextOfferings[0], state = { ...sched(nx.crn), interest: { antitrust: 'want' }, plan: { 202703: [{ g: 'family-law' }] } };
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state }), p = s.page, hash = () => p.evaluate(() => location.hash), shown = () => p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.gid)), count = async () => parseInt(await p.locator('main .count').innerText(), 10);
-      await s.goto('courses'); await p.getByText('Fall 2023 to').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); await p.locator('[data-filter=plan]').click(); assert.match(await p.locator('#f-plan label').first().innerText(), /^In my plan\s*3$/); await p.keyboard.press('Escape'); await tick(p, 'plan', 'In my plan'); if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/plan=in'); const own = ['antitrust', 'family-law', nx.g].sort(); assert.deepEqual((await shown()).sort(), own, 'a term, the schedule, and without a year');
+      await s.goto('courses'); await p.getByLabel('Interested in').waitFor(); const all = await count(); await p.getByRole('button', { name: 'Filters' }).click(); await p.locator('[data-filter=plan]').click(); assert.match(await p.locator('#f-plan label').first().innerText(), /^In my plan\s*3$/); await p.keyboard.press('Escape'); await tick(p, 'plan', 'In my plan'); if (width < 700) await p.locator('.cdone').click(); await p.waitForFunction(() => location.hash === '#/courses/plan=in'); const own = ['antitrust', 'family-law', nx.g].sort(); assert.deepEqual((await shown()).sort(), own, 'a term, the schedule, and without a year');
       await p.getByRole('link', { name: 'Antitrust' }).click(); await p.getByRole('link', { name: 'Full record and description' }).click(); await p.getByRole('heading', { level: 1, name: 'Antitrust' }).waitFor(); await p.goBack(); await p.getByRole('button', { name: 'Remove filter: In my plan' }).waitFor(); assert.deepEqual((await shown()).sort(), own); await nav(p, 'courses/plan=room'); assert.equal(await hash(), '#/courses/plan=in', 'an older link');
       await nav(p, 'courses/plan=taken'); const took = await shown(); assert.ok(took.includes('torts-and-regulation-i') && !took.some((g) => own.includes(g))); assert.match(await p.locator('.crow').first().innerText(), /Taken\s+in\s+Fall 2026/);
       await p.getByRole('button', { name: /^Remove filter/ }).click(); assert.equal(await hash(), '#/courses'); assert.equal(await count(), all); await search(s).fill('tax & trade/50%'); await p.waitForFunction(() => /q=/.test(location.hash)); await p.reload(); await t.ready(p); assert.equal(await search(s).inputValue(), 'tax & trade/50%');
@@ -152,19 +152,19 @@ export default {
     core.terms.unshift({ code: '200503', label: 'Fall 2005', season: 'fall', year: 2005 });
     for (let i = 0; i < 3000; i++) { core.groups.push({ id: 'old-' + i, title: 'Old course ' + i }); core.offerings.push({ t: '200503', crn: String(90000 + i), num: '1', sec: '01', g: 'old-' + i, title: 'Old course ' + i, prof: [], ...(i % 2 ? { u: 3 } : {}) }); }
     const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.goto('courses');
-    assert.match(await s.page.locator('main').innerText(), /Fall 2005 to/);
+    assert.match(await s.page.locator('.chead').textContent(), /Offered since Fall 2005/);
     await search(s).fill('old course'); await s.page.waitForTimeout(400); assert.ok((await s.page.locator('.crow').count()) <= 120);
     await s.page.evaluate(() => scrollTo(0, 1e5)); await s.page.waitForTimeout(500);
     const at = () => s.page.evaluate(() => document.elementFromPoint(150, 300)?.closest('.crow')?.dataset.gid), was = await at(); assert.ok(was, 'rows where one lands');
     assert.ok(!/undefined|NaN|null/.test(await s.page.locator('main').innerText()), 'missing facts are left out');
     await nav(s.page, 'about'); await s.page.goBack(); await s.page.waitForTimeout(1200); assert.equal(await at(), was, 'Back returns to the same row');
   },
-  async 'long term begins with the core courses that come back, sets rare ones apart, and a row says exam or paper'(t) {
+  async 'long term begins with what most students take, sets rare ones apart, and a row says exam or paper'(t) {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); const rows = () => p.locator('.vlist-row').evaluateAll((l) => l.map((r) => ({ head: r.querySelector('.cpart')?.firstChild.textContent, n: +r.querySelector('.cpart .cnum')?.textContent, id: r.querySelector('.crow')?.dataset.gid, rare: !!r.querySelector('.is-rare'), facts: r.querySelector('h2+p')?.textContent })));
       await p.waitForFunction(() => document.querySelectorAll('.crow').length > 500); let l = await rows(); const heads = l.filter((x) => x.head).map((x) => x.head);
-      assert.deepEqual(heads.slice(0, 4), ['Black letter, offered regularly', 'More classes offered regularly', 'Not offered regularly', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
-      for (let i = 0; i < 3; i++) { const part = l.slice(at[i] + 1, at[i + 1]); assert.equal(part.length, l[at[i]].n); assert.ok(part.every((x) => x.rare === (i === 2)), heads[i]); } assert.ok(l[at[0]].n < 50, 'few enough to read');
+      assert.deepEqual(heads.slice(0, 4), ['Most taken', 'More classes offered regularly', 'Not offered regularly', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
+      for (let i = 0; i < 3; i++) { const part = l.slice(at[i] + 1, at[i + 1]); assert.equal(part.length, l[at[i]].n); assert.ok(part.every((x) => x.rare === (i === 2)), heads[i]); } assert.ok(l[at[0]].n < 50, 'few enough to read'); assert.match(await p.locator('.cpart').first().innerText(), /50 or more students a year/);
       assert.equal(l.find((x) => x.id === 'evidence').facts, '4 units, exam');
       await p.locator('.csort select').selectOption('name'); l = await rows(); assert.ok(!l.some((x) => /regularly/.test(x.head)), 'by name it is one alphabet'); assert.deepEqual(s.problems, []); await s.close();
     }
@@ -180,7 +180,7 @@ export default {
     for (const width of [1440, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); await p.locator('.crow[data-gid="evidence"] h2 a').click(); const about = p.locator('.pane-about'); await about.getByText(/^Carter: .{80}/).waitFor(); assert.ok((await about.boundingBox()).height < 72, 'three lines'); assert.ok(await p.locator('dialog .hg').isVisible()); assert.deepEqual(s.problems, []); await s.close(); }
   },
   async 'search: a professor first, topics in plain words, and descriptions only when titles do not say'(t) {
-    const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByText('Fall 2023 to').waitFor();
+    const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByLabel('Interested in').waitFor();
     await search(s).fill('death penalty'); await p.locator('.crow', { hasText: /^Capital Punishment/ }).first().waitFor();
     await search(s).fill('insanity defense'); await p.getByRole('heading', { name: 'Mentioned in the description' }).waitFor();
     const who = data.profs.find((x) => x.name === 'James Forman') ?? data.profs[0]; await search(s).fill(who.name); await p.getByText(/ taught this in (Fall|Spring) \d{4}/).first().waitFor(); assert.equal(await p.getByText('Mentioned in the description').count(), 0);

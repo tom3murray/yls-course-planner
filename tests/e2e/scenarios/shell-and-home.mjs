@@ -63,7 +63,7 @@ export default {
       await s.goto('profs');
       for (let i = 0; i < 12; i++) { await s.page.evaluate(() => scrollBy(0, 700)); await s.page.waitForTimeout(40); }
       const before = await topRow(s.page);
-      await s.page.evaluate(() => [...document.querySelectorAll('.vlist-row')].find((x) => x.getBoundingClientRect().top > 200).querySelector('a').click());
+      await s.page.evaluate(() => [...document.querySelectorAll('.vlist-row')].find((x) => x.getBoundingClientRect().top > 200 && x.querySelector('a')).querySelector('a').click());
       await s.page.waitForFunction(() => location.hash.startsWith('#/prof/')); await t.ready(s.page);
       await s.page.evaluate(() => history.back()); await t.ready(s.page); await s.page.waitForTimeout(500);
       const after = await topRow(s.page);
