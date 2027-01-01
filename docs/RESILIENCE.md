@@ -4,22 +4,32 @@ The rule: **a doubtful read never replaces good data.** The site keeps showing t
 
 ## Reading (scraper/)
 All settings, including the catalog address, are in `scraper/config.json`.
-1. **The page's own request** (`strictCourse` in `shape.mjs`), replayed for each term.
-2. **By shape** (`looseCourse`): finds the list of records holding a CRN and a title wherever it sits, with synonyms for field names. New name for a field? Add it to `F` in `shape.mjs`.
-3. **From the screen** (`viaPage` in `page.mjs`): reads the course cards page by page. It covers only the term on screen, and no exams, seat caps, honors rules or descriptions; those stay as stored. Try it on the real page with `CATALOG_FORCE=page DATA_DIR=<copy of data> node scraper/scrape.mjs`.
+1. **Without a browser** (`scraper/direct.mjs`): repeats the page's own requests with plain fetch. A browser run writes them down in `data/requests.json`; nothing in it is personal.
+2. **With a browser** (`openCatalog` in `page.mjs`): opens the page, repeats the request it makes, and writes the requests down again. It takes over when the catalog was updated, or when plain requests fail or give a doubtful list. It also has a turn once a week, so neither way breaks unnoticed. If the browser or Playwright is gone, plain requests carry on alone, taking new request versions from the catalog's scripts.
+3. **From the screen** (`viaPage` in `page.mjs`): reads the course cards page by page. It covers only the term on screen, and no exams, seat caps, honors rules or descriptions; those stay as stored.
+
+To try one way on the real catalog: `CATALOG_FORCE=direct|browser|page DATA_DIR=<copy of data> node scraper/scrape.mjs`.
+
+**Each field is read on its own** (`readRow` in `shape.mjs`): from its place today, or else from wherever it sits, by the names in `F`. `scraper/fields.mjs` turns every format we could think of into ours ("1:30 PM", "MW", "Last, First"). A value it cannot read is `undefined`, never a guess.
+
+**What numbers and labels mean** (`scraper/meaning.mjs`): the reader takes it from the catalog's own lists ("2 = Published"), matched word for word with `scripts/labels.mjs`. If a value vanishes and at least 90% of its classes now carry one new value, that is its new name, kept in `data/meanings.json`. A label that says "not" is never taken for a new name. What nothing explains is reported: a class keeps its stored value, and a new label is shown in the catalog's own words.
+
+**Which semester** (`scraper/terms.mjs`): the label decides ("Spring 2027"), so the catalog's codes may take any form. They are used only to ask the catalog and to link to it.
 
 Redirects inside yale.edu are followed. A sign-in page, a move outside Yale, an outage and a changed layout are told apart. The last resort asks only whether other Yale sites answer, to tell a catalog outage from a network problem.
 
 **The catalog's Change Log tab** (`changeLog` in `page.mjs`, `judgeLog` in `judge.mjs`) is an extra, read after the course files are saved and within 90 seconds. It gives a date and the new value, never the old one. Entries are kept in `data/yls-log.json`, because the catalog may drop them. A failure keeps the stored log, is reported as cause `log`, and does not touch the course update. Room values are never stored: the catalog's page hides them from visitors, though its answer contains them. `scripts/changes.mjs` merges the log with our own comparison (`data/changelog.json`): their date, our old value. The course list decides what is offered, so a listed class is never reported as canceled.
 
 ## Judging (scraper/judge.mjs)
-- Up to 2% malformed rows (at least one): the stored row is used, or the row is skipped.
-- Fewer rows than the catalog says it has: refused.
-- 15% to 50% fewer courses, under 80% matching CRNs, or over 25% new titles: held, and accepted only if a read at least an hour later agrees (`data/pending.json`). Over 50% fewer: refused.
-- Far fewer courses with a professor, time, exam type or description than before: refused.
+In this order, for each term on its own:
+- **Rows** (`tidy`): a class with an unusable CRN or title keeps its stored one. A row that cannot be placed is left out, and over 20% of them refuse the term.
+- **Whose courses** (`whose`): the courses of another term are refused, and so is a finished term with under 80% of its CRNs. New CRNs for a coming term are believed after a day.
+- **Fields** (`mend`): when over 25% of a term's classes lose a field, or change their professors, units, times or titles at once, the stored values stay, the rest of the read is used, and the site says from which day those values are. A new class without readable times or units is held back. Times and titles that changed everywhere are believed after a week; units and professors never are, because that is a new format.
+- **Size** (`judge`): 15% to 50% fewer courses are believed after the catalog has said the same for a day, a list that is shorter than its own count or over 50% smaller after a week, over 60% smaller after four weeks. Until then nothing is taken away, and what was read is used (`data/pending.json`).
+- A finished term never loses classes or exams.
 - A person who has compared the catalog can run "Update and publish" with **accept** ticked.
 
-Courses and exams have separate check times (`parts` in `data/raw/_status.json`). Same term, same CRN, new title: a rename, recorded in `data/aliases.json`, and students' picks follow. Canceled, inactive and unpublished courses are not listed. A summer term, or a new term with under 40% of the usual courses, is announced but not planned on.
+Courses and exams have separate check times (`parts` in `data/raw/_status.json`). Same term, same CRN, new title: a rename, recorded in `data/aliases.json`, and students' picks follow. A course renamed between two terms is joined by its number, professor and description (`scripts/joins.mjs`), and parted again if both names turn up in one term. A class called "Title TBD" has an id of its own until it gets a name. A damaged file in `data/` counts as missing and is written anew. Canceled, inactive and unpublished courses are not listed. A summer term, or a new term with under 40% of the usual courses, is announced but not planned on.
 
 ## Publishing (.github/workflows/)
 `clock.yml` asks twice an hour whether a reading is due (about every 4 hours, 2 in the months of bidding and add/drop) and starts `site.yml`, because GitHub starts scheduled runs late and drops some. `site.yml` also has a schedule of its own, four times a day, as a spare. `site.yml` reads and builds in a scratch folder, checks it with `tests/data-integrity.mjs`, and deploys exactly those files. If the check fails, the last committed data is published. Unit, chaos and offline tests and a browser check that every page opens (`tests/smoke.mjs`) gate code pushes, never data. Saving (`scripts/save-data.sh`) starts from the newest main on each try and never merges.
@@ -33,4 +43,4 @@ One GitHub issue labelled `catalog-update` opens on failure, gets a comment only
 GitHub disables schedules in public repositories after 60 days without repository activity ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). The docs do not say whether a workflow's own commits count, so besides a heartbeat commit after 25 quiet days, `health.yml` switches both schedules on again every week.
 
 ## Tests
-`node tests/chaos/run.mjs` runs the real reader against a fake catalog in every failure listed there. `node tests/chaos/offline.mjs` checks the offline copy across a deploy.
+`node tests/chaos/run.mjs` runs the real reader against a fake catalog in every failure listed there. `node tests/chaos/mutations.mjs` alters the catalog in 186 ways (with `--all`, every field in every kind of damage too) and compares each published fact with the truth; what still goes wrong is listed in `KNOWN`. `node tests/chaos/offline.mjs` checks the offline copy across a deploy.

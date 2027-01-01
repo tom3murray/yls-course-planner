@@ -1,0 +1,72 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile, readdir } from 'node:fs/promises';
+import { joinTerms } from '../../scripts/joins.mjs';
+import { ALIASES, DIVIDED, SPLITS, groupId, follow, slug, baseTitle, setAutoAliases, addAlias, autoAliasesOf } from '../../scripts/titles.mjs';
+
+const text = (seed, n = 80) => Array.from({ length: n }, (_, i) => `${seed}${(i * 7919) % 997}`).join(' '); // words no other text has
+let crn = 20000; const c = (title, num, seed, o = {}) => ({ crn: String(++crn), title, num, sec: '01', instructors: 'Ann Lee', desc: typeof seed === 'string' ? text(seed) : seed.text, status: 2, ...o });
+const term = (t, ...courses) => ({ term: t, courses }), filler = () => c('Torts', '20009', 'torts', { instructors: 'Bo Ray' });
+const run = (raws, map = {}) => { const r = joinTerms(raws, map, (x) => x.status === 2); setAutoAliases({}); return { ...r, map }; };
+
+test('same number and text, new name: one course, and a second run changes nothing', () => {
+  const raws = [term('202801', c('Art Law', '21001', 'art'), filler()), term('202901', c('Law of Museums', '21001', 'art'), filler())], r = run(raws);
+  assert.deepEqual(r.joined, [['art-law', 'law-of-museums']]); assert.deepEqual(r.map, { 'art-law': 'law-of-museums' });
+  assert.deepEqual(run(raws, r.map).joined, []);
+  raws[1].courses[0].desc = text('rewritten'); raws[0].courses[0].num = '1'; assert.deepEqual(run(raws, r.map).map, { 'art-law': 'law-of-museums' }, 'later edits do not undo it');
+});
+test('the number alone, the professor alone, or the text of every clinic is not enough', () => {
+  const two = (a, b) => run([term('202801', a, filler()), term('202901', b, filler())]).joined;
+  assert.deepEqual(two(c('Art Law', '21001', 'art'), c('Space Law', '21001', 'space')), []);
+  assert.deepEqual(two(c('Art Law', '21001', { text: '' }), c('Space Law', '21001', { text: '' })), []);
+  assert.deepEqual(two(c('Art Law', '21001', 'art'), c('Law of Museums', '21009', 'art', { instructors: 'Cy Poe' })), []);
+  const all = { text: text('application') }, clinics = (...names) => names.map((n, i) => c(n, String(21100 + i), all));
+  assert.deepEqual(run([term('202801', ...clinics('Housing Clinic', 'Tax Clinic', 'Veterans Clinic', 'Animal Clinic', 'Labor Clinic')), term('202901', ...clinics('Ocean Clinic', 'Tax Clinic', 'Veterans Clinic', 'Animal Clinic', 'Labor Clinic'))]).joined, []);
+});
+test('without the number: the same professor and nearly the same text', () => {
+  assert.deepEqual(run([term('202801', c('Art Law', '21001', 'art'), filler()), term('202901', c('Law of Museums', '21009', 'art'), filler())]).joined, [['art-law', 'law-of-museums']]);
+});
+test('the same words in another order, even with no text', () => {
+  const e = { text: '' }; assert.equal(run([term('202801', c('RdgGrp: Poetry and the Lyre', '21001', e)), term('202901', c('RdgGrp: The Lyre and Poetry', '21001', e))]).joined.length, 1);
+});
+test('a course divided in two, two merged into one, a track, and a seminar beside its fieldwork stay apart', () => {
+  const none = (a, b) => assert.deepEqual(run([term('202801', ...a, filler()), term('202901', ...b, filler())]).map, {});
+  none([c('Art Law', '21001', 'art')], [c('Art Law: Painting', '21001', 'art'), c('Art Law: Sculpture', '21001', 'art')]);
+  none([c('Painting Law', '21001', 'art'), c('Sculpture Law', '21001', 'art')], [c('Art Law', '21001', 'art')]);
+  none([c('Art Clinic: Fieldwork', '21001', 'art')], [c('Art Clinic: Fieldwork: Museums', '21001', 'art')]);
+  none([c('Art Clinic: Fieldwork', '21001', 'art')], [c('Museum Clinic: Seminar', '21001', 'art')]);
+  none([c('Art Law', '21001', 'art')], [c('Art Law: Directed Research', '21001', 'art')]);
+  none([c('Art Law', '21001', 'art')], [c('Art Law', '21001', 'art'), c('Law of Museums', '21001', 'art')]); // both are offered
+});
+test('a canceled class does not count as listed', () => {
+  assert.equal(run([term('202801', c('Art Law', '21001', 'art')), term('202901', c('Art Law', '21001', 'art', { status: 1 }), c('Law of Museums', '21001', 'art'))]).joined.length, 1);
+});
+test('chains, a name that comes back, and terms read late', () => {
+  const a = term('202801', c('Art Law', '21001', 'art')), b = term('202901', c('Law of Museums', '21001', 'art')), d = term('203001', c('Museums and Galleries', '21001', 'art')), back = term('203101', c('Art Law', '21001', 'art'));
+  const r = run([a, b, d, back]); assert.equal(r.joined.length, 2); assert.deepEqual(r.map, { 'art-law': 'museums-and-galleries', 'law-of-museums': 'museums-and-galleries' });
+  const late = run([a, d]); assert.deepEqual(late.joined, [['art-law', 'museums-and-galleries']]); const all = run([d, a, b], late.map);
+  setAutoAliases(all.map); assert.equal(new Set(['Art Law', 'Law of Museums', 'Museums and Galleries'].map((x) => groupId(x))).size, 1); setAutoAliases({});
+});
+test('two names side by side in one term undo an automatic join for good, and never one made by hand', () => {
+  const a = term('202801', c('Art Law', '21001', 'art')), b = term('202901', c('Law of Museums', '21001', 'art')), r = run([a, b]); assert.equal(r.joined.length, 1);
+  const both = term('203001', c('Art Law', '21001', 'art'), c('Law of Museums', '21005', 'art')), x = run([a, b, both], r.map); assert.deepEqual(x.parted, [['art-law', 'law-of-museums']]); assert.deepEqual(x.map, {});
+  const again = run([a, b, both], x.map); assert.deepEqual([again.joined, again.parted, again.map], [[], [], {}]);
+  const hand = term('202801', c('Federal Jurisdiction', '1', 'x'), c('Federal Courts', '2', 'y')); assert.deepEqual(run([hand]).parted, []);
+});
+test('names that every object has', () => {
+  assert.equal(groupId('Constructor'), 'constructor'); assert.equal(groupId('__proto__'), 'proto'); assert.notEqual(groupId('憲法'), groupId('刑法'));
+  const r = run([term('202801', c('Constructor', '21001', 'art')), term('202901', c('valueOf', '21001', 'art'))]); assert.deepEqual(r.joined, [['constructor', 'valueof']]); setAutoAliases(r.map); assert.equal(groupId('Constructor'), 'valueof'); setAutoAliases({});
+});
+test('an id retired by hand still leads to a course renamed again since', () => {
+  const [old, to] = Object.entries(ALIASES)[0]; setAutoAliases(addAlias({}, to, 'newest-name')); assert.equal(follow(old), 'newest-name'); assert.ok(autoAliasesOf('newest-name').includes(old)); setAutoAliases({});
+});
+
+// The renames found by hand, Fall 2023 to Fall 2026, are the truth. Only terms that are over are read, so news from the catalog cannot fail this test.
+test('on the real terms: every join found without the hand-made list is in it', async () => {
+  const dir = new URL('../../data/raw/', import.meta.url), raws = await Promise.all((await readdir(dir)).filter((f) => /^\d{6}\.json$/.test(f) && f < '202701').map(async (f) => JSON.parse(await readFile(new URL(f, dir), 'utf8'))));
+  const hand = { ...ALIASES }, truth = (id) => hand[id] ?? id, try_ = (l) => { const { joined, parted } = run(l); assert.deepEqual(parted, []); assert.deepEqual(joined.filter(([a, b]) => truth(a) !== truth(b)), []); return joined.length; };
+  assert.deepEqual(run(raws).joined, [], 'the list already holds them all');
+  for (const k of Object.keys(ALIASES)) delete ALIASES[k];
+  try {
+    assert.ok(try_(raws) >= 18); for (const r of raws) try_(raws.filter((x) => x !== r)); try_(raws.map((r) => ({ ...r, term: String(900000 - r.term) })));
+  } finally { Object.assign(ALIASES, hand); }
+  assert.ok(Object.keys(DIVIDED).length && Object.keys(SPLITS).length && slug(baseTitle('The Art')) === 'art');
+});

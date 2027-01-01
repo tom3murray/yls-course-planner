@@ -64,6 +64,7 @@ const all = {
   unit: () => run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
   data: () => run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
   chaos: () => run(['tests/chaos/run.mjs']),
+  mutations: () => run(['tests/chaos/mutations.mjs']),
   offline: () => run(['tests/chaos/offline.mjs']),
   smoke: () => run(['tests/smoke.mjs']),
   e2e: () => run(['tests/e2e/run.mjs']),

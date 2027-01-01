@@ -1,5 +1,7 @@
 // Finds course, term and exam records in the catalog's JSON answers by what they look like, not where they sit.
-// strictCourse() reads today's exact format. looseCourse() copes with renamed fields and changed nesting.
+// readRow() reads a class: each field from its place today, or else, by other names and nesting, from wherever it sits. Formats: fields.mjs.
+import { crnOf, dateOf, meetsOf, namesOf, numOf, reqsOf, secOf, textOf, timeOf, titleOf, unitsOf } from './fields.mjs';
+import { isCode, placeLabel, placeTerms, termLike } from './terms.mjs';
 const norm = (k) => k.toLowerCase().replace(/[^a-z0-9]/g, '');
 /** [['course.crn', 22242], ...] for every plain value. Lists are skipped. */
 function flat(o, path = [], out = []) {
@@ -38,68 +40,79 @@ const F = {
   grade: ['grademodeid', 'grademode', 'grademode.id', 'gradingmodeid'], honors: ['honorsgradelimitid', 'honorsgradelimit', 'honorslimitid', 'honorslimit', 'honorsgradelimit.id'],
   cap: ['maxcapacity', 'capacity', 'maxenrollment', 'seatcap'], showCap: ['istodisplaycapacity', 'displaycapacity', 'showcapacity'],
   wlOpen: ['iswaitinglistopentostudents', 'waitinglistopen', 'iswaitlistopen'], wlMode: ['waitinglistacceptancestatus', 'waitlistacceptancestatus'],
-  status: ['coursestatusid', 'coursestatus.id', 'statusid'], hidden: ['ishidecoursefrombidding', 'hidefrombidding'], lottery: ['haslotteryrun', 'lotteryrun'],
+  status: ['coursestatusid', 'coursestatus.id', 'coursestatus'], hidden: ['ishidecoursefrombidding', 'hidefrombidding'], lottery: ['haslotteryrun', 'lotteryrun'],
   desc: ['description', 'coursedescription', 'longdescription', 'desc'], updated: ['course.updatedon', 'updatedon', 'lastupdated', 'modifiedon'],
   term: ['term.code', 'termcode', 'term'],
   // the change log
   at: ['updatedon', 'changedon', 'changedate', 'changedat', 'modifiedon', 'date', 'timestamp', 'createdon'], act: ['actionstatusid', 'actionstatus', 'action', 'changetype', 'actiontype'],
   what: ['attributechanged', 'attributename', 'attribute', 'fieldchanged', 'changedfield', 'fieldname', 'field'], to: ['newdata', 'newvalue', 'changedto', 'newtext'], from: ['olddata', 'oldvalue', 'changedfrom', 'oldtext'],
 };
-const isCourse = (x) => { if (!isRec(x)) return false; const f = flat(x); return /^\d{3,6}$/.test(String(pick(f, F.crn) ?? '')) && String(pick(f, F.title) ?? '').trim() !== ''; };
+const isCourse = (x) => { if (!isRec(x)) return false; const f = flat(x); return crnOf(pick(f, F.crn)?.toString().replace(/^.*\D(?=\d{3,6}$)/, '')) !== undefined && String(pick(f, F.title) ?? '').trim() !== ''; };
 /** The biggest list of course-like records anywhere in an answer, or null. */
 export function findCourses(json) {
   let best = null;
-  for (const a of arrays(json)) if (a.length > (best?.length ?? 0) && isRec(a[0]) && a.slice(0, 5).some(isCourse)) best = a;
+  for (const a of arrays(json)) if (a.length > (best?.length ?? 0) && a.slice(0, 8).some(isCourse)) best = a;
   return best;
 }
-/** How many courses the catalog itself says there are, or null. */
-export function declared(json) {
+/** How many courses the catalog itself says there are, or null. n: how many it gave: of several counts, the nearest that is not below. */
+export function declared(json, n = 0) {
   const found = [];
   (function walk(o) { for (const [k, v] of Object.entries(o ?? {})) if (/^(total)?(count|counter|records|rows|items|results)$/.test(norm(k)) && /^\d+$/.test(String(v))) found.push(+v); else if (isRec(v)) walk(v); })(json?.data ?? json);
-  return found.length ? Math.max(...found) : null;
+  const ok = found.filter((x) => x >= n); return ok.length ? Math.min(...ok) : found.length ? Math.max(...found) : null;
 }
 /** True when the answer is a well-formed list with nothing in it. */
 export const isEmptyList = (json) => !findCourses(json) && [...arrays(json?.data ?? json)].length > 0;
 
-const bool = (v) => v === true || v === 'true' || v === 'True' || v === 1;
-const hhmm = (v) => { const m = String(v ?? '').match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?/i); if (!m) return ''; let h = +m[1]; if (m[3]) h = (h % 12) + (/p/i.test(m[3]) ? 12 : 0); return `${String(h).padStart(2, '0')}:${m[2]}`; };
-export const termOf = (x) => { const c = String(pick(flat(x), F.term) ?? ''); return /^\d{6}$/.test(c) ? c : null; };
+const bool = (v) => (v === true || v === 1 || /^(true|1)$/i.test(v) ? true : v === false || v === 0 || /^(false|0)$/i.test(v) ? false : undefined); // undefined: not readable
+const termSaid = (x) => { const f = flat(x), code = String(pick(f, F.term) ?? '').trim().replace(/^.*[^\w-].*$/, ''), full = pick(f, ['termfulllabel', 'term.fulllabel']), part = pick(f, ['term.label', 'termlabel']), year = pick(f, ['term.year', 'termyear']); return { code, ours: placeLabel(full) ?? placeLabel(part) ?? placeLabel(`${part ?? ''} ${year ?? ''}`) }; };
+/** The term a record says it belongs to, in our code where its label names a semester. */
+export const termOf = (x) => { const { code, ours } = termSaid(x); return ours ?? (/^\d{6}$/.test(code) ? code : null); };
+/** Does a record belong to this term, by its code or its label? null: it does not say. */
+export const inTerm = (x, { code, yale }) => { const t = termSaid(x); return !t.code && !t.ours ? null : t.code !== '' && t.code === (yale ?? code) || t.ours === code; };
 
-export function strictCourse(x) {
-  const s = x.STR_CourseInfoForCourseDetailForStudentWB, c = s.Course;
-  return {
-    crn: String(c.CRN), num: String(c.CourseNumber), sec: c.SectionNumber, title: c.Title, short: c.ShortTitle,
-    instructors: s.StringOfInstructors, uLo: +c.LowUnits_New, uHi: +c.HighUnits_New, enroll: s.EnrollmentType.Label,
-    evalType: s.ExamType.Label, gradeMode: +c.GradeModeId, honors: +c.HonorsGradeLimitId, cap: +c.MaxCapacity,
-    showCap: c.IsToDisplayCapacity, wlOpen: c.IsWaitingListOpenToStudents, wlMode: c.WaitingListAcceptanceStatus,
-    status: +c.CourseStatusId, hidden: c.IsHideCourseFromBidding, lottery: s.HasLotteryRun,
-    reqs: s.RequirementsList.List ?? [],
-    meets: (s.STR_MeetingInfoList.List ?? []).map((m) => ({ day: m.Day, start: m.StartTime.slice(0, 5), end: m.EndTime.slice(0, 5) })),
-    desc: c.Description, updated: c.UpdatedOn,
-  };
-}
-export function looseCourse(x) {
-  const f = flat(x), get = (k) => pick(f, F[k]), text = (k) => { const v = get(k); return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; };
-  let meets = [], reqs = [], who = text('who');
+// Parts of a record that say something about anything but the class itself. Their titles, units and times are never the class's own.
+const ASIDE = /^(active)?term|^room|^office|book|crosslist|^(yls)?student|perstudent$|^bid|lottery(list)?$|syllab|configuration|^exam(s|list|info)?$/;
+const own = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !(v && typeof v === 'object' && !Array.isArray(v) && ASIDE.test(norm(k)) && norm(k) !== 'examtype')).map(([k, v]) => [k, isRec(v) ? own(v) : v]));
+/** The fields of a class wherever they sit, by every name we know for them. Values are as the catalog gives them; missing ones are undefined. */
+export function looseFields(x) {
+  const o = own(x), f = flat(o), get = (k) => pick(f, F[k]); let meets, reqs, who = get('who');
   (function walk(o, name) {
     for (const [k, v] of Object.entries(o)) {
-      const key = norm(k), at = name + '.' + key;
+      const at = name + '.' + norm(k);
       if (Array.isArray(v)) {
+        if (/office|book|crosslist|syllab/.test(at)) continue;
         if (isRec(v[0])) {
-          const m = v.map((r) => { const g = flat(r), by = (re) => g.find(([p]) => re.test(p.at(-1)))?.[1]; return { day: String(by(/day/) ?? ''), start: hhmm(by(/start|from|begin/)), end: hhmm(by(/end|until/)) }; });
-          if (m.every((r) => r.start && r.end)) meets = m;
-          else if (/requirement/.test(at)) reqs = v.map((r) => String(pick(flat(r), ['label', 'name', 'text', 'description']) ?? ''));
-          else if (!who && /instructor|faculty|professor/.test(at)) who = v.map((r) => String(pick(flat(r), ['name', 'fullname', 'label', 'text']) ?? '')).join(', ');
-        } else if (/requirement/.test(at) && v.every((r) => typeof r === 'string')) reqs = v;
-      } else if (isRec(v)) walk(v, at);
+          const m = v.map((r) => { const g = flat(r), by = (re) => g.filter(([p]) => !/date/.test(p.at(-1))).find(([p]) => re.test(p.at(-1)))?.[1]; return { day: by(/day/), start: by(/start|from|begin/), end: by(/end|until|finish/) }; });
+          if (m.every((r) => r.start !== undefined && r.end !== undefined)) meets ??= m;
+          else if (/requirement/.test(at)) reqs ??= v;
+          else if (who === undefined && /instructor|faculty|professor/.test(at)) who = v;
+        } else if (/requirement/.test(at)) reqs ??= v; else if (/meeting|session|schedule/.test(at) && !v.length) meets ??= [];
+      } else if (isRec(v)) walk(v, at); else if (/requirements?(list)?$/.test(at) && typeof v === 'string') reqs ??= v;
     }
-  })(x, '');
-  const n = (k) => { const v = Number(get(k)); return Number.isFinite(v) ? v : 0; };
-  return {
-    crn: text('crn'), num: text('num'), sec: text('sec'), title: text('title'), short: text('short'), instructors: who, uLo: get('lo') === undefined ? NaN : Number(get('lo')), uHi: n('hi'),
-    enroll: text('enroll'), evalType: text('eval'), gradeMode: n('grade'), honors: n('honors'), cap: n('cap'), showCap: bool(get('showCap')), wlOpen: bool(get('wlOpen')), wlMode: text('wlMode'),
-    status: get('status') === undefined ? 2 : n('status'), hidden: bool(get('hidden')), lottery: bool(get('lottery')), reqs: reqs.filter(Boolean), meets, desc: text('desc'), updated: text('updated'),
+  })(o, '');
+  return { crn: get('crn'), num: get('num'), sec: get('sec'), title: get('title'), short: get('short'), who, lo: get('lo'), hi: get('hi'), enroll: get('enroll'), eval: get('eval'), grade: get('grade'), honors: get('honors'), cap: get('cap'), showCap: get('showCap'), wlOpen: get('wlOpen'), wlMode: get('wlMode'), status: get('status'), hidden: get('hidden'), lottery: get('lottery'), reqs, meets, desc: get('desc'), updated: get('updated') };
+}
+/** Today's exact format. */
+function strictFields(x) {
+  const s = x?.STR_CourseInfoForCourseDetailForStudentWB, c = s?.Course; if (!isRec(c)) return null;
+  const l = s.STR_MeetingInfoList?.List;
+  return { crn: c.CRN, num: c.CourseNumber, sec: c.SectionNumber, title: c.Title, short: c.ShortTitle, who: s.StringOfInstructors, lo: c.LowUnits_New, hi: c.HighUnits_New, enroll: s.EnrollmentType?.Label, enrollId: s.EnrollmentType?.Id, eval: s.ExamType?.Label, evalId: s.ExamType?.Id,
+    grade: c.GradeModeId, honors: c.HonorsGradeLimitId, cap: c.MaxCapacity, showCap: c.IsToDisplayCapacity, wlOpen: c.IsWaitingListOpenToStudents, wlMode: c.WaitingListAcceptanceStatus, status: c.CourseStatusId, hidden: c.IsHideCourseFromBidding, lottery: s.HasLotteryRun,
+    reqs: s.RequirementsList && (Array.isArray(s.RequirementsList.List) || !isRec(s.RequirementsList) ? s.RequirementsList.List ?? s.RequirementsList : undefined), meets: Array.isArray(l) && !l.some((m) => isRec(m) && (m.Day === undefined || m.StartTime === undefined || m.EndTime === undefined)) ? (l.every(isRec) ? l.filter((m) => !/exam/i.test(m.Type ?? '')).map((m) => ({ day: m.Day, start: m.StartTime, end: m.EndTime })) : null) : undefined, desc: c.Description, updated: c.UpdatedOn };
+}
+const code = (v) => (v === null || v === '' || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
+/** One class of the catalog in our form. A field that could not be read is undefined. `shape`: some of it was found under another name. null: not a record. */
+export function readRow(x, { term, known } = {}) {
+  if (!isRec(x)) return null;
+  const s = strictFields(x), names = ['crn', 'num', 'sec', 'title', 'short', 'who', 'lo', 'hi', 'enroll', 'eval', 'grade', 'honors', 'cap', 'showCap', 'wlOpen', 'wlMode', 'status', 'hidden', 'lottery', 'reqs', 'meets', 'desc', 'updated'];
+  let v = s, shape = false; if (!s || names.some((k) => s[k] === undefined)) { const l = looseFields(x); shape = !s || names.some((k) => s[k] === undefined && l[k] !== undefined); v = { ...l, ...Object.fromEntries(Object.entries(s ?? {}).filter(([, y]) => y !== undefined)) }; }
+  const { title, canceled } = titleOf(v.title); let [lo, top] = unitsOf(v.lo), [hi] = unitsOf(v.hi); hi = top ?? hi; if (lo > hi && hi > 0) [lo, hi] = [hi, lo];
+  const row = {
+    crn: crnOf(v.crn, term), num: numOf(v.num), sec: secOf(v.sec), title, short: textOf(v.short) ?? '', instructors: namesOf(v.who, known), uLo: lo, uHi: hi === lo ? (v.hi === undefined ? 0 : hi) : hi,
+    enroll: textOf(v.enroll), evalType: textOf(v.eval), gradeMode: code(v.grade), honors: code(v.honors), cap: code(v.cap), showCap: bool(v.showCap), wlOpen: bool(v.wlOpen), wlMode: textOf(v.wlMode) ?? '',
+    status: code(v.status), hidden: bool(v.hidden), lottery: bool(v.lottery), reqs: reqsOf(v.reqs), meets: Array.isArray(v.meets) ? meetsOf(v.meets) : undefined, desc: textOf(v.desc), updated: textOf(v.updated) ?? '',
   };
+  return Object.defineProperties(row, { shape: { value: shape }, canceled: { value: !!canceled }, ids: { value: { enroll: code(v.enrollId), work: code(v.evalId) } } });
 }
 
 /** The biggest list of change log records anywhere in an answer, or null. A course list is not one: its rows do not say what changed. */
@@ -119,38 +132,48 @@ export function logEntry(x) {
   return { at: ms > 0 ? new Date(ms).toISOString() : '', t: termOf(x), crn: get('crn'), title: get('title'), act: act ? ACT(act) : what ? 'changed' : '', what, was: val('from'), now: val('to') };
 }
 
-/** The term menu: a list whose records hold a six-digit term code and an id. */
-export function findTerms(json) {
-  let best = [];
+/** The term menu: the list that names the most different semesters. [{id, code, label, yale?}], with `unknown` and `notes` from placeTerms() on the array. */
+export function findTerms(json, now = Date.now()) {
+  let best = { terms: [], unknown: [], notes: [] }, rows = Infinity;
   for (const a of arrays(json)) {
-    const t = a.filter(isRec).map((r) => {
-      const f = flat(r), code = f.map(([, v]) => String(v)).find((v) => /^20\d\d0[1-3]$/.test(v)), id = pick(f, ['id', 'termid', 'value', 'key']);
-      return { id: String(id ?? code), code, label: f.map(([, v]) => String(v)).find((v) => /^(Spring|Summer|Fall) \d{4}$/.test(v)) };
-    }).filter((t) => t.code && t.id !== '0');
-    if (t.length > best.length) best = t;
+    if (!a.length || a.length > 200) continue;
+    const l = a.filter(isRec).map(termRow).filter((r) => r && r.id !== '0'); if (!l.length || l.length < a.length / 2) continue;
+    if (l.length > 1 && new Set(l.map((r) => r.id)).size < l.length) continue; // a menu lists each term once; classes or exams repeat theirs
+    const got = placeTerms(l, now);
+    if (got.terms.length > best.terms.length || (got.terms.length && got.terms.length === best.terms.length && a.length < rows)) { best = got; rows = a.length; }
   }
-  return best;
+  return Object.defineProperties(best.terms, { unknown: { value: best.unknown }, notes: { value: best.notes } });
+}
+/** {id, label, yale} of a record that names a semester, or null. */
+function termRow(r) {
+  const f = flat(r), texts = f.map(([, v]) => v).filter((v) => typeof v === 'string' && v), year = pick(f, ['year', 'termyear', 'academicyear']);
+  if (f.length > 40) return null;
+  const season = texts.find((v) => /^(spring|summer|fall|autumn|winter)$/i.test(v.trim())), own = pick(f, ['termcode', 'code']), id = pick(f, ['id', 'termid', 'value', 'key']);
+  const label = texts.find((v) => placeLabel(v)) ?? (season && /^20\d\d$/.test(String(year ?? '')) ? `${season} ${year}` : texts.find(termLike)), code = own !== undefined && own !== '' ? String(own).trim() : f.map(([, v]) => String(v)).find(isCode);
+  return label || isCode(code) ? { id: String(id ?? code ?? ''), label, yale: code } : null;
 }
 /** One exam record, or null. crn: for an answer about one course, which does not repeat its CRN. */
 export function looseExam(json, known) {
   for (const a of arrays(json)) for (const r of a) {
     if (!isRec(r)) continue;
-    const f = flat(r), g = (...n) => String(pick(f, n) ?? ''), crn = pick(f, F.crn) ?? known;
-    if (!/^\d{3,6}$/.test(String(crn ?? ''))) continue;
-    const start = pick(f, ['startdate', 'examstartdate', 'examdate', 'datestart']);
-    if (typeof start !== 'string') continue;
-    return { crn: String(crn), kind: g('scheduletype', 'schedulecode', 'examscheduletype'), desc: g('scheduledesc', 'scheduledescription', 'schedulelabel'), start: start.slice(0, 10), time: g('starttime') || '00:00:00', end: g('enddate').slice(0, 10) || start.slice(0, 10), endTime: g('endtime') || '00:00:00', hours: g('lenght', 'length', 'hours', 'duration'), building: g('exam.building', 'building'), room: g('exam.room', 'room'), notes: g('exam.notes', 'notes') };
+    const f = flat(r), g = (...n) => String(pick(f, n) ?? ''), crn = crnOf(pick(f, F.crn)) ?? known, t = (...n) => { const v = g(...n); return v === '' ? '00:00:00' : timeOf(v) && (/^\d\d:\d\d:\d\d$/.test(v) ? v : timeOf(v) + ':00'); };
+    if (!crn) continue;
+    const start = pick(f, ['startdate', 'examstartdate', 'examdate', 'datestart']); if (typeof start !== 'string') continue;
+    let from = start === '' ? '1900-01-01' : dateOf(start), to = g('enddate') === '' ? from : dateOf(g('enddate')), time = t('starttime'), endTime = t('endtime');
+    if (!from || !to || !time || !endTime) continue; // a date we cannot read is not a date
+    if (to < from) [from, to] = [to, from];
+    return { crn: String(crn), kind: g('scheduletype', 'schedulecode', 'examscheduletype'), desc: g('scheduledesc', 'scheduledescription', 'schedulelabel'), start: from, time, end: to, endTime, hours: g('lenght', 'length', 'hours', 'duration'), building: g('exam.building', 'building'), room: g('exam.room', 'room'), notes: g('exam.notes', 'notes') };
   }
   return null;
 }
 /** Copies a captured request and points it at another term, wherever the term and paging fields sit. */
-export function forTerm(raw, { id, code }, start, max) {
+export function forTerm(raw, { id, code, yale }, start, max) {
   const body = JSON.parse(raw);
   (function walk(o) {
     for (const [k, v] of Object.entries(o)) {
       const key = norm(k);
       if (/^(filter)?termid$/.test(key) && !isRec(v)) o[k] = typeof v === 'number' ? +id : String(id);
-      else if (/^termcode$/.test(key) && !isRec(v)) o[k] = code;
+      else if (/^termcode$/.test(key) && !isRec(v)) o[k] = yale ?? code;
       else if (/^listtermid$/.test(key) && Array.isArray(v?.List)) v.List = [String(id)];
       else if (key === 'auxtermslist') o[k] = `,${id},`;
       else if (key === 'dropdownoptionlisttermslist' && Array.isArray(v?.List)) v.List = [{ Description: '', GroupName: '', ImageUrlOrIconClass: '', Label: '', Value: String(id) }];

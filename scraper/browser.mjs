@@ -8,6 +8,7 @@ const load = () => {
   throw new Error('playwright is not installed: run npm ci');
 };
 export async function launch(opts = {}) {
+  if (process.env.CATALOG_NO_BROWSER) throw new Error('no browser (CATALOG_NO_BROWSER is set)'); // for tests
   const { chromium } = load();
   const sys = '/usr/bin/google-chrome';
   return chromium.launch({

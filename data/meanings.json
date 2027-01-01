@@ -1,0 +1,39 @@
+{
+ "v": 1,
+ "lists": {
+  "status": {
+   "1": "Recently Canceled",
+   "2": "Published",
+   "3": "Inactive",
+   "4": "New"
+  },
+  "grade": {
+   "1": "Graded",
+   "2": "Graded Or Credit/Fail",
+   "3": "Credit or Fail"
+  },
+  "enroll": {
+   "1": "Clinic/Practicum",
+   "2": "Open Enrollment",
+   "3": "Limited Enrollment",
+   "4": "Faculty Permission"
+  },
+  "work": {
+   "1": "Paper Required",
+   "2": "Not Applicable",
+   "3": "Exam and Paper Required",
+   "4": "Midterm, Final and Paper required",
+   "5": "Exam Required",
+   "6": "Midterm, Final Exam required",
+   "7": "Exam with Paper Option",
+   "8": "Multiple/Short Response Papers"
+  }
+ },
+ "status": {},
+ "grade": {},
+ "honors": {},
+ "enroll": {},
+ "work": {},
+ "req": {},
+ "seen": {}
+}

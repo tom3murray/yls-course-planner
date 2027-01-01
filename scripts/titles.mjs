@@ -87,13 +87,18 @@ export const DIVIDED = {
 // Renames the scraper found by itself (data/aliases.json): same term, same CRN, new title. Same rules as above.
 let auto = {};
 export const setAutoAliases = (map) => { auto = map ?? {}; };
-const follow = (s) => { for (let n = 0, seen = new Set(); n < 20 && !seen.has(s); n++) { seen.add(s); s = ALIASES[s] ?? auto[s] ?? s; } return s; };
+const own = (map, k) => (Object.hasOwn(map, k) ? map[k] : undefined); // a course called "Constructor" must not find the one every object has
+/** An id, and the id it leads to today. */
+export const follow = (s) => { for (let n = 0, seen = new Set(); n < 20 && !seen.has(s); n++) { seen.add(s); s = own(ALIASES, s) ?? own(auto, s) ?? s; } return s; };
 /** Records a rename. A course that gets its old name back must not point in a circle. */
 export function addAlias(map, from, to) {
   delete map[to]; map[from] = to;
   for (const k of Object.keys(map)) if (map[k] === from) map[k] = to;
   return map;
 }
-export const autoAliasesOf = (id) => Object.keys(auto).filter((a) => a !== id && follow(a) === id);
-/** id: 'term-CRN', needed only to tell apart the courses in SPLITS. */
-export const groupId = (title, id) => SPLITS[id]?.[0] ?? follow(slug(baseTitle(title)));
+/** Every old id that leads here, also one from the list above whose course was renamed again since. */
+export const autoAliasesOf = (id) => [...new Set([...Object.keys(auto), ...Object.keys(ALIASES)])].filter((a) => a !== id && follow(a) === id);
+/** "Title TBD": a class that has no name yet. Two of them are not one course. */
+export const isPlaceholder = (title) => /^(new |course |class |seminar |name |title )*(title|name)?\s*(tb[ad]\b|to be (announced|determined)\b|(untitled|forthcoming)\W*$)/i.test(clean(title));
+/** id: 'term-CRN', needed only to tell apart the courses in SPLITS and those without a name. */
+export const groupId = (title, id) => own(SPLITS, id)?.[0] ?? follow(id && isPlaceholder(title) ? `${slug(title)}-${id}` : slug(baseTitle(title)) || 'course-' + [...clean(title)].map((x) => x.codePointAt(0).toString(36)).join('').slice(0, 80)); // a title without Latin letters still gets an id of its own
