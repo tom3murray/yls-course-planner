@@ -136,7 +136,7 @@ export default {
       const sw = await s.page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 4000))]));
       assert.ok(sw, 'no service worker is registered, so the site cannot open offline');
       await s.page.reload(); await t.ready(s.page);
-      await s.page.goto(own.base + '?sw#/courses'); await s.page.getByText('Fall 2023 to').waitFor();
+      await s.page.goto(own.base + '?sw#/courses'); await s.page.getByLabel('Interested in').waitFor();
       await s.page.waitForTimeout(800);
       await own.stop();
       s.problems.length = 0;

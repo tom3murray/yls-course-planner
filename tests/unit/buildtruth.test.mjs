@@ -7,7 +7,7 @@ const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], crimG 
 const exam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), choice = (o) => /^Exam with Paper Option/i.test(o.ev ?? ''), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), short = (t) => t.split(': ')[0].replace(/^\[(The|A)\] /, '');
 const isCrim = (o) => o.g === crimG || o.req.includes('crim'), of = (crn) => D.offering.get(`${N}-${crn}`), minutes = (t) => { const [, h, m, p] = /(\d+):(\d+) ([AP]M)/.exec(t); return (+h % 12) * 60 + +m + (p === 'PM' ? 720 : 0); };
 const student = (year, plan = {}) => Object.assign(blank(), { profile: year ? { start: `${y0 - year + 1}03`, grad: `${y0 - year + 4}01`, joint: false } : blank().profile, plan });
-const topic = (word) => { const g = goalFor(word, D); return { word, says: g?.says, crns: [...new Set([...(g?.crns ?? []), ...(S.offerings(N, word) ?? []).slice(0, 40).map((o) => o.crn)])] }; };
+const topic = (word) => { const g = goalFor(word, D); return { word, says: g?.says, crns: [...new Set([...(g?.crns ?? []), ...(S.well(N, word) ?? []).slice(0, 40).map((o) => o.crn)])] }; };
 
 // One reason, which may have several parts, against the record of the class.
 function checkReason(o, why, { c, keep, state, r, at }) {

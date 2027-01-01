@@ -67,7 +67,7 @@ export function whoLine(g, season, D, term, full) {
   return text([f && `${name('fall') || 'Fall'}: ${f}`, s && `${name('spring') || 'Spring'}: ${s}`]);
 }
 /** "Probably Amar, 30 to 81, or 102 with Smith" -> "Probably Amar, 30 to 81 enrolled, or 102 with Smith": the first number on a line says what it counts. */
-export const sayEnrolled = (t) => (/enroll/.test(t) ? t : t.replace(/(^|, |: )(\d+(?: to \d+)?)(?=$|[,.;]| with )/, '$1$2 enrolled'));
+export const sayEnrolled = (t) => (/enroll/.test(t = t.replace(/ in (?:a )?(fall|spring) class(?:es)?(?= with)/g, ' enrolled in $1').replace(/ in (?:a )?(fall|spring) class(?:es)?/g, ' enrolled when taught in $1')) ? t : t.replace(/(^|, |: )(\d+(?: to \d+)?)(?=$|[,.;]| with )/, '$1$2 enrolled'));
 /** What makes a term only possible, in the words of its card ("Every other spring so far: 2025 and 2027"). Empty where a warning says more, and for the second term of a yearlong course. */
 export const mayNot = (g, term, D) => { const c = P.unsureIn(g.id, term, D); return c && !c.rare ? c.short : ''; };
 /** Said after a course moved to a year or a semester: that it may not run then, or else who will probably teach it, and whom and what size the student gave up: " Jolls, 46 to 73 enrolled, instead of Parrillo, 82 to 109.".

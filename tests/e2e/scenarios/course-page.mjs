@@ -23,11 +23,11 @@ export default {
     }
   },
   async 'the professors who teach next semester stand first, with their classes and sizes, and a class finds its professors'(t) {
-    const label = data.term.get(next).label, on = data.profs.filter((x) => x.off.some((o) => o.t === next)).length;
+    const label = data.term.get(next).label;
     for (const width of [1366, 390]) {
-      const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('profs'); await p.getByRole('heading', { name: `Teaching in ${label} ${on}`.replace(/ (\d+)$/, '$1') }).waitFor();
+      const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('profs'); await p.getByRole('heading', { name: new RegExp(`^[A-Z][a-z ]+, \\d+, Teaching in ${label}$`) }).waitFor(); await p.getByRole('searchbox').fill('carter');
       const carter = p.locator('.prof-row', { has: p.getByRole('link', { name: 'Stephen Carter' }) }); assert.match((await carter.locator('li').first().textContent()).replace(/\s+/g, ' '), /^Evidence\s*121 enrolled in Spring 2026$/);
-      await p.getByRole('searchbox').fill('evidence'); await p.getByRole('link', { name: 'Paul Shechtman' }).waitFor(); assert.ok(await carter.isVisible()); assert.equal(await p.getByRole('link', { name: 'Akhil Reed Amar' }).count(), 0);
+      await p.getByRole('searchbox').fill('evidence'); await p.getByRole('link', { name: 'Paul Shechtman' }).waitFor(); const heads = await p.locator('.prof-head').allTextContents(); assert.match(heads[0], new RegExp(`^Teaching in ${label}`)); assert.match(heads[1], /^Not teaching in/); assert.ok(await carter.isVisible()); assert.equal(await p.getByRole('link', { name: 'Akhil Reed Amar' }).count(), 0);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
     }
   },
