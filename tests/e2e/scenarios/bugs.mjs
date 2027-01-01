@@ -24,7 +24,7 @@ export default {
     const st = await stateOf(s.page); assert.equal(st.plan[prior], undefined); assert.ok(st.sched[next].list[0].picks.includes(own.crn));
   },
   async 'add to plan offers only terms the student can use, and says when none is left'(t) {
-    const spring = next.endsWith('01'), t1 = nextTermCode(next), t2 = nextTermCode(t1), g = data.groups.find((x) => !x.off.some((o) => o.t === next) && x.off.length > 2);
+    const spring = next.endsWith('01'), t1 = nextTermCode(next), t2 = nextTermCode(t1), g = data.groups.find((x) => !x.yl && !x.off.some((o) => o.t === next) && x.off.length > 2);
     const ask = async (profile) => { const s = await t.open({ state: state({ profile }) }); await s.goto('course/' + g.id); await s.page.getByRole('button', { name: /^Add to plan/ }).first().click(); await s.page.getByRole('button', { name: /^Change my plan/ }).click(); const d = s.page.getByRole('dialog'); await d.waitFor(); return d; };
     let d = await ask({ start: '202403', grad: t2, joint: true, away: [t1] }); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t1)) }).count(), 0); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t2)) }).count(), 1); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(nextTermCode(t2))) }).count(), 0);
     d = await ask({ start: t1, grad: null, joint: false }); assert.equal(await d.getByRole('button', { name: new RegExp(termLabel(t1)) }).count(), 0, 'the school assigns the first term');
