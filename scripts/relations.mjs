@@ -7,6 +7,9 @@
 //   offering.pair [crn]  sections to take in the same term. Several entries are alternatives (tracks): any one is enough.
 //   offering.yl 1     yearlong: it goes on for a second term
 //   group.yl {from?: 'fall'|'spring', u?}  yearlong when it last ran. from: new students start only in this season. u: the units of both terms together, where the student divides them
+//   group.no 'n'|'a'|'p'  clinics that may not stand in one term with one of another letter: 'a' Legal Assistance, 'p' the Prosecution Externship, 'n' those whose text names these two
+//   group.solo 1|2|3  a new student may not start another clinic in that term, may not be in any other, or is advised against starting one
+//   group.early 1     its students are chosen before bidding
 //   offering.saw, offering.sp 1|0  the description says that this paper can, or cannot, be written in the class
 import { pathToFileURL } from 'node:url';
 
@@ -31,8 +34,12 @@ const SAW = /supervised analytic|\bSAW\b/i, SP = /substantial (?:paper|writing c
 export function papersIn(all) { // {saw?: 1|0, sp?: 1|0} from the sentences of a description
   const out = {}; for (const s of all) { const no = NO_CREDIT.test(s), yes = CREDIT.test(s) && !APART.test(s); if (no || yes) for (const [k, re] of [['saw', SAW], ['sp', SP]]) if (re.test(s) && out[k] !== 0) out[k] = no ? 0 : 1; } return out;
 }
-const TOGETHER = /must be taken (?:simultaneously|together|in conjunction|concurrently)|must (?:also )?enroll (?:simultaneously )?in (?:both )?the (?:advanced )?seminar and|must (?:also )?be enrolled in (?:both )?(?:the )?|must also enroll in (?:a|the) fieldwork|is a co-?requisite|accepted[^.]*will be enrolled in both the seminar and|will (?:automatically be enrolled|be enrolled automatically) in the fieldwork|returning students who are also enrolled in/i;
+const TOGETHER = /must be taken (?:simultaneously|together|in conjunction|concurrently)|must (?:also )?enroll (?:simultaneously )?in (?:both )?the (?:advanced )?seminar and|must (?:also )?be enrolled (?:simultaneously )?in (?:both )?(?:the )?|must also enroll in (?:a|the) fieldwork|is a co-?requisite|accepted[^.]*will be enrolled in both the seminar and|will (?:automatically be enrolled|be enrolled automatically) in the fieldwork|returning students who are also enrolled in/i;
 
+// Which clinics may not be taken together, in the words of the catalog: "Students may not be enrolled in an LSO clinic and any of the following non-LSO clinics in the same semester: Legal Assistance (all versions); Prosecution Externship".
+const APARTS = /may not (?:simultaneously )?(?:be enrolled|enroll) in (?:an LSO clinic|the [^.]*Clinic) and any of the following|may not simultaneously enroll in [^.]* and the Prosecution Externship/i;
+const SOLO = [[1, /may not (?:begin|start) (?:the [^.]*? and any other|another) clinic/i], [2, /not permitted to concurrently enroll in their first semester of [^.]* and any other clinic/i], [3, /discourage students from starting more than one new clinic/i]];
+const EARLY = /selection for this course takes place before|before limited-enrollment course bidding/i;
 // Words that say which half of a clinic a listing is, or which track, but not which clinic.
 const stem = (title) => title.replace(/^advanced /i, '').replace(/[:,]? *(clinic)?[:,]? *\b(seminar|fieldwork)\b.*$/i, '').replace(/\bclinic\b.*$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 // Phrases that name a subject rather than a listed title, and phrases that only look like one of our titles.
@@ -96,6 +103,13 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     const r = [...rec].filter((x) => !pre.has(x) && x !== g.base); if (r.length) g.rec = r;
   }
 
+  for (const g of groups) { // what its latest text says. The other half and the advanced clinic share it: "whether as a student director, fieldwork-only returning student, continuing student, or otherwise"
+    delete g.no; delete g.solo; delete g.early; const mine = offs.get(g.id), latest = mine.filter((o) => o.t === mine.at(-1)?.t && o.en === 'clinic'); if (!latest.length) continue;
+    const all = latest.flatMap((o) => sentences(text(o))), find = (re) => all.find((s) => re.test(s)), no = /^(?:advanced )?legal assistance\b/i.test(g.title) ? 'a' : /prosecution externship/i.test(g.title) ? 'p' : find(APARTS) ? 'n' : '';
+    if (no) { g.no = no; log('no', g.id, no, find(APARTS)); } const solo = SOLO.find(([, re]) => find(re)); if (solo && !/^advanced/i.test(g.title)) { g.solo = solo[0]; log('solo', g.id, solo[0], find(solo[1])); } if (find(EARLY)) { g.early = 1; log('early', g.id, 1, find(EARLY)); }
+  }
+  for (const g of groups) { const b = g.base && byGroup.get(g.base); if (b?.no && !g.no && offs.get(g.id).at(-1)?.en === 'clinic') { g.no = b.no; log('no', g.id, b.no, `as ${b.id}`); } }
+
   const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; delete o.saw; delete o.sp; byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
   const link = (o, l, s) => { const c = l.map((x) => x.crn).filter((x) => x !== o.crn && !o.pair?.includes(x)); if (c.length) { (o.pair ??= []).push(...c); log('pair', `${o.t} ${o.g}`, l.map((x) => x.g).join(' | '), s); } };
   for (const o of offerings) {
@@ -107,6 +121,7 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     if (mates.length && (h || mates.some((x) => half(x.title)))) { link(o, mates, s); if (!adv) for (const x of mates) link(x, [o], s); continue; }
     const m = /must be taken in conjunction with (.+)/i.exec(s); if (m) { const ids = named(m[1], o.g); link(o, byTerm.get(o.t).filter((x) => ids.includes(x.g)), s); }
   }
+  for (const o of offerings) { const g = byGroup.get(o.g); if (!g || (!g.no && !g.solo) || offs.get(g.id).at(-1) !== o) continue; for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) { const h = byGroup.get(x.g); if (g.no) h.no ??= g.no; if (g.solo) h.solo ??= g.solo; } }
   // Two halves of one clinic share the yearlong commitment.
   for (const o of offerings) if (o.yl && half(o.title)) for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) x.yl = 1;
   for (const g of groups) { // what its last two yearlong terms say, when it was still yearlong the last time it ran

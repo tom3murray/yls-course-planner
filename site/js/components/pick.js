@@ -5,7 +5,7 @@ import { termLabel, seasonOf, surnames, meets, nextTermCode, andList, lastName }
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { regularity, regularWords, seasonChance, yearWords } from '../lib/regular.js';
-import { clinicRule, paperRecord, resolve, steady, termIn, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
+import { clinicRule, EARLY, paperRecord, resolve, steady, termIn, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 import { comparable, sizeIn, sizeRange, whoIn, workFor } from '../lib/usual.js';
 import { NO_EXP, catchesOf, courseCatches, nextCatch, noExp } from '../lib/catches.js';
 import { missingPre, preText, sameIn, sameWords, siblingOf } from '../lib/relations.js';
@@ -75,7 +75,7 @@ export function hopefuls(g, term, D) { const s = seasonOf(term); if (term <= D.n
 
 /** Does a term fit a line? null, or what does not in a few words: {course: true, short: "Usually spring only"}, or {short: "Carter teaches it in spring"}. hope: the professor hoped for; else the one who has taught it most. */
 export function misfit({ g, r }, term, D, hope) {
-  const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (c?.level === 'off') return { short: c.short }; if (c) return c.level !== 'year' && seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
+  const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (['off', 'two'].includes(c?.level)) return { short: c.short }; if (c) return c.level !== 'year' && seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
   const [a, b] = teachers(g, D), prof = hope ?? (a?.times > 1 && a.times > (b?.times ?? 0) ? a.name : null), p = prof && P.conflict(g.id, term, prof, D); return p ? { short: p.short } : null;
 }
 /** Can I count on it? In two or three words: "Every fall", "Most springs", "Spring 2025 and 2027", "Some falls and springs". The full record opens from the title. */
@@ -98,7 +98,7 @@ export function whyNot(g, f, need, { next = '' } = {}) {
   if (['graded', 'graded2'].includes(need)) return f.mix ?? (f.gm === 3 ? 'Credit/fail' : 'Not graded'); if (need === 'classroom') return 'Not a scheduled class'; if (!PAPER_IDS.includes(need)) return `Does not count for ${ALSO[need]}`;
   const w = f.write[need]; return w.v === 'no' ? w.short : w.v === '' ? 'The catalog does not say that it has a paper, so ask the professor' : f.gm === 3 ? 'Credit/fail' : (f.year ?? f.hi) < RULES[need] ? `Under ${RULES[need]} units` : 'Does not count for this paper';
 }
-const access = (g) => ({ permission: 'Needs the professor’s permission', clinic: 'May need an application' })[last(g).en] ?? '';
+const access = (g) => (last(g).en === 'clinic' && g.early ? EARLY : {  permission: 'Needs the professor’s permission', clinic: 'May need an application' }[last(g).en] ?? '');
 
 // x: {term} from a term or from the list "Want to take" (term ROOM), or {need: requirement id, now: it is due next semester}. ctx comes from views/plan.js.
 export async function openPick(x, { D, store, search, open, list, ROOM, whole, change, openCustom, sayHits, say, move, mark, nextOpen, reopen, openCard }) {
@@ -209,7 +209,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       const go = (to, word = 'Moved') => { mine.add(g.id); const [t, crn] = (to ?? '').split('|'); to = t || null; if (crn) l[0].crn = crn; else if (!v.sec) delete l[0].crn; const was = view().items; undone.clear(); place(word === 'Added' ? l.filter((_, i) => !status(halves[i]).done) : l, to, holds && word === 'Added' && list(term).some(isBlock) ? makeRoom(g.id, -l.reduce((n, y) => n + P.unitsOf(y.entry, term, D).v, 0)) : null); redo(); const lost = reopened(was, view().items); if (lost) undone.set(g.id, lost.replace(/\.$/, '')); again(); announce(`${word} ${title} to ${told(to)}. ${lost}`.trim()); };
       const add = () => { pressed = performance.now(); if (x.now && !home.has(g.id)) { const w = where()(g.id); home.set(g.id, w?.room ? w.season : w?.term > D.next ? w.term : null); } go(only ? D.next : toWant ? r.season : term, 'Added'); };
       const remove = () => { pressed = performance.now(); undone.clear(); mine.delete(g.id); place(l, x.now ? home.get(g.id) : !toWant && wasWanted.has(g.id) ? r.season : null, took.get(g.id) ? makeRoom(g.id, took.get(g.id)) : null); redo(); again(); announce(`Removed ${title}.`); }; // what came from the list, or from a later term, goes back there
-      const alone = () => { const s = store.get(); return g.yl ? { ...s, plan: Object.fromEntries(Object.entries(s.plan).filter(([t]) => t < D.next)) } : s; }; // every term is judged as a start
+      const alone = () => { const s = store.get(); return g.yl ? P.withoutIt(s, g.id, D) : s; }; // every term is judged as a start
       const claim = () => { for (const k of halves) { const i = list(ROOM).findIndex((e) => e.g === k.id); if (i >= 0 && facts(k.id).req.includes(need)) change(ROOM, i, (e) => { e.tag = need; }); } again(); announce(`${title} counts for ${ONE_OF[need]}.`); };
       const act = on.want && halves.some(shared) && usedElse(g.id) === OTHER[need] ? btn('', 'Count it here', claim, { 'aria-label': `Count ${title} here` }) : on.here ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done || (need && out(v)) ? null : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
       const now = !need && on.here ? (toWant ? P.roomOf(store.get(), D) : list(term)).find((e) => e.g === g.id) : null, hope = !need && !toWant && on.here ? hopefuls(g, term, D) : [];
@@ -219,7 +219,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
         store.update('plan', (s) => edit(s, term, D, (l) => { const e = l.find((x) => x.g === g.id); if (e) p ? (e.prof = p) : delete e.prof; })); p ? hopes.set(g.id, p) : hopes.delete(g.id); fits_.delete(g.id); paint(); [...li.querySelectorAll('.pick-when .btn')].find((b) => b.dataset.k === p)?.focus(); announce(p ? `Hoping for ${p}.` : 'Any professor.');
       }, { 'aria-pressed': String((now?.prof ?? '') === p), 'data-k': p })));
       mountIn(li, h('div.grow', h('strong', name), on.text && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.here || on.want ? '.pick-in' : ''), (on.here || on.want) && icon('check'), on.text)],
-        need ? h('span.small', line1()) : facts1(now), v.quote && h('span.small.muted', v.quote[0], h('strong', v.quote[1]), v.quote[2]), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v, on.here ? on : {}).short, someCount(halves, need), also(on), (way_(on) ?? catches().find((x) => WAYS.includes(x.k)))?.text ?? (soon() || inNext(on) ? '' : access(v.sec ? { off: [v.sec] } : g)), !soon() && !on.here && clinicRule(halves.map((k) => k.id), toWant ? null : term, store.get(), D), halves.some((k) => noExp(last(k))) && !need && NO_EXP].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when || whom, record);
+        need ? h('span.small', line1()) : facts1(now), v.quote && h('span.small.muted', v.quote[0], h('strong', v.quote[1]), v.quote[2]), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v, on.here ? on : {}).short, someCount(halves, need), also(on), (way_(on) ?? catches().find((x) => WAYS.includes(x.k)))?.text ?? (soon() || inNext(on) ? '' : access(v.sec ? { ...g, off: [v.sec] } : g)), !soon() && !on.here && clinicRule(halves.map((k) => k.id), toWant ? null : term, store.get(), D), halves.some((k) => noExp(last(k))) && !need && NO_EXP, !on.here && halves.length < 2 && !/fieldwork/i.test(title) && P.partners({ g: g.id }, at, D, []).length > 0 && 'Taken together with its fieldwork'].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when || whom, record);
       if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
     paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id, li, title: name, history })); return li;

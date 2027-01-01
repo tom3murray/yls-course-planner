@@ -84,6 +84,8 @@ A course that began recently is judged by the whole record, so it looks weaker t
 ### The professor (`site/js/lib/profhist.js`)
 Four forms: "Probably Stephen Carter"; "Usually Christine Jolls", where the same people taught it every time, three times or more, but the estimate stays below the mark for "Probably"; "Last taught by Stephen Carter", which only states the past, where the course is Unlikely that season, or one person or team taught it but too little speaks for a return, or they taught nothing at YLS in the last two terms (no past forecast tests such a name); or that it is not clear yet, with two recent teachers. Every page takes the words and numbers from `whoIn` in `site/js/lib/usual.js`. A name without a word is in the catalog for next semester; a plan card under Either leaves out "Probably" to stay short. "Right" means that one of the people we named taught it.
 
+A team also names its regulars: whoever taught it in each of its last two terms of that season, and in its latest term. They came back in 278 of 320 clinics (87%) and in 84 of 105 other co-taught courses (80%).
+
 | Estimate | On the site | n | We said | Right |
 |---|---|---|---|---|
 | 0.7 and up | "Probably Stephen Carter" | 847 | 87% | 94% |

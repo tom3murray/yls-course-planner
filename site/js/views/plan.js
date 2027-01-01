@@ -55,7 +55,7 @@ export function mount(el, { D, store }) {
   const startAt = (from, i, to) => { const e = list(from)[i]; if (to === ROOM || !D.group.get(e?.g)?.yl) return to; const s = structuredClone(S()); P.together(D, shift(from, i, to), N.edit)(s); return stayIn(e, to, s).start; };
   const spanOf = (x) => (x.start === ROOM ? P.ROOM : spanWords(x, D, schedName()));
   const against = (from, i, to, season) => { // what speaks against the place it would go to
-    const e = list(from)[i]; if (to === ROOM || !e.g) return clash(e, to, season); const t = startAt(from, i, to), yl = D.group.get(e.g)?.yl, s = S(), alone = yl ? { ...s, plan: Object.fromEntries(Object.entries(s.plan).filter(([k]) => k < D.next)) } : s;
+    const e = list(from)[i]; if (to === ROOM || !e.g) return clash(e, to, season); const t = startAt(from, i, to), yl = D.group.get(e.g)?.yl, s = S(), alone = yl ? P.withoutIt(s, e.g, D) : s;
     return withNext(clash(e, t, season, alone), t === D.next && leaves(t) && P.sections(e.g, t, D).length > 0 && nextCatch(e.g, { D }));
   };
   // One term would hold more than the rules allow: said before the drop too
@@ -124,15 +124,15 @@ export function mount(el, { D, store }) {
     if (!e.g || (term !== ROOM && firstTerm(term))) return less;
     const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state: S() }).map((x) => ({ ...x, long: `${x.text}.` })) : [], only = o?.yl && says.find((x) => x.k === 'only'); let c = clash(e, term); if (c && only) c = { ...c, short: only.text }; // a class of next semester is said as on every other page
     const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM) { const r = !c && !lastOne() && rareWant(e, D, S()); return r ? [{ text: r.short, long: '' }] : fit; } if (c?.level === 'no') return fit;
-    const half = P.isFieldwork(e, term, D) && P.partners(e, term, D, list(term))[0]; // counts only with its seminar
-    if (half) return [{ text: 'Needs its seminar', long: `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.`, add: half }, ...fit];
+    const half = P.partners(e, term, D, list(term))[0]; // a clinic is both halves
+    if (half) return [{ text: P.needsHalf(half), long: P.isFieldwork(e, term, D) ? `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.` : `This seminar is taken together with its fieldwork, ${half.title}, whose units are not in your plan yet.`, add: half }, ...fit];
     if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
     const as = { ...P.listingOf(e, term, D), t: term }, out = [...fit, ...less];
     if (!D.group.has(e.g)) return [{ text: 'No longer in the catalog', long: 'This course is no longer in our copy of the catalog.' }];
     const more = P.lacksTerm(S(), e.g, term, D); if (more) out.push({ text: `Yearlong. Add ${termLabel(more)}`, long: `This is a yearlong course, and ${termLabel(more)} is its second term.`, add: D.group.get(e.g), at: more });
     let said; if (e.tag && term >= D.next) { const w = paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }); if (['saw', 'sp'].includes(e.tag) && ['no', 'some'].includes(w.v)) out.push((said = { text: w.short, long: w.long })); }
     const rep = repeats(as, all, D); if (rep) out.push({ text: REPEATS(rep), long: `${sameWords(e.g, all, D) || `You already have this course in ${termLabel(rep)}`}. The units of a repeat may not count, so we leave them out of your total. Ask the registrar.` });
-    const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? on.text && { text: on.text, long: '', clash: on.late && { short: on.text } } : !said && !few && ['saw', 'sp'].includes(e.tag) ? { text: askPaper(e.tag), long: '' } : null; if (term <= D.next) return [...out, ...says.filter((x) => x.k === 'clash').map((x) => ({ ...x, clash: { short: x.text } })), c && only ? null : asks, ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].filter(Boolean);
+    const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? on.text && { text: on.text, long: '', clash: on.late && { short: on.text } } : !said && !few && ['saw', 'sp'].includes(e.tag) ? { text: askPaper(e.tag), long: '' } : null; if (term <= D.next) return [...out, ...says.filter((x) => ['clash', 'two'].includes(x.k)).map((x) => ({ ...x, clash: { short: x.text } })), c && only ? null : asks, ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].filter(Boolean);
     const rare = !c && P.unsureIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long, rare });
     const pre = missingPre(as, all, D); if (pre.length) out.push({ text: preText(as, pre, D), long: `${preText(as, pre, D)}.`, clash: { short: preText(as, pre, D) }, say: true });
     const met = metTogether(e, term, list(term), D); if (met) out.push({ text: met.short, long: met.long, clash: met, say: true });

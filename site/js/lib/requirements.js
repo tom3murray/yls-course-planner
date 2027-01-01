@@ -88,6 +88,8 @@ export function resolve(entry, term, D, any) {
     ...(g?.yl && { year: g.yl.u ?? 2 * n.max }) }; // the units of both terms of a yearlong course
 }
 // ---- planned, but can one count on it? Every page that says "Planned" asks here.
+/** Said of the one clinic that chooses its students months ahead (group.early). */
+export const EARLY = 'Students are chosen before bidding';
 /** What a planned course still depends on: {k, text} or null. k 'no': the catalog does not list it. 'section': it is not on next semester's schedule yet. 'run': it may not be offered then. 'in': a place is not free to take. text is for its card. late: a place next semester that nobody can apply for any more. */
 export function dependsOn(e, term, state, D) {
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
@@ -96,8 +98,8 @@ export function dependsOn(e, term, state, D) {
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
   const began = startOf(state, e.g, term, D); if (began) { const a = began < D.next ? null : dependsOn(effectiveTerm(state, began, D).entries.find((x) => x.g && canonical(x.g, D) === canonical(e.g, D)), began, state, D); return a && { ...a, text: '', first: a.text }; } // the second term rests on the first, whose card says it
   if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text, ...(['closed', 'only'].includes(w.k) && { late: true }) } : null; } // as every other page says it
-  const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
-  return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs the professor’s permission' } }[o?.en] ?? null;
+  const x = conflict(e.g, term, null, D, [], state), c = (x?.level === 'two' ? null : x) ?? unsureIn(e.g, term, D, state); if (c) return { k: 'run', text: c.short };
+  return { clinic: { k: 'in', text: D.group.get(e.g).early ? EARLY : 'May need an application' }, permission: { k: 'in', text: 'Needs the professor’s permission' } }[o?.en] ?? null;
 }
 /** A course marked for a paper, or that could be the ethics course, with too few units chosen for it: what it needs, beside the units on its card. '' when it has enough, or when other parts of the same paper make it up. */
 export function tooFew(e, term, state, D) {
@@ -328,7 +330,7 @@ export function audit(state, D) {
   const twice = every.filter((x) => x.again), lateOnes = twice.filter((x) => later.some((y) => y.term === x.term) || x.term > (start ?? ''));
   const cccOn = items.find((i) => i.id === 'ccc' && i.status !== 'short')?.uses, twofold = (id, x) => { const k = id === 'ccc' ? jobs.get(x) : x === cccOn && !credit.ccc && 'ccc'; return k && fits(x, k) ? `Also counts for ${k === 'ccc' ? 'cross-cultural competency' : ONE_OF[k]}. One course may meet both` : ''; }; // the one overlap that the rules allow
   const row = (id, x, why = '') => { const now = jobs.get(x), can = [x.req.includes('pr') && x.u >= R.pr && 'pr', x.req.includes('exp') && !x.alone && 'exp'].filter(Boolean);
-    const whole = x.set && ['pr', 'ccc'].includes(id) ? [...x.set] : [x]; return { term: x.term, i: x.i, title: x.title, ...(x.set && { label: nm(x) }), u: BY_UNITS.has(id) ? safe(x) : sum(whole), hi: sum(whole, (y) => y.hi), on: !why, why: why || (x.tag === id && ['pr', 'exp'].includes(id) && !x.req.includes(id) ? 'You chose this. YLS:Courses does not list it for this.' : x.may && x.tag === id ? x.write[id].short : x.rep ? `Repeats ${termLabel(x.rep)}. Ask the registrar whether its units count` : ['pr', 'exp', 'ccc'].includes(id) ? twofold(id, x) : ''), tag: x.tag, to: x.i == null || x.again || !ONE_OF[id] || (x.set && x !== leadOf([...x.set])) ? [] : !why ? can.filter((k) => k !== id) : now !== id && can.includes(id) ? [id] : [] }; };
+    const whole = x.set && ['pr', 'ccc'].includes(id) ? [...x.set] : [x]; return { term: x.term, i: x.i, title: x.title, ...(x.set && { label: nm(x), both: whole.length > 1 }), u: BY_UNITS.has(id) ? safe(x) : sum(whole), hi: sum(whole, (y) => y.hi), on: !why, why: why || (x.tag === id && ['pr', 'exp'].includes(id) && !x.req.includes(id) ? 'You chose this. YLS:Courses does not list it for this.' : x.may && x.tag === id ? x.write[id].short : x.rep ? `Repeats ${termLabel(x.rep)}. Ask the registrar whether its units count` : ['pr', 'exp', 'ccc'].includes(id) ? twofold(id, x) : ''), tag: x.tag, to: x.i == null || x.again || !ONE_OF[id] || (x.set && x !== leadOf([...x.set])) ? [] : !why ? can.filter((k) => k !== id) : now !== id && can.includes(id) ? [id] : [] }; };
   const again = () => 'Listed twice, so it counts once', other = (x) => (fits(x, jobs.get(x)) ? `Counts for ${ONE_OF[jobs.get(x)]} instead` : `Its other half counts for ${ONE_OF[jobs.get(x)]}, and a clinic meets one requirement a term`);
   const show = (id, on, off = [], rep = () => false) => { const it = items.find((i) => i.id === id); if (it) it.courses = [...inOrder(on).map((x) => row(id, x)), ...inOrder(off.map(([x]) => x)).map((x) => row(id, x, off.find(([y]) => y === x)[1])), ...twice.filter(rep).map((x) => row(id, x, again(x)))]; };
   const is = (k) => (x) => x.req.includes(k), cccOf = items.find((i) => i.id === 'ccc');
