@@ -14,11 +14,12 @@ test('class years come from the next term', () => {
   assert.deepEqual(P.yearsOf(terms).map((y) => [y.label, y.terms.length]), [['1L', 2], ['2L', 2], ['3L', 2]]);
   assert.equal(P.yearsOf(terms.slice(2), true)[0].label, '2L');
 });
-test('posted terms use the listing, later terms an estimate', () => {
-  assert.equal(P.status({ g: 'springy' }, '202701', terms, D).k, 'listed');
-  const n = P.status({ g: 'fallonly' }, '202701', terms, D); assert.equal(n.k, 'notlisted'); assert.equal(n.to, '202703');
-  const e = P.status({ g: 'springy' }, '202703', terms, D); assert.equal(e.k, 'estimate'); assert.equal(e.to, '202801'); assert.match(e.warn, /spring, not fall/);
-  assert.equal(P.status({ g: 'biz' }, '202703', terms, D).ok, true);
+test('a posted term is a fact, a later one goes by the record, and the better term is open and fits', () => {
+  const c = (g, t, prof) => P.conflict(g, t, prof, D, terms);
+  assert.equal(c('springy', '202701'), null); const n = c('fallonly', '202701'); assert.deepEqual([n.level, n.short, n.better], ['no', 'Not listed in Spring 2027', '202703']);
+  const e = c('springy', '202703'); assert.deepEqual([e.level, e.short, e.better], ['unlikely', 'Offered once, in spring', '202801']); assert.equal(c('springy', 'fall').better, 'spring');
+  assert.equal(c('fallonly', '202603'), null, 'a finished term is a record'); assert.equal(c('biz', 'either'), null); assert.equal(c('nothing', '202703'), null);
+  assert.equal(c('biz', '202701', 'C D').short, 'D is not listed in Spring 2027'); assert.equal(c('biz', '202701', 'A B'), null);
 });
 test('units respect the range and the chosen section', () => {
   assert.equal(P.unitsOf({ g: 'springy' }, '202701', D).v, 2); assert.equal(P.unitsOf({ g: 'springy', u: 9 }, '202701', D).v, 4);
