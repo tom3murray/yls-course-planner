@@ -123,7 +123,7 @@ test('a full schedule opens with alternatives, one with space keeps its classes'
 test('each schedule says what it meets of the degree, its sizes, and nothing of a student we do not know', () => {
   const D = world([off('Clinic A', 'Adams', [[1, 600, 700]], { u: 3, req: ['exp'] }), off('Tax', 'Clark', [[2, 600, 700]]), off('History', 'Evans', [[3, 800, 900]]), off('Jury', 'Frank', [[4, 800, 900]])]);
   const state = { ...blank(), profile: { ...blank().profile, start: '202603', grad: '202901' } }, r = run(D, state, {}, { keep: [crnOf(D, 'clinic-a')] });
-  assert.ok(r.length); for (const x of r) { assert.match(x.line, /3 of 6 experiential \(hands-on\) units\./); }
+  assert.ok(r.length); for (const x of r) { assert.match(x.line, /3 of 6 experiential \(hands-on\) units \(Clinic A\)\./, 'and which class does it'); }
   assert.deepEqual(openNeeds({ ...state, profile: { ...state.profile, start: '202701', grad: '202803', transfer: true } }, D).map((x) => x.key).filter(Boolean), ['exp', 'writing'], 'only what a class of this term can meet'); assert.deepEqual(openNeeds(blank(), D).map((x) => Object.keys(x)), [['before', 'ask']], 'a student we do not know is only asked for the year');
 });
 
@@ -143,7 +143,7 @@ test('a full schedule gets a plan B: every class is missing from one, each says 
   const o = openWith({ D: frozen, state: s, keep: crns }); assert.ok(o.fresh); assert.deepEqual(o.keep, [mine[0].crn], 'only what is required stays in all');
   const r = buildSchedules({ D: frozen, state: s, choices: o.choices, keep: o.keep, backup: crns.slice(1), never: [crns] }); assert.equal(r.length, 3);
   for (const k of crns.slice(1)) assert.ok(r.some((x) => !x.crns.includes(k)), 'each class has an answer'); assert.ok(!r[2].crns.some((k) => crns.slice(1).includes(k)), 'and one needs none of them');
-  for (const x of r) { assert.ok(x.crns.includes(crns[0])); assert.match(x.label, /^If you (do not get|get only) /); assert.match(x.line, /^New: /); assert.ok(x.without.every((y) => !x.crns.includes(y.crn) && (x === r[2] || x.label.includes(y.title.split(': ')[0]))), x.label); assert.equal(conflicts(titles(x)).length, 0); }
+  for (const x of r) { assert.ok(x.crns.includes(crns[0])); assert.match(x.label, /^If you (do not get|get only) /); assert.doesNotMatch(x.line, /New:/, 'the list under it marks the classes one has'); assert.ok(x.without.every((y) => !x.crns.includes(y.crn) && (x === r[2] || x.label.includes(y.title.split(': ')[0]))), x.label); assert.equal(conflicts(titles(x)).length, 0); }
   const next = buildSchedules({ D: frozen, state: s, choices: o.choices, keep: o.keep, backup: crns.slice(1), never: [crns, ...r.map((x) => x.crns)], seen: r, shown: r.flatMap((x) => x.chosen) });
   for (const a of next) for (const b of r) assert.ok(a.open.filter((g) => b.open.includes(g)).length <= 1, 'others are really others');
   const all = buildSchedules({ D: frozen, state: s, keep: crns.slice(0, 3), backup: [crns[3]] }); assert.ok(all.length > 1); for (const x of all) { assert.ok(crns.slice(0, 3).every((k) => x.crns.includes(k)) && !x.crns.includes(crns[3])); } assert.equal(new Set(all.map((x) => x.label)).size, all.length);

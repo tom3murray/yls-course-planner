@@ -60,7 +60,7 @@ globalThis.addEventListener?.('sizes-changed', () => redraw?.()); // enrollment 
 
 export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   const el = h('div.week'), probe = h('span.week-probe', { 'aria-hidden': 'true' }, '0');
-  let state = { offerings, fill, empty, wait: new Set() }, color = new Map(), zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
+  let state = { offerings, fill, empty, wait: new Set(), ask: new Set() }, color = new Map(), zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
 
   function block(b, lo, ppm, colW) {
     const real = ppm; ppm /= zoom; colW /= zoom;
@@ -74,14 +74,15 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs; let lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
     const names = namesOf(o.title), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, pt, space) <= Math.min(lines, 5);
     const among = (l) => l.find(holds), known = () => among(names.slice(0, 3)) ?? among([broken(names[2])]); let label, snug = false, mark = clash;
-    if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)), word = () => names[2].split(' ').find((x) => !HANGS.test(x) && runs(x, height)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= word() ?? names.at(-1); } // the frame still shows the clash
+    if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)), word = () => names[2].split(' ').find((x) => /\w/.test(x) && !HANGS.test(x) && runs(x, height)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= word() ?? names.at(-1); } // the frame still shows the clash
     else {
       if (!showTime && !clash && lineH === 17 && linesIn(height - 3) > lines) { lines = linesIn(height - 3); snug = true; }
       label = known(); if (showProf && !one && (!label || (inner > 80 && label !== names[0]))) { const was = lines; lines = linesIn(room); const more = known(); if (more && (!label || more.length > label.length)) { label = more; showProf = false; } else lines = was; } // the name comes before the professor
       label ??= names.slice(3).map(broken).find(holds) ?? namesOf(o.title, true).slice(3).map(broken).find(holds) ?? broken(names.at(-1));
     }
-    const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`, state.wait.has(o) && ' waitlisted'].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
-    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : state.wait.has(o) ? '.is-wait' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : '') + (snug ? '.is-snug' : ''), {
+    const mine = state.wait.has(o) ? 'Waitlisted' : state.ask.has(o) ? 'Not confirmed' : ''; // no seat yet: a dashed frame, and the word in the place of last time's size
+    const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`, mine && ' ' + mine.toLowerCase()].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
+    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : mine ? '.is-wait' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : '') + (snug ? '.is-snug' : ''), {
       type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`, 'data-f': `${o.id}/${b.day}/${start}`,
       style: { top: (start - lo) * real + 'px', height: (end - start) * real - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2 * var(--gap))`, '--lines': String(Math.min(lines, 5)) },
       onClick: onPick && (() => onPick(o)),
@@ -89,7 +90,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     mark && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
     h('span.week-title', label),
     showTime && [h('span.week-meta.week-time', timeRange(start, end), one && `, ${profs(o)}`), h('span.week-meta.week-start', time(start))],
-    showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', size));
+    showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', mine || size));
   }
 
   const letters = () => { el.append(probe); const k = probe.offsetHeight / 20; probe.remove(); return !printing && k > 1.15 ? k : 1; };
@@ -131,7 +132,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const days = [1, 2, 3, 4, 5, 6, 7].filter((d) => d < 6 || byDay[d].length);
     zoom = letters(); el.toggleAttribute('data-big', zoom > 1);
     const hoursW = el.clientWidth <= 520 ? 38 : 54 * zoom;
-    const ppm = printing ? 370 / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : 0.7) * zoom, state.fill ? state.fill / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
+    const ppm = printing ? 370 / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : narrow() ? 0.56 : 0.7) * zoom, state.fill ? state.fill / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
     for (const d of days) layout(byDay[d]);
     const colW = printing ? 130 : (el.clientWidth - hoursW) / days.length;
     const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);

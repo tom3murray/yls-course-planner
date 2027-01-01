@@ -21,8 +21,9 @@ export default {
   async 'a planned course counts as mine, and a quiet list says what did not happen'(t) {
     const late = data.nextTerm.season === 'fall' ? String(+next + 98) : String(+next + 2), quiet = [mk(b, 1, { kind: 'changed', field: 'units', was: '3', now: '4' }), mk(c, 3, { kind: 'changed', field: 'prof', add: ['Ann Able'] })];
     const s = await start(t, quiet, { width: 390, state: { ...state(at(0.5)), profile: { start: '202603', grad: '202901' }, plan: { [late]: [{ g: b.g }] } } }), text = await s.page.locator('main').innerText();
-    assert.match(text, /Nothing new since your last visit/); assert.match(text, /No change to your 1 class since/); assert.match(await s.page.locator('.changes-mine li').innerText(), /is now 4 units[^]*In your plan for/); assert.match(text, /All other classes\s+No class was canceled, added or moved to another time since/); assert.equal(await s.page.locator('.changes-list li').count(), 2);
+    assert.doesNotMatch(text, /last visit/, 'this page was never open before'); assert.match(text, /No change to your 1 class since/); assert.match(await s.page.locator('.changes-mine li').innerText(), /is now 4 units[^]*This is the (Spring|Fall) \d{4} class\. You plan to take it in (Spring|Fall) \d{4}/, 'not a change to the later term'); assert.match(text, /All other classes\s+No class was canceled, added or moved to another time since/); assert.equal(await s.page.locator('.changes-list li').count(), 2);
     await s.page.getByRole('link', { name: 'Bidding and add/drop' }).first().waitFor({ state: 'attached' });
+    const back = await start(t, quiet, { state: { ...state(at(0.5)), prefs: { changes: { seen: at(0.5), on: 1 } } } }); assert.match(await back.page.locator('main').innerText(), /Nothing new since your last visit/, 'who comes back reads it');
   },
   async 'nothing changed, and a first visit marks nothing as new'(t) {
     const s = await start(t, [], { state: state() }); assert.match(await s.page.locator('main').innerText(), /Nothing has changed in .* so far/);
