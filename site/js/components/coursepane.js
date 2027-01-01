@@ -1,8 +1,9 @@
 // One course across the years, opened from the long-term list: when it ran, with whom, at what size. On a computer a panel beside the list, on a phone a sheet.
 import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
-import { chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords } from '../lib/format.js';
+import { ENROLL, chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve } from '../lib/honors.js';
 import { loadDesc } from '../lib/data.js';
+import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
 import { regularWords, yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
@@ -16,11 +17,15 @@ import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
-/** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." */
-export function usualLine(g, D) {
-  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
-  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
-  return [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
+/** "open enrollment", and the seats of a class. */
+export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en] ? `${ENROLL[en].toLowerCase()} enrollment` : ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
+/** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." full: with how one enrolls and the seats, for the course page, whose past classes then say only what was different. */
+export const usualLine = (g, D) => usualOf(g, D).text;
+export function usualOf(g, D, full) { // -> {text, units, work, en, cap, honors}
+
+  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = (full && o.t === D.next ? curve(o) : curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) })).short, often = l.length > 1, en = most(l.map((x) => x.en)), seats = full && most(l.map((x) => seatsOf(x, D)));
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, cap === 'Credit/fail' && cap, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  return { units: u?.replace('–', ' to '), work, en, seats, honors: cap, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.' };
 }
 
 /** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the instructor’s permission. You cannot drop it once you enroll." '' when nothing is special.
@@ -74,14 +79,16 @@ export function openCourse(g, ctx, stay) {
   opened = performance.now();
   if (pane) { if (pane.id !== g.id) pane.show(g); if (!stay) pane.focus(); return pane.close; }
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
-  let now = g, foot, grid, line;
+  let now = g, foot, grid, line, about;
   // For a clinic, how to get in decides more than who teaches it. Its description says how, and is read once the pane is open.
   const rulesOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t), text = rulesLine(o, x, D, m && howIn(m[o.crn])); return text && h('p', text); };
-  const learn = (x) => { const o = x.off.at(-1); if (o.en === 'clinic' && !texts.has(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); if (body.isConnected) draw(); }).catch(() => {}); };
-  const draw = () => { mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
+  const learn = (x) => { const o = x.off.at(-1); if (!texts.get(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); }).catch(() => { texts.set(o.t, null); }).then(() => { if (body.isConnected) draw(); }); };
+  // What it is about, in the first words of its latest description: three lines, whose room is kept while they load. The course page has all of it. Where others taught it too, it says whose class this is.
+  const aboutOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t); if (m === undefined) return about.classList.add('is-loading'); about.classList.remove('is-loading'); const t = descText(m?.[o.crn] ?? m?.[P.halfOf(x.id, D)?.off.find((y) => y.t === o.t)?.crn]); about.hidden = !t; mountIn(about, t && x.off.some((y) => surnames(y.prof) !== surnames(o.prof)) && o.prof.length > 0 && h('strong', `${surnames(o.prof)}: `), t.slice(0, 400)); };
+  const draw = () => { aboutOf(now); mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
   // Listed for next semester: whether one can still get in, before the years after it.
   const nowLine = (x) => { const l = x.off.filter((o) => o.t === D.next), at = `${termLabel(D.next)}: `; return l.length === 1 ? wayLine(l[0], ctx, 2, at) : l.length > 0 && h('p.way', at + stageLine(D.next)); };
-  const fill = () => { grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, foot); draw(); };
+  const fill = () => { about = h('p.pane-about'); grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, about, grid, line, foot); draw(); };
   fill();
   const close = dialog(P.fullName(g, D), body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already
   if (d.matches('.side')) {

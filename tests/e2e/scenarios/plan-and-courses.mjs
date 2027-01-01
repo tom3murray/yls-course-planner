@@ -249,19 +249,19 @@ export default {
       if (where === 'details') { // who and how many, and the rest is one press away
         const list = root.locator('.offer-past'), size = sizes[past.at(-1).t][past.at(-1).crn][0]; await list.getByText(new RegExp(`^${size} enrolled`)).first().waitFor(); assert.match(await list.innerText(), /(Fall|Spring) \d{4}/); assert.ok(await root.getByRole('link', { name: 'Course page' }).isVisible()); await s.close(); continue;
       }
-      const more = root.getByRole('button', { name: 'Show times, units and seats' }), record = root.locator('.course-record'); // on a phone the facts wait behind one button
-      await record.getByText(/^\d+ enrolled$/).first().waitFor(); assert.equal(await more.isVisible(), width < 761, label);
-      if (width < 761) { assert.equal(await record.locator('.course-facts').first().isVisible(), false); await more.click(); assert.equal(await root.getByRole('button', { name: 'Hide times, units and seats' }).getAttribute('aria-expanded'), 'true'); }
+      const record = root.locator('.course-record'); // no fact waits behind a button, also on a phone
+      await record.getByText(/^\d+ enrolled$/).first().waitFor(); assert.ok(await record.locator('.course-facts').first().isVisible(), label);
+      const usual = (await root.locator('.course-lede p').first().innerText()).replace(/\s+/g, ' '); assert.match(usual, /^Usually /); // what most classes had is said once, and a class says only what was different
       for (const fold of await record.locator('.hg-many summary').all()) await fold.click();
       assert.equal(await root.getByRole('table').count(), 1, 'the history is told once, ' + label);
       assert.equal(await record.locator('.hg-class').count(), g.off.length, 'every offering is there, ' + label);
       for (const o of g.off) {
-        const box = record.locator(`[data-id="${o.id}"]`), text = ((await box.innerText()) + (o.t === next ? ' ' + await root.locator('.course-secs').innerText() : '')).replace(/\s+/g, ' '), [n, cap] = sizes[o.t]?.[o.crn] ?? [], seats = o.cap ?? cap, at = `${o.id}, ${label}: ${text}`, has = (re, what) => assert.match(text, re, `${what} ${at}`);
+        const box = record.locator(`[data-id="${o.id}"]`), text = ((await box.innerText()) + (o.t === next ? ' ' + await root.locator('.course-secs').innerText() : '')).replace(/\s+/g, ' '), [n, cap] = sizes[o.t]?.[o.crn] ?? [], seats = o.cap ?? cap, at = `${o.id}, ${label}: ${text}`, has = (re, what) => assert.match(text, re, `${what} ${at}`), told = (fact, any, what) => { const own = text.match(any); assert.ok(own ? own.some((x) => fact.test(x.trim())) : fact.test(usual), `${what} ${at} | ${usual}`); };
         for (const p of o.prof) assert.ok(text.includes(o.prof.length > 2 ? p.split(' ').at(-1) : p), 'professor ' + at);
-        assert.ok(text.includes(units(o).replace('–', ' to ')), 'units ' + at); assert.ok(text.includes(o.m.length ? meets(o.m) : 'No set time'), 'meets ' + at);
-        has(!o.ev ? /exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, 'work'); has(new RegExp(o.en === 'clinic' ? 'clinic' : `${ENROLL[o.en]} enrollment`, 'i'), 'type');
-        has(o.gm === 3 ? /credit\/fail/i : o.t < '202503' ? /no limit on Honors then/ : o.hl === 1 || n > 15 ? /at most 40% get Honors/i : /Honors/, 'limit');
-        if (o.t !== next && n != null) has(new RegExp(`\\b${n} enrolled`), 'enrolled'); if (seats) has(new RegExp(`\\b${seats} seats?`), 'seats');
+        told(new RegExp(`(^|\\D )${units(o).replace('–', ' to ')}`), /[\d to]+ units?/g, 'units'); assert.ok(text.includes(o.m.length ? meets(o.m) : 'No set time'), 'meets ' + at);
+        told(!o.ev ? /no exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, /(no )?(exam|paper)[a-z ]*/gi, 'work'); told(new RegExp(o.en === 'clinic' ? 'clinic' : `${ENROLL[o.en]} enrollment`, 'i'), /clinic|\w+ enrollment/gi, 'type');
+        if (o.t >= '202503') told(o.gm === 3 ? /credit\/fail/i : o.hl === 1 || n > 15 ? /at most 40% get Honors/i : /Honors/, /[^.,]*Honors|credit\/fail/gi, 'limit'); // it began in Fall 2025
+        if (o.t !== next && n != null) has(new RegExp(`\\b${n} enrolled`), 'enrolled'); if (seats) told(new RegExp(`\\b${seats} seats?`), /\d+ seats?/g, 'seats');
       }
       const sideways = await s.page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open] .dialog-body')].at(-1) ?? document.documentElement; return d.scrollWidth - d.clientWidth; });
       assert.ok(sideways <= 1, `nothing is cut off at the side, ${label}: ${sideways}px`);

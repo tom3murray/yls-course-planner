@@ -1,15 +1,16 @@
-// One professor: what they will probably teach after next semester, then every class they teach or have taught, newest first, each with all its facts.
+// One professor: what they teach next semester and probably after it, then every class they teach or have taught, newest first, each with all its facts.
 import { h, mountIn } from '../lib/dom.js';
-import { chance, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
+import { chance, meets, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
 import { fullName, halfOf } from '../lib/planops.js';
-import { loadSizes } from '../lib/sizes.js';
+import { lastWords, loadSizes } from '../lib/sizes.js';
+import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeRange, whoIn } from '../lib/usual.js';
 import { backLink, printedBy } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
 
 /** A clinic has one page and one name, its seminar's. */
-const whole = (g, D) => (/fieldwork/i.test(g.title) ? halfOf(g.id, D) : null) ?? g;
+export const whole = (g, D) => (/fieldwork/i.test(g.title) ? halfOf(g.id, D) : null) ?? g;
 /** What this professor may teach in a later term: [{g, title, chance, who, size, first}], the likeliest first, and required first-year courses last, because whoever plans ahead has taken them. The same estimate as on each course page (lib/usual.js), so a course stands
  *  here exactly when its own page names them for that semester. A course that several teach at once names no one there, and counts when they taught it the last time it ran, with the size of their own classes.
  *  Their own name is left out: the page is about them. */
@@ -30,20 +31,18 @@ export function mount(el, { D, params }) {
   const p = D.prof.get(params[0]), back = backLink('#/profs', 'Professors');
   if (!p) return void el.append(h('div.page.prof-page', back, h('h1', 'Professor not found'), h('p', 'This link does not match a professor in the catalog.')));
   const link = (g, name) => h('a', { href: '#/course/' + encodeURIComponent(g) }, name);
-  const now = new Map(), last = p.off.filter((o) => o.t < D.next).map((o) => o.t).sort().at(-1); for (const o of p.off) { const g = D.group.get(o.g), one = g && whole(g, D), name = one ? fullName(one, D) : o.title; if (o.t === D.next && !now.has(name)) now.set(name, link(one?.id ?? o.g, name)); } // a clinic's seminar and fieldwork are one
-  const l = [...now.values()], later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))], box = h('section.prof-next', { 'aria-labelledby': 'prof-next' });
+  const last = p.off.filter((o) => o.t < D.next).map((o) => o.t).sort().at(-1), now = [...new Set(p.off.filter((o) => o.t === D.next).map((o) => lineOf(o, D)))]; // a clinic's seminar and fieldwork are one
+  const later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))], box = h('section.prof-next', { 'aria-label': 'What to expect' });
+  // Next semester is a fact, with the time and the size of the last time. The two terms after it are our estimate.
+  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D); return h('li', link(one?.id ?? o.g, one ? fullName(one, D) : o.title), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', '))); });
+  const guessed = (t) => teachesNext(p, t, D).map((c) => h('li', link(c.g, c.title), h('p', h('strong', c.chance), `. ${c.first ? 'First-year course. ' : ''}${[c.who, c.size].filter(Boolean).join(', ')}`)));
   function ahead() {
-    const terms = later.map((t) => [t, teachesNext(p, t, D)]), none = terms.every(([, x]) => !x.length);
-    const held = box.contains(document.activeElement) && document.activeElement.getAttribute('href');
-    mountIn(box, h('h2', { id: 'prof-next' }, `What to expect after ${termLabel(D.next)} `, h('span.tag.guess', 'Our estimate')),
-      none ? h('p', `Past classes show no pattern for ${later.map(termLabel).join(' or ')}. The catalog does not say who is on leave.`)
-        : h('div.prof-terms', terms.map(([t, x]) => h('div', h('h3', termLabel(t)), x.length ? h('ul', x.map((c) => h('li', link(c.g, c.title), h('p', h('strong', c.chance), `. ${c.first ? 'First-year course. ' : ''}${[c.who, c.size].filter(Boolean).join(', ')}`)))) : h('p', 'Nothing that past falls or springs point to.'.replace('falls or springs', seasonOf(t) + 's'))))));
+    const held = box.contains(document.activeElement) && document.activeElement.getAttribute('href'), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
+    mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `Not teaching.${last ? ` Last taught in ${termLabel(last)}.` : ''}`)),
+      later.map((t) => h('div', h('h2', termLabel(t), ' ', h('span.tag.guess', 'Our estimate')), list(guessed(t), `Past ${seasonOf(t)}s show no pattern.`)))));
     if (held) [...box.querySelectorAll('a')].find((a) => a.getAttribute('href') === held)?.focus({ preventScroll: true });
   }
   ahead(); loadSizes().then((ok) => { if (ok && box.isConnected) ahead(); }).catch(() => {});
   el.append(h('div.page.prof-page', back, h('h1', p.name),
-    h('p.prof-now', !l.length ? `Not teaching in ${termLabel(D.next)}.${last ? ` Last taught in ${termLabel(last)}.` : ''}`
-      : [`Teaching ${l.length > 3 ? l.length + ' classes ' : ''}in ${termLabel(D.next)}`, l.length < 4 && [': ', l.map((a, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', a])], '.']),
-    profEvals(p, D),
-    box, h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D }), printedBy(D)));
+    box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D }), printedBy(D)));
 }

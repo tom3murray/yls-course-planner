@@ -1,7 +1,7 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
 import { bucket, COUNTS, counts, UNITS, inUnits, works } from './filters.js';
-import { seasonOf } from './format.js';
+import { seasonOf, workWords } from './format.js';
 import { expectedIn, regularity, startsIn } from './regular.js';
 import { recentSizes } from './usual.js';
 import { halfOf } from './planops.js';
@@ -41,8 +41,11 @@ const BY_CLASS = {
     const o = halfOf(g.id, D), [a, b] = [g, o].map((x) => x?.off.at(-1)), l = o && a.u != null && b.u != null ? [{ u: a.u + b.u, u2: (a.u2 ?? a.u) + (b.u2 ?? b.u) }] : latestOf(g);
     return l.flatMap((x) => (x.u == null ? [null] : UNITS.filter((u) => inUnits(x, u))));
   },
-  work: (g) => { const l = latestOf(g), said = l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; return said.flatMap((o) => (o.ev ? works(o.ev) : [null])); },
+  work: (g) => said(g).flatMap((o) => (o.ev ? works(o.ev) : [null])),
 };
+/** The same for a row, in words: "exam", "exam or paper". '' when the catalog has never said, or its sections differ in some other way. */
+const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; };
+export const workNow = (g) => { const l = [...new Set(said(g).map(workWords))].filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
 const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
 const asked = (f, k) => (k === 'reg' ? (f.reg ? ['yes'] : []) : f[k]);
 

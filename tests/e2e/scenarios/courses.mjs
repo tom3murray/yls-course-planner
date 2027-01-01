@@ -159,6 +159,26 @@ export default {
     assert.ok(!/undefined|NaN|null/.test(await s.page.locator('main').innerText()), 'missing facts are left out');
     await nav(s.page, 'about'); await s.page.goBack(); await s.page.waitForTimeout(1200); assert.equal(await at(), was, 'Back returns to the same row');
   },
+  async 'long term begins with the core courses that come back, sets rare ones apart, and a row says exam or paper'(t) {
+    for (const width of [1440, 390]) {
+      const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); const rows = () => p.locator('.vlist-row').evaluateAll((l) => l.map((r) => ({ head: r.querySelector('.cpart')?.firstChild.textContent, n: +r.querySelector('.cpart .cnum')?.textContent, id: r.querySelector('.crow')?.dataset.gid, rare: !!r.querySelector('.is-rare'), facts: r.querySelector('h2+p')?.textContent })));
+      await p.waitForFunction(() => document.querySelectorAll('.crow').length > 500); let l = await rows(); const heads = l.filter((x) => x.head).map((x) => x.head);
+      assert.deepEqual(heads.slice(0, 4), ['Black letter, offered regularly', 'More classes offered regularly', 'Not offered regularly', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
+      for (let i = 0; i < 3; i++) { const part = l.slice(at[i] + 1, at[i + 1]); assert.equal(part.length, l[at[i]].n); assert.ok(part.every((x) => x.rare === (i === 2)), heads[i]); } assert.ok(l[at[0]].n < 50, 'few enough to read');
+      assert.equal(l.find((x) => x.id === 'evidence').facts, '4 units, exam');
+      await p.locator('.csort select').selectOption('name'); l = await rows(); assert.ok(!l.some((x) => /regularly/.test(x.head)), 'by name it is one alphabet'); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'a number that can still grow says so, and the choices count what the descriptions found'(t) {
+    const s = await t.open({ width: 1440, height: 900 }), p = s.page; let go; const held = new Promise((r) => { go = r; }); await p.route('**/desc-*.json', async (r) => { await held; await r.continue(); });
+    await p.goto(t.base + '#/courses'); await p.locator('.crow').first().waitFor(); await search(s).fill('technology'); const all = p.locator('.ckinds .cnum').first(); await p.waitForFunction(() => /^\d+\+$/.test(document.querySelector('.ckinds .cnum').textContent)); const was = parseInt(await all.innerText());
+    go(); await p.waitForFunction(() => /^\d+$/.test(document.querySelector('.ckinds .cnum').textContent)); const now = +(await all.innerText()); assert.ok(now > was, `${was} ${now}`);
+    await p.getByRole('button', { name: 'Filters', exact: true }).click(); assert.equal(+(await all.innerText()), now, 'opening the filters changes nothing');
+    await p.getByRole('button', { name: /^Exam or paper/ }).click(); const paper = p.locator('.tick-list label').filter({ hasText: /^Paper/ }), n = +(await paper.innerText()).match(/\d+/)[0]; await paper.click(); await p.waitForFunction((x) => +document.querySelector('.ckinds .cnum').textContent === x, n);
+  },
+  async 'the record beside the list says what the course is about'(t) {
+    for (const width of [1440, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); await p.locator('.crow[data-gid="evidence"] h2 a').click(); const about = p.locator('.pane-about'); await about.getByText(/^Carter: .{80}/).waitFor(); assert.ok((await about.boundingBox()).height < 72, 'three lines'); assert.ok(await p.locator('dialog .hg').isVisible()); assert.deepEqual(s.problems, []); await s.close(); }
+  },
   async 'search: a professor first, topics in plain words, and descriptions only when titles do not say'(t) {
     const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses'); await p.getByText('Fall 2023 to').waitFor();
     await search(s).fill('death penalty'); await p.locator('.crow', { hasText: /^Capital Punishment/ }).first().waitFor();
@@ -283,7 +303,7 @@ export default {
     for (const [width, when] of [[1440, 'spring'], [1440, 'fall'], [390, 'spring']]) {
       const s = await t.open({ width, height: 900, state: mine }), p = s.page; await s.goto(`courses/size=over60&when=${when}`); const ids = await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.gid));
       assert.equal(ids.includes('administrative-law'), when === 'spring'); assert.ok(!ids.includes('federal-courts'), 'one fall of 102 is not regular');
-      for (const text of await p.locator('.c-side.is-asked').evaluateAll((l) => l.filter((e) => e.checkVisibility() && ![...document.querySelectorAll('.cpart')].some((x) => x.compareDocumentPosition(e) & 4)).map((e) => [...e.querySelectorAll('small')].find((x) => x.checkVisibility()).textContent))) assert.ok(Math.max(...text.replace(/(Fall|Spring) \d+/g, '').match(/\d+/g).map(Number)) > 60, text);
+      for (const text of await p.locator('.c-side.is-asked').evaluateAll((l) => l.filter((e) => e.checkVisibility() && ![...document.querySelectorAll('.cpart')].some((x) => /^These might match/.test(x.textContent) && x.compareDocumentPosition(e) & 4)).map((e) => [...e.querySelectorAll('small')].find((x) => x.checkVisibility()).textContent))) assert.ok(Math.max(...text.replace(/(Fall|Spring) \d+/g, '').match(/\d+/g).map(Number)) > 60, text);
       assert.deepEqual(s.problems, []); await s.close();
     }
   },

@@ -5,7 +5,7 @@ import { andList, meets, units, chance, termLabel, nextTermCode, seasonOf, workW
 import { backLink, printedBy } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
-import { rulesLine, usualLine } from '../components/coursepane.js';
+import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepane.js';
 import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
@@ -28,12 +28,13 @@ const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) 
 const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', x]);
 
 const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a school year, by the fall it starts in
-/** What a past class was, in two short lines: when it met and for how many units, then exam or paper, how one enrolled, the cap on Honors and the seats. */
-function classFacts(o, D) {
-  const all = wholeOf(o, D), s = sizeOf(o), cap = s?.cap || o.cap, w = honorsWords(o, s), work = workWords(o), rating = evalsLoaded() && evalFor(o)?.rating, low = (x) => x[0].toLowerCase() + x.slice(1);
-  const honors = { 'Credit/fail': 'credit/fail', 'None then': 'no limit on Honors then', None: 'no limit on Honors', 'Usually none': 'usually no limit on Honors', 'Not stated': 'limit on Honors not stated' }[w] ?? w.replace('40%', 'at most 40% get Honors');
-  const second = [work === 'None' ? 'No exam or paper' : work, o.en === 'clinic' ? 'clinic' : ENROLL[o.en] && `${low(ENROLL[o.en])} enrollment`, honors, cap && `${cap} ${cap === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean);
-  return h('div.course-facts', h('p', `${all.m.length ? meets(all.m) : 'No set time'}, ${units(all).replace('–', ' to ')}`), h('p', second.join(', ')));
+/** What a past class was: when it met, always, and then only what was not as usual (usualOf in components/coursepane.js), which the page says once under the record: units, exam or paper, how one enrolled, seats, the limit on Honors.
+ *  The limit began in Fall 2025, so an older class says nothing of it. */
+function classFacts(o, D, usual) {
+  const all = wholeOf(o, D), u = units(all).replace('–', ' to '), seats = seatsOf(o, D), rating = evalsLoaded() && evalFor(o)?.rating, w = honorsWords(o, sizeOf(o)), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
+  const honors = w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && limited && 'no limit on Honors';
+  const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper' : workWords(o).toLowerCase()), o.en !== usual.en && (enrollWords(o.en) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
+  return h('div.course-facts', h('p', all.m.length ? meets(all.m).split('; ').map((x, i) => [i > 0 && '; ', x.split(/ (?=\d)/).map((y, k) => [k > 0 && ' ', h('span', y)])]) : 'No set time'), other && h('p', other[0].toUpperCase() + other.slice(1)));
 }
 /** What to expect of a course in a term after the catalog's last: {chance, who: 'Probably Dan Kahan', size: '16 to 34 enrolled', each, small: '15 to 18', some: 'Offered 3 of the last 4 springs'}. Each name has the size of that professor's own
  *  classes in that semester (lib/usual.js), because the size follows the professor more than the course. each: [{text, size}], where two are likely. small: the first-year small groups, which the size leaves out. */
@@ -97,17 +98,15 @@ export async function mount(el, { D, store, params }) {
   };
   // It stands on top of the record as one more school year, so that one reads down a column from what to expect to what was.
   const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));
-  const usual = !listed.length && h('p'), record = h('div.course-record'), drawWhen = () => {
-    const key = record.contains(document.activeElement) && document.activeElement.getAttribute('href'), grid = historyGrid(g, D);
+  const usual = h('p'), record = h('div.course-record'), drawWhen = () => {
+    const key = record.contains(document.activeElement) && document.activeElement.getAttribute('href'), grid = historyGrid(g, D), most = usualOf(g, D, true);
     for (const box of grid.querySelectorAll('.hg-class')) {
-      const o = D.offering.get(box.dataset.id); if (o.t !== next) box.append(classFacts(o, D)); // next semester's stand beside the record, with the button
+      const o = D.offering.get(box.dataset.id); if (o.t !== next) box.append(classFacts(o, D, most)); // next semester's stand beside the record, with the button
       o.prof.forEach((n, i) => { const x = box.querySelectorAll('.hg-who>*')[i], id = profId(n, D); if (x && D.prof.has(id)) x.replaceWith(h('a' + (o.prof.length > 2 ? '.is-team' : ''), { href: '#/prof/' + encodeURIComponent(id), 'aria-label': n }, x.textContent)); });
     }
-    if (!tracks.length) grid.tHead.after(estimate()); mountIn(record, grid); more.hidden = !grid.querySelector('.course-facts'); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
-    if (usual) usual.textContent = `${usualLine(g, D)} ${rulesLine(latest, g, D, texts && howIn(texts[latest.crn]))}`;
+    if (!tracks.length) grid.tHead.after(estimate()); mountIn(record, grid); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
+    usual.textContent = [most.text, !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn]))].filter(Boolean).join(' '); // the rules of a listed class stand with its button
   };
-  // A phone shows who and how many, and the rest of the facts when asked. A wider screen has room for all of it.
-  const more = h('button.btn.link.course-all', { type: 'button', 'aria-expanded': 'false', onClick: () => { const on = record.classList.toggle('is-full'); more.setAttribute('aria-expanded', String(on)); more.textContent = on ? 'Hide times, units and seats' : 'Show times, units and seats'; } }, 'Show times, units and seats');
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
@@ -121,10 +120,11 @@ export async function mount(el, { D, store, params }) {
   note.value = store.get().notes[g.id] ?? '';
 
   // ---- description: of the newest term that has one, each under the names of the professors whose class it describes. Sections that share a text share it here. A very long one is folded.
+  const first = matchMedia('(max-width:900px)').matches; // on a phone it stands above the record, a few lines of it, because nobody found it below. On a computer it is in sight beside the record
   const desc = h('div.course-desc', h('p.muted', 'Loading the description.')), source = (o, whose) => h('p.no-print', h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': whose && `Open in YLS:Courses: ${whose}` }, 'Open in YLS:Courses'));
-  const fold = (text) => { // measured once it is on the page
-    if (text.offsetHeight <= (matchMedia('(min-width:901px)').matches ? 420 : 260)) return;
-    const all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('is-folded'); all.remove(); text.tabIndex = -1; text.focus({ preventScroll: true }); } }, 'Read all of it'); text.classList.add('is-folded'); text.after(all);
+  const fold = (text, most = 420) => { // measured once it is on the page
+    if (text.offsetHeight <= most) return;
+    const all = h('button.btn.link', { type: 'button', onClick: () => { open(); text.tabIndex = -1; text.focus({ preventScroll: true }); } }, 'Read all of it'), open = () => { text.classList.remove('is-folded'); all.remove(); }; text.classList.add('is-folded'); text.after(all); text.addEventListener('focusin', open, { once: true }); // a link in the hidden part
   };
   (async () => {
     try {
@@ -136,20 +136,21 @@ export async function mount(el, { D, store, params }) {
           const names = [...new Set(off.flatMap((o) => o.prof))], whose = `${names.length > 3 ? (off.length > 1 ? `${off.length} sections` : `${names[0]} and others`) : andList(names) || `Section ${off[0].sec}`}, ${termLabel(t)}`, text = descNode(html);
           return { text, el: h('div.course-text', h('h3', whose), text, source(off[0], whose)) };
         });
-        mountIn(desc, parts.map((x) => x.el)); for (const x of parts) fold(x.text); return;
+        mountIn(desc, parts.map((x) => x.el)); if (first) fold(desc, 190); else for (const x of parts) fold(x.text); return;
       }
       mountIn(desc, h('p.muted', 'The catalog has no description for this course.'), source(latest));
     } catch { mountIn(desc, h('p.muted', 'The description did not load. Check your connection, then reload.'), source(latest)); }
   })();
 
+  const what = h('section.course-about' + (first ? '.is-first' : ''), h('h2' + (first ? '.sr-only' : ''), 'Description'), desc);
   el.append(h('div.page.course',
     back, h('h1', fullName(g, D)),
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
-    h('div.course-cols',
-      h('section', record, more, courseEvals(g, D), h('div.course-lede', usual, facts)),
+    h('div.course-cols', first && what,
+      h('section', record, h('div.course-lede', usual, facts), courseEvals(g, D)),
       h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
-      h('section.course-about', h('h2', 'Description'), desc),
+      !first && what,
       h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'My note')), note))), printedBy(D)));
 
   paint();
