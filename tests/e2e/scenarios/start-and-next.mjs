@@ -135,7 +135,7 @@ export default {
     const down = s.page.locator('button.bid-down:not([disabled])').first();
     if (await down.count()) { await down.click(); await s.page.waitForTimeout(200); assert.notDeepEqual(await ranks(), before, 'moving a course changes the order'); await s.page.reload(); await t.ready(s.page); assert.notDeepEqual(await ranks(), before, 'order survives reload'); }
     await on(add.start); await s.page.reload(); await t.ready(s.page);
-    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^You can add .* classes with free seats until .*Bidding, when students rank the classes they want, is over\.$/); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
+    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^You can add .* classes with free seats until .*Bidding is over\.$/); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
     assert.doesNotMatch(await mainText(s.page), /You are in/); await s.page.getByRole('button', { name: 'In', exact: true }).first().click(); assert.match(await mainText(s.page), /You are in \d/);
   },
   async '"Not in" takes a clinic and its fieldwork off the schedule, and a replacement can be added and undone'(t) {

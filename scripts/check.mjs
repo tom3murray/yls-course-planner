@@ -58,15 +58,17 @@ async function size() {
 
 const started = Date.now();
 const live = process.argv.includes('--live');
-const jobs = {
-  syntax: syntax(), rules: rules(), size: size(),
-  unit: run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
-  data: run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
-  chaos: run(['tests/chaos/run.mjs']),
-  offline: run(['tests/chaos/offline.mjs']),
-  smoke: run(['tests/smoke.mjs']),
-  e2e: run(['tests/e2e/run.mjs']),
+const only = process.argv.slice(2).filter((a) => !a.startsWith('-')); // node scripts/check.mjs rules size: () => only those
+const all = {
+  syntax: () => syntax(), rules: () => rules(), size: () => size(),
+  unit: () => run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
+  data: () => run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
+  chaos: () => run(['tests/chaos/run.mjs']),
+  offline: () => run(['tests/chaos/offline.mjs']),
+  smoke: () => run(['tests/smoke.mjs']),
+  e2e: () => run(['tests/e2e/run.mjs']),
 };
+const jobs = Object.fromEntries(Object.entries(all).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => [k, f()]));
 let failed = 0;
 for (const [name, job] of Object.entries(jobs)) {
   const r = await job; if (!r.ok) failed++;

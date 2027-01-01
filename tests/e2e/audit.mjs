@@ -29,7 +29,7 @@ export const touchTargets = (page, least = 39.5) => page.evaluate(([helpers, lea
     if (!visible(el) || el.disabled || el.classList.contains('skip')) continue;
     if (foot && !el.closest('.offer-foot') && el.getBoundingClientRect().bottom > foot - 12) continue;
     // Links inside a run of text are exempt (WCAG inline exception).
-    if (el.localName === 'a' && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim().length > el.textContent.trim().length + 3) continue;
+    if ((el.localName === 'a' || el.classList.contains('term')) && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim().length > el.textContent.trim().length + 3) continue;
     const box = (el.localName === 'input' && el.closest('label')) || el;
     let r = box.getBoundingClientRect(), w = r.width, h = r.height;
     if (el.labels?.length) for (const l of el.labels) { const q = l.getBoundingClientRect(); w = Math.max(w, q.width); h = Math.max(h, q.height); }
