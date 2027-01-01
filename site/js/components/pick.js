@@ -1,15 +1,15 @@
 // The one place to add a course to the plan. Opened from a degree requirement or from "Want to take", it asks which course, never when: the course
-// goes on "Want to take", in the semester that suits it. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
+// goes on "Want to take", in the semester that suits it, and its row then offers the other places, one press each. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
 import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
-import { termLabel, seasonOf, lastName, andList, nextTermCode } from '../lib/format.js';
+import { termLabel, seasonOf, surnames, meets, nextTermCode } from '../lib/format.js';
 import * as P from '../lib/planops.js';
-import { regularity, regularWords, seasonChance } from '../lib/regular.js';
-import { resolve, steady, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
-import { whoIn } from '../lib/usual.js';
+import { edit, entriesOf } from '../lib/nextterm.js';
+import { regularity, seasonChance } from '../lib/regular.js';
+import { resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
+import { comparable, sizeRange } from '../lib/usual.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
 import { historyGrid } from './history.js';
-import { sayEnrolled } from './addplan.js';
 import { nameOf, progress, reqsView, courseList, missing, fitsFor, gapText, covered, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
 import { subscribe } from '../lib/store.js';
 export { FITS } from './reqs.js';
@@ -17,11 +17,15 @@ let seen = null; subscribe(() => { seen = null; }); // the checklist, worked out
 
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const WANT = 'Want to take', SEASON = { fall: 'Fall', spring: 'Spring', either: 'either semester' };
+const WANT = P.ROOM, SEASON = { fall: 'Fall', spring: 'Spring', either: 'Fall or spring' };
 // The course a requirement is about, by title, comes before others that also happen to count.
 const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /^(criminal law|torts and)/i, torts: /^torts and/i, ccc: /cross-cultural|\brac(e|ism|ial)\b/i };
-const PAPER = { saw: ['Supervised Analytic Writing', PAPERS.saw], sp: ['Substantial Paper', PAPERS.sp] };
-const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency' };
+const PAPER = { saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
+// One plain line for a student who has never heard the word. The rules and their sources are in docs/REQUIREMENTS.md.
+const WHAT = { crim: 'Everyone takes one course in criminal law after the first term.', torts: 'Your class takes Torts after the first term.', pr: 'The ethics rules that lawyers must follow. One course of at least 2 units.', exp: 'Learning by doing: clinics, externships, and classes that practice lawyers’ work. 6 units in all.',
+  ccc: 'Learning to work with people of other cultures and backgrounds. Orientation was the first of two parts, and one course or clinic that counts is the second.',
+  saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees.', sp: 'A second paper, of at least 2 units. Ask first: it counts only if the professor agrees.' };
+const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency', crim: 'the criminal law requirement', torts: 'the Torts requirement' };
 const LONG = { pr: 'Professional responsibility (ethics)' }; // the name students use for it
 const last = (g) => g.off.at(-1), isAdv = (g) => /^advanced /i.test(g.title), isField = (g) => /fieldwork/i.test(g.title);
 const isClinic = (g) => last(g).en === 'clinic' || /\bclinic\b|fieldwork/i.test(g.title) || (last(g).en === 'permission' && last(g).req.includes('exp'));
@@ -51,38 +55,39 @@ export function misfit({ g, r }, term, D, hope) {
   const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (c) return seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
   const [a, b] = teachers(g, D), prof = hope ?? (a?.times > 1 && a.times > (b?.times ?? 0) ? a.name : null), p = prof && P.conflict(g.id, term, prof, D); return p ? { short: p.short } : null;
 }
-/** Who teaches it and how many enroll, by semester: ["Fall: Gideon Yaffe, 45 to 82 enrolled", "Spring: …"], from the one rule in lib/usual.js. hist: the record of a renamed clinic, for a semester that its newest name has not run in. */
-export function bySemester(g, D, hist = g) {
-  const say = (s) => {
-    const w = whoIn(g, s, D) ?? whoIn(hist, s, D); if (!w) return ''; const names = (x) => (x.names.length > 3 ? `${lastName(x.names[0])} and ${x.names.length - 1} others` : andList(x.names.length === 1 && w.people.length === 1 ? x.names : x.names.map(lastName)));
-    const who = w.kind === 'many' ? 'several professors' : w.people.length ? (w.word ? `${w.word.toLowerCase()} ${w.people.map((x) => (x.names.length > 1 ? names(x) : lastName(x.names[0])))}` : w.people.map(names).join(w.kind === 'unclear' ? ' or ' : '; ')) : 'professor not known';
-    if (w.kind === 'listed' && w.people.length > 1) return `${termLabel(D.next)}: ${sayEnrolled(w.people.map((x) => [names(x), x.short].filter(Boolean).join(', ')).join('; '))}`; // classes to choose between next semester, each with its own size. Named by its term, since a later year is another matter
-    return `${s === 'fall' ? 'Fall' : 'Spring'}: ${[who, w.size].filter(Boolean).join(', ')}`;
-  };
-  return ['fall', 'spring'].map(say).filter(Boolean);
+/** Can I count on it? In two or three words: "Every fall", "Most springs", "Some falls and springs". The full record opens from the title. */
+export function oftenWords(g, D) {
+  const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not since Fall 2023'; if (n === 1) return `Once, in ${termLabel(r.last)}`;
+  const word = ({ ran, of, late }) => (!ran ? '' : ran === of ? 'every' : late ? 'the last 2' : ran / of > 0.5 ? 'most' : ran > 1 ? 'some' : 'one'), f = word(r.fall), s = word(r.spring), many = (w, x) => (['every', 'one'].includes(w) ? x : x + 's');
+  const sure = ['every', 'most', 'the last 2'], t = f === s ? `${f} ${many(f, 'fall')} and ${many(s, 'spring')}` : !s || (sure.includes(f) && s === 'one') ? `${f} ${many(f, 'fall')}` : !f || (sure.includes(s) && f === 'one') ? `${s} ${many(s, 'spring')}` : `${f} ${many(f, 'fall')}, ${s} ${many(s, 'spring')}`;
+  return t[0].toUpperCase() + t.slice(1);
 }
-/** "Counted for this in 1 of its last 4 classes", for a course that YLS has not designated each time lately. '' when it is steady, or when the requirement is not a designation. */
-const someCount = (halves, need) => { const l = ['ccc', 'pr', 'exp'].includes(need) ? halves.filter((g) => g.off.some((o) => o.req.includes(need))) : []; if (!l.length || l.some((g) => steady(g, need))) return ''; const { off } = l[0]; return `Counted for this in ${off.filter((o) => o.req.includes(need)).length} of its last ${off.length} classes`; };
-const access = (g) => ({ permission: 'Needs the instructor’s permission', clinic: 'May need an application' })[last(g).en] ?? '';
+/** How many enroll in its classes of these semesters: "45 to 82 enrolled", by the one rule in lib/usual.js. hist: the record of a renamed clinic. */
+const sizeOfAll = (hist, seasons, D) => { const t = sizeRange(seasons.flatMap((x) => comparable(hist, x, D)), D); return !t || /enrolled/.test(t) ? t : t + ' enrolled'; };
+/** "Counted in 1 of its last 4 classes", for a course that YLS has not designated each time lately. '' when it is steady, or when the requirement is not a designation. */
+const someCount = (halves, need) => { const l = ['ccc', 'pr', 'exp'].includes(need) ? halves.filter((g) => g.off.some((o) => o.req.includes(need))) : []; if (!l.length || l.some((g) => steady(g, need))) return ''; const { off } = l[0]; return `Counted in ${off.filter((o) => o.req.includes(need)).length} of its last ${off.length} classes`; };
+const access = (g) => ({ permission: 'Needs permission', clinic: 'May need an application' })[last(g).en] ?? '';
 
 // x: {term} from a term or from the list "Want to take" (term ROOM), or {need: requirement id}. ctx comes from views/plan.js.
-export async function openPick(x, { D, store, search, open, list, ROOM, whole, dropIn, change, openCustom, sayHits, say, move, mark, nextOpen }) {
+export async function openPick(x, { D, store, search, open, list, ROOM, whole, change, openCustom, sayHits, say, move, mark, nextOpen }) {
   await Promise.race([loadSizes(), new Promise((ok) => setTimeout(ok, 600))]); // enrollment decides the order, so a list that is drawn early would jump
   seen = null; const need = x.need, term = x.term ?? ROOM, toWant = term === ROOM, season = toWant ? '' : seasonOf(term), asPaper = PAPER_IDS.includes(need);
   const view = () => (seen ??= reqsView(store.get(), D)), itemOf = (v = view()) => [...v.rows, ...v.totals, ...v.settled].find((i) => i.id === need), item = need && itemOf(), fits = need ? fitsFor(item, need) : () => true;
-  const at = toWant ? nextTermCode(D.next) : term, facts = (g) => resolve({ g }, at, D), where = () => P.whereIn(store.get(), D);
-  const pool = D.groups.filter((g) => g.off?.length && (['crim', 'torts'].includes(need) || !last(g).req.includes('first')) && fits(facts(g.id)));
+  const ahead = openTerms(store.get(), D), only = asPaper && ahead.length === 1 && ahead[0] === D.next; // the last semester: its own classes, straight to the schedule
+  const at = only ? D.next : toWant ? nextTermCode(D.next) : term, facts = (g) => resolve({ g }, at, D), where = () => P.whereIn(store.get(), D);
+  const pool = D.groups.filter((g) => g.off?.length && (['crim', 'torts'].includes(need) || !last(g).req.includes('first')) && fits(facts(g.id)) && (!only || P.sections(g.id, D.next, D).length > 0));
   // A paper that comes after the date of the first one can still be the second, so it is offered apart and says so. Anything else that cannot run in time is not offered.
-  const ahead = openTerms(store.get(), D), fit = () => itemOf() ?? item, first = () => (asPaper ? ahead.filter((t) => inTime(fit(), t)) : ahead), split = () => asPaper && first().length > 0 && first().length < ahead.length;
+  const fit = () => itemOf() ?? item, first = () => (asPaper ? ahead.filter((t) => inTime(fit(), t)) : ahead), split = () => asPaper && first().length > 0 && first().length < ahead.length;
   const hard = () => (asPaper ? ahead : ahead.filter((t) => inTime(fit(), t))), out = (v) => !!need && !reach(v.hist, hard(), D, v.r), late = (v) => split() && reach(v.hist, first(), D, v.r) < (v.regular ? 2 : 1);
   const outText = () => { const i = fit(), l = hard(); return !asPaper && i.by ? lateText(i) : l.length === 1 ? `Not ${D.term.has(l[0]) ? 'listed for' : 'expected in'} ${termLabel(l[0])}${ahead.length === 1 ? ', your last term' : ''}` : 'Not expected in the terms you have left'; };
   const enough = (g) => { const u = P.unitsOf({ g }, at, D), n = RULES[need]; return [...PAPER_IDS, 'pr'].includes(need) && fits(facts(g)) && n > u.lo && n <= u.hi ? { u: n } : {}; }; // a class of 2 to 3 units counts only when it is taken for enough of them
   const wasWanted = new Set(P.roomOf(store.get(), D).map((e) => e.g)); // the order stays as it was when the dialog opened
   let shown = 30, close, unfolded = null; const folds = new Set(); // unfolded: the course whose history stands under its row, one at a time
   const hopes = new Map(P.roomOf(store.get(), D).map((e) => [e.g, e.prof])), fits_ = new Map(), fitOf = (v) => { if (toWant) return null; const k = v.g.id; if (!fits_.has(k)) fits_.set(k, misfit(v, term, D, hopes.get(k))); return fits_.get(k); };
-  const intro = h('div.stack'), have = h('div'), where_ = h('p.pick-up', { role: 'status' }), body = h('div.pick-body'), total = h('strong.pick-total', toWant ? null : { role: 'status' });
-  const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; unfolded = null; hold(() => sayHits(q, draw())); },
-    onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (q.value.trim()) { body.querySelector('[data-add]')?.click(); q.value = ''; draw(); q.focus(); } } });
+  const intro = h('div.stack'), have = h('div'), body = h('div.pick-body'), total = h('strong.pick-total', toWant && !need ? null : { role: 'status' });
+  let added = null; const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; unfolded = null; hold(() => sayHits(q, draw())); },
+    onKeydown: (e) => { if (e.key === 'Escape' && added === q.value) q.value = ''; if (e.key !== 'Enter') return; // the search that led to a course is over, so Escape closes the window
+       e.preventDefault(); if (q.value.trim()) { body.querySelector('li')?.querySelector('[data-add]')?.click(); added = q.value; q.focus(); q.select(); } } });
 
   const box = h('div.pick-q', q);
   function hold(fn) { // new results start right under the search field, which stays where it is however few they are
@@ -98,47 +103,57 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     const f = e.key === 'Escape' && unfolded && rows.find((x) => x.id === unfolded && x.li.isConnected); if (!f) return; e.preventDefault(); e.stopPropagation(); unfold(f.id, f.li); f.title.focus({ preventScroll: true });
   });
 
-  // A course without a term, in the state that "Want to take" reads: state.interest, the order in prefs.room, the semester in prefs.season.
-  const addToWant = (entries, when) => store.update('plan', (s) => {
-    P.editRoom(s, D, (l) => { for (const e of entries) { const i = e.g ? l.findIndex((y) => y.g === e.g) : -1; i < 0 ? l.push({ ...e, season: when }) : Object.assign(l[i], e); } });
-    if (when) { const p = (s.prefs.season = { ...s.prefs.season }); for (const e of entries) if (e.g) p[e.g] = when; }
+  // ---- where a course goes. x: { is(entry), entry, g? }, one for each half of a clinic. to: 'fall', 'spring', 'either', a term, or null to take it out. What the student noted about it goes along.
+  const mine = new Set(), places = toWant ? ahead : [term]; // mine: what was chosen while this window is open
+  const place = (l, to) => store.update('plan', (s) => {
+    for (const x of l) {
+      let was = null; const take = (y) => { const i = y.findIndex(x.is); if (i >= 0) [was] = y.splice(i, 1); };
+      if (x.g) was = P.leaveRoom(s, x.g, D); else P.editRoom(s, D, take); for (const t of places) if (entriesOf(s, t, D).some(x.is)) edit(s, t, D, take);
+      const { crn, live, again, season: _, ...e } = { ...x.entry, ...was }; if (!to) continue;
+      if (/^\d/.test(to)) edit(s, to, D, (y) => { y.push({ ...e, ...(e.g && P.makeEntry(e.g, to, D)) }); }); else P.editRoom(s, D, (y) => P.putIn(y, e, to));
+    }
   });
+  // The row of a chosen course says where it goes and offers the other places: any year of its semester, each year, the other semester.
+  const early = need && first().length ? first() : ahead, IN = { fall: 'Any fall', spring: 'Any spring' };
+  function choices(title, now, { ran = () => true, listed = () => true, clash = () => null, terms = early }, go) {
+    const on = now.term ?? now.season, s = now.term ? seasonOf(now.term) : now.season, seasons = ['fall', 'spring'].filter((k) => ran(k)), other = seasons.filter((k) => k !== s);
+    const l = s === 'either' ? [['either', SEASON.either], ...seasons.map((k) => [k, SEASON[k]])] : [[s, IN[s]], ...terms.filter((t) => seasonOf(t) === s && (t !== D.next || (nextOpen && listed(t)))).map((t) => [t, termLabel(t)]), ...other.map((k) => [k, SEASON[k]])];
+    return h('div.plan-when.pick-when', { role: 'group', 'aria-label': `When to take ${title}` }, l.map(([k, text]) => { const c = clash(k); return btn('', [c && icon('warn'), h('span', text, c && h('span.sr-only', `. ${c.short}`))], () => { if (k !== on) go(k); }, { 'aria-pressed': String(k === on), 'data-k': k }); }));
+  }
   const seasonIn = (g, r) => { const e = P.roomOf(store.get(), D).find((y) => y.g === g.id); return e?.season ?? store.get().prefs?.season?.[g.id] ?? r.season; };
-  const isMet = () => { const i = itemOf(); return !i || i.status !== 'short' || covered(i); };
-  function finish(msg, undo) { // the requirement has what it needs: back to the checklist, whose line now says so. The second half of a double click must not press what lies below
+  function finish(msg, undo) { // a course the student has already is the paper: back to the checklist, whose line now says so. The second half of a double click must not press what lies below
     close(); const stop = (e) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } }; addEventListener('click', stop, true); setTimeout(() => removeEventListener('click', stop, true), 600);
     toast(msg, { label: 'Undo', onClick: undo });
   }
   let used = new Map(), rows = []; const uses = () => new Map(view().wanted.map(([x, job]) => [x.g, job])), usedElse = (g) => ONE_OF[need] && used.get(g) !== need && used.get(g); // a course on the list that is used for another requirement
-  const status = (g, r) => { // where the course is: {text, done, want}
-    if (!toWant && list(term).some((e) => e.g === g.id)) return { text: 'Added', done: true };
-    const w = where()(g.id); if (!w) return {}; if (w.room) return { text: `In ${WANT}, ${SEASON[seasonIn(g, r ?? regularity(g, D))]}${usedElse(g.id) ? `. Counts for ${ONE_OF[usedElse(g.id)]}` : ''}`, done: toWant, want: true };
-    return { text: `${w.taken ? 'Taken in' : 'In'} ${termLabel(w.term)}`, done: toWant && !w.taken };
+  const status = (g, r) => { // where the course is: {text, done, want, season, term}
+    if (!toWant && list(term).some((e) => e.g === g.id)) return { text: 'Added', done: true, here: true };
+    const w = where()(g.id); if (!w) return {}; if (w.room) return { text: `${WANT}${usedElse(g.id) ? `. Counts for ${ONE_OF[usedElse(g.id)]}` : ''}`, done: toWant, want: true, here: toWant, season: seasonIn(g, r ?? regularity(g, D)) };
+    return { text: `${w.taken ? 'Taken in' : 'In'} ${termLabel(w.term)}`, done: toWant && !w.taken, here: toWant && !w.taken && mine.has(g.id), term: w.term };
   };
+  const unmet = need ? [] : view().rows.filter((i) => ['crim', 'torts', 'pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed); // as it was when the window opened, so that no line loses it by being added
   function line(v) {
-    const { g, halves, title, r, hist } = v, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(g.id, li); name.focus({ preventScroll: true }); } }),
-      name = h('button.pick-name', { type: 'button' }, title, icon('down')), record = h('div.pick-hist'), bad = fitOf(v), said = bySemester(g, D, hist), here = said.filter((t) => !toWant && t.startsWith(season === 'fall' ? 'Fall' : 'Spring')), // a term asks about its own semester; the history has the other
+    const { g, halves, title, r, hist } = v, cutAt = title.lastIndexOf(' ') + 1, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(g.id, li); name.focus({ preventScroll: true }); } }),
+      name = h('button.pick-name', { type: 'button' }, title.slice(0, cutAt), h('span', title.slice(cutAt), icon('down'))), record = h('div.pick-hist'), bad = fitOf(v), secs = only ? P.sections(g.id, D.next, D) : [],
       history = () => { const on = unfolded === g.id; name.setAttribute('aria-expanded', String(on)); record.hidden = !on; mountIn(record, on && historyGrid(hist, D)); if (on && !sizesLoaded()) loadSizes().then((ok) => ok && li.isConnected && history()); }, us = halves.map((k) => P.unitsOf({ g: k.id }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
     const units = (halves.length > 1 ? 'seminar and fieldwork, ' : '') + P.rangeText(sum(us, 'lo'), sum(us, 'hi')) + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} of them experiential` : '');
     const tooLate = () => (!need ? '' : out(v) ? outText() : q.value.trim() && late(v) ? lateText(fit()) : ''); // in the list, the heading says it
     const also = () => { // one class can meet this and a requirement that is still open
       if (!need || out(v)) return ''; const open = view().rows.filter((i) => (need === 'ccc' ? ['pr', 'exp'] : ['ccc']).includes(i.id) && i.status === 'short' && !i.missed && (!covered(i) || P.roomOf(store.get(), D).some((e) => e.g === g.id)) && halves.some((k) => fitsFor(i)(facts(k.id))) && reach(hist, ahead.filter((t) => inTime(i, t)), D, r));
       return open.length ? `Also counts for ${open.map((i) => ALSO[i.id]).join(' or ')}` : ''; };
+    const counts = () => { const l = unmet.filter((i) => halves.some((k) => fitsFor(i)(facts(k.id)))), sure = l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || halves.some((k) => steady(k, i.id))); return l.length ? `${sure ? 'Counts' : 'May count'} for ${l.map((i) => ALSO[i.id]).join(' or ')}` : ''; };
+    const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, !only && sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', '')].filter(Boolean).join(', ');
     const paint = (focus) => {
-      const on = status(g, r), again = () => { const box = li.closest('dialog'), below = li.nextElementSibling ?? li, y = below.getBoundingClientRect().top; refresh(); paint(true); box.scrollTop += below.getBoundingClientRect().top - y; }; // the rows below stay under the finger
-      const add = () => {
-        const entries = halves.filter((k) => !status(k).done).map((k) => ({ g: k.id, ...(asPaper && { tag: need }), ...enough(k.id) })), met = need && isMet();
-        const undo = toWant ? addToWant(entries, r.season) : store.update('plan', (s) => { for (const e of entries) dropIn(term, { ...P.makeEntry(e.g, term, D), ...e })(s); });
-        if (need && !met && isMet()) return finish(`Added ${title} to ${WANT}.`, undo);
-        again(); if (toWant) return announce(`Added ${title} to ${WANT}, ${SEASON[r.season]}.`); // the line says so itself, and has Remove
-        const c = P.conflict(g.id, term, store.get().plan[term]?.find((e) => e.g === g.id)?.prof, D); toast(`Added ${title} to ${termLabel(term)}.${c ? ` ${c.short}.` : ''}`, { label: 'Undo', onClick: () => { undo(); draw(); } });
-      };
-      const remove = () => {
-        store.update('plan', (s) => { for (const k of halves) P.leaveRoom(s, k.id, D); }); again(); announce(`Removed ${title}.`);
-      };
-      const act = toWant && on.want ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done ? (toWant ? null : btn('.plan-added', [icon('check'), 'Added'], null, { 'aria-disabled': 'true', 'aria-label': `Added ${title}` })) : need && out(v) ? null : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
-      mountIn(li, h('div.grow', h('strong', name), on.text && on.text !== 'Added' && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
-        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [someCount(halves, need), ...(here.length ? here : said), access(g), also()].filter(Boolean).map((t) => h('span.pick-fact', t))), (bad || tooLate()) && h('span.small.pick-misfit', bad?.short ?? tooLate())), act, record);
+      const on = status(g, r), again = () => { const box = li.closest('dialog'), y = li.getBoundingClientRect().top; refresh(); paint(true); box.scrollTop += li.getBoundingClientRect().top - y; }; // the row stays where it was pressed, and its choices open below it
+      const l = halves.map((k) => ({ g: k.id, is: (e) => e.g === k.id, entry: { g: k.id, ...(asPaper && { tag: need }), ...enough(k.id) } })), told = (to) => (/^\d/.test(to) ? termLabel(to) : `${WANT}, ${SEASON[to]}`);
+      const go = (to, word = 'Moved') => { mine.add(g.id); place(word === 'Added' ? l.filter((_, i) => !status(halves[i]).done) : l, to); again(); announce(`${word} ${title} to ${told(to)}.`); };
+      const add = () => { pressed = performance.now(); go(only ? D.next : toWant ? r.season : term, 'Added'); };
+      const remove = () => { pressed = performance.now(); mine.delete(g.id); place(l, !toWant && wasWanted.has(g.id) ? r.season : null); again(); announce(`Removed ${title}.`); }; // what came from the list goes back there
+      const act = on.here ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done || (need && out(v)) ? null : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
+      const c = !toWant ? bad : on.here && P.conflict(g.id, on.term ?? on.season, hopes.get(g.id), D), warn = c ? c.short : on.term === D.next && on.here && P.sections(g.id, D.next, D).length > 1 ? `Choose a section on your ${termLabel(D.next)} schedule` : tooLate();
+      const when = toWant && !only && on.here && choices(title, on, { ran: (k) => hist.off.some((o) => seasonOf(o.t) === k), listed: () => P.sections(g.id, D.next, D).length > 0, clash: (k) => P.conflict(g.id, k, hopes.get(g.id), D), terms: late(v) ? ahead : early }, (k) => { go(k); li.querySelector(`[data-k="${k}"]`)?.focus(); });
+      mountIn(li, h('div.grow', h('strong', name), on.text && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.here || on.want ? '.pick-in' : ''), (on.here || on.want) && icon('check'), on.text)],
+        h('span.small', line1()), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [someCount(halves, need), also(), access(g)].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when, record);
       if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
     paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id: g.id, li, title: name, history })); return li;
@@ -153,8 +168,9 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
       const ok = new Set(pool), l = lines((search.groups(text) ?? []).filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: /\badv/i.test(text) }), reg = l.filter((v) => v.regular || v.listed), rare = l.filter((v) => !v.regular && !v.listed); n = l.length;
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
     } else {
-      const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(pick(lines(pool.filter((g) => { const y = w(g.id); return !y || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term); }), D, opt))); n = l.length;
+      const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(pick(lines(pool.filter((g) => { const y = w(g.id); return !y || mine.has(g.id) || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term); }), D, opt))); n = l.length;
       const all = l.filter((v) => !wanted(v)), tooLate = all.filter(late), rest = all.filter((v) => !tooLate.includes(v)), regular = (v) => v.regular && (!need || reach(v.hist, hard(), D, v.r) > 1), listed = toWant && nextOpen ? rest.filter((v) => !regular(v) && v.listed) : [], rare = rest.filter((v) => !regular(v) && !listed.includes(v)), reg = rest.filter(regular).sort((a, b) => !!someCount(a.halves, need) - !!someCount(b.halves, need)); // the surer ones first
+      if (only) { mountIn(body, part(`${termLabel(D.next)} classes with a paper`, l.slice(0, shown)), more(l)); q.hidden = l.length < 9; refresh(); return n; }
       const suits = (v) => toWant || ((v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0)) && !fitOf(v)?.course), rank = (v) => { const x = fitOf(v); return !x ? 0 : x.course ? 2 : 1; }, here = reg.filter(suits), other = reg.filter((v) => !suits(v)), name = season === 'fall' ? 'spring' : 'fall';
       if (need) here.sort((a, b) => wasWanted.has(b.g.id) - wasWanted.has(a.g.id)); // what is chosen comes first
       const main = [part(asPaper ? 'Paper courses offered regularly' : toWant ? 'Offered regularly' : `Usually offered in ${season}`, here.slice(0, shown)), more(here)];
@@ -164,12 +180,13 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     q.hidden = !!need && !text && n < 9; refresh(); return n;
   }
   function refresh() {
-    if (!need) return say(total, toWant ? '' : `${termLabel(term)} has ${list(term).length ? P.rangeText(P.totalUnits(list(term), term, D), P.maxUnits(list(term), term, D)) : 'no courses yet'}.`);
-    const v = view(), i = itemOf(v) ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), up = i.lined ?? [], ok = covered(i);
+    const tell = (text, mark) => { if (total.textContent !== text) mountIn(total, mark === 'ok' && icon('check'), text); total.dataset.is = mark ?? ''; };
+    if (!need) { if (toWant) return; const l = list(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D); return tell(!l.length ? `No courses yet, at most ${P.HIGH} units` : lo > P.HIGH ? `${P.rangeText(lo, hi)}, over the maximum of ${P.HIGH}` : `${P.rangeText(lo, hi).replace(/ units?$/, '')} of at most ${P.HIGH} units`, lo > P.HIGH && 'over'); }
+    const v = view(), i = itemOf(v) ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), up = i.lined ?? [], ok = covered(i) || (i.status !== 'short' && !i.word);
     const was = JSON.stringify([...used]); used = uses(); if (JSON.stringify([...used]) !== was) for (const f of rows) f(); // one more course can change what another is used for
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };
-    say(where_, i.help || (ok ? 'Nothing more to choose here.' : up.length ? `Still needed: ${gapText(i)}.` : i.status === 'short' ? `Still needed: ${(missing(i) || nameOf(i)).replace(/^One/, 'one')}.` : i.word === 'Possible' ? `${progress(i)}. It did not count every time.` : `${nameOf(i)} is planned.`)); where_.toggleAttribute('data-ok', ok && !i.help); say(total, up.length ? `Chosen: ${andList(up.map((x) => x.title))}` : '');
-    mountIn(intro, asPaper && h('p.muted', PAPER[need][1], i.sub && !i.help && ` ${i.sub}.`),
+    tell(ok ? 'This requirement is lined up' : i.word === 'Possible' ? `${progress(i)}. It did not count every time` : `Still needed: ${(up.length && gapText(i)) || (missing(i) || nameOf(i)).replace(/^One/, 'one')}`, ok && 'ok');
+    mountIn(intro, WHAT[need] && h('p', WHAT[need], i.sub && !i.help && ` ${i.sub}.`), i.help && h('p.pick-up', i.help),
       moves ? courseList(i, (c, to) => { move(c, to); again(); }) : on.length > 0 && h('p', `${i.word === 'Possible' ? 'In your plan' : 'Counted'}: ${on.map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
   }
   const close_ = () => intro.closest('dialog')?.querySelector('.dialog-head button');
@@ -177,13 +194,14 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
   function ready() { // a paper is written for a professor, not chosen from a catalog: first the courses the student has, then a paper of its own
     if (!asPaper) return; const v = view(), s = store.get(), taken = (t, i, e) => ['pr', 'exp', 'saw', 'sp'].find((k) => k !== need && (t === ROOM ? v.wanted[i]?.[1] === k : e.tag === k || v.rows.find((r) => r.id === k)?.courses?.some((c) => c.on && c.term === t && c.i === i)));
     const mine = [...Object.entries(whole().plan), [ROOM, P.roomOf(s, D)]].flatMap(([t, l]) => l.map((e, i) => ({ t, i, e, r: resolve(e, t === ROOM ? at : t, D) }))).filter(({ e, r }) => e.g && e.tag !== need && fits(r)).map((x) => ({ ...x, late: x.t === ROOM ? late({ hist: D.group.get(x.e.g) }) : !inTime(fit(), x.t) })).sort((a, b) => a.late - b.late || (a.t < b.t ? -1 : 1));
-    const u = RULES[need], own = P.roomOf(s, D).some((e) => !e.g && e.tag === need);
-    const alone = h('li', h('div.grow', h('strong', 'A paper without a course'), h('span.muted.small', `Supervised research, ${count(u, 'unit')}. Find a professor who agrees to supervise it.`)), own ? h('span.tag.pick-in', icon('check'), `In ${WANT}`) : btn('', 'Add', () => {
-      const undo = addToWant([{ g: null, custom: PAPER[need][0], kind: 'research', u, tag: need }]); finish(`Added a paper to ${WANT}.`, undo); }, { 'aria-label': 'Add A paper without a course' }));
+    const u = RULES[need], isOwn = (e) => !e.g && e.tag === need, kept = P.roomOf(s, D).find(isOwn), own = kept ? { season: kept.season } : { term: ahead.find((t) => list(t).some(isOwn)) }, x = [{ is: isOwn, entry: { g: null, custom: PAPER[need], kind: 'research', u, tag: need } }], title = 'a paper without a course';
+    const put = (to, word) => { pressed = performance.now(); place(x, to); refresh(); ready(); announce(to ? `${word} ${title} to ${/^\d/.test(to) ? termLabel(to) : `${WANT}, ${SEASON[to]}`}.` : `Removed ${title}.`); (have.querySelector(`[data-k="${to}"]`) ?? have.querySelector('.pick-own>.btn')).focus(); };
+    const alone = h('li.pick-own', h('div.grow', h('strong', 'A paper without a course'), (kept || own.term) && [' ', h('span.tag.pick-in', icon('check'), kept ? WANT : `In ${termLabel(own.term)}`)], h('span.small', `Supervised research, ${count(u, 'unit')}`)),
+      kept || own.term ? btn('', 'Remove', () => put(null), { 'aria-label': `Remove ${title}` }) : btn('', 'Add', () => put(only ? D.next : 'either', 'Added'), { 'aria-label': 'Add A paper without a course' }), !only && (kept || own.term) && choices(title, own, {}, (k) => put(k, 'Moved')));
     mountIn(have, h('h3', mine.length ? 'Write it in a course you have, or on its own' : 'Write it on its own, or in one of the courses below'), h('ul.plan-pick.plan-have', mine.map(({ t, i, e, r, late }) => { const to = taken(t, i, e), paper = PAPER_IDS.includes(to); return h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${t === ROOM ? WANT : termLabel(t)}, ${P.rangeText(r.u, r.hi)}, has a paper${to ? `. Counts for ${ONE_OF[to]}${paper ? ', and one paper meets one requirement' : ' now, and can meet only one'}` : ''}`), late && !paper && h('span.small.pick-misfit', lateText(fit()))), !paper && btn('', 'Count it', () => {
-      const undo = change(t, i, (e) => { e.tag = need; if (e.u == null) Object.assign(e, enough(e.g)); }); finish(`${r.title} counts as your ${PAPER[need][0]}.`, undo); }, { 'aria-label': `Count ${r.title}` })); }), alone));
+      const undo = change(t, i, (e) => { e.tag = need; if (e.u == null) Object.assign(e, enough(e.g)); }); finish(`${r.title} counts as your ${PAPER[need]}.`, undo); }, { 'aria-label': `Count ${r.title}` })); }), alone));
   }
   draw(); ready();
-  close = open(need ? LONG[need] ?? nameOf(item) : `Add to ${toWant ? P.ROOM : termLabel(term)}`, h('div.stack', need && where_, need && intro, have, box, body, !need && h('p', btn('.link', 'Add something not listed', () => { close(); openCustom(term); })),
-    h('div.plan-pickfoot', total, h('span.grow'), btn('.primary', 'Done', () => close()))), { wide: true });
+  close = open(need ? LONG[need] ?? nameOf(item) : `Add to ${toWant ? P.ROOM : termLabel(term)}`, h('div.stack', need && intro, have, box, body, !need && h('p', btn('.link', 'Add something not listed', () => { close(); openCustom(term); })),
+    h('div.plan-pickfoot', total, btn('.primary', 'Done', () => close()))), { wide: true });
 }

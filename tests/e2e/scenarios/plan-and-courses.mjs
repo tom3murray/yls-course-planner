@@ -51,21 +51,22 @@ export default {
     assert.ok((await spring.innerText()).includes(a.title), 'the board shows what is on the schedule'); assert.ok(titles((await byTerm(s.page))[next]).includes(a.g));
     assert.match(await spring.innerText(), /From my schedule/); assert.ok(await spring.getByRole('link', { name: 'Edit schedule' }).isVisible());
   },
-  async 'a requirement asks which course, not when: it goes on Want to take and its line says so at once'(t) {
+  async 'a requirement asks which course, not when: it goes on Want to take, and its row then offers the semester and the year'(t) {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
       const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' } } }); await s.goto('plan');
       const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
       if (width < 700) await row(/\d still needed/).click();
       await row(/^Criminal Law One course/).click(); await dlg.getByRole('heading', { name: 'Offered regularly' }).waitFor();
       assert.doesNotMatch(await dlg.innerText(), /When will you/); assert.equal(await dlg.getByRole('button', { name: /^(Fall|Spring) 20/ }).count(), 0, 'no term to choose');
-      await dlg.getByRole('button', { name: 'Add Criminal Law and Administration' }).click(); await closed(s.page);
+      await dlg.getByRole('button', { name: 'Add Criminal Law and Administration' }).click(); await dlg.getByText('This requirement is lined up').waitFor(); assert.deepEqual(await dlg.getByRole('group', { name: 'When to take Criminal Law and Administration' }).getByRole('button').allInnerTexts(), ['Fall or spring', 'Fall', 'Spring']); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
       let x = await stateOf(s.page); assert.equal(x.interest['criminal-law-and-administration'], 'want'); assert.equal(x.prefs.season['criminal-law-and-administration'], 'either'); assert.ok(!Object.values(x.plan).some((l) => l.some((e) => /criminal/.test(e.g))), 'no term is chosen');
       const crim = row(/^Criminal Law Chosen: Criminal Law and Administration\. Not in a term yet/); await crim.waitFor(); assert.ok(await crim.evaluate((e) => e === document.activeElement), 'the focus is back on the line'); assert.ok(await crim.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'on the screen');
       assert.match(await reqs.innerText(), /17 of 83 units/, 'no units are counted'); assert.equal(await crim.getAttribute('data-s'), 'lined', 'half a ring');
       await row(/^Experiential units/).click(); const rare = dlg.locator('summary', { hasText: /^Not offered regularly \(\d+\)/ }); await rare.waitFor(); assert.equal(await rare.locator('..').getAttribute('open'), null);
       await dlg.getByRole('searchbox').fill('housing clinic'); await dlg.getByRole('button', { name: 'Add Housing Clinic', exact: true }).click(); x = await stateOf(s.page); assert.deepEqual(x.prefs.room.slice(1).map((e) => e.g), ['housing-clinic-seminar', 'housing-clinic-fieldwork'], 'both halves');
-      await dlg.getByRole('searchbox').fill(''); await dlg.getByRole('button', { name: 'Add Trial Practice', exact: true }).click(); await closed(s.page); await row(/^Experiential units Chosen: 2 courses\. Not in a term yet/).click(); assert.match(await dlg.innerText(), /Nothing more to choose here\.[^]*Chosen: Housing Clinic and Trial Practice/);
-      await dlg.getByRole('button', { name: 'Remove Trial Practice', exact: true }).click(); assert.match(await dlg.innerText(), /Still needed: 2 more units\.[^]*Chosen: Housing Clinic/);
+      await dlg.getByRole('searchbox').fill(''); await dlg.getByRole('button', { name: 'Add Trial Practice', exact: true }).click(); await dlg.getByText('This requirement is lined up').waitFor(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Chosen: 2 courses\. Not in a term yet/).click();
+      const when = dlg.getByRole('group', { name: 'When to take Trial Practice' }); await when.getByRole('button', { name: 'Spring 2028' }).click(); x = await stateOf(s.page); assert.ok(x.plan['202801'].some((e) => e.g === 'trial-practice') && !x.interest['trial-practice'], 'one press gives it a year'); await dlg.getByText('In Spring 2028').waitFor(); await when.getByRole('button', { name: 'Any spring' }).click(); x = await stateOf(s.page); assert.equal(x.prefs.season['trial-practice'], 'spring'); assert.ok(!x.plan['202801']?.length);
+      await dlg.getByRole('button', { name: 'Remove Trial Practice', exact: true }).click(); assert.match(await dlg.innerText(), /Still needed: 2 more units/);
       await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Chosen: Housing Clinic\. 2 more units needed/).waitFor();
     }
   },
@@ -74,8 +75,9 @@ export default {
     const s = await t.open({ state: { v: 1, profile: { start: '202403', grad: next }, plan: { 202603: [{ g: g.g, crn: g.crn }] } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
     await s.page.getByRole('button', { name: /^Substantial Paper One more paper/ }).click(); await dlg.getByRole('button', { name: `Count ${g.title}` }).click(); await closed(s.page);
     assert.equal((await stateOf(s.page)).plan['202603'][0].tag, 'sp'); await s.page.getByRole('button', { name: /^Substantial Paper Done/ }).waitFor();
-    await s.page.getByRole('button', { name: /^Supervised Analytic Writing/ }).click(); await dlg.getByRole('button', { name: 'Add A paper without a course' }).click();
-    await closed(s.page); assert.equal((await stateOf(s.page)).prefs.room[0].tag, 'saw'); await s.page.getByRole('button', { name: /^Supervised Analytic Writing Chosen: a paper without a course\. Not in a term yet/ }).waitFor();
+    await s.page.getByRole('button', { name: /^Supervised Analytic Writing/ }).click(); await dlg.getByRole('button', { name: 'Add A paper without a course' }).click(); await dlg.getByText(`In ${data.nextTerm.label}`).waitFor(); await dlg.getByText(/it counts only if the professor agrees/).waitFor();
+    await dlg.getByRole('heading', { name: `${data.nextTerm.label} classes with a paper` }).waitFor(); for (const x of await dlg.locator('.pick-body .pick-name').allInnerTexts()) assert.ok(data.byTerm.get(next).some((o) => data.group.get(o.g).title.includes(x.trim())), x);
+    await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.equal((await stateOf(s.page)).plan[next][0].tag, 'saw'); await s.page.getByRole('button', { name: /^Supervised Analytic Writing Planned/ }).waitFor();
   },
   async 'a paper after the date of the first one says that it is too late, and regular courses lead'(t) {
     const y = +next.slice(0, 4), last = `${y + 1}01`, g = data.groups.find((x) => x.off.at(-1)?.t === next && /^Paper/.test(x.off.at(-1).ev ?? '') && x.off.at(-1).gm === 1 && x.off.at(-1).u >= 3 && !x.off.at(-1).req.length), past = (term) => [{ g: null, custom: `Classes of ${term}`, kind: 'class', u: 12 }];
@@ -333,11 +335,23 @@ export default {
     const offered = await dlg.locator('.plan-pick').first().locator('strong').allInnerTexts(), likely = ['evidence', 'antitrust'].filter((g) => data.group.get(g).fc.fall >= 0.25).map((g) => data.group.get(g).title); assert.ok(likely.length > 0); assert.deepEqual([...offered].sort(), ['Antitrust', 'Evidence']);
     await dlg.getByRole('button', { name: `Add ${likely[0]}`, exact: true }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.ok(!(await onList(s)).includes(likely[0]));
   },
+  async 'adding to a term shows the units, the limit, and what a course counts for, and takes a course out again'(t) {
+    for (const width of [1440, 390]) {
+      const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202603', grad: '202901' } } }), dlg = s.page.getByRole('dialog'), q = dlg.getByRole('searchbox'), total = dlg.locator('.pick-total'); await s.goto('plan'); await s.page.getByRole('button', { name: 'Add a course to Fall 2027' }).click();
+      assert.match(await total.innerText(), /No courses yet, at most 16 units/); await q.fill('professional responsibility'); await dlg.getByText('Counts for professional responsibility').first().waitFor();
+      for (const n of ['Professional Responsibility', 'Federal Courts', 'Antitrust', 'Administrative Law']) { await q.fill(n); await dlg.getByRole('button', { name: `Add ${n}`, exact: true }).click(); } assert.match(await total.innerText(), /^14 of at most 16 units/);
+      await q.fill('Evidence'); await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); assert.match(await total.innerText(), /^18 units, over the maximum of 16/); await dlg.getByRole('button', { name: 'Remove Evidence', exact: true }).click(); assert.match(await total.innerText(), /^14 of/); assert.equal((await stateOf(s.page)).plan['202703'].length, 4);
+    }
+  },
+  async 'on a phone the folded requirements show no part of a list'(t) {
+    const past = (u) => [{ g: null, custom: 'Classes', kind: 'class', u }], s = await t.open({ width: 390, height: 844, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202601: past(14), 202603: past(14) } } }); await s.goto('plan');
+    const rows = s.page.locator('.reqs-row:visible'); assert.equal(await rows.count(), 0); await s.page.getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await peek.innerText()).match(/(\d+) still needed/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-row[data-s=short]:visible').count(), n);
+  },
   async 'in a picker a course unfolds its history in its row, a term says what does not fit it, and the search field stays where it is'(t) {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844, state: OLD }), p = s.page, dlg = p.getByRole('dialog'); await s.goto('plan'); await p.getByRole('button', { name: 'Add a course to Fall 2027' }).click(); const q = dlg.getByRole('searchbox'), y = async () => Math.round((await q.boundingBox()).y), field = await (await q.waitFor(), y());
       const li = (n) => dlg.locator('.pick-body li').filter({ has: p.getByRole('button', { name: n, exact: true }) }), open = dlg.locator('.pick-body .hg'); await li('Evidence').getByText('Carter teaches it in spring').waitFor(); assert.ok((await dlg.locator('.pick-body ul').first().locator('li').first().locator('.pick-misfit').count()) === 0, 'what fits comes first');
-      await dlg.getByRole('button', { name: 'Evidence', exact: true }).dblclick(); await open.waitFor(); assert.match(await open.innerText(), /Not offered[^]*Stephen Carter[^]*enrolled/); await p.waitForTimeout(650); await li('Antitrust').locator('.pick-fact').first().click(); assert.equal(await open.count(), 1, 'one at a time'); assert.equal(await li('Antitrust').locator('.hg').count(), 1); assert.equal(await p.locator('dialog[open]').count(), 1);
+      await dlg.getByRole('button', { name: 'Evidence', exact: true }).dblclick(); await open.waitFor(); assert.match(await open.innerText(), /Not offered[^]*Stephen Carter[^]*enrolled/); await p.waitForTimeout(650); await li('Antitrust').locator('.small').first().click(); assert.equal(await open.count(), 1, 'one at a time'); assert.equal(await li('Antitrust').locator('.hg').count(), 1); assert.equal(await p.locator('dialog[open]').count(), 1);
       const top = (await li('Antitrust').boundingBox()).y; await p.keyboard.press('Escape'); assert.equal(await open.count(), 0); assert.equal(await dlg.count(), 1, 'Escape goes back to the list first'); assert.ok(Math.abs((await li('Antitrust').boundingBox()).y - top) < 2, 'the same place');
       await li('Antitrust').getByRole('button', { name: 'Antitrust', exact: true }).click(); await li('Antitrust').getByRole('button', { name: 'Add Antitrust' }).click(); await li('Antitrust').getByText('Added').first().waitFor(); assert.equal(await open.count(), 1, 'the history stays open'); assert.ok((await stateOf(p)).plan['202703'].some((e) => e.g === 'antitrust'));
       for (const x of ['law', 'zzzz', 'tax', '']) { await q.fill(x); assert.ok(Math.abs(await y() - field) < 2, `the field after "${x}"`); } assert.deepEqual(s.problems, []); await s.close();
