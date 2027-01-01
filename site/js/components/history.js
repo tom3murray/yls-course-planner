@@ -2,7 +2,7 @@
 // A semester shows who taught it and how many enrolled, or says that it was not offered. The same view stands on the course page, in the list's pane and in the sheet of My plan.
 import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
-import { sizeOf, sizesLoaded } from '../lib/sizes.js';
+import { sizeOf, sizesLoaded, smallGroup } from '../lib/sizes.js';
 import { recordOf } from '../lib/regular.js';
 import { halfOf } from '../lib/planops.js';
 
@@ -32,7 +32,7 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
   const line = (o, k) => {
     const n = sizeOf(o)?.n;
     return h('div.hg-class', { 'data-id': o.id }, h('span.hg-who', people(o, hope)), o.g !== g.id && !whole ? h('span.hg-n', 'Before it was split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `${o.cap} seats` : 'Listed')
-      : n != null ? h('span.hg-n', h('b', n), ' enrolled') : sizesLoaded() && h('span.hg-n', 'Size not recorded'), k !== 'in' && one && o.crn === crn && mine);
+      : n != null ? h('span.hg-n', h('b', n), ' enrolled', smallGroup(o) && ', small group') : sizesLoaded() && h('span.hg-n', 'Size not recorded'), k !== 'in' && one && o.crn === crn && mine);
   };
   if (!many) return h('td', { class: cls }, c.off.map(line), !one && mine);
   const ns = c.off.map((o) => sizeOf(o)?.n).filter((n) => n != null), lo = Math.min(...ns), hi = Math.max(...ns), key = g.id + c.t;

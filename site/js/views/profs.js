@@ -3,9 +3,9 @@ import { h, mountIn } from '../lib/dom.js';
 import { lastName, nextTermCode, termLabel } from '../lib/format.js';
 import { partOfCourse } from '../lib/filters.js';
 import { effectiveTerm, fullName, offeringOf, termCodes } from '../lib/planops.js';
-import { lastSize, lastWords, loadSizes, sizeOf, sizesLoaded } from '../lib/sizes.js';
+import { lastSize, lastWords, loadSizes, sizeOf, sizesLoaded, smallGroup } from '../lib/sizes.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
-import { isTopic, makeSearch, norm, SUBJECTS } from '../lib/search.js';
+import { isTopic, makeSearch, norm, smallSays, SUBJECTS } from '../lib/search.js';
 import { backLink } from '../components/back.js';
 import { teachesNext, whole } from './prof.js';
 
@@ -39,6 +39,11 @@ export function whoTeaches(topic, D, profs = D.profs) {
   }
   return out;
 }
+/** Who taught a first-year small group, the latest first: [{p, main, rest}]. main: only their small groups, with the size of those. */
+export function smallGroups(ids, D) {
+  return D.profs.map((p) => { const main = coursesOf({ ...p, off: p.off.filter((o) => ids.has(o.g) && smallGroup(o, D)) }, D); return { p, main, rest: coursesOf(p, D).filter((x) => !main.some((y) => y.title === x.title)) }; })
+    .filter((x) => x.main.length).sort((a, b) => b.main[0].t.localeCompare(a.main[0].t) || byName(a, b));
+}
 const most = (x) => Math.max(0, ...x.main.map((y) => y.n)), least = (x) => Math.min(...x.main.map((y) => y.n || Infinity)), last = (p) => lastName(p.name), byName = (a, b) => last(a.p).localeCompare(last(b.p)) || a.p.name.localeCompare(b.p.name);
 /** Whose classes have no known size stands last. */
 export const ORDER = { big: (a, b) => most(b) - most(a) || byName(a, b), small: (a, b) => (least(a) === least(b) ? 0 : least(a) - least(b)) || byName(a, b), name: byName };
@@ -54,8 +59,8 @@ export function myProfs(state, D) {
 const SHOWN = 2, MINE = 3, NAMES = 4, slug = (s) => norm(s).replace(/ /g, '-'), some = (l) => (l.length > SHOWN + 1 ? [l.slice(0, SHOWN), l.length - SHOWN] : [l, 0]); // one more is named, not counted
 
 export async function mount(el, { D, store, params }) {
-  // Back from a professor the search is still there, marked, so that the next name replaces it. From anywhere else the page starts empty.
-  if (!view.kept) Object.assign(view, { q: '', sort: params[0] === 'all' ? 'name' : 'big' }); view.kept = false; let idle = false, topic = null;
+  // Back to this page finds its search again. Opened anew, as from the Menu, it starts empty.
+  const at = history.state?.vk; if (!at || view.at !== at) Object.assign(view, { at, q: '', sort: params[0] === 'all' ? 'name' : 'big' }); let idle = false, topic = null;
   if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]);
   const search = makeSearch(D), name = termLabel(D.next), own = myProfs(store.get(), D), subject = SUBJECTS.find((s) => slug(s) === params[0]), mine = params[0] === 'mine' && own.length > 0, every = params[0] === 'all', one = subject || mine || every;
   function row({ p, main, rest }) {
@@ -69,10 +74,10 @@ export async function mount(el, { D, store, params }) {
     render: (x) => (x.head ? h('h2.prof-head', { 'aria-label': [x.head, x.n, x.sub].filter(Boolean).join(', ') }, x.head, h('span', String(x.n)), x.sub && h('small', x.sub)) : row(x)) });
   // ---- the table of a subject, of a search or of everyone
   const order = h('select', { onChange: () => { view.sort = order.value; draw(); } }, [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'By last name']].map(([v, t]) => h('option', { value: v }, t))), sort = h('label.csort', 'Order', order), table = h('div.prof-table', h('div.prof-order', sort), cols(), list.el);
-  const said = h('p.sr-only', { role: 'status' }); let shown = { now: [], near: [], before: [] }, plain = false;
+  const said = h('p.sr-only', { role: 'status' }); let shown = { now: [], near: [], before: [] }, plain = false, small = '';
   function draw() { // plain: a name was searched for, and the best match comes first
     const by = (l) => (plain ? l : [...l].sort(ORDER[view.sort])), { now, near, before } = shown, n = now.length + near.length + before.length; order.value = view.sort; sort.parentElement.hidden = plain || n < 3; invalidateRows();
-    list.set([...(now.length ? [{ head: `Teaching in ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: topic ? 'Taught before' : `Not teaching in ${name}`, n: before.length, sub: `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
+    list.set([...(now.length ? [{ head: `Teaching in ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: small ? 'Taught a first-year small group' : topic ? 'Taught before' : `Not teaching in ${name}`, n: before.length, sub: small || `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
   }
   // ---- the page as it opens
   let front = null; const home = h('div.prof-home');
@@ -88,18 +93,17 @@ export async function mount(el, { D, store, params }) {
     front = true;
   }
   const refresh = () => {
-    const q = view.q.trim(); home.hidden = !!one || !!q; table.hidden = !home.hidden; said.textContent = ''; topic = null; plain = false;
+    const q = view.q.trim(); home.hidden = !!one || !!q; table.hidden = !home.hidden; said.textContent = ''; topic = null; plain = false; small = '';
     if (!one && !q) { if (!front) drawHome(); return; }
     if (subject) shown = whoTeaches(topic = about(subject, D, search), D);
     else if (one) shown = whoTeaches(null, D, mine ? own : D.profs);
     else {
-      const found = isTopic(q) ? [] : search.profs(q) ?? []; // a subject is never a name begun
-      if (found.length) { plain = true; shown = whoTeaches(null, D, found); } else shown = whoTeaches(topic = about(q, D, search), D); // no such name: who teaches it
+      small = smallSays(q); const found = small || isTopic(q) ? [] : search.profs(q) ?? []; // a subject is never a name begun
+      if (small) { plain = true; shown = { now: [], near: [], before: smallGroups(about(q, D, search).ids, D) }; } else if (found.length) { plain = true; shown = whoTeaches(null, D, found); } else shown = whoTeaches(topic = about(q, D, search), D); // no such name: who teaches it
     }
     draw(); const n = shown.now.length + shown.near.length + shown.before.length; if (!one) said.textContent = `${n} ${n === 1 ? 'professor' : 'professors'}`;
   };
   const input = h('input.input', { type: 'search', 'aria-label': 'Search professors', placeholder: 'Name or class', autocomplete: 'off', value: one ? '' : view.q, onPointerdown: (e) => { idle = document.activeElement !== e.currentTarget; }, onClick: (e) => { if (idle) e.currentTarget.select(); idle = false; }, onInput: (e) => { view.q = e.target.value; refresh(); } });
   el.append(h('div.page.profs', one && backLink('#/profs', 'Professors'), h('h1', subject || (mine ? 'My professors' : every ? 'All professors' : 'Professors')), !one && input, said, home, table));
   refresh(); if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && el.isConnected) { front = false; refresh(); } });
-  return { unmount() { view.kept = location.hash.startsWith('#/prof/'); } };
 }

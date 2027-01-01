@@ -2,7 +2,7 @@
 import { h, icon, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
 import { stageLine } from '../lib/bids.js';
-import { termLabel } from '../lib/format.js';
+import { surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
 import { loadChanges, logReadAt, matcher, isNew, byWeight, oneClass } from '../lib/changes.js';
@@ -40,10 +40,11 @@ export async function mount(el, { D, store }) {
 
   // A link, so that a long name wraps like text. It opens the class here; in a new tab it opens the course page.
   const opens = (o) => (ev) => { if (!o || ev.metaKey || ev.ctrlKey || ev.shiftKey || (ev.type === 'click' && String(getSelection()))) return; ev.preventDefault(); openOffering(o, { D, store }); };
+  const section = (e, o) => (o?.prof.length && e.field !== 'prof' && D.byTerm.get(e.t).some((x) => x.g === o.g && x !== o) ? ` with ${surnames(o.prof)}` : ''); // which one, where a course has two
   function row(e) {
     const o = classOf(e), href = courseHref(e, D), why = ours.get(e);
     const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), later = !why && e.g && plans.get(e.g), sub = [dayOf(e.at), why && whyWords(e, why, store.get(), D), later && `About ${termLabel(e.t)}, and your plan has it in ${termLabel(later)}`, e.t !== D.next && e.field !== 'term' && termLabel(e.t)].filter(Boolean).join('. ');
-    return h('li' + (o ? '.is-open' : ''), { onClick: opens(o) }, h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, ' ', describe(e)), h('p.muted.small', sub));
+    return h('li' + (o ? '.is-open' : ''), { onClick: opens(o) }, h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, section(e, o), ' ', describe(e)), h('p.muted.small', sub));
   }
   const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`]);
   const line = (label, ...kids) => h('div', h('dt', label), h('dd', kids));

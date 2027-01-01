@@ -2,12 +2,12 @@
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
 import { h, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep, chance, yaleDay } from '../lib/format.js';
-import { makeSearch, subjectOf } from '../lib/search.js';
+import { makeSearch, smallSays, subjectOf } from '../lib/search.js';
 import { interestedIn } from '../components/interest.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, LATEST } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor, whenOf, typicalSize, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { missed, offYear, regularity, regularWords, usualClass } from '../lib/regular.js';
+import { missed, offYear, regularity, regularWords, unitSpan } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
 import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
@@ -74,7 +74,7 @@ function startFresh() { kept.q.next = ''; kept.next = { ...NONE }; kept.sort.nex
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
-  const { openOffering, openClash, nameOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow, swapFor: placeFor, textOf } = await offer, { notesOf, wayOf, cannotTake } = next ? await import('../lib/catches.js') : {};
+  const { openOffering, openClash, nameOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow, swapFor: placeFor, textOf } = await offer, { catchesOf, notesOf, wayOf, cannotTake } = next ? await import('../lib/catches.js') : {};
   const term = D.next, late = next && askNow(term), name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const lines = next ? all.filter((o) => lineOf(o, D) === o) : [], hitsFor = (q) => { const l = search.offerings(term, q); return l && [...new Set(l.map((o) => lineOf(o, D)))]; }; // a clinic with its fieldwork is one line
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
@@ -236,7 +236,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = (one || F.when.includes('rare')) && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
     const some = F.req.filter((k) => countsFor(shownAs, k) === 'sometimes').map((k) => COUNTS[k]), took = tookIt(), since = found.who.length ? taughtWords(g) : '', seen = [h('p.cwhy', since || whys.get(r)), h('p.cwhy', sameNeed(g, D)), some.length > 0 && h('p.cwhy', `Only sometimes counts toward ${some.join(' and ')}. It did in ${termLabel(latest.t)}.`)];
     const row = h('article.crow' + (regularity(g, D).regular ? '' : '.is-rare') + (missed(g, D) ? '.is-missed' : ''), { 'data-gid': id, tabindex: '-1', 'aria-label': fullName(g, D), onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
-      cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, fullName(g, D))), latest.u != null && h('p.muted', [halfOf(id, D) ? `${fullUnits(g, D)}, seminar and fieldwork` : g.yl ? yearUnits(g, D) : units(usualClass(shownAs, D) ?? latest), workNow(shownAs), gradeWords(id, D, { season: one })].filter(Boolean).join(', ')), seen),
+      cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, fullName(g, D))), latest.u != null && h('p.muted', [halfOf(id, D) ? `${fullUnits(g, D)}, seminar and fieldwork` : g.yl ? yearUnits(g, D) : units(unitSpan(shownAs, D) ?? latest), workNow(shownAs), gradeWords(id, D, { season: one })].filter(Boolean).join(', ')), seen),
       sideCell(g, 'fall'), sideCell(g, 'spring'),
       cell('c-soon', w('Offered: '), runsWords(g, D), soon && [w(', '), h('small', soon)]),
       h('div.cacts', btn, took));
@@ -273,7 +273,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   let descs = null, asking = false; const ways = (o, anyone) => (!anyone && wayOf(o, { D, state: store.get() })?.k === 'only' ? [] : late && o.en === 'clinic' ? [descs && wayTag(o, descs[o.crn]) === '' ? 'limited' : 'permission'] : waysIn(o, o.en === 'clinic' && descs ? enrollHow(o, descs[o.crn] ?? '') : ''));
   const shut = new Map(), barred = (o) => { if (!shut.has(o.crn)) shut.set(o.crn, cannotTake(o, { D, state: store.get() })); return shut.get(o.crn); };
   const needDescs = () => { if (!descs && !asking) { asking = true; loadDesc(term).then((m) => { descs = m; if (alive) paint(); }, () => { asking = false; }); } };
-  const fits = (l, f, out = barred) => { if (countFilters(f)) needDescs(); /* who may take a clinic stands there too */ const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned: inPlan, ways: (o) => ways(o, !out), barred: out }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
+  const full = new Map(), unfit = (o) => { if (!full.has(o.crn)) full.set(o.crn, catchesOf(o, { D, state: store.get() }).some((c) => ['units', 'exam'].includes(c.k))); return full.get(o.crn); };
+  const fits = (l, f, out = barred) => { if (countFilters(f)) needDescs(); /* who may take a clinic stands there too */ const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned: inPlan, ways: (o) => ways(o, !out), barred: out, over: unfit }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
   // Clinics that do not say how to get in: the filter "How to enroll" cannot judge them, so they are shown apart.
   const unsaid = (f) => (f.en.some((v) => v !== 'open') && descs ? fits((hitsFor(f.q) ?? inOrder(lines)).filter((o) => !ways(o) && !barred(o)), { ...f, en: [] }) : []);
   // First the clinics anyone may choose, then those for students who took the first one.
@@ -297,7 +298,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const by = (l) => l.sort((a, b) => a.part - b.part || a.tier - b.tier || (kept.sort.long === 'common' && further(a) - further(b)) || (named ? a.g.title.localeCompare(b.g.title) : big ? most.get(b) - most.get(a) || often(a, b) : fit(b) - fit(a) || often(a, b))); return { yes: by(out.yes), maybe: by(out.maybe) };
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
-    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !F.at && usualSize(o) == null ? 'Classes with no past enrollment to compare' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
+    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !F.at && usualSize(o) == null ? 'No past enrollment, or not comparable' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
     const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; if (t) out.push(x.tier ? { ...TIERS[x.tier], head: x.tier === 2 && !list.some((y) => y.tier === 1) ? 'Classes offered regularly' : t, n: list.filter((y) => y.tier === x.tier).length } : { head: t }); } out.push(x); } return out; // my own classes are on top, marked by their rows and not by a heading
   };
   // What a search found beyond titles. who: the professors it names. also: classes whose description has the words, read only when few titles do, a moment after the typing stops.
@@ -335,7 +336,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     return [...first.filter((x) => !far(x)), ...part(`Related to “${q.trim()}”`, first.filter(far)), ...part(LATER, later), ...part(TIERS[3].head, rare)];
   };
   function paint() {
-    const q = kept.q[view]; shut.clear(); drawPeople(q); const every = next ? { yes: classes(F), maybe: unsaid(F) } : courses(F, q), had = whys.size, more = described([...every.yes, ...every.maybe], q); if (q.trim()) { const why = S().why(q); for (const x of every.yes) { const t = why((next ? x : x.g).title); if (t && !whys.has(x)) whys.set(x, t); } } if (next) for (const [id, row] of drawnRows) row.say(whys.get(D.offering.get(id)) ?? ''); else if (whys.size !== had) invalidateRows(); tabs.forEach((b) => b.show([...every.yes, ...more]));
+    const q = kept.q[view]; shut.clear(); full.clear(); drawPeople(q); const every = next ? { yes: classes(F), maybe: unsaid(F) } : courses(F, q), had = whys.size, more = described([...every.yes, ...every.maybe], q); if (q.trim()) { const why = S().why(q); for (const x of every.yes) { const t = why((next ? x : x.g).title); if (t && !whys.has(x)) whys.set(x, t); } } if (next) for (const [id, row] of drawnRows) row.say(whys.get(D.offering.get(id)) ?? ''); else if (whys.size !== had) invalidateRows(); tabs.forEach((b) => b.show([...every.yes, ...more]));
     const close = q.trim() ? S().loose(q, next && term) : new Set(), far = (x) => close.has(next ? x : x.g), yes = inPart(every.yes), maybe = inPart(every.maybe), extra = inPart(more), others = q.trim() && F.part ? [...every.yes, ...more].filter((x) => !yes.includes(x) && !extra.includes(x)) : [], list = [...yes, ...extra], total = inPart(next ? classes({ ...NONE }) : index.rows.filter((r) => !r.first)).length, w1 = F.part === 'clinic' ? 'clinic' : next ? 'class' : 'course';
     const rows = [...(!q.trim() ? heads(yes) : sorted(yes, far, q)), ...(others.length ? [{ head: `Other ${next ? 'classes' : 'courses'} that match` }, ...others] : []), ...(extra.length ? [{ head: 'Mentioned in the description' }, ...extra] : []), ...(maybe.length ? [{ head: next ? 'These do not say how to enroll' : 'These might match, but our record does not say' }, ...maybe] : [])];
     items = rows.filter((x) => !x.head); vl.set(rows); for (const [id, row] of drawnRows) row.classList.toggle('is-top', atTop(id)); mark(kept.active[view]); sort.hidden = !!q.trim(); interest.show(q); vl.el.hidden = head.hidden = listName.hidden = !rows.length;
@@ -353,7 +354,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     none.hidden = rows.length > 0 || !!thin && !thin.hidden; if (none.hidden) return;
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q).yes).length : 0, quoted = `“${q.trim()}”`;
     if (found.also === 'reading') return mountIn(none, h('p.muted', 'No title matches. Reading the course descriptions.'));
-    mountIn(none, h('p', q.trim() ? `Nothing${next ? ` in ${name}` : ''} matches ${quoted}${on ? ' with these filters' : ''}${Array.isArray(found.also) ? ' in a title or a description' : ''}.` : `No ${w1} passes every filter.`),
+    mountIn(none, h('p', next && !on && smallSays(q) || (q.trim() ? `Nothing${next ? ` in ${name}` : ''} matches ${quoted}${on ? ' with these filters' : ''}${Array.isArray(found.also) ? ' in a title or a description' : ''}.` : `No ${w1} passes every filter.`)),
       free > 0 ? h('button.btn', { type: 'button', onClick: () => { set({ ...empty, part: F.part, q }); input.focus({ preventScroll: true }); } }, `Show ${free === 1 ? 'the 1 match' : `all ${free} matches`}`) : null,
       h('div.row', h('button.btn', { type: 'button', onClick: reset }, !q.trim() ? 'Clear filters' : on ? 'Clear search and filters' : 'Clear search'),
         next && q.trim() && h('a.btn', { href: '#/courses', onClick: () => { kept.q.long = q; kept.long = { ...LONG }; } }, 'Search all years')));
@@ -406,7 +407,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   if (next) vl.el.addEventListener('click', onPress, true);
   const hold = () => { const { row, y } = pressed ?? {}; if (row?.isConnected && performance.now() - pressed.at < 1000) scrollBy(0, row.getBoundingClientRect().top - y); };
   const unsub = store.subscribe((_, what) => {
-    if (what === 'filters' || what === 'note') return; drawBar(); shut.clear(); wheres.clear(); sieve?.forget();
+    if (what === 'filters' || what === 'note') return; drawBar(); shut.clear(); full.clear(); wheres.clear(); sieve?.forget();
     if (next) { learnNeed(); /undo|import|other tab/.test(what) ? paint() : queueMicrotask(hold); } else { told = null; for (const r of rowsIn()) r.refresh(); syncs.forEach((f) => f()); } // the list itself stays, also when a course no longer passes: it must not jump away under the hand
   });
   if (!sizesLoaded()) loadSizes().then((ok) => { if (!alive) return; if (!ok) { noSizes = true; return F.size.length && paint(); } sieve = null; for (const r of index?.rows ?? []) delete r.w; invalidateRows(); if (!F.size.length && (scrollY > 80 || vl.el.contains(document.activeElement))) next || vl.refresh(); else paint(); }); // the order never changes under someone who is reading the list

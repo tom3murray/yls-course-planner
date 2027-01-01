@@ -3,7 +3,8 @@
 import { yaleDay } from './format.js';
 import { partOfCourse } from './filters.js';
 import { fullName } from './planops.js';
-import { norm } from './search.js';
+import { norm, smallSays } from './search.js';
+import { smallGroup } from './sizes.js';
 
 export const EVALS_URL = 'https://oce.law.yale.edu/';
 export const evalPage = (o) => `${EVALS_URL}CourseEvaluations_review.aspx?crn=${encodeURIComponent(o.crn)}&termCode=${encodeURIComponent(o.t)}`;
@@ -43,9 +44,9 @@ export function gapOf(o, D, today) {
 const starts = (text, w) => norm(text).split(' ').some((x) => x.startsWith(w));
 /** What a search finds: [{title, list}], one for each course, its classes newest first and those not posted yet last. A professor's name leaves only their classes. */
 export function findPages(search, q, D, today) {
-  const words = norm(q).split(' ').filter(Boolean);
+  const words = norm(q).split(' ').filter(Boolean), small = !!smallSays(q);
   return (search.groups(q) ?? []).map((g) => {
     const name = words.filter((w) => !starts(g.title, w)), by = (o) => name.every((w) => o.prof.some((n) => starts(n, w))), named = name.length > 0 && g.off.some(by);
-    return { title: fullName(g, D), list: g.off.filter((o) => hasPage(o, D) && (!named || by(o))).sort((a, b) => posted(b.t, today) - posted(a.t, today) || newest(a, b)) };
+    return { title: fullName(g, D), list: g.off.filter((o) => hasPage(o, D) && (small ? smallGroup(o, D) : !named || by(o))).sort((a, b) => posted(b.t, today) - posted(a.t, today) || newest(a, b)) };
   }).filter((x) => x.list.length);
 }
