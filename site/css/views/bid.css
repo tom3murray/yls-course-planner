@@ -1,10 +1,10 @@
 /* Bidding and add/drop */
-.bid>p{max-width:76ch}.bid .bid-now{font-weight:600;text-wrap:pretty}.bid p.small{line-height:1.45}
-.bid section{margin-top:var(--s5)}.bid .bid-cols{margin-top:var(--s5)}.bid .bid-cols>*,.bid .bid-cols>div>section:first-child{margin-top:0}.bid .bid-end{margin:var(--s4) 0 0}.bid .bid-cols>.panel{padding:20px var(--s5) var(--s5)}.bid .bid-dates{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2);font-size:15px;line-height:1.4}
+.bid>p,.bid-cols>div>p{max-width:76ch}.bid .bid-now{font-weight:600;text-wrap:pretty}.bid p.small{line-height:1.45}
+.bid section{margin-top:var(--s5)}.bid .bid-cols{margin-top:0}.bid .bid-cols>*,.bid .bid-cols>div>section:first-child{margin-top:0}.bid .bid-end{margin:var(--s4) 0 0}.bid .bid-cols>.panel{padding:20px var(--s5) var(--s5)}.bid .bid-dates{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2);font-size:15px;line-height:1.4}
 /* The same two columns as on a course page */
 @media(min-width:901px){.bid-cols{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:var(--s6);align-items:start}}@media(max-width:900px){.bid .bid-cols>.panel{margin-top:var(--s5)}}
 .bid .bid-list{list-style:none;margin:0;padding:0}
-.bid .bid-item{display:flex;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}.bid .bid-item[draggable]{cursor:grab}
+.bid .bid-item{display:flex;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}.bid .bid-item:last-child{border-bottom:0}.bid .bid-item[draggable]{cursor:grab}
 .bid .bid-copy{margin-top:var(--s4)}.bid .bid-body>.btn.link{padding:0}
 .bid .bid-rank{font-weight:600;color:var(--muted);line-height:1.4;min-width:1.2em}
 .bid .bid-body{flex:1;display:grid;gap:1px;justify-items:start;overflow-wrap:anywhere;font-size:15px;line-height:1.4}.bid .bid-item p{margin:0}

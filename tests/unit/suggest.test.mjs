@@ -81,7 +81,7 @@ test('300 random choices: every suggestion obeys every choice, has no clash, mee
       topics.forEach((t, k) => { if (x.top & (1 << k)) assert.ok(l.some((o) => t.crns.includes(o.crn)) && x.line.includes(`“${t.word}”`), say); });
       if (c.size === 'both') assert.deepEqual([...new Set(l.filter((o) => o.gm !== 3).map((o) => sizeClass(o, real)).filter(Boolean))].sort(), ['large', 'small'], say);
       for (const o of c.size && c.size !== 'both' ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
-      assert.ok(x.line && x.label, say); assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
+      assert.ok(x.label && typeof x.line === 'string', say); { const l2 = l.map((o) => lastSize(o, real)?.n).filter(Boolean); assert.deepEqual(x.sizes, l2.length > 1 ? [Math.min(...l2), Math.max(...l2)] : null, say); } assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
     }
     r.forEach((a, k) => r.slice(k + 1).forEach((b) => assert.ok(a.chosen.filter((g) => b.chosen.includes(g)).length <= 1, 'near copies ' + say))); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
     if (!r.length) for (const f of r.fixes) assert.ok(buildSchedules({ D: real, state, choices: { ...c, ...f.patch }, keep: keep.map((o) => o.crn).filter((x) => !f.drop?.includes(x)), skip: f.drop ? keep.filter((o) => f.drop.includes(o.crn)).map((o) => o.g) : [] }).length, `${f.label} is not enough: ${say}`);

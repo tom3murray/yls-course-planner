@@ -12,14 +12,15 @@ import { withUnits } from '../lib/schedule.js';
 import { schedOf, schedLabel, picksOf } from '../lib/store.js';
 import { openOffering, wantSizes, sizeText, examLine } from './offer.js';
 import { tones, shortTitle } from './week.js';
+import { assignTones } from '../lib/tones.js';
 
 const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, joined = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')}, and ${a.at(-1)}`);
 let uid = 0;
 
 // A week small enough to compare at a glance. The list beneath it says the same in words.
-export function miniWeek(os, times) { // times: say when each class starts
-  const color = tones(os, false), m = os.flatMap((o) => (o.m ?? []).filter((x) => x[0] < 6).map((x) => [x, o])), lo = Math.min(540, ...m.map(([x]) => x[1])), hi = Math.max(1080, ...m.map(([x]) => x[2])), y = (t) => ((t - lo) / (hi - lo)) * 100 + '%';
-  return h('div.sg-week', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((d) => h('div', h('span', DAYS[d]), h('div.sg-day', m.filter(([x]) => x[0] === d).map(([x, o], i, l) => { const hit = l.filter(([z]) => z[1] < x[2] && x[1] < z[2]), k = hit.findIndex(([z]) => z === x), side = hit.length > 1 ? { left: `${(k / hit.length) * 100}%`, width: `${100 / hit.length}%` } : {}; return h('i.week-block.week-t' + color.get(o.g), { title: o.title, style: { ...side, top: y(x[1]), height: `calc(${((x[2] - x[1]) / (hi - lo)) * 100}% - 1px)` } }, times && hit.length < 2 && x[2] - x[1] > 60 && time(x[1]).slice(0, -3)); })))));
+export function miniWeek(os, { times, free, color = tones(os) } = {}) { // times: say when each class starts. free: say which days have no class
+  const m = os.flatMap((o) => (o.m ?? []).filter((x) => x[0] < 6).map((x) => [x, o])), lo = Math.min(540, ...m.map(([x]) => x[1])), hi = Math.max(1080, ...m.map(([x]) => x[2])), y = (t) => ((t - lo) / (hi - lo)) * 100 + '%';
+  return h('div.sg-week', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((d) => h('div', h('span', DAYS[d]), h('div.sg-day', free && !m.some(([x]) => x[0] === d) && h('b', 'Free'), m.filter(([x]) => x[0] === d).map(([x, o], i, l) => { const hit = l.filter(([z]) => z[1] < x[2] && x[1] < z[2]), k = hit.findIndex(([z]) => z === x), side = hit.length > 1 ? { left: `${(k / hit.length) * 100}%`, width: `${100 / hit.length}%` } : {}; return h('i.week-block.week-t' + color.get(o.g), { title: o.title, style: { ...side, top: y(x[1]), height: `calc(${((x[2] - x[1]) / (hi - lo)) * 100}% - 1px)` } }, times && hit.length < 2 && x[2] - x[1] > 60 && time(x[1]).slice(0, -3)); })))));
 }
 
 const ANY = UNITS.at(-1).join(), day = (o) => examLine(o).replace(/, \d+:\d\d [AP]M/, '').replace(/^Exam [A-Z][a-z]{2}, (\w+) /, 'Exam\u00a0$1\u00a0'); // without the weekday and the hour
@@ -75,17 +76,22 @@ export function openScheduleBuilder({ D, store }) {
     toast(full ? `${schedLabel(term, at)} replaced.` : at === was ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}.`, { label: 'Undo', onClick: undo });
   }
   const title = (o) => h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, look) }, o.title), who = (o) => o.prof.map(lastName).join(', ') || 'Professor not posted';
-  function card(r, i) {
-    const os = r.crns.map(of), hid = 'sg' + ++uid, color = tones(os, false), chosen = store.get().plan[term], { full, at } = place(), mine = keep.map(real);
-    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('h3', { id: hid }, r.label),
-      h('p.sg-sum', h('strong', n(r.units, 'unit')), `, ${r.exams ? n(r.exams, 'exam') : 'no exams'}`, / free$/.test(r.label) ? '' : r.free.length ? `, ${joined(r.free.map((d) => (r.free.length > 1 ? DAYS : DAYS_LONG)[d]))} free` : ', class every weekday'),
-      h('p.sg-line', r.line), miniWeek(os, true),
-      h('ul.sg-picks', os.map((o) => { const s = lastSize(o, D); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', title(o),
-        mine.includes(o.crn) && now.includes(o.crn) ? h('span.small.muted', `On your schedule. ${meets(o.m) || 'No set time'}`) : [h('span.small.muted', `${who(o)}. ${unitText(o)}${o.u2 ? `, counted as ${withUnits([o], chosen)[0].u}` : ''}. ${meets(o.m) || 'No set time'}`),
-        h('span.small.muted', [`${GRADE[o.gm] ?? 'Grading not stated'}, ${s ? sizeWords({ ...s, was: '', newer: null }) : sizeText(o, D) || 'class size not known'}`, day(o)].join('. ')),
-        mine.includes(o.crn) && h('span.small.muted', `Another section than on your schedule${o.en === 'permission' ? '. Needs permission' : ''}`)])); })),
-      r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text)))),
-      h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use(r) }, full ? `Replace ${schedLabel(term, at)} with this` : 'Use this schedule')));
+  const hours = (o) => meets(o.m).replace(/ AM(?=–)/g, ''); // 10:10–12:00 PM: short enough for one line, and there is only one way to read it
+  const colorsOf = (rs) => { const x = { c: { ...schedOf(term, store.get()).c }, g: {}, list: rs.map((r) => ({ picks: r.crns })) }; for (const r of rs) for (const crn of r.crns) x.g[crn] = of(crn).g; assignTones(x); return x.c; }; // a course has one color in all of them
+  const pair = (left, right) => h('div', h('span', left), ' ', right && h('span', right));
+  const fact = (n, text) => h('div', h('strong', String(n)), ` ${text}`);
+  function card(r, i, rs) {
+    const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at } = place(), mine = keep.map(real);
+    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, r.label),
+      h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), fact(r.exams || 'No', r.exams === 1 ? 'exam' : 'exams'), r.sizes && fact(r.sizes[0] === r.sizes[1] ? r.sizes[0] : r.sizes.join(' to '), 'students per class')),
+      r.line && h('p.sg-line', r.line)), miniWeek(os, { times: true, free: true, color }),
+      h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
+      // Every class has its facts in the same places: units, exam or paper and grading on the right, the rest on the left.
+      h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.map((o) => { const s = lastSize(o, D), own = mine.includes(o.crn); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', pair([title(o), ' ', h('span', who(o))], unitText(o).replace('–', ' to ')), pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', day(o)),
+        own && now.includes(o.crn) ? pair('On your schedule') : pair(s ? sizeWords({ ...s, was: '', newer: null }) : sizeText(o, D) || 'Class size not known', GRADE[o.gm]?.replace(' only', '') ?? 'Grading not stated'),
+        o.u2 && pair(`Counted as ${n(withUnits([o], chosen)[0].u, 'unit')}`), own && !now.includes(o.crn) && pair(`Another section than on your schedule${o.en === 'permission' ? '. Needs permission' : ''}`))); })),
+      r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
+      h('div.sg-use', h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use(r) }, full ? `Replace ${schedLabel(term, at)} with this` : 'Use this schedule'))));
   }
   const says = () => joined([c.units.join() !== ANY && `${c.units[0]} to ${c.units[1]} units`, c.exams === 0 ? 'no exams' : c.exams != null && `at most ${n(c.exams, 'exam')}`, c.from && `no class before ${clock(c.from)}`, c.off.length > 0 && `no class on ${joined(c.off.map((d) => DAYS_LONG[d]))}`, c.size && (c.size === 'both' ? 'a large and a small graded class' : `${c.size} graded classes`)].filter(Boolean));
   const toLead = () => results.querySelector('p').focus({ preventScroll: true });
@@ -104,14 +110,14 @@ export function openScheduleBuilder({ D, store }) {
     if (out.clash) { mountIn(results, choose(out.clash)); if (speak) announce(results.querySelector('p').textContent); return; }
     const wish = says(), held = keep.map((x) => of(real(x))), load = withUnits(held, store.get().plan[term]).reduce((k, o) => k + o.u, 0), crim = out.who.needs.some((x) => x.key === 'crim') && !out.crim && !held.some((o) => o.req.includes('crim'));
     const lead = out.length ? `${out.length === 1 ? 'One schedule' : `${out.length} different schedules`}${wish && ` with ${wish}`}.` : seen.length ? 'These were all the schedules that differ clearly.' : `Nothing fits ${keep.length ? `around ${keep.length === 1 ? 'the class' : 'the classes'} you keep` : ''}${wish && `${keep.length ? ' ' : ''}with ${wish}`}.`.replace('fits .', 'fits.');
-    const then = out.length ? [fresh ? `Your schedule is full, so these are other ways to build it.${now.length ? ' Press a class above to keep it.' : ''}` : load >= 12 && `Your classes already make ${load} units. Press one above to build without it.`, crim && `Each has Criminal Law, which you need to graduate${out.who.second ? ' and most students take in their second term' : ''}.`, asks && !store.get().profile.start && 'Say your year, and they also cover what your degree needs.']
+    const then = out.length ? [fresh ? `Your schedule is full, so these are other ways to build it.${now.length ? ' To keep a class, press its name.' : ''}` : load >= 12 && `Your classes already make ${load} units. To build without one, press its name.`, crim && `Each has Criminal Law, which you need to graduate${out.who.second ? ' and most students take in their second term' : ''}.`, asks && !store.get().profile.start && 'Say your year, and they also cover what your degree needs.']
       : [out.kept.map((x) => `${x.title} ${x.why}.`).join(' '), out.fixes.length > 0 && `${out.fixes.length > 1 ? 'Any one of these changes is' : 'This change is'} enough:`];
     const first = seen.length > 0 && h('button.btn', { type: 'button', 'data-f': 'first', onClick: () => { again(); toLead(); } }, 'Back to the first ones');
     mountIn(results, h('p', { tabindex: '-1' }, h('strong', lead), then.filter(Boolean).map((t) => ' ' + t)),
       out.crim && h('div.sg-warn', h('p', icon('warn'), h('span', `${out.length > 1 ? 'None of these has' : 'This one does not have'} Criminal Law, which you need to graduate${out.who.second ? ' and most students take in their second term' : ''}: ${out.crim.why.replace(/^(?!you )/, 'it ')}.${out.asks.filter(({ o }) => o.req.includes('crim')).slice(0, 1).map(({ o, why }) => ` The section with ${who(o)} fits, but ${why}.`).join('')}`)), fixes(out.crim.fixes)),
       out.missed.map((m, i) => (m.o ? h('p', `None has “${m.word}”. `, title(m.o), ` ${m.why}.`) : !list.find((t) => t.word === m.word)?.wait && h('p', `No class in ${termLabel(term)} matches “${m.word}”.`))),
       out.who.unknown && h('p.small.muted', 'My plan has no classes for some of your earlier terms, so we may count something you already did as still needed. ', h('a', { href: '#/plan', onClick: () => close() }, 'Add them in My plan')),
-      out.length ? h('ol.sg-list', out.map(card)) : fixes(out.fixes),
+      out.length ? h('ol.sg-list', out.map((r, i) => card(r, i, out))) : fixes(out.fixes),
       out.out.length > 0 && out.length > 0 && h('p.small.muted', `Not in any of these: ${out.out.slice(0, 5).map((x) => `${x.title} (${x.why})`).join('; ')}.`),
       out.asks.length > 0 && h('div.sg-asks', h('p', 'These would fit too, but are not open to everyone:'), h('ul', { role: 'list' }, out.asks.map(({ o, why }) => h('li', title(o), h('span.small.muted', `${who(o)}. ${meets(o.m) || 'No set time'}. ${why[0].toUpperCase() + why.slice(1)}`)))), h('button.btn.link', { type: 'button', onClick: () => { more.open = true; change({ noPerm: false }); toLead(); } }, 'Use them in schedules')),
       (out.length === 3 || first) && h('div.row', out.length === 3 && h('button.btn', { type: 'button', 'data-f': 'others', onClick: () => { seen = [...seen, ...out]; paint(true); toLead(); results.scrollIntoView({ block: 'start' }); } }, 'Show others'), first));

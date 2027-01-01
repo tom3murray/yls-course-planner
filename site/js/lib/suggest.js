@@ -192,8 +192,7 @@ function report({ s, l }, ctx) {
   if (plan.length) says.push(`${names(plan)} ${are(plan)} in your plan.`); if (want.length) says.push(`${names(want)} ${are(want)} on your list.`);
   const like = of((x) => !told.has(x) && x.why === 'follow'), rated = of((x) => !told.has(x) && x.why === 'rated');
   if (like.length) says.push(`You follow the professor of ${names(like)}.`); else if (rated.length) says.push(`${names(rated)} ${are(rated)} rated 4.2 or higher in the evaluations you loaded.`);
-  const sizes = os.map((o) => lastSize(o, D)?.n).filter(Boolean).sort((a, b) => a - b); if (sizes.length > 1) says.push(`Classes had ${sizes[0] === sizes.at(-1) ? sizes[0] : `${sizes[0]} to ${sizes.at(-1)}`} students last time.`);
-  if (!says.length) says.push('These classes fit each other.');
+  const sizes = os.map((o) => lastSize(o, D)?.n).filter(Boolean).sort((a, b) => a - b);
   const notes = examIssues(os).map((x) => ({ exam: true, text: x.text })), note = (text) => notes.push({ text });
   if (who.second && s.gr < 9) note(`Only ${n(s.gr, 'unit')} here can be graded, and your second term needs at least 9.`);
   for (const x of of(() => true)) for (const o of x.os) {
@@ -202,7 +201,7 @@ function report({ s, l }, ctx) {
     else if (o.en === 'permission') note(`${short(o)} needs permission, so keep a backup.`); else if (o.en === 'clinic' && o === x.o) note(`${short(o)} fills by application, so keep a backup.`);
     if (o === x.o && x.os.some((y) => y.req.includes('nodrop'))) note(`${short(o)} cannot be dropped once you enroll.`);
   }
-  return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), units: s.lo, exams: s.ex, free: freeDays(os), covers: meets.length, meets, line: says.join(' '), top: s.top, core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
+  return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), units: s.lo, exams: s.ex, free: freeDays(os), covers: meets.length, meets, line: says.join(' '), sizes: sizes.length > 1 ? [sizes[0], sizes.at(-1)] : null, top: s.top, core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
 }
 // What sets each one apart, always true among those shown.
 function headline(rs, D, term) {
@@ -273,7 +272,7 @@ export function keptClash(os, D, c = CHOICES) {
   return null;
 }
 
-/** Up to three clash-free schedules that obey every choice and differ clearly: [{crns, added, label, units, exams, free, meets, line, notes: [{text, exam?}]}]. line: what it does for the student, in a sentence or two.
+/** Up to three clash-free schedules that obey every choice and differ clearly: [{crns, added, label, units, exams, free, meets, line, notes: [{text, exam?}]}]. line: what it does for the student, in a sentence or two, or ''. sizes: the smallest and the largest class last time.
  *  keep: crns that stay. skip: courses never to add. shown: courses suggested before, so that others come first. never: whole schedules ([crn]) not to offer, such as the saved ones.
  *  topics: [{word, crns}], what the student is interested in and its classes, best first.
  *  On the array: `who` (standing), `clash` (keptClash: then nothing is built until the student chooses), `crim` ({why, fixes} when it is required and no schedule has it),

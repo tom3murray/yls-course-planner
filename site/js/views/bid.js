@@ -126,8 +126,7 @@ export function mount(el, { D, store, params = [] }) {
     mountIn(root,
       h('h1', { tabindex: '-1' }, 'Bidding and add/drop'),
       open && h('p.bid-now', `Bidding for ${termLabel(follow)} is open until ${day(next, next.end)}. `, h('a', { href: '#/plan' }, `Check your plan for ${termLabel(follow)}`), guess()),
-      h('p.bid-now', now.text), now.more && h('p', now.more),
-      h('div.bid-cols', h('div',
+      h('div.bid-cols', h('div', h('p.bid-now', now.text), now.more && h('p', now.more),
       lost.length > 0 && warn(`No longer in the catalog, so ${lost.length === 1 ? 'it is' : 'they are'} left off your list: ${lost.map((c) => gone.get(c) ?? 'CRN ' + c).join(', ')}. Check YLS:Courses.`),
       !list.length ? h('section', h('p', `You have no ${name} classes yet.`), h('a.btn.primary', { href: '#/next' }, `Choose ${name} classes`))
         : ['before', 'bidding'].includes(phase.id) ? ranking(s, list) : results(s, list, phase.id !== 'review')),
