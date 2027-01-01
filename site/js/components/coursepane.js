@@ -9,11 +9,12 @@ import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
-/** What the course usually is, in one line: "Usually 4 units, exam, probably at most 40% get Honors". */
+const HONORS = { '40% Honors cap': 'At most 40% can get Honors', 'Likely 40% Honors cap': 'Probably at most 40% can get Honors', 'Honors cap if over 15': 'If more than 15 enroll, at most 40% can get Honors', 'No Honors cap': 'No limit on Honors', 'Usually no Honors cap': 'Usually no limit on Honors' };
+/** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% can get Honors." */
 export function usualLine(g, D) {
-  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).plain, often = l.length > 1;
-  const u = most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, often ? cap.replace(/^Usually /, '') : cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
-  return often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1);
+  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
+  const u = most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  return [often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), HONORS[cap]].filter(Boolean).join('. ') + '.';
 }
 
 // A double click: its second half lands on whatever stands there once the pane has opened, be it a button. It does nothing, and selects no text.
@@ -52,21 +53,19 @@ export function openCourse(g, ctx, stay) {
   opened = performance.now();
   if (pane) { if (pane.id !== g.id) pane.show(g); if (!stay) pane.focus(); return pane.close; }
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
-  let now = g, y, rest, seen, foot, grid, line; const top = () => rowOf(now.id)?.getBoundingClientRect().top;
-  const draw = () => { mountIn(grid, historyGrid(now, D)); line.textContent = usualLine(now, D) + '.'; };
+  let now = g, foot, grid, line;
+  const draw = () => { mountIn(grid, historyGrid(now, D)); line.textContent = usualLine(now, D); };
   const fill = () => { grid = h('div'); line = h('p'); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, foot); draw(); };
-  y = top(); fill();
+  fill();
   const close = dialog(g.title, body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already
   if (d.matches('.side')) {
-    pane = { id: g.id, close, focus: () => d.querySelector('.dialog-head button').focus(), show(x) { now = x; pane.id = x.id; d.querySelector('.dialog-head h2').textContent = x.title; d.setAttribute('aria-label', x.title); fill(); d.scrollTop = 0; markRow(); y = top(); rest = seen = scrollY; } };
+    pane = { id: g.id, close, focus: () => d.querySelector('.dialog-head button').focus(), show(x) { now = x; pane.id = x.id; d.querySelector('.dialog-head h2').textContent = x.title; d.setAttribute('aria-label', x.title); fill(); d.scrollTop = 0; markRow(); } };
     markRow(); if (stay) rowOf(g.id)?.focus({ preventScroll: true });
     d.addEventListener('keydown', (e) => { const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!by || !ctx.step || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return; e.preventDefault(); ctx.step(by, now.id); });
   }
-  // The list gets narrower and wide again, and its rows change height. Who did not scroll meanwhile finds the row exactly where it was.
-  const look = () => { if (d.open) seen = scrollY; }; setTimeout(() => { if (!d.isConnected) return; rest = seen = scrollY; addEventListener('scroll', look, { passive: true }); }, 100); const back = () => { const t = top(); if (t != null && Math.abs(t - y) < 200) scrollBy(0, t - y); };
   const off = store.subscribe((_, what) => { if (what !== 'note') foot.paint(); }); addEventListener('sizes-changed', draw); if (!sizesLoaded()) loadSizes();
   d.addEventListener('close', () => {
-    const beside = !!pane; pane = null; markRow(); off(); removeEventListener('scroll', look); removeEventListener('sizes-changed', draw); if (y != null && seen != null && Math.abs(seen - rest) < 2) requestAnimationFrame(() => { back(); requestAnimationFrame(back); });
+    const beside = !!pane; pane = null; markRow(); off(); removeEventListener('sizes-changed', draw);
     const row = rowOf(now.id), at = document.activeElement; if (beside && row && !row.contains(at) && (at === document.body || at.closest('.crow'))) (row.contains(from) ? from : row).focus({ preventScroll: true }); // back to the row that was open last. The browser itself goes back to the first one
   });
   return close;
