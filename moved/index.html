@@ -47,7 +47,7 @@ h1 { font-size: 1.6em; line-height: 1.2 }
   try { s = JSON.parse(raw); } catch { /* kept, and offered as a file below */ }
   const good = isObj(s) && s.v === 1, filled = (o) => Object.values(isObj(o) ? o : {});
   const some = (p) => filled(p).some((l) => Array.isArray(l) && l.length);
-  const holds = raw && (!good || some(s.plan) || [s.notes, s.interest, s.bids].some((o) => filled(o).length) || filled(s.profile).some((v) => (v && typeof v === 'object' ? Object.keys(v).length : v)) || (Array.isArray(s.plans?.list) && s.plans.list.some((p) => some(p?.plan)))
+  const size = (o) => filled(o).length > 0, holds = raw && (!good || ['room', 'blackletter', 'season'].some((k) => (s.prefs?.[k] && Object.keys(s.prefs[k]).length)) || some(s.plan) || [s.notes, s.interest, s.bids].some((o) => filled(o).length) || filled(s.profile).some((v) => (v && typeof v === 'object' ? Object.keys(v).length : v)) || (Array.isArray(s.plans?.list) && s.plans.list.some((p) => some(p?.plan) || size(p?.want?.interest)))
     || filled(s.sched).some((x) => Array.isArray(x?.list) && x.list.some((l) => l?.picks?.length || l?.out?.length)));
   if (!holds) return open(hash);
 

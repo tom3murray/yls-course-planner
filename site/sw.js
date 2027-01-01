@@ -166,15 +166,15 @@ async function code(event, url) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     // Pages already open got their files from the browser's cache. Look at those before asking the server again.
-    const held = (await state()).current ? null : await collect('force-cache').then((c) => c.name, () => null);
-    await snapshot().catch(() => {}); // a file may be missing there. This worker is needed all the same, and every visit tries again
+    const first = !(await state()).current, held = first && await collect('force-cache').then((c) => c.name, () => null);
+    if (first) await snapshot().catch(() => {}); // later ones are checked and announced when a page opens. A file may be missing there. This worker is needed all the same, and every visit tries again
     if (held && (await state()).current) { const s = await state(); s.adopt = held === s.current; await save(); }
     // Save the course list too, so the first visit is enough to work offline.
     await Promise.allSettled(['core', 'next'].map((f) => download(`${ROOT}data/${f}.json`)));
   })().catch(() => {}).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
-  const s = await state(), fresh = [];
+  statePromise = null; const s = await state(), fresh = []; // the worker before this one may have written since
   if ('adopt' in s) { // first visit: pages that run exactly the saved version may use it at once, others are offered a reload
     for (const c of await clients.matchAll({ type: 'window', includeUncontrolled: true })) if (!s.clients[c.id]) { fresh.push(c.id); if (s.adopt) s.clients[c.id] = { v: s.current, at: Date.now() }; }
     const same = s.adopt; delete s.adopt; await save();

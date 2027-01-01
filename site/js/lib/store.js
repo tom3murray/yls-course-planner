@@ -36,8 +36,8 @@ export function migrate(s) {
   if ('credit' in p) b.profile.credit = { ...keep(p.credit, (_, k) => !CREDIT.includes(k)), ...cleanCredit(p.credit) };
   b.interest = keep(s.interest, (v) => !!v && typeof v === 'string');
   b.notes = keep(s.notes, (v) => typeof v === 'string');
-  for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
-    const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i] ?? `Schedule ${i + 1}`, picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{3,12}$/.test(c)), ...(l.out && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{3,12}$/.test(c)) }) }));
+  b.sched = {}; for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
+    const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i] ?? `Schedule ${i + 1}`, picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{3,12}$/.test(c)), ...(l.out != null && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{3,12}$/.test(c)) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
     b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
   }
@@ -85,20 +85,24 @@ export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
 }
 /** A finished term that this page's older course list still has ahead. Its record belongs to newer pages, so update() lets nothing here change it. */
 const ahead = (s, t) => !!cat && t >= cat.next && !!s.sched[t]?.done;
+/** Whether a term is over and its record still to be written. Also when it was written and a tab with the code of before January 2, 2027, which could still change it, emptied it: the schedule tells what was there. */
+export const due = (s, t, next) => { const x = s.sched[t]; return t < next && !isAway(s, t) && !(s.profile.start && t < s.profile.start) && (!x.done || (!x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length))); };
 /** Writes the record of a term that is over into every version of the plan. Also for a copy from elsewhere (lib/copied.js). */
 export function finish(s, t, D) {
+  delete s.sched[t].done;
   const back = (p, { from, crn, live, ...e }) => { if (from >= D.next && !p[from]?.some((x) => x.g === e.g)) (p[from] ??= []).push(e); return false; }; // to the later term it was planned for
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, D, p[t] ?? []).filter((e) => !(e.crn && off[e.crn] === 'wait') || back(p, e))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
   const class_ = (l, e) => l.find((y) => y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
-  plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); s.sched[t].done = 1; for (const p of s.plans.list) delete p.seen; // those were this term's classes
+  plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); s.sched[t].done = 1; if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // those were this term's classes
 }
+/** A finished term that the student has just emptied in My plan stays empty. */
+function cleared(was, s) { const some = (x, t) => x.plans.list.some((p) => p.plan?.[t]?.length); for (const [t, x] of Object.entries(s.sched)) if (x.done) { if (some(s, t)) delete x.none; else if (some(was, t)) x.none = 1; } }
 function tend(s) {
   if (!cat) return;
   for (const [t, x] of Object.entries(s.sched)) {
     if (ahead(s, t)) continue; const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
     Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
-    if (t >= cat.next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
-    finish(s, t, cat);
+    if (due(s, t, cat.next)) finish(s, t, cat);
   }
 }
 // A course is in the plan once: on next semester's schedule it leaves its later term (`from`), and returns there when taken off it, unless that was done in My plan. A later copy added meanwhile is a repeat on purpose.
@@ -142,9 +146,12 @@ export function applyAliases(D) {
   const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (m.size && go(structuredClone(get()))) update('renamed courses', go);
 }
 // Whether something in a saved state had to be left out because it has the wrong form.
-const lost = (r, m) => ['interest', 'notes', 'sched', 'bids', 'plan'].some((k) => r[k] != null && (!isObj(r[k]) || Object.keys(r[k]).length > Object.keys(m[k]).length)) || Object.values(r.plan ?? {}).flat().length > Object.values(m.plan).flat().length;
+const lost = (r, m) => { const kept = JSON.stringify(m); return (JSON.stringify(r).match(/"(?:[^"\\]|\\.)*"/g) ?? []).some((word) => !kept.includes(word)); };
 // Reads stored text. null: nothing there, or nothing that can be read.
-const load = (raw) => { let r = null, m = null; try { r = JSON.parse(raw); m = isObj(r) ? migrate(r) : null; } catch {} seen = raw; newer = r?.v > 1; bad = raw && (!m || lost(r, m)) ? raw : null; return m; };
+const load = (raw) => { let r = null, m = null; try { r = JSON.parse(raw); m = isObj(r) ? migrate(r) : null; } catch {} seen = raw; newer = r?.v > 1; bad = raw && (!m || lost(r, m)) ? raw : null; spoilt = m ? null : raw || null; return m; };
+let spoilt = null;
+/** The stored text when nothing in it could be read, so that the page does not look like a first visit without a word. */
+export const unreadable = () => get() && spoilt;
 export const get = () => { if (!mem) { const raw = read(); mem = (raw === undefined ? null : load(raw)) ?? blank(); base = snap(); } return mem; };
 // Another tab may have saved since (a sleeping tab gets no storage events). Start from its data, and add what this tab could not save yet.
 const fresh = () => {
@@ -214,7 +221,7 @@ function rewrites(was, now, but) {
 const ended = (text) => Object.values(JSON.parse(text).sched).filter((x) => x.done).length;
 // update('what', (s) => { mutate s }) returns undo.
 export function update(what, fn) {
-  const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
+  const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); cleared(JSON.parse(before), mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   if (locked() || rewrites(JSON.parse(before), norm(mem))) { mem = migrate(JSON.parse(before)); if (reread) emit('other tab'); tell('store-newer'); return () => {}; }
   const back = change(before, after, what), old = seen; back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what);

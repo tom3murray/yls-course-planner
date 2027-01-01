@@ -30,10 +30,19 @@ export default {
     await line(s).getByRole('link').click(); await s.page.getByText(/also keep the link in an email/).waitFor(); if (process.env.SHOT) await s.page.screenshot({ path: process.env.SHOT + 'data.png', fullPage: true });
     await s.page.evaluate(async () => (await import('./js/lib/copied.js')).markCopy('link')); await s.goto(''); await s.page.reload(); await t.ready(s.page); await s.page.waitForTimeout(500); assert.equal(await line(s).count(), 0);
     const c = await t.open({ state: seeded() }); await c.goto(''); await c.page.waitForTimeout(500); assert.equal(await line(c).count(), 0);
-    const app = await t.open({ userAgent: iphone, width: 390 }); await app.context.addInitScript(() => { navigator.standalone = true; }); await app.goto('data'); await app.page.getByText(/Nothing is saved in this app yet/).waitFor();
+    const app = await t.open({ userAgent: iphone, width: 390 }); await app.context.addInitScript(() => { navigator.standalone = true; }); await app.goto('data'); await app.page.getByText(/Nothing is saved in this app yet/).waitFor(); await t.nav(app.page, ''); await app.page.getByRole('link', { name: 'Bring it here' }).waitFor(); assert.equal(await c.page.getByRole('link', { name: 'Bring it here' }).count(), 0);
   },
   async 'a page older than what is saved says so, changes nothing, and offers a reload'(t) {
-    const state = { ...seeded(), v: 2, later: { a: 1 } }, s = await t.open({ state }); await s.goto('next'); await add(s.page).click(); const note = s.page.getByRole('alert').filter({ hasText: 'out of date' }); await note.waitFor(); if (process.env.SHOT) await s.page.screenshot({ path: process.env.SHOT + 'old.png' });
+    const state = { ...seeded(), v: 2, later: { a: 1 } }, s = await t.open({ state }); await s.goto('next'); await add(s.page).click(); const note = s.page.getByRole('alert').filter({ hasText: 'out of date' }); await note.waitFor(); if (process.env.SHOT) await s.page.screenshot({ path: process.env.SHOT + 'old.png' }); await s.page.waitForTimeout(200); assert.doesNotMatch(await s.page.evaluate(() => [...document.querySelectorAll('.toast,[role=status],[aria-live]')].map((e) => e.textContent).join()), /Added|removed/, 'nothing says that it was done');
     assert.deepEqual(await stateOf(s.page), JSON.parse(JSON.stringify(state))); await note.getByRole('button', { name: 'Reload' }).click(); await t.ready(s.page); assert.deepEqual(await stateOf(s.page), JSON.parse(JSON.stringify(state)));
+  },
+  async 'what cannot be read is said, and can be downloaded as it is'(t) {
+    const s = await t.open(); await s.goto(''); await s.page.evaluate((k) => localStorage.setItem(k, '{"v":1,"notes":{"evid'), KEY); await s.page.reload(); await t.ready(s.page); const note = s.page.getByRole('alert').filter({ hasText: 'could not be read' }); await note.waitFor();
+    const [file] = await Promise.all([s.page.waitForEvent('download'), note.getByRole('button', { name: 'Download' }).click()]); assert.equal(file.suggestedFilename(), 'yls-planner-saved.txt'); assert.deepEqual(s.problems, []);
+  },
+  async 'closing the window of a class never undoes the note that another tab wrote'(t) {
+    const g = sample().group, s = await t.open({ state: seeded() }); await s.goto('next'); const p = s.page; await p.locator('.offer-title').first().click(); const box = p.locator('#offer-note'); await box.waitFor();
+    const other = await s.context.newPage(); await other.goto(p.url()); await t.ready(other); await other.evaluate(async () => { const S = await import('./js/lib/store.js'), D = S.catalog(); for (const x of D.groups) S.get().notes[x.id] ?? 0; S.update('note', (s) => { for (const x of D.groups) s.notes[x.id] = 'from tab two'; }); });
+    await p.waitForFunction(() => document.querySelector('#offer-note').value === 'from tab two'); await p.keyboard.press('Escape'); await p.waitForTimeout(700); assert.ok(Object.values((await stateOf(p)).notes).every((x) => x === 'from tab two'), g);
   },
 };
