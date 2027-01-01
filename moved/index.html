@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- What the old address shows after the site has moved (docs/MOVING.md). It is the whole page: it loads nothing else, and scripts/moved.mjs puts the new address in place of https://new.address/.
+     It reads what this browser saved here and never changes or deletes it, so it may stay up for years. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YLS Course Planner has moved</title>
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<link rel="canonical" href="https://new.address/">
+<meta property="og:title" content="YLS Course Planner">
+<meta property="og:description" content="Plan next semester and all of law school. Unofficial and student-run.">
+<meta property="og:url" content="https://new.address/">
+<meta property="og:image" content="https://new.address/og.png">
+<style>
+body { font: 17px/1.5 system-ui, sans-serif; max-width: 34em; margin: 12vh auto; padding: 0 20px; overflow-wrap: anywhere }
+h1 { font-size: 1.6em; line-height: 1.2 }
+#do { display: flex; flex-wrap: wrap; gap: 10px }
+#do button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid #00356b; background: none; color: inherit; cursor: pointer }
+#do button:first-child { background: #00356b; color: #fff }
+@media (prefers-color-scheme: dark) { #do button { border-color: #7fa6d6 } }
+</style>
+</head>
+<body>
+<main>
+<h1>The course planner has moved</h1>
+<p>Its new address is <a id="new" href="https://new.address/">https://new.address/</a>. Please change your bookmark.</p>
+<p id="say" role="status"></p>
+<div id="do"></div>
+</main>
+<script>
+(async () => {
+  const NEW = document.getElementById('new').href, KEY = 'yls-planner.v1', SENT = 'yls-planner.moved', hash = location.hash.startsWith('#/') ? location.hash : '';
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } }; // null also when storage is off
+  const open = (to) => location.replace(NEW + to);
+  const show = (text, ...buttons) => {
+    document.getElementById('say').textContent = text;
+    document.getElementById('do').replaceChildren(...buttons.map(([name, run]) => Object.assign(document.createElement('button'), { type: 'button', textContent: name, onclick: run })));
+  };
+  // The offline copy of the old site has done its work. What the student saved is not in it.
+  const here = new URL('./', location.href).href;
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === here) await r.unregister(); } catch { /* no workers here */ }
+  try { for (const n of await caches.keys()) if (n.startsWith('ylscp-')) await caches.delete(n); } catch { /* no caches here */ }
+
+  const raw = read(KEY), isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x); let s = null;
+  try { s = JSON.parse(raw); } catch { /* kept, and offered as a file below */ }
+  const good = isObj(s) && s.v === 1, filled = (o) => Object.values(isObj(o) ? o : {});
+  const some = (p) => filled(p).some((l) => Array.isArray(l) && l.length);
+  const holds = raw && (!good || some(s.plan) || [s.notes, s.interest, s.bids].some((o) => filled(o).length) || filled(s.profile).some((v) => (v && typeof v === 'object' ? Object.keys(v).length : v)) || (Array.isArray(s.plans?.list) && s.plans.list.some((p) => some(p?.plan)))
+    || filled(s.sched).some((x) => Array.isArray(x?.list) && x.list.some((l) => l?.picks?.length || l?.out?.length)));
+  if (!holds) return open(hash);
+
+  const at = +read(KEY + '.at') || 0; let sum = 5381; for (let i = 0; i < raw.length; i++) sum = (sum * 33 + raw.charCodeAt(i)) | 0;
+  // The link that the site itself makes for another device: encodeShare() in site/js/lib/share.js, and the limit of decodeShare(), MAX_BACKUP. null: too long for it.
+  async function link() {
+    let bytes = new TextEncoder().encode(JSON.stringify(['b', s, 2, ...(at ? [at] : [])])), kind = '0'; if (!good) return null;
+    try { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); kind = '1'; } catch { /* an old browser: send it as it is */ }
+    let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    t = kind + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return t.length > 150000 ? null : '#/data/' + t;
+  }
+  const to = await link();
+  const bring = () => { try { localStorage.setItem(SENT, JSON.stringify({ at: Date.now(), sum })); } catch { /* then it is brought again next time */ } open(to); };
+  const file = ['Download my plan', () => { // the backup file of the site: makeBackup() in share.js. What cannot be read goes into the file as it is
+    const text = good ? JSON.stringify({ app: 'yls-course-planner', format: 2, saved: new Date().toISOString(), ...(at && { changed: at }), state: s }, null, 1) : raw;
+    const a = Object.assign(document.createElement('a'), { download: good ? 'yls-planner-backup.json' : 'yls-planner-saved.txt', href: URL.createObjectURL(new Blob([text], { type: good ? 'application/json' : 'text/plain' })) }); document.body.append(a); a.click(); a.remove();
+  }];
+  const follow = /^#\/(s|data|course|prof)\/./.test(hash) && hash !== '#/data/backup'; // someone sent this link, or it leads to one page
+  let sent = null; try { sent = JSON.parse(read(SENT)); } catch { /* not sent */ }
+  const same = sent?.sum === sum, go = [follow ? 'Open the link' : 'Open the new address', () => open(hash)];
+
+  if (follow && same) return open(hash);
+  if (!good) return show('What you saved here could not be read, so it cannot be brought over. It is still in this browser, and you can download it as it is.', go, file);
+  if (!to) return show('Your plan is saved here, at the old address. It is too large to bring over by itself. Download it, then load the file at the new address.', file, follow ? go : ['Load the file at the new address', () => open('#/data/backup')]);
+  if (follow) return show('Your plan is still saved here, at the old address.', ['Bring my plan to the new address', bring], go);
+  if (same) return show(`Your plan was sent to the new address on ${new Date(sent.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. If it is not there, bring it again.`, go, ['Bring it again', bring], file);
+  show('Your plan is coming with you.'); bring();
+})();
+</script>
+</body>
+</html>
