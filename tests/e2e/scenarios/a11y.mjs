@@ -111,8 +111,8 @@ export default {
   },
   async 'without a mouse: meet a requirement and filter all courses'(t) {
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' } } }), p = s.page; await s.goto('plan');
-    await tabTo(p, /^button: Criminal Law/); await press(p, 'Enter'); await p.locator('dialog[open]').waitFor(); await tabTo(p, /^button: Add /); const what = (await focus(p)).slice(12); await press(p, 'Enter'); await p.waitForTimeout(200); assert.match(await focus(p), /^button: Remove /); await tabTo(p, /^button: Done/); await press(p, 'Enter'); await p.waitForTimeout(200);
-    assert.match(await focus(p), /^button: Criminal Law.*chosen/, `the requirement now says so, after ${what}`);
+    await tabTo(p, /^button: Criminal Law/); await press(p, 'Enter'); await p.locator('dialog[open]').waitFor(); await tabTo(p, /^button: Add /); const what = (await focus(p)).slice(12); await press(p, 'Enter'); await p.waitForTimeout(200);
+    assert.match(await focus(p), /^button: Criminal Law.*Chosen: /, `the requirement now says so, after ${what}`);
     await nav(p, 'courses'); await tabTo(p, /^button: Filters/); await press(p, 'Enter'); await press(p, 'Tab'); assert.match(await focus(p), /^button: .*Any term/); await press(p, 'Enter'); await press(p, 'Tab'); await press(p, 'Space'); assert.ok(await p.locator('#f-when').isVisible()); await press(p, 'Escape'); await p.waitForTimeout(200); assert.equal(await p.getByRole('button', { name: /^Remove filter/ }).count(), 1);
     await tabTo(p, /^button: Remove filter/); await press(p, 'Enter'); await p.waitForTimeout(150); assert.match(await focus(p), /^button: Filters/);
   },
