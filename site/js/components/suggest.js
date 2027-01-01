@@ -42,7 +42,7 @@ export function openScheduleBuilder({ D, store }) {
   // Only what the student chose is remembered, and nothing else is ever changed. An older version saved its settings in `c`.
   const own = { ...(saved.own ?? (saved.c?.off?.length ? { off: saved.c.off } : {})) };
   const chose = { ...saved.kept }, isIn = (x) => markOf(of(x), store.get()) === 'in'; // chose: crn -> whether the student wants it in every backup. One they are in always stays
-  let { keep, choices: c, fresh, beyond } = openWith({ D, state: store.get(), keep: now, own, kept: chose, closed }), seen = [], use = [], out = [], desc = null, close, asked = false; const swap = new Map(), real = (x) => swap.get(x) ?? x; // swap: another section the student took instead, so that two classes can stay
+  let { keep, choices: c, fresh, beyond } = openWith({ D, state: store.get(), keep: now, own, kept: chose, closed }), seen = [], use = [], out = [], desc = null, close, asked = false, shown = 0; const swap = new Map(), real = (x) => swap.get(x) ?? x; // swap: another section the student took instead, so that two classes can stay
   const save = () => { if (asked) store.update('suggest settings', (s) => { const { year, ...rest } = s.prefs.suggest ?? {}; s.prefs.suggest = { ...rest, own, ...(Object.keys(chose).length && { kept: chose }) }; }); };
 
   const nicks = new Map(); for (const o of D.byTerm.get(term)) { const k = shortTitle(o.title); nicks.set(k, (nicks.get(k) ?? new Set()).add(lineOf(o, D).g)); }
@@ -71,9 +71,9 @@ export function openScheduleBuilder({ D, store }) {
   const questions = h('div.sg-ask',
     asks && ask('What year of law school are you in now?', years.map((y) => [y.start, y.label]), isYear, (v) => { setYear(v); again(); }),
     !alone() && now.some((x) => !isIn(x)) && ask('Keep in every schedule', now.filter((x) => !half.has(x) && !isIn(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); if (isFull(now.map(of), store.get())) { for (const x of now) if (x === v || half.get(x) === v) chose[x] = keep.includes(x); asked = true; } swap.clear(); fresh = false; again(); }),
+    h('div.sg-q', h('label', { for: 'sg-about' }, 'Interested in ', h('span.muted', '(optional)')), about),
     h('div.sg-hours', hour('No class before', 'from', [540, 600, 720]), hour('No class after', 'until', LATEST)),
-    ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })),
-    h('div.sg-q', h('label', { for: 'sg-about' }, 'Interested in ', h('span.muted', '(optional)')), about), more);
+    ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })), more);
 
   // ---- the schedules
   const results = h('div.sg-out'), back = h('button.btn.sg-back', { type: 'button', hidden: true, onClick: () => { questions.scrollIntoView({ block: 'start' }); questions.querySelector('button,input').focus({ preventScroll: true }); } }, 'Change my answers'), body = h('div.sg', questions, h('div.sg-right', results, back));
@@ -100,9 +100,9 @@ export function openScheduleBuilder({ D, store }) {
   const fact = (n, text) => h('div', h('strong', String(n)), ` ${text}`);
   function card(r, i, rs) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join()), plan = backup().length > 0;
-    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
-      h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), workCount(os, c.papers).map((x) => fact(...x))),
-      r.line && h('p.sg-line', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
+    return h('li' + (i === shown ? '.is-on' : ''), h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
+      h('div.sg-sum', fact(r.units, (r.units === 1 ? 'unit' : 'units') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : '')), workCount(os, c.papers).map((x) => fact(...x))),
+      (r.pick || r.line) && h('p.sg-line', r.pick && h('strong', r.pick), ' ', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // A class says who, when, exam or paper, and how many took it. Its name opens the rest. A clinic is one class.
       h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.filter((o) => lineOf(o, D) === o || !os.includes(lineOf(o, D))).map((x) => { const o = os.some((y) => y !== x && lineOf(y, D) === x) ? wholeOf(x, D) : x, own = mine.includes(o.crn), mark = now.includes(o.crn) && markOf(o, store.get()), lost = D.byTerm.get(term).some((x) => x.g === o.g && markOf(x, store.get()) === 'out'), twin = !now.includes(o.crn) && (own || lost || now.some((x) => of(x).g === o.g)); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', h('div', h('span', title(o), ' ', h('span', who(o)))),
@@ -111,9 +111,13 @@ export function openScheduleBuilder({ D, store }) {
       r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
       h('div.sg-use', saved != null ? h('p.sg-saved', { tabindex: '-1', 'data-f': 'use' + i }, icon('check'), `Saved as ${said(x.list[saved].name)}`) : h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${plan ? said(x.list[at].name) : label(at)} with this` : at === x.active ? 'Use this schedule' : plan ? `Save as ${said(called(r))}` : `Use as ${label(at)}`))));
   }
+  // On a phone the schedules stand side by side as small weeks, and the one that is pressed stands under them.
+  const tabs = (rs) => rs.length > 1 && h('div.sg-tabs', { role: 'group', 'aria-label': 'Schedule to show' }, rs.map((r, i) => { const os = r.crns.map(of), all = colorsOf(rs);
+    return h('button', { type: 'button', 'data-f': 't' + i, 'aria-pressed': String(i === shown), onClick: (e) => { shown = i; [...e.currentTarget.parentNode.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); [...results.querySelector('.sg-list').children].forEach((l, k) => l.classList.toggle('is-on', k === i)); } },
+      h('strong', r.label), miniWeek(os, { color: new Map(os.map((o) => [o.g, all[o.g]])) }), h('span', [n(r.units, 'unit') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : ''), ...workCount(os, c.papers).map((x) => x.join(' '))].map((t) => h('span', t)))); }));
   const toLead = () => results.querySelector('p').focus({ preventScroll: true });
   function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(real(x))); fresh = false; } seen = []; made.clear(); f.patch ? change(f.patch) : paint(true); toLead(); }
-  const fixes = (l) => l.length > 0 && h('div.row', l.map((f) => h('button.btn', { type: 'button', onClick: () => fix(f) }, f.label)));
+  const fixes = (l, more) => (l.length > 0 || more) && h('div.row', l.map((f) => h('button.btn', { type: 'button', onClick: () => fix(f) }, f.label)), more);
   function again() { seen = []; made.clear(); paint(true); }
   function choose({ a, b, twin, both }) { // two kept classes at the same time: the student decides, we never do
     const key = (o) => now.find((x) => real(x) === o.crn), without = (o) => { keep = keep.filter((x) => x !== key(o)); again(); toLead(); }, nick = (o) => (twin ? `the section with ${who(o)}` : nickOf(o));
@@ -122,10 +126,11 @@ export function openScheduleBuilder({ D, store }) {
         both.map(({ from, to, ask }) => h('div', h('button.btn', { type: 'button', onClick: () => { swap.set(key(from), to.crn); again(); toLead(); } }, `Keep both, with ${nickOf(to)} taught by ${who(to)}`), h('p.small.muted', `${meets(to.m) || 'No set time'}${ask ? `. ${wayOf(to, { D })?.text ?? 'Limited seats'}` : ''}`))))];
   }
   const quoted = (l) => l.map((m) => `“${m.word}”`), cap = (t) => t[0].toUpperCase() + t.slice(1), low = (t) => t[0].toLowerCase() + t.slice(1), inline = (o, text) => h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, look) }, text);
+  const builder = (l) => h('button.btn.link', { type: 'button', 'data-f': 'ask', onClick: () => { withThese(l.map((o) => o.crn)); again(); toLead(); results.scrollIntoView({ block: 'start' }); } }, l.length > 1 ? 'Build schedules with these' : 'Build schedules with it');
   function whys(topics) { // what keeps each class out: one line for a reason, with every class it is true of
     const by = new Map(), all = new Map(topics.flatMap((t) => t.left).map((y) => [y.o, y])); for (const { o, why } of all.values()) { const l = by.get(why) ?? by.set(why, []).get(why); l.push(o); }
     const name = (o) => { const t = nameOf(wholeOf(o, D), D); return [...all.keys()].some((x) => x !== o && nameOf(wholeOf(x, D), D) === t && all.get(x).why !== all.get(o).why) ? `${t} (${who(o)})` : t; };
-    return all.size > 0 && h('ul.sg-whys', { role: 'list' }, [...by].map(([why, l]) => h('li', h('span.muted', `${cap(why.replace(/^is /, ''))}: `), [...new Map(l.map((o) => [name(o), o]))].map(([t, o], i) => [i > 0 && '; ', inline(o, t)]))));
+    return all.size > 0 && h('ul.sg-whys', { role: 'list' }, [...by].map(([why, l]) => h('li', h('span.muted', `${cap(why.replace(/^is /, ''))}: `), [...new Map(l.map((o) => [name(o), o]))].map(([t, o], i) => [i > 0 && '; ', inline(o, t)]), why === 'would fit too' && [' ', builder(l.slice(0, 3))])));
   }
   /** The first class an interest stands for, when it runs this term and My plan has it later. We never move it by ourselves, and say so. */
   const waits = (list) => list.flatMap((t) => { const first = t.crns[0], y = [...out.missed, ...(out.more ?? [])].find((x) => x.word === t.word)?.left?.find((x) => x.o.crn === first && /^is in your plan/.test(x.why)); return y ? [y] : []; });
@@ -141,13 +146,18 @@ export function openScheduleBuilder({ D, store }) {
     const mention = (o) => { const t = list.filter((x) => x.told.includes(o.crn)); return !only && t.length && !list.some((x) => x.crns.includes(o.crn) && !t.includes(x)) ? ` Its description mentions ${joined(quoted(t))}.` : ''; }; // why it stands here, when its title does not say
     const catches = open ? (many ? 'each with a catch' : 'with a catch') : 'but not open to everyone';
     return h('div.sg-asks', h('p', top ? `${top} ${only ? `${many ? 'These mention' : 'This mentions'} it in the description, ${catches}:` : `${many ? 'These are' : 'This is'} possible, ${catches}:`}` : 'Not in these, because not open to everyone:'), h('ul', { role: 'list' }, out.asks.map(({ o, why, where }) => h('li', title(o), h('span.small.muted', `${who(o)}. ${meets(o.m) || 'No set time'}. ${how(o, why, where)}.${mention(o)}`)))),
-      h('button.btn.link', { type: 'button', 'data-f': 'ask', onClick: () => { withThese(out.asks.map((y) => y.o.crn)); again(); toLead(); results.scrollIntoView({ block: 'start' }); } }, out.asks.length > 1 ? 'Build schedules with these' : 'Build schedules with it'));
+      builder(out.asks.map((y) => y.o)));
+  }
+  function rest(list) { // what else there is, in one place: classes one has to ask for, then the others on the interest. Open only when a class of the student's own list is among them
+    const asks = !out.missed.some((m) => m.asked) && asksBox(), others = out.more?.length > 0 && whys(out.more); if (!asks && !others) return null;
+    const met = list.filter((t) => !t.work && !out.missed.some((m) => m.word === t.word)), mine = out.asks.some(({ o }) => !list.some((t) => t.crns.includes(o.crn)));
+    return mine && asks ? [asks, others && h('details.sg-more', h('summary', `Other classes on ${joined(quoted(out.more))}`), others)] : h('details.sg-more', h('summary', met.length ? `Other classes on ${joined(quoted(met))}` : 'Other classes'), asks, others);
   }
   function paint(speak) { // after a save nothing is built anew: the cards stay where they are
     const kept = !speak && made.size > 0 && out.length > 0;
     for (const f of syncs) f(); const at = results.contains(document.activeElement) && document.activeElement.dataset.f, list = read(own.about), lists = schedOf(term, store.get()).list.map((l) => l.picks).filter((l) => l.length);
     const gone = groupsOf(now, D).filter((g) => !groupsOf(keep, D).includes(g)), plan = backup();
-    if (!kept) out = buildSchedules({ D, state: store.get(), choices: c, keep: keep.map(real), skip: plan.length ? [] : gone, shown: [...new Set(seen.flatMap((r) => r.chosen))], never: [...lists, ...seen.map((r) => r.crns)], topics: list, fixes: !seen.length && !use.length, seen, backup: use.length ? [] : plan, use, nick: nickOf });
+    if (!kept) { if (speak) shown = 0; out = buildSchedules({ D, state: store.get(), choices: c, keep: keep.map(real), skip: plan.length ? [] : gone, shown: [...new Set(seen.flatMap((r) => r.chosen))], never: [...lists, ...seen.map((r) => r.crns)], topics: list, fixes: !seen.length && !use.length, seen, backup: use.length ? [] : plan, use, nick: nickOf }); shown = Math.min(shown, Math.max(0, out.length - 1)); }
     if (!desc && (out.asks.length || out.some((r) => r.crns.some((x) => of(x).en !== 'open')))) loadDesc(term).then((d) => { desc = d; if (body.isConnected) paint(); }).catch(() => {}); // the way into a clinic stands in its description
     if (out.clash) { mountIn(results, choose(out.clash)); if (speak) announce(results.querySelector('p').textContent); return; }
     const held = keep.map((x) => of(real(x))), { lead, then } = leadOf(out, { D, state: store.get(), c, held, use: use.length > 0, fresh, full: isFull(now.map(of), store.get()), own: now.map(of), others: seen.length > 0, beyond, alone: alone(), nick: plan.length ? nickOf : undefined });
@@ -155,14 +165,14 @@ export function openScheduleBuilder({ D, store }) {
     const box = body.closest('dialog'); if (box) { box.querySelector('h2').textContent = titleFor(plan.length); box.setAttribute('aria-label', titleFor(plan.length)); }
     const first = (seen.length > 0 || use.length > 0) && h('button.btn', { type: 'button', 'data-f': 'first', onClick: () => { use = []; again(); toLead(); } }, 'Back to the first ones');
     mountIn(results, h('p', { tabindex: '-1' }, h('strong', lead), then.map((t) => ' ' + t)),
-      out.crim && h('div.sg-warn', h('p', icon('warn'), h('span', `${out.length > 1 ? 'None of these has' : 'This one does not have'} Criminal Law, which you need to graduate: ${out.crim.why.replace(/^(?!you )/, 'it ')}.${out.asks.filter(({ o }) => o.req.includes('crim')).slice(0, 1).map(({ o, why }) => ` The section with ${who(o)} fits: ${low(wayOf(o, { D })?.text ?? why)}.`).join('')}`)), fixes(out.crim.fixes)),
+      out.crim && h('div.sg-warn', h('p', icon('warn'), h('span', `${out.length > 1 ? 'None of these has' : 'This one does not have'} Criminal Law, which you need to graduate: ${out.crim.why.replace(/^(?!you )/, 'it ')}.${out.other ? ` The section with ${who(out.other.o)} fits: ${low(wayOf(out.other.o, { D })?.text ?? out.other.why)}.` : ''}`)), fixes(out.crim.fixes, !use.length && out.other && h('button.btn', { type: 'button', onClick: () => { withThese([out.other.o.crn]); again(); toLead(); } }, `Build with ${who(out.other.o)}’s section`))),
       (out.unused ?? []).map(({ o, why }) => h('p', title(o), ` is not in any: it ${why}.`)),
       !use.length && out.length > 0 && [...new Map(waits(list).map((y) => [y.o, y])).values()].map(({ o, why }) => h('p', title(o), ` also runs in ${termLabel(term)}, but ${why}. `, h('button.btn.link', { type: 'button', 'data-f': 'w' + o.crn, onClick: () => { withThese([o.crn]); again(); toLead(); } }, 'Build schedules with it'))),
       out.missed.map((m) => !m.o && !list.find((t) => t.word === m.word)?.wait && h('p', /\b(\w+days?|mornings?|afternoons?|evenings?|early|late|small|large|big|units?|credits?)\b/i.test(m.word) ? `“${m.word}” is not read here. Choose it with the other answers.` : `No class in ${termLabel(term)} matches “${m.word}”, so these schedules go without it. ${later(m.word)}`)), missedBox(list),
       out.who.unknown && h('p.small.muted', 'My plan has no classes for some of your earlier terms, so we may count something you already did as still needed. ', h('a', { href: '#/plan', onClick: () => close() }, 'Add them in My plan')),
-      out.length ? h('ol.sg-list', out.map((r, i) => card(r, i, out))) : fixes(out.fixes),
+      out.length ? [tabs(out), h('ol.sg-list', out.map((r, i) => card(r, i, out)))] : fixes(out.fixes),
       out.out.length > 0 && out.length > 0 && h('p.small.muted', `Not in any of these: ${out.out.slice(0, 5).map((x) => `${x.title} (${x.why})`).join('; ')}.`),
-      !out.missed.some((m) => m.asked) && asksBox(), !use.length && out.more?.length > 0 && h('details.sg-more', h('summary', `Other classes on ${joined(quoted(out.more))}`), whys(out.more)),
+      !use.length && rest(list),
       (out.length === 3 || first) && h('div.row', out.length === 3 && h('button.btn', { type: 'button', 'data-f': 'others', onClick: () => { seen = [...seen, ...out]; made.clear(); paint(true); toLead(); results.scrollIntoView({ block: 'start' }); } }, 'Show others'), first));
     if (at) results.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); if (speak) announce(results.querySelector('p').textContent);
   }
