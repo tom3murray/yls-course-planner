@@ -58,6 +58,11 @@ export const catchLine = (o, ctx) => catchesOf(o, ctx).filter((x) => !['limited'
 export function courseCatches(gid, ctx) {
   const [a, ...more] = sections(gid, ctx.D.next, ctx.D).map((o) => catchesOf(o, ctx)); return (a ?? []).filter((x) => more.every((l) => l.some((y) => y.k === x.k && y.text === x.text)));
 }
+/** What speaks against next semester for a course, for a place that offers it there: {short, long, closed}, or null. closed: nobody can simply apply any more, so it is no ordinary choice. crn: one class of it, else what is true of all. */
+export function nextCatch(gid, { D, state = get(), crn }) {
+  const l = (crn ? catchesOf(D.offering.get(`${D.next}-${crn}`), { D, state }) : courseCatches(gid, { D, state })).filter((x) => !['limited', 'yl', 'nodrop', 'noexp', 'pair', 'twin'].includes(x.k) && !x.full); if (!l.length) return null;
+  const short = l.map((x) => x.text).join('. '); return { level: 'next', short, long: `${short}.`, closed: l.some((x) => ['closed', 'only'].includes(x.k)), better: null };
+}
 /** May this page say that the schedule keeps the rules of the term? No with too many units, classes at the same time, two sections of one course, or a class this student cannot take or has taken. 'if': yes, once they get in. */
 export function sound(state, D) {
   const list = on(D.next, D, state), all = list.flatMap((o) => catchesOf(o, { D, state }));

@@ -21,9 +21,10 @@ export function progress(i) { // "Done", "Planned", "2 of 6 units"
 /** "Planned, if you get in", for a requirement that is planned but rests on something that is not settled. null when enough of it is certain. The card of the course says which one it is, and why. */
 function unsureText(i, state, D) {
   if (i.status !== 'ontrack' || i.check || i.word) return null;
-  const weak = (i.courses ?? []).filter((c) => c.on).map((c) => ({ c, k: dependsOn(effectiveTerm(state, c.term, D).entries[c.i], c.term, state, D)?.k })).filter((x) => x.k), ifs = i.ask ? ['the professor agrees'] : [];
+  const weak = (i.courses ?? []).filter((c) => c.on).map((c) => ({ c, ...dependsOn(effectiveTerm(state, c.term, D).entries[c.i], c.term, state, D) })).filter((x) => x.k), ifs = i.ask ? ['the professor agrees'] : [];
   if (!i.ask && i.have + i.planned - weak.reduce((n, { c }) => n + c.u, 0) >= i.need) return null;
   const k = ['no', 'section', 'run', 'in'].find((k) => weak.some((x) => x.k === k)); if (k === 'no') return `Not listed in ${termLabel(D.next)}`; if (k === 'section') return 'Choose a section';
+  const late = k === 'in' ? weak.filter((x) => x.late) : []; if (late.length && i.have + i.planned - late.reduce((n, { c }) => n + c.u, 0) < i.need) return late[0].text || late[0].first; // the words of its card, because nobody gets in by applying now
   if (k) ifs.unshift(k === 'run' ? 'the course runs' : 'you get in'); return ifs.length ? `Planned, if ${ifs.join(' and ')}` : null;
 }
 const FIRST = (i) => `your first ${/externship/i.test(i.byTitle ?? '') ? 'externship' : 'clinic'} in ${termLabel(i.by)}`; // the rule: before or with it
