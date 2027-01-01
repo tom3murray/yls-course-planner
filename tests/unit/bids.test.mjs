@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, ownDeadline } from '../../site/js/lib/bids.js';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -74,4 +74,12 @@ test('the second term of a yearlong class is for those who began, and the next c
   const D = (from) => ({ group: new Map([['x', { id: 'x', yl: { from }, off: ['202503', '202601', '202603', '202701'].map((t) => ({ t })) }]]) }), o = { t: '202701', g: 'x', title: 'X', en: 'clinic', yl: 1, req: [] }, today = '2027-01-01';
   assert.equal(wayIn(o, { D: D('fall'), html: '', today }), 'Only for students who took the first half in fall.');
   assert.match(wayIn(o, { D: D('spring'), html: 'Permission of the instructor required.', today }), /normally bidding for Spring 2028/);
+});
+test('a row says in a few words how a clinic stands, and never more than its details', () => {
+  const tag = (x, html, today = '2027-01-01') => wayTag(o('9', { en: 'clinic', ...x }), html, today), cv = 'Students should submit a statement of interest and a CV.';
+  assert.equal(tag({}, cv), 'Applications closed, ask the clinic'); assert.equal(tag({ en: 'permission' }, cv), 'Applications closed, ask the instructor'); assert.equal(tag({}, 'About law.'), 'Bidding is over, ask the clinic'); assert.equal(tag({}, undefined), 'Bidding is over, ask the clinic', 'before the descriptions arrive');
+  assert.equal(tag({}, cv, '2027-03-01'), 'Applications closed'); assert.equal(tag({}, cv, '2026-10-25'), null, 'while bidding is open the kind of class says how'); assert.equal(tag({ en: 'open' }, cv), ''); assert.equal(tag({ en: 'limited' }, cv), ''); assert.equal(tag({}, 'Permission of the instructors is not required.'), '');
+  const own = 'Interested students must submit an application by 5:00 p.m. on Monday, January 11th.'; assert.equal(tag({ en: 'permission' }, own), 'Apply by January 11'); assert.match(tag({ en: 'permission' }, own, '2027-01-12'), /^Applications closed, ask/);
+  const first = 'Open only to students who were enrolled in Rule of Law Clinic in the previous fall term.'; assert.equal(tag({}, first), 'Only if you were in the clinic before'); assert.match(wayIn(o('9', { en: 'clinic' }), { html: first, today: '2027-01-01' }), /^Only for students who were in the clinic before/);
+  assert.equal(askNow('202701', '2026-10-25'), false); assert.equal(askNow('202701', '2026-11-05'), true);
 });
