@@ -62,8 +62,12 @@ function settle(s, old) {
 let cat = null;
 export const catalog = () => cat;
 export function useCatalog(D) { cat = D; applyAliases(D); update('catalog', () => {}); }
+/** The name of units that stand for classes not chosen yet, in a later term. Once the term is next, its real classes are chosen, so they count no more. */
+export const UNDECIDED = 'Electives, not chosen yet';
+const real = (l) => l.filter((e) => e.custom !== UNDECIDED);
 /** The entries of a term that has a schedule: its active picks, with what the plan knows about them, then the plan's own items. live: 1 has been on the schedule, so if its section is gone the student took it out. */
 export function scheduled(s, t, D, plan = s.plan[t] ?? [], past) {
+  plan = real(plan);
   const picks = picksOf(t, undefined, s), left = plan.filter((e) => !(e.live && e.crn && !picks.includes(e.crn))), out = [];
   for (const crn of picks) {
     let g = D.offering.get(`${t}-${crn}`)?.g; if (!g && past) g = s.sched[t].g?.[crn]; if (!g) continue;
@@ -74,7 +78,7 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past) {
 }
 /** What the student took in a finished term: the schedule and their own items, or a later record. */
 export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
-  const x = s.sched[t], picks = picksOf(t, undefined, s); if (!x || x.done || (!plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn)))) return plan;
+  const x = s.sched[t], picks = picksOf(t, undefined, s); plan = real(plan); if (!x || x.done || (!plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn)))) return plan;
   const all = scheduled(s, t, D, plan, true), first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
   return (all.some((e) => e.live) && !first ? all.filter((e) => e.live || !e.g) : all).map(({ live, ...e }) => e);
 }

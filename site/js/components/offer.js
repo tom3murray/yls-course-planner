@@ -124,7 +124,7 @@ async function swapSection(o, was, ctx) {
 
 /** ctx.said: say it in words too, where the page may not show that the class was added. ctx.swap: the class whose place it takes, and ctx.swapped what follows then. */
 export function toggle(o, ctx) {
-  const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
+  const { D, store, onChange, said } = ctx, was = structuredClone(store.get()), { start } = was.profile, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
   const twin = !had && swapFor(o, ctx); if (twin) return swapSection(o, twin, ctx);
   if (otherHalf(o, D)) return wholeToggle(o, ctx, !had);
   const name = store.schedLabel(o.t), before = had ? null : withCatches().then((m) => m.notesOf(o, ctx, true).filter((x) => x.k !== 'pair'), () => []);
@@ -139,6 +139,7 @@ export function toggle(o, ctx) {
     if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
     else { if (undo.from) toast(`Moved here from ${termLabel(undo.from)} in your plan.`, { label: 'Undo', onClick: undo }); sayNext(o, ctx, (said || undo.also) && !undo.from && undo); }
   }
+  if (!had && start && o.gm !== 1) import('./reqs.js').then(({ reopened, reqsView }) => { const x = reopened(reqsView(was, D).items, reqsView(store.get(), D).items); if (x) toast(x, { label: 'Undo', onClick: undo }); }, () => {}); // too many credit/fail units: said when it happens
   onChange?.(o, !had);
 }
 export function paintAdd(btn, o, store, name, long, swap) { // swap: the class whose place it would take (swapFor)

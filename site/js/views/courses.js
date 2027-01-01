@@ -18,7 +18,7 @@ import { standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '.
 import { wayTag, askNow } from '../lib/bids.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
-import { KIND_LINE, ownMatches } from '../lib/own.js';
+import { KIND_LINE, ownMatches, UNDECIDED } from '../lib/own.js';
 import { openCourse, follow, markOpen, sameNeed } from '../components/coursepane.js';
 import { ticks } from '../components/ticks.js';
 import { loadDesc } from '../lib/data.js';
@@ -307,11 +307,13 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const found = { who: [], q: '', also: null, rows: [] }, people = h('div.cpeople', { hidden: true }), S = () => (next ? search : index.search); let readT;
   function drawPeople(q) {
     const who = q.trim() ? S().people(q) : [], was = found.who.join(); found.who = who; if (was !== who.join() && !next) invalidateRows();
-    const l = who.map((p) => D.prof.get(profId(p, D))).filter(Boolean), own = l.length ? [] : ownMatches(q); people.hidden = !l.length && !own.length;
+    const l = who.map((p) => D.prof.get(profId(p, D))).filter(Boolean), own = l.length ? [] : ownMatches(q).filter((x) => !next || (x.title !== UNDECIDED && x.kind !== 'away')); // both are for later terms
+    people.hidden = !l.length && !own.length;
     mountIn(people, own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = new Set(p.off.filter((o) => o.t === term).map((o) => o.g)).size; return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches ${n(k, 'class')} in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
   }
   // Supervised research, a journal, a course elsewhere: no list has them, so the search offers the form that My plan uses.
   async function addOwn(x) {
+    if (x.kind === 'away') return (await import('../components/dates.js')).openDates({ D, store, preset: { leave: '' } });
     const [{ openOwn }, P, N, { audit }] = await Promise.all([import('../components/own.js'), import('../lib/planops.js'), import('../lib/nextterm.js'), import('../lib/requirements.js')]);
     openOwn(next ? term : 'room', x, { D, store, places: store.termsOf().filter((t) => !P.isAway(store.get(), t)), opens: (id) => audit(store.get(), D).items.some((i) => i.id === id && i.status === 'short'),
       open: (title, body) => { const close = dialog(title, body); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); return close; },

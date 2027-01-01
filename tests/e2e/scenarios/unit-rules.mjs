@@ -32,4 +32,19 @@ export default {
     await dlg(p).getByRole('searchbox').fill('immigration law'); await p.waitForTimeout(400); const li = await dlg(p).locator('.pick-body li', { hasText: 'Immigration Law' }).first().innerText(); assert.match(li, /Too late\. Needed by Fall 2027/); assert.doesNotMatch(li, /second time counts/);
     await dlg(p).getByRole('button', { name: 'Move Immigration Law' }).click(); await dlg(p).getByRole('button', { name: /^Fall 2027/ }).click(); await dlg(p).getByRole('button', { name: 'Done' }).click(); await row(p, 'ccc').getByText(/Immigration Law, Fall 2027/).first().waitFor(); assert.deepEqual(s.problems, []); await s.close();
   },
+  async 'unit rules: a term away is found from the top of My plan and from a search, and says when one graduates'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ state: me({ 202803: [{ g: 'evidence' }] }), width, height: 844 }), p = s.page; await s.goto('plan'); await p.getByRole('button', { name: 'Change my year or a term away' }).waitFor();
+      await p.locator('[data-f="202803|add"]').click(); await dlg(p).getByRole('searchbox').fill('semester away'); await dlg(p).getByRole('button', { name: 'Choose a term away' }).click();
+      await dlg(p).getByText(/you would graduate in Fall 2029/).waitFor(); assert.ok(await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).isChecked()); await dlg(p).getByRole('button', { name: 'Save' }).click();
+      await p.locator('.toast', { hasText: 'Fall 2028 is left empty, and you graduate in Fall 2029. What you had there is in Want to take.' }).waitFor(); assert.match(await p.locator('.plan-room').innerText(), /Evidence/);
+      await p.getByRole('button', { name: 'Change Fall 2028, a term away' }).click(); await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).click(); await dlg(p).getByRole('button', { name: 'Save' }).click(); assert.deepEqual((({ grad, away }) => ({ grad, away }))((await stateOf(p)).profile), { grad: '202901', away: [] }); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'unit rules: a class that uses up the credit/fail units says so at once, on every page'(t) {
+    if (data.nextTerm.code !== '202701') return; const state = me({ 202803: [{ g: null, custom: 'Externship', kind: 'field', u: 15 }] }), too = { hasText: /credit\/fail units? too many\. At least 51 units must be graded/ };
+    const s = await t.open({ state }), p = s.page; await s.goto('next/work=cf'); await p.getByRole('button', { name: /^Add .* to my schedule/ }).first().click(); await p.locator('.toast', too).waitFor(); await s.close();
+    const s2 = await t.open({ state }), q = s2.page; await s2.goto('plan'); await q.locator('[data-f="202703|add"]').click(); await dlg(q).getByRole('searchbox').fill('Federal Courts'); await dlg(q).getByRole('button', { name: 'Add Federal Courts', exact: true }).click(); await dlg(q).locator('.pick-misfit', too).waitFor(); await s2.close();
+  },
 };

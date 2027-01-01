@@ -12,7 +12,7 @@ test('a search finds what is not in the catalog, and nothing where a class is me
   assert.deepEqual(k('supervised research'), ['research: Supervised research']); assert.deepEqual(k('Superv'), ['research: Supervised research', 'reading: Supervised reading']); assert.deepEqual(k('supervised research with Amy Chua'), ['research: Supervised research']);
   assert.deepEqual([k('moot court'), k('journals'), k('externship'), k('Spanish'), k('outside course')], [['student: Moot court'], ['student: Journal'], ['field: Externship'], ['language: Spanish'], ['outside: Course outside the Law School']]);
   for (const q of ['', 'sup', 'journalism', 'chinese law', 'latin american', 'evidence', 'directed research']) assert.deepEqual(k(q), [], q);
-  assert.deepEqual(Object.keys(OWN).sort(), Object.keys(KINDS).sort(), 'each kind has its rule');
+  assert.deepEqual(Object.keys(OWN).sort(), [...Object.keys(KINDS), 'away'].sort(), 'each kind has its rule, and a term away is found the same way');
 });
 test('a limit is said before the work is added, and in the words the plan uses after it', () => {
   const s = me({ [F(1)]: [own('research', 2)] }), said = runsInto(own('research', 5), F(1), s, D), after = structuredClone(s); after.plan[F(1)].push(own('research', 5));

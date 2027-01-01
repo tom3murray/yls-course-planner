@@ -168,7 +168,8 @@ export function saidAfter(g, ctx, open, undos, go) {
 }
 /** extra: { undos, low(redraw), closed() }, what My plan adds to the sheet. */
 export function openPlan(g, { D, store, extra }) {
-  const spot = () => { const a = planned(g.id, { D, store }); return a.room ? a.season : a.terms[0]; }, began = spot(), ctx = { D, store, also: (c) => (!c && began && spot() && !hoped() ? whoThen(g, spot(), D, began) : '') };
+  let reqs = null, had = null; if (store.get().profile.start) import('./reqs.js').then((m) => { if (!undos.length) { reqs = m; had = m.reqsView(store.get(), D).items; } }).catch(() => {}); // what the change breaks is said on every page
+  const spot = () => { const a = planned(g.id, { D, store }); return a.room ? a.season : a.terms[0]; }, began = spot(), ctx = { D, store, also: (c) => (had && reqs.reopened(had, reqs.reqsView(store.get(), D).items)) || (!c && began && spot() && !hoped() ? whoThen(g, spot(), D, began) : '') };
   if (opening) return; opening = true;
   const title = P.fullName(g, D); // a clinic goes with its fieldwork
   const S = () => store.get(), body = h('div.stack.plan-edit'), undos = extra?.undos ?? []; let close;
