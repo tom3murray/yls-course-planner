@@ -1,5 +1,6 @@
 // Loads and indexes site/data. See docs/ARCHITECTURE.md for record shapes.
 import { useDates } from './dates.js';
+import { coveredTerms, makeRecord } from './record.js';
 export let D = null;
 const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
 const HOUR = 3600e3, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
@@ -36,6 +37,7 @@ export function indexCore(core) {
   for (const g of core.groups) for (const a of g.aliases ?? []) if (!d.group.has(a)) d.group.set(a, g); // old links keep working
   d.nextTerm = d.term.get(core.next);
   d.posting ??= []; // terms the school has started to post: [{code, label, count}]. Not in `terms`, and not to plan on yet.
+  d.covered = coveredTerms(d); for (const g of core.groups) g.record = makeRecord(g, d); // when each course ran, counted once
   Object.defineProperty(d, 'freshness', { get: () => freshnessOf(d) });
   return d;
 }

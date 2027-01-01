@@ -1,0 +1,60 @@
+// THE RECORD: in which of the last four falls and springs a course ran. Facts about the past and no forecast. The one place that counts them and words them: every list, filter, order, window, warning and page reads it here.
+// The rule and how often courses at each word ran the next time: docs/RECORD.md.
+import { andList, seasonOf, termLabel } from './format.js';
+export const SIDES = ['fall', 'spring'], OTHER = { fall: 'spring', spring: 'fall' };
+const LAST = 4, low = (x) => x[0].toLowerCase() + x.slice(1);
+
+/** The falls and springs that the catalog covers, oldest first. A term without classes, or one that is only partly posted, is not covered. indexCore() works it out once. */
+export const coveredTerms = ({ terms, byTerm, posting, next }) => terms.map((t) => t.code).filter((t) => /0[13]$/.test(t) && !(t > next) && byTerm?.get(t)?.length !== 0 && !posting?.some((p) => p.code === t)).sort();
+const covered = (D) => D.covered ?? coveredTerms(D);
+/** The last four covered terms of a season, oldest first. */
+export const windowOf = (s, D) => covered(D).filter((t) => seasonOf(t) === s).slice(-LAST);
+/** The first of the last four main terms: whoever taught nothing since is not named any more. */
+export const since = (D) => covered(D).slice(-LAST)[0] ?? '';
+
+/** All classes of a course, oldest first: its own and, for one that was divided or renamed by halves (g.was), those from before, when the two were one. The history shows the same. */
+export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < off[0]?.t), ...off] : off; };
+
+function side(s, on, D) {
+  const all = covered(D), win = windowOf(s, D), first = on[0], began = !!first && win.length > 0 && first >= win[0] && all[0] < first; // its first listing ever is inside the window, and the catalog reaches further back
+  const l = began ? win.filter((t) => t >= first) : win, terms = l.filter((t) => on.includes(t)), ran = terms.length, of = l.length, late = l.slice(-2).some((t) => on.includes(t));
+  const level = began && of < 2 ? 'new' : !ran ? 'none' : ran === of && of > 1 ? 'every' : ran * 2 > of && ran < of ? 'most' : late ? 'some' : 'past';
+  // whole: these are the last four falls there were, none of them missing from the catalog
+  const end = all.at(-1) ?? '', y = +end.slice(0, 4) - (s === 'fall' && seasonOf(end) === 'spring' ? 1 : 0), whole = win.length === LAST && +win[0].slice(0, 4) === y - LAST + 1 && +win.at(-1).slice(0, 4) === y;
+  return { season: s, ran, of, level, terms, first: began ? first : '', cut: began && of < win.length, whole, last: on.filter((t) => seasonOf(t) === s).at(-1) ?? '' };
+}
+/** {fall, spring, regular, season, last}. fall and spring: {ran, of, level, terms, first, last}. level: 'every', 'most', 'some', 'past' (not in the last two), 'new' (one chance so far, or none), 'none'.
+ *  regular: every or most falls, or springs. season: when to plan it, 'fall', 'spring' or 'either'. indexCore() stores it on each course. */
+export function makeRecord(g, D) {
+  const on = [...new Set(recordOf(g, D).map((o) => o.t))].sort(), fall = side('fall', on, D), spring = side('spring', on, D), [f, s] = [fall, spring].map(share);
+  const better = f - s >= 0.5 || (f && !s) ? 'fall' : s - f >= 0.5 || (s && !f) ? 'spring' : f || s || !on.length ? 'either' : seasonOf(on.at(-1));
+  return { fall, spring, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)), season: g.yl?.from ?? better, last: on.at(-1) ?? '' };
+}
+export const record = (g, D) => g.record ?? makeRecord(g, D);
+/** Did it run in this season in one of its last two chances? Then it can be planned for it. */
+export const lately = (r) => r.ran > 0 && r.level !== 'past';
+/** Only to put courses in order, and never shown: the part of its chances that it ran, where one chance alone counts as one of two. */
+export const share = (r) => (lately(r) ? r.ran / Math.max(2, r.of) : 0);
+
+/** One plain word about the past: "Every fall", "Most falls", "Some falls", "Not lately", "New in Fall 2026", or '' when it did not run. */
+export const word = (r) => ({ every: `Every ${r.season}`, most: `Most ${r.season}s`, some: `Some ${r.season}s`, past: 'Not lately', new: `New in ${r.first && termLabel(r.first)}` }[r.level] ?? '');
+/** The word with its count, for a row: "Most falls (3 of 4)", "Not lately in fall (2 of 4)". */
+const brief = (r) => (r.level === 'new' ? (r.ran || !r.of ? word(r) : '') : !r.ran ? '' : `${word(r)}${r.level === 'past' ? ` in ${r.season}` : ''} (${r.ran} of ${r.of})`);
+/** The count in a sentence: "Ran 3 of the last 4 falls". A term missing from the catalog does not count, and "on record" then says so. */
+export function counted(r) {
+  const s = r.season + 's'; if (r.level === 'new') return r.ran || !r.of ? word(r) : `${word(r)}, not in ${r.season} so far`;
+  if (!r.ran) return `Not offered in ${r.season} lately`; if (r.cut) return r.ran === r.of ? `Ran ${r.of === 2 ? 'both' : `all ${r.of}`} ${s} since it began` : `Ran ${r.ran} of the ${r.of} ${s} since it began`;
+  return r.of === 1 ? `Ran in the one ${r.season} on record` : `Ran ${r.ran} of the last ${r.of} ${s}${r.whole ? '' : ' on record'}`;
+}
+/** The same with the years, where they say something: "Ran 2 of the last 4 falls: 2023 and 2025". */
+export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level) && r.ran < r.of ? `: ${andList(r.terms.map((t) => t.slice(0, 4)))}` : '');
+const gone = (x) => (x.last ? `Not lately, last in ${termLabel(x.last)}` : 'Not offered lately');
+/** Both seasons in a row: "Every fall (4 of 4), some springs (2 of 4)". */
+export const runsWords = (g, D) => { const x = record(g, D), l = [...new Set(SIDES.map((s) => brief(x[s])).filter(Boolean))]; return l.length ? l.map((t, i) => (i ? low(t) : t)).join(', ') : gone(x); };
+/** Both seasons in a sentence: "Ran 4 of the last 4 falls and 2 of the last 4 springs". this_: said beside a class of the latest term, which the count holds too. */
+export function ranWords(g, D, this_) {
+  const x = record(g, D), l = [...new Set(SIDES.filter((s) => x[s].ran || (x[s].level === 'new' && !x[s].of)).map((s) => counted(x[s]) + (this_ && s === seasonOf(D.next) && x[s].ran && x[s].level !== 'new' ? ', including this one' : '')))];
+  return l.length ? l.map((t, i) => (i ? t.replace(/^Ran /, '').replace(/^New/, 'new') : t)).join(/this one$/.test(l[0]) ? ', and ' : ' and ') : gone(x);
+}
+/** What speaks against a season, by the record alone: "Has not run in a fall lately", or ''. */
+export const notIn = (r) => (lately(r) ? '' : `Has not run in a ${r.season} lately`);

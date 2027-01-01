@@ -1,4 +1,4 @@
-// About this site: who runs it, where the information comes from, what is a guess, privacy, contact. One screen.
+// About this site: who runs it, where the information comes from, what the record words mean, privacy, contact. One screen.
 import { h } from '../lib/dom.js';
 import { loadJSON } from '../lib/data.js';
 import { date } from '../lib/format.js';
@@ -18,9 +18,9 @@ export function mount(el, { D }) {
       part('Where the facts come from',
         ['Classes since ', D.terms[0].label, ' come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), '. The site reads it several times a day', at && `, last on ${at}`, '.', [D.freshness.note, D.freshness.examsNote].filter(Boolean).map((x) => ' ' + x)],
         ['The number of students in each past class also comes from Yale', sizes, '. The degree requirements come from the YLS Bulletin and the registrar', ruleNews.at ? `. The site compared them with Yale’s pages on ${date(ruleNews.at, LONG)}${ruleNews.changed.length ? '. Yale no longer words these the way we know them, so ask the registrar: ' + ruleNews.changed.map((x) => x.what).join('; ') : ' and found every one'}` : '', '.']),
-      part('What is our estimate',
-        `Yale has listed classes up to ${D.nextTerm.label}. For later semesters we go by the few years since ${D.terms[0].label}: a course that ran in most recent falls is “Likely” next fall, in about half of them “Possible”, in fewer “Unlikely”.`,
-        'We checked this by predicting past semesters from the ones before them. About 8 in 10 “Likely” courses ran, about 1 in 3 “Possible” ones, and about 1 in 10 “Unlikely” ones. When we said “Probably” before a professor’s name, we were right more than 9 times in 10. We do not know about leaves or new hires.'),
+      part('When a course has run',
+        `Yale has listed classes up to ${D.nextTerm.label}. For later semesters we do not guess. We say in how many of the last 4 falls and springs a course ran, who taught it, and how many enrolled.`,
+        '“Every fall” means each of them, “Most falls” more than half, “Some falls” half or fewer, and “Not lately” neither of the last two. A newer course is counted from its first semester. A course can still change or stop.'),
       part('The limit on Honors',
         'In a class of more than 15 students, at most 40% can get Honors. With 15 or fewer the professor can lift that limit, and those classes usually have none, but in some classes it always applies. Check the class on YLS:Courses.'),
       part('Privacy',

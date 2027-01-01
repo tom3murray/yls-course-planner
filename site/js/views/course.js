@@ -1,14 +1,14 @@
-// One course: when can I take it, and with whom? Its one record has a row for each school year, every class in it with all its facts, then our estimate for the two terms to come.
+// One course: when can I take it, and with whom? Its one record has a row for each school year, every class in it with all its facts, with what it comes to on top.
 // Beside it is what one can do, under it what the course is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
-import { andList, meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
+import { andList, meets, units, termLabel, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
 import { countsLine } from '../components/reqs.js';
 import { honorsTerm } from '../components/term.js';
 import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepane.js';
-import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
+import { planButton, planWords } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { fullName, halfOf, yearUnits } from '../lib/planops.js';
@@ -23,10 +23,9 @@ import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 import { honorsWords, noLimit } from '../lib/honors.js';
 import { gradeChoice } from '../lib/grading.js';
-import { loadSizes, sizesLoaded, sizeOf, smallGroup } from '../lib/sizes.js';
+import { loadSizes, sizeOf } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
-import { OTHERS, sizeRange, whoIn } from '../lib/usual.js';
-import { offYear, someYears, yearWords } from '../lib/regular.js';
+import { yearWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 /** The courses that a divided one has become. */
@@ -34,7 +33,6 @@ const tracksOf = (g, D) => D.groups.filter((x) => x.was === g.id);
 const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
 const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', x]);
 
-const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a school year, by the fall it starts in
 /** What a past class says of Honors, beside what the course says (usualOf): nothing where the two are the same. */
 export function honorsFact(o, D, usual) {
   const size = sizeOf(o, D), w = honorsWords(o, size), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
@@ -47,13 +45,6 @@ function classFacts(o, D, usual) {
   const honors = honorsFact(o, D, usual);
   const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper listed' : workWords(o).toLowerCase()), entryKind(o) !== usual.en && (enrollWords(entryKind(o)) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
   return h('div.course-facts', h('p', all.m.length ? meets(all.m).split('; ').map((x, i) => [i > 0 && '; ', x.split(/ (?=\d)/).map((y, k) => [k > 0 && ' ', h('span', y)])]) : 'No set time'), other && h('p', other[0].toUpperCase() + other.slice(1)));
-}
-/** What to expect of a course in a term after the catalog's last: {chance, who: 'Probably Dan Kahan', size: '16 to 34 enrolled', each, small: '15 to 18', some: 'Offered 3 of the last 4 springs'}. Each name has the size of that professor's own
- *  classes in that semester (lib/usual.js), because the size follows the professor more than the course. each: [{text, size}], where two are likely. small: the first-year small groups, which the size leaves out. */
-export function laterWords(g, t, D) {
-  const p = g.fc?.[seasonOf(t)] ?? 0, some = someYears(g, seasonOf(t), D); if (p < 0.25) return { chance: chance(p), who: '', size: '', some };
-  const w = whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], small = w?.kind === 'many' ? sizeRange(g.off.filter((o) => seasonOf(o.t) === seasonOf(t) && smallGroup(o, D)), D).replace(/ enrolled.*/, '') : '';
-  return { chance: offYear(g, t, D) ? 'May skip this year' : chance(p), some, small, grade: gradeChoice(g.id, D, { term: t }), each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
 }
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -104,21 +95,13 @@ export async function mount(el, { D, store, params }) {
   }
   const secs = listed.map((o) => section(o));
 
-  // ---- later: our estimate for the two terms after next semester
-  const ahead = [nextTermCode(next), nextTermCode(nextTermCode(next))];
-  const guess = (t) => {
-    if (!t) return h('td'); const { chance, who, size, each, small, some, grade } = laterWords(g, t, D), half = who && g.yl?.from && g.yl.from !== seasonOf(t), says = (name, n) => [name, ', ', h('b', sayEnrolled(n.replace(OTHERS, '')))]; // the classes of the others stand right below
-    return h('td', h('strong', chance), each ? each.map((x, i) => [i > 0 && h('br'), h('span', i > 0 && 'or ', says(x.text, x.size))]) : who && h('span', size ? [says(who, size), small && `, or ${small} in a small group`] : [who, sizesLoaded() && !/^Professor/.test(who) && ', enrollment not known yet']), grade && h('span', `, ${grade}`), (half || some) && [who && h('br'), h('span', half ? `For students who start in ${g.yl.from}` : some)]);
-  };
-  // It stands on top of the record as one more school year, so that one reads down a column from what to expect to what was.
-  const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));
   const usual = h('p'), record = h('div.course-record'), drawWhen = () => {
     const key = record.contains(document.activeElement) && document.activeElement.getAttribute('href'), grid = historyGrid(g, D), most = usualOf(g, D, true);
     for (const box of grid.querySelectorAll('.hg-class')) {
       const o = D.offering.get(box.dataset.id); if (o.t !== next) box.append(classFacts(o, D, most)); // next semester's stand beside the record, with the button
       o.prof.forEach((n, i) => { const x = box.querySelectorAll('.hg-who>*')[i], id = profId(n, D); if (x && D.prof.has(id)) x.replaceWith(h('a' + (o.prof.length > 2 ? '.is-team' : ''), { href: '#/prof/' + encodeURIComponent(id), 'aria-label': n }, x.textContent)); });
     }
-    if (!tracks.length) grid.tHead.after(estimate()); mountIn(record, grid); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
+    mountIn(record, grid); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
     mountIn(usual, honorsTerm([most.text, countsLine(g, D), !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn])), texts && timeLine(textsOf(latest, texts, D))].filter(Boolean).join(' '))); // the rules of a listed class stand with its button
   };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');

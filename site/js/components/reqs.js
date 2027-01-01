@@ -7,10 +7,10 @@ import { confirmed } from '../lib/waiting.js';
 import { degreeNews, degreeStamp } from '../lib/degree.js';
 import { audit, dependsOn, dueNow, riskText, steady, resolve, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
-import { clinicName, effectiveTerm, halfOf, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
+import { clinicName, effectiveTerm, halfOf, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText } from '../lib/planops.js';
 import { canAdd, coming, creditFail, LIMITS, limitOf, LOOK, lookOf, termLoad, tight, unitsLeft } from '../lib/rules.js';
 import { picksOf, termsOf } from '../lib/store.js';
-import { regularity, seasonChance } from '../lib/regular.js';
+import { lately, record } from '../lib/record.js';
 import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
 
 const link = (s, text = s.label) => h('a', { href: s.url, target: '_blank', rel: 'noopener' }, text);
@@ -29,7 +29,7 @@ export function takenText(u, state, D) {
 }
 export const nameOf = (i) => i.name ?? i.title;
 export function progress(i) { // "Done", "Planned", "2 of 6 units"
-  const n = i.have + i.planned; if (i.word) { const x = i.word === 'Possible' && i.courses?.find((c) => c.on); return x ? `${clinicName(x.title)} may count (${termLabel(x.term)})` : i.word; } if (i.check) return 'Ask the registrar'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return i.unsure ?? (i.ask ? 'Planned, if the professor agrees' : i.spare ? 'Planned, with one to spare' : 'Planned'); if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
+  const n = i.have + i.planned; if (i.word) { const x = i.word === 'May count' && i.courses?.find((c) => c.on); return x ? `${clinicName(x.title)} may count (${termLabel(x.term)})` : i.word; } if (i.check) return 'Ask the registrar'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return i.unsure ?? (i.ask ? 'Planned, if the professor agrees' : i.spare ? 'Planned, with one to spare' : 'Planned'); if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
   return i.id === 'writingdeadline' ? (i.end ? 'Too late' : 'Not yet') : ['crim', 'torts', 'ccc'].includes(i.id) || !n ? 'Not yet' : `${n} of ${i.need} ${i.id === 'terms' ? 'terms' : 'units'}`;
 }
 /** The courses of a requirement with both halves of a clinic as one, which `label` then names. Each keeps the title and the buttons of the half that decides. */
@@ -94,9 +94,9 @@ export const PAPER_IDS = ['saw', 'sp'];
 export const openTerms = (state, D) => termsOf(state).filter((t) => t >= D.next && isHere(state, t) && (t !== state.profile.start || isTransfer(state)));
 /** Is term t early enough for requirement i? A paper has `pen` and `due` until the other one is surely in time, `by` is the term of the first clinic. */
 export const inTime = (i, t) => (i.id === 'graded2' ? t === i.term : i.missed ? false : PAPER_IDS.includes(i.id) ? !i.pen || t < i.pen : !i.by || t <= i.by);
-/** Does a course run in one of these terms? 2: listed, or its usual semester. 1: it has run in that semester, but rarely. 0: no. */
-export function reach(g, terms, D, r = regularity(g, D)) {
-  return Math.max(0, ...terms.map((t) => { if (D.term.has(t)) return g.off.some((o) => o.t === t) ? 2 : 0; const s = r[seasonOf(t)]; return !s?.ran ? 0 : seasonChance(s.ran, s.of) >= WEAK ? 2 : 1; }));
+/** Does a course run in one of these terms? 2: listed, or it ran in that semester lately. 1: it did once, but not lately. 0: no. */
+export function reach(g, terms, D, r = record(g, D)) {
+  return Math.max(0, ...terms.map((t) => { if (D.term.has(t)) return g.off.some((o) => o.t === t) ? 2 : 0; const s = r[seasonOf(t)]; return lately(s) ? 2 : s.last ? 1 : 0; }));
 }
 export const lateText = (i) => (PAPER_IDS.includes(i.id) ? `Too late for your first paper, due by ${i.due}` : `Too late. Needed by ${termLabel(i.by)}`);
 // The seminar, the fieldwork and the "Advanced" version of one clinic share a key.
@@ -188,7 +188,7 @@ export function courseList(i, onMove, onOpen) {
     onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.label ?? x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')),
     onOpen?.(x) && h('button.btn', { type: 'button', onClick: onOpen(x), 'aria-label': `Move ${x.label ?? x.title}` }, 'Move'));
   const part = (title, list) => list.length > 0 && (list.length > 6 ? h('details', h('summary', title), h('ul.plan-pick.reqs-list', list.map(line))) : h('div', h('h3', title), h('ul.plan-pick.reqs-list', list.map(line))));
-  return [part(i.word === 'Possible' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? LOOK[i.status] : i.id === 'graded' ? `Graded: ${rangeText(units)}` : `${i.unsure || i.ask || i.spare ? 'Planned' : 'Counted'}: ${rangeText(units)}`, on), part(i.id === 'graded' ? 'Not graded, or not known yet' : 'Not counted', off)];
+  return [part(i.word === 'May count' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? LOOK[i.status] : i.id === 'graded' ? `Graded: ${rangeText(units)}` : `${i.unsure || i.ask || i.spare ? 'Planned' : 'Counted'}: ${rangeText(units)}`, on), part(i.id === 'graded' ? 'Not graded, or not known yet' : 'Not counted', off)];
 }
 /** What a line of the checklist says after its name: what is missing, or what meets it and when. Every course it rests on is named with its term. */
 export function says(i) {

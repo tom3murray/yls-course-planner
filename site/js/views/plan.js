@@ -19,7 +19,7 @@ import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, removedTex
 import { historyGrid } from '../components/history.js';
 import { countsFor, dependsOn, lineOf, reopened, reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 import { aim, coming, creditFail, loadsOf, offLoad, overfull } from '../lib/rules.js';
-import { askPaper, COUNTS_SHORT, countsAs, metTogether, oneNote, rareWant, REPEATS } from '../lib/plannotes.js';
+import { askPaper, COUNTS_SHORT, countsAs, metTogether, oneNote, notLately, REPEATS } from '../lib/plannotes.js';
 import { reqsSheet } from '../components/reqssheet.js';
 import { takeAlong, cameBack } from '../components/planback.js';
 import { gradeField } from '../components/own.js';
@@ -125,7 +125,7 @@ export function mount(el, { D, store }) {
     const few = term !== ROOM && !firstTerm(term) && tooFew(e, term, all, D), less = few ? [{ text: few, long: `${few}.`, clash: { short: few, units: true }, say: true }] : []; // where the units are chosen
     if (e.kind === 'visit' && (term === ROOM || term >= D.next)) return [{ text: VISIT_IF, long: visitRule() }]; if (!e.g || (term !== ROOM && firstTerm(term))) return less;
     const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state: S() }).map((x) => ({ ...x, long: `${x.text}.` })) : [], only = o?.yl && says.find((x) => x.k === 'only'); let c = clash(e, term); if (c && only) c = { ...c, short: only.text }; // a class of next semester is said as on every other page
-    const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM) { const r = !c && !lastOne() && rareWant(e, D, S()); return r ? [{ text: r.short, long: '' }] : fit; } if (c?.level === 'no') return fit;
+    const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM) { const r = !c && !lastOne() && notLately(e, D, S()); return r ? [{ text: r.short, long: '' }] : fit; } if (c?.level === 'no') return fit;
     const half = P.partners(e, term, D, list(term))[0]; // a clinic is both halves
     if (half) return [{ text: P.needsHalf(half), long: P.isFieldwork(e, term, D) ? `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.` : `This seminar is taken together with its fieldwork, ${half.title}, whose units are not in your plan yet.`, add: half }, ...fit];
     if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
@@ -146,7 +146,7 @@ export function mount(el, { D, store }) {
   const part = (o) => (o.title.includes(':') ? o.title.split(':').pop().trim() : '');
   const secText = (o) => [o.prof.join(', ') || `Section ${o.sec}, professor not posted`, part(o), o.m?.length && meets(o.m)].filter(Boolean).join(' · ');
 
-  // One short line: who probably teaches it then, and how many enroll, the same as in a shared plan. Everything else about its past is a press away, in its window. term: a term, or the list.
+  // One short line: who last taught it then, and how many enrolled, the same as in a shared plan. Everything else about its past is a press away, in its window. term: a term, or the list.
   const whoOf = (e, term) => {
     const began = e.g && term !== ROOM && term >= D.next && P.startOf(S(), e.g, term, D);
     return began ? `Second term, from ${termLabel(began)}` : cardLine(e, term, D, { only: lastOne(), first: (x) => h('span.plan-print', x) });
@@ -224,7 +224,7 @@ export function mount(el, { D, store }) {
     openPlan(g, { D, store, extra: { undos, closed,
       low: (redraw) => { const order = at() >= 0 && upDown(at, (x) => { undos.push(x.undo); more = true; redraw(); }); return order && h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', icon('down')), h('div.stack', order)); } } });
   }
-  function termChoices(g, from, pick) { // one button per term, with our estimate for the course there
+  function termChoices(g, from, pick) { // one button per term, with what the record says of the course there
     return h('div.plan-when', from.map((t) => { const n = g && t === D.next ? P.sections(g, t, D) : []; return btn('', h('span', placeName(t), n.length > 0 && h('span.small', n.length > 1 ? `${n.length} sections` : n[0].prof.length ? `With ${n[0].prof.join(' and ')}` : 'Listed')), () => pick(t)); }));
   }
 
@@ -258,7 +258,7 @@ export function mount(el, { D, store }) {
     if (!rule && was.status === 'short' && can()) return openPicker({ need: id, now: nextOpen() && reqsView(S(), D).now?.term && ['graded2', 'crim', 'torts'].includes(id) }); // a rule of the second term: next semester's classes
     const body = h('div.stack'); let close;
     const draw = () => { const i = item(); if (!i) return; const open_ = (c) => c.i != null && !rule && !P.isAway(S(), c.term) && leaves(c.term) && c.term >= D.next && (() => { close(); openCard(c.term, c.i); }), few = id === 'graded' ? i.free < 0 : i.risk != null || i.look === 'short'; mountIn(body, id === 'graded' && h('p', CF.meaning()), id === 'graded' && h('p.small.muted', `${CF.UNKNOWN} The request is among the `, h('a', { href: CF.FORMS, target: '_blank', rel: 'noopener' }, 'registrar’s forms'), '.'), h('p', id === 'graded' ? creditFail(i).long : explain(i.help || (i.status === 'short' ? i.step ?? i.text : i.text))), id === 'graded' && i.free > 0 && i.status !== 'done' && h('p', h('a.btn', { href: '#/courses/work=cf', onClick: () => close() }, 'See credit/fail courses')), mark(id, i), courseList(i, (c, to) => { move(c, to); body.closest('dialog').querySelector('.dialog-head button').focus(); }, open_), id === 'graded' && i.unknown && h('p', btn('.primary', 'Add them', () => { close(); openDates({ D, store }); })),
-      (!rule || few) && (i.status === 'short' || i.word === 'Possible' || (i.unsure && !i.ask)) && can() && h('p', btn(i.status !== 'short' ? '' : '.primary', i.status !== 'short' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'writingdeadline' && i.status !== 'done' && !i.sure && firstPaper(i, () => close()), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
+      (!rule || few) && (i.status === 'short' || i.word === 'May count' || (i.unsure && !i.ask)) && can() && h('p', btn(i.status !== 'short' ? '' : '.primary', i.status !== 'short' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'writingdeadline' && i.status !== 'done' && !i.sure && firstPaper(i, () => close()), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
     draw(); close = open(nameOf(was), body); const off = store.subscribe(draw); body.closest('dialog').addEventListener('close', off);
   }
   const missing = (term) => (firstTerm(term) ? P.requiredOf(term).filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);

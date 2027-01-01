@@ -8,7 +8,7 @@ import { TERM_DATES } from './dates.js';
 import { RULES, useClass } from './degree.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
-import { expectedOff } from './usual.js';
+import { goBy } from './usual.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
 export const SOURCES = {
@@ -55,7 +55,7 @@ export function kindOf(entry, o, title = '') {
 export const paperIn = (o, id) => { const ev = o.evc ?? o.ev ?? ''; /* by the catalog's own field: a few pages that only the description names are no such paper */ return o[id] === 0 || /short response/i.test(ev) && !o[id] ? 'no' : /^(exam and )?paper/i.test(ev) ? 'yes' : /paper option/i.test(ev) || o[id] === 1 ? 'pick' : /exam/i.test(ev) ? 'no' : ''; };
 const papers = new WeakMap();
 /** THE ONE ANSWER to "can I write this paper in this course?": {v, short, long}. v: 'yes', 'some' it depends on the professor or the year, 'no', or '' when the record does not say. short: a few words, '' when there is nothing to add.
- *  A listed term answers for itself. Later it goes by the last two terms of the professor hoped for, and without one by the last two of each professor expected in that fall or spring (whoIn), so a paper that only Katz gives, in spring, is
+ *  A listed term answers for itself. Later it goes by the last two terms of the professor hoped for, and without one by the last two of each professor who taught it in that fall or spring lately (goBy), so a paper that only Katz gives, in spring, is
  *  not offered for a fall. Without a term, or with `any`, it speaks of every professor. where: {term, prof, crn, any}. */
 export function paperRecord(gid, id, D, { term, prof, crn, any } = {}) {
   const g = D.group.get(gid), none = { v: '', short: '', long: '' }; if (!g?.off?.length) return none;
@@ -63,7 +63,7 @@ export function paperRecord(gid, id, D, { term, prof, crn, any } = {}) {
   if (!m.has(key)) m.set(key, judge(g, id, real.filter((o) => !crn || o.crn === crn), prof, real.length > 0, !any && term && seasonOf(term), D)); return m.get(key);
 }
 function judge(g, id, real, prof, listed, season, D) {
-  const his = (l) => (prof && l.some((o) => o.prof?.includes(prof)) ? l.filter((o) => o.prof?.includes(prof)) : l), off = his(listed ? real : prof && g.off.some((o) => o.prof.includes(prof)) ? g.off : expectedOff(g, season, D)), mine = !!prof && off.some((o) => o.prof?.includes(prof)), by = new Map(), PAPER = ONE_OF[id];
+  const his = (l) => (prof && l.some((o) => o.prof?.includes(prof)) ? l.filter((o) => o.prof?.includes(prof)) : l), off = his(listed ? real : prof && g.off.some((o) => o.prof.includes(prof)) ? g.off : goBy(g, season, D)), mine = !!prof && off.some((o) => o.prof?.includes(prof)), by = new Map(), PAPER = ONE_OF[id];
   for (const o of off) { const ps = o.prof ?? [], k = mine ? prof : ps.length > 2 ? `${surnames(ps.slice(0, 1))} and others` : surnames(ps); by.has(k) ? by.get(k).push(o) : by.set(k, [o]); }
   const all = [...by].map(([name, every]) => { const l = every.filter((o) => paperIn(o, id)), t = [...new Set(l.map((o) => o.t))].slice(-2), said = l.filter((o) => t.includes(o.t)).map((o) => paperIn(o, id)).filter(Boolean); return { name: mine ? surnames([prof]) : name, v: !said.length ? '' : said.every((x) => x === 'no') ? 'no' : !said.includes('no') ? (said.every((x) => x === 'pick') ? 'pick' : 'yes') : 'some', denied: l.some((o) => t.includes(o.t) && o[id] === 0), too: /^exam and paper/i.test(l.filter((o) => o.ev).sort((a, b) => b.t - a.t)[0]?.ev ?? ''), opt: l.every((o) => !t.includes(o.t) || /paper option/i.test(o.ev)), exam: l.every((o) => !t.includes(o.t) || /exam/i.test(o.ev ?? '')) }; }).filter((x) => x.v);
   if (!all.length) return { v: '', short: '', long: '' };
@@ -213,7 +213,7 @@ export const ONE_OF = { pr: 'professional responsibility', exp: 'experiential un
 // [{term, i, title, u, hi, on, why, to: requirements it could count for instead, tag}]. i is the place in the term's list. `check`: met, but something is left to ask the registrar.
 // `step` is what to do next, in one or two plain sentences. Also `need_key`, the kind of course that would fix an unmet item, and `hi` on the unit total.
 // The item writingdeadline also has `due`, the date in words, and `pen`, the next-to-last term.
-// `word` replaces the status on the checklist ("Possible", "Check") when a match is not certain.
+// `word` replaces the status on the checklist ("May count", "Check") when a match is not certain.
 // headline: {text, tone: 'ok'|'warn'} for a student near the end or with an empty past term, or null. blank: past terms with nothing in them.
 // notes: [{title, text}], rare rules that apply to this student and to no requirement.
 /** The most units of supervised work that one professor may have in this term. Where no name is given, it may be the same one. */
@@ -292,7 +292,7 @@ export function audit(state, D) {
   const doubt = (x, id) => (!x.req.includes(id) ? ` YLS:Courses does not list it for this, so ask the registrar.` : sections(x.g, x.term, D).length ? ' Only some of its sections count, so choose one that does.' : past(x) ? ` We have no record of it in ${termLabel(x.term)}, and it has counted in some years only.` : ` It has counted in some years only, so check again when ${termLabel(x.term)} is listed.`);
   put('pr', 'Professional responsibility', R.pr, prS === 'done' ? pr?.u ?? R.pr : 0, prS === 'ontrack' ? pr.u : 0, credit.pr ? told : pr ? `${prS === 'done' ? 'Taken' : 'Planned'}: ${nm(pr)}, ${termLabel(pr.term)}.${maybe ? doubt(pr, 'pr') : ''}${pr.req.includes('exp') ? ` ${pr.set ? 'The clinic (seminar and fieldwork together)' : 'It'} could count as experiential instead, but not as both.` : ''}` : 'Add one legal ethics course of at least 2 units. Check separately that it meets your state bar’s rules.', SOURCES.bulletin, prS);
   if (pr) extra.pr = () => other1(prAll, pr, 'pr');
-  if (maybe) items.at(-1).word = prS === 'done' ? 'Check' : 'Possible';
+  if (maybe) items.at(-1).word = prS === 'done' ? 'Check' : 'May count';
   const expPlus = early(credit.exp, job('exp'));
   goal('exp', 'Experiential units', R.exp, job('exp'), 'experiential units', job('exp').length || expPlus ? '' : pr?.req.includes('exp') ? `${nm(pr)} counts for professional responsibility instead, because one course can meet only one of the two.` : 'These are courses where you practice legal work: clinics, simulations, and field placements.', { plus: expPlus });
   let clinicLate = () => false;
@@ -309,7 +309,7 @@ export function audit(state, D) {
         : ccc ? `Orientation was the first of two experiences. The second is ${at(ccc)}.${possible ? doubt(ccc, 'ccc') : ccc.g ? ' The catalog marks it for this requirement.' : ''}`
           : gone ? `${what} It comes before or during a first clinic or placement, and yours was ${at(clinic)}. ${ask}` : `${what} Add a course that counts${clinic ? ` by ${termLabel(clinic.term)}, when you take your first clinic or placement (${nm(clinic)})` : ''}, or mark it as done if you attended an approved program.`) + (start ? '' : ' Applies if you started in Fall 2023 or later.'), SOURCES.bulletin, s);
     if (ccc) extra.ccc = () => other1(cccAll.filter((x) => !clinicLate(x)), ccc, 'ccc');
-    Object.assign(items.at(-1), { ...(check && { check }), ...(possible && { word: 'Possible' }), ...(clinic && !gone && { by: clinic.term, byTitle: clinic.title }), ...(s === 'short' && gone && { missed: true }), sure: s === 'done' || (s === 'ontrack' && !possible && !risk(ccc)), uses: ccc }); // missed: nothing that is still ahead can meet it
+    Object.assign(items.at(-1), { ...(check && { check }), ...(possible && { word: 'May count' }), ...(clinic && !gone && { by: clinic.term, byTitle: clinic.title }), ...(s === 'short' && gone && { missed: true }), sure: s === 'done' || (s === 'ontrack' && !possible && !risk(ccc)), uses: ccc }); // missed: nothing that is still ahead can meet it
   }
   // Writing. Only the student knows which paper is for which requirement, so nothing is assumed.
   const finish = (l, need) => { let n = 0; for (const x of [...l].sort((a, b) => (a.term < b.term ? -1 : 1))) if ((n += x.u) >= need) return x.term; return null; };
@@ -323,7 +323,7 @@ export function audit(state, D) {
     const [x, y] = split(l), a = Math.min(x, need), b = Math.min(y, need - a), t = a + b;
     put(id, title, need, a, b, t >= need ? a >= need ? `Taken: ${names(l)}. ${note} Confirm that it was certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it was graded'}.` : `Planned: ${names(l)}. ${note} It counts only if the professor agrees, so ask before you rely on it. It must be certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it is graded'}.` : t ? `${t} of ${need} units marked. Add ${need - t} more. ${note}` : `Nothing marked yet. ${what}${note}`, source);
     const sure = sum(l.filter((x) => !x.may)), maybe = l.filter((x) => x.may), lost = all.filter((x) => x.no === id); // a course whose professor may give only an exam
-    if (t >= need && a < need && sure < need && maybe.length) { items.at(-1).word = 'Possible'; items.at(-1).text = `Planned: ${names(l)}. ${maybe[0].write[id].long} It also counts only if the professor agrees.`; }
+    if (t >= need && a < need && sure < need && maybe.length) { items.at(-1).word = 'May count'; items.at(-1).text = `Planned: ${names(l)}. ${maybe[0].write[id].long} It also counts only if the professor agrees.`; }
     if (lost.length) items.at(-1).text = `${names(lost)} does not count. ${lost[0].write[id].long} ${items.at(-1).text}`;
     if (!t) items.at(-1).step = `${what}${note}`;
     if (t >= need && a < need) items.at(-1).ask = true; // planned, but it counts only if the professor agrees
@@ -340,7 +340,7 @@ export function audit(state, D) {
     const firm = (x) => !x.may && !risk(x), by = (ok) => ({ saw: credit.saw ? '0' : finish(saw.filter(ok), R.saw), sp: credit.sp ? '0' : finish(sp.filter(ok), R.sp) }), ends = by(() => true), firms = by(firm), low = (e) => Object.values(e).filter((t) => t && t !== '0').sort()[0], end = low(ends), sure = credit.saw || credit.sp || (low(firms) ?? '9') < pen;
     const s = credit.saw || credit.sp ? 'done' : end && end < pen ? (end < next ? 'done' : 'ontrack') : 'short', lead = end && (ends.saw === end ? saw : sp).findLast((x) => x.term === end); // lead: the course whose paper is finished first
     put('writingdeadline', 'First writing requirement on time', 1, +(s === 'done'), +(s === 'ontrack'), credit.saw || credit.sp ? told : `Finish one of the two papers, with a final grade, by ${due}${s === 'done' || pen <= next ? '' : `, or you cannot register for ${termLabel(pen)}, your ${joint ? 'fourth term here' : 'next-to-last term'}`}.${s === 'short' ? (end ? ` Your plan finishes the first in ${termLabel(end)}, which is too late.` : '') : ` Your plan finishes one in ${termLabel(end)}${s === 'ontrack' && !sure ? `, but it is not certain that ${lead.title} can be it` : ''}.`}`, SOURCES.writing, s);
-    if (s === 'ontrack' && !sure) items.at(-1).word = 'Possible';
+    if (s === 'ontrack' && !sure) items.at(-1).word = 'May count';
     Object.assign(items.at(-1), { due, pen, end, could, sure: s === 'done' || (s === 'ontrack' && !!sure), ...(lead && { lead: { title: lead.title, term: lead.term, i: lead.i } }), ...(s === 'ontrack' && { ask: true }), ends: firms });
     const mine = s === 'ontrack' && items.find((i) => ['saw', 'sp'].includes(i.id) && i.status === 'ontrack' && ends[i.id] === end); if (mine) mine.text += ` Its final grade must be in by ${due}, or you cannot register for ${termLabel(pen)}.`; // pen: the term one may not register for until the first paper is done. ends: when each paper is finished, by what is sure
   }

@@ -1,15 +1,14 @@
 // One course across the years, opened from the long-term list: when it ran, with whom, at what size. On a computer a panel beside the list, on a phone a sheet.
 import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
-import { ENROLL, chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords } from '../lib/format.js';
+import { ENROLL, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve, noLimit } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
 import { loadDesc } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
-import { offYear, someYears, yearWords } from '../lib/regular.js';
+import { yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
-import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';
 import { SEATS_150 } from '../lib/says.js';
 import { entryKind } from '../lib/catches.js';
@@ -57,16 +56,6 @@ export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permissio
 export const sameNeed = (g, D) => needWords(g, read(), D);
 /** What a course asks to have been taken before, whatever the term: preNote() in lib/relations.js. An advanced clinic says it in its name. */
 export const asksFirst = (g, D) => (g.base ? '' : preNote({ g: g.id, t: '999903' }, read(), D));
-/** What to expect of the next fall and spring that the catalog does not reach, in one line: "Our estimate: likely in Fall 2027 with Jolls, and in Spring 2028 with Parrillo." '' for a course that was divided, since its parts go on. */
-export function aheadLine(g, D) {
-  if (D.groups.some((x) => x.was === g.id)) return ''; const a = nextTermCode(D.next), both = [a, nextTermCode(a)]; let said = '';
-  const off = both.find((t) => offYear(g, t, D)), rest = off && `may skip ${termLabel(off)} and run again in ${termLabel(nextTermCode(nextTermCode(off)))}. ${someYears(g, seasonOf(off), D)}.`; if (rest) return `Our estimate: ${rest}`; // it never ran in the other semester
-  const parts = both.filter((t) => (!g.yl?.from || g.yl.from === seasonOf(t)) && (g.fc?.[seasonOf(t)] ?? 0) >= 0.25).map((t) => {
-    const s = seasonOf(t), w = whoIn(g, s, D, t), how = chance(g.fc[s]).toLowerCase(), who = w && ['likely', 'unclear'].includes(w.kind) && w.word !== 'Last taught by' ? w.people.map((x) => surnames(x.names)).join(' or ') : '';
-    const text = `${how === said ? '' : how + ' '}in ${termLabel(t)}`; said = how; return { text, who: who && ` with ${who}` };
-  });
-  return `Our estimate: ${parts.length > 1 && parts[0].who === parts[1].who ? `${parts[0].text} and ${parts[1].text}${parts[0].who}` : parts.length ? parts.map((x) => x.text + x.who).join(', and ') : `probably not offered in ${both.map(termLabel).join(' or ')}`}.`;
-}
 // A double click: its second half lands on whatever stands there once the pane has opened, be it a button. It does nothing, and selects no text.
 let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now() - opened < 600) { e.preventDefault(); e.stopImmediatePropagation(); } };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
@@ -110,7 +99,7 @@ export function openCourse(g, ctx, stay) {
   const learn = (x) => { const o = x.off.at(-1); if (!texts.get(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); }).catch(() => { texts.set(o.t, null); }).then(() => { if (body.isConnected) draw(); }); };
   // Under the record, what it is about, in the first words of its latest description: three lines, whose room is kept while they load. The course page has all of it. Where others taught it too, it says whose class this is.
   const aboutOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t); if (m === undefined) return about.classList.add('is-loading'); about.classList.remove('is-loading'); const t = descText(m?.[o.crn] ?? m?.[P.halfOf(x.id, D)?.off.find((y) => y.t === o.t)?.crn]); about.hidden = !t; mountIn(about, t && x.off.some((y) => surnames(y.prof) !== surnames(o.prof)) && o.prof.length > 0 && h('strong', `${surnames(o.prof)}: `), t.slice(0, 400)); };
-  const draw = () => { aboutOf(now); mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', honorsTerm([usualLine(now, D), countsLine(now, D)].filter(Boolean).join(' '))), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
+  const draw = () => { aboutOf(now); mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', honorsTerm([usualLine(now, D), countsLine(now, D)].filter(Boolean).join(' '))), rulesOf(now), nowLine(now)); };
   // Listed for next semester: whether one can still get in, before the years after it.
   const nowLine = (x) => { const l = x.off.filter((o) => o.t === D.next), at = `${termLabel(D.next)}: `; return l.length === 1 ? wayLine(l[0], ctx, 2, at) : l.length > 0 && h('p.way', at + stageLine(D.next)); };
   const fill = () => { about = h('p.pane-about'); grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, about, foot); draw(); };

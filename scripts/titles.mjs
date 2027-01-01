@@ -10,7 +10,7 @@ export function baseTitle(title) {
 }
 export const slug = (s) => clean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90);
-// Known renames: old slug -> current slug. Add a line here when the registrar renames a course (reasons in docs/FORECAST.md).
+// Known renames: old slug -> current slug. Add a line here when the registrar renames a course (reasons in docs/RECORD.md).
 // Students' saved picks refer to group ids: never delete a line, and keep targets one hop (no chains).
 export const ALIASES = {
   'corruption-accountable-government-and-democracy': 'democracy-corruption-and-accountable-government',

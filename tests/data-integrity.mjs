@@ -104,7 +104,6 @@ for (const g of core.groups) {
   if (!g.offered.length) fail('groups', 'empty group ' + g.id);
   for (const id of g.offered) { if (inGroup.has(id)) fail('groups', id + ' is in two groups'); inGroup.set(id, g.id); }
   if (g.offered.some((id, i) => i && id.slice(0, 6) < g.offered[i - 1].slice(0, 6))) fail('groups', g.id + ': offered not oldest to newest');
-  for (const k of ['fall', 'spring']) if (!(g.fc?.[k] >= 0 && g.fc[k] <= 1)) fail('groups', g.id + ': bad estimate ' + JSON.stringify(g.fc));
 }
 for (const o of core.offerings) if (inGroup.get(o.id) !== o.g) fail('groups', `${o.id}: g=${o.g} but listed under ${inGroup.get(o.id)}`);
 const loose = new Map();

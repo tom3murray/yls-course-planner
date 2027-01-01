@@ -1,4 +1,4 @@
-// Courses renamed between two terms, found without a person. Pure functions. The rule and how it was tested: docs/FORECAST.md.
+// Courses renamed between two terms, found without a person. Pure functions. The rule and how it was tested: docs/RECORD.md.
 import { clean, baseTitle, slug, follow, addAlias, setAutoAliases, ALIASES, SPLITS, DIVIDED, isPlaceholder } from './titles.mjs';
 
 const RUN = 4; // texts are compared by runs of four words
