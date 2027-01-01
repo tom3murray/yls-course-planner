@@ -149,7 +149,7 @@ export default {
       for (const text of await p.locator('.course-when td').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /(Probably|Last with|Several) [^]*enrol|Varies: \S.*\d|Professor not clear yet$/, id);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
-    await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.getByText(/(Probably|Last with|(Fall|Spring) \d{4}:|not clear)[^]*Offered/).first().waitFor(); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }
+    await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.locator('.hg').getByText(/\d enrolled/).first().waitFor(); assert.equal(await d.locator('.hg-pick [aria-pressed=true]').innerText(), 'Spring 2028'); assert.ok(await d.evaluate((x) => x.scrollWidth <= x.clientWidth)); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }
   },
   async 'long term: a click or a double click on a row opens its history once, and Back closes it in the same place'(t) {
     const g = data.group.get('evidence'), who = g.off.filter((o) => o.t < next).at(-1).prof[0];

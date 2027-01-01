@@ -10,7 +10,8 @@ import { sizeIn } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
-import { openPlan, whenChoice, whoLine } from '../components/addplan.js';
+import { openPlan, recordLink, whenChoice, whoLine } from '../components/addplan.js';
+import { historyGrid } from '../components/history.js';
 import { reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 
 // Loaded when first needed, to keep the first visit light.
@@ -131,11 +132,11 @@ export function mount(el, { D, store }) {
       const to = [...targets(term, e), ...(!room && leaves(term) ? [ROOM] : [])];
       const when = [
         room && !e.g && seasonButtons(e.season, (k) => { const x = rank(i, null, k); if (x) { undos.push(x.undo); i = x.i; draw(); } }), room && !e.g && upDown(() => i, (x) => { undos.push(x.undo); i = x.i; draw(); }),
-        g && next && leaves(term) && !moving ? to.length > 0 && h('div', btn('', 'Move to another term', () => { moving = true; draw(); body.querySelector('.plan-terms button')?.focus(); }))
+        g && !(leaves(term) && (!next || moving)) && [historyGrid(g, D, { on: term, crn: e.crn ?? o?.crn, mark: next ? 'On your schedule' : 'You took it' }), recordLink(g)],
+        g && next && leaves(term) && !moving ? to.length > 0 && h('div', btn('', 'Move to another term', () => { moving = true; draw(); body.querySelector('.hg-pick button')?.focus(); }))
           : g && !room && leaves(term) ? whenChoice(g, D, { hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn, terms: [...to.filter((t) => t !== ROOM), ...(next ? [] : [term])], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== e.crn && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
           : to.length > 0 && h('div', h('h3', room ? 'Pick the year' : 'Move to'), termChoices(e.g, to, (t) => { place(); moveTo(term, i, t); })),
       ];
-      const hope = canHope && hopeFor(e, past, setHope);
       const fields = !(room && g) && h('div.plan-pair',
         !e.g ? h('label', 'Units', h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: String(u.v), 'data-k': 'u', onChange: (ev) => keep((x) => { x.u = Math.min(16, Math.max(0, +ev.target.value || 0)); }) }))
           : u.lo !== u.hi && h('label', 'Units', h('select.input', { 'data-k': 'u', onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }) }, unitOptions(e, u, 'Not decided: '))),
@@ -147,13 +148,13 @@ export function mount(el, { D, store }) {
         g && o && (next || secs.length === 1) && h('p', h('strong', o.prof.join(', ') || 'Professor not posted'), h('br'), h('span.muted', meets(o.m)), evalBadge(o) && [' ', evalBadge(o)]),
         !e.g && h('label', 'Title', h('input.input', { value: e.custom ?? '', maxlength: 120, 'data-k': 'title', onChange: (ev) => { const v = ev.target.value.trim(); if (v) keep((x) => { x.custom = v; }); } })),
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
-        ...when, hope,
-        g ? h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, h('span', 'Options', set && h('span.muted.small', set)), icon('down')), h('div.stack', fields, why && !room && h('p.muted.small', why), h('p', h('a', { href: '#/course/' + encodeURIComponent(first.g) }, 'Past classes and professors')))) : [fields, why && !room && h('p.muted.small', why)],
+        ...when.flat(),
+        g ? h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, h('span', 'Options', set && h('span.muted.small', set)), icon('down')), h('div.stack', fields, why && !room && h('p.muted.small', why))) : [fields, why && !room && h('p.muted.small', why)],
         h('div.plan-edit-foot', next && e.g && toSchedule(`Open ${schedName()}`), btn('', next && e.crn ? `Remove from ${schedName()}` : 'Remove', () => { place(); removeAt(term, i); }), h('span.grow'), btn('.primary', 'Done', () => close())));
       if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
     }
     draw(); close = open(title, h('div', h('p.muted', room ? P.ROOM : termLabel(term)), body));
-    if (g && term > D.next && !sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
+    if (g && !sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
     import('../components/evals.js').then((m) => { if (evalBadge !== m.evalBadge) { evalBadge = m.evalBadge; if (body.isConnected) draw(); } }).catch(() => {});
     const off = store.subscribe((_, what) => { if (what === 'other tab') draw(); });
     body.closest('dialog').addEventListener('close', () => { off(); if (undos.length) toast(`Saved your changes to ${title}.`, { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
@@ -166,10 +167,9 @@ export function mount(el, { D, store }) {
   function openWant(gid) { // the sheet every page shows for such a course, with its order and the professor hoped for
     const g = D.group.get(gid), at = () => list(ROOM).findIndex((e) => e.g === gid); const undos = []; let more = false;
     const setHope = (redraw) => (v) => { undos.push(change(ROOM, at(), (x) => { v ? (x.prof = v) : delete x.prof; })); redraw(); };
-    openPlan(g, { D, store, extra: { undos, hope: (redraw) => ({ name: list(ROOM)[at()]?.prof, pick: setHope(redraw) }),
-      low: (redraw) => { const i = at(), e = list(ROOM)[i], past = teachers(g, D); return e && [past.length > 0 && hopeFor(e, past, setHope(redraw)), h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', icon('down')), h('div.stack', upDown(at, (x) => { undos.push(x.undo); more = true; redraw(); }), h('p', h('a', { href: '#/course/' + encodeURIComponent(gid) }, 'Past classes and professors'))))]; } } });
+    openPlan(g, { D, store, extra: { undos, hope: (redraw) => teachers(g, D).length > 0 && ({ name: list(ROOM)[at()]?.prof, pick: setHope(redraw) }),
+      low: (redraw) => { const order = at() >= 0 && upDown(at, (x) => { undos.push(x.undo); more = true; redraw(); }); return order && h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', icon('down')), h('div.stack', order)); } } });
   }
-  const hopeFor = (e, past, pick) => h('label', 'Professor you hope for', h('select.input', { 'data-k': 'prof', onChange: (ev) => pick(ev.target.value) }, h('option', { value: '' }, 'No preference'), past.map((x) => h('option', { value: x.name, selected: e.prof === x.name }, `${x.name} (taught ${x.times === 1 ? 'once' : x.times + ' terms'}, last ${termLabel(x.last)})`)), e.prof && !past.some((x) => x.name === e.prof) && h('option', { value: e.prof, selected: true }, e.prof)));
   function termChoices(g, from, pick) { // one button per term, with our estimate for the course there
     return h('div.plan-when', from.map((t) => { const n = g && t === D.next ? P.sections(g, t, D) : []; return btn('', h('span', placeName(t), n.length > 0 && h('span.small', n.length > 1 ? `${n.length} sections` : n[0].prof.length ? `With ${n[0].prof.join(' and ')}` : 'Listed')), () => pick(t)); }));
   }
