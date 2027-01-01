@@ -1,0 +1,35 @@
+// The rules that go by units in My plan: credit/fail, electives not chosen yet, a move past 12 to 16 units, and Move where a window says to move.
+import { assert, data, stateOf } from '../helpers.mjs';
+const first = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'].map((g) => ({ g })), me = (plan) => ({ v: 1, profile: { start: '202603', grad: '202901', joint: false }, plan: { 202603: first, ...plan } });
+const own = (u, custom = 'A class') => ({ g: null, custom, kind: 'class', u }), dlg = (p) => p.locator('dialog[open]').last(), row = (p, id) => p.locator(`[data-f="req|${id}"]`);
+export default {
+  async 'unit rules: a 1L reads how much may be credit/fail without opening anything, and the limits are always the same'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ state: me({}), width, height: 844 }), p = s.page; await s.goto('plan'); assert.match(await row(p, 'graded').innerText(), /Credit\/fail units\s+15 left\. At least 51 units must be graded/);
+      await p.locator('.reqs summary', { hasText: 'Unit limits' }).click(); assert.equal(await p.locator('.reqs-rules .reqs-row').count(), 6);
+      await row(p, 'graded').click(); await dlg(p).getByText(/That leaves room for 15 credit\/fail/).waitFor(); await dlg(p).getByRole('link', { name: 'See credit/fail courses' }).click(); await p.waitForFunction(() => location.hash.startsWith('#/courses')); await p.getByRole('button', { name: /Credit\/fail/ }).first().waitFor(); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'unit rules: electives not chosen yet hold the units, and a class that is added takes their place'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ state: me({}), width, height: 844 }), p = s.page; await s.goto('plan'); await p.locator('[data-f="202703|add"]').click(); const box = dlg(p).locator('.pick-block'), units = async () => ((await stateOf(p)).plan['202703'] ?? []).find((e) => !e.g)?.u; await box.getByRole('button', { name: /^Add/ }).click();
+      assert.equal(await units(), 14, 'what every term needs to reach 83'); await box.getByRole('combobox').selectOption('13'); assert.equal(await units(), 13);
+      await dlg(p).getByRole('searchbox').fill('Evidence'); await dlg(p).getByRole('button', { name: 'Add Evidence', exact: true }).click(); assert.equal(await units(), 9); assert.match(await dlg(p).locator('.pick-total').innerText(), /^13 of 12 to 16/);
+      await dlg(p).getByRole('button', { name: 'Remove Evidence', exact: true }).click(); assert.equal(await units(), 13); await dlg(p).getByRole('button', { name: 'Done' }).click(); assert.match(await p.locator('[data-term="202703"]').innerText(), /Electives, not chosen yet/); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'unit rules: a move that leaves a term outside 12 to 16 units says so in its message'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    const s = await t.open({ state: me({ 202703: [own(10), { g: 'immigration-law' }], 202803: [own(14, 'Another')] }) }), p = s.page; await s.goto('plan'); await p.locator('[data-term="202703"] .plan-card', { hasText: 'Immigration' }).click();
+    await dlg(p).getByRole('button', { name: /^Fall 2028/ }).click(); await dlg(p).getByRole('button', { name: 'Done' }).click(); await p.locator('.toast', { hasText: 'Now Fall 2027 has 10 units and Fall 2028 has 17 units, and the rule is 12 to 16.' }).waitFor();
+    assert.match(await row(p, 'load').innerText(), /Fall 2028 has 17 units, and 16 is the most/); assert.match(await p.locator('[data-term="202803"] .plan-sum').innerText(), /17 units, over the maximum of 16/); await s.close();
+  },
+  async 'unit rules: a cross-cultural course after the first clinic is moved from the window that says so'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    const s = await t.open({ state: me({ 202703: [{ g: null, custom: 'Externship', kind: 'field', u: 3 }], 202803: [{ g: 'immigration-law' }] }) }), p = s.page; await s.goto('plan'); await row(p, 'ccc').click();
+    await dlg(p).getByRole('searchbox').fill('immigration law'); await p.waitForTimeout(400); const li = await dlg(p).locator('.pick-body li', { hasText: 'Immigration Law' }).first().innerText(); assert.match(li, /Too late\. Needed by Fall 2027/); assert.doesNotMatch(li, /second time counts/);
+    await dlg(p).getByRole('button', { name: 'Move Immigration Law' }).click(); await dlg(p).getByRole('button', { name: /^Fall 2027/ }).click(); await dlg(p).getByRole('button', { name: 'Done' }).click(); await row(p, 'ccc').getByText(/Immigration Law, Fall 2027/).first().waitFor(); assert.deepEqual(s.problems, []); await s.close();
+  },
+};

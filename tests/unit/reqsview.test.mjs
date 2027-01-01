@@ -27,14 +27,14 @@ test('every requirement is in exactly one place, and unused limits are nowhere',
   assert.equal(new Set(ids(all)).size, all.length); assert.deepEqual(ids(v.over), ['outside']); assert.ok(!ids(all).includes('student'));
 });
 test('the checklist keeps its order, and marks as urgent only what has little time left', () => {
-  const v = reqsView(state(), D); assert.deepEqual(ids(v.rows), ['crim', 'pr', 'exp', 'ccc', 'saw', 'sp']); assert.ok(v.rows.every((i) => !i.urgent)); assert.match(v.rows[4].sub, /other one is due by /); assert.match(v.papers.text, /^Finish one of your two papers by /);
+  const v = reqsView(state(), D); assert.deepEqual(ids(v.rows), ['crim', 'pr', 'exp', 'ccc', 'saw', 'sp', 'graded']); assert.ok(v.rows.every((i) => !i.urgent)); assert.match(v.rows[4].sub, /other one is due by /); assert.match(v.papers.text, /^Finish one of your two papers by /);
   const y = +start.slice(0, 4), late = state({}, { start: y - 2 + '03', grad: D.next, credit: { units: 71 } }), w = reqsView(late, D);
   assert.ok(w.rows.find((i) => i.id === 'pr').urgent);
 });
 test('the number still to plan is the number of open lines, and a passed deadline waits for the finished terms', () => {
   const y = +start.slice(0, 4), third = { start: y - 2 + '03', grad: D.next }, plan = Object.fromEntries([`${y - 1}01`, `${y - 1}03`, `${y}01`, `${y}03`].map((t) => [t, [{ g: null, custom: 'A class', kind: 'class', u: 12 }]]));
   for (const [s, gone] of [[state({}, third), false], [state(plan, third), true], [state(), false]]) {
-    const v = reqsView(s, D), saw = v.rows.find((i) => i.id === 'saw'); assert.equal(v.left.length + v.over.length, v.rows.filter((i) => ['short', 'over'].includes(i.status)).length);
+    const v = reqsView(s, D), saw = v.rows.find((i) => i.id === 'saw'); assert.equal(v.left.length + v.over.length, v.rows.filter((i) => ['short', 'over'].includes(i.status) && i.look !== 'info').length, 'an open sign is an open line');
     assert.equal(saw.late, gone); assert.equal(/was due/.test(saw.sub), gone); assert.equal(!!v.papers?.late, gone); if (gone) assert.match(saw.help, /Written already\? Count it below, or add it to the term when you wrote it\. If not, ask the registrar/);
   }
 });
@@ -44,7 +44,7 @@ test('a finished second term asks for a class of that term, and nothing wanted c
 });
 test('an open line says what is missing in a few words', () => {
   const v = reqsView(state(), D), of = (x, id) => missing(x.rows.find((i) => i.id === id));
-  assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units of hands-on work', 'One course on working across cultures', 'One graded paper, 3 units', 'One more paper, 2 units']);
+  assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units of hands-on work', 'One course, no later than your first clinic', 'One graded paper, 3 units', 'One more paper, 2 units', '15 left. At least 51 units must be graded']);
   const paper = (t, u) => state({ [t]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'saw', u }] });
   assert.equal(of(reqsView(paper(at(1) + '03', 2), D), 'saw'), '1 more unit'); assert.match(of(reqsView(paper(at(3) + '01', 3), D), 'writingdeadline'), /^Spring \d+ is too late: due by August 1, /);
   const one = reqsView(paper(at(1) + '03', 3), D); assert.match(one.papers.text, /^Finish one of your two papers by August 1, \d+, the other by the end of Spring \d+\.$/, 'a paper that is only planned moves no date'); assert.equal(of(one, 'sp'), 'One more paper, 2 units');
@@ -90,5 +90,6 @@ test('the message after a change names what it opened again, and says why a date
 });
 test('the sentence does not count what follows from the units as requirements of their own', () => {
   const past = state({}, { start: at(-2) + '03', grad: D.next }), n = (v) => +v.sum.match(/(\d+) requirement/)[1], v = reqsView({ ...past, profile: { ...past.profile, credit: { units: 60, crim: true, ccc: true } } }, D);
-  assert.ok(v.left.some((i) => i.id === 'afterfirst' || i.id === 'graded')); assert.equal(n(v), v.left.filter((i) => !['afterfirst', 'graded', 'classroom'].includes(i.id)).length);
+  assert.ok(!v.left.some((i) => i.id === 'afterfirst'), 'it asks for nothing besides the units'); assert.equal(n(v), v.left.filter((i) => i.id !== 'classroom').length);
+  const g = v.rows.find((i) => i.id === 'graded'); assert.ok(g.unknown && g.look === 'info', 'earlier units without their graded part: no claim'); assert.match(missing(g), /^Say how many/); assert.doesNotMatch(v.headline?.text ?? '', /graded/);
 });

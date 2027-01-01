@@ -311,13 +311,14 @@ export function audit(state, D) {
   const least = (x) => (x.intensive && x.u > R.intensiveGraded ? { ...x, u: R.intensiveGraded, hi: R.intensiveGraded } : x), graded = later.filter((x) => x.gm === 1 || x.gm === 2).map(least), opt = sum(graded.filter((x) => x.gm === 2));
   const openU = (l) => sum(l.filter((x) => x.open)), mixIn = (l) => l.filter((x) => x.mix);
   goal('graded', transfer ? 'Graded units' : 'Graded units after the first term', R.graded, graded, 'graded units', transfer && !credit.graded ? 'Ask the registrar how many graded units carry over from your first school.' : `${transfer ? '' : 'Of the units after your first term, 51 must be graded, not credit/fail.'}${opt ? ` ${un(opt)} may be taken graded or credit/fail. We count them as graded.` : ''}`.trim(), { plus: early(credit.graded, graded), open: openU(later), mix: mixIn(later) });
-  if (!transfer && start) { const i = items.at(-1), cf = sum(later.filter((x) => x.gm === 3)), can = Math.max(0, C.after - R.graded - cf); i.free = can; } // how many more of the units after the first term may be credit/fail, for whoever stops at 83
+  // How many more units may be credit/fail: of the units the rule looks at, with those still to come, all but 51. Units without a chosen class are still free, and what may turn out credit/fail is counted as such. Nobody can say while earlier units are entered without their graded part.
+  { const i = items.at(-1), a = items.find((x) => x.id === (transfer ? 'units' : 'afterfirst')); if (a && (!credit.units || credit.graded) && (!transfer || credit.units)) { const all_ = a.have + a.planned, of = all_ + Math.max(0, rest), blank_ = openU(later), cf = all_ - i.have - i.planned - blank_; Object.assign(i, { of, cf, blank: blank_, opt, free: of - R.graded - cf }); } else if (a) i.unknown = true; }
   const second = start && !transfer ? res[1] : null, g2 = second ? graded.filter((x) => x.term === second) : [];
   const covered = (c) => !!credit.units && c < next; // that term is inside the student's running total, so its own list may be partial
   if (second && !(covered(second) && !byTerm.get(second)?.length)) goal('graded2', 'Graded units in the second term', R.graded2, g2, `graded units for ${termLabel(second)}`, '', { open: openU(byTerm.get(second) ?? []), mix: mixIn(byTerm.get(second) ?? []) }); if (items.at(-1).id === 'graded2') Object.assign(items.at(-1), { term: second, over: second < next, name: `Graded units in ${termLabel(second)}` }); // over: only what was taken then can count
   if (second < next && items.at(-1).id === 'graded2') items.at(-1).step = `You listed ${sum(g2)} graded units for ${termLabel(second)}, and the rule is ${R.graded2}. Add any course that is missing.`;
   const rr = [...groups, ...super_];
-  cap('research', 'Supervised research and reading', R.research, rr, 'supervised research, supervised reading, and reading groups');
+  cap('research', 'Supervised research and reading', R.research, rr, 'supervised research, supervised reading, and reading groups', `At most ${R.researchTerm} of research and reading in one term.`);
   cap('groups', 'Reading groups', R.groups, groups, 'reading groups', `They also use up the ${R.research} units for research and reading.`);
   cap('student', 'Ungraded student-directed work', R.student, student, 'ungraded student-directed programs, such as journals and moot court');
   cap('outside', 'Courses outside the Law School', R.outside, outside, 'courses outside the Law School', `${joint ? 'With 12 units of joint-degree credit, no other outside courses count. ' : ''}No more than ${R.language} of the 12 may be foreign language study.`);
@@ -379,7 +380,7 @@ export function audit(state, D) {
 // What still blocks graduation, in one plain line, for a student with one or two terms left. Null for everyone else.
 const SHORT_NAME = { crim: 'Criminal Law and Administration', torts: 'Torts and Regulation', pr: 'a professional responsibility course', saw: 'the Supervised Analytic Writing paper', sp: 'the Substantial Paper', ccc: 'the second cross-cultural experience' };
 function finalWord({ items, all, res, next, byTerm, blank, start, transfer, second }) {
-  const left = res.filter((t) => t >= next), it = (id) => items.find((i) => i.id === id), gap = (id) => { const x = it(id); return x?.status === 'short' ? x.need - x.have - x.planned : 0; };
+  const left = res.filter((t) => t >= next), it = (id) => items.find((i) => i.id === id), gap = (id) => { const x = it(id); return x?.status === 'short' && !x.unknown ? x.need - x.have - x.planned : 0; };
   const units = (t) => sum(byTerm.get(t) ?? []), most = (t) => sum(byTerm.get(t) ?? [], (x) => x.hi), wd = it('writingdeadline');
   const g2 = second && second < next && !blank.includes(second) && gap('graded2') ? ` ${termLabel(second)} shows ${it('graded2').have} graded units, and the rule is ${R.graded2}. Add what is missing, or ask the registrar.` : '';
   const need = gap('exp') + (gap('pr') && R.pr) + (gap('saw') && R.saw) + (gap('sp') && R.sp) + (gap('crim') && 3) + (gap('torts') && 3) + (gap('ccc') && 2);

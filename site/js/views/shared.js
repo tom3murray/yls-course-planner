@@ -17,7 +17,8 @@ import { keepFriend } from '../lib/friend.js';
 import { AGAIN, blank } from '../lib/store.js';
 import { addPlan } from '../lib/plans.js';
 import { schoolYear, yearText } from '../components/history.js';
-import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
+import { lineOf, reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
+import { creditFail } from '../lib/rules.js';
 import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
@@ -130,7 +131,7 @@ export function readPlan(data, D) {
 function plan(el, { D, store, data }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
-  const see = (id) => { const v = reqsView(theirs, D), i = [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); dialog(nameOf(i), h('div.stack', h('p', i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
+  const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true }).el;
   const canCopy = open.length > 0 || room.length > 0;
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
@@ -178,10 +179,10 @@ function plan(el, { D, store, data }) {
       says && h('span.shared-says', says, ' '), shownNotes(e, t, theirs, D).map((x) => (x.clash ? h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', `Check the ${x.units ? 'units' : 'semester'}: `), x.text)) : h('span.plan-flag', x.text)))); };
   // What My plan says of a whole term: under 12 units, over 16, and a rule it breaks. A course that repeats says so itself.
   const first = (t) => t === data.start && !data.profile?.transfer, thin = (t, l) => t >= next && !first(t) && P.maxUnits(l, t, D) < P.LOW, rules = () => new Map(data.start ? audit(theirs, D).terms.map((x) => [x.code, x.warnings]) : []); let warned = new Map();
-  const termSays = (t, l) => { const n = P.totalUnits(l, t, D); return [t >= next && !first(t) && n > P.HIGH && `${n} units is over the ${P.HIGH}-unit maximum.`, ...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
+  const termSays = (t, l) => { return [...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
   const column = (t) => { const l = data.plan[t] ?? [], cls = '.is-' + ({ '02': 'summer', '03': 'fall' }[t.slice(4)] ?? 'spring');
     if (!l.length) return h('section.panel.is-none' + cls, h('header', h('h3', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
-    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of at least ${P.LOW}` : ''}${t < next || first(t) ? '' : examsOf(l, t, D).replace(/^./, ', $&')}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
+    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of at least ${P.LOW}` : t >= next && !first(t) && P.totalUnits(l, t, D) > P.HIGH ? `, over the maximum of ${P.HIGH}` : ''}${t < next || first(t) ? '' : examsOf(l, t, D).replace(/^./, ', $&')}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),

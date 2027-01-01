@@ -43,7 +43,7 @@ test('each requirement goes to the surest course', () => {
 });
 test('every line that rests on a course names it with its term', () => {
   const v = view({ [F2]: [e('Culture Clinic'), e('Wobbly Paper', 'saw')], [S2]: [e('Asked Ethics'), e('Plain Clinic')] });
-  for (const i of v.rows) for (const c of i.courses?.filter((c) => c.on).slice(0, 1) ?? []) { assert.ok(says(i).includes(c.title), says(i)); assert.match(says(i), /(Spring|Fall) 20\d\d/, i.id); }
+  for (const i of v.rows.filter((i) => i.id !== 'graded')) for (const c of i.courses?.filter((c) => c.on).slice(0, 1) ?? []) { assert.ok(says(i).includes(c.title), says(i)); assert.match(says(i), /(Spring|Fall) 20\d\d/, i.id); }
   assert.match(says(row(view({ [S2]: [e('Plain Clinic')] }), 'exp')), /^\d more units? of hands-on work\. So far /);
 });
 test('what a dropped course takes with it is said as such, and a date only when it is new', () => {
