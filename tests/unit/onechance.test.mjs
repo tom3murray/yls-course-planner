@@ -1,32 +1,16 @@
-// The list, the panel, the course page, the professor page and My plan give a course the same likelihood, and its page names every requirement that My plan counts it for.
+// A thin record is said on the card and counted on top, a course's page names every requirement that My plan counts it for, and a few facts that two pages share.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { chance, termLabel } from '../../site/js/lib/format.js'; import { offYear } from '../../site/js/lib/regular.js';
-import { expectWords } from '../../site/js/views/courses.js'; import { laterWords } from '../../site/js/views/course.js'; import { teachesNext } from '../../site/js/views/prof.js'; import { aheadLine } from '../../site/js/components/coursepane.js';
-import { cardLine, onlyIf } from '../../site/js/components/addplan.js'; import { countsLine, reqsView, summary } from '../../site/js/components/reqs.js'; import { ALSO } from '../../site/js/components/reqs.js';
-import { audit, dependsOn } from '../../site/js/lib/requirements.js'; import { shownNotes } from '../../site/js/lib/plannotes.js'; import { gate, wayTag } from '../../site/js/lib/bids.js'; import { tooFewTerms } from '../../site/js/components/dates.js';
+import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { counted, notIn } from '../../site/js/lib/record.js';
+import { ALSO, countsLine, reqsView, summary } from '../../site/js/components/reqs.js'; import { audit, dependsOn } from '../../site/js/lib/requirements.js'; import { gate, wayTag } from '../../site/js/lib/bids.js'; import { tooFewTerms } from '../../site/js/components/dates.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), AHEAD = ['202703', '202801'];
 const me = (plan = {}, p = {}) => { const s = blank(); Object.assign(s.profile, { start: '202603', grad: '202901', ...p }); s.plan = plan; return s; };
-const flat = (x) => [x].flat(4).join('');
 
-test('a year that a course may skip is said on every page', () => {
-  let n = 0; for (const g of D.groups) for (const t of AHEAD) {
-    const off = offYear(g, t, D), on = new Set(g.off.map((o) => o.t)), list = ['', 'fall', 'spring'].map((s) => expectWords(g, on, D, s).join(', ')), words = `may skip ${termLabel(t)}`, at = `${g.id} ${t}`;
-    for (const l of list) assert.equal(l.toLowerCase().includes(words.toLowerCase()), off, `list: ${at}: ${l}`);
-    if (!off) continue; n++; assert.equal(laterWords(g, t, D).chance, 'May skip this year', at); if (!D.groups.some((x) => x.was === g.id)) assert.ok(aheadLine(g, D).includes(words), at);
-    if (g.yl) continue; assert.ok(onlyIf(g, t, D), at); assert.match(shownNotes({ g: g.id }, t, me({ [t]: [{ g: g.id }] }), D)[0].text, new RegExp(`^May skip ${termLabel(t)}`), at); assert.doesNotMatch(flat(cardLine({ g: g.id }, t, D)), /^(Probably|Usually)/, at);
-  }
-  assert.ok(n > 5, `${n} cases`);
-});
-test('the professor page and the course page call a course equally likely', () => {
-  let n = 0; for (const p of D.profs) for (const t of AHEAD) for (const c of teachesNext(p, t, D)) { n++; assert.equal(c.chance, laterWords(D.group.get(c.g), t, D).chance, `${p.name}, ${c.g}, ${t}`); }
-  assert.ok(n > 200);
-});
-test('a course that is only possible says so on its card, and the line on top counts it', () => {
-  let n = 0; for (const g of D.groups) for (const t of AHEAD) { const s = me({ [t]: [{ g: g.id }] }), on = dependsOn({ g: g.id }, t, s, D); if (on?.k !== 'run' || g.yl) continue; const p = chance(g.fc[t.endsWith('03') ? 'fall' : 'spring']); if (p === 'Possible' && !/^(May skip|Not offered)/.test(on.text)) { n++; assert.match(on.text, /^Possible: (offered \d of|every other)/, `${g.id} ${t}`); } }
-  assert.ok(n > 50);
+test('a course with a thin record says so on its card, and the line on top counts it', () => {
+  let n = 0; for (const g of D.groups) for (const t of AHEAD) { const s = me({ [t]: [{ g: g.id }] }), on = dependsOn({ g: g.id }, t, s, D), r = g.record[t.endsWith('03') ? 'fall' : 'spring']; if (g.yl) continue; if (on?.k === 'run') { n++; assert.ok(!['every', 'most'].includes(r.level), g.id); assert.ok([counted(r), notIn(r)].includes(on.text), `${g.id} ${t}: ${on.text}`); } else assert.ok(on || ['every', 'most'].includes(r.level), `${g.id} ${t}`); }
+  assert.ok(n > 50, String(n));
   const u = { need: 83, have: 17, planned: 66 }, row = { id: 'pr', status: 'ontrack', have: 0, planned: 1, unsure: 'x' };
   assert.equal(summary({ units: u, open: [], rest: [row], may: 2 }), 'All planned, but 1 requirement is not certain and 2 courses may not run'); assert.equal(summary({ units: u, open: [], rest: [], may: 1 }), 'All planned, but 1 course may not run');
-  const id = D.groups.find((g) => !g.yl && offYear(g, '202703', D)).id, full = (l) => reqsView(me({ 202701: [{ g: null, custom: 'A', kind: 'class', u: 14 }], 202703: [{ g: null, custom: 'B', kind: 'class', u: 12 }, ...l], 202801: [{ g: null, custom: 'C', kind: 'class', u: 14 }], 202803: [{ g: null, custom: 'D', kind: 'class', u: 13 }], 202901: [{ g: null, custom: 'E', kind: 'class', u: 14 }] }, { credit: { crim: true, pr: true, saw: true, sp: true, ccc: true, exp: 6, graded: 51 } }), D).sum;
+  const id = D.groups.find((g) => !g.yl && g.record.fall.level === 'some').id, full = (l) => reqsView(me({ 202701: [{ g: null, custom: 'A', kind: 'class', u: 14 }], 202703: [{ g: null, custom: 'B', kind: 'class', u: 12 }, ...l], 202801: [{ g: null, custom: 'C', kind: 'class', u: 14 }], 202803: [{ g: null, custom: 'D', kind: 'class', u: 13 }], 202901: [{ g: null, custom: 'E', kind: 'class', u: 14 }] }, { credit: { crim: true, pr: true, saw: true, sp: true, ccc: true, exp: 6, graded: 51 } }), D).sum;
   assert.match(full([{ g: id }]), /1 course may not run/); assert.doesNotMatch(full([]), /may not run/);
 });
 test('each requirement that My plan counts a course for stands on its page', () => {

@@ -37,9 +37,9 @@ test('every yearlong course in the catalog: both seasons judged, both terms held
 test('a paper that only some professors give counts for sure with them, maybe without a name, and not with the others', () => {
   const A = 'antitrust', at = (prof) => item(mk({ [F7]: [{ g: A, tag: 'saw', ...(prof && { prof }) }] }), 'saw');
   let i = at('Fiona Scott Morton'); assert.deepEqual([i.status, i.word, i.planned], ['ontrack', undefined, 3]);
-  i = at(); assert.equal(i.word, 'Possible'); assert.match(i.text, /Paper only with Scott Morton/); assert.equal(i.courses[0].why, 'Paper only with Scott Morton');
+  i = at(); assert.equal(i.word, 'May count'); assert.match(i.text, /Paper only with Scott Morton/); assert.equal(i.courses[0].why, 'Paper only with Scott Morton');
   i = at('Alvin Klevorick'); assert.deepEqual([i.status, i.planned], ['short', 0]); assert.match(i.text, /^Antitrust does not count\./); assert.deepEqual(i.courses.map((c) => [c.on, c.why]), [[false, 'Exam only with Klevorick']]); assert.equal(item(mk({ [F7]: [{ g: A, tag: 'saw', prof: 'Alvin Klevorick' }] }), 'writingdeadline').status, 'short');
-  assert.equal(item(mk({ [F7]: [{ g: A, tag: 'saw' }] }), 'writingdeadline').word, 'Possible'); assert.equal(paperRecord('history-of-the-common-law', 'sp', D).short, 'Paper only with Brunstad');
+  assert.equal(item(mk({ [F7]: [{ g: A, tag: 'saw' }] }), 'writingdeadline').word, 'May count'); assert.equal(paperRecord('history-of-the-common-law', 'sp', D).short, 'Paper only with Brunstad');
 });
 test('every course and professor: the answer on a paper is what their classes say', () => {
   for (const g of D.groups) for (const id of ['saw', 'sp']) for (const prof of [undefined, ...new Set(g.off.flatMap((o) => o.prof))]) {

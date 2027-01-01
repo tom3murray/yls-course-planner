@@ -31,7 +31,7 @@ function degree(i, { D, state, term }) {
   return audit(s, D).items.filter((x) => REQS.includes(x.id) && (x.id === 'graded2' ? second : x.courses?.some((c) => c.on && c.term === term))).map((x) => {
     const met = x.status === 'done' || x.status === 'ontrack', have = x.have + x.planned, here = (x.courses ?? []).reduce((k, c) => k + (c.on && c.term === term ? c.u : 0), 0);
     if (x.id === 'exp' && here < x.need) return { key: x.id, text: `${here} of ${x.need} experiential units`, sub: '' };
-    return { key: x.id, text: x.id === 'graded2' ? 'Graded units in your second term' : reqName(x), sub: x.word || x.check ? 'Possible. Its line in My plan says what to check' : x.id === 'graded2' ? `${n(have, 'unit')}${met ? '' : ', short'} of at least ${x.need}` : !met ? `${have} of ${x.need} units in your plan` : '' };
+    return { key: x.id, text: x.id === 'graded2' ? 'Graded units in your second term' : reqName(x), sub: x.word || x.check ? 'May count. Its line in My plan says what to check' : x.id === 'graded2' ? `${n(have, 'unit')}${met ? '' : ', short'} of at least ${x.need}` : !met ? `${have} of ${x.need} units in your plan` : '' };
   });
 }
 

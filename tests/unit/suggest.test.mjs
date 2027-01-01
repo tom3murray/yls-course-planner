@@ -12,10 +12,10 @@ import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, 
 const T = '202701';
 let crn = 100;
 const off = (title, prof, m, x = {}) => ({ t: T, crn: String(++crn), sec: '01', title, g: title.toLowerCase().replace(/[^a-z]+/g, '-'), prof: [prof], u: 4, en: 'open', ev: 'Paper Required', gm: 1, hl: 2, cap: 50, req: [], m, ...x });
-function world(list, fc = {}) {
+function world(list) {
   const offerings = list.map((o) => ({ ...o, id: `${o.t}-${o.crn}` })), groups = new Map(), profs = new Map();
   for (const o of offerings) {
-    if (!groups.has(o.g)) groups.set(o.g, { id: o.g, title: o.title, offered: [], fc: fc[o.g] ?? { fall: 0.8, spring: 0.8 } }); groups.get(o.g).offered.push(o.id);
+    if (!groups.has(o.g)) groups.set(o.g, { id: o.g, title: o.title, offered: [] }); groups.get(o.g).offered.push(o.id);
     for (const p of o.prof) { const id = p.toLowerCase(); if (!profs.has(id)) profs.set(id, { id, name: p, offered: [] }); profs.get(id).offered.push(o.id); }
   }
   return indexCore({ next: T, terms: [{ code: '202603', label: 'Fall 2026', season: 'fall', year: 2026 }, { code: T, label: 'Spring 2027', season: 'spring', year: 2027 }], offerings, groups: [...groups.values()], profs: [...profs.values()] });

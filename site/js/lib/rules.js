@@ -25,7 +25,7 @@ export const LOOK = { done: 'Done', ontrack: 'Planned', short: 'Still needed', i
 export const lookOf = (i) => (i.check || i.word === 'Check' ? 'check' : i.status);
 /** {text: the rule, mine: the student's own number, why: what keeps it from being sure or met, met: whether it is kept}. i: an item of audit(), or termLoad(). */
 export function ruleOf(i) {
-  const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'Possible' && !(i.id === 'writingdeadline' && i.status === 'ontrack' && !i.sure);
+  const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'May count' && !(i.id === 'writingdeadline' && i.status === 'ontrack' && !i.sure);
   const text = SAYS[i.id]?.(i) ?? `${i.title}.`; if (i.id === 'load') return { text, mine: i.mine, why: i.why, met };
   if (i.id === 'writingdeadline') return { text, mine: i.end ? termLabel(i.end) : met ? 'Done' : 'None yet', why: met || !i.end ? '' : i.status === 'short' ? 'Too late' : i.sure ? 'If the professor agrees' : 'Not certain', met };
   const open = i.status === 'ontrack' && n < i.need;

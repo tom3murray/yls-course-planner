@@ -1,4 +1,5 @@
 // What students type, and the courses that must come up: subjects, nicknames, careers, professors, slips. When one fails, the words of its subject in lib/search.js are wrong, not the query.
+import { lately } from '../../site/js/lib/record.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -37,7 +38,7 @@ const Q = [
   ['AI', /\bAI\b|Artificial|Language Models/, ['Regulating Artificial Intelligence']], ['tech law', /Technology|Internet|Cyber/, ['Regulating Artificial Intelligence', 'Cybersecurity Policy and Law']], ['privacy', 'Privacy and Data Governance', [], ['Cybersecurity Policy and Law']],
   ['housing law', /Housing/, ['Housing Clinic: Seminar'], ['Property']], ['real estate', 'Property', ['Land Use'], ['Secured Transactions']],
   ['labor law', 'Employment and Labor Law', ['Worker and Immigrant Rights Advocacy Clinic: Seminar']], ['employment discrimination', 'Theory and Practice of Workplace Discrimination Law', [], ['Employment and Labor Law']],
-  ['family law', 'Family Law'], ['abortion', /Reproductive/], ['lgbtq', /LGBTQ/, ['Law and Sexuality']], ['race', /Race/, ['Critical Race Theory'], ['Civil Rights Advocacy Clinic']],
+  ['family law', 'Family Law'], ['abortion', /Reproductive/], ['lgbtq', /LGBTQ|Sexuality/, ['Law and Sexuality', 'Reading Group: LGBTQ+ Life and the Law']], ['race', /Race/, ['Critical Race Theory'], ['Civil Rights Advocacy Clinic']],
   ['voting rights', 'Election Law'], ['free speech', 'First Amendment', ['Media Freedom and Information Access Clinic']], ['religion', /Relig/, ['Free Exercise Clinic: Seminar']],
   ['death penalty', /^Capital Punishment/], ['police', 'Criminal Procedure: Investigation', ['Policing, Law, and Policy Clinic']], ['native american law', 'Federal Indian Law'], ['guns', /^Gun Violence/],
   ['legal history', /History/, ['American Legal History', 'History of the Common Law', 'Roman Law']], ['jurisprudence', /Jurisprudence/, ['Foundations of American Legal Thought']], ['lpe', 'Law and Political Economy'],
@@ -60,7 +61,7 @@ test('what is only close never stands above what matches well, in all years and 
 });
 test('every subject to look around in is a topic, and together they reach most of the classes', () => {
   const seen = new Set(); for (const s of SUBJECTS) { assert.ok(isTopic(s), s); const l = S.groups(s); assert.ok(l.length > 5, s); for (const g of l) seen.add(g); }
-  const all = D.groups.filter((g) => g.fc && Math.max(g.fc.fall, g.fc.spring) > 0.25), out = all.filter((g) => !seen.has(g)); assert.ok(out.length / all.length < 0.2, out.map((g) => g.title).join('; '));
+  const all = D.groups.filter((g) => lately(g.record.fall) || lately(g.record.spring)), out = all.filter((g) => !seen.has(g)); assert.ok(out.length / all.length < 0.2, out.map((g) => g.title).join('; '));
 });
 test('a word inside another word is no match where the word itself is', () => { assert.ok(!S.groups('labor').some((g) => /collabor/i.test(g.title))); assert.ok(!S.groups('consumer').some((g) => /Antisemitism/.test(g.title))); assert.ok(isShorthand('IP')); });
 

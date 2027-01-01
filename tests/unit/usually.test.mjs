@@ -1,6 +1,6 @@
 // The line under a course's record follows from the record above it, for every course in the catalog.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { aheadLine, seatsOf, usualOf } from '../../site/js/components/coursepane.js';
+import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { seatsOf, usualOf } from '../../site/js/components/coursepane.js';
 import { entryKind, entryWord } from '../../site/js/lib/catches.js'; import { units, workWords } from '../../site/js/lib/format.js'; import { halfOf } from '../../site/js/lib/planops.js';
 const file = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')); useSizes(await file('enrollment.json'));
 
@@ -19,7 +19,4 @@ test('Criminal Law names no usual number of seats, and a first-year course is as
   assert.doesNotMatch(usualOf(D.group.get('criminal-law-and-administration'), D, true).text, /seats|open to anyone/);
   for (const o of D.offerings.filter((x) => x.req.includes('first'))) assert.equal(entryWord(o), 'Assigned by the school');
   for (const g of ['contracts-i', 'constitutional-law-i', 'procedure-i']) assert.match(usualOf(D.group.get(g), D, true).text, /assigned by the school/);
-});
-test('the estimate for a yearlong course names only the semester it starts in', () => {
-  for (const g of D.groups.filter((x) => x.yl?.from)) assert.doesNotMatch(aheadLine(g, D), new RegExp(`likely.* in ${g.yl.from === 'spring' ? 'Fall' : 'Spring'}`, 'i'), g.title);
 });

@@ -3,8 +3,7 @@ import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, SPLITS, DIVIDED } from './titles.mjs';
-import { forecastAll } from './forecast.mjs';
+import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, SPLITS, DIVIDED } from './titles.mjs';
 import { people, listed, realTime } from './diff.mjs';
 import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
@@ -32,7 +31,7 @@ const ENROLL = { 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Fa
 const REQ = [[/Experiential/i, 'exp'], [/Professional Responsibility/i, 'pr'], [/No Drop/i, 'nodrop'], [/Cross-Cultural/i, 'ccc'], [/^First Term/i, 'first'], [/Reading Group/i, 'rg'], [/Criminal Law/i, 'crim'], [/Torts/i, 'torts'], [/New York Bar/i, 'nybar'], [/remote/i, 'remote']];
 const unknownReqs = new Set();
 const reqTags = (l) => l.map((r) => { const m = REQ.find(([x]) => x.test(r)); if (!m) unknownReqs.add(r); return m?.[1] ?? slug(r); });
-// The planner works in fall and spring terms that are fully posted. What is not yet is announced in `posting`: planning on it, or forecasting from it, would mislead.
+// The planner works in fall and spring terms that are fully posted. What is not yet is announced in `posting`: planning on it, or counting it, would mislead.
 const size = (r) => r.courses.filter(listed).length, extra = (f) => readFile(new URL('../' + f, RAW), 'utf8').then(JSON.parse, () => ({})), calendar = await extra('calendar.json');
 const was = await readFile(new URL('core.json', OUT), 'utf8').then((t) => JSON.parse(t).next, () => null), yale = (process.env.BUILD_DAY ? new Date(process.env.BUILD_DAY + 'T17:00:00Z') : new Date()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
@@ -60,8 +59,7 @@ for (const r of raws) {
 for (const [part, whole] of Object.entries(DIVIDED)) if (groups.has(part) && groups.has(whole)) groups.get(part).was = whole;
 const byId = new Map(offerings.map((o) => [o.id, o]));
 const next = terms.at(-1).code;
-forecastAll([...groups.values()], byId, terms);
-for (const g of groups.values()) { const old = autoAliasesOf(g.id).filter((a) => !groups.has(a)); if (old.length) g.aliases = [...new Set([...(g.aliases ?? []), ...old])]; }
+for (const g of groups.values()) { const old = [...Object.keys(ALIASES).filter((a) => ALIASES[a] === g.id), ...autoAliasesOf(g.id)].filter((a) => !groups.has(a)); if (old.length) g.aliases = [...new Set([...(g.aliases ?? []), ...old])]; }
 // Extras must never stop the course list from being published.
 const RELATIONS = new URL('relations.mjs', import.meta.url);
 if (existsSync(RELATIONS)) try { (await import(RELATIONS.href)).relate(groups, offerings, new Map(raws.flatMap((r) => r.courses.map((c) => [`${r.term}-${c.crn}`, c.desc ?? ''])))); }

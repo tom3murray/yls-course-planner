@@ -1,6 +1,6 @@
 // Is a course graded or credit/fail? THE ONE ANSWER for every page: the totals of My plan, its cards and windows, the pickers, the list of courses, the course page and a shared plan.
 import { seasonOf, surnames } from './format.js';
-import { comparable, whoIn } from './usual.js';
+import { comparable, recent } from './usual.js';
 
 const cf = (o) => o.gm === 3, cache = new WeakMap();
 const say = (v, gm, short = '') => ({ v, gm, short }), low = (t) => t[0].toLowerCase() + t.slice(1);
@@ -8,7 +8,7 @@ const say = (v, gm, short = '') => ({ v, gm, short }), low = (t) => t[0].toLower
 const judge = (off) => { const two = [...new Set(off.map((o) => o.t))].sort().slice(-2), l = off.filter((o) => two.includes(o.t)); return l.every(cf) ? 'cf' : l.some(cf) ? 'some' : 'graded'; };
 /** -> {v, gm, short}. v: 'graded', 'cf', 'some' when it depends on the professor or the year, '' when nothing is known. gm: as in the catalog (1 graded, 2 graded or credit/fail, 3 credit/fail), and 0 for 'some', so that nothing uncertain counts as graded.
  *  short: "Credit/fail", "Credit/fail with Amar", "Credit/fail in some years", and '' for a graded course, which is the usual kind.
- *  A listed term answers for itself. A later one goes by the last two terms of the professor hoped for, and without one by those of each professor expected in that semester (whoIn). where: {term or season, prof, crn}; without a term or season, the course as a whole. */
+ *  A listed term answers for itself. A later one goes by the last two terms of the professor hoped for, and without one by those of each professor who taught it in that semester lately (lib/usual.js). where: {term or season, prof, crn}; without a term or season, the course as a whole. */
 export function gradeRecord(gid, D, { term, season, prof, crn } = {}) {
   const g = D.group.get(gid), all = g?.off ?? [], last = all.at(-1); if (!last?.gm) return say('', 0);
   if (all.every(cf)) return say('cf', 3, 'Credit/fail'); if (!all.some(cf)) return say('graded', last.gm);
@@ -21,10 +21,7 @@ function work(g, D, real, when, prof) {
   const of = (names) => every.filter((o) => o.prof.some((n) => names.includes(n)));
   if (real.length) for (const o of real) add(o.prof, real.filter((x) => x.prof.join() === o.prof.join()));
   else if (prof && of([prof]).length) add([prof], of([prof]));
-  else for (const s of when && pool(when).length ? [when] : ['fall', 'spring']) for (const later of when ? [true] : [false, true]) { // the course as a whole: next semester's professors, and those expected after them
-    const w = pool(s).length && whoIn(g, s, D, later); if (!w) continue; for (const x of w.people) add(x.names, of(x.names));
-    if (['unclear', 'many'].includes(w.kind)) { const here = pool(s), t = here.at(-1).t; for (const o of here) if (o.t === t) o.prof.length ? add(o.prof, of(o.prof)) : add([], here); } // nobody stands out: everyone who taught it the last time
-  }
+  else for (const s of when && pool(when).length ? [when] : ['fall', 'spring']) for (const o of recent(g, s, D)) o.prof.length ? add(o.prof, of(o.prof)) : add([], pool(s)); // everyone who taught it lately
   const l = [...by.values()].map((x) => ({ ...x, v: judge(x.off) })), off = l.flatMap((x) => x.off), yes = l.filter((x) => x.v === 'cf');
   if (l.length && yes.length === l.length) return say('cf', 3, 'Credit/fail'); if (!yes.length && l.every((x) => x.v === 'graded')) return say('graded', off.findLast((o) => !cf(o))?.gm ?? 1);
   const named = yes.length > 0 && yes.length < 3 && l.every((x) => x.v !== 'some') && yes.every((x) => x.names.length);

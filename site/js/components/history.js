@@ -3,7 +3,7 @@
 import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesLoaded, smallGroup } from '../lib/sizes.js';
-import { recordOf } from '../lib/regular.js';
+import { counted, record, recordOf, SIDES, word } from '../lib/record.js';
 import { halfOf } from '../lib/planops.js';
 
 /** The school year a fall or spring belongs to, by the year it starts in, and as text: 2027 and "2027–28". */
@@ -45,13 +45,17 @@ function historyRows(g, D, { on, crn, mark, hope } = {}) {
   const rows = historyOf(g, D).reverse(), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on), side = { fall: never('fall'), spring: never('spring') };
   return { rows, at: (r, i, s) => (!side[s] ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : !i && h('td.hg-none', { rowspan: rows.length }, `Not offered in the last ${rows.length} ${s}s`)) };
 }
+/** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing under a season in which it never ran, whose column says so, or for a course whose parts go on under other names. */
+export function latelyRow(g, D) {
+  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], w = word(r), all = counted(r); return h('td', r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && h('span.hg-n', all)] : ''); }));
+}
 const head = () => h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring')));
 /** The table, latest year first like every list of past classes, because the newest say most about the next.
  *  on, crn, mark: a term to point out, the class in it when one is chosen, and the words for it. hope: the professor to point out. */
 export function historyGrid(g, D, opt) {
   const { rows, at } = historyRows(g, D, opt);
   return h('table.hg', h('caption.sr-only', `When ${g.title} was offered, by whom, and how many enrolled`), head(),
-    h('tbody', rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
+    h('tbody', latelyRow(g, D), rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
 }
 /** The same record under the choice that hangs on it, in one table, so that Fall and Spring stay in line. Each part has a title and room of its own. parts: [title, ...rows], what is ahead; the record follows. */
 export function historyWith(g, D, { parts, hope }) {

@@ -1,0 +1,90 @@
+# Course identity and the recent record
+
+## Course identity (`scripts/titles.mjs`)
+A course is identified by its normalised title, because course numbers are not reliable across terms.
+`ALIASES` maps an old slug to the slug used now. Students' saved picks store group ids, so the rules are:
+never delete an alias line, and point every alias straight at the final id (one hop, checked by a test).
+Each group with old ids carries `aliases: [old ids]` in `core.json`, so the site can map a saved or shared
+old id forward.
+
+Candidates were found by comparing titles, descriptions, instructors and course numbers, then judged by hand.
+
+| Merged | Why |
+|---|---|
+| Corruption / democracy (words reordered); state constitutional law / rights; tax "financial" / "finance" basics; memos, briefs (and sentences); international trade seminar / course | Same instructors and number or description; wording change only |
+| Originalism and the Living Constitution (now "Advanced Constitutional Law: ...") | Same number, instructors, description |
+| Brain injury directed research (punctuation); advanced foreign relations and international law (word order); poetry and law reading group | Same instructor, only the title differs |
+| Advanced reentry clinic with and without "Fieldwork" | Same number and instructor |
+| Advanced civil rights advocacy clinic into its seminar | Keeps the number; the fieldwork became a new separate course |
+| Reproductive Rights and Justice Project into Gender and Reproductive Justice Clinic (all four parts) | Clinic renamed; fieldwork, seminar and advanced parts kept apart |
+| Discrimination analyses; Department of Justice; litigating civil rights; reconsideration of the administrative state | Retitled, same instructor, number and description |
+| Employment Discrimination Law into Theory and Practice of Workplace Discrimination Law | Same number, instructor, description |
+| Trade secrets and patents (three titles) | Same number and instructor |
+| History of the common law | Same number and description (new instructor) |
+| Essentials of Research and Writing into Writing and Research for Legal Practice | Same number and description |
+| Property "seminar" (one term) into Property | Same number and description |
+| Criminal Law, and Criminal Law and Administration I, into Criminal Law and Administration | Same basic course |
+| Criminal procedure investigation(s) titles; adjudication with right to counsel | Same subject taught by different professors, so students can compare them |
+| Workplace workshop, human rights workshop, negotiating professionally, Green Haven and two other reading groups | A yearly subtitle on a continuing course |
+
+Deliberately kept apart: seminar, fieldwork, advanced and directed research versions; clinic fieldwork that
+split into separate tracks (housing, veterans, worker and immigrant rights, rule of law, mass incarceration);
+federal criminal justice clinic and the older criminal justice advocacy clinic; securities regulation and the
+differently numbered securities markets course; secured transactions and its drafting add-ons.
+
+## The recent record (`site/js/lib/record.js`)
+The site does not forecast. For each course and each of fall and spring it says what happened: "Ran 3 of the last 4 falls". `indexCore()` makes one record per course at load (`g.record`), and every list, filter, order, window, warning and page reads it. Nothing is stored in `core.json`.
+
+**What is counted.** The last four falls, or springs, that the catalog covers, up to the newest posted term. A term without classes, one that is missing, and one that is only partly posted (`posting`) are not covered: they do not count, and the words then say "on record". Each term counts once, however many sections ran. Renamed and divided courses follow the table above. A yearlong course counts in the terms it is listed in.
+
+**New courses.** When the first listing ever, in any season, is inside the window and the catalog also covers earlier terms, the count starts there. With one chance or none in a season it says "New in Fall 2029", otherwise "Ran all 3 falls since it began".
+
+| Word | When |
+|---|---|
+| Every fall | All that count, at least 2 |
+| Most falls | More than half |
+| Some falls | Half or fewer, and at least one of the last two. Also a single fall on record |
+| Not lately | Ran in the window, but in neither of the last two |
+| Not offered in fall lately | Nothing in the window |
+
+**Regular** means every or most in fall or in spring. It orders suggestions and sets the filter "How often".
+
+**Warnings** (`conflict` and `unsureIn` in `site/js/lib/planops.js`) come from the record alone:
+
+| Level | When | Says |
+|---|---|---|
+| `no` | The coming term is posted, and does not list the course or the professor hoped for. Comes before the record | "Not listed in Spring 2027" |
+| `season` | Not lately, or nothing in the window | "Has not run in a fall lately" |
+| `prof` | The professor hoped for taught it in none of the last four of this season | "Carter has not taught it in a fall lately" |
+| `year` | A yearlong course that starts in the other season, or has no second term in the plan | "Starts in fall" |
+| none, a plain note | Some, or new | "Ran 2 of the last 4 falls" |
+
+**Every other year.** A course of every other year reads "Some falls (2 of 4)", with the years in its window. We do not say which year it may skip: of courses with that pattern, those not due ran more often than those due.
+
+### How often each word was followed by a class (`node scripts/backtest.mjs`)
+Each term with two earlier ones of its season was held out, and the record made from the terms before it. Fall 2025 to Spring 2027, in January 2027. These figures are for us, and no page shows them.
+
+| The word before the term | Courses | Ran in it | Share |
+|---|---|---|---|
+| Every fall | 452 | 345 | 76% |
+| Most falls | 96 | 40 | 42% |
+| Some falls | 300 | 70 | 23% |
+| New, one class in that season | 258 | 78 | 30% |
+| New, none in that season yet | 464 | 41 | 9% |
+| Not lately | 117 | 10 | 9% |
+| Not in this season lately | 323 | 16 | 5% |
+
+Limits: no held out term had four of its season before it, so "3 of 4" and "4 of 4" are not tested yet. "Most falls" here means 2 of 3. Run it again when more terms are in.
+
+### Who taught it, and how many enrolled (`site/js/lib/usual.js`)
+Everyone who taught the course in the window, newest first, each with the year: "Jolls in 2026, 46 enrolled". Nobody is named who taught nothing here in the last four terms. A number is from the latest class of that person, with its year. If they have none, it is the latest class of someone else, who is then named. Where nothing in the window has a number, an older class stands with its year. Special sections for clerks and first-year small groups are left out where there are others. The size filter goes by the latest class of each semester.
+
+### Did two planned courses meet at the same time? (`metTogether` in `site/js/lib/plannotes.js`)
+The later of two cards says "Same time as Professional Responsibility in Fall 2026" when every class of one overlapped every class of the other the last time that fall or spring was held. The window gives both times and says that times can change.
+
+## Relations (`scripts/relations.mjs`)
+Prerequisites, first clinics, seminar and fieldwork pairs, and yearlong courses are read from catalog sentences by strict
+patterns. A sentence counts only when it states a rule and names a course we know. Statements such as "not a
+prerequisite", "preferred" and "or taken in parallel" are ignored. Run `node scripts/relations.mjs` to print every match
+with its sentence, and read the list again when the catalog changes. A few of the matches rest on hand-made lists in that file
+(first clinics with another name, and subjects such as "criminal law" used in place of a title).

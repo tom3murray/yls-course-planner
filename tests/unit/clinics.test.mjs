@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
 import { audit } from '../../site/js/lib/requirements.js'; import { oneClinic } from '../../site/js/components/reqs.js'; import { catchesOf, sound } from '../../site/js/lib/catches.js'; import { cardNotes } from '../../site/js/lib/plannotes.js';
-import { wayIn, datesFor } from '../../site/js/lib/bids.js'; import { teachesNext } from '../../site/js/views/prof.js';
+import { wayIn, datesFor } from '../../site/js/lib/bids.js'; import { taughtIn } from '../../site/js/views/prof.js';
 const json = (f) => JSON.parse(readFileSync(new URL(`../../site/data/${f}.json`, import.meta.url), 'utf8')), D = indexCore(json('core')), descs = json('desc-202701');
 const CMI = 'challenging-mass-incarceration-clinic-seminar', CMIF = 'challenging-mass-incarceration-clinic-fieldwork', RE = 'legal-assistance-reentry-clinic', NEXT = '202701';
 const state = (x) => ({ ...blank(), profile: { start: '202603', grad: '202901' }, ...x }), of = (g, t = NEXT) => P.sections(g, t, D)[0], pair = (a, b, t = '202703', s = state()) => P.clinicPair(a, t, [b], s, D);
@@ -40,7 +40,7 @@ test('each clinic gives the dates of the next bidding as the calendar has them',
 test('the externship whose places are arranged before bidding never sends one to bidding', () => {
   const g = D.group.get('prosecution-externship-and-instruction'), o = of(g.id); assert.equal(g.early, 1); const way = wayIn(o, { D, state: state(), html: descs[o.crn], today: '2027-01-01' }); assert.match(way, /at least four months ahead/); assert.doesNotMatch(way, /normally bidding/);
 });
-test('a professor’s page names the clinics that they regularly teach with others', () => {
-  const on = (name, t) => teachesNext(D.profs.find((p) => p.name === name), t, D).map((x) => x.title).join('; ');
-  assert.match(on('Jack Balkin', '202703'), /(^|; )Media Freedom and Information Access Clinic/); assert.match(on('Muneer Ahmad', '202801'), /(^|; )Worker and Immigrant Rights Advocacy Clinic/);
+test('a professor’s page names the clinics that they taught lately with others', () => {
+  const on = (name, s) => taughtIn(D.profs.find((p) => p.name === name), s, D).map((x) => x.title).join('; ');
+  assert.match(on('Jack Balkin', 'fall'), /(^|; )Media Freedom and Information Access Clinic/); assert.match(on('Muneer Ahmad', 'spring'), /(^|; )Worker and Immigrant Rights Advocacy Clinic/);
 });

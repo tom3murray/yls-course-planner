@@ -197,7 +197,7 @@ test('an Intensive Semester brings no false research warnings, and has its own l
   assert.match(on({ 202703: [own('Supervised research', 12, 'research')] }).warn('202703'), /put “Intensive Semester” in its title/); assert.ok(!on({}).notes.length, 'a rare rule shows only to whom it applies');
 });
 test('ethics is only possible when the course has not always counted', () => {
-  assert.equal(on({ 202703: [{ g: 'some' }] }).get('pr').word, 'Possible'); assert.equal(on({ 202701: [{ g: 'some' }] }).get('pr').word, undefined, 'the listing for that term settles it'); assert.equal(on({ 202703: [{ g: 'ethics' }] }).get('pr').word, undefined);
+  assert.equal(on({ 202703: [{ g: 'some' }] }).get('pr').word, 'May count'); assert.equal(on({ 202701: [{ g: 'some' }] }).get('pr').word, undefined, 'the listing for that term settles it'); assert.equal(on({ 202703: [{ g: 'ethics' }] }).get('pr').word, undefined);
   assert.equal(on({ 202603: [{ g: 'small', tag: 'pr' }] }).get('pr').word, 'Check'); assert.match(on({ 202703: [{ g: 'some' }, { g: 'ethics' }] }).get('pr').text, /Planned: ethics/, 'a sure course comes first');
 });
 test('reading groups over the limit say what counts', () => assert.match(on({ 202701: [own('Reading group', 5, 'group')] }).get('groups').text, /Only 4 count toward the 83, so 1 unit does not/));
@@ -229,7 +229,7 @@ test('a surer course takes over from one that may not count, and the older one i
   const t = ['202303', '202403', '202503'], M = mk([['wobbly', { t: '202403', ev: 'Exam Required' }], ['wobbly', { t: '202503', ev: 'Paper Required' }], ...t.map((x) => ['firm', { t: x, ev: 'Paper Required' }]), ['maybe', { t: '202403' }], ['maybe', { t: '202503', req: ['ccc'] }], ...t.map((x) => ['sure', { t: x, req: ['ccc'] }])]);
   const get = (plan, id) => audit(st(plan), M).items.find((i) => i.id === id), on = (i) => i.courses.filter((c) => c.on).map((c) => c.title);
   for (const id of ['saw', 'sp']) {
-    const alone = get({ 202703: [{ g: 'wobbly', tag: id }] }, id); assert.equal(alone.word, 'Possible'); assert.deepEqual(on(alone), ['wobbly']);
+    const alone = get({ 202703: [{ g: 'wobbly', tag: id }] }, id); assert.equal(alone.word, 'May count'); assert.deepEqual(on(alone), ['wobbly']);
     const two = get({ 202703: [{ g: 'wobbly', tag: id }], 202801: [{ g: 'firm', tag: id }] }, id); assert.equal(two.word, undefined, id); assert.deepEqual(on(two), ['firm']); assert.match(two.courses.find((c) => !c.on).why, /Stays in your plan\. A surer paper counts instead/); assert.equal(two.ask, true, 'still only if the professor agrees');
   }
   const c = get({ 202703: [{ g: 'maybe' }], 202801: [{ g: 'sure' }] }, 'ccc'); assert.deepEqual(on(c), ['sure']); assert.equal(c.word, undefined); assert.match(c.courses.find((x) => !x.on).why, /^It has counted in some years only, so sure counts instead$/);
