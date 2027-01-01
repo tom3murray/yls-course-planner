@@ -34,7 +34,7 @@ html[data-big] .week .week-hours.week-hours span{font-size:calc(12px/var(--big,2
 @media screen and (max-width:760px){
 .tabs a,.tabs a:first-child{font-size:min(14px,3.9vw)}html[data-big] .tabs a{font-size:calc(min(14px,3.9vw)/var(--big,2))}
 /* Small links in a line of text: 44px to hit, and nothing moves. */
-:is(.foot,.about p,.next-held,.reqs-final,.changes li,.changes p) a:not(.btn),main .view .page.page>p a:not(.btn){display:inline;position:relative;padding-block:13px;margin:0}
+:is(.foot,.about p,.next-held,.reqs-final,.changes-page p) a:not(.btn),main .view .page.page>p a:not(.btn){display:inline;position:relative;padding-block:13px;margin:0}
 .bid .bid-result .btn.link.btn{display:inline-flex;align-items:center;min-height:44px!important;margin-block:-13px;vertical-align:baseline}
 main .view .crow.crow h2 :is(.offer-title,a:not(.btn)){padding-top:20px;margin-top:-20px}main .view .crow.crow :is(.c-prof,.c-side) a:not(.btn){padding-bottom:21px;margin-bottom:-21px}
 /* The cross in a search field */
