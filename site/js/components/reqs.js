@@ -17,7 +17,7 @@ const MAIN = ['crim', 'torts', 'pr', 'exp', 'ccc', 'saw', 'sp'];
 const TOTALS = ['classroom', 'afterfirst', 'graded']; // these follow from the unit total, so they are no open requirements until the end is near, or the plan could miss one (`risk`)
 /** The units of next semester with a confirmed seat, once the student has said where they have one. null before that. */
 function seatUnits(state, D) {
-  const t = D.next, mark = state.bids?.[t]?.status ?? {}; if (isAway(state, t) || !picksOf(t, undefined, state).some((c) => mark[c])) return null;
+  const t = D.next, mark = state.bids?.[t]?.status ?? {}; if (isAway(state, t) || !picksOf(t, undefined, state).some((c) => mark[c] === 'in')) return null;
   return totalUnits(effectiveTerm(confirmed(state, D)?.state ?? state, t, D).entries.filter((e) => e.g), t, D);
 }
 /** "17 taken, 3 confirmed, 25 planned": a seat the student has is told apart from one they hope for. */
@@ -130,7 +130,7 @@ const isAllowance = (i) => i.id === 'graded' && i.status !== 'done'; // stays in
 const settledRow = (i) => ['done', 'ontrack'].includes(i.status) && !i.check && !i.word && !i.ask && !i.unsure;
 
 // A rule of this term in its own words: how many graded units there are so far.
-const nowWords = (i, second) => { const n = i.have + i.planned; return !second || i.id !== 'graded2' ? {} : { label: `At least ${i.need} graded units`, note: i.status !== 'short' ? '' : n ? `${n} ${i.seat ? 'with a confirmed seat' : 'so far'}, ${i.need - n} more` : 'Not credit/fail' }; };
+const nowWords = (i, second) => { const n = i.have + i.planned; return !second || i.id !== 'graded2' ? {} : { label: `At least ${i.need} graded units`, note: i.status !== 'short' ? '' : n ? `${n} ${i.seat ? i.seat.some ? 'with a confirmed seat' : 'without the waitlist' : 'so far'}, ${i.need - n} more` : 'Not credit/fail' }; };
 // What to show for a state. rows: the checklist, in order; `sub` is the date a paper must meet and `urgent` marks a missing item with little time left.
 // papers: {text, late}, the same date in one line for under the two papers, which stand together. Null when no date is ahead, or one is met.
 // left, totals, over, settled: every item is in exactly one. Pure, so tests can read it.
@@ -138,7 +138,7 @@ export function reqsView(state, D) {
   const open = openTerms(state, D), canStill = (x, i) => !x.g || !state.profile.start || reach(D.group.get(x.g), PAPER_IDS.includes(i.id) ? open : open.filter((t) => inTime(i, t)), D) > 0; // a course that will not run again in time meets nothing
   const { items, headline, blank, notes, terms } = audit(state, D), wanted = wantedFor(state, D, items); for (const i of items) if (i.status === 'short' && i.id !== 'graded2') i.lined = linedUp(wanted.filter(([x]) => canStill(x, i)), i);
   // The graded units of the second term are counted by the confirmed seats, as on the Schedule page (lib/needs.js).
-  const seats = state.profile.start && !blank.length ? confirmed(state, D) : null, held = seats && audit(seats.state, D).items.find((i) => i.id === 'graded2' && i.term === D.next && i.status === 'short'), at = held ? items.findIndex((i) => i.id === 'graded2') : -1; if (at >= 0) items[at] = { ...held, seat: true };
+  const seats = state.profile.start && !blank.length ? confirmed(state, D) : null, held = seats && audit(seats.state, D).items.find((i) => i.id === 'graded2' && i.term === D.next && i.status === 'short'), at = held ? items.findIndex((i) => i.id === 'graded2') : -1; if (at >= 0) items[at] = { ...held, seat: seats };
   // follows: nothing to do besides what the total of units asks
   const due = dueNow(state, D, { items, blank, terms }), risky = (i) => i.risk != null && !blank.length, follows = (i) => i.unknown || (i.id === 'graded' && i.free >= 0) || (i.id === 'afterfirst' && i.need - i.have - i.planned <= units.need - units.have - units.planned), waits = (i) => TOTALS.includes(i.id) && (follows(i) || (units.status === 'short' && !risky(i))), units = items.find((i) => i.id === 'units'), rest = items.filter((i) => i !== units), short = rest.filter((i) => i.status === 'short');
   const near = !!headline && !blank.length, totals = short.filter((i) => waits(i) || (!near && i.id === 'graded2' && i.have + i.planned === 0 && !blank.length)); // the second term has no courses yet: nothing to warn about

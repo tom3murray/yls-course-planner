@@ -159,7 +159,7 @@ test('when another section fits after one change, the change is named with what 
 });
 test('"Not in" says when a class leaves more than one schedule, and the seats stand beside the last enrollment', { skip: !known }, async () => {
   await with51(); const { roomWords } = await import('../../site/js/lib/sizes.js'), kahan = pro(CRIM, 'Kahan'), s = student([kahan.crn]); assert.match(R.offText(kahan, s), / is off your schedule$/); s.sched[T].list[1].picks = [kahan.crn]; assert.match(R.offText(kahan, s), / is off all your schedules$/);
-  assert.equal(roomWords(kahan, D), '34 enrolled in Spring 2026, now 150 seats');
+  assert.equal(roomWords(kahan, D), '34 enrolled in Spring 2026', '150 is what Yale gives most open classes');
 });
 test('a class that waits beside the schedule is no replacement for another one', { skip: !known }, () => {
   const [kahan, romano, tax] = [pro(CRIM, 'Kahan'), pro(/^Business Organizations/, 'Romano'), one(/^Federal Income Tax/)], s = student([kahan, romano, tax].map((o) => o.crn)); R.setResult(s, D, tax, 'wait'); R.replace(s, D, tax, [one(/^Federal Courts/)]); R.setResult(s, D, kahan, 'out');

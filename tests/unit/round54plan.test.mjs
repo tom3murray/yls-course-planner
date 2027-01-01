@@ -13,7 +13,7 @@ test('Compare says how many experiential units a schedule adds, also when the pl
 });
 test('the sum tells a confirmed seat from a hoped-for one, once there is an answer', () => {
   const [a, b] = D.byTerm.get(N).filter((x) => x.en === 'open' && x.gm === 1 && !x.u2 && !x.pair && !x.yl && !x.hid && x.u === 4 && !x.req.includes('first')), say = (st) => { const s = make({}, [a.crn, b.crn], st); return takenText(reqsView(s, D).units, s, D); };
-  assert.equal(say({}), '17 taken, 8 planned'); assert.equal(say({ [a.crn]: 'in', [b.crn]: 'wait' }), '17 taken, 4 confirmed, 4 planned'); assert.equal(say({ [a.crn]: 'wait' }), '17 taken, 8 planned, none confirmed'); assert.equal(say({ [a.crn]: 'in', [b.crn]: 'in' }), '17 taken, 8 confirmed');
+  assert.equal(say({}), '17 taken, 8 planned'); assert.equal(say({ [a.crn]: 'in', [b.crn]: 'wait' }), '17 taken, 4 confirmed, 4 planned'); assert.equal(say({ [a.crn]: 'wait' }), '17 taken, 8 planned'); assert.equal(say({ [a.crn]: 'in', [b.crn]: 'in' }), '17 taken, 8 confirmed');
 });
 test('on paper the line on credit/fail opens with what is left, as on the screen', () => {
   const s = make(); assert.equal(sheetRows(s, D).rules.find((r) => r.id === 'graded').text, '15 left. 0 of at least 51 graded units in your plan');

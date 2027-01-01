@@ -49,7 +49,7 @@ export function lastWords(o, D) {
   return sizeWords({ ...s, was: '', newer: null, sameProf: s.prof.some((n) => o.prof.includes(n)) });
 }
 /** Where a full class is the worry: how many came last time beside the seats there are now, "34 enrolled in Spring 2026, now 150 seats". */
-export const roomWords = (o, D) => { const t = lastWords(o, D); return / in /.test(t) && o.cap && !t.includes(`, ${o.cap} seats`) ? `${t}, now ${o.cap} seats` : t; };
+export const roomWords = (o, D) => { const t = lastWords(o, D); return / in /.test(t) && o.cap && o.cap !== 150 && /* the number that Yale gives most open classes says nothing */ !t.includes(`, ${o.cap} seats`) ? `${t}, now ${o.cap} seats` : t; };
 /** "73 enrolled in Fall 2025 with Romano", from lastSize(). The professor is named when it was someone else, or when someone else has taught it since. word: '' where a heading already says "Enrolled". */
 export function sizeWords(s, word = ' enrolled') {
   const over = s.cap && s.n > s.cap, names = s.sameProf && !s.newer ? '' : surnames(s.prof);
