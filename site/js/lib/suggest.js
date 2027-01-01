@@ -2,7 +2,8 @@
 import { DAYS_LONG, lastName, seasonOf, termLabel, time } from './format.js';
 import { termsOf, isTransfer, schedOf } from './store.js';
 import { isBlackLetter } from './blackletter.js';
-import { examIssues, freeDays, withUnits } from './schedule.js';
+import { examIssues, freeDays, hasExam, withUnits } from './schedule.js';
+import { eitherWay, mustSit } from './exams.js';
 import { evalFor, evalForProfCourse } from './evals.js';
 import { profId } from './profhist.js';
 import { audit, gaps } from './requirements.js';
@@ -25,7 +26,6 @@ const CRIM = 'criminal-law-and-administration', isCrim = (o) => o.g === CRIM || 
 const list = (a) => (a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a.at(-1));
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 const low = (t) => t[0].toLowerCase() + t.slice(1), onlyFor = (o, state, D) => (wayOf(o, { D, state })?.k !== 'only' ? '' : D.group.get(o.g)?.yl?.from ? `is only for students who took it in ${D.group.get(o.g).yl.from}` : 'is only for students who were in the clinic before'); // never a class to suggest: they cannot get in
-const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), eitherWay = (o) => hasExam(o) && /paper option/i.test(o.ev ?? '');
 /** The classes whose exam counts. An exam that a paper can replace counts as it does on the schedule, until the student limits the exams or asks for papers: then they can write the paper. */
 const writes = (c) => c.exams != null || c.papers, hasPaper = (o) => /paper (required|option)/i.test(o.ev ?? '');
 const counted = (c) => (o) => hasExam(o) && (!writes(c) || !eitherWay(o)), examHit = (a, b, c) => examIssues([...a, ...b].filter(counted(c))).some((e) => e.k === 'overlap');
@@ -261,7 +261,7 @@ function report({ s, l }, ctx) {
     if (way?.k !== 'only') for (const y of against) if (['taken', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
   }
   for (const t of first) note(`${t}.`); for (const [name, l] of byName) note(`${name}: ${low(l.join('. '))}.`);
-  return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, exams: write ? s.ex : all, papers: write ? either.map((o) => o.crn) : [], written: os.filter(hasPaper).length, free: freeDays(os), covers: meets.length, meets, says, line: '', top: l.reduce((k, x) => k | (x.top ?? 0), 0), loose: os.some((o) => hasExam(o) && (!o.ex?.s || o.ex.e)), core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
+  return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, exams: os.filter(mustSit).length, either: os.filter(eitherWay).length, papers: write ? either.map((o) => o.crn) : [], written: os.filter(hasPaper).length, free: freeDays(os), covers: meets.length, meets, says, line: '', top: l.reduce((k, x) => k | (x.top ?? 0), 0), loose: os.some((o) => hasExam(o) && (!o.ex?.s || o.ex.e)), core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
 }
 // What sets each one apart, always true among those shown.
 function headline(rs, D, term, second) {
@@ -270,9 +270,9 @@ function headline(rs, D, term, second) {
   };
   const only = (r) => r.meets.filter((m) => rs.every((x) => x === r || !x.meets.some((y) => y.key === m.key))), degree = (r) => { const l = only(r), exp = l.find((m) => m.key === 'exp'), rest = l.filter((m) => m !== exp).map((m) => REQS[m.key]); return rest.length ? `Meets ${list(rest)}` : exp ? 'Adds hands-on units' : 'Meets the most requirements'; };
   give((r) => r.wants, () => 'Most of your own list', true); const need = () => give((r) => r.covers, degree, true); if (!second) need(); // in the second term of law school there is time for the rest, so a calmer term comes first
-  give((r) => r.exams, (r) => (r.exams ? 'Fewest exams' : 'No exams')); give((r) => r.free.length, (r) => (r.free.length > 2 ? `Only ${n(5 - r.free.length, 'day')} of class` : `${names(r.free)} free`), true);
+  give((r) => r.exams, (r) => (r.exams || r.either ? 'Fewest exams' : 'No exams')); give((r) => r.free.length, (r) => (r.free.length > 2 ? `Only ${n(5 - r.free.length, 'day')} of class` : `${names(r.free)} free`), true);
   give((r) => r.units, (r) => (rs.every((x) => x.exams >= r.exams) ? 'Lightest load' : 'Fewest units')); give((r) => r.core, () => 'Most black letter classes', true);
-  const calm = rs.filter((r) => !r.close); if (rs.length > 1 && calm.length === 1 && calm[0].exams > 1 && !calm[0].loose && left.delete(calm[0])) calm[0].label = 'No back-to-back exams'; // only while every date is fixed
+  const calm = rs.filter((r) => !r.close); if (rs.length > 1 && calm.length === 1 && calm[0].exams + calm[0].either > 1 && !calm[0].loose && left.delete(calm[0])) calm[0].label = 'No back-to-back exams'; // only while every date is fixed
   if (second) need(); give((r) => r.units, () => 'Most units', true);
   const os = (r) => r.crns.map((x) => D.offering.get(`${term}-${x}`)); for (const r of left) { // a course the others do not have, else a section of its own, with who teaches it
     const own = (same) => os(r).filter((o) => rs.every((x) => x === r || !os(x).some((y) => same(o, y)))).sort((a, b) => b.u - a.u || short(a).length - short(b).length)[0], course = own((a, b) => a.g === b.g), section = course ? null : own((a, b) => a === b);

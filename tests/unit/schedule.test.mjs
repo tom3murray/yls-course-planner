@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clashesWith, conflicts, examIssues, examList, totals, freeDays, gaps } from '../../site/js/lib/schedule.js';
+import { clashesWith, conflicts, examIssues, examList, totals, freeDays } from '../../site/js/lib/schedule.js';
 
 const o = (id, m = [], extra = {}) => ({ id, t: '202701', title: id, g: id, u: 3, m, ...extra });
 const ex = (k, s, at, more = {}) => ({ ex: { k, d: k, s, ...(at ? { at } : {}), ...more } });
@@ -27,12 +27,11 @@ test('self-scheduled windows never raise issues and lists sort by date', () => {
   assert.equal(examIssues([...w, s]).length, 0);
   assert.deepEqual(examList([o('late', [], ex('OR', '2027-05-09')), s, o('none')]).map((x) => x.o.id), ['s', 'late']);
 });
-test('totals, free days and gaps', () => {
+test('totals and free days', () => {
   const list = [o('a', [[1, 600, 660], [3, 600, 660]], { u: 2, u2: 4, gm: 1, ev: 'Exam Required' }), o('b', [[1, 720, 780], [6, 600, 660]], { gm: 3, ev: 'Paper Required' })];
   const t = totals(list);
-  assert.deepEqual([t.lo, t.hi, t.count, t.graded, t.exams, t.papers, [...t.days].sort()], [5, 7, 2, 1, 1, 1, [1, 3, 6]]);
+  assert.deepEqual([t.lo, t.hi, t.count, [...t.days].sort()], [5, 7, 2, [1, 3, 6]]);
   assert.deepEqual(freeDays(list), [2, 4, 5]);
-  assert.deepEqual(gaps(list), [{ day: 1, start: 660, end: 720, minutes: 60 }]);
 });
 test('every exam kind in the data is handled', () => {
   const core = JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)));

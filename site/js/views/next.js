@@ -22,7 +22,7 @@ const keepFocus = (el, paint, fallback) => { // rebuild part of the page without
 export function mount(el, { D, store }) {
   const term = D.next, ctx = { D, store, term, left: () => left() }, wide = matchMedia('(min-width:1000px)');
   let C = null, alive = true, gone = new Map(), seat = null; // seat: where the student stands with each class (components/seats.js), once that is loaded
-  const picks = () => store.picksOf(term).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
+  const picks = (i) => store.picksOf(term, i).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
   const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine');
@@ -113,7 +113,7 @@ export function mount(el, { D, store }) {
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
     mountIn(sum, h('strong', total), plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? brief(unset[0].title) : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
-      mountIn(tabs, tabbed.map((i) => h('button' + (x.list[i].name.length > 12 ? '.is-named' : ''), { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
+      mountIn(tabs, tabbed.map((i) => h('button' + (x.list[i].name.length > 12 ? '.is-named' : ''), { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(totals(picks(i)).count, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');

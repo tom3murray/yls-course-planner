@@ -5,7 +5,7 @@ import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, lastWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
-import { clashesWith, examIssues, totals, withUnits, waitWords } from '../lib/schedule.js';
+import { clashesWith, examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
 import { missingPair } from '../lib/relations.js';
 import { lineOf, otherHalf, wholeOf, howIn } from '../lib/filters.js';
 export { howIn };
@@ -133,7 +133,7 @@ export function toggle(o, ctx) {
   if (had) toast(`${o.title} removed${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.
-    const t = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t], store.get().bids[o.t]?.status)), { lo, hi } = t;
+    const t = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t], store.get().bids[o.t]?.status), store.get().plan[o.t]), { lo, hi } = t;
     before.then((l) => announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units${waitWords(t)}.`, ...l.map((n) => n.text + '.')].join(' ')));
     const half = () => toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
     if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
@@ -149,7 +149,7 @@ export function paintAdd(btn, o, store, name, long, swap) { // swap: the class w
   btn.textContent = long ? `${does} ${where}` : does; btn.setAttribute('aria-label', long ? `${does} ${where}: ${name}` : `${does} ${name} ${where}`); // the name starts with the words on the button
 }
 
-export const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? ''));
+export { hasExam };
 const SHORT = { month: 'short', day: 'numeric' }, FAR = { month: 'long', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". */

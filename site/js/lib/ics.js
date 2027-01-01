@@ -1,5 +1,6 @@
 // Calendar (.ics) export. Pure functions; safe in Node tests.
 import { TERM_DATES } from './dates.js';
+import { eitherWay } from './exams.js';
 export { TERM_DATES };
 const DAY = 86400000, BY = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const utc = (iso) => Date.parse(iso + 'T00:00:00Z');
@@ -69,7 +70,7 @@ function examEvent(o, stamp) {
   if (!e?.s || !isoDate(e.s)) return [];
   const head = ['BEGIN:VEVENT', `UID:${o.id}-exam@yls-course-planner`, 'DTSTAMP:' + stamp], timed = !e.e && e.at >= 360; // a time just after midnight is a placeholder, not a start time
   const long = !e.h ? 'The length is not posted.' : e.h <= 48 ? `Length: ${hours(e.h)}.` : ''; // some entries give the whole window as the length
-  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
+  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}${eitherWay(o) ? ', or a paper' : ''}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
   if (!timed) {
     const last = e.e && isoDate(e.e) ? e.e : e.s;
     return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(e.e || !['SE', 'BS', 'US', undefined].includes(e.k) ? examWords(e) : '', !e.e && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];

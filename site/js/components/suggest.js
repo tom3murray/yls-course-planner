@@ -16,6 +16,7 @@ import { saveDates } from './dates.js';
 import { classChoices } from '../lib/planops.js';
 import { loadEvals } from '../lib/evals.js';
 import { withUnits } from '../lib/schedule.js';
+import { workCount } from '../lib/exams.js';
 import { schedOf, schedLabel, picksOf, freeName } from '../lib/store.js';
 import { openOffering, nameOf, wantSizes, examLine } from './offer.js';
 import { tones, shortTitle } from './week.js';
@@ -98,7 +99,7 @@ export function openScheduleBuilder({ D, store }) {
   function card(r, i, rs) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join()), plan = backup().length > 0;
     return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
-      h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), fact(r.exams || 'No', r.exams === 1 ? 'exam' : 'exams'), c.papers && fact(r.written, r.written === 1 ? 'paper' : 'papers')),
+      h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), workCount(os, c.papers).map((x) => fact(...x))),
       r.line && h('p.sg-line', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // A class says who, when, exam or paper, and how many took it. Its name opens the rest. A clinic is one class.

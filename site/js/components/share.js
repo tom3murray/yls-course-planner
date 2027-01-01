@@ -38,7 +38,7 @@ let lastName = ''; // the name typed last, until the page is closed, so that a s
 /** Prints the page under the open window. */
 const printPage = (close) => { close(); setTimeout(() => print(), 80); };
 
-function calendarBox(term, list, store) {
+function calendarBox(term, list, store, name) {
   const known = TERM_DATES[term];
   const saved = store.get().prefs.share?.dates?.[term] ?? {};
   const start = h('input.input', { type: 'date', value: saved.start ?? '' }), end = h('input.input', { type: 'date', value: saved.end ?? '' });
@@ -52,16 +52,19 @@ function calendarBox(term, list, store) {
     }
     const text = makeICS(list, term, dates);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
-    saveFile(`yls-${termLabel(term).toLowerCase().replace(' ', '-')}.ics`, 'text/calendar', text);
+    saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
     msg.textContent = 'Downloaded. Open the file to add your classes to Apple Calendar or Outlook. In Google Calendar on a computer, go to Settings, then Import.';
   };
+  const loose = list.filter((o) => !o.m.length && !o.ex).map((o) => o.title);
   return h('section.share-cal',
     known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. Exams are included when their dates are posted. `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
       : h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
         h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
+    loose.length > 0 && h('p.small.muted', `Not in the file, because no time is set: ${loose.join(', ')}.`),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
 }
-export const openCalendar = ({ store, term, list }) => dialog('Add to calendar', calendarBox(term, list, store));
+/** With more than one schedule, the window and the file say which one it is. */
+export const openCalendar = ({ store, term, list }) => { const name = shownScheds(term).length > 1 ? schedLabel(term) : ''; dialog(`Add ${name ? name + ' ' : ''}to calendar`, calendarBox(term, list, store, name)); };
 
 export async function openShare({ D, store, kind, term }) {
   const s = store.get();
