@@ -174,7 +174,7 @@ export default {
     await p.goto(t.base + '#/courses'); await p.locator('.crow').first().waitFor(); await search(s).fill('technology'); const all = p.locator('.ckinds .cnum').first(); await p.waitForFunction(() => /^\d+\+$/.test(document.querySelector('.ckinds .cnum').textContent)); const was = parseInt(await all.innerText());
     go(); await p.waitForFunction(() => /^\d+$/.test(document.querySelector('.ckinds .cnum').textContent)); const now = +(await all.innerText()); assert.ok(now > was, `${was} ${now}`);
     await p.getByRole('button', { name: 'Filters', exact: true }).click(); assert.equal(+(await all.innerText()), now, 'opening the filters changes nothing');
-    const paper = p.getByRole('group', { name: 'Exam or paper' }).getByRole('button', { name: /^Paper/ }), n = +(await paper.innerText()).match(/\d+/)[0]; await paper.click(); await p.waitForFunction((x) => +document.querySelector('.ckinds .cnum').textContent === x, n);
+    const paper = p.getByRole('group', { name: 'Exam, paper or credit/fail' }).getByRole('button', { name: /^Paper/ }), n = +(await paper.innerText()).match(/\d+/)[0]; await paper.click(); await p.waitForFunction((x) => +document.querySelector('.ckinds .cnum').textContent === x, n);
   },
   async 'the record beside the list says what the course is about'(t) {
     for (const width of [1440, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); await p.locator('.crow[data-gid="evidence"] h2 a').click(); const about = p.locator('.pane-about'); await about.getByText(/^Carter: .{80}/).waitFor(); assert.ok((await about.boundingBox()).height < 72, 'three lines'); assert.ok(await p.locator('dialog .hg').isVisible()); assert.deepEqual(s.problems, []); await s.close(); }

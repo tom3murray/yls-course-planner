@@ -29,4 +29,31 @@ export default {
   async 'professors: who teaches stands under a subject, and every one of them once'(t) {
     const s = await t.open({ state: mine, height: 20000 }), p = s.page; await s.goto('profs'); await p.locator('.prof-head').first().waitFor(); const heads = await all(p, '.prof-head'); assert.match(heads[0], /Teaching in /); assert.match(heads.at(-1), /^Not teaching in /); assert.ok(heads.length > 8); const n = heads.slice(0, -1).reduce((m, x) => m + Number(/\d+/.exec(x)[0]), 0); assert.equal(n, D.profs.filter((q) => q.off.some((o) => o.t === next)).length); assert.deepEqual(s.problems, []); await s.close();
   },
+  async 'search: the button under the filters, the kinds of course and the list have the same numbers'(t) {
+    const num = (x) => +/\d+/.exec(x)[0]; for (const width of [1280, 390]) for (const [view, q] of [['courses', 'criminal justice'], ['courses', 'climate'], ['next', 'housing']]) {
+      const s = await t.open({ width, height: 3000, state: mine }), p = s.page; await s.goto(view); await field(p).fill(q); await p.waitForTimeout(600); await p.waitForFunction(() => !/\+/.test(document.querySelector('.ckinds').textContent));
+      const kinds = p.locator('.ckinds button'), n = (await kinds.allInnerTexts()).map((x) => num(x.replace(/\D*$/, ''))); assert.equal(n[0], n[1] + n[2] + n[3], `${q} ${n}`);
+      for (const i of [1, 2]) { await kinds.nth(i).click(); await p.waitForTimeout(150); await p.getByRole('button', { name: /^Filters/ }).click(); const done = p.locator('.cdone'); assert.equal(num(await done.textContent()), n[i], `${q} ${view}`); width < 400 ? await done.click() : await p.getByRole('button', { name: /^Filters/ }).click(); assert.equal(await p.locator('article.crow').count(), n[0], 'the others stand below, and none is lost'); }
+      assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'search: what is listed says why, and no exam means none, also where a course is added'(t) {
+    const s = await t.open({ state: mine, height: 3000 }), p = s.page; await s.goto('courses'); await field(p).fill('climate'); await p.locator('.crow', { hasText: 'Environmental Justice Policy Lab' }).locator('.cwhy strong').first().waitFor();
+    await field(p).fill('clerkship'); await p.locator('.crow', { hasText: 'Administrative Law' }).getByText('Often advised before a clerkship').waitFor();
+    await s.goto('next'); await field(p).fill('no exam'); await p.waitForTimeout(600); const l = await p.locator('article.crow').allTextContents(); assert.ok(l.length > 10 && l.every((x) => !/exam/i.test(x.replace(/no exam or paper|exam or paper/gi, ''))));
+    await s.goto('plan'); await p.getByRole('button', { name: /^Add a course to Fall 2027/ }).first().click(); const d = p.getByRole('dialog'); await d.getByLabel('Search courses').fill('no exam'); await p.waitForTimeout(600);
+    const m = await d.locator('.plan-pick li').allInnerTexts(); assert.ok(m.length > 10); for (const x of m) assert.doesNotMatch(x.replace(/exam or paper/gi, ''), /\bexam\b/i); assert.deepEqual(s.problems, []); await s.close();
+  },
+  async 'filters: credit/fail and what is not offered regularly are choices of a group, and a link keeps them'(t) {
+    for (const [view, width] of [['next', 1280], ['courses', 390]]) {
+      const s = await t.open({ state: mine, width, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters', exact: true }).click(); const cf = p.getByRole('button', { name: /^Credit\/fail/ }), n = /\d+/.exec(await cf.innerText())[0]; await cf.click(); await p.waitForFunction((x) => document.querySelector('.ckinds .cnum').textContent === x, n);
+      if (view === 'courses') { await p.getByLabel('Only if offered regularly').check(); await p.locator('[data-filter=when]').click(); await p.getByLabel(/^Not offered regularly/).check(); assert.equal(await p.getByLabel('Only if offered regularly').isChecked(), false, 'one or the other'); await p.locator('.cdone').click(); }
+      await p.waitForTimeout(200); assert.match(p.url(), view === 'next' ? /work=cf/ : /when=rare.*work=cf|work=cf.*when=rare/); await p.reload(); await t.ready(p); const rows = await p.locator('article.crow').allTextContents(); assert.ok(rows.length > 3); for (const x of rows) assert.match(x, /credit\/fail/i); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'another class at this time: a thin list says how many fit and leads to all that fit the schedule'(t) {
+    const o = D.offerings.find((x) => x.t === next && x.en === 'open' && x.m.length === 1 && x.m[0][0] === 5), sched = { [next]: { active: 0, list: [{ name: 'A', picks: [o.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } };
+    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state: { ...mine, sched } }), p = s.page; await s.goto('next/at-' + o.crn); const n = await p.locator('article.crow').count(), line = p.locator('.cthin'); assert.match(await line.innerText(), new RegExp(`^(Only ${n} |No class)`));
+      const all = /all (\d+)/.exec(await line.innerText())[1]; await line.getByRole('link').click(); await t.ready(p); assert.equal(await p.locator('.ckinds .cnum').first().innerText(), all); assert.match(await p.locator('.cchips').innerText(), /Fits my schedule/); assert.equal(await line.isVisible(), false); assert.deepEqual(s.problems, []); await s.close(); }
+  },
 };

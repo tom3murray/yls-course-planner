@@ -1,6 +1,11 @@
 // Ranked course and professor search: multi-word, prefix, accent-insensitive, small typos, student shorthand.
 import { loadDesc } from './data.js';
 import { descText } from './desc.js';
+import { gradeRecord } from './grading.js';
+import { worksOf } from './longfilters.js';
+import { usualWork } from './usual.js';
+import { partOfCourse } from './filters.js';
+import { workWords } from './format.js';
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -12,15 +17,15 @@ const SHORTHAND = [
   ['crim adjudication|bail to jail', '^criminal procedure adjudication'],
   ['crim investigations|cops and robbers', '^criminal procedure investigation'],
   ['crim law|crimlaw', '^criminal law( and administration)?( i)?$|^criminal law and'],
-  ['biz orgs|bizorgs|biz org|bizorg|business orgs|business org|bus orgs|corporations|corps', '^business organizations', true],
-  ['admin|admin law', '^administrative law'],
+  ['biz orgs|bizness orgs|bizorgs|biz org|bizorg|business orgs|business org|bus orgs|corporations|corps', '^business organizations', true],
+  ['admin|admin law', '^administrative law|administrative state', true, 'bureaucracy|regulatory|food and drug administration'],
   ['con law|conlaw|con law 1|con law 2|con law i|con law ii', '^constitutional law|constitution', true, '^first amendment|equal protection|separation of powers|originalis|unitary executive'],
   ['fed courts|fedcourts|federal courts', '^federal courts|federal courts|federal jurisdiction', false, 'federal and state courts|habeas|rtsclaims|fifth circuit|aggregate litigation'],
   ['fed jur|fed juris', '^federal jurisdiction'],
   ['fed income tax|fed income|fed tax|income tax|fit', '^federal income tax', true],
   ['tax', '^federal income tax|\\btax'],
   ['ip', '^intellectual property|intellectual property|patent|copyright|trademark|\\bip\\b', true, '\\barts? (law|and the lawyer|and artifacts)|fashion'],
-  ['t and|t and e|trusts and estates|wills', '^wills|trusts? and estates|gift taxation|estate planning', true],
+  ['t and|t and e|trusts and estates|trusts|wills', '^wills|trusts? and estates|gift taxation|estate planning', true],
   ['trial ad|trial adv|trial advocacy', 'trial practice|pretrial', true],
   ['pr|mpre|prof resp|professional resp|legal ethics', '^professional responsibility|professional ethics', true, 'legal profession|ethic|lawyering in crises|general counsel'],
   ['ethics', '^professional responsibility|ethic', false, 'legal profession|moral'],
@@ -56,13 +61,14 @@ const SHORTHAND = [
 // words (AI, aid); broad: a whole subject, where a title about it is as good as one that has the word; quiet: its descriptions are not read, because half of the catalog has the word; why: [title, words] for a title that does not show the link, which then matches well; first: what most people mean, true for that title}.
 // The words of a topic are also what the descriptions are read for, except those in VAGUE.
 const CRIME = 'prosecution|capital punishment|white collar|sentencing|prison|incarcerat|imprison|carceral|solitary|reentry|\\bbail\\b|public defen|\\bpolic(e|ing)\\b|habeas|post ?conviction|internal investigations|reasonable doubt|juvenile|abolition|illicit finance|^trial practice';
+const CLERK = '^federal (courts|jurisdiction)|^evidence$|^administrative law$|^statutory interpretation|^criminal procedure (investigation|adjudication)'; // the classes older students name for it, which the builder follows too
 const TOPICS = [
   // the subjects a list can be opened by (SUBJECTS below), with the words for a whole subject
   ['business and corporate law|business law|business|commercial law|corporate|corporate law|company law|companies|shareholders?|corporate governance|delaware|big law|biglaw|in house', '^business organizations|\\bcorporate\\b|\\bmergers?\\b|commercial transactions|general counsel|\\bbusiness\\b|\\bfirms?\\b', 'securities|capital markets|\\bbanks?\\b|bankruptcy|secured transactions|antitrust|^partnership|entrepreneur|accounting|private law clinic|crisis management|^agents and|contracts|\\beconomics\\b|empirical methods|income distribution|law economics|insurance|^competition|consumer|financial|robber barons|start up', { broad: true, why: ['^business organizations', 'The main course on corporate law'], first: true }],
   ['criminal law|criminal|crim|crime|crimes', '\\bcrim(inal)?\\b', CRIME, { broad: true, quiet: true, first: '^criminal (law and|procedure)' }],
   ['constitutional law|constitutional|constitution|constitutional rights', 'constitution|canada const|weimar const', 'first amendment|media freedom|equal protection|federalism|separation of powers|originalis|executive|supreme court|free exercise|establishment clause|election law|^federal courts|conservative legal|brown v|post dobbs|religion state|foreign relations', { broad: true, quiet: true, first: '^constitutional law i$' }],
   ['civil rights and equality|civil rights|equality|equal rights|antidiscrimination', 'civil rights|discrimination|equal protection', '\\brac(e|ial|ism)\\b|worker and immigrant|disabilit|reproductive|sexuality|lgbtq|\\bgender\\b|voting|elections?\\b|constitutional torts|brown v|indigenous|slavery|antisemitism|feminis|anti racism|^litigating state|enforcing rights', { broad: true }],
-  ['environment and energy|environment|environmental|environmental law|pollution|conservation', 'environment|climate|natural resources|envt', '\\benergy\\b|electricity|utility|decarboni|carboni|net zero|warming|nature|food systems|animals|land use|infrastructure', { broad: true, first: '^environmental law' }],
+  ['environment and energy|environment|environmental|environmental law|pollution|conservation', '(?<!built )environment|climate|natural resources|envt', '\\benergy\\b|electricity|utility|decarboni|carboni|net zero|warming|nature|food systems|animals|land use|infrastructure', { broad: true, first: '^environmental law' }],
   ['health|health law|healthcare|health care|medicine|medical|doctors?|hospitals?|public health', 'health|\\bmedic(al|ine)\\b|bioethics', 'food and drug|reproductive|disabilit|\\bbrain\\b|donor conception|insurance law|biosecurity', { broad: true, first: '^health law' }],
   ['international and human rights|international law|international|foreign law|global', 'international|human rights|comparative|third world|\\bforeign\\b|global(?! fame)|\\bint law\\b|law of the sea', 'refugee|ukrain|\\bwar\\b|armed conflict|china|chinese|israeli|palestine|\\bindia\\b|korea|new zealand|canada|diplomacy|space law|authoritarian|statecraft|world perspectives', { broad: true, quiet: true, first: '^international law$' }],
   ['immigration|immigration law|immigrants?|migrants?|migration|deportation|asylum|refugees?|border', 'immigra|migration|refugee', ''],
@@ -88,7 +94,8 @@ const TOPICS = [
   ['bail|pretrial detention', '\\bbail\\b', '^criminal procedure adjudication|criminal pretrial'],
   ['fourth amendment|4th amendment|search and seizure|miranda', '^criminal procedure investigation', '\\bpolic(e|ing)\\b', { why: ['^criminal procedure investigation', 'Covers searches, arrests and questioning by the police'] }],
   ['human rights|human rights law', 'human rights|humanitarian', 'refugee|third world|armed conflict|ukraine|social movements and the law'],
-  ['judges?|judiciary|clerkships?|clerks?|clerking|courts', '\\bcourts?\\b|judicial|\\bjudg(e|es|ing)\\b|jurisdiction', 'appellate|adjudication'],
+  ['clerkships?|clerks?|clerking|judicial clerkships?', `${CLERK}|\\bclerks\\b`, '', { first: '^federal courts', why: [CLERK, 'Often advised before a clerkship'], goal: true }],
+  ['judges?|judiciary|courts', '\\bcourts?\\b|judicial|\\bjudg(e|es|ing)\\b|jurisdiction', 'appellate|adjudication'],
   ['appeals?|appellate|appellate advocacy|oral argument|brief writing|briefs?', 'appellate|supreme court advocacy|advocacy in|\\bbriefs\\b', 'persuasive writing|written advocacy|^constitutional law at the supreme'],
   ['writing|legal writing|writing class|writing seminar|research and writing', '\\bwriting\\b|written|\\bbriefs\\b', 'poetic|drafting|legal research|pleadings|advocacy'],
   ['class actions?|mass torts?', 'aggregate litigation|class action|complex litigation', 'funding claimants|nationwide wrongs', { why: ['^aggregate', 'Class actions and other lawsuits by many people'] }],
@@ -113,7 +120,7 @@ const TOPICS = [
   ['startups?|start ups?|entrepreneurs?|entrepreneurship|founders?|venture capital|vc', 'entrepreneur|venture|start up', '^business organizations|intellectual property transactions'],
   ['police|policing|cops?|police brutality', '\\bpolic(e|ing)\\b|^criminal procedure investigation', 'constitutional torts|criminal justice', { why: ['^criminal procedure investigation', 'Covers searches, arrests and questioning by the police'] }],
   ['prisons?|prisoners?|jails?|incarceration|mass incarceration|solitary confinement|sentencing', 'prison|incarcerat|sentencing|carceral|solitary', 'reentry|post ?conviction|abolition|^criminal justice clinic'],
-  ['climate|climate change|climate law|global warming|clean energy|renewables?', 'climate|decarboni|net zero|warming', '\\benergy\\b|environment|electricity|rights of nature'],
+  ['climate|climate change|climate law|global warming|clean energy|renewables?', 'climate|decarboni|net zero|warming', '\\benergy\\b|(?<!built )environment|electricity|public utility|\\bgrid\\b|natural resources|rights of nature'],
   ['ai|a i|ai law|artificial intelligence|machine learning|chatgpt|robots?|algorithms?', 'artificial intelligence|\\bai\\b|robotics|large language', 'emerging technologies|law and economics in the age of computers|technology law', { only: true }],
   ['privacy|surveillance|data privacy|privacy law', 'privacy|surveillance|\\bdata governance', 'cybersecurity|internet|media freedom'],
   ['cybersecurity|cyber security|hacking', 'cybersecurity', 'privacy|internet|technolog'],
@@ -122,8 +129,8 @@ const TOPICS = [
   ['inheritance|estates?|estate planning|probate', 'trusts? and estates|estate (planning|and gift|gift)', ''],
   ['bioethics|medical ethics', 'bioethics|medical ethics|medicine ethics', 'donor conception|health care|healthcare'],
   ['drugs?|marijuana|cannabis|pharma|opioids?|fda', '\\bdrugs?\\b', 'health care|public health'],
-  ['free speech|speech|first amendment|1a|1st amendment|censorship|press|journalism|media|media law', 'first amendment|free speech|\\bspeech\\b|media freedom|freedom of expression', 'internet'],
-  ['religion|religious freedom|religious liberty|church and state', 'relig|free exercise|church|establishment clause|christianity', 'divine|talmud|jewish|higher law'],
+  ['free speech|speech|first amendment|1a|1st amendment|censorship|press|news|journalism|media|media law', 'first amendment|free speech|\\bspeech\\b|media freedom|freedom of expression', 'internet'],
+  ['religion|faith|religious freedom|religious liberty|church and state', 'relig|free exercise|church|establishment clause|christianity', 'divine|talmud|jewish|higher law'],
   ['education|education law|schools?', 'education|\\bschools?\\b(?! clinic)', 'brown v'],
   ['child|children|childrens rights|kids|juvenile|juvenile justice|foster care|youth', '\\bchild|juvenile|\\byouth\\b', 'family|families|parenting'],
   ['divorce|marriage|custody|family|family law|adoption', 'family law|marriage|divorce', 'families|parenting|children|donor conception|sexuality'],
@@ -146,8 +153,14 @@ const TOPICS = [
   ['wrongful convictions?|innocence|post conviction|habeas|innocence project', 'post ?conviction|innocence|habeas|wrongful', 'mass incarceration|capital punishment'],
   ['poverty|poverty law|inequality|welfare|poor', 'poverty|inequality|welfare|basic income', 'social justice|income distribution|legal assistance|housing'],
   ['trade|tariffs?|international trade|globalization', '\\btrade\\b|international economic|globaliz', 'international business|statecraft'],
+  ['constitutional history', 'constitutional history|history of the constitution|originalis', '^american legal history|slavery|brown v|civil rights movement|establishment clause|law in western history', { why: ['^american legal history', 'Legal history of the United States'] }],
+  ['literature|law and literature|novels?|fiction|poetry|poems?|creative writing|storytelling|books', '\\bpoe(t|m)|\\bliterature\\b', '\\bmemoir\\b|^arts and the lawyer|bob dylan'],
   ['art|art law|museums?', '\\b(arts?|museums?)\\b(?! of)', '', { only: true }],
-  ['music|fashion|film|entertainment|entertainment law|sports|sports law', '\\b(music|musical|film|entertainment|fashion|bob dylan|fame|sports)\\b', '\\barts?\\b(?! of)|copyright|^intellectual property$', { only: true }],
+  ['films?|movies?|cinema|documentary|documentaries', '\\bfilm\\b', '^arts and the lawyer'],
+  ['music|musicians?|songs?', '\\bmusic|bob dylan', '^copyright'],
+  ['fashion|fashion law', '\\bfashion\\b', '', { only: true }],
+  ['sports|sports law|athletes?', '\\bsports\\b', '', { only: true }],
+  ['entertainment|entertainment law|celebrity|hollywood', '\\b(music|film|entertainment|fashion|bob dylan|fame|sports)\\b', '\\barts?\\b(?! of)|copyright|^intellectual property$', { only: true }],
   ['real estate|real estate law|zoning|land use|property law', 'land use|^property', 'housing and community|housing connecticut|infrastructure|secured transactions'],
   ['restructuring|chapter 11|ch 11|insolvency|debt', 'bankruptcy', 'secured transactions'],
   ['section 1983|1983|qualified immunity|police misconduct', 'constitutional torts|constitutional litigation', 'civil rights|policing'],
@@ -167,10 +180,10 @@ const TOPICS = [
   ['llms?', 'large language', 'artificial intelligence|graduate seminar', { only: true }],
 ];
 // Words that mean too many other things to look for them in a description: "deals with", "the founders", "a border case".
-const VAGUE = new Set('deals?|founders?|border|poor|press|media|film|music|art|arts|trans|race|executions?|roe|ada|platforms|jobs?|schools?|city|cities|child|kids|family|trade|courts|judges?|clerks?|clerking|political|companies|business|history|statutes?|appeals?|trials?|war|speech|internet|workers?|congress|economics|agencies|health|medical|conservation|stocks?|cops?|robots?|utilities'.split('|'));
+const VAGUE = new Set('deals?|founders?|border|poor|press|news|faith|media|art|arts|literature|novels?|books|documentary|trans|race|executions?|roe|ada|platforms|jobs?|schools?|city|cities|child|kids|family|trade|courts|judges?|clerks?|clerking|political|companies|business|history|statutes?|appeals?|trials?|war|speech|internet|workers?|congress|economics|agencies|health|medical|conservation|stocks?|cops?|robots?|utilities'.split('|').flatMap((w) => (w.endsWith('s?') ? [w, w.slice(0, -2), w.slice(0, -1)] : [w])));
 const ALIASES = new Map();
 const put = (says, x) => { for (const s of says.split('|')) for (const w of s.includes('s?') ? [s.replace('s?', ''), s.replace('s?', 's')] : [s]) ALIASES.set(w, x); }, pattern = (t) => (t ? new RegExp(t) : null);
-for (const [says, re, close, { only, broad, quiet, why, first } = {}] of TOPICS) put(says, { re: pattern(re), close: pattern(close), only, topic: true, broad, quiet, also: says.split('|').filter((s) => !VAGUE.has(s)), why: why && [pattern(why[0]), why[1]], first: first && pattern(first === true ? why?.[0] ?? re : first) });
+for (const [says, re, close, { only, broad, quiet, why, first, goal } = {}] of TOPICS) put(says, { re: pattern(re), close: pattern(close), only, topic: true, broad, quiet, also: says.split('|').filter((s) => !VAGUE.has(s)), why: why && [pattern(why[0]), why[1]], goal: goal && why[1], first: first && pattern(first === true ? why?.[0] ?? re : first) });
 for (const [says, re, only, close] of SHORTHAND) put(says, { re: pattern(re), close: pattern(close), only, topic: false, also: [] });
 /** The subjects one can look around in, in Courses and in Professors. Each is a topic above, so choosing one is the same as typing it. Under a name with two parts nothing is only close: Antitrust belongs to Business and corporate law. */
 export const SUBJECTS = ['Business and corporate law', 'Civil rights and equality', 'Constitutional law', 'Courts and litigation', 'Criminal law', 'Environment and energy', 'Family and gender', 'Government and regulation', 'Health', 'History and philosophy', 'Immigration', 'Intellectual property', 'International and human rights', 'Labor and employment', 'Legal practice and writing', 'National security', 'Property and housing', 'Public interest', 'Tax', 'Technology and AI'];
@@ -191,6 +204,8 @@ function slipped(list, last) {
   }
   return null;
 }
+// Ordinary words that are one letter away from a professor's name: "good" is no slip for Goodman. They look for themselves only.
+const ORDINARY = new Set('alone call calls career chain charges delivery drive drives early faith formal good goods grace guide hope leaves list matter matters measures messaging missing news novel peers rich seven teach teaching tell weight wild words'.split(' '));
 // Other ways to write a word: abbreviations (one way), and the first names people go by (either way).
 const SAME = new Map();
 for (const l of ['natl nat national', 'intl international', 'govt gov government', 'adv advanced', 'const constitutional constitution', 'envtl env environmental', '1st first', 'litig litigation', 'econ economics economic', 'neg negotiation negotiating', 'dept department', 'ct court courts', 'cts courts', 'sup supreme', 'fin financial finance', 'reg regulation regulatory', 'con constitutional'].map(words)) for (const [i, w] of l.entries()) if (w.length < 6 && w !== 'first') SAME.set(w, l.slice(i + 1));
@@ -206,6 +221,11 @@ function initials(title) {
   }
   return out;
 }
+// What the catalog itself says of a class: how it is finished and how it is graded. These words ask for that, and never for a description that has them. What is left of the search is looked for as always: "tax no exam".
+const FACTS = [['noexam', /\b(no|without( an?)?) (final )?(exams?|finals?)\b/g], ['cf', /\b(credit( or)? (no credit|fail)|pass fail|cr f|ungraded|not graded|no grades?)\b/g], ['graded', /\b(graded|for a grade|letter grades?)\b/g], ['exam', /(?<!\b(bar|oral|home|take) )\b(final )?exams?\b/g], ['paper', /\b(papers?|writing samples?)\b/g]];
+const FACTLESS = /\b(class|classes|courses?|seminars?|only|and|or|with|a|an|but|that|has|have|is|are|grading|option)\b/g;
+/** -> {is: the facts a search asks for, rest: its other words}. */
+export function asks(q) { let rest = norm(q); const is = FACTS.flatMap(([k, re]) => { const t = rest.replace(re, ' '); if (t === rest) return []; rest = t; return [k]; }); return is.length ? { is, rest: rest.replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : { is, rest: q }; }
 const CURRENT = 1000, MAXALIAS = 4, STOP = new Set(['and', 'the', 'of', 'in', 'a', 'an', 'to', 'prof', 'professor', 'with']), FILLER = ['law', 'class', 'courses', 'seminar', 'clinic', 'yale'], PLAIN = new Set(['law', 'laws', 'class', 'classes', 'course', 'courses', 'lawyer', 'lawyers', 'attorney', 'attorneys', 'lawyering', 'be', 'become', 'becoming', 'about']);
 
 // Is the edit distance (with swapped letters) between a and b at most `max`? Also accepts a matching prefix of b.
@@ -250,7 +270,7 @@ export function makeSearch(D) {
     if (!m.size && q.length > 2) for (const [k, l] of SAME) if (k.startsWith(q)) for (const w of l) if (vocab.has(w)) m.set(w, 7); // "mik", on the way to Mike
     m.initials = letters.has(q) && !vocab.has(q);
     m.known = m.initials || [...m.values()].some((v) => v > 2);
-    if (!m.size && !m.initials && !digits && q.length >= 4) {
+    if (!m.size && !m.initials && !digits && q.length >= 4 && !ORDINARY.has(q)) {
       for (const max of q.length >= 8 ? [1, 2] : [1]) { if (m.size) break; // the nearest words only
       for (const w of vocab) if (w.length < 4) continue; else if (near(q, w, max, false)) m.set(w, 4); else if (q.length >= 5 && w.length > q.length && near(q, w, max, true)) m.set(w, 3); }
     }
@@ -374,26 +394,48 @@ export function makeSearch(D) {
 
   const usual = (g) => 6 * Math.max(g.fc?.fall ?? 0, g.fc?.spring ?? 0) + 3 * Math.min(1, Math.max(...g.off.slice(-4).map((o) => o.cap ?? 0)) / 80) + (g.off.at(-1).t === D.next ? 1 : 0);
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
+  /** Does the record of a class, or of a course over the years, say this? 2 yes, 1 only if the student chooses so or not every time, 0 no. season: as "Add a course" says it, for 'fall', 'spring' or '' for either. */
+  function holds(x, k, season) {
+    if (k === 'cf' || k === 'graded') { const v = x.off ? gradeRecord(x.id, D, { season }).v : x.gm === 3 ? 'cf' : 'graded'; return v === k ? 2 : +(v === 'some'); }
+    const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [usualWork(x.off, season)]).map((w) => (k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
+  }
+  // What a search finds by titles, names and facts. docs: where to look. find(words) -> the courses. What rests on a choice comes after the others, as what is only close to a topic does.
+  function byFact(q, docs, find, season) {
+    const { is, rest } = asks(q); if (!is.length) return find(q);
+    const all = rest ? find(rest) : docs.map((d) => d.x).filter((x) => !(x.req ?? x.off.at(-1).req).includes('first')).map((x) => { const g = x.off ? x : D.group.get(x.g); return [x, 10 * partOfCourse(x.title, x.off ?? [x]) - usual(g) + 5 * /^advanced/i.test(x.title)]; }).sort((a, b) => a[1] - b[1]).map(([x]) => x);
+    const close = new Set(rest ? near_[1] : []), l = all.filter((x) => { const v = Math.min(...is.map((k) => holds(x, k, season))); if (v === 1) close.add(x); return v > 0; });
+    near_ = [q, new Set(l.filter((x) => close.has(x)))]; return [...l.filter((x) => !close.has(x)), ...near_[1]];
+  }
+  const here = (term, l) => { near_[2] = term; return l; }; // where the last search looked
   const api = {
-    offerings(term, q) { if (blank(q)) return null; const l = run(offDocs().get(term) ?? [], q), who = people(q), theirs = (o) => o.prof.some((n) => who.includes(n)); return who.length ? l.sort((a, b) => theirs(b) - theirs(a)) : l; },
+    /** What the builder says of a search that is a goal and no subject: "Often advised before a clerkship", "With a paper", or ''. */
+    goal(q) { const { is, rest } = asks(q); return !rest && is.join() === 'paper' ? 'With a paper' : ALIASES.get(norm(q))?.goal ?? ''; },
+    offerings(term, q) { if (blank(q)) return null; return here(term, byFact(q, offDocs().get(term) ?? [], (q) => { const l = run(offDocs().get(term) ?? [], q), who = people(q), theirs = (o) => o.prof.some((n) => who.includes(n)); return who.length ? l.sort((a, b) => theirs(b) - theirs(a)) : l; })); },
     // Of equal ones, the courses that come back and that many students take are ahead.
-    groups(q) { if (blank(q)) return null; const l = run(grpDocs(), q, (g, real) => (real ? CURRENT : 5) + usual(g)), who = people(q); return who.length ? byPerson(l, who) : l; },
+    groups(q, season) { if (blank(q)) return null; return here(undefined, byFact(q, grpDocs(), (q) => { const l = run(grpDocs(), q, (g, real) => (real ? CURRENT : 5) + usual(g)), who = people(q); return who.length ? byPerson(l, who) : l; }, season)); },
     profs: (q) => (blank(q) ? null : run(profDocs(), q)),
     /** Those of its results whose title is only close to the topic, such as Sentencing for "criminal". They come last, and the page says so. */
-    loose(q, term) { if (blank(q)) return new Set(); if (near_[0] !== q || near_[2] !== term) { term ? api.offerings(term, q) : api.groups(q); near_[2] = term; } return near_[1] ?? new Set(); },
-    /** Are the descriptions worth reading? For a topic always, for another word when few titles have it. */
-    wantsDesc(q, term) {
-      const w = words(norm(q)).filter((x) => !STOP.has(x)), x = topicOf(w), named = ALIASES.get(w.join(' ')); if ((w.join('').length < 3 && !x?.topic) || /\d{3}/.test(q) || (named && !named.topic) || people(q).length) return false; // shorthand (IP, PR) is not in any description
+    loose(q, term) { if (blank(q)) return new Set(); if (near_[0] !== q || near_[2] !== (term || undefined)) term ? api.offerings(term, q) : api.groups(q); return near_[1] ?? new Set(); },
+    /** Are the descriptions worth reading? For a topic always, for another word when few titles have it. Few classes of next semester: the list of all years then finds at least what that one does. */
+    wantsDesc(q) {
+      q = asks(q).rest; const w = words(norm(q)).filter((x) => !STOP.has(x)), x = topicOf(w), named = ALIASES.get(w.join(' ')); if ((w.join('').length < 3 && !x?.topic) || /\d{3}/.test(q) || (named && !named.topic) || people(q).length) return false; // shorthand (IP, PR) is not in any description
       if (x?.topic) return !x.quiet;
-      const docs = term ? offDocs().get(term) ?? [] : grpDocs(); let n = 0;
-      for (const d of docs) if (w.every((x) => d.tw.some((y) => y.startsWith(x) && (x.length > 3 || y === x))) && (++n > 2 || w.length > 2)) return false; // three words of one title are that title
-      return true;
+      return few(w, offDocs().get(D.next) ?? []);
     },
     /** Why a title stands for the search when it does not show it: title -> a few words, or ''. */
-    why(q) { const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why; return (title) => (x?.[0].test(norm(title)) ? x[1] : ''); },
+    why(q) { q = asks(q).rest; const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why; return (title) => (x?.[0].test(norm(title)) ? x[1] : ''); },
     /** Classes of these terms whose description is about it, most mentions first: [{o, quote()}]. It has to come up twice, in the words typed or in others for the same topic, unless little else is found.
      *  Several words that are no topic count together, or else close to each other. */
     async searchDesc(terms, q) {
+      const { is, rest } = asks(q); if (is.length) return (await api.searchDesc(terms, rest)).filter(({ o }) => is.every((k) => holds(terms.length > 1 ? D.group.get(o.g) ?? o : o, k)));
+      const w = words(norm(q)).filter((x) => !STOP.has(x)); if (terms.length > 1 && terms.includes(D.next) && !topicOf(w)?.topic && !few(w, grpDocs())) return inDesc([D.next], q); // enough titles over the years: the earlier descriptions need no reading
+      if (terms.length > 1 && terms.includes(D.next)) { const [l, now] = await Promise.all([inDesc(terms, q), inDesc([D.next], q)]), have = new Set(l.map((x) => x.o.g)); return withAll([...l, ...now.filter((x) => !have.has(x.o.g))], l.all); } // what next semester's list finds, the list of all years finds too
+      return inDesc(terms, q);
+    },
+  };
+  const few = (w, docs) => { let n = 0; for (const d of docs) if (w.every((x) => d.tw.some((y) => y.startsWith(x) && (x.length > 3 || y === x))) && (++n > 2 || w.length > 2)) return false; return true; }; // three words of one title are that title
+  const withAll = (l, all) => Object.defineProperty(l, 'all', { value: all });
+  async function inDesc(terms, q) {
       const typed = words(norm(q)), all = typed.filter((w, _, a) => a.length === 1 || !STOP.has(w)), x = topicOf(all), want = (x?.left ?? all).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)); if (!want.length) return [];
       const form = (w) => w + (w.length > 4 ? '(?:e?s|ally?|ics?|ions?|ations?|ing|ments?|ity|ive|e?ors?|ers?|y|ies|ed)?' : w.length > 3 ? 's?' : ''), gap = '[^a-zA-Z0-9]+', clinic = typed.includes('clinic');
       const lists = await Promise.allSettled(terms.map(textsFor)), ok = lists.filter((y) => y.status === 'fulfilled').flatMap((y) => y.value).filter(([o]) => !clinic || o.en === 'clinic'); if (!lists.some((y) => y.status === 'fulfilled') && lists.length) throw new Error('no descriptions');
@@ -403,16 +445,16 @@ export function makeSearch(D) {
         return out;
       }
       const also = x?.topic ? x.also : [], phrase = (x?.says ?? want).map(form).join(' '); let hit = await having([...(x && !x.says && VAGUE.has(want.join(' ')) && also.length ? [] : [phrase]), ...also], phrase);
-      if (!hit.length && want.length > 1) { const near = `(?: [a-z0-9]+){0,8}? `; const two = [want.map(form).join(near), [...want].reverse().map(form).join(near)]; hit = await having(two, `(?:${two.join('|')})`); }
+      if (!hit.length && want.length > 1 && !want.includes('law')) { // "space law": a law near a space says nothing
+      const near = `(?: [a-z0-9]+){0,8}? `; const two = [want.map(form).join(near), [...want].reverse().map(form).join(near)]; hit = await having(two, `(?:${two.join('|')})`); }
       const strong = hit.filter((y) => y.n > 1), found = terms.length > 1 ? api.groups(q).length : api.offerings(terms[0], q).length, enough = new Set(strong.map((y) => y.o.g)).size + found > 2;
-      return (enough ? strong : hit.filter((y) => y.n > 1 || y.own)).sort((a, b) => b.n - a.n || b.o.t.localeCompare(a.o.t));
-    },
-  };
+      return withAll((enough ? strong : hit.filter((y) => y.n > 1 || y.own)).sort((a, b) => b.n - a.n || b.o.t.localeCompare(a.o.t)), hit); // all: one mention is too little to be listed for, and enough to say why a title is close
+  }
   let about = null; // course id -> [[subject, weight]]: twice as much for a course about the subject as for one that is only close to it, and a little more in a narrow subject
   const subjects = () => { if (!about) { about = new Map(); for (const s of SUBJECTS) { const l = api.groups(s), close = api.loose(s); for (const g of l) about.set(g.id, [...(about.get(g.id) ?? []), [s, (close.has(g) ? 1 : 2) / l.length ** 0.25]]); } } return about; };
   /** How much two courses, or one and a whole plan, have in common: (ids) -> (course id -> a number, 0 for nothing). */
   const alike = (ids) => { const of = subjects(), sum = new Map(); for (const id of ids) for (const [s, w] of of.get(id) ?? []) sum.set(s, (sum.get(s) ?? 0) + w); return (id) => (of.get(id) ?? []).reduce((n, [s, w]) => n + w * (sum.get(s) ?? 0), 0); };
   /** The classes of one term that match well, or those that are close when nothing does: a schedule with Intellectual Property alone does not meet an interest in technology. */
   const well = (t, q) => { const l = api.offerings(t, cut(q)), close = api.loose(cut(q), t), sure = l?.filter((o) => !close.has(o)); return sure?.length ? sure : l; };
-  return { subjects, alike, well, offerings: (t, q) => api.offerings(t, cut(q)), groups: (q) => api.groups(cut(q)), profs: (q) => api.profs(cut(q)), people: (q) => people(cut(q)), loose: (q, t) => api.loose(cut(q), t), taughtIn, why: (q) => api.why(cut(q)), wantsDesc: (q, t) => api.wantsDesc(cut(q), t), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
+  return { subjects, alike, well, goal: (q) => api.goal(cut(q)), offerings: (t, q) => api.offerings(t, cut(q)), groups: (q, season) => api.groups(cut(q), season), profs: (q) => api.profs(cut(q)), people: (q) => people(asks(cut(q)).rest), loose: (q, t) => api.loose(cut(q), t), taughtIn, why: (q) => api.why(cut(q)), wantsDesc: (q) => api.wantsDesc(cut(q)), searchDesc: (t, q) => api.searchDesc(t, cut(q)) };
 }
