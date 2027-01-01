@@ -15,27 +15,26 @@ export function oneClass(all, D) {
   const out = new Map(), half = /[: ]+(seminar|fieldwork)$/i;
   all.forEach((e, i) => {
     const o = D.offering?.get(`${e.t}-${e.crn}`), l = o && otherHalf(o, D) && lineOf(o, D), both = ['prof', 'desc'].includes(e.field), whole = l && { ...e, crn: l.crn, g: l.g, title: wholeOf(l, D).title };
-    const k = both && l ? l.id + describe(e) : e.kind !== 'changed' && (l?.id ?? (!o && half.test(e.title) && e.t + e.title.replace(half, ''))) ? e.kind + (l?.id ?? e.t + e.title.replace(half, '')) : i, had = out.get(k);
+    const k = both && l ? l.id + JSON.stringify([e.field, e.was, e.now, e.add]) : e.kind !== 'changed' && (l?.id ?? (!o && half.test(e.title) && e.t + e.title.replace(half, ''))) ? e.kind + (l?.id ?? e.t + e.title.replace(half, '')) : i, had = out.get(k);
     out.set(k, both && l ? had ?? whole : had ? { ...(/fieldwork$/i.test(had.title) ? e : had), title: whole?.title ?? had.title.replace(half, '') } : e);
   });
   return [...out.values()];
 }
 
-/** Returns a function giving 'pick' (this very class is in one of the student's schedules) | 'section' (another section of one) | 'plan' | 'interest' | null. */
+// What this spring's class says of its time, exam or seats means nothing for a term that is years ahead.
+const ONLY_NOW = ['meets', 'exam', 'room', 'cap', 'enroll', 'other'];
+/** Which news is the student's, for the page, the number on its tab and the line on Schedule: a function giving 'pick' (this very class is in one of their schedules) | 'section' (another section of one) | 'plan' (planned from next term on) | 'interest' (Want to take) | null. */
 export function matcher(state, D) {
-  const picks = new Set(), plan = new Set(), groups = new Set(), planned = new Set(), picked = new Set();
+  const picks = new Set(), picked = new Set(), groups = new Set(), planned = new Map();
   for (const [t, s] of Object.entries(state.sched ?? {})) for (const l of s.list ?? []) for (const crn of l.picks ?? []) { picks.add(`${t}-${crn}`); const g = D.offering?.get(`${t}-${crn}`)?.g; if (g) picked.add(g); }
-  for (const [t, list] of Object.entries(state.plan ?? {})) for (const e of list ?? []) { if (e.live && !picks.has(`${t}-${e.crn}`)) continue; if (e.crn) plan.add(`${t}-${e.crn}`); if (e.g) planned.add(e.g); }
   for (const [g, v] of Object.entries(state.interest ?? {})) if (v && v !== 'no') groups.add(g);
+  for (const [t, l] of Object.entries(state.plan ?? {})) for (const e of l ?? []) if (t < D.next) groups.delete(e.g); else if (e.g && !e.live && !(planned.get(e.g) < t)) planned.set(e.g, t);
   return (e) => {
-    const id = `${e.t}-${e.crn}`;
-    if (picks.has(id)) return 'pick';
-    if (plan.has(id)) return 'plan';
+    if (picks.has(`${e.t}-${e.crn}`)) return 'pick';
     // Another section of a course the student chose matters when it appears or disappears.
-    if (e.g && e.kind !== 'changed' && picked.has(e.g)) return 'section';
-    if (e.g && planned.has(e.g)) return 'plan';
-    if (e.g && groups.has(e.g)) return 'interest';
-    return null;
+    if (!e.g) return null; if (picked.has(e.g)) return e.kind !== 'changed' ? 'section' : null;
+    const t = planned.get(e.g); if (t) return t > e.t && ONLY_NOW.includes(e.field) ? null : 'plan';
+    return groups.has(e.g) ? 'interest' : null;
   };
 }
 /** An entry can reach us days after the change itself, so what counts is when it was first shown. */
@@ -44,13 +43,13 @@ export const isNew = (e, seen) => !seen || shownAt(e) > seen;
 /** The time up to which the student has seen changes once they have seen this list. */
 export const latestAt = (entries, D) => entries.reduce((a, e) => (shownAt(e) > a ? shownAt(e) : a), D.checkedAt ?? '');
 export const markSeen = (store, at) => store.update('changes seen', (s) => { const p = (s.prefs.changes ??= {}); if (!p.seen || p.seen < at) p.seen = at; });
-/** How many changes since the last visit are to classes in the student's schedules. For a badge: never throws, and 0 when unsure. */
+/** How many of the student's own changes are new since the last visit: the rows What changed marks as New. For a badge: never throws, and 0 when unsure. */
 export async function newForMe(D, store) {
   try {
     const all = oneClass(await loadChanges(), D), seen = store.get().prefs.changes?.seen;
     if (!seen) return 0; // a first visit: the schedule page and the list itself start the count
     const why = matcher(store.get(), D);
-    return all.filter((e) => e.t === D.next && isNew(e, seen) && why(e) === 'pick').length;
+    return all.filter((e) => e.t === D.next && isNew(e, seen) && why(e)).length;
   } catch (e) { console.warn(e); return 0; }
 }
 
@@ -62,39 +61,4 @@ export const byWeight = (a, b) => (RANK(a) === 0 ? 0 : 1) - (RANK(b) === 0 ? 0 :
 export async function changesFor(state, D) {
   const all = oneClass(await loadChanges(), D), why = matcher(state, D), seen = state.prefs?.changes?.seen;
   return all.flatMap((e) => { const w = isNew(e, seen) && e.t >= D.next ? why(e) : null; return w ? [{ ...e, why: w }] : []; }).sort(byWeight);
-}
-
-// ---- words. describe() finishes a sentence that starts with the name of the class.
-const NONE = /^(not named|no meeting time|not stated|not posted|not shown|none)$/;
-const names = (s) => (s && !NONE.test(s) ? s.split(/, (?!(?:Jr|Sr|II|III|IV)\b)/) : []);
-const and = (l) => (l.length > 2 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l.join(' and '));
-/** "Jane Doe; Tue 10:10 AM–12:00 PM" -> "Jane Doe, Tue 10:10 AM–12:00 PM", without the parts that are not known. */
-const who = (s) => { const i = (s ?? '').indexOf('; '), l = i < 0 ? [s] : [s.slice(0, i), s.slice(i + 2)]; return l.filter((x) => x && !NONE.test(x)).join(', '); };
-const was = (e, word = 'It was') => (e.was && !NONE.test(e.was) ? ` ${word} ${e.was}.` : '');
-const LABEL = { eval: 'exam or paper', enroll: 'enrollment type', grading: 'grading', honors: 'Honors limit', req: 'requirement tags', cap: 'number of seats', units: 'number of units', exam: 'exam', meets: 'meeting time', prof: 'professor' };
-export const describe = (e) => words(e).replace(/\.\.(?= |$)/g, '.'); // a name can end in "Jr."
-function words(e) {
-  const { field: f, now } = e, known = now && !NONE.test(now);
-  if (f === 'term') return `(${now}).`;
-  if (e.kind === 'added') return `is a new class.${who(now) ? ` ${who(now)}.` : ''}`;
-  if (e.kind === 'removed') return `${f === 'canceled' ? 'was canceled' : 'is no longer listed'}.${who(e.was) ? ` It was ${who(e.was)}.` : ''}`;
-  if (f === 'desc') return 'has a new description.';
-  if (f === 'room') return 'has a new room. YLS shows rooms only after you sign in to YLS:Courses.';
-  if (f === 'title') return e.was ? `is the new name of ${e.was}.` : 'has a new name.';
-  if (f === 'other') return `updated its ${(e.what ?? 'details').toLowerCase()}${now ? `: ${now}` : ''}.`;
-  if (f === 'prof') {
-    if (e.add) return e.add.length ? `added ${and(e.add)} as ${e.add.length > 1 ? 'professors' : 'a professor'}.` : 'added a professor.';
-    const a = names(e.was), b = names(now), gone = a.filter((x) => !b.includes(x)), more = b.filter((x) => !a.includes(x));
-    if (!b.length) return `no longer names a professor.${was(e)}`;
-    if (e.was && !a.length) return `will be taught by ${and(b)}. No professor was named before.`;
-    if (a.length > gone.length) return [more.length && `added ${and(more)} as ${more.length > 1 ? 'professors' : 'a professor'}`, gone.length && `no longer lists ${and(gone)}`].filter(Boolean).join(' and ') + '.';
-    return `is now taught by ${and(b)}.${a.length ? ` It was ${and(a)}.` : ''}`;
-  }
-  if (f === 'meets') return known ? `${e.was && NONE.test(e.was) ? 'now meets' : 'moved to'} ${now}.${e.was && NONE.test(e.was) ? ' No time was set before.' : was(e)}` : `${now ? 'no longer has a set meeting time' : 'has a new meeting time'}.${was(e)}`;
-  const set = f === 'exam' && /^(?:Scheduled, )?([A-Z][a-z]+ \d+)(?:, \d{4})?(?: at|,) (\d+:\d\d [AP]M)$/.exec(now ?? ''); if (set) return `has its exam set for ${set[1]}, ${set[2]}.${was(e)}`;
-  if (f === 'exam') return known ? (e.was && NONE.test(e.was) ? `has an exam date: ${now}.` : `now lists its exam as ${now}.${was(e)}`) : `${now ? 'no longer has an exam date' : 'has a new exam date'}.${was(e)}`;
-  if (f === 'units') return known ? `is now ${now} ${now === '1' ? 'unit' : 'units'}.${was(e)}` : 'has a new number of units.';
-  if (f === 'cap') return known ? `now has ${now} seats.${was(e)}` : now ? `no longer shows its number of seats.${was(e)}` : 'has a new number of seats.';
-  const label = LABEL[f] ?? 'listing';
-  return now ? `changed its ${label} to ${now}.${was(e)}` : `has a new ${label}.${was(e)}`;
 }

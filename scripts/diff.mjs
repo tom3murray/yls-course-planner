@@ -60,6 +60,14 @@ const FIELDS = [
   ['exam', (c, e) => examDay(e)], ['req', reqs], ['grading', (c) => GRADE[c.gradeMode] ?? 'not stated'], ['honors', honors],
 ];
 
+const ENTITY = { amp: '&', quot: '"', '#39': "'", rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—' };
+const sentences = (html) => flat(html).replace(/&(#?\w+);/g, (x, k) => ENTITY[k] ?? x).split(/(?<=[.!?][”"’)]?)\s+(?=[“"(]?\p{Lu})/u).filter(Boolean);
+const clip = (l, max = 320) => { const s = l.join(' '); return !s ? null : s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/, '') + ' …'; };
+/** The sentences of a description that went and those that came: [was, now], each short enough for a list. Both are null where only the order or the spacing differs. */
+export function descDiff(before, after) {
+  const a = sentences(before), b = sentences(after), A = new Set(a), B = new Set(b);
+  return [clip(a.filter((x) => !B.has(x))), clip(b.filter((x) => !A.has(x)))];
+}
 /** Compares two raw term files. `prev` is null for a term seen for the first time. */
 export function diffTerm(prev, next, at) {
   const t = next.term;
@@ -80,7 +88,7 @@ export function diffTerm(prev, next, at) {
       const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
       if (flat(was) !== flat(now)) entry(c, 'changed', field, was, now);
     }
-    if (flat(o.desc) !== flat(c.desc)) entry(c, 'changed', 'desc');
+    const said = descDiff(o.desc, c.desc); if (said.some(Boolean)) entry(c, 'changed', 'desc', ...said);
   }
   for (const c of old.values()) entry(c, 'removed', canceled.has(c.crn) ? 'canceled' : null, `${profs(c)}; ${when(c)}`, null);
   return out;

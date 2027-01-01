@@ -104,9 +104,9 @@ function badge() {
   const tab = document.querySelector('[data-nav=changes]'); let last = 0;
   const count = async () => {
     const my = ++last, n = await (await import('./lib/changes.js')).newForMe(D, store); if (my !== last) return;
-    tab.querySelector('.badge')?.remove(); if (n) tab.append(h('span.badge', String(n), h('span.sr-only', ' new for your classes')));
+    tab.querySelector('.badge')?.remove(); if (n) tab.append(h('span.badge', String(n), h('span.sr-only', ' new for you')));
   };
-  store.subscribe((_, what) => { if (/schedule|changes|undo|import|other tab/.test(what)) count(); }); count();
+  store.subscribe((_, what) => { if (/schedule|changes|plan|undo|import|other tab/.test(what)) count(); }); count();
 }
 
 // Evaluations the student imported into this browser. Never blocks the first screen.

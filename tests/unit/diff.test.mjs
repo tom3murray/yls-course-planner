@@ -12,7 +12,7 @@ test('real changes are recorded in plain words', () => {
   const out = diff(course(), course({ instructors: 'Cy Cole', meets: [{ day: 'Tuesday', start: '14:10', end: '16:00' }], uLo: 4, uHi: 4, cap: 40, honors: 2, desc: '<p>New.</p>' }));
   assert.deepEqual(out.map((e) => e.field).sort(), ['cap', 'desc', 'honors', 'meets', 'prof', 'units']);
   const desc = out.find((e) => e.field === 'desc');
-  assert.equal(desc.was, null); assert.equal(desc.now, null);
+  assert.deepEqual([desc.was, desc.now], ['Rules of proof.', 'New.'], 'the sentences that went and came');
   assert.equal(out.find((e) => e.field === 'prof').now, 'Cy Cole');
 });
 test('added, removed, exam date and new term', () => {

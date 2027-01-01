@@ -1,10 +1,7 @@
 /* changes */
 .changes-page.changes-page > * { max-width: 1000px; }
 .changes-page .changes-asof { margin: calc(var(--s2) - var(--s4)) 0 var(--s4); }
-.changes-now { margin-top: var(--s5); }
-.changes-now:first-child { margin-top: 0; }
 .changes-page .changes-list > :first-child > h2 { margin-top: 0; }
-.changes-now > p { margin: 0 0 var(--s2); max-width: none; }
 .changes-notice { padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
 .changes-filters { margin-bottom: var(--s5); }
 .changes-list li + li:focus { outline-offset: 4px; }
@@ -27,9 +24,21 @@
 .changes-none .icon { color: var(--ok); flex: none; margin-top: 2px; }
 .changes-mine h2 .icon { color: var(--ok); margin-right: 8px; vertical-align: -3px; }
 .changes-empty { margin-top: var(--s5); }
+/* What stays as it was, by name. */
+.changes-watch { margin: var(--s4) 0; }
+.changes-watch > div { padding: 12px 0; border-top: 1px solid var(--line); }
+.changes-watch dt { font-weight: 600; }
+.changes-watch dd { margin: 0; overflow-wrap: anywhere; }
+.changes-watch dd p { margin: 0; max-width: none; }
+.changes-watch a { color: inherit; text-decoration-color: var(--line); }
+.changes-watch p a { color: var(--link); text-decoration-color: currentColor; }
+.changes-others { margin-top: var(--s5); border-top: 1px solid var(--line); }
+.changes-others > summary { padding: var(--s3) 0; cursor: pointer; }
+.changes-others > summary h2 { display: inline; font-size: 20px; margin: 0 var(--s3) 0 0; }
 /* With room, the kind of change stands beside the classes, and the day at the end of the line. */
 @media (min-width: 761px) {
   .changes-list section:not(.changes-mine) { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 var(--s5); }
+  .changes-watch > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 var(--s5); }
   .changes-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); align-items: baseline; }
 }
 @media (max-width: 760px) { .changes-page .changes-list li a.changes-title { padding-block: 11px; margin: 0; } }

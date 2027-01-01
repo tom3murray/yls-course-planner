@@ -69,8 +69,10 @@ export function publishedChanges({ own, yls, raws, next, max = 400 }) {
     return [{ ...base, was: was.length === 1 && !isCode(was[0]) ? was[0] : null, now: say || today }];
   });
 
+  let quotes = 0; // sentences of descriptions are long, so only the newest hundred are published
   // `p`: when students could first see it, if that was after the change itself.
   return [...mine, ...news, ...only].sort((a, b) => b.at.localeCompare(a.at) || String(a.title).localeCompare(String(b.title))).slice(0, max).map((e) => {
+    if (e.field === 'desc' && (e.was || e.now) && ++quotes > 100) e = { ...e, was: null, now: null };
     const c = live.get(id(e)), title = clean(c?.title ?? e.title);
     return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now }).filter(([, v]) => v != null && v !== ''));
   });
