@@ -6,13 +6,14 @@ import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
 import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { missingPair } from '../lib/relations.js';
+import { wayIn, bidsOf } from '../lib/bids.js';
 import { clashesWith, examIssues } from '../lib/schedule.js';
-import { profLinks, picksIn, nameOf, wantSizes, howIn, pairWord, notesOf, toggle, paintAdd, unitPick, examLine } from './offer.js';
+import { profLinks, picksIn, nameOf, wantSizes, pairWord, notesOf, toggle, paintAdd, unitPick, examLine } from './offer.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && !o.ex?.e && 'you choose the day', /remote/i.test(o.ex?.d ?? '') && 'taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
-/** How to get a seat, with what the catalog's word means. seats: "40 seats", or ''. */
-const enrollLine = (o, seats, next, posted) => [o.en === 'clinic' ? (next ? howIn(posted) : ENROLL.clinic) : { open: 'Open to anyone', limited: 'Limited, and seats go mostly by bid rank', permission: 'Permission: the instructor chooses' }[o.en] ?? o.en, seats, o.wl && 'waitlist open', o.hid && 'not shown in bidding'].filter(Boolean).join(', ');
+/** Who can enroll and how many seats there are in all. For the coming term the way in stands above (wayIn in lib/bids.js). seats: "40 seats", or ''. */
+const enrollLine = (o, seats, next) => (next && o.en === 'clinic' ? seats : [{ open: 'Open to anyone', limited: 'Limited enrollment', permission: 'Permission: the instructor chooses', clinic: ENROLL.clinic }[o.en] ?? o.en, seats].filter(Boolean).join(', ')) + (next && seats ? ' in all' : '');
 
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.
@@ -26,19 +27,19 @@ function pastTerms(o, D) {
 }
 
 export function openOffering(o, ctx) {
-  const { D, store } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, choice = ''; wantSizes();
+  const { D, store } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, ready = false, choice = ''; wantSizes();
   return dialog(o.title, (close, side) => {
     const desc = h('div.offer-desc', h('p.muted', 'Loading the description…'));
     const load = () => loadDesc(o.t).then((m) => {
-      if (next) posted = m[o.crn]; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
-      if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(m[o.crn] ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(m[o.crn]) ? 'You cannot choose credit/fail' : 'The description says more about credit/fail'; paint();
+      posted = m[o.crn]; ready = true; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
+      if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(m[o.crn] ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(m[o.crn]) ? 'You cannot take it credit/fail, which is pass or fail without a grade' : 'The description says more about taking it credit/fail, which is pass or fail without a grade'; paint();
       if (!m[o.crn]) return mountIn(desc, h('p.muted', 'No description is posted.'));
       const text = h('div.offer-clip', descNode(m[o.crn])), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); if (all === document.activeElement) { text.tabIndex = -1; text.focus({ preventScroll: true }); } all.remove(); } }, 'Read the full description');
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach
     })
-      .catch(() => mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: () => { desc.tabIndex = -1; desc.focus({ preventScroll: true }); load(); } }, 'Try again'))));
+      .catch(() => { ready = true; paint(); mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: () => { desc.tabIndex = -1; desc.focus({ preventScroll: true }); load(); } }, 'Try again'))); });
     const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
-    const notes = h('ul.offer-notes'), who = h('p.offer-who', profLinks(o, D)), when = h('div.offer-when'), facts = h('ul.offer-facts', { role: 'list' }), past = h('section');
+    const notes = h('ul.offer-notes'), who = h('p.offer-who', profLinks(o, D)), when = h('div.offer-when'), stage = h('p.offer-stage', { hidden: !next }), facts = h('ul.offer-facts', { role: 'list' }), past = h('section');
     const paint = () => {
       if (add) paintAdd(add, o, store, nameOf(o, D), true);
       const mine = next && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
@@ -46,7 +47,8 @@ export function openOffering(o, ctx) {
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
       const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
-      mountIn(facts, [next && !sizesLoaded() ? '' : curve(o, { size, last }).text, examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
+      mountIn(facts, [next && !sizesLoaded() ? '' : curve(o, { size, last }).text, examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
+      if (next && ready) { const text = bidsOf(store.get(), o.t).status[o.crn] === 'in' ? '' : wayIn(o, { D, html: posted }); const [first, ...more] = text.split(/(?<=\.) /); if (stage.textContent !== text) mountIn(stage, h('strong', first), more.length > 0 && ` ${more.join(' ')}`); stage.hidden = !text; }
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
       if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });
     };
@@ -54,7 +56,7 @@ export function openOffering(o, ctx) {
     paint(); load(); unsub = store.subscribe((_, w) => { if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);
     const save = () => { clearTimeout(timer); if (note.value.trim() !== (store.get().notes[o.g] ?? '').trim()) store.setNote(o.g, note.value); };
     const note = h('textarea.input', { id: 'offer-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', value: store.get().notes[o.g] ?? '', onInput: () => { clearTimeout(timer); timer = setTimeout(save, 500); }, onBlur: save });
-    const body = h('div.offer-full', h('div.offer-lead', who, when, facts), notes, h('section', h('h3', 'Description'), desc), past,
+    const body = h('div.offer-full', h('div.offer-lead', who, when, stage, facts), notes, h('section', h('h3', 'Description'), desc), past,
       h('section', h('h3', h('label', { for: 'offer-note' }, 'My note')), note),
       h('div.offer-foot', add, h('a.btn.link', { href: catalogURL(o), target: '_blank', rel: 'noopener' }, 'Open in YLS:Courses'), g && h('a.btn.link', { href: '#/course/' + encodeURIComponent(o.g) }, 'Course page')));
     body.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) { save(); close(); } });

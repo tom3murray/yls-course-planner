@@ -27,7 +27,7 @@ export const honorsStatus = (o, size) => { const [k, long] = KINDS[honorsWords(o
  *  -> {short: a few everyday words for a row, '' when the catalog does not say, text: one plain line}. */
 export function curve(o, { size, last } = {}) {
   const cap = size?.cap ?? o.cap, n = size?.n, w = honorsWords(o, size), like = last && !last.was ? last.n : null; // a past class of another kind says nothing about this one
-  const [short, rule] = w === 'Credit/fail' ? ['Credit/fail', 'Credit/fail, so there is no curve'] : w === 'None then' ? ['', 'The limit on Honors began in Fall 2025'] : w === 'None' ? ['No limit on Honors', 'No limit on Honors']
+  const [short, rule] = w === 'Credit/fail' ? ['Credit/fail', 'Credit/fail: you pass or fail, without a grade'] : w === 'None then' ? ['', 'The limit on Honors began in Fall 2025'] : w === 'None' ? ['No limit on Honors', 'No limit on Honors']
     : w === '40%' ? ['At most 40% get Honors', 'At most 40% get Honors'] : w === 'Not stated' ? ['', 'The catalog does not say whether Honors are limited']
     : n != null ? ['No limit on Honors', 'No limit on Honors, because 15 or fewer enrolled'] : cap <= 15 && !(like > 15) ? ['Usually no limit on Honors', 'Usually no limit on Honors, confirm on YLS:Courses'] : [like > 15 && !(cap <= 15) ? 'Probably at most 40% get Honors' : 'At most 40% get Honors if over 15 enroll', `At most 40% get Honors if more than 15 enroll${like > 15 ? ' again' : ''}`];
   const names = surnames(last?.prof ?? []), at = last && termLabel(last.term);

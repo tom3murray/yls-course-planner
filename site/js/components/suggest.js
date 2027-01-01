@@ -77,6 +77,7 @@ export function openScheduleBuilder({ D, store }) {
       out.length === 3 && h('div', h('button.btn', { type: 'button', onClick: () => { shown = [...new Set([...shown, ...out.flatMap((r) => r.chosen)])]; paint(true); results.querySelector('p').focus({ preventScroll: true }); results.scrollIntoView({ block: 'start' }); } }, 'Show others')));
     if (speak) announce(lead);
   }
+  import('../lib/bids.js').then((m) => body.prepend(h('p.sg-stage', m.stageLine(term)))).catch(() => {});
   paint(); close = dialog(`Build a schedule for ${termLabel(term)}`, body, { wide: true });
   const more = () => body.isConnected && paint(); wantSizes(); addEventListener('sizes-changed', more); loadEvals().then((ok) => ok && more()).catch(() => {});
   body.closest('dialog').addEventListener('close', (e) => { if (e.target !== e.currentTarget) return; removeEventListener('sizes-changed', more); save(); });

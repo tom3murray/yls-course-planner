@@ -36,6 +36,7 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 9. No page needs instructions. Defaults first, options behind one button. Prefer deleting to adding.
 
 10. Class details answer in this order: name, professor and time, a short line for each fact, description, past terms. On a computer they stand beside the page, which stays in use. A past term there says who and how many, and otherwise only what was different.
+13. **What stage enrollment is in** is one plain sentence, the same on Schedule and in the builder: whether bidding is over, what one can still do, and until when. A class says it for itself right under its time, and a clinic adds when the next chance normally comes. Free seats are never implied: we cannot see them, so we say where they show. Nobody is assumed to have bid.
 11. A class of 3 to 4 units asks how many when it is added. Until that is answered, the total is a range, says the maximum if it could pass it, and says for how many classes to choose.
 12. Two professors are "Witt and James", never "Witt, James".
 10. **Compare** is for choosing between two or three schedules. Beside the small weeks, a row for each fact that differs, with what every schedule shares in grey and last; rows that are equal are named in one closed line at the end. It has one action, "Use this one", always in reach. A phone shows two columns, and with three schedules a choice of which two.
