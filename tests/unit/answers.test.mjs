@@ -13,12 +13,23 @@ const began = (start, more) => ({ profile: start ? { start, ...more } : {}, plan
 const o = (x = {}) => ({ id: '202701-1', t: '202701', crn: '1', g: 'x', title: 'Housing Clinic', en: 'clinic', req: [], prof: [], m: [], u: 2, ...x });
 
 test('a question about how things work leads to the page that answers it', () => {
-  const to = { bid: ['when can i add classes', 'waitlist', 'wait list', 'add/drop', 'Add drop deadline', 'how do I drop a class?', 'bidding', 'register for classes', 'how do i get into a clinic'], exam: ['take-home', 'takehome exam', 'when are finals', 'exam schedule', 'self-scheduled'],
-    need: ['1L requirements', 'degree requirements', 'how many units do i need', 'requirements for graduation'], clinic: ['can 1Ls take clinics', 'clinics for 1Ls', '1L clinic'] };
-  for (const [k, l] of Object.entries(to)) for (const q of l) { assert.equal(asksAbout(q), k, q); assert.match(answerTo(q, D).href, /^#\/(bid|plan|next\/work=exam)$/); }
-  for (const q of ['', 'evidence', 'exam', 'no exam', 'clinic', 'paper', 'administrative law', 'contract drafting']) assert.equal(answerTo(q, D), null, q);
+  const to = { bid: ['when can i add classes', 'add/drop', 'Add drop deadline', 'how do I drop a class?', 'bidding', 'register for classes', 'last day to drop', 'last day to add a class', 'deadline to drop a class', 'is it too late to add a class', 'is bidding over', 'what is bidding', 'late add', 'how do i change my schedule', 'can i drop a clinic'],
+    wait: ['waitlist', 'wait list', 'waitlisted', 'what happens with a waitlist', 'what happens if I am waitlisted', 'I’m waitlisted for Evidence', 'how does the waitlist work', 'waitlist response time', 'waiting list offers', 'will i get off the waitlist', 'class is full', 'what if a class is full?'],
+    exam: ['take-home', 'takehome exam', 'when are finals', 'exam schedule', 'self-scheduled', 'when is the exam period', 'do i have an exam', 'what classes have exams', 'how do exams work'],
+    days: ['when do classes start', 'When does the semester start?', 'first day of classes', 'last day of classes', 'when do classes end', 'spring break', 'academic calendar', 'when is reading period', 'important dates', 'when does fall semester start'],
+    cf: ['can I take a class credit fail', 'can i take evidence credit/fail', 'how does credit/fail work', 'credit/fail deadline', 'how many credit fail units can i take', 'what is pass/fail', 'change a class to credit/fail'],
+    paper: ['writing requirement', 'what is the SAW', 'substantial paper', 'what is a substantial paper', 'when is my paper due', 'how many papers do i need'], honors: ['honors', 'what does honors mean', 'how do grades work', 'grades', 'low pass', 'what is the curve'],
+    list: ['which classes have no exam', 'what classes have a paper'], cflist: ['which classes are credit/fail'],
+    need: ['1L requirements', 'degree requirements', 'how many units do i need', 'requirements for graduation', 'do i have to take criminal law', 'what does a 1L have to take', 'what classes are required', 'max units', 'how many classes should i take'],
+    first: ['can 1Ls take clinics', 'clinics for 1Ls', '1L clinic', 'can I take a clinic as a 1L', 'clinics open to 1Ls'], clinic: ['how do i get into a clinic', 'how do I apply to a clinic', 'clinic application'] };
+  for (const [k, l] of Object.entries(to)) for (const q of l) { assert.equal(asksAbout(q), k, q); assert.match(answerTo(q, D).href, /^(#\/(bid(\/(wait|clinic))?|plan|next\/work=(exam|noexam|cf))|https:\/\/law\.yale\.edu\/.+)$/); }
+  for (const q of ['', 'evidence', 'exam', 'no exam', 'clinic', 'paper', 'administrative law', 'contract drafting', 'credit/fail', 'graded', 'which clinics do immigration', 'what classes are 2 units', 'who teaches evidence', 'when is evidence', 'how many classes does amar teach', 'wills', 'full']) assert.equal(answerTo(q, D), null, q);
 });
-test('no course title and no professor is taken for a question', () => { for (const s of [...D.groups.map((g) => g.title), ...D.profs.map((p) => p.name)]) assert.equal(asksAbout(s), '', s); });
+test('no course title and no professor is taken for a question', () => { for (const s of [...D.groups.map((g) => g.title), ...D.offerings.map((o) => o.title), ...D.profs.flatMap((p) => [p.name, p.name.split(' ').at(-1)])]) assert.equal(asksAbout(s), '', s); });
+test('the answers say the dates and rules of their sources', { skip: D.next !== '202701' }, () => {
+  const text = (q) => answerTo(q, D).text; assert.match(text('when do classes start'), /^January 19 to April 26\. No classes March 15 to 19\. Exams May 5 to 19\.$/); assert.equal(answerTo('when does fall semester start', D).title, 'Fall 2027 classes'); assert.match(text('thanksgiving break'), /The YLS calendar names the breaks/);
+  assert.match(text('what does honors mean'), /Honors is the top grade\. Below it are Pass, Low Pass and Failure/); assert.match(text('credit/fail deadline'), /by March 12 for Spring 2027/); assert.match(text('clinic waitlist'), /Clinics keep their own/);
+});
 
 test('the year of a student, and their first spring', () => {
   assert.deepEqual([yearIn(began('202603'), '202701'), yearIn(began('202503'), '202701'), yearIn(began('202403'), '202701'), yearIn(began(''), '202701'), yearIn(began('202703'), '202701')], [1, 2, 3, 0, 0]);

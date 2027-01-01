@@ -109,8 +109,8 @@ export default {
     }
   },
   async 'the sender sees what the link shows, and that what they said about seats is left out'(t) {
-    const state = seeded(), crn = state.sched[next].list[0].picks[0]; state.bids = { [next]: { status: { [crn]: 'wait' } } }; const s = await t.open({ state }), p = s.page; await s.goto(); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); const url = await shareLink(s), d = p.getByRole('dialog');
-    assert.match(await d.innerText(), /Your notes and what you said under “Got a seat\?” are left out/); assert.equal(await d.locator('input[readonly]').isVisible(), false); assert.equal(await d.getByRole('link', { name: 'See what they see' }).getAttribute('href'), url + '/preview');
+    const state = seeded(), crn = state.sched[next].list[0].picks[0]; state.bids = { [next]: { status: { [crn]: 'wait' } } }; state.sched[next].list[0].backup = { [crn]: '1' }; const s = await t.open({ state }), p = s.page; await s.goto(); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); const url = await shareLink(s), d = p.getByRole('dialog');
+    assert.match(await d.innerText(), /Your notes, your backups and what you said under “Got a seat\?” are left out/); assert.equal(await d.locator('input[readonly]').isVisible(), false); assert.equal(await d.getByRole('link', { name: 'See what they see' }).getAttribute('href'), url + '/preview'); await d.getByRole('button', { name: 'Copy link' }).click(); await d.getByRole('button', { name: 'Link copied' }).waitFor(); assert.equal(await p.locator('.toast').count(), 0, 'nothing lies over the window'); await d.getByRole('button', { name: 'Copy link' }).waitFor({ timeout: 6000 });
     await t.nav(p, url.split('#/')[1]); await p.getByText('These are the classes of your own schedule.').waitFor(); assert.equal(await p.locator('.shared-add').count(), 0); assert.doesNotMatch(await mainText(p), /waitlisted/i);
   },
   async 'see what they see is the page of a stranger, with its buttons off, and only for the sender'(t) {
