@@ -3,7 +3,7 @@
 import { h } from '../lib/dom.js';
 import { andList, termLabel } from '../lib/format.js';
 import { effectiveTerm, isTucked, roomOf, SEASONS, termCodes, yearsOf } from '../lib/planops.js';
-import { clinicKey, linedText, missing, nameOf, progress, reqsView, ruleText } from './reqs.js';
+import { clinicKey, linedText, missing, nameOf, progress, reqsView } from './reqs.js';
 
 const ONE = ['crim', 'torts', 'pr', 'exp', 'ccc', 'saw', 'sp', 'writingdeadline']; // met by particular courses, which are named, and the date of the first paper
 // "Trial Practice, Spring 2027 and Spring 2028". A clinic with its fieldwork is one. A long title goes without its second part, because the plan above has it whole.
@@ -11,11 +11,19 @@ function byText(list) {
   const out = new Map(); for (const c of list) { const k = clinicKey(c.title), x = out.get(k) ?? { title: '', terms: new Set() }; if (!x.title || / seminar$/i.test(c.title)) x.title = c.title; x.terms.add(c.term); out.set(k, x); }
   return [...out.values()].map((x) => { const t = x.title.replace(/(clinic.*?):? (seminar|fieldwork)$/i, '$1'); return `${t.length > 50 ? t.replace(/(.{12,}?): .*/, '$1') : t}, ${andList([...x.terms].sort().map(termLabel))}`; }).join('; ');
 }
+// A rule that goes by units, in numbers: "Met by your plan: 76 units, 51 needed".
+function inUnits(i) {
+  if (i.mine) return `${i.mine} units${i.why ? `. ${i.why}` : ''}`; // the units of each term
+  const n = i.have + i.planned, u = `${n} ${n === 1 ? 'unit' : 'units'}`, met = { done: 'Met', ontrack: 'Met by your plan' }[i.status];
+  if (i.status === 'info') return `${u} so far, at most ${i.need} count`; if (!met) return missing(i) || progress(i);
+  if (i.id === 'writingdeadline') return i.status === 'done' || !i.due ? met : `${i.unsure ?? (i.sure === false ? 'Planned, but not certain' : i.sure ? 'Planned, if the professor agrees' : met)}: a paper by ${i.due}`;
+  if (['terms', 'first'].includes(i.id)) return met; return i.unsure ? `${u}, ${i.need} needed. ${i.unsure}` : n < i.need ? 'Met if you keep enough units graded' : `${met}: ${u}, ${i.need} needed`;
+}
 /** {ones, rules}: every requirement once. ones: [{id, name, text}], met by particular courses, which are named with their term. rules: those that go by units, such as graded units. */
 export function sheetRows(state, D, v = reqsView(state, D)) {
   const all = [...v.rows, ...v.totals, ...v.settled].filter((i, k, l) => i.id !== 'units' && l.findIndex((x) => x.id === i.id) === k), is = (i) => ONE.includes(i.id);
-  return { ones: all.filter(is).map((i) => { const by = byText((i.courses ?? []).filter((c) => c.on)), says = (i.id !== 'writingdeadline' && linedText(i)) || (i.status === 'short' ? missing(i) : i.id === 'writingdeadline' && ruleText(i)) || progress(i); return { id: i.id, name: nameOf(i), text: !by ? says : i.status === 'short' ? `${says}. Counted: ${by}` : `${says}: ${by}` }; }),
-    rules: all.filter((i) => !is(i)).map((i) => ({ id: i.id, name: nameOf(i), text: ruleText(i) || progress(i) })) };
+  return { ones: all.filter(is).map((i) => { const by = byText((i.courses ?? []).filter((c) => c.on)), says = (i.id !== 'writingdeadline' && linedText(i)) || (i.status === 'short' ? missing(i) : i.id === 'writingdeadline' && inUnits(i)) || progress(i); return { id: i.id, name: nameOf(i), text: !by ? says : i.status === 'short' ? `${says}. Counted: ${by}` : `${says}: ${by}` }; }),
+    rules: all.filter((i) => !is(i)).map((i) => ({ id: i.id, name: nameOf(i), text: inUnits(i) })) };
 }
 // Does the plan need smaller letters to stay on one page? A year is as high as the fuller of its terms, and the list "Want to take" as its longest group.
 function full(state, D) {
