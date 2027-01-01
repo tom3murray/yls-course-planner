@@ -46,5 +46,5 @@ test('a clinic is one course in every line of a requirement', () => {
   const [one] = oneClinic([...item(s, 'exp').courses]); assert.equal(one.label, 'Worker and Immigrant Rights Advocacy Clinic'); assert.equal(one.u, 4);
 });
 test('the window of a planned first paper says what a missed date costs', () => {
-  const s = S({ 202603: [], 202701: [{ g: WORK, tag: 'saw', u: 3 }] }); assert.match(item(s, 'saw').text, /Its final grade must be in by August 1, 2027, or you cannot register for Fall 2027\.$/); assert.match(item(s, 'writingdeadline').text, /by August 1, 2027, or you cannot register for Fall 2027\./);
+  const s = S({ 202603: [], 202701: [{ g: WORK, tag: 'saw', u: 3 }] }); assert.match(item(s, 'saw').text, /Its final grade must be in by August 1, 2027, or you cannot register for Fall 2027\.$/); assert.match(item(s, 'writingdeadline').text, /by August 1, 2027, or you cannot register for Fall 2027, your next-to-last term\./);
 });

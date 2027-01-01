@@ -47,7 +47,7 @@ export default {
       const s = await t.open({ state: me({ 202803: [{ g: 'evidence' }] }), width, height: 844 }), p = s.page; await s.goto('plan'); await p.getByRole('button', { name: 'Change my year or a term away' }).waitFor();
       await p.locator('[data-f="202803|add"]').click(); await dlg(p).getByRole('searchbox').fill('semester away'); await dlg(p).getByRole('button', { name: 'Choose a term away' }).click();
       await dlg(p).getByText(/you would graduate in Fall 2029/).waitFor(); assert.ok(await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).isChecked()); await dlg(p).getByRole('button', { name: 'Save' }).click();
-      await p.locator('.toast', { hasText: 'Fall 2028 is left empty, and you graduate in Fall 2029. What you had there is in Want to take.' }).waitFor(); assert.match(await p.locator('.plan-room').innerText(), /Evidence/);
+      await p.locator('.toast', { hasText: 'Fall 2028 is left empty, and you graduate in Fall 2029. Evidence is now in Want to take.' }).waitFor(); assert.match(await p.locator('.plan-room').innerText(), /Evidence/);
       await p.getByRole('button', { name: 'Change Fall 2028, a term away' }).click(); await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).click(); await dlg(p).getByRole('button', { name: 'Save' }).click(); assert.deepEqual((({ grad, away }) => ({ grad, away }))((await stateOf(p)).profile), { grad: '202901', away: [] }); assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -56,9 +56,20 @@ export default {
     for (const width of [1366, 390]) {
       const s = await t.open({ state: me({ 202803: [{ g: 'evidence' }] }), width, height: 844 }), p = s.page; await s.goto('plan'); await p.locator('[data-f="202803|add"]').click(); await dlg(p).getByRole('searchbox').fill('study abroad'); await dlg(p).getByRole('button', { name: 'Choose a term away' }).click();
       const q = dlg(p).getByRole('group', { name: 'Fall 2028: with or without units?' }); await q.getByRole('radio', { name: 'With, at another law school' }).click(); const note = dlg(p).getByText(/You would still graduate in Spring 2029\. You must ask the dean/); await note.waitFor(); assert.equal(await q.getByRole('radio', { name: /^With,/ }).evaluate((x) => x === document.activeElement && x.checked), true, 'the focus stays'); assert.match(await note.innerText(), /does not say whether a law school abroad counts/);
-      await dlg(p).getByRole('button', { name: 'Save' }).click(); await p.locator('.toast', { hasText: 'Fall 2028 is at another law school, if the dean agrees. What you had there is in Want to take.' }).waitFor();
+      await dlg(p).getByRole('button', { name: 'Save' }).click(); await p.locator('.toast', { hasText: 'Fall 2028 is at another law school, if the dean agrees. Evidence is now in Want to take.' }).waitFor();
       const term = p.getByRole('region', { name: 'Fall 2028' }); assert.match(await term.innerText(), /Counts only if the dean agrees[\s\S]*To register for this term, finish one of your two papers by August 1, 2028\./); assert.equal(await term.getByText('Add a course').count(), 0); assert.equal((await stateOf(p)).profile.grad, '202901');
       await p.getByRole('button', { name: 'Change Fall 2028, a term at another law school' }).click(); assert.ok(await dlg(p).getByRole('radio', { name: /^With,/ }).isChecked()); await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).click(); await dlg(p).getByRole('button', { name: 'Save' }).click(); const x = await stateOf(p); assert.equal(x.plan[202803]?.length ?? 0, 0); assert.equal(x.profile.grad, '202901'); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'unit rules: a joint degree in a second version leaves the first as it is, takes credit there, and unticking brings the dates back'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const start = me({ 202703: [{ g: 'evidence' }] }); Object.assign(start.profile, { away: ['202801'], grad: '202903' });
+      const s = await t.open({ state: start, width, height: 844 }), p = s.page, top = p.locator('.plan-top'), dates = () => p.getByRole('button', { name: /^Change my year/ }).click(), box = () => dlg(p).getByRole('checkbox', { name: 'Plan for a joint degree' }), save = () => dlg(p).getByRole('button', { name: 'Save' }).click();
+      await s.goto('plan'); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByText('Try another version').click(); await dates(); await box().check(); await dlg(p).getByRole('checkbox', { name: 'Fall 2027' }).check(); await box().uncheck(); await box().check(); assert.ok(await dlg(p).getByRole('checkbox', { name: 'Fall 2027' }).isChecked(), 'a second thought costs nothing'); await save();
+      await p.locator('.toast', { hasText: 'Evidence is now in Want to take.' }).waitFor(); await p.locator('[data-f="202703|there"]').selectOption('12'); await p.getByRole('region', { name: 'Fall 2027' }).getByText('At your other school, 12 units').waitFor(); assert.equal(await p.locator('[data-f="202801|there"]').count(), 0, 'twelve is the most');
+      await p.getByRole('button', { name: 'My plan', exact: true }).click(); await top.getByText(/to Fall 2029/).waitFor(); await p.getByRole('button', { name: 'Plan B', exact: true }).click(); await top.getByText(/to Spring 2030/).waitFor();
+      await dates(); await box().uncheck(); await save(); await top.getByText(/to Fall 2029/).waitFor(); const x = await stateOf(p); assert.deepEqual([x.profile.joint, x.profile.away, x.plan[202703]?.length ?? 0], [false, ['202801'], 0], 'the leave from before stays'); assert.deepEqual(s.problems, []); await s.close();
     }
   },
   async 'unit rules: the limits open in sight, and work outside the Law School offers no paper'(t) {

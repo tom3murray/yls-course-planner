@@ -142,7 +142,11 @@ export function workFor(g, D, { term, season, prof, crn } = {}) {
   const lo = l.every((x) => /^exam(?! or)/.test(x.w)) ? 1 : 0, hi = l.some((x) => /^exam/.test(x.w)) ? 1 : 0, paper = l.filter((x) => !/^exam/.test(x.w)), named = kinds.length === 2 && kinds.includes('exam') && paper.length > 0 && paper.length < 3 && paper.every((x) => x.o.prof.length);
   return { text: kinds.length === 1 ? kinds[0] : named ? `${paper[0].w} with ${paper.map((x) => team(x.o.prof)).join(' or ')}` : hi ? 'exam or paper' : 'paper', lo, hi };
 }
-/** "2 exams", "1 to 3 exams" where a choice or the professor decides, or '' without any: the exams of one term of a plan. entries: its courses. write: the numbers of the classes where the student takes the paper in the place of the exam. */
-export function examsOf(entries, term, D, write = []) {
-  const l = entries.filter((e) => D.group.has(e.g) && !(write.includes(e.crn) && eitherWay(D.offering.get(`${term}-${e.crn}`) ?? {}))).map((e) => workFor(D.group.get(e.g), D, { term, prof: e.prof, crn: e.crn })), sum = (k) => l.reduce((n, x) => n + x[k], 0), lo = sum('lo'), hi = sum('hi'); return !hi ? '' : `${lo === hi ? hi : lo ? `${lo} to ${hi}` : `up to ${hi}`} exam${hi === 1 ? '' : 's'}`;
+/** What a term of a plan is finished with, counted as on the Schedule page (workLine in lib/exams.js): "1 exam, 2 exam or paper, 4 papers", or '' without any. A class whose professor decides is "exam or paper". A paper without a class counts too.
+ *  entries: its courses. write: the numbers of the classes where the student takes the paper in the place of the exam. */
+export function worksOfTerm(entries, term, D, write = []) {
+  let e = 0, x = 0, p = 0; for (const y of entries) {
+    const g = D.group.get(y.g), marked = ['saw', 'sp'].includes(y.tag); if (!g) { if (!y.g && (marked || y.kind === 'research')) p++; continue; }
+    const w = workFor(g, D, { term, prof: y.prof, crn: y.crn }), may = !w.lo && w.hi; if (may && (marked || (write.includes(y.crn) && eitherWay(D.offering.get(`${term}-${y.crn}`) ?? {})))) p++; else { e += w.lo; x += +!!may; p += +(!!w.text && (!w.hi || / and .*paper/.test(w.text))); } }
+  return [e && `${e} exam${e === 1 ? '' : 's'}`, x && `${x} exam or paper`, p && `${p} paper${p === 1 ? '' : 's'}`].filter(Boolean).join(', ');
 }

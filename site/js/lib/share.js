@@ -137,6 +137,7 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   out.plan = cleanPlan(s.plan, true);
   // Terms away, earlier credit and alternative plans. `plan` is always the active alternative.
   if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 12);
+  if (isObj(p.solo) && term(p.solo.grad) && Array.isArray(p.solo.away)) out.profile.solo = { grad: p.solo.grad, away: p.solo.away.filter(term).slice(0, 12) };
   if (isObj(p.credit)) out.profile.credit = plain(p.credit);
   if (Array.isArray(s.plans?.list) && s.plans.list.length) {
     const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, ...(str(x?.id, 40) && { id: str(x.id, 40) }), plan: cleanPlan(x?.plan, true), ...Object.fromEntries(['want', 'seen'].filter((k) => isObj(x?.[k])).map((k) => [k, plain(x[k])])) }));
