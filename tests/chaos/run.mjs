@@ -30,7 +30,7 @@ async function world() {
     const b = { RAW_DIR: raw, OUT_DIR: out, BUILD_DAY: mode.day ?? '2027-06-02' }, built = await node('scripts/build-data.mjs', b); assert.equal(built.code, 0, built.out);
     const good = await node('tests/data-integrity.mjs', b); assert.equal(good.code, 0, good.out);
     const core = await json('out/core.json');
-    return { ...r, outcome: await json('outcome.json'), core, n: (t = T) => core.offerings.filter((o) => o.t === t).length, title: (crn, t = T) => core.offerings.find((o) => o.t === t && o.crn === crn)?.title, changes: (await json('out/changes.json')).entries, status: await json('data/raw/_status.json'), logAt: (await json('out/changes.json')).logAt };
+    return { ...r, asked: srv.asked ?? [], outcome: await json('outcome.json'), core, n: (t = T) => core.offerings.filter((o) => o.t === t).length, title: (crn, t = T) => core.offerings.find((o) => o.t === t && o.crn === crn)?.title, changes: (await json('out/changes.json')).entries, status: await json('data/raw/_status.json'), logAt: (await json('out/changes.json')).logAt };
   };
   /** Time passes: what the reader noted down to compare with later was noted `days` earlier. */
   const wait = async (days) => { const f = join(dir, 'data/pending.json'), t = await readFile(f, 'utf8'); await writeFile(f, t.replace(/"(\d{4}-\d\d-\d\dT[\d:.]+Z)"/g, (x, d) => JSON.stringify(new Date(Date.parse(d) - days * 864e5).toISOString()))); };
@@ -181,6 +181,23 @@ Object.assign(scenarios, {
   },
   'plain: only the page is readable': async (w) => { await learn(w); const r = await w.read(news(), { cards: true }); assert.equal(r.outcome.cause, 'exams', JSON.stringify(r.outcome) + r.out); told(r); assert.equal(r.status.parts.courses.how, 'page'); return 'the browser read it from the page'; },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
+});
+
+// Yale turns the reader away: it stops at once, asks no other way, and says so. And exam dates are read about once a day.
+const WALL = '<html><head><title>Just a moment...</title></head><body>Checking your browser</body></html>', away = (r) => { kept(r, 'blocked', /refused|answered with/); assert.ok(r.asked.length <= 30, `${r.asked.length} requests`); };
+const details = (r) => r.asked.filter((q) => /GetExams$|GetExamById$|GetExamsByCourseId$/.test(q.name)).length, liveStatus = async (w, hours, more = {}) => { const f = join(w.dir, 'live.json'), s = JSON.parse(await readFile(join(w.dir, 'data/raw/_status.json'), 'utf8')); s.parts.exams = { at: new Date(Date.now() - hours * 36e5).toISOString(), ...more }; await writeFile(f, JSON.stringify(s)); return { LIVE_STATUS: f }; };
+Object.assign(scenarios, {
+  'refused (403)': async (w) => { const r = await w.read(copy(), { page: (u, send) => send(403, 'Forbidden', 'text/html') ?? null }); away(r); assert.ok(r.asked.length <= 2, `${r.asked.length} requests`); return 'asked once, kept, and said'; },
+  'too many requests (429)': async (w) => { away(await w.read(copy(), { page: (u, send) => send(429, 'Slow down', 'text/html') ?? null })); return 'the same'; },
+  'a robot check': async (w) => { for (const code of [200, 403, 503]) away(await w.read(copy(), { page: (u, send) => send(code, WALL, 'text/html') ?? null })); return 'known by its page, whatever its number'; },
+  'refused, plain requests': async (w) => { await learn(w); const before = JSON.parse(await readFile(join(w.dir, 'data/raw/_status.json'), 'utf8')).checkedAt, r = await w.read(copy(), { page: (u, send) => send(403, WALL, 'text/html') ?? null }); assert.equal(r.outcome.cause, 'blocked', r.out); assert.equal(r.core.checkedAt, before); assert.ok(r.asked.length <= 2 && !r.asked.some((q) => q.browser), `${r.asked.length}`); return 'the browser was not sent after it'; },
+  'refused in the middle': async (w) => { await learn(w); let n = 0; const r = await w.read(news(), { api: (u, send, q) => (/GetExamById/.test(q.name) && ++n > 5 ? send(403, WALL, 'text/html') ?? null : undefined) }); assert.equal(r.outcome.cause, 'blocked', r.out); assert.equal(r.n(), N); told(r); assert.ok(n < 25, `${n}`); assert.ok(!r.asked.some((q) => q.browser)); return 'classes are used, and nothing more is asked'; },
+  'a refusal in the catalog\'s own words': async (w) => { await learn(w); const r = await w.read(news(), { api: (u, send, q) => (!q.browser ? send(403, { exception: { message: 'Invalid Login' } }) ?? null : undefined) }); fine(r); told(r); return 'no block: the browser was asked instead'; },
+  'exams: read today already': async (w) => {
+    await learn(w); const live = await liveStatus(w, 5), r = await w.read(copy(), {}, {}, live); fine(r); assert.equal(details(r), 0); assert.equal(r.core.examsCheckedAt, JSON.parse(await readFile(live.LIVE_STATUS, 'utf8')).parts.exams.at); assert.ok(r.core.offerings.some((o) => o.t === T && o.ex)); assert.notEqual(r.core.checkedAt, r.core.examsCheckedAt);
+    const d = copy(), c = d[T].courses.find((x) => d[T].exams.some((e) => e.crn === x.crn)); c.title += ' II'; const s = await w.read(d, {}, {}, live); fine(s); const n = details(s); assert.ok(n > 0 && n <= d[T].exams.length + 11, `${n}`); // only the term with the change
+    for (const env of [await liveStatus(w, 21), await liveStatus(w, 5, { odd: 1 }), { LIVE_STATUS: '/none' }]) { const q = await w.read(d, {}, {}, env); fine(q); assert.ok(details(q) > n, 'all of them'); assert.ok(Date.now() - Date.parse(q.core.examsCheckedAt) < 6e4); } return 'not again, except for a term whose classes changed, and all of them the next day';
+  },
 });
 
 const filter = process.argv[2], names = Object.keys(scenarios).filter((n) => !filter || n.includes(filter)), results = new Map(), started = Date.now();

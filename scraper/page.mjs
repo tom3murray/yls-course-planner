@@ -3,7 +3,7 @@ import { ReadError } from './causes.mjs';
 import { findCourses, findTerms, looseExam, isEmptyList, arrays, findLog } from './shape.mjs';
 import { namesOf } from './fields.mjs';
 import { linkPattern, ourCode, yaleCode } from './terms.mjs';
-import { parse, pool, onYale, loginAt, idsIn, listsFrom, noticeIn, reader, openDirect, writeDown, worthSaving, usable } from './direct.mjs';
+import { parse, pool, onYale, loginAt, idsIn, listsFrom, noticeIn, reader, openDirect, writeDown, worthSaving, usable, refused } from './direct.mjs';
 export { pool };
 
 export async function openCatalog(browser, cfg, log) {
@@ -16,6 +16,7 @@ export async function openCatalog(browser, cfg, log) {
       await page.close().catch(() => {});
       last = e instanceof ReadError ? e : new ReadError('unknown', e.message);
       log('attempt', a + 1, 'failed:', last.cause, last.message);
+      if (last.cause === 'blocked') throw (cfg.blocked = last);
       if (last.cause === 'login') break;
     }
   }
@@ -36,7 +37,8 @@ async function attempt(page, url, cfg, log) {
   });
   const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: cfg.openMs }).catch((e) => { throw new ReadError(/timeout/i.test(e.message) ? 'timeout' : 'down', e.message.split('\n')[0]); });
   const status = res?.status() ?? 0;
-  if (status >= 500 || status === 429) throw new ReadError('down', `the catalog answered with error ${status}`);
+  if (!loginAt(page.url()) && refused(status, await page.content().catch(() => ''))) throw new ReadError('blocked', `the catalog answered with ${status === 200 ? 'a robot check' : `error ${status}`}`);
+  if (status >= 500) throw new ReadError('down', `the catalog answered with error ${status}`);
   const domCards = () => page.evaluate(() => document.querySelectorAll('a[href*="CRN=" i]').length).catch(() => 0);
   const login = async () => loginAt(page.url()) || !!(await page.locator('input[type=password]').count().catch(() => 0));
   if (status === 401 || status === 403) throw new ReadError(status === 401 || (await login()) ? 'login' : 'down', `the catalog answered with error ${status}`);
@@ -161,7 +163,7 @@ const WEEK = 7 * 864e5, DAY = 864e5;
  */
 export async function openSite({ cfg, log, recipes: old = null, launch, now = Date.now() }) {
   const force = process.env.CATALOG_FORCE, notes = [], short = (e) => e.message.split('\n')[0].slice(0, 200); let browser = null, opening = null, full = null, tried = old?.tried;
-  const byBrowser = () => (opening ??= (async () => {
+  const byBrowser = async () => { if (cfg.blocked) throw cfg.blocked; return open(); }, open = () => (opening ??= (async () => {
     try { browser = await launch(); } catch (e) { throw Object.assign(new ReadError('unknown', `the browser could not be started: ${short(e)}`), { missing: true }); }
     return (full = await openCatalog(browser, cfg, log));
   })());
@@ -180,6 +182,7 @@ export async function openSite({ cfg, log, recipes: old = null, launch, now = Da
     how = site ? 'direct' : 'browser';
     if (!site) {
       let bad = null; site = await byBrowser().catch((e) => { bad = e; return null; });
+      if (cfg.blocked) throw cfg.blocked;
       if (can && !site?.hasApi) { // no browser, or the page can no longer be read in it: go on without, even if the requests have a new version
         const d = await direct(true).catch((e) => { no = e; return null; }); if (d) { site = d; how = 'direct'; }
       }

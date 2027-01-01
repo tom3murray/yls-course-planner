@@ -1,7 +1,7 @@
 // Reads the PUBLIC YLS course catalog (no sign-in) and updates data/. See docs/RESILIENCE.md.
 // Usage: node scraper/scrape.mjs [--all] [--accept]
 //   default: the newest terms, plus any not stored yet. --all: every term. --accept: believe a read that looks wrong (a person checked it).
-// Env: DATA_DIR (default data/), CATALOG_CONFIG (default scraper/config.json), OUTCOME_FILE (writes {ok, cause, title, detail, todo, notes}).
+// Env: DATA_DIR (default data/), LIVE_STATUS (raw/_status.json of the live site: exams it read within 20 hours are read again only for a term whose classes changed), CATALOG_CONFIG (default scraper/config.json), OUTCOME_FILE (writes {ok, cause, title, detail, todo, notes}).
 // Exit codes: 0 = data is current, 1 = the catalog could not be read, 2 = what was read looks wrong.
 // Each term is judged on its own, and in it each field and each class. What fails keeps its last good copy; the rest is updated.
 import { writeFile, readFile, mkdir, rename, readdir } from 'node:fs/promises';
@@ -35,7 +35,10 @@ const writeJSON = async (f, text) => { const tmp = new URL(f.href + '.tmp'); awa
 const lacks = (f) => !existsSync(f) || damaged.includes(f.href.split('/').at(-1)); // a file to write anew
 const stored = (code) => readJSON(new URL(code + '.json', OUT), null, (x) => isMap(x) && Array.isArray(x.courses) && Array.isArray(x.exams) && x.courses.every((c) => isMap(c) && typeof c.crn === 'string' && typeof c.title === 'string') && x.exams.every((e) => isMap(e) && typeof e.crn === 'string'));
 
-let site; // closed at the end, whatever happens
+/** Since when the live site has exam dates that need no second reading today, or null. */
+const live = await readFile(process.env.LIVE_STATUS ?? '', 'utf8').then(JSON.parse).catch(() => null), hoursOld = (Date.now() - Date.parse(live?.parts?.exams?.at)) / 36e5, examsAt = hoursOld >= 0 && hoursOld < 20 && !live.parts.exams.odd && !ALL && !ACCEPT ? live.parts.exams.at : null;
+const facts = (l) => JSON.stringify(l.map((c) => [c.crn, c.title, c.status, c.evalType, c.meets]).sort((a, b) => a[0].localeCompare(b[0])));
+let site, examsOdd = 0, examsKept = 0; // site: closed at the end, whatever happens
 async function main() {
   const now = Date.now(), at = new Date(now).toISOString(), notes = [], problems = [], issues = { meaning: [], field: [] };
   const files = (await readdir(OUT).catch(() => [])).filter((f) => /^\d{6}\.json$/.test(f)).map((f) => f.slice(0, 6)).sort().reverse();
@@ -122,7 +125,8 @@ async function main() {
     for (const [f, d] of Object.entries(kept)) held[`${t.code}-kept-${f}`] = { at: d, crns: [] };
 
     let exams = null;
-    if (site.hasApi) try {
+    if (examsAt && site.how === 'direct' && prev?.exams.length && facts(prev.courses) === facts(courses)) { exams = prev.exams; examsKept++; }
+    else if (site.hasApi) try { const was = issues.field.length;
       const given = await site.exams(t), read = [...given], odd = given.odd, have = new Set(read.map((e) => e.crn));
       // One page at a time, and only for the few courses that must have an exam but are not in the list.
       for (const c of courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn)).slice(0, 10)) {
@@ -138,7 +142,7 @@ async function main() {
       const list = inside.list.sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = list.map((e) => e.crn);
       if (before.length >= 10 && collapsed(before.length, list.length, L.drop)) { if (!second(key, ids, 'fewer exams', L.holdShort)) throw new Error(`${list.length} exams, against ${before.length} before`); } else delete held[key];
       if (over) for (const e of before) if (!ids.includes(e.crn)) list.push(e); // the record of a finished term stays
-      exams = list;
+      exams = list; examsOdd += issues.field.length - was;
     } catch (e) { log('WARNING: keeping stored exams for', t.label, '-', e.message.split('\n')[0]); }
     log(t.label, courses.length, 'courses,', exams ? exams.length + ' exams' : 'exams not read', `(${how})`);
     return { prev, held: isHeld, kept, exams: !!exams, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [] } };
@@ -197,7 +201,7 @@ async function main() {
   const main = [...new Set([...terms, ...(status.terms ?? [])].map((t) => t.code))].sort().filter((c) => !c.endsWith('02') && existsSync(new URL(c + '.json', OUT))).at(-1);
   const top = results.find((r) => r.data.term === main && !r.held), prevParts = status.parts?.courses ? status.parts : { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
   const unread = results.filter((r) => !r.exams && !isOver(r.data.term, now)).map((r) => r.data.label);
-  const parts = { ...prevParts, courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
+  const parts = { ...prevParts, courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at: examsKept ? examsAt : at, ...(examsOdd ? { odd: 1 } : {}) } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
   const known = new Map([...status.terms, ...terms].map((t) => [t.code, t])); // `yale`: the catalog's own code, where it is not ours
   const list = [...known].sort((a, b) => b[0].localeCompare(a[0])).filter(([c]) => existsSync(new URL(c + '.json', OUT))).map(([code, { label, yale }]) => ({ code, label, ...(yale ? { yale } : {}) }));
   const n = site.notice(), week = Date.parse(status.notice?.unread) < now - 7 * 864e5, notice = n !== undefined ? n : !status.notice || week ? null : { ...status.notice, unread: status.notice.unread ?? at }; // one that cannot be checked any more goes after a week
@@ -209,6 +213,7 @@ async function main() {
 
   // The semester students plan on must be in the menu while it lasts.
   if (site.terms.length && main && !isOver(main, now) && !terms.some((t) => t.code === main)) problems.push(say('empty', `${labelOf(main)}: the catalog's menu no longer lists this term`));
+  if (cfg.blocked) return { ok: false, ...say('blocked', cfg.blocked.message), notes };
   const newest = problems.sort((a, b) => b.detail.localeCompare(a.detail))[0];
   if (newest) return { ok: false, ...newest, notes };
   if (unread.length) return { ok: true, ...say('exams', `${unread.join(', ')}: exam dates were last read ${parts.exams.at ?? 'never'}.`), notes };
