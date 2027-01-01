@@ -20,7 +20,7 @@ const check = (D, rounds) => {
       for (const { o, also } of l) { seen++;
         for (const x of [o, ...also]) { for (const y of rest) { assert.ok(!meet(x, y), `${x.title} meets with ${y.title}`); assert.ok(!exams(x, y), `${x.title} has its exam with ${y.title}`); assert.notEqual(x.g, y.g); } assert.ok(x.crn !== target.crn); }
         assert.ok(load + [o, ...also].reduce((n, x) => n + x.u, 0) <= 16, 'at most 16 units'); assert.ok(!o.pair?.length || also.length === 1 && !meet(o, also[0]), 'both halves of a clinic'); }
-      const most = (x) => [...rest, x.o, ...x.also].reduce((n, y) => n + (y.u2 ?? y.u), 0); if (load + gone >= 12 && l.some((x) => most(x) >= 12)) for (const x of l) assert.ok(most(x) >= 12, 'twelve units again');
+      const most = (x) => [...rest, x.o, ...x.also].reduce((n, y) => n + (y.u2 ?? y.u), 0); if (load + gone >= 12 && l.some((x) => most(x) >= 12)) for (const x of l) assert.ok(most(x) >= 12 || x.o.g === target.g, 'twelve units again, but for another section');
       if (l[0] && isClinic(target) && isClinic(l[0].o)) kindred++;
       if (l[0]) { const t = structuredClone(s); R.replace(t, D, target, [l[0].o, ...l[0].also]); const p = t.sched[T].list[0].picks.map((c) => D.offering.get(`${T}-${c}`)); p.forEach((a, i) => p.slice(i + 1).forEach((b) => assert.ok(!meet(a, b) && !exams(a, b) || (rest.includes(a) && rest.includes(b)), 'nor once it is added'))); assert.ok(!p.includes(target)); }
     }
@@ -36,7 +36,7 @@ test('marks that are not "In" do not hide a clash: every class on the schedule c
 test('the same course first, then the requirement that was lost; a clinic for a clinic', () => {
   const crim = now.filter((o) => /^Criminal Law and Administration/.test(o.title)), s = student([crim[0].crn]); R.setResult(s, D, crim[0], 'out'); if (crim[1]) assert.equal(R.replacements({ D, state: s, target: crim[0] })[0].o.g, crim[0].g);
   const ethics = now.find((o) => o.req.includes('pr') && !isClinic(o) && o.en !== 'clinic'); const e = student([ethics.crn]); R.setResult(e, D, ethics, 'out'); assert.ok(R.replacements({ D, state: e, target: ethics })[0].o.req.includes('pr'));
-  const clinic = now.find((o) => o.en === 'clinic' && o.pair?.length && !/^Advanced/.test(o.title)), c = student([clinic.crn, clinic.pair[0]]); R.setResult(c, D, clinic, 'out'); const l = R.replacements({ D, state: c, target: clinic });
+  const clinic = now.find((o) => o.en === 'clinic' && o.pair?.length && !/^Advanced/.test(o.title)), c = student([clinic.crn, clinic.pair[0]]); R.setResult(c, D, clinic, 'out'); const l = R.replacements({ D, state: c, target: clinic, late: false });
   assert.ok(isClinic(l[0].o)); assert.ok(l.some((x) => x.o.en === 'open' || x.o.wl), 'and something that can simply be added'); assert.ok(!l.some((x) => /^Advanced/.test(x.o.title)));
 });
 test('"Not in" counts nowhere, comes back to where it was, and its fieldwork follows', () => {
@@ -92,7 +92,7 @@ test('when nothing can replace a class the reason is true, and so is what would 
 });
 test('the same subject and the same interest come before the rest, nothing clashes, and another section that was lost never comes', async () => {
   const { makeSearch } = await import('../../site/js/lib/search.js'), search = makeSearch(D), ai = one(/^Regulating Artificial/), rest = [one(/^Federal Income Tax/), one(/^International Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student([ai, ...rest].map((o) => o.crn)); R.setResult(s, D, ai, 'out');
-  const near = search.alike([ai.g]), liked = new Map(search.well(T, 'technology').map((o) => [o.crn, 'technology'])), few = student([ai.crn]); R.setResult(few, D, ai, 'out'); assert.ok(liked.has(R.replacements({ D, state: few, target: ai, near, liked })[0].o.crn), 'the interest leads where a class on it fits');
+  const near = search.alike([ai.g]), liked = new Map(search.well(T, 'technology').map((o) => [o.crn, 'technology'])), few = student([ai.crn]); R.setResult(few, D, ai, 'out'); assert.ok(liked.has(R.replacements({ D, state: few, target: ai, near, liked, late: false })[0].o.crn), 'the interest leads where a class on it fits');
   for (const x of R.replacements({ D, state: s, target: ai, near, liked, max: 99 })) assert.ok(!rest.some((y) => meet(x.o, y) || exams(x.o, y)), x.o.title);
   const biz = now.filter((o) => /^Business Organizations/.test(o.title)), b = student([biz[0].crn]); R.setResult(b, D, biz[0], 'out'); assert.equal(R.replacements({ D, state: b, target: biz[0] })[0].o, biz[1]); R.setResult(b, D, biz[1], 'out'); for (const target of [...biz, ai]) assert.ok(!R.replacements({ D, state: b, target, max: 999 }).some((x) => biz.includes(x.o)));
 });
@@ -110,4 +110,31 @@ test('what a backup changes is counted from both weeks, and a file or link carri
   for (const o of l) for (const x of R.replacements({ D, state: s, target: o, max: 9 })) { const list = [...l.filter((y) => y !== o), x.o, ...x.also], { says } = R.instead(o, [x.o, ...x.also], { D, state: s }), text = says.join('. '), [a, b] = [freeDays(l), freeDays(list)], n = totals(list);
     assert.equal(/units in all/.test(text), n.lo !== totals(l).lo || n.hi !== totals(l).hi, text); assert.equal(/Class on/.test(text), a.some((d) => !b.includes(d)), text); assert.equal(/day free/.test(text), b.some((d) => !a.includes(d)), text); }
   assert.equal(JSON.stringify(s), was, 'nothing is changed by looking'); R.keepBackup(s, l[0], l[1]); assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))).sched[T].list[0].backup, { [l[0].crn]: l[1].crn });
+});
+// ---- round 51: what a first-year student reads in Backups
+const E51 = JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms, known = T === '202701', with51 = async () => { const [{ useSizes }, { makeSearch }, { interests }] = await Promise.all(['sizes', 'search', 'interests'].map((f) => import(`../../site/js/lib/${f}.js`))); useSizes(E51); const search = makeSearch(D); return { search, read: interests({ D, S: search, onRead() {} }) }; };
+const pro = (re, name) => now.find((o) => re.test(o.title) && o.prof.join().includes(name)), CRIM = /^Criminal Law and/;
+test('another section of a required course is the first answer, and one that does not fit is named with the reason, once', { skip: !known }, async () => {
+  const { search } = await with51(), [kahan, bell, admin, tax, elect] = [pro(CRIM, 'Kahan'), pro(CRIM, 'Bell'), one(/^Administrative Law$/), one(/^Federal Income Tax/), one(/^Election Law/)];
+  const s = student([kahan, admin, tax].map((o) => o.crn)), l = R.replacements({ ...R.askFor(kahan, { D, state: s, search }), late: true }); assert.equal(l[0].o, bell); assert.match(l[0].why, /^Another section/); assert.deepEqual(R.sectionsOut({ D, state: s, target: kahan }), []); assert.equal(R.backupName(bell, D), 'Criminal Law and Administration (Bell)');
+  const c = student([kahan, admin, tax, elect].map((o) => o.crn)), ask = { ...R.askFor(kahan, { D, state: c, search }), late: true }; assert.ok(meet(bell, elect)); assert.deepEqual(R.sectionsOut(ask), ['The section with Bell clashes with Election Law']); const other = R.replacements(ask)[0]; assert.equal(other.o.en, 'open'); assert.notEqual(other.why, '');
+  const twelve = student([kahan, admin, tax].map((o) => o.crn)); assert.equal(R.replacements({ D, state: twelve, target: kahan, late: true })[0].o, bell, 'also where its units are one fewer, which the window says');
+});
+test('no class is the first backup for two, and once bidding is over the first one is open to anyone unless a requirement rests on it', { skip: !known }, async () => {
+  const { search } = await with51(), plain = now.filter((o) => o.en !== 'clinic' && !o.req.includes('first') && o.m.length && o.u >= 2); let n = 0, open = 0;
+  for (let k = 0; k < 40; k++) {
+    const mine = []; for (let i = 0; i < 60 && mine.reduce((m, o) => m + o.u, 0) < 12; i++) { const o = plain[rnd(plain.length)]; if (!mine.some((x) => x.g === o.g || meet(x, o) || exams(x, o))) mine.push(o); }
+    const s = student(mine.map((o) => o.crn)), all = R.answers({ ...R.askFor(mine[0], { D, state: s, search }), late: true }), first = mine.map((o) => [o, all.get(o.crn)[0]]).filter(([, x]) => x);
+    assert.equal(new Set(first.map(([, x]) => x.o.g)).size, first.length, 'a class takes one place'); for (const [o, x] of first) { n++; open += x.o.en === 'open'; assert.ok(x.o.en === 'open' || x.o.g === o.g || x.counts.length, `${x.o.title} for ${o.title}`); }
+    for (const o of mine) assert.deepEqual(R.replacements({ ...R.askFor(o, { D, state: s, search }), late: true }).map((x) => x.o.crn), all.get(o.crn).slice(0, 3).map((x) => x.o.crn), 'Backups and Bidding name the same classes');
+  }
+  assert.ok(n > 100 && open > n / 2);
+});
+test('an interest reaches every class that Courses has under it, and the same subject comes before another one', { skip: !known }, async () => {
+  const { search, read } = await with51(), l = [one(/^International Law$/), pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Election Law/)], s = student(l.map((o) => o.crn), { prefs: { suggest: { own: { about: 'civil rights' } } } }), ask = { ...R.askFor(l[0], { D, state: s, search, read }), late: true };
+  assert.ok(ask.liked.has(l[3].crn), 'Election Law is a civil rights class on Courses'); const five = R.replacements({ ...ask, max: 5 }); assert.match(five[0].why, /international and human rights law/); assert.ok(five.some((x) => x.liked === 'civil rights' && /Matches “civil rights”/.test(x.why))); const wills = five.findIndex((x) => /^Wills/.test(x.o.title)); assert.ok(wills < 0 || wills > five.findIndex((x) => x.liked));
+});
+test('a backup with fewer units says what is left when a waitlisted class fails too', { skip: !known }, () => {
+  const [intl, kahan, admin, elect] = [one(/^International Law$/), pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Election Law/)], social = one(/^Social Movements/), s = student([intl, kahan, admin, elect].map((o) => o.crn), { bids: { [T]: { status: { [intl.crn]: 'wait' } } } });
+  assert.match(R.instead(elect, [social], { D, state: s }).says.join('. '), /^14 units in all, not 15\. Only 10 if you do not get International Law either/); assert.doesNotMatch(R.instead(intl, [social], { D, state: s }).says.join('. '), /Only/, 'the lost class is not counted twice');
 });

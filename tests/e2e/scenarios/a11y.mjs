@@ -20,7 +20,7 @@ const listen = (context) => context.addInitScript(() => {
 });
 const said = async (page, wait = 900) => { await page.waitForTimeout(wait); return page.evaluate(() => window.said.splice(0)); };
 
-// The builder, from an empty second version: a full schedule leads to Backups.
+// The builder, from an empty second version: a full schedule has Backups in its place.
 const builder = async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Try another version', exact: true }).click(); await p.getByRole('button', { name: 'Start empty' }).click(); await p.getByRole('button', { name: 'Build a schedule for me' }).first().click(); };
 // How to open each dialog: [route, steps].
 const dialogs = {

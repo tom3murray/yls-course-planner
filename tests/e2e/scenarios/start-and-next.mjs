@@ -25,9 +25,16 @@ export default {
       await first.locator('ul .bk-keep').nth(0).click(); assert.equal((await titles())[0], was[1], 'the kept one stands first'); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Your backup'); await p.keyboard.press('Escape'); await d.waitFor({ state: 'hidden' });
       assert.deepEqual(await picks(p), [crim, admin, ev].map((o) => o.crn).sort(), 'the schedule is as it was'); await p.locator('.next-mine').getByText('Backup: ' + was[1]).waitFor();
       await t.nav(p, 'bid'); await p.locator('.bid-alts').waitFor(); assert.deepEqual(await p.locator('.bid-alts .bid-title').allTextContents(), [was[1], was[0], was[2]]); await t.nav(p, '');
-      await p.getByLabel('Your seat in Evidence').selectOption({ label: 'Not in' }); const add = p.getByRole('button', { name: `Add ${was[1]}, your backup` }); await add.waitFor(); assert.equal(await add.evaluate((b) => b === document.activeElement), true); await add.click();
+      await p.getByLabel('Your seat in Evidence').selectOption({ label: 'Not in' }); const add = p.getByRole('button', { name: new RegExp(`^Add ${was[1]} \\(.+\\), your backup$`) }); await add.waitFor(); assert.equal(await add.evaluate((b) => b === document.activeElement), true); await add.click();
       assert.ok(!(await picks(p)).includes(ev.crn)); assert.equal((await picks(p)).length, 3); assert.equal(await p.locator('.next-missed').isVisible(), false); await p.getByRole('button', { name: 'Undo' }).click(); await add.waitFor();
     }
+  },
+  async 'with a full schedule after add/drop the builder builds, and never opens as backups'(t) {
+    const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), l = [of(/^Criminal Law and Administration$/, 'Kahan'), of(/^Administrative Law$/), of(/^Evidence$/)]; if (!l.every(Boolean)) return;
+    const s = await t.open({ state: { ...on(l.map((o) => o.crn)), profile: { start: '202603', grad: '202901', joint: false } } }), p = s.page; await p.clock.setFixedTime(new Date(Date.parse(datesFor(next).find((x) => x.id === 'adddrop').end + 'T12:00:00') + 3 * 864e5)); await s.goto();
+    await p.getByText(/^Add\/drop ended/).waitFor(); assert.equal(await p.getByRole('button', { name: BACKUPS }).count(), 0); await more(p, 'Build a schedule for me'); const d = p.getByRole('dialog', { name: /^Build a schedule for / }); await d.locator('.sg-card').first().waitFor();
+    assert.match(await d.innerText(), /You already have 12 units, so (this is another way|these are other ways) to build it/); assert.doesNotMatch(await d.innerText(), /backup|If you do not get/i);
+    await d.getByRole('button', { name: 'Use as Schedule B' }).first().click(); await d.waitFor({ state: 'hidden' }); assert.deepEqual(await picks(p, 0), l.map((o) => o.crn).sort(), 'the schedule one had is still there'); await p.getByText('Saved as Schedule B.').first().waitFor();
   },
   async 'the long-term plan asks one question and remembers the answer'(t) {
     const s = await t.open();

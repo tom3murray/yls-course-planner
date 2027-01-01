@@ -138,20 +138,6 @@ test('an interest leads the schedules, and one that needs permission is named an
 
 // The coming term of the frozen catalog is Spring 2027, whatever the site lists today.
 const frozen = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), F = frozen.next, one = (re, prof = '') => frozen.byTerm.get(F).find((o) => re.test(o.title) && o.prof.join().includes(prof)), titles = (r) => r.crns.map((k) => frozen.offering.get(`${F}-${k}`));
-test('a full schedule gets a plan B: every class is missing from one, each says from which, and none is a small change of another', () => {
-  const s = student(1), mine = [one(/^Criminal Law and/, 'Kahan'), one(/^Business Organizations/, 'Sanga'), one(/^Professional Responsibility/, 'Katz'), one(/^Administrative Law$/)], crns = mine.map((o) => o.crn);
-  const o = openWith({ D: frozen, state: s, keep: crns }); assert.ok(o.fresh); assert.deepEqual(o.keep, [mine[0].crn], 'only what is required stays in all');
-  const r = buildSchedules({ D: frozen, state: s, choices: o.choices, keep: o.keep, backup: crns.slice(1), never: [crns] }); assert.equal(r.length, 3);
-  for (const k of crns.slice(1)) assert.ok(r.some((x) => !x.crns.includes(k)), 'each class has an answer'); assert.ok(!r[2].crns.some((k) => crns.slice(1).includes(k)), 'and one needs none of them');
-  for (const x of r) { assert.ok(x.crns.includes(crns[0])); assert.match(x.label, /^If you (do not get|get only) /); assert.doesNotMatch(x.line, /New:/, 'the list under it marks the classes one has'); assert.ok(x.without.every((y) => !x.crns.includes(y.crn) && (x === r[2] || x.label.includes(y.title.split(': ')[0]))), x.label); assert.equal(conflicts(titles(x)).length, 0); }
-  const next = buildSchedules({ D: frozen, state: s, choices: o.choices, keep: o.keep, backup: crns.slice(1), never: [crns, ...r.map((x) => x.crns)], seen: r, shown: r.flatMap((x) => x.chosen) });
-  for (const a of next) for (const b of r) assert.ok(a.open.filter((g) => b.open.includes(g)).length <= 1, 'others are really others');
-  const all = buildSchedules({ D: frozen, state: s, keep: crns.slice(0, 3), backup: [crns[3]] }); assert.ok(all.length > 1); for (const x of all) { assert.ok(crns.slice(0, 3).every((k) => x.crns.includes(k)) && !x.crns.includes(crns[3])); } assert.equal(new Set(all.map((x) => x.label)).size, all.length);
-});
-test('a class a backup leaves out because of a wish is named', () => {
-  const s = student(2), mine = [one(/^Federal Courts/), one(/^Federal Income Tax/), one(/^Professional Responsibility/, 'Katz'), one(/^Aggregate/)], friday = mine[3]; assert.ok(friday.m.every((m) => m[0] === 5));
-  const r = buildSchedules({ D: frozen, state: s, choices: { off: [5] }, backup: mine.map((o) => o.crn) }); assert.ok(r.length); for (const x of r) { assert.ok(!x.crns.includes(friday.crn)); assert.ok(/Aggregate|get none/.test(x.label) || x.notes.some((y) => /leaves out Aggregate.*Friday/.test(y.text)), x.label); }
-});
 test('classes that are not open to everyone are all used when asked for, or said not to fit', () => {
   const s = student(1), word = { word: 'corporate law', crns: frozen.byTerm.get(F).filter((o) => /corporate/i.test(o.title)).map((o) => o.crn) }, first = buildSchedules({ D: frozen, state: s, choices: { closed: true }, topics: [word] }); assert.ok(first.asks.length > 1);
   const use = first.asks.map((y) => y.o.crn), r = buildSchedules({ D: frozen, state: s, choices: { closed: true }, topics: [word], use }); assert.equal(r.unused.length, 0);
@@ -166,25 +152,21 @@ test('an interest of several words is read in the descriptions, and a goal has t
 test('no schedule asks for more than seven hours of class on one day, and a 1L is not given a fifth class', () => {
   for (const year of [1, 2, 3]) for (const x of buildSchedules({ D: frozen, state: student(year, { plan: past(year, ['evidence', 'criminal-law-and-administration', 'administrative-law']) }) })) { const l = titles(x); assert.ok(l.length < (year < 2 ? 5 : 6), x.label); for (const d of [1, 2, 3, 4, 5]) assert.ok(l.flatMap((o) => o.m).filter((m) => m[0] === d).reduce((k, m) => k + m[2] - m[1], 0) <= 420, JSON.stringify(l.map((o) => [o.title, o.m]))); }
 });
-// Round 47: what the student heard, and the order of backups.
-const C47 = { crim: one(/^Criminal Law and/, 'Kahan'), admin: one(/^Administrative Law$/), ev: one(/^Evidence$/), romano: one(/^Business Organizations/, 'Romano'), sanga: one(/^Business Organizations/, 'Sanga'), intl: one(/^International Law$/), ai: one(/^Regulating Artificial/), tax: one(/^Federal Income Tax/) };
+// Round 47: what the student heard. Round 51: with a full schedule the builder builds, and what to do when one class is full is under Backups (lib/results.js).
+const C47 = { crim: one(/^Criminal Law and/, 'Kahan'), admin: one(/^Administrative Law$/), ev: one(/^Evidence$/), romano: one(/^Business Organizations/, 'Romano'), sanga: one(/^Business Organizations/, 'Sanga'), intl: one(/^International Law$/), ai: one(/^Regulating Artificial/) };
 const heard = (l, status = {}) => { const s = student(1); s.sched[F] = { active: 0, list: [{ name: 'A', picks: l.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; s.bids = { [F]: { status: Object.fromEntries(Object.entries(status).map(([k, v]) => [C47[k].crn, v])) } }; return s; };
-const plansFor = (l, status, more = {}) => { const state = heard(l, status), crns = l.map((o) => o.crn), o = openWith({ D: frozen, state, keep: crns, closed: true, ...more }); return { o, r: buildSchedules({ D: frozen, state, choices: o.choices, keep: o.keep, backup: crns.filter((k) => !o.keep.includes(k)), never: [crns] }) }; };
-test('a class the student is in stays in every backup, a waitlisted one is the first doubt, and one they did not get never comes', () => {
-  const { crim, admin, ev, romano, sanga, intl } = C47, { o, r } = plansFor([crim, admin, ev], { crim: 'in', admin: 'in', ev: 'wait', romano: 'out', sanga: 'out' }); assert.deepEqual([...o.keep].sort(), [crim.crn, admin.crn].sort()); assert.ok(r.length);
-  for (const x of r) { assert.ok(x.crns.includes(crim.crn) && x.crns.includes(admin.crn)); assert.ok(![ev, romano, sanga].some((y) => x.crns.includes(y.crn))); assert.match(x.label, /^If you do not get Evidence/); assert.equal(x.name, 'Without Evidence'); }
-  const four = plansFor([intl, crim, admin, ev], { ev: 'wait' }, { kept: { [ev.crn]: true, [admin.crn]: true } }); assert.ok(four.o.keep.includes(admin.crn), 'what was kept before is remembered'); assert.ok(!four.o.keep.includes(ev.crn), 'but not a waitlisted class'); assert.match(four.r[0].label, /^If you do not get Evidence$/);
-  assert.ok(!plansFor([intl, crim, admin], { crim: 'wait' }).o.keep.includes(crim.crn), 'Criminal Law on a waitlist is no sure thing');
+const builtFor = (l, status, { kept = {}, ...more } = {}) => { const state = heard(l, status), crns = l.map((o) => o.crn), o = openWith({ D: frozen, state, keep: crns, closed: true, kept, ...more }); return { o, state, r: buildSchedules({ D: frozen, state, choices: o.choices, keep: o.keep, skip: l.filter((x) => kept[x.crn] === false).map((x) => x.g), never: [crns] }) }; };
+test('with a full schedule the builder shows other ways to build the term, never backups, and keeps what is sure', () => {
+  const { crim, admin, ev, romano, sanga, intl } = C47, { o, r, state } = builtFor([crim, admin, ev], { crim: 'in', admin: 'in', ev: 'wait', romano: 'out', sanga: 'out' }); assert.ok(o.fresh); assert.deepEqual([...o.keep].sort(), [crim.crn, admin.crn].sort()); assert.ok(r.length);
+  for (const x of r) { assert.ok(x.crns.includes(crim.crn) && x.crns.includes(admin.crn)); assert.ok(![romano, sanga].some((y) => x.crns.includes(y.crn)), 'one they did not get never comes'); assert.doesNotMatch(x.label, /^If you/); assert.equal(conflicts(titles(x)).length, 0); assert.notDeepEqual([...x.crns].sort(), [crim, admin, ev].map((y) => y.crn).sort()); }
+  const { lead, then } = leadOf(r, { D: frozen, state, c: o.choices, held: o.keep.map((k) => frozen.offering.get(`${F}-${k}`)), fresh: o.fresh, full: true, own: [crim, admin, ev] }); assert.doesNotMatch([lead, ...then].join(' '), /backup/i); assert.match(then.join(' '), /You already have 12 units, so (this is another way|these are other ways) to build it/);
+  const four = builtFor([intl, crim, admin, ev], { ev: 'wait' }, { kept: { [ev.crn]: true, [admin.crn]: true, [intl.crn]: false } }); assert.ok(four.o.keep.includes(admin.crn), 'what was kept before is remembered'); assert.ok(!four.o.keep.includes(ev.crn), 'but not a waitlisted class'); for (const x of four.r) assert.ok(!x.crns.includes(intl.crn), 'and what they let go stays away');
+  assert.ok(!builtFor([intl, crim, admin], { crim: 'wait' }).o.keep.includes(crim.crn), 'Criminal Law on a waitlist is no sure thing');
 });
-test('the class most likely to be missed has the first backup, alone, and another section of a course comes first', () => {
-  const { crim, tax, intl, ai, romano, sanga, admin } = C47; for (const l of [[tax, intl, ai, crim], [ai, crim, intl, tax]]) assert.equal(plansFor(l).r[0].label, `If you do not get ${ai.title}`);
-  const state = heard([crim, admin, romano]), ask = { D: frozen, state, choices: { closed: true }, keep: [crim.crn, admin.crn], backup: [romano.crn], never: [] }, r = buildSchedules(ask); assert.deepEqual([...r[0].crns].sort(), [crim, admin, sanga].map((o) => o.crn).sort(), 'the same schedule with the other section'); assert.ok(r.length > 1 && !r[1].crns.includes(sanga.crn));
-  state.bids[F].status[sanga.crn] = 'out'; for (const x of buildSchedules(ask)) assert.ok(!x.crns.includes(sanga.crn));
-});
-test('backups open on something that fits whenever another answer would have one, and say that a wish was loosened', () => {
+test('the builder opens on something that fits whenever another answer would have one, and says that a wish was loosened', () => {
   const { crim, admin, romano, intl, ai } = C47; let eased = 0; for (const own of [{ exams: 0 }, { exams: 1, off: [3, 4, 5] }, { from: 720, off: [1, 2] }, { off: [1, 2, 3] }, { until: 840 }, { size: 'small', exams: 1 }]) {
-    const { o, r } = plansFor([crim, admin, romano], {}, { own }); if (!o.beyond) continue; eased++; assert.ok(r.length, JSON.stringify(own)); assert.ok(leadOf(r, { D: frozen, state: heard([crim, admin, romano]), c: o.choices, held: [], beyond: o.beyond }).then[0].startsWith('Nothing fits all your earlier answers')); }
-  assert.ok(eased > 1, `${eased} eased`); const all = plansFor([crim, admin, intl, ai], {}, { kept: Object.fromEntries([crim, admin, intl, ai].map((o) => [o.crn, true])) }); assert.ok(all.r.length && all.o.keep.length < 4, 'keeping everything leaves nothing to back up');
+    const { o, r } = builtFor([crim, admin, romano], {}, { own }); if (!o.beyond) continue; eased++; assert.ok(r.length, JSON.stringify(own)); assert.ok(leadOf(r, { D: frozen, state: heard([crim, admin, romano]), c: o.choices, held: [], beyond: o.beyond }).then[0].startsWith('Nothing fits all your earlier answers')); }
+  assert.ok(eased > 1, `${eased} eased`); const all = builtFor([crim, admin, intl, ai], {}, { kept: Object.fromEntries([crim, admin, intl, ai].map((o) => [o.crn, true])) }); assert.ok(all.r.length && all.o.keep.length < 4, 'keeping everything leaves nothing to build');
 });
 
 test('a class on a waitlist may not come: the first schedule has 12 units without it and says so, whenever that is possible', () => {

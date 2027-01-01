@@ -4,9 +4,9 @@ import { h, icon, toast, dialog, mountIn, ignoreSecond, announce } from '../lib/
 import { catalog, get as read, plansOf } from '../lib/store.js';
 import { chance, nextTermCode, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
 import { recordOf, regularWords, someYears } from '../lib/regular.js';
-import { catchLine, nextCatch } from '../lib/catches.js';
+import { nextCatch } from '../lib/catches.js';
 import { clinicRule } from '../lib/requirements.js';
-import { YEARLONG, preNote, sameWords } from '../lib/relations.js';
+import { preNote, sameWords } from '../lib/relations.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
