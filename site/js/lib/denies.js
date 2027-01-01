@@ -1,0 +1,8 @@
+// "Will not qualify for credit" holds the words of "qualifies for credit". So nothing is concluded from a sentence that denies or takes back anything. Pure; the build reads with it too (scripts/relations.mjs).
+const IDIOM = /\b(?:no|not) (?:later|longer|more|less|fewer) than\b|\bnot (?:to )?exceed\b|\bbut not limited to\b|\bnot only\b|\(not [^)]*\)|\bbut not both\b|\bif you are not sure\b/gi;
+/** Does a sentence deny or take back something? Then nothing may be concluded from it: "will not qualify for credit" holds the words of "qualifies for credit". */
+export const denies = (s) => /\b(?:no|not|nor|neither|never|none|nobody|without|cannot|unable|ineligible|except|unless|former(?:ly)?|previously a|no longer|waived for)\b|n[’']t\b/i.test(s.replace(IDIOM, ' '));
+/** The sentences of a plain text that deny nothing. A rule that looks for a promise looks only at these. */
+export const sure = (text) => text.split(/(?<=[.!?;:]["”]?)\s+(?=["“(]?[A-Z])/).filter((s) => !denies(s)).join(' ');
+/** Does the sentence say that something need not be done? For what a class asks applicants to send, where a denial of something else ("no background needed, but send a statement") changes nothing. */
+export const spares = (s, verbs = 'submit|send|upload|e-?mail|provide|attach|include|need|requir\\w*|ask\\w*|necessary|expected') => new RegExp(`(?:\\b(?:not|never|nor|without|unnecessary|cannot)|n[’']t)\\b(?: to| be| have to| \\w+ly)?[^.;,]{0,12}\\b(?:${verbs})\\b|\\b(?:no|neither)\\b[^.;]{0,50}\\b(?:CV|r[eé]sum[eé]s?|statements?|paragraphs?|samples?|transcripts?|applications?|materials)\\b[^.;]{0,40}\\b(?:is|are|be|need\\w*|requir\\w*|necessary)\\b`, 'i').test(s.replace(IDIOM, ' '));

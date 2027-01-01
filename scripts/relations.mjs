@@ -17,12 +17,14 @@
 //   offering.wk 1     graded work that is neither exam nor paper, named only by the description
 import { pathToFileURL } from 'node:url';
 import { gradedBy } from './graded.mjs';
+import { denies } from '../site/js/lib/denies.js';
 
 const plain = (html) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&mdash;|[–—]/g, '-').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
-const sentences = (t) => t.split(/(?<=[.;!?])\s+(?=[A-Z(])/);
+const sentences = (t) => t.split(/(?<=[.;!?]["”]?)\s+(?=["“]?[A-Z(])/);
 const get = (m, id) => (m instanceof Map ? m.get(id) : m?.[id]);
 
-const NOT = /^\W*(?:note:?\s*)?not open|not eligible|\b(no|not|nor|neither|without)\b[^.]{0,40}(prerequisite|required)|prerequisite[^.]{0,20}\bnot\b|preference|preferred|priority|encouraged/i;
+// A sentence that denies anything, or speaks of some students only, gives no prerequisite: "students who have not taken X" holds the words of one.
+const LESS = /preference|preferred|priority|encouraged|helpful|useful|instead of|in lieu of|rather than|\bLL\.?M\b|\bJ\.?S\.?D\b|non-law|graduate and professional|prerequisite (?:only )?for (?:the )?(?:fieldwork|those)|\bonly for\b/i, NOT = { test: (s) => denies(s) || LESS.test(s) };
 const PRE = [
   /^\W*(?:note:?\s*)?pre-?requisites?\s*:\s*(.+)/i,                                                    // Prerequisite: X.
   /^(.+?) (?:is|which is|are) (?:a |an )?pre-?requisites?\b/i,                                         // X is a prerequisite
@@ -32,7 +34,7 @@ const PRE = [
   /\bintended for students who have already completed (.+)/i,
   /^\W*knowledge of (.+) will be assumed/i,                                                           // Knowledge of X through the course Y or otherwise will be assumed
 ];
-const REC = /\brecommended\b(?! for\b)/i, SOFT = /not a prerequisite[;,] it is preferred|familiarity with [^.]* will be assumed/i; // SOFT: advice in a sentence that also says it is not required. "Helpful, although not required" is less than advice, and is left to the description
+const REC = /\brecommended\b(?! for\b)/i, SOFT = /not a prerequisite[;,] it is preferred|(?<!\bno (?:prior |previous )?)familiarity with [^.]* will be assumed/i; // SOFT: advice in a sentence that also says it is not required. "Helpful, although not required" is less than advice, and is left to the description
 const SAME_TERM = /co-?enrolled|taken in parallel|in parallel with|concurrent/i;
 // What is asked for and is no course of ours. Another sentence of this kind that names nothing we know is printed as `unread`.
 const KNOW = [[/course in introductory economics/i, 'introductory economics'], [/microeconomics or similar/i, 'microeconomics'], [/basic coding skills/i, 'basic coding skills']];
@@ -40,16 +42,18 @@ const YEAR = /\b(?:yearlong|year-long|full-year|all-year)\b[^.]{0,60}\b(?:course
 // In which season a yearlong course takes new students. Only what the description says: that one term is closed to them, or that the other one begins it or is carried over.
 const FROM = { fall: /new students will not be (?:permitted|accepted|able)[^.]*\bspring|no new students[^.]*\bspring|continuation of the fall|in the previous fall term|(?:first \w+ weeks|start|beginning) of the fall|fall term section is open to new students|begins in the fall|enrolled in the fall (?:term )?will be added/i, spring: /new students will not be (?:permitted|accepted|able)[^.]*\bfall|no new students[^.]*\bfall|beginning in the spring/i };
 const TOTAL = /earn a total of (\d+) units/i;
-// Whether a paper of each kind can be written in a class. A "no" in the sentence is about every paper it names.
+// Whether a paper of each kind can be written in a class. The catalog's own two ways of saying no are a no for every paper in the sentence. Any other denial means that nothing is known of those papers.
 const SAW = /supervised analytic|\bSAW\b/i, SP = /substantial (?:paper|writing credit|or (?:supervised|SAW))/i, NO_CREDIT = /\bneither\b|credit will not be available/i, CREDIT = /credit (?:is |will be )?available|satisf(?:y|action)|fulfill the|qualify for|eligible for|for substantial|as either|substantial paper or saw|papers and saws will earn|for a substantial paper|writing a substantial paper|including SAW/i, APART = /supervised research|associated directed research|applicants should indicate|already completed|into their/i;
 export function papersIn(all) { // {saw?: 1|0, sp?: 1|0} from the sentences of a description
-  const out = {}; for (const s of all) { const no = NO_CREDIT.test(s), yes = CREDIT.test(s) && !APART.test(s); if (no || yes) for (const [k, re] of [['saw', SAW], ['sp', SP]]) if ((re.test(s) || /\bpaper\b.*including SAW/i.test(s)) && out[k] !== 0) out[k] = no ? 0 : 1; } return out;
+  const out = {}, unsure = new Set(); for (const s of all) { const no = NO_CREDIT.test(s) && !/\b(?:unless|except|only)\b/i.test(s), yes = CREDIT.test(s) && !APART.test(s); if (no || yes) for (const [k, re] of [['saw', SAW], ['sp', SP]]) if ((re.test(s) || /\bpaper\b.*including SAW/i.test(s)) && out[k] !== 0) { if (!no && denies(s)) unsure.add(k); else out[k] = no ? 0 : 1; } }
+  for (const k of unsure) if (out[k] === 1) delete out[k]; return out;
 }
 const TOGETHER = /must be taken (?:simultaneously|together|in conjunction|concurrently)|must (?:also )?enroll (?:simultaneously )?in (?:both )?the (?:advanced )?seminar and|must (?:also )?be enrolled (?:simultaneously )?in (?:both )?(?:the )?|must also enroll in (?:a|the) fieldwork|is a co-?requisite|accepted[^.]*will be enrolled in both the seminar and|will (?:automatically be enrolled|be enrolled automatically) in the fieldwork|returning students who are also enrolled in/i;
 
 // Which clinics may not be taken together, in the words of the catalog: "Students may not be enrolled in an LSO clinic and any of the following non-LSO clinics in the same semester: Legal Assistance (all versions); Prosecution Externship".
 const APARTS = /may not (?:simultaneously )?(?:be enrolled|enroll) in (?:an LSO clinic|the [^.]*Clinic) and any of the following|may not simultaneously enroll in [^.]* and the Prosecution Externship/i;
 const SOLO = [[1, /may not (?:begin|start) (?:the [^.]*? and any other|another) clinic/i], [2, /not permitted to concurrently enroll in their first semester of [^.]* and any other clinic/i], [3, /discourage students from starting more than one new clinic/i]];
+const BUT = /\b(?:unless|except|no longer)\b/i; // these rules are denials themselves; only what takes them back leaves them open
 const EARLY = /selection for this course takes place before|before limited-enrollment course bidding/i;
 // Words that say which half of a clinic a listing is, or which track, but not which clinic.
 const stem = (title) => title.replace(/^advanced /i, '').replace(/[:,]? *(clinic)?[:,]? *\b(seminar|fieldwork)\b.*$/i, '').replace(/\bclinic\b.*$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
@@ -67,7 +71,16 @@ const BASE = {
   'advanced-housing-and-community-development-seminar': 'housing-clinic-seminar',
 };
 
+/** What a description speaks of, in simple words, next to what was found: for the monitor in facts.mjs. Words that YLS changed are still spoken of, but found no more. */
+export function signs(html, o, g = {}) {
+  const t = plain(html);
+  return { found: { desc: t.length > 0, pre: Boolean(g.pre || g.know || g.rec || g.base), yl: o.yl === 1, half: Boolean(o.pair), paper: o.saw != null || o.sp != null },
+    asked: { desc: false, pre: /prerequisite|must have (?:taken|completed)/i.test(t), yl: /year-?long|full-year|two-semester|two-term/i.test(t), half: /must (?:also )?(?:be enrolled|enroll) |co-?requisite|taken simultaneously|automatically be enrolled/i.test(t), paper: /supervised analytic|\bSAW\b|substantial (?:paper|writing)/i.test(t) } };
+}
+
+/** Fills in the relations. No single course may stop the others: what fails for one is left out for that one. -> [{id, why}] of those. */
 export function relate(groupsIn, offerings, descById, log = () => {}) {
+  const failed = new Map(), safe = (id, work) => { try { work(); } catch (e) { if (!failed.has(id)) failed.set(id, { id, why: e.message }); } };
   const groups = [...(groupsIn.values?.() ?? groupsIn)], byGroup = new Map(groups.map((g) => [g.id, g])), offs = new Map(groups.map((g) => [g.id, []]));
   for (const o of offerings) offs.get(o.g)?.push(o);
   const idOf = (o) => o.id ?? `${o.t}-${o.crn}`, text = (o) => plain(get(descById, idOf(o)));
@@ -84,7 +97,7 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
   names.sort((a, b) => b[0].length - a[0].length);
   const named = (s, self) => { // [gid] in the order the sentence names them. Case counts: "property" in a sentence is not the course Property.
     let rest = s, prev = null; const hit = [];
-    for (const [n, id] of names) { if (prev?.n === n) { hit.push({ id, i: prev.i }); continue; } const i = rest.search(new RegExp('(?<![A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])')); if (i < 0) continue; rest = rest.slice(0, i) + '#'.repeat(n.length) + rest.slice(i + n.length); prev = { n, i }; if (id && id !== self && !hit.some((x) => x.id === id)) hit.push({ id, i }); }
+    for (const [n, id] of names) { if (prev?.n === n) { if (id && id !== self) hit.push({ id, i: prev.i }); continue; } const i = rest.search(new RegExp('(?<![A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])')); if (i < 0) continue; rest = rest.slice(0, i) + '#'.repeat(n.length) + rest.slice(i + n.length); prev = { n, i }; if (id && id !== self && !hit.some((x) => x.id === id)) hit.push({ id, i }); }
     return hit.sort((a, b) => a.i - b.i).map((x) => x.id);
   };
 
@@ -93,9 +106,9 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     if (/^(advanced|reading group)/i.test(g.title) || /evidence law and practice/i.test(g.title) || /directed research/i.test(g.title)) continue;
     const s = stem(g.title), was = plainClinics.get(s); if (!was || half(was.title) === 'field' || (half(was.title) === 'sem' && !half(g.title))) plainClinics.set(s, g);
   }
-  for (const g of groups) {
+  for (const g of groups) safe(g.id, () => {
     delete g.pre; delete g.preAny; delete g.rec; delete g.recWith; delete g.near; delete g.know; delete g.base;
-    const mine = offs.get(g.id), lastTerm = mine.at(-1)?.t, latest = mine.filter((o) => o.t === lastTerm); if (!latest.length) continue;
+    const mine = offs.get(g.id), lastTerm = mine.at(-1)?.t, latest = mine.filter((o) => o.t === lastTerm); if (!latest.length) return;
     if (/^advanced /i.test(g.title) && !/directed research/i.test(g.title)) {
       const clinical = mine.at(-1).en === 'clinic' || /clinic|fieldwork|practicum|partnerships/i.test(g.title);
       const b = BASE[g.id] ?? (clinical && plainClinics.get(stem(g.title))?.id); if (b && byGroup.has(b)) { g.base = b; log('base', g.id, b); }
@@ -112,36 +125,37 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     }
     if (pre.size) { g.pre = [...pre]; if (any && pre.size > 1) g.preAny = 1; }
     const r = [...rec].filter((x) => !pre.has(x) && x !== g.base); if (r.length) g.rec = r;
-  }
+  });
 
-  for (const g of groups) { // what its latest text says. The other half and the advanced clinic share it: "whether as a student director, fieldwork-only returning student, continuing student, or otherwise"
-    delete g.no; delete g.solo; delete g.early; const mine = offs.get(g.id), latest = mine.filter((o) => o.t === mine.at(-1)?.t && o.en === 'clinic'); if (!latest.length) continue;
-    const all = latest.flatMap((o) => sentences(text(o))), find = (re) => all.find((s) => re.test(s)), no = /^(?:advanced )?legal assistance\b/i.test(g.title) ? 'a' : /prosecution externship/i.test(g.title) ? 'p' : find(APARTS) ? 'n' : '';
-    if (no) { g.no = no; log('no', g.id, no, find(APARTS)); } const solo = SOLO.find(([, re]) => find(re)); if (solo && !/^advanced/i.test(g.title)) { g.solo = solo[0]; log('solo', g.id, solo[0], find(solo[1])); } if (find(EARLY)) { g.early = 1; log('early', g.id, 1, find(EARLY)); }
-  }
+  for (const g of groups) safe(g.id, () => { // what its latest text says. The other half and the advanced clinic share it: "whether as a student director, fieldwork-only returning student, continuing student, or otherwise"
+    delete g.no; delete g.solo; delete g.early; const mine = offs.get(g.id), latest = mine.filter((o) => o.t === mine.at(-1)?.t && o.en === 'clinic'); if (!latest.length) return;
+    const all = latest.flatMap((o) => sentences(text(o))), find = (re, out = BUT) => all.find((s) => re.test(s) && !out.test(s)), no = /^(?:advanced )?legal assistance\b/i.test(g.title) ? 'a' : /prosecution externship/i.test(g.title) ? 'p' : find(APARTS) ? 'n' : '';
+    if (no) { g.no = no; log('no', g.id, no, find(APARTS)); } const solo = SOLO.find(([, re]) => find(re)); if (solo && !/^advanced/i.test(g.title)) { g.solo = solo[0]; log('solo', g.id, solo[0], find(solo[1])); } const soon = find(EARLY, { test: denies }); if (soon) { g.early = 1; log('early', g.id, 1, soon); }
+  });
   for (const g of groups) { const b = g.base && byGroup.get(g.base); if (b?.no && !g.no && offs.get(g.id).at(-1)?.en === 'clinic') { g.no = b.no; log('no', g.id, b.no, `as ${b.id}`); } }
 
   const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; delete o.saw; delete o.sp; delete o.wk; if ('evc' in o) { o.ev = o.evc; delete o.evc; } byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
   const link = (o, l, s) => { const c = l.map((x) => x.crn).filter((x) => x !== o.crn && !o.pair?.includes(x)); if (c.length) { (o.pair ??= []).push(...c); log('pair', `${o.t} ${o.g}`, l.map((x) => x.g).join(' | '), s); } };
-  for (const o of offerings) {
-    const all = sentences(text(o)), y = all.find((s) => YEAR.test(s)); if (y) { o.yl = 1; log('yl', `${o.t} ${o.g}`, '', y); }
+  for (const o of offerings) safe(o.g, () => {
+    const all = sentences(text(o)), y = all.find((s) => YEAR.test(s) && !denies(s)); if (y) { o.yl = 1; log('yl', `${o.t} ${o.g}`, '', y); }
     const w = papersIn(all); if (Object.keys(w).length) { Object.assign(o, w); log('paper', `${o.t} ${o.g}`, JSON.stringify(w), all.filter((x) => SAW.test(x) || SP.test(x)).join(' ')); }
     const a = gradedBy(get(descById, idOf(o)), o.ev); if (a.ev) { o.evc = o.ev ?? ''; o.ev = a.ev; } else if (a.other) o.wk = 1; if (a.why) log('graded', `${o.t} ${o.g}`, `${o.evc ?? o.ev ?? ''} => ${a.ev ?? 'other graded work'}`, a.why);
-    const s = all.find((x) => TOGETHER.test(x) && !/experiential credit/i.test(x)); if (!s) continue;
-    const adv = /^advanced/i.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) continue;
+    const s = all.find((x) => TOGETHER.test(x) && !denies(x) && !/experiential credit/i.test(x)); if (!s) return;
+    const adv = /^advanced/i.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) return;
     const mates = byTerm.get(o.t).filter((x) => x.g !== o.g && !/evidence law/i.test(x.title + o.title) && stem(x.title) === st && /^advanced/i.test(x.title) === adv && /seminar|fieldwork|clinic/i.test(x.title) && half(x.title) !== h);
-    if (mates.length && (h || mates.some((x) => half(x.title)))) { link(o, mates, s); if (!adv) for (const x of mates) link(x, [o], s); continue; }
+    if (mates.length && (h || mates.some((x) => half(x.title)))) { link(o, mates, s); if (!adv) for (const x of mates) link(x, [o], s); return; }
     const m = /must be taken in conjunction with (.+)/i.exec(s); if (m) { const ids = named(m[1], o.g); link(o, byTerm.get(o.t).filter((x) => ids.includes(x.g)), s); }
-  }
-  for (const o of offerings) { const g = byGroup.get(o.g); if (!g || (!g.no && !g.solo) || offs.get(g.id).at(-1) !== o) continue; for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) { const h = byGroup.get(x.g); if (g.no) h.no ??= g.no; if (g.solo) h.solo ??= g.solo; } }
+  });
+  for (const o of offerings) safe(o.g, () => { const g = byGroup.get(o.g); if (!g || (!g.no && !g.solo) || offs.get(g.id).at(-1) !== o) return; for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) { const h = byGroup.get(x.g); if (g.no) h.no ??= g.no; if (g.solo) h.solo ??= g.solo; } });
   // Two halves of one clinic share the yearlong commitment.
   for (const o of offerings) if (o.yl && half(o.title)) for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) x.yl = 1;
-  for (const g of groups) { // what its last two yearlong terms say, when it was still yearlong the last time it ran
-    delete g.yl; const mine = offs.get(g.id), last = mine.at(-1)?.t; if (!mine.some((o) => o.t === last && o.yl)) continue;
+  for (const g of groups) safe(g.id, () => { // what its last two yearlong terms say, when it was still yearlong the last time it ran
+    delete g.yl; const mine = offs.get(g.id), last = mine.at(-1)?.t; if (!mine.some((o) => o.t === last && o.yl)) return;
     const ran = [...new Set(mine.filter((o) => o.yl).map((o) => o.t))].slice(-2), l = mine.filter((o) => ran.includes(o.t)), both = l.flatMap((o) => [o, ...byTerm.get(o.t).filter((x) => x.yl && half(o.title + x.title) && o.pair?.includes(x.crn))]), said = both.flatMap((o) => sentences(text(o)));
     const from = ['fall', 'spring'].filter((k) => said.some((s) => FROM[k].test(s))), total = l.flatMap((o) => sentences(text(o))).map((s) => TOTAL.exec(s)?.[1]).findLast(Boolean);
     g.yl = { ...(from.length === 1 && { from: from[0] }), ...(total && { u: +total }) }; log('year', g.id, JSON.stringify(g.yl), said.filter((s) => FROM.fall.test(s) || FROM.spring.test(s))[0] ?? '');
-  }
+  });
+  return [...failed.values()];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

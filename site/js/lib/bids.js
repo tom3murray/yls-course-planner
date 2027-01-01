@@ -1,5 +1,6 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
 import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
+import { denies, sure, spares } from './denies.js';
 import { get } from './store.js';
 import { TERM_DATES } from './dates.js';
 import { coursesIn, missingPre } from './relations.js';
@@ -62,7 +63,7 @@ const dues = new Map(); // read once for each description, as a list asks at eve
 export const ownDeadline = (html, term) => { const k = term + html; if (!dues.has(k)) dues.set(k, readDeadline(html, term)); return dues.get(k); };
 function readDeadline(html, term) {
   for (const s of plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/)) {
-    const m = /\b(submit|submitted|apply|add themselves to the wait(?:ing )?list)\b.*?\b(?:by|no later than)\b[^.]{0,40}?(?:\b[ap]\.m\.[^.]{0,20}?)?\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})(?:st|nd|rd|th)?\b/.exec(s); if (!m || !/interested|applica|statement|wait(ing )?list|students must apply/i.test(s)) continue;
+    const m = /\b(submit|submitted|apply|add themselves to the wait(?:ing )?list)\b.*?\b(?:by|no later than)\b[^.]{0,40}?(?:\b[ap]\.m\.[^.]{0,20}?)?\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})(?:st|nd|rd|th)?\b/.exec(s); if (!m || denies(s) || !/interested|applica|statement|wait(ing )?list|students must apply/i.test(s)) continue;
     const month = new Date(`${m[2]} 1, 2000`).getMonth() + 1, year = +term.slice(0, 4) - (term.endsWith('01') && month > 6 ? 1 : 0);
     return `${year}-${String(month).padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   }
@@ -77,17 +78,20 @@ function nextChance(o, D) {
   return [a, nextTermCode(a)].find((t) => (!g?.yl?.from || g.yl.from === seasonOf(t)) && [1, 2].some((k) => ran.includes(t.slice(0, 4) - k + t.slice(4)))) ?? null;
 }
 // What a description says about who gets in and when: first: chosen before bidding. only: for those who were in the clinic before. asks: someone chooses. applied: they wanted something in writing.
+const SHUT = /\bno new (?:students|applica)|\bnot (?:be )?(?:accept|admit|tak)(?:ing)? (?:any )?(?:new |additional )?(?:students|applicants|applications)\b|\b(?:full|closed to new students)\b(?= (?:for|this|in) )/i, ASIDE = /\b(?:outside(?: of)?|not (?:\w+ ){0,2}(?:part of|through|by|use)) (?:the )?(?:[\w-]+ ){0,3}bidding\b|\bnot (?:be )?(?:listed|available|included) (?:for|in) (?:the )?bidding\b/i;
+/** What its description says against bidding for it this term, or ''. A sentence about another season says nothing of this one. */
+const shutIn = (text, t) => { const now = t ? seasonOf(t) : '', s = text.split(/(?<=[.!?])\s+(?=[A-Z])/).find((x) => (SHUT.test(x) || ASIDE.test(x)) && (!/\b(?:fall|spring)\b/i.test(x) || new RegExp(`\\b${now}\\b`, 'i').test(x))); return !s ? '' : SHUT.test(s) ? 'The description says that it takes no new students. Read it first.' : 'The description says that students are chosen outside bidding. Read it first.'; };
 const gates = new WeakMap(); // read once for each description
 export function gate(o, html) {
   const had = gates.get(o); if (had && had.html === html) return had;
-  const text = plain(html), clinic = o.en === 'clinic', r = { html, text, clinic, asks: clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission', applied: /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text), first: clinic && /before limited.enrollment course bidding/i.test(text),
-    only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(text)) };
+  const text = plain(html), yes = sure(text), clinic = o.en === 'clinic', r = { html, text, clinic, asks: clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission', applied: /(close|last day) of the bidding period/i.test(yes) || !!detectMaterials(text), first: clinic && /before limited.enrollment course bidding/i.test(yes), shut: shutIn(text, o.t),
+    only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(yes) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(yes)) };
   gates.set(o, r); return r;
 }
 /** Whom to ask for a place, by name. We hold no addresses. */
 export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the professor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };
 /** Does the description count coming to the first class when a place opens for someone on the waitlist? */
-export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
+export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => !spares(s, 'attend|come|go|count') && /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
 /** Did the student take the first half of a yearlong course, or the clinic that an advanced one goes on from, in an earlier term? */
@@ -105,9 +109,10 @@ export function wayTag(o, html, today = yaleDay(), { D, state } = {}) {
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.[o.crn], today = yaleDay() } = {}) {
   if (status === 'in') return '';
-  const { id, bid, add, results, early } = stageOf(o.t, today), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = askWho(o);
+  const { id, bid, add, results, early } = stageOf(o.t, today), open = stillOpen(o, html, today), { clinic, asks, applied, first, only, shut } = gate(o, html), who = askWho(o);
   if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, because it counts for the waitlist.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
+  if (shut && id !== 'done' && !wasIn(o, D, state)) return shut;
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
   if (first) { const n = /at least (\w+) months in advance/i.exec(gate(o, html).text)?.[1]; return `Students ${early ? 'are' : 'were'} chosen before bidding. ${n ? `Places are arranged at least ${n} months ahead, so ask the clinic early.` : `Ask the clinic when it ${early ? '' : 'next '}takes applications.`}`; }
   if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ` Bidding is over, so ask ${who} if you can still join.`}`;
@@ -138,7 +143,7 @@ export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip:
 const WANTS = [['statement', /statement|short paragraph|brief paragraph|paragraph (about|of|explaining)/i], ['resume or CV', /r[eé]sum[eé]|\bC\.?V\b\.?/i], ['application', /submit (an? )?application|application materials|\binterview\b/i], ['writing sample', /writing sample/i], ['transcript', /transcript/i]];
 // Looks for extra materials in a description. Returns {needs:[...], quote} or null. A detection, not a listing.
 export function detectMaterials(text) {
-  const t = String(text ?? '');
+  const t = String(text ?? '').split(/(?<=[.!?])\s+/).filter((s) => !spares(s)).join(' ');
   const i = t.search(/Course Application( Information)?\s*:/i);
   const part = i >= 0 ? t.slice(i).split(/Late Drop Policy|Note:/i)[0] : t.split(/(?<=[.!?])\s+/).filter((s) => /\b(submit|send|upload|email)\b/i.test(s)).join(' ');
   const hits = WANTS.map(([k, re]) => [k, part.match(re)]).filter((x) => x[1]);
@@ -153,7 +158,7 @@ const ASKS = new RegExp(`\\b(?:submit|upload|provide)\\s+(?:in a single document
 export function asksFor(html) {
   const had = new Set(), out = [];
   for (const s of plain(html).replace(/\bC\.\s?V\.?/g, 'CV').split(/(?<=[.!?:])\s+(?=[A-Z])/)) {
-    if (/^If\b|\balso send\b|graduate and professional/i.test(s)) continue;
+    if (spares(s) || /^If\b|\balso send\b|graduate and professional/i.test(s)) continue;
     const t = ASKS.exec(s.replace(/\(\d\) /g, ''))?.[1].replace(/ (?:explaining|describing|indicating|including|demonstrating|sharing|that explains)\b.*?(?=, as well as|$)/, '').replace(/ either (?=an? )/, ' ').replace(' (not more)', ''); if (!t) continue;
     const all = [...t.matchAll(ITEMS)], last = all.at(-1), end = last.index + last[0].length, kinds = all.map((x) => x[0][0].toLowerCase()).map((k) => KIND[k] ?? k); if (kinds.every((k) => had.has(k))) continue; for (const k of kinds) had.add(k);
     const more = /^(?: of (?:interest|no more than \d+ words|\d+ words))?(?: \([^)]*\b(?:pages?|words|maximum)\b[^)]*\))?(?: or an? [^,.;]*? experience)?/.exec(t.slice(end))[0]; // what still says what kind it is
