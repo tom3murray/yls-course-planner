@@ -6,12 +6,13 @@ const E = JSON.parse(readFileSync(new URL('../../../site/data/enrollment.json', 
 const record = (g) => { const was = data.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; };
 /** What the table must say: {"2023–24": [fall, spring]}, each cell a list of classes [[names], "116 enrolled"], or null for a term outside our records. */
 const wanted = (g) => { const out = {}; for (const { code: t } of data.terms) { const s = t.endsWith('3') ? 0 : 1, y = +t.slice(0, 4) - s, k = `${y}–${String(y + 1).slice(2)}`; (out[k] ??= [null, null])[s] = { t, off: record(g).filter((o) => o.t === t).map((o) => [o.prof, t === next ? (o.cap ? `Listed, ${o.cap} seats` : 'Listed') : E[t]?.[o.crn] ? `${E[t][o.crn][0]} enrolled` : 'Enrollment not known']) }; } return out; };
-export const readTable = (table) => [...table.tBodies[0].rows].map((r) => [r.cells[0].textContent, [...r.cells].slice(1).map((c) => ({ text: c.textContent, classes: [...c.querySelectorAll('.hg-class')].map((d) => [d.querySelector('.hg-who').textContent, [...d.querySelectorAll('.hg-n')].map((n) => n.textContent)]) }))]);
+// A season without one class is a single tall cell, which stands for every row.
+export const readTable = (table) => { const tall = []; return [...table.tBodies[0].rows].map((r) => { const own = [...r.cells].slice(1), cells = [0, 1].map((i) => { if (tall[i]) return tall[i]; const c = own.shift(); if (c.rowSpan > 1) tall[i] = c; return c; }); return [r.cells[0].textContent, cells.map((c) => ({ text: c.textContent, classes: [...c.querySelectorAll('.hg-class')].map((d) => [d.querySelector('.hg-who').textContent, [...d.querySelectorAll('.hg-n')].map((n) => n.textContent)]) }))]; }); };
 export function compare(g, rows, where = '') {
   const want = wanted(g); assert.deepEqual(rows.map(([y]) => y), Object.keys(want).sort(), `${g.id} ${where}: the years`);
   for (const [y, cells] of rows) cells.forEach((c, i) => {
     const w = want[y][i], at = `${g.id} ${where} ${y} ${i ? 'spring' : 'fall'}: ${c.text}`; if (!w) return assert.equal(c.text, '', at); assert.equal(c.classes.length, w.off.length, at);
-    if (!w.off.length) return assert.match(c.text, w.t === next ? /^Not listed/ : /^Not offered/, at);
+    if (!w.off.length) return assert.match(c.text, w.t === next ? /^Not listed|^Not offered in the last \d \w+s$/ : /^Not offered/, at);
     const left = [...c.classes]; for (const [names, n] of w.off) { const k = left.findIndex(([who, facts]) => facts.includes(n) && names.every((p) => who.includes(names.length > 2 ? lastName(p) : p)) && (names.length || /not posted/.test(who))); assert.ok(k >= 0, `${at}, wanted ${names} ${n}`); left.splice(k, 1); }
   });
 }

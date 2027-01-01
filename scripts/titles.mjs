@@ -59,6 +59,10 @@ export const ALIASES = {
   'advanced-property-and-legal-history-directed-research': 'advanced-property-directed-research',
   'reading-group-ghpp-reading-group': 'reading-group-green-haven-prison-project-perspectives-on-current-issues-in-law-and-policy',
   'reading-group-asian-pacific-americans': 'reading-group-apas-and-the-law',
+  'intellectual-property-the-law-and-political-economy-of-scientific-and-cultural-production': 'intellectual-property',
+  'rule-of-law-clinic-fieldwork': 'rule-of-law-clinic',
+  'role-of-the-modern-general-counsel': 'critical-role-of-the-general-counsel',
+  'reading-group-asian-pacific-americans-and-the-law-identity-community-movements': 'reading-group-apas-and-the-law',
   'reading-group-natlsecuritylaw-and-policy': 'reading-group-challenges-in-national-security',
 };
 // Different courses that share one title: 'term-CRN' of the odd one out -> [its own id, its title here]. The current course keeps the plain id.
@@ -79,10 +83,6 @@ export const DIVIDED = {
   'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork-collective-representation': 'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork',
   'housing-clinic-seminar': 'housing-and-community-development-seminar',
   'community-and-economic-development-clinic-seminar': 'housing-and-community-development-seminar',
-  'intellectual-property-the-law-and-political-economy-of-scientific-and-cultural-production': 'intellectual-property',
-  'rule-of-law-clinic-fieldwork': 'rule-of-law-clinic',
-  'role-of-the-modern-general-counsel': 'critical-role-of-the-general-counsel',
-  'reading-group-asian-pacific-americans-and-the-law-identity-community-movements': 'reading-group-apas-and-the-law',
 };
 // Renames the scraper found by itself (data/aliases.json): same term, same CRN, new title. Same rules as above.
 let auto = {};
