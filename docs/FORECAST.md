@@ -73,7 +73,7 @@ Limits: no forecast in this test had four terms of one season behind it, so "3 o
 A course that began recently is judged by the whole record, so it looks weaker than it may be. The curve was fitted on these same terms. Leave and visiting plans are not in the data.
 
 ### The professor (`site/js/lib/profhist.js`)
-Two forms only: "Probably Stephen Carter", or that it is not clear yet, with up to three recent teachers. "Right" means that one of the people we named taught it.
+Three forms: "Probably Stephen Carter"; "Last with Stephen Carter", which only states the past, where the course is Unlikely that season, or one person or team taught it but too little speaks for a return, or they taught nothing at YLS in the last two terms (no past forecast tests such a name); or that it is not clear yet, with two recent teachers. Every page takes the words and numbers from `whoIn` in `site/js/lib/usual.js`. "Right" means that one of the people we named taught it.
 
 | Estimate | On the site | n | We said | Right |
 |---|---|---|---|---|

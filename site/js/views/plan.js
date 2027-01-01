@@ -6,7 +6,7 @@ import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
 import { teachers } from '../lib/profhist.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
-import { sizeWith } from '../lib/usual.js';
+import { sizeIn } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
@@ -101,7 +101,7 @@ export function mount(el, { D, store }) {
   const secText = (o) => [o.prof.join(', ') || `Section ${o.sec}, professor not posted`, part(o), o.m?.length && meets(o.m)].filter(Boolean).join(' · ');
 
   const whoOf = (e, term) => { // what the semester was chosen for: who teaches it then, and how many enroll with them
-    if (e.prof) { const g = D.group.get(e.g), n = g && sizeWith(g, [e.prof], D).replace(/ enrolled.*/, ''); return [P.hopeText(e) + (n ? `, ${n}` : '')]; }
+    if (e.prof) { const g = D.group.get(e.g), n = g && sizeIn(g, [e.prof], term === ROOM ? e.season : seasonOf(term), D).short; return [P.hopeText(e) + (n ? `, ${n}` : '')]; }
     const g = D.group.get(e.g); return g && (term === ROOM || term > D.next) ? whoLine(g, term === ROOM ? e.season : seasonOf(term), D, term === ROOM ? null : term) : [];
   };
   function card(e, i, term, all) {

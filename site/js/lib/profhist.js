@@ -54,10 +54,8 @@ function rank(group, season, D, T = TUNING) {
   }
   const recent = x.codes[Math.max(0, x.codes.length - T.window)];
   return [...score].map(([name, s]) => {
-    const id = profId(name, D);
-    let p = s / (total + T.shrink);
-    if ((x.last.get(id) ?? '') < recent) p *= T.idle;
-    return { id, name, p: +p.toFixed(2) };
+    const id = profId(name, D), raw = s / (total + T.shrink), away = (x.last.get(id) ?? '') < recent;
+    return { id, name, p: +(away ? raw * T.idle : raw).toFixed(2), raw, away }; // raw: their share of this course alone. away: no class at YLS lately
   }).sort((a, b) => b.p - a.p || a.name.localeCompare(b.name));
 }
 
@@ -86,9 +84,9 @@ export const profChance = (group, season, D, id) => rank(group, season, D).find(
 
 // Everyone who shares the top estimate and taught in one team last time, in the catalog's own order (the lead is listed first).
 function teamOf(group, ranked) {
-  const top = ranked[0], tied = ranked.filter((r) => top.p - r.p < 0.05); if (tied.length === 1) return [top];
+  const top = ranked[0], tied = ranked.filter((r) => top.p - r.p < 0.05), equal = ranked.filter((r) => Math.abs(top.raw - r.raw) < 0.05); if (equal.length === 1 && tied.length === 1) return [top];
   const last = [...group.off].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).filter((o) => o.prof.includes(top.name)).at(-1);
-  return tied.every((r) => last.prof.includes(r.name)) ? last.prof.map((n) => tied.find((r) => r.name === n)).filter(Boolean) : null; // null: a split history
+  return tied.every((r) => last.prof.includes(r.name)) ? last.prof.map((n) => tied.find((r) => r.name === n) ?? equal.find((r) => r.name === n)).filter(Boolean) : null; // null: a split history
 }
 const teamName = (l) => (l.length === 1 ? l[0] : l.length === 2 ? l.join(' and ') : l.length === 3 ? `${l[0]}, ${l[1]}, and ${l[2]}` : `${l[0]}, ${l[1]}, and ${l.length - 2} others`);
 
@@ -96,7 +94,8 @@ const teamName = (l) => (l.length === 1 ? l[0] : l.length === 2 ? l.join(' and '
 export function likelyTeacher(group, season, D, floor = TUNING.floor) {
   const ranked = rank(group, season, D);
   if (!ranked.length || ranked[0].p < floor) return null;
-  const team = teamOf(group, ranked); if (!team) return null; // co-teachers tie with each other; other ties mean we cannot say
+  const team = teamOf(group, ranked); if (!team) return null; // co-teachers tie with each other, also one who teaches nothing else here; other ties mean we cannot say
+  if (team.every((x) => x.away)) return null; // no past term tests such a name (scripts/backtest.mjs), so the pages say "Last with"
   const names = team.map((x) => x.name);
   return { id: team[0].id, name: teamName(names), names, p: team[0].p, why: explain(group, season, D, names[0]) };
 }
