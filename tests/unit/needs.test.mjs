@@ -44,7 +44,7 @@ test('the rules of the second term are only for the second term, and not for tra
   const over = reqsView(make([], { profile: L2, plan: { ...past, 202601: [{ g: 'admin' }, { g: 'cf' }] } }), D); assert.ok(!over.now.rows.some((i) => i.id === 'graded2')); assert.ok(over.rows.some((i) => i.id === 'graded2' && i.over), 'a finished second term stays with the degree');
 });
 test('others are told what is due now: the date of the first paper, when it is near', () => {
-  const s = make([], { profile: L2, plan: past }), v = reqsView(s, D); assert.match(v.now.text, /^Finish one of your two papers by August 1, 2027\.$/); assert.deepEqual(v.now.rows.map((i) => i.id), ['saw', 'sp']);
+  const s = make([], { profile: L2, plan: past }), v = reqsView(s, D); assert.match(v.now.text, /^Finish one of your two papers by August 1, 2027, the other by the end of Spring 2028\.$/); assert.deepEqual(v.now.rows.map((i) => i.id), ['saw', 'sp']);
   assert.match(line(s), /^Finish one of your two papers by August 1, 2027\. Your degree also needs 6 experiential units\.$|^Finish one of your two papers by August 1, 2027\. Your degree also needs 4 experiential units\.$/);
   const ok = make([], { profile: L2, plan: { ...past, [X]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'sp', u: 2 }] } }); assert.equal(reqsView(ok, D).now, null, 'one paper in time'); assert.match(line(ok), /^Your degree still needs .*Supervised Analytic Writing\.$/);
   assert.equal(reqsView(make([], { profile: L2 }), D).now, null, 'nothing is claimed while a finished term is empty'); assert.doesNotMatch(line(make([], { profile: L2 })), /degree|paper|unit/, 'it only asks for what is missing');

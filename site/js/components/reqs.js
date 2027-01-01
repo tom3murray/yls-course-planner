@@ -1,8 +1,9 @@
 // The degree as a short checklist: the units, then what is still open, each with what is missing in a few words. What is done or planned
 // waits in a fold. A line opens what counts for it (components/pick.js). The rules that follow from ordinary course loads sit in one fold until one needs attention.
 import { h, icon, mountIn } from '../lib/dom.js';
-import { audit, dueNow, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
-import { clinicName, conflict, effectiveTerm, isTransfer, isAway, listingOf, LOW, offeringOf, rangeText, rareIn, sections, WEAK } from '../lib/planops.js';
+import { audit, dependsOn, dueNow, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
+export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
+import { clinicName, effectiveTerm, isTransfer, isAway, LOW, rangeText, WEAK } from '../lib/planops.js';
 import { termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
@@ -15,15 +16,6 @@ export const nameOf = (i) => i.name ?? i.title;
 export function progress(i) { // "Done", "Planned", "2 of 6 units"
   const n = i.have + i.planned; if (i.word) { const x = i.word === 'Possible' && i.courses?.find((c) => c.on); return x ? `${clinicName(x.title)} may count` : i.word; } if (i.check) return 'Ask the registrar'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return i.unsure ?? (i.ask ? 'Planned, if the professor agrees' : 'Planned'); if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
   return i.id === 'writingdeadline' ? (i.end ? 'Too late' : 'Not yet') : ['crim', 'torts', 'ccc'].includes(i.id) || !n ? 'Not yet' : `${n} of ${i.need} ${i.id === 'terms' ? 'terms' : 'units'}`;
-}
-// ---- planned, but can one count on it? Every page that says "Planned" asks here.
-/** What a planned course still depends on: {k, text} or null. k 'no': the catalog does not list it. 'section': it is not on next semester's schedule yet. 'run': it may not be offered then. 'in': a place is not free to take. text is for its card. */
-export function dependsOn(e, term, state, D) {
-  if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
-  if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: `Not listed in ${termLabel(term)}` };
-  const c = conflict(e.g, term, null, D) ?? rareIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
-  const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
-  return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs permission' } }[o?.en] ?? null;
 }
 /** "Planned, if you get in", for a requirement that is planned but rests on something that is not settled. null when enough of it is certain. The card of the course says which one it is, and why. */
 function unsureText(i, state, D) {
@@ -38,7 +30,8 @@ const FIRST = (i) => `your first ${/externship/i.test(i.byTitle ?? '') ? 'extern
 export function reopened(was, now) {
   const old = new Map(was.map((i) => [i.id, i])), lost = now.filter((i) => MAIN.concat('graded2').includes(i.id) && i.status === 'short' && !['short', undefined].includes(old.get(i.id)?.status)), ccc = now.find((i) => i.id === 'ccc'), wd = now.find((i) => i.id === 'writingdeadline');
   const due = ccc?.status === 'short' && ccc.by && (lost.includes(ccc) || ccc.by < (old.get('ccc')?.by ?? '9')) ? `${nameOf(ccc)} is due by ${FIRST(ccc)}.` : wd?.status === 'short' && wd.end && old.get(wd.id)?.status !== 'short' ? `Your first paper is due by ${wd.due}.` : '';
-  const names = lost.filter((i) => i !== ccc || !due).map(nameOf); return [names.length && `Open again: ${andList(names)}.`, due].filter(Boolean).join(' ');
+  const e = now.find((i) => i.id === 'exp'), e0 = old.get('exp'), less = e?.status === 'short' && e0?.status === 'short' && e.have + e.planned < e0.have + e0.planned && `${nameOf(e)}: ${e.need - e.have - e.planned} more needed.`; // open before, and now further away
+  const names = lost.filter((i) => i !== ccc || !due).map(nameOf); return [names.length && `Open again: ${andList(names)}.`, less, due].filter(Boolean).join(' ');
 }
 // What an open requirement still lacks, in a few words: "6 more units", "One ethics course, 2 units or more".
 export function missing(i) {
@@ -47,7 +40,7 @@ export function missing(i) {
   if (i.id === 'writingdeadline') return i.end ? `Planned for ${termLabel(i.end)}, due by ${i.due}` : `Due by ${i.due}`;
   if (i.id === 'graded2' && i.over) return `Add another ${termLabel(i.term)} course`;
   if (i.id === 'ccc') return i.missed ? 'Was due by your first clinic' : !i.by ? 'One more course' : i.courses?.length ? `Planned after ${FIRST(i)}, and due by then` : `One more course, by ${FIRST(i)}`;
-  return { crim: i.fit === 'either' ? 'The one you have not taken' : 'One course', torts: 'One course', pr: 'One ethics course, 2 units or more', saw: !n && 'One graded paper, 3 units', sp: !n && 'One more paper, 2 units' }[i.id] || more;
+  return { crim: i.fit === 'either' ? 'The one you have not taken' : 'One course', torts: 'One course', pr: 'One ethics course, 2 units or more', saw: !n && `One graded paper, 3 units${i.until ? `, by the end of ${i.until}` : ''}`, sp: !n && `One more paper, 2 units${i.until ? `, by the end of ${i.until}` : ''}` }[i.id] || more;
 }
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
 const has = (k) => (x) => x.req.includes(k), paper = (id) => (x) => ['yes', 'some'].includes(x.write?.[id].v) && x.gm !== 3 && x.kind !== 'outside' && (x.year ?? x.hi) >= RULES[id], isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
@@ -73,7 +66,7 @@ export function linedUp(wanted, i) {
     if (r.no === id) continue; // marked for a paper it cannot have
     if (ONE_OF[id] ? job !== id || (r.tag !== id && !fits(r)) || (id === 'exp' && r.alone) : !r.g || !fits(r)) continue;
     const k = r.clinic || /fieldwork/i.test(r.title) ? clinicKey(r.title) : r.g ?? r.title, x = out.get(k);
-    x ? Object.assign(x, { u: x.u + r.u, hi: x.hi + r.hi, title: x.title.replace(/:? *\b(fieldwork|seminar)$/i, '') }) : out.set(k, { title: !r.g && PAPER_IDS.includes(r.tag) ? 'a paper without a course' : r.title, u: r.u, hi: r.hi });
+    const may = r.may || !!r.shaky?.includes(id); x ? Object.assign(x, { may: x.may && may, u: x.u + r.u, hi: x.hi + r.hi, title: x.title.replace(/:? *\b(fieldwork|seminar)$/i, '') }) : out.set(k, { title: !r.g && PAPER_IDS.includes(r.tag) ? 'a paper without a course' : r.title, u: r.u, hi: r.hi, may });
   }
   return [...out.values()];
 }
@@ -93,7 +86,7 @@ export function summary({ units: u, open, rest, low }) {
   const all = u.have + u.planned, n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, top = u.hi ?? all, gap = all >= u.need ? '' : top >= u.need ? `up to ${n(u.need - all, 'unit')}` : rangeText(u.need - top, u.need - all);
   const over = rest.filter((i) => i.status === 'over').length, ask = rest.filter((i) => i.check || i.word === 'Check').length, more = [over && `${over} over the limit`, ask && `${ask} to confirm with the registrar`].filter(Boolean).map((t) => `, ${t}`).join('');
   const need = [gap, open.length && n(open.length, 'requirement')].filter(Boolean).join(' and '); if (need) return `${need[0].toUpperCase()}${need.slice(1)} still needed${more}`;
-  const weak = rest.filter((i) => i.status === 'ontrack' && !settledRow(i)).length, planned = u.have < u.need || rest.some((i) => i.status === 'ontrack');
+  const weak = rest.filter((i) => i.id !== 'writingdeadline' && i.status === 'ontrack' && !settledRow(i)).length, planned = u.have < u.need || rest.some((i) => i.status === 'ontrack');
   return `${!planned ? 'Everything is done' : low ? `All planned, but ${termLabel(low)} is under ${LOW} units` : weak ? `All planned, but ${n(weak, 'requirement')} ${weak === 1 ? 'is' : 'are'} not certain` : 'Everything you need is planned'}${more}`;
 }
 const settledRow = (i) => ['done', 'ontrack'].includes(i.status) && !i.check && !i.word && !i.ask && !i.unsure;
@@ -105,7 +98,7 @@ const nowWords = (i, second) => { const n = i.have + i.planned, open = i.status 
 // left, totals, over, settled: every item is in exactly one. Pure, so tests can read it.
 export function reqsView(state, D) {
   const open = openTerms(state, D), canStill = (x, i) => !x.g || !state.profile.start || reach(D.group.get(x.g), PAPER_IDS.includes(i.id) ? open : open.filter((t) => inTime(i, t)), D) > 0; // a course that will not run again in time meets nothing
-  const { items, headline, blank, notes, terms } = audit(state, D), wanted = wantedFor(state, D, items); for (const i of items) if (MAIN.includes(i.id)) { const t = unsureText(i, state, D); if (t) i.unsure = t; } for (const i of items) if (i.status === 'short' && i.id !== 'graded2') i.lined = linedUp(wanted.filter(([x]) => canStill(x, i)), i);
+  const { items, headline, blank, notes, terms } = audit(state, D), wanted = wantedFor(state, D, items); for (const i of items) if (MAIN.includes(i.id)) { const t = unsureText(i, state, D); if (t) i.unsure = t; if (!i.ask && t?.startsWith('Planned, ')) i.text += ` This counts only ${t.slice(9)}.`; } for (const i of items) if (i.status === 'short' && i.id !== 'graded2') i.lined = linedUp(wanted.filter(([x]) => canStill(x, i)), i);
   const due = dueNow(state, D, { items, blank, terms }), units = items.find((i) => i.id === 'units'), rest = items.filter((i) => i !== units), short = rest.filter((i) => i.status === 'short');
   const near = !!headline && !blank.length, totals = near ? [] : short.filter((i) => (TOTALS.includes(i.id) && units.status === 'short') || (i.id === 'graded2' && i.have + i.planned === 0 && !blank.length)); // the second term has no courses yet: nothing to warn about
   // No paper yet is one fact, already said by the two paper requirements. The deadline is a row of its own only when a planned paper comes too late.
@@ -113,10 +106,12 @@ export function reqsView(state, D) {
   // A second term with nothing entered says nothing about graded units. The line at the top asks for its courses.
   const hide = (i) => totals.includes(i) || i === quiet || (i.id === 'graded2' && blank.length > 0 && none('graded2'));
   const gone = quiet && !blank.length && quiet.pen <= D.next, soon = quiet && !blank.length && quiet.pen <= nextTermCode(D.next); // a passed deadline means nothing until the finished terms are filled in
-  const first = late && !(blank.length && late.pen <= D.next) ? late : null, is = first?.pen <= D.next ? 'was' : 'is'; // neither paper is in time yet
-  const told = quiet && (gone || quiet.pen > D.next), paper = (i) => i.id === 'saw' || i.id === 'sp', paperText = told && (gone ? `Written one already? Open it and count it. The first was due by ${quiet.due}.` : `Finish one of your two papers by ${quiet.due}.`);
-  const dress = (i) => ({ ...i, late: (paper(i) && gone) || (i.id === 'writingdeadline' && i.status === 'short'), urgent: i.status === 'short' && !blank.length && (paper(i) && gone ? false : near || (paper(i) && soon)), ...(first && paper(i) && { pen: first.pen, due: first.due }),
-    sub: i.id === 'ccc' && i.by && i.courses?.length && i.status === 'short' ? `Yours comes after ${FIRST(i)}. Move it earlier, or the other one later` : first && paper(i) ? (first.end ? `Your other paper comes too late to be the first, so this one ${is} due by ${first.due}` : `This paper or your other one ${is} due by ${first.due}`) : '',
+  const first = late && !(blank.length && late.pen <= D.next) ? late : null, is = first?.pen <= D.next ? 'was' : 'is', end = state.profile.start ? termLabel(termsOf(state).filter((t) => !isAway(state, t)).at(-1)) : ''; // neither paper is in time yet
+  const told = quiet && (gone || quiet.pen > D.next), paper = (i) => i.id === 'saw' || i.id === 'sp', paperText = told && (gone ? `Written one already? Open it and count it. The first was due by ${quiet.due}.` : `Finish one of your two papers by ${quiet.due}, the other by the end of ${end}.${quiet.could ? ` ${quiet.could === 1 ? 'Your class with a paper does' : `Your ${quiet.could} classes with a paper do`} not count until a professor agrees. Then choose ${quiet.could === 1 ? 'it' : 'one'} here.` : ''}`);
+  // Which of the two papers still has to be the first: this one, unless the other is in time. Also once it has a term, so that the terms on offer do not change under the student.
+  const wd = items.find((i) => i.id === 'writingdeadline'), firstToo = (i) => wd?.ends && !first && wd.pen > D.next && !((wd.ends[i.id === 'saw' ? 'sp' : 'saw'] ?? '9') < wd.pen), until = (i) => paper(i) && i.status !== 'done' && wd?.ends && !first && !firstToo(i);
+  const dress = (i) => ({ ...i, ...(until(i) && { until: end }), ...(paper(i) && firstToo(i) && { pen: wd.pen, due: wd.due }), late: (paper(i) && gone) || (i.id === 'writingdeadline' && i.status === 'short'), urgent: i.status === 'short' && !blank.length && (paper(i) && gone ? false : near || (paper(i) && soon)), ...(first && paper(i) && { pen: first.pen, due: first.due }),
+    sub: i.id === 'ccc' && i.by && i.courses?.length && i.status === 'short' ? `Yours comes after ${FIRST(i)}. Move it earlier, or the other one later` : first && paper(i) ? (first.end ? `Your other paper comes too late to be the first, so this one ${is} due by ${first.due}` : `This paper or your other one ${is} due by ${first.due}${is === 'is' ? `, the second by the end of ${end}` : ''}`) : until(i) ? `Due by the end of ${end}` : '',
     help: gone && paper(i) ? `One of your two papers was due by ${quiet.due}. Written already? Count it below, or add it to the term when you wrote it. If not, ask the registrar before you register for more classes.` : i.missed ? i.text : '' });
   const left = short.filter((i) => !hide(i)).map(dress), over = rest.filter((i) => i.status === 'over');
   // What is due now stands apart from what the degree needs by graduation: {title, text, rows, term}, or null. In the second term those are its own rules, and once they are met one line says so.
@@ -134,13 +129,14 @@ export function courseList(i, onMove) {
   const line = (x) => h('li', h('div.grow', h('strong', x.title), h('span.muted.small', [termLabel(x.term), rangeText(x.u, x.hi), x.why].filter(Boolean).join(' · '))),
     onMove && x.to.map((k) => h('button.btn', { type: 'button', onClick: () => onMove(x, k), 'aria-label': `Count ${x.title} for ${ONE_OF[k]}` }, x.on ? `Count for ${ONE_OF[k]}` : 'Count it here')));
   const part = (title, list) => list.length > 0 && (list.length > 6 ? h('details', h('summary', title), h('ul.plan-pick.reqs-list', list.map(line))) : h('div', h('h3', title), h('ul.plan-pick.reqs-list', list.map(line))));
-  return [part(i.word === 'Possible' ? 'May count' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Counted' : `Counted: ${rangeText(units)}`, on), part('Not counted', off)];
+  return [part(i.word === 'Possible' ? 'May count' : i.unsure && ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Planned' : ['crim', 'torts', 'pr', 'ccc'].includes(i.id) ? 'Counted' : `${i.unsure || i.ask ? 'Planned' : 'Counted'}: ${rangeText(units)}`, on), part('Not counted', off)];
 }
 export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { // reader: someone else's plan, so nothing asks to be filled in
   // all: no fold on a phone
   const el = h('section.reqs', { 'aria-label': 'Degree requirements' }); let last = null, fold = false, shown = whole, met = whole, span = ''; const stay = new Set(), was = new Map(); // was: what each line said, so that a new choice can be shown
   // stay: what was open when the page came up keeps its place once it is planned // shown: the whole list on a phone, where at first only what is urgent shows
-  const says = (i) => i.note || missing(i) || ((i.check || i.word || i.ask || i.unsure) && progress(i));
+  const by = (i) => { const l = [...new Set((i.courses ?? []).filter((c) => c.on).map((c) => clinicName(c.title)))]; return MAIN.includes(i.id) && settledRow(i) && l.length > 0 && `${progress(i)}: ${l.length > 2 ? `${l.length} courses` : andList(l)}`; }; // what meets it
+  const says = (i) => i.note || missing(i) || ((i.check || i.word || i.ask || i.unsure) && progress(i)) || by(i);
   const row = (i) => { const up = MAIN.includes(i.id) && linedText(i), odd = i.check || i.word === 'Check', says_ = !up && says(i), now = up || i.status + (i.by ?? ''), fresh = was.has(i.id) && was.get(i.id) !== now && (up || i.status === 'ontrack' || (i.status === 'short' && !!i.by) || was.get(i.id).startsWith('ontrack')); was.set(i.id, now); return h('li', { 'data-left': !settledRow(i) }, h('button.reqs-row' + (fresh ? '.is-new' : ''), { type: 'button', 'data-s': odd ? 'check' : (up && covered(i)) || (i.status === 'ontrack' && !settledRow(i)) ? 'lined' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
     h('span.reqs-dot', { 'aria-hidden': 'true' }, odd ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', i.label ?? nameOf(i), up ? [' ', h('span.reqs-up', up)] : says_ && [' ', h('span' + (i.id === 'writingdeadline' ? '.is-late' : ''), says_)]), !up && !says_ && h('span.reqs-note', progress(i)), (odd || i.word || i.status === 'short') && icon('right'))); };
   function refresh() {

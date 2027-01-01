@@ -221,7 +221,7 @@ export function mount(el, { D, store }) {
     if (was.status === 'short' && can()) return openPicker({ need: id, now: nextOpen() && reqsView(S(), D).now?.term && ['graded2', 'crim', 'torts'].includes(id) }); // a rule of the second term: next semester's classes
     const body = h('div.stack'); let close;
     const draw = () => { const i = item(); if (!i) return; mountIn(body, h('p', i.help || (i.status === 'short' ? i.step ?? i.text : i.text)), mark(id, i), courseList(i, (c, to) => { move(c, to); body.closest('dialog').querySelector('.dialog-head button').focus(); }),
-      (i.status === 'short' || i.word === 'Possible') && can() && h('p', btn(i.word === 'Possible' ? '' : '.primary', i.word === 'Possible' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
+      (i.status === 'short' || i.word === 'Possible' || (i.unsure && !i.ask)) && can() && h('p', btn(i.status !== 'short' ? '' : '.primary', i.status !== 'short' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
     draw(); close = open(nameOf(was), body); const off = store.subscribe(draw); body.closest('dialog').addEventListener('close', off);
   }
   const missing = (term) => (firstTerm(term) ? P.requiredOf(term).filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);

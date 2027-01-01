@@ -70,6 +70,7 @@
 /* The picker keeps one height, and its search field one place, whatever is found. A course unfolds its history under its row. */
 .plan-dlg.dialog:has(.pick-body){height:92dvh}.plan-dlg:has(.pick-body) .dialog-body{display:grid;min-height:calc(100% - 64px)}.plan-dlg .stack:has(>.pick-body){display:flex;flex-direction:column}.plan-dlg .stack:has(>.pick-body)>.plan-pickfoot{margin-top:auto}
 .plan-dlg .pick-q{position:sticky;top:64px;z-index:1;margin:-6px -4px;padding:6px 4px;background:var(--bg)}.plan-dlg .pick-q:has([hidden]){display:none}.plan-dlg .pick-body :is(li,button,summary){scroll-margin-top:60px}
+.plan-dlg .pick-when .pick-why{flex:1 0 100%;margin:2px 0 0}
 .plan-dlg .pick-body li:has(>.pick-hist){flex-wrap:wrap;gap:0 var(--s3);cursor:pointer}.pick-body li:has(>.pick-hist)>.grow{flex:1 1 0;min-width:0}.pick-body .pick-hist{flex:1 0 100%;cursor:auto;padding:var(--s2) 0 var(--s2) var(--s4)}.pick-body .pick-hist .hg tr:last-child>*{border-bottom:0}
 .pick-name{border:0;padding:3px 0;margin:-3px 0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:4px}.pick-name span{white-space:nowrap}.pick-name .icon{width:14px;height:14px;margin-left:6px;vertical-align:-2px;color:var(--muted)}.pick-name[aria-expanded=true] .icon{rotate:180deg}:is(.pick-body,.plan-have) .pick-misfit{color:var(--accent);font-weight:450}
 @media(hover:hover){.pick-body li:has(>.pick-hist):hover .pick-name{color:var(--link)}}

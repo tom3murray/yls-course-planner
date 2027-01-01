@@ -225,3 +225,13 @@ test('a course counts for a later term when its two most recent terms both did, 
   assert.equal(steady(g(['202303'], ['202403', 'ccc'], ['202503', 'ccc']), 'ccc'), true); assert.equal(steady(g(['202401'], ['202501'], ['202601', 'ccc']), 'ccc'), false, 'new to the list');
   assert.equal(steady(g(['202503', 'ccc'], ['202503']), 'ccc'), false, 'only some sections'); assert.equal(steady(g(['202601', 'ccc']), 'ccc'), true);
 });
+test('a surer course takes over from one that may not count, and the older one is named with why', () => {
+  const t = ['202303', '202403', '202503'], M = mk([['wobbly', { t: '202403', ev: 'Exam Required' }], ['wobbly', { t: '202503', ev: 'Paper Required' }], ...t.map((x) => ['firm', { t: x, ev: 'Paper Required' }]), ['maybe', { t: '202403' }], ['maybe', { t: '202503', req: ['ccc'] }], ...t.map((x) => ['sure', { t: x, req: ['ccc'] }])]);
+  const get = (plan, id) => audit(st(plan), M).items.find((i) => i.id === id), on = (i) => i.courses.filter((c) => c.on).map((c) => c.title);
+  for (const id of ['saw', 'sp']) {
+    const alone = get({ 202703: [{ g: 'wobbly', tag: id }] }, id); assert.equal(alone.word, 'Possible'); assert.deepEqual(on(alone), ['wobbly']);
+    const two = get({ 202703: [{ g: 'wobbly', tag: id }], 202801: [{ g: 'firm', tag: id }] }, id); assert.equal(two.word, undefined, id); assert.deepEqual(on(two), ['firm']); assert.match(two.courses.find((c) => !c.on).why, /Stays in your plan\. A surer paper counts instead/); assert.equal(two.ask, true, 'still only if the professor agrees');
+  }
+  const c = get({ 202703: [{ g: 'maybe' }], 202801: [{ g: 'sure' }] }, 'ccc'); assert.deepEqual(on(c), ['sure']); assert.equal(c.word, undefined); assert.match(c.courses.find((x) => !x.on).why, /A surer course counts instead/);
+  const w = audit(st({ 202703: [{ g: 'firm', tag: 'sp' }] }), M).items.find((i) => i.id === 'writingdeadline'); assert.equal(w.status, 'ontrack'); assert.equal(w.ask, true, 'nor is the date met without that yes');
+});
