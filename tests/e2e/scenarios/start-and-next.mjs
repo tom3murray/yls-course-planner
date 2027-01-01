@@ -30,6 +30,11 @@ export default {
       assert.ok(!(await picks(p)).includes(ev.crn)); assert.equal((await picks(p)).length, 3); assert.equal(await p.locator('.next-missed').isVisible(), false); await p.getByRole('button', { name: 'Undo' }).click(); await add.waitFor();
     }
   },
+  async 'a class one waits for stays in sight on the schedule after another is taken for now, and goes back with one press'(t) {
+    const o = nextOfferings.find((x) => /^Evidence$/.test(x.title)); if (!o) return; const s = await t.open({ state: { ...on([o.crn]), profile: { start: '202603', grad: '202901', joint: false }, bids: { [next]: { status: { [o.crn]: 'wait' } } } } }), p = s.page; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00'));
+    await s.goto('bid'); await p.getByRole('button', { name: /^Take .* for now/ }).first().click(); await t.nav(p, ''); const line = p.locator('.next-missed li'); await line.waitFor(); assert.match(await line.innerText(), /^Waitlisted: Evidence/); assert.equal(await line.getByRole('link').count(), 0, 'its place is taken, so no replacement is offered');
+    await line.getByRole('button', { name: 'Put back Evidence' }).click(); await line.waitFor({ state: 'hidden' }); assert.ok((await picks(p)).includes(o.crn));
+  },
   async 'with a full schedule after add/drop the builder builds, and never opens as backups'(t) {
     const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), l = [of(/^Criminal Law and Administration$/, 'Kahan'), of(/^Administrative Law$/), of(/^Evidence$/)]; if (!l.every(Boolean)) return;
     const s = await t.open({ state: { ...on(l.map((o) => o.crn)), profile: { start: '202603', grad: '202901', joint: false } } }), p = s.page; await p.clock.setFixedTime(new Date(Date.parse(datesFor(next).find((x) => x.id === 'adddrop').end + 'T12:00:00') + 3 * 864e5)); await s.goto();
@@ -58,7 +63,7 @@ export default {
     await s.page.getByRole('button', { name: 'Undo' }).last().click(); assert.deepEqual(await picks(s.page, 1), [b.crn]);
     await more(s.page, 'Try another version'); await s.page.getByRole('button', { name: 'Start empty' }).click(); assert.equal(await tabs.count(), 3); assert.deepEqual(await picks(s.page, 2), []);
     await s.page.reload(); await t.ready(s.page); assert.equal(await tabs.nth(2).getAttribute('aria-pressed'), 'true', 'still open after a reload');
-    await more(s.page, 'Delete Schedule C'); await more(s.page, 'Delete Schedule A'); assert.equal(await tabs.count(), 0, 'one schedule needs no tabs'); assert.deepEqual(await picks(s.page, 0), [b.crn]);
+    await more(s.page, 'Delete Schedule C'); await more(s.page, 'Delete Schedule A'); await tabs.first().waitFor({ state: 'detached' }); assert.equal(await tabs.count(), 0, 'one schedule needs no tabs'); assert.deepEqual(await picks(s.page, 0), [b.crn]);
     await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual([await picks(s.page, 0), await picks(s.page, 1)], [[a.crn], [b.crn]]);
   },
   async 'the schedule page has no rating control'(t) {
