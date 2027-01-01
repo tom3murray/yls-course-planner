@@ -2,7 +2,8 @@
 import { h, mountIn, toast } from '../lib/dom.js';
 import { date, dayIn, termLabel } from '../lib/format.js';
 import { decodeShare, makeBackup, readBackup } from '../lib/share.js';
-import { ROOM, roomOf } from '../lib/planops.js';
+import { ROOM, courseCount, roomOf } from '../lib/planops.js';
+import { totals } from '../lib/schedule.js';
 import { lastCopy, markCopy } from '../lib/copied.js';
 import { removeEvals } from '../lib/evals.js';
 import { moveBox, saveFile } from '../components/share.js';
@@ -10,8 +11,8 @@ import { moveBox, saveFile } from '../components/share.js';
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 /** What a saved state holds, in words a student can check: "4 classes for Spring 2027, 5 courses taken, 6 planned, 1 note". '' when it holds nothing. */
 export function holds(s, D) {
-  const entries = (past) => Object.entries(s.plan).filter(([t]) => (past ? t < D.next : t > D.next)).reduce((k, [, l]) => k + l.length, 0);
-  const lists = (s.sched[D.next]?.list ?? []).filter((l) => l.picks.length), picks = new Set(lists.flatMap((l) => l.picks)).size, taken = entries(true), later = entries(false), room = roomOf(s, D).length, notes = Object.keys(s.notes).length;
+  const entries = (past) => Object.entries(s.plan).filter(([t]) => (past ? t < D.next : t > D.next)).reduce((k, [, l]) => k + courseCount(l, D), 0);
+  const lists = (s.sched[D.next]?.list ?? []).filter((l) => l.picks.length), crns = [...new Set(lists.flatMap((l) => l.picks))], known = crns.map((c) => D.offering.get(`${D.next}-${c}`)).filter(Boolean), picks = totals(known).count + crns.length - known.length, taken = entries(true), later = entries(false), room = courseCount(roomOf(s, D), D), notes = Object.keys(s.notes).length;
   return [picks && `${n(picks, 'class', 'classes')} for ${termLabel(D.next)}${lists.length > 1 ? ` in ${lists.length} schedules` : ''}`, taken && `${n(taken, 'course')} taken`, later && `${n(later, 'course')} planned for later`, room && `${n(room, 'course')} on “${ROOM}”`, s.plans?.list.length > 1 && `${s.plans.list.length} plans`, notes && n(notes, 'note')].filter(Boolean).join(', ');
 }
 // What was here before something else was loaded. It stays in this browser until it is brought back or everything is deleted.

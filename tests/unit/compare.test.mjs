@@ -11,7 +11,7 @@ test('exams on one day, at one time and on consecutive days', () => {
   let id = 0; const x = (s, at = 540, k = 'SE', e) => ({ id: String(++id), t: term, title: 'T', ex: { k, s, at, h: 3, e } });
   assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-07')]), []);
   assert.deepEqual(examDays([x('2027-04-30'), x('2027-05-01')]), ['Exams on consecutive days, April 30 and May 1']);
-  assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', 840)]), ['Two exams on the same day, May 5']);
+  assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', 840)]), ['Exams on the same day, May 5']);
   assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', 600), x('2027-05-06'), x('2027-05-07')]), ['Exams at the same time on May 5', 'Exams on 3 days in a row, May 5 to May 7']);
   assert.deepEqual(examDays([x('2027-05-05'), x('2027-05-05', null, 'SS', '2027-05-19'), { id: 'z', t: term, title: 'U', exu: 'Scheduled' }]), [], 'the student picks the day, or there is none yet');
 });

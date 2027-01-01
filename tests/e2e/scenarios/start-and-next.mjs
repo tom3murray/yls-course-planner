@@ -1,4 +1,5 @@
 import { assert, seeded, sample, next, data, stateOf, mainText, nextOfferings, clashingPair } from '../helpers.mjs';
+import { encodeShare } from '../../../site/js/lib/share.js';
 import { datesFor } from '../../../site/js/lib/bids.js';
 
 // A student with these classes on schedules A, B and C.
@@ -79,7 +80,7 @@ export default {
     const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(), press = (name) => d.getByRole('button', { name, exact: true }).click(); await start();
     assert.match(await lead.innerText(), /^3 different schedules\. Each has Criminal Law/); await d.getByText('Papers, exams, units, class size').click(); await press('2'); await press('Friday'); await d.getByLabel('No class before').selectOption('600'); await press('31 or more');
     assert.match(await lead.innerText(), /with at most 2 exams, no class before 10 AM, no class on Friday, and large graded classes\./);
-    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d+\s+units\s+(No\s+exams|[12]\s+exams?)\s+\d+( to \d+)?\s+enrolled last time/); assert.match(c, /\d+ enrolled in (Fall|Spring) 20\d\d[^\n]*\s+(\d+ seats in (Fall|Spring) 20\d\d\s+)?Graded/); }
+    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d+\s+units\s+((No\s+exams|[12]\s+exams?)\s+(\d\s+exam or paper\s+)?|\d\s+exam or paper\s+)\d+( to \d+)?\s+enrolled last time/); assert.match(c, /\d+ enrolled in (Fall|Spring) 20\d\d[^\n]*\s+(\d+ seats in (Fall|Spring) 20\d\d\s+)?Graded/); }
     await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByLabel('No class before').inputValue(), '600'); for (const name of ['Friday', '2', '31 or more']) assert.equal(await d.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
     for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await press(name); assert.match(await lead.innerText(), /^Nothing fits with/);
     await d.locator('.sg-out .row button').first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); const first = await picks(s.page); assert.ok(first.length);
@@ -111,7 +112,7 @@ export default {
   async 'the builder asks for papers and a latest hour, divides words, and a name that cannot be taken says why'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }), lead = d.locator('.sg-out p').first(); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click();
     await d.getByLabel('No class after').selectOption('1080'); await d.getByText('Papers, exams, units, class size').click(); await d.getByLabel('More papers than exams').check(); assert.match(await lead.innerText(), /with more papers than exams and no class after 6 PM/);
-    for (const c of await d.locator('.sg-sum').allInnerTexts()) { const [, e, x] = /(No|\d+)\s+exams?\s+(\d+)\s+papers?/.exec(c); assert.ok(+x > (+e || 0), c); } await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); assert.equal(await d.getByLabel('No class after').inputValue(), '1080'); assert.ok(await d.getByLabel('More papers than exams').isChecked());
+    for (const c of await d.locator('.sg-sum').allInnerTexts()) { const k = (re) => +(re.exec(c)?.[1] ?? 0); assert.ok(k(/(\d+)\s+papers?\b/) + k(/(\d+)\s+exam or paper/) > k(/(\d+)\s+exams?\b(?! or)/), c); } await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); assert.equal(await d.getByLabel('No class after').inputValue(), '1080'); assert.ok(await d.getByLabel('More papers than exams').isChecked());
     const yl = nextOfferings.find((o) => o.yl && data.group.get(o.g).yl?.from === 'fall' && o.prof.length === 1 && nextOfferings.filter((x) => x.prof.includes(o.prof[0])).length === 1); if (yl && next.endsWith('01')) { await d.getByLabel(/^Interested in/).fill(yl.prof[0]); await d.getByText('Only for students who took the first half in fall').waitFor(); assert.ok((await d.locator('.sg-missed').innerText()).includes(yl.title)); assert.equal(await d.getByText('No class in').count(), 0); }
     await d.getByLabel(/^Interested in/).fill('immigration housing'); await d.getByText(/“immigration”/).first().waitFor(); await d.getByText(/“housing”/).first().waitFor(); assert.equal(await d.getByText('“immigration housing”').count(), 0);
   },
@@ -174,6 +175,21 @@ export default {
     }
     await to(start); await s.goto('next/en=limited'); await s.page.getByRole('searchbox').fill(o.title); await s.page.locator('.offer-title', { hasText: o.title }).first().click(); const way = s.page.locator('.offer-stage'); await way.locator('strong').waitFor();
     assert.match(await way.innerText(), /Bidding is over\.|You can still apply/);
+  },
+  async 'exam or paper, a clinic with its fieldwork and the name of the schedule are the same on every page'(t) {
+    const crim = nextOfferings.find((o) => /^criminal law and adm/i.test(o.title) && o.m.length), ok = (l, o) => l.every((x) => x.g !== o.g && !x.m.some((m) => o.m.some((n) => m[0] === n[0] && m[1] < n[2] && n[1] < m[2])));
+    const byCrn = (c) => data.offering.get(`${next}-${c}`), seminar = nextOfferings.find((o) => o.pair?.length === 1 && o.m.length && ok([crim], o) && byCrn(o.pair[0]) && [byCrn(o.pair[0])].some((f) => !f.m.length && /fieldwork/i.test(f.title) && f.pair?.[0] === o.crn) && nextOfferings.filter((x) => /paper option/i.test(x.ev) && ok([crim, o], x)).length > 1), A = [crim];
+    for (const o of nextOfferings) if (A.length < 3 && /paper option/i.test(o.ev) && ok([...A, seminar], o)) A.push(o); const field = byCrn(seminar.pair[0]), ids = [...A, seminar, field].map((o) => o.crn);
+    const state = (active) => ({ v: 1, sched: { [next]: { active, list: [{ name: 'A', picks: ids }, { name: 'B', picks: [crim.crn] }, { name: 'C', picks: [] }] } } });
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: state(0) }), p = s.page; await s.goto(); assert.equal(await p.locator('.week-loose').innerText(), `No set time: ${field.title}`); await p.getByRole('button', { name: 'Schedule A, 4 classes' }).waitFor();
+      await p.getByRole('button', { name: 'Compare', exact: true }).click(); assert.equal(await p.locator('[data-row=exams] .cmp-lead').first().innerText(), '1 exam, 2 exam or paper'); assert.equal(await p.locator('[data-row=classes] td').first().locator('li').count(), 4); await p.keyboard.press('Escape');
+      await p.getByRole('button', { name: 'More' }).first().click(); await p.getByText('Add to calendar').click(); const d = p.getByRole('dialog', { name: 'Add Schedule A to calendar' }); assert.ok((await d.innerText()).includes(`no time is set: ${field.title}.`));
+      const [file] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]); assert.match(file.suggestedFilename(), /^yls-(spring|fall)-\d{4}-schedule-a\.ics$/); await p.keyboard.press('Escape');
+      await s.goto('changes'); assert.match(await p.locator('main').innerText(), /the 4 classes on Schedule A|^(?![^]*No change to)/); await s.goto(''); await s.goto('changes'); assert.doesNotMatch(await p.locator('main').innerText(), /last visit/, 'still the first visit');
+    }
+    const link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: ids, name: 'A' }); // the very schedule one has, opened by someone who is on another one
+    for (const active of [0, 1, 2]) { const s = await t.open({ width: active ? 390 : 1280, height: 844, state: state(active) }); await s.goto(link); await s.page.getByRole('button', { name: 'Compare', exact: true }).click(); const text = await s.page.getByRole('dialog', { name: 'Compare with my schedule' }).innerText(); assert.ok(text.includes(`You share ${crim.title}.`) && text.includes('Schedule B'), text); }
   },
   async 'two of my schedules can be compared and opened'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;

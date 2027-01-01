@@ -243,6 +243,8 @@ const sameHalf = (f, s) => f.g !== s.g && f.season === s.season && (!f.tag || f.
 /** The fieldwork that shares the card of its seminar `e` in the list `l`, or null. It has a card of its own once the student has noted something else about it. */
 export const halfWith = (e, l, D) => { const o = e.g && !/fieldwork/i.test(titleOf(e, D)) && halfOf(e.g, D); return (o && l.find((x) => x.g === o.id && sameHalf(x, e))) || null; };
 /** Is this the fieldwork that stands on its seminar's card? */
+/** How many courses a list shows: a clinic with its fieldwork is one. */
+export const courseCount = (l, D) => l.filter((e) => !isTucked(e, l, D)).length;
 export const isTucked = (e, l, D) => { const o = e.g && /fieldwork/i.test(titleOf(e, D)) && halfOf(e.g, D); return !!o && l.some((x) => x.g === o.id && sameHalf(e, x)); };
 const spots = (s, D) => { const { placed, shown } = roomParts(s, D), m = new Map(); for (const e of shown) if (e.g) m.set(e.g, e.season); for (const [g, x] of placed) if (!m.has(g)) m.set(g, x.taken ? 'taken' : x.term); return (g) => m.get(g) ?? ''; };
 /** Wraps a change to the plan: when one half of a clinic is added, moved or taken out, the other half goes along, unless it stands somewhere else by the student's own choice.

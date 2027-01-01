@@ -32,10 +32,11 @@ export const isNew = (e, seen) => !seen || shownAt(e) > seen;
 /** The time up to which the student has seen changes once they have seen this list. */
 export const latestAt = (entries, D) => entries.reduce((a, e) => (shownAt(e) > a ? shownAt(e) : a), D.checkedAt ?? '');
 export const markSeen = (store, at) => store.update('changes seen', (s) => { const p = (s.prefs.changes ??= {}); if (!p.seen || p.seen < at) p.seen = at; });
-/** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked. */
+/** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked.
+ *  `again` in the saved state: the page was open on an earlier occasion, hours ago. Until then no sentence says "since your last visit". */
 export function visit(store, all, D, now = Date.now()) {
   const p = store.get().prefs.changes ?? {}, same = now - (p.on ?? 0) < 18e5, from = (same ? p.from : p.seen) ?? null, at = latestAt(all, D);
-  store.update('changes seen', (s) => { s.prefs.changes = { ...p, seen: p.seen > at ? p.seen : at, from, on: now }; });
+  store.update('changes seen', (s) => { s.prefs.changes = { ...p, seen: p.seen > at ? p.seen : at, from, on: now, again: !!p.again || (!!p.on && now - p.on > 144e5) }; });
   return from;
 }
 /** How many changes since the last visit are to classes in the student's schedules. For a badge: never throws, and 0 when unsure. */

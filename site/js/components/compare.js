@@ -2,14 +2,16 @@
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
 import { DAYS_LONG, termLabel, workWords } from '../lib/format.js';
-import { n, totals, withUnits, waitWords, conflicts, examDays, freeDays } from '../lib/schedule.js';
+import { n, totals, withUnits, waitWords, conflicts, examDays, freeDays, hasExam } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
 import { audit } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
 import { wayOf } from '../lib/catches.js';
-import { nameOf, hasExam, examWhen } from './offer.js';
+import { eitherWay, mustWrite, workLine } from '../lib/exams.js';
+import { wholeOf } from '../lib/filters.js';
+import { nameOf, asLines, examWhen } from './offer.js';
 import { nameOf as reqName } from './reqs.js';
 import { tones, shortTitle } from './week.js';
 import { miniWeek } from './suggest.js';
@@ -42,20 +44,21 @@ export function compareRows(cols, { D, state, term, texts }) {
     return { id, title, cells, same: cells.every((c) => print(c) === print(cells[0])) };
   };
   // After the first row the names students use are enough, unless two classes would read the same.
-  const names = new Map(cols.map((c) => { const l = c.os.map((o) => shortTitle(o.title)); return [c.os, new Map(c.os.map((o, i) => [o, l.indexOf(l[i]) === l.lastIndexOf(l[i]) ? l[i] : o.title]))]; }));
+  const rows = new Map(cols.map((c) => [c, asLines(c.os, D)])), titleIn = (c, o) => (c.os.includes(wholeOf(o, D).half) ? wholeOf(o, D).title : o.title); // a clinic is one class here too: its seminar with its fieldwork
+  const names = new Map(cols.map((c) => { const l = rows.get(c).map((o) => shortTitle(titleIn(c, o))); return [c.os, new Map(c.os.map((o) => { const s = shortTitle(titleIn(c, o)); return [o, !/fieldwork/i.test(o.title) && l.indexOf(s) === l.lastIndexOf(s) ? s : titleIn(c, o)]; }))]; }));
   const name = (c, o) => names.get(c.os).get(o), none = (l, words) => (l.length ? '' : words);
-  const grouped = (c, words, order = []) => { const m = new Map(); for (const o of c.os) { const w = words(o); if (w) m.set(w, [...(m.get(w) ?? []), name(c, o)]); } const at = (w) => (order.indexOf(w) + 1 || 99); return [...m].sort((a, b) => at(a[0]) - at(b[0])).map(([w, l]) => ({ key: w, text: w, sub: l.sort().join(', ') })); };
+  const grouped = (c, words, order = []) => { const m = new Map(); for (const o of rows.get(c)) { const w = words(o); if (w) m.set(w, [...(m.get(w) ?? []), name(c, o)]); } const at = (w) => (order.indexOf(w) + 1 || 99); return [...m].sort((a, b) => at(a[0]) - at(b[0])).map(([w, l]) => ({ key: w, text: w, sub: l.sort().join(', ') })); };
   const clash = (c) => conflicts(c.os).map(([a, b]) => (a.g === b.g ? `Two sections of ${a.title}` : `${name(c, a)} and ${name(c, b)}`));
   const section = (o) => nameOf(o, D).slice(o.title.length).replace(/^ \(|\)$/g, ''); // said only where the schedules have different sections of a course
   return [
-    row('classes', 'Classes', (c) => ({ items: c.os.map((o) => ({ key: o.crn, text: o.title, sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : '', g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
+    row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : '', g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
-    row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status)), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
+    row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const at = (o) => (o.ex ? o.ex.s + String(o.ex.at ?? 9999).padStart(4, '0') : 'z'), l = c.os.filter(hasExam).sort((a, b) => at(a).localeCompare(at(b)));
-      return { lead: l.length ? n(l.length, 'exam') : 'None', bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}` })) }; }, true),
-    row('papers', 'Papers', (c) => { const l = c.os.filter((o) => ['Paper', 'Short papers', 'Exam and paper'].includes(workWords(o))); return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam' }[workWords(o)] ?? '' })) }; }),
+      return { lead: workLine(c.os), bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${eitherWay(o) ? ', or a paper' : ''}` })) }; }, true),
+    row('papers', 'Papers', (c) => { const l = [...c.os.filter(mustWrite), ...c.os.filter(eitherWay)]; return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam', 'Exam or paper': 'Or the exam' }[workWords(o)] ?? '' })) }; }),
     row('days', 'Days without class', (c) => { const timed = c.os.some((o) => o.m.length), free = freeDays(c.os), loose = c.os.filter((o) => !o.m.length).map((o) => name(c, o)); return { lead: !timed ? '' : free.length ? and(free.map((d) => DAYS_LONG[d])) : 'None', notes: loose.length ? [`No set time: ${loose.join(', ')}`] : [] }; }),
-    row('sizes', 'Class size', (c) => ({ lead: none(c.os, 'None'), items: c.os.map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null, was: /seats/.test(last.was) ? '' : last.was }) : o.cap ? `No past enrollment, ${n(o.cap, 'seat')} in ${termLabel(term)}` : 'No past enrollment', note: last && o.cap ? `${n(o.cap, 'seat')} in ${termLabel(term)}` : '' }; }) })), // what is past and what is now, each with its term
+    row('sizes', 'Class size', (c) => ({ lead: none(c.os, 'None'), items: rows.get(c).map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null, was: /seats/.test(last.was) ? '' : last.was }) : o.cap ? `No past enrollment, ${n(o.cap, 'seat')} in ${termLabel(term)}` : 'No past enrollment', note: last && o.cap ? `${n(o.cap, 'seat')} in ${termLabel(term)}` : '' }; }) })), // what is past and what is now, each with its term
     sizesLoaded() && row('honors', 'Honors', (c) => { const items = grouped(c, (o) => curve(o, { last: lastSize(o, D) }).short); return { lead: none(items, 'Not stated'), items }; }),
     row('enroll', 'Permission or limited seats', (c) => { const items = grouped(c, (o) => wayOf(o, { D, state, html: texts?.[o.crn] })?.text, ['Needs the professor’s permission', 'Needs the professor’s permission and an application', 'Needs an application']); return { lead: none(items, 'None'), items }; }),
     row('degree', 'Degree requirements met', (c) => { const items = degree(c.i, { D, state, term }); return { lead: none(items, 'None'), items }; }),
