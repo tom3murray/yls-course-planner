@@ -28,13 +28,13 @@ export function icon(name, label) {
   p.setAttribute('d', ICONS[name] ?? ''); s.append(p); return s;
 }
 // ---- messages. Each layer (the page, and every open dialog, which blocks the page beneath it) has one permanent live area.
-function layer(host) {
+function layer(host, head = host) {
   const say = h('p.sr-only', { role: 'status', 'aria-live': 'polite' }), box = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
-  host.append(say, box); return { say, box };
+  host.append(say); head.append(box); return { say, box };
 }
 let page = null;
 const base = () => (page?.box.isConnected ? page : (page = layer(document.body)));
-const top = () => stack.at(-1)?.layer ?? base();
+const top = () => stack.findLast((x) => !x.side)?.layer ?? base(); // a panel beside the page speaks where the page does
 if (typeof document !== 'undefined' && document.body) base();
 let speaking;
 // Tells screen readers something that the page shows without words. Not visible.
@@ -50,7 +50,7 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
   const undo = action?.label === 'Undo', act = () => { action.onClick(); hide(); if (undo) announce('Undone.'); }, hint = undo && !hinted; if (undo) { last = act; hinted = true; }
   const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
-  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 5000); };
+  const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
   t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
   t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));
@@ -133,7 +133,7 @@ export function dialog(title, body, { wide, side, key = title } = {}) {
   d.addEventListener('pointerdown', (e) => { down = e.target; });
   d.addEventListener('click', (e) => { if (!side && e.target === d && down === d && performance.now() - now > 400) close(); }); // not on the second half of a double click
   d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
-  me.layer = layer(d); document.body.append(d);
+  me.layer = layer(d, d.firstChild); document.body.append(d);
   if (matchMedia('(max-width:760px) and (pointer:coarse)').matches) for (const e of d.querySelectorAll('input[autofocus]')) { e.removeAttribute('autofocus'); const t = d.querySelector('h2'); t.tabIndex = -1; t.setAttribute('autofocus', ''); } // the keyboard waits until it is asked for
   side ? d.show() : d.showModal(); stack.push(me); lock(from); settle(); return close;
 }

@@ -79,6 +79,10 @@ export const DIVIDED = {
   'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork-collective-representation': 'advanced-worker-and-immigrant-rights-advocacy-clinic-fieldwork',
   'housing-clinic-seminar': 'housing-and-community-development-seminar',
   'community-and-economic-development-clinic-seminar': 'housing-and-community-development-seminar',
+  'intellectual-property-the-law-and-political-economy-of-scientific-and-cultural-production': 'intellectual-property',
+  'rule-of-law-clinic-fieldwork': 'rule-of-law-clinic',
+  'role-of-the-modern-general-counsel': 'critical-role-of-the-general-counsel',
+  'reading-group-asian-pacific-americans-and-the-law-identity-community-movements': 'reading-group-apas-and-the-law',
 };
 // Renames the scraper found by itself (data/aliases.json): same term, same CRN, new title. Same rules as above.
 let auto = {};
