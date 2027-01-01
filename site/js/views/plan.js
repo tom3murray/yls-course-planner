@@ -111,10 +111,10 @@ export function mount(el, { D, store }) {
     const g = D.group.get(e.g); return g && (term === ROOM || term > D.next) ? whoLine(g, term === ROOM ? e.season : seasonOf(term), D, term === ROOM ? null : term) : [];
   };
   function card(e, i, term, all) {
-    const flag = notes(e, term, all)[0], prof = P.offeringOf(e, term, D)?.prof ?? [], room = term === ROOM, sub = [...(prof.length || (room && flag && !e.prof && !D.group.get(e.g).off.some((o) => seasonOf(o.t) === e.season)) ? [] : whoOf(e, term)), e.tag && COUNTS_SHORT[e.tag]].filter(Boolean), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = P.titleOf(e, D), show = () => openCard(term, i);
+    const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = P.offeringOf(e, term, D)?.prof ?? [], room = term === ROOM, sub = [...(prof.length || (room && flag && !e.prof && !D.group.get(e.g).off.some((o) => seasonOf(o.t) === e.season)) ? [] : whoOf(e, term)), e.tag && COUNTS_SHORT[e.tag]].filter(Boolean), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = P.titleOf(e, D), show = () => openCard(term, i);
     return h('li' + (open_ && !room ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, 'data-drag': leaves(term), onClick: show, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } } },
     h('span.plan-line', h('span', h('strong', P.titleOf(e, D)), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', (room || !open_) && h('span.plan-u', P.rangeText(u.v, u.max).split(' ')[0], h('span.sr-only', u.v === 1 && u.max === 1 ? ' unit' : ' units'))),
-    sub.length > 0 && h('span.plan-sub', sub.map((x) => [h('span', x), ' '])), flag && (flag.clash ? flagged(flag.clash) : h('span.plan-flag', flag.text)), !room && !flag?.clash && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D)), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
+    sub.length > 0 && h('span.plan-sub', sub.map((x) => [h('span', x), ' '])), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), !room && !flag && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D)), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
     open_ && !room && h('select.plan-units-now' + (u.v === u.max ? '' : '.is-open'), { 'aria-label': `Units for ${t}`, 'data-f': `${term}|${i}|u`, onChange: (ev) => { const v = ev.target.value; act('', dropUnits(term, i, v)); } }, unitOptions(e, u, 'Choose ')));
   }
 
@@ -249,7 +249,8 @@ export function mount(el, { D, store }) {
     const y = page.querySelector(where)?.getBoundingClientRect().top; page.style.minHeight = page.offsetHeight + 'px'; dropping = true; try { fn(); } finally { dropping = false; } const now = page.querySelector(where)?.getBoundingClientRect().top; if (y != null && now != null && Math.abs(now - y) > 1) scrollBy({ top: now - y, behavior: 'instant' }); };
   const bar = (x) => { // on a phone the terms are off screen: while a course is held, they wait at the top edge
     if (!matchMedia('(max-width:760px)').matches) return null; const to = [...targets(x.term, x.e), ...(x.term === ROOM ? [] : [ROOM])];
-    const el = h('div.plan-bar', { 'aria-hidden': 'true' }, to.map((t) => h('span', { 'data-to': t }, t === ROOM ? P.ROOM : placeName(t).split(' ').map((x) => h('b', x)), t !== ROOM && clash(x.e, t) && icon('warn'))), [...new Set(to.map((t) => t !== ROOM && clash(x.e, t)?.short).filter(Boolean))].map((w) => h('p', icon('warn'), w))); page.append(el); return el;
+    const why = [...new Set(to.map((t) => t !== ROOM && clash(x.e, t)?.short).filter(Boolean))];
+    const el = h('div.plan-bar', { 'aria-hidden': 'true' }, to.map((t) => h('span', { 'data-to': t }, t === ROOM ? P.ROOM : placeName(t).split(' ').map((x) => h('b', x)), t !== ROOM && clash(x.e, t) && icon('warn'))), why.length > 0 && h('p', icon('warn'), why.join('. '))); page.append(el); return el;
   };
   const sayWhy = (x) => { // before the drop, each place where the course or its professor does not fit says why
     const hints = [], put = (el, c) => { if (!el || !c) return; const k = flagged(c); k.classList.add('plan-hint'); k.setAttribute('aria-hidden', 'true'); el.append(k); hints.push(k); };
