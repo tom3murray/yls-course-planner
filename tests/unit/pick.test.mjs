@@ -1,4 +1,4 @@
-// The requirement picker: one line per course, regular ones first, and what is lined up (site/js/components/pick.js, reqs.js).
+// The requirement picker: one line per course, regular ones first, and what is chosen (site/js/components/pick.js, reqs.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
 import { lines, inOrder, bySemester } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, tally, clinicKey } from '../../site/js/components/reqs.js';
@@ -21,11 +21,12 @@ test('titles of one clinic share a key', () => {
 });
 test('the professor is told by semester', () => { assert.deepEqual(bySemester(D.group.get('trial'), D), ['Fall: last with Ann Bell']); });
 const wanted = (...room) => { const s = want(...room); return wantedFor(s, D, audit(s, D).items); }, up = (i, ...room) => linedUp(wanted(...room), i);
-test('what is lined up is told in one line, with what is still needed', () => {
-  assert.equal(linedText(exp, up(exp, { g: 'trial' })), 'Trial Practice lined up, 2 more units needed'); assert.equal(covered(exp, up(exp, { g: 'trial' })), false);
-  const two = up(exp, { g: 'trial' }, { g: 'housing-seminar' }, { g: 'housing-field' }); assert.equal(linedText(exp, two), '2 courses lined up'); assert.equal(covered(exp, two), true); assert.match(linedText(exp, two, (l) => l.join(' and ')), /Trial Practice/);
-  assert.equal(linedText({ id: 'ccc', by: '202801' }, [{ title: 'A', u: 2, hi: 2 }]), 'A lined up, needed by Spring 2028'); assert.equal(linedText(exp, []), '');
-  const saw = { id: 'saw', need: 3, have: 0, planned: 0 }; assert.equal(up(saw, { g: 'trial' }).length, 0); assert.equal(up(saw, { g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' }).length, 1);
+test('what is chosen is told in one line, with what is still needed', () => {
+  assert.equal(linedText(exp, up(exp, { g: 'trial' })), 'Chosen: Trial Practice. 2 more units needed'); assert.equal(covered(exp, up(exp, { g: 'trial' })), false);
+  const two = up(exp, { g: 'trial' }, { g: 'housing-seminar' }, { g: 'housing-field' }); assert.equal(linedText(exp, two), 'Chosen: 2 courses. Not in a term yet'); assert.equal(covered(exp, two), true);
+  assert.equal(linedText({ id: 'ccc', by: '202801' }, [{ title: 'A', u: 2, hi: 2 }]), 'Chosen: A. Needed by Spring 2028'); assert.equal(linedText(exp, []), '');
+  const saw = { id: 'saw', need: 3, have: 0, planned: 0 }; assert.equal(up(saw, { g: 'trial' }).length, 0); assert.equal(up(saw, { g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' }).length, 1); assert.equal(linedText(saw, up(saw, { g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' })), 'Chosen: a paper without a course. Not in a term yet');
+  const one = want({ g: 'trial' }); assert.deepEqual(audit(one, D).items, audit(want(), D).items, 'without a term it adds no units and meets nothing');
 });
 test('a course that is only wanted counts for one requirement, so that the most are covered', () => {
   const pr = { id: 'pr', need: 2, have: 0, planned: 0 }, t = (i, ...room) => up(i, ...room).map((x) => x.title);
@@ -36,7 +37,7 @@ test('a course that is only wanted counts for one requirement, so that the most 
 });
 test('the summary counts every line once', () => {
   const l = (n) => Array.from({ length: n }, () => ({ title: 'A', u: 2, hi: 2 })), row = (status, x) => ({ id: 'exp', need: 6, have: 0, planned: 0, status, ...x });
-  assert.equal(tally([row('done'), row('ontrack'), row('short', { lined: l(3) }), row('short', { lined: l(1) }), row('short')]), '1 done, 1 planned, 1 in Want to take, 2 still needed');
+  assert.equal(tally([row('done'), row('ontrack'), row('short', { lined: l(3) }), row('short', { lined: l(1) }), row('short')]), '1 done, 1 planned, 1 chosen, 2 still needed');
 });
 test('regular means a semester one can count on', () => {
   const of = (...ts) => regularity({ off: ts.map((t) => ({ t })) }, D).regular;

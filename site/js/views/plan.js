@@ -196,7 +196,7 @@ export function mount(el, { D, store }) {
     (await import('../components/pick.js')).openPick(x, { D, store, search, open, list, ROOM, whole, later: x.need || term > D.next ? later() : free(), nextOpen: nextOpen(), dropIn, change, openCustom, sayHits, say, schedName, move, mark });
   }
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
-    const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && (later().length || nextOpen()), was = item();
+    const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item();
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
     if (was.status === 'short' && can()) return openPicker({ need: id });
     const body = h('div.stack'); let close;
