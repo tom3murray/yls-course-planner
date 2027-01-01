@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as fake from './server.mjs';
 
+// The altered catalogs are of 2027, and so is the day these tests run on, whenever that is. The programs they start get it from YLS_SHIFT.
+if (!process.env.YLS_SHIFT) await import('../clock.mjs');
 /** Stands in for Playwright's browser: opens the address, makes the requests the catalog's page makes, and nothing else. */
 export async function launch() {
   const browser = { async newPage() { return page(); }, async close() {} };
@@ -41,10 +43,14 @@ export async function launch() {
   return browser;
 }
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = JSON.parse(await readFile(new URL('catalog.json', import.meta.url), 'utf8')), config = JSON.parse(await readFile(join(root, 'scraper/config.json'), 'utf8'));
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = JSON.parse(await readFile(process.env.CHAOS_CATALOG ?? new URL('catalog.json', import.meta.url), 'utf8')), config = JSON.parse(await readFile(join(root, 'scraper/config.json'), 'utf8'));
 const hook = 'data:text/javascript,' + encodeURIComponent(`import { registerHooks } from 'node:module'; registerHooks({ resolve: (s, c, next) => (/(^|\\/)browser\\.mjs$/.test(s) ? { url: ${JSON.stringify(import.meta.url)}, shortCircuit: true } : next(s, c)) });`);
 // The clock of a run can be moved: YLS_SHIFT is in milliseconds.
-const clock = 'data:text/javascript,' + encodeURIComponent('const R = Date, d = +process.env.YLS_SHIFT || 0; if (d) globalThis.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + d); } static now() { return R.now() + d; } };');
+const today = Date.now() - Object.getPrototypeOf(Date).now();
+export const shifted = (shift = 0) => String(Math.round(today + shift));
+export const clock = 'data:text/javascript,' + encodeURIComponent('const R = Date, d = +process.env.YLS_SHIFT || 0; if (d) globalThis.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + d); } static now() { return R.now() + d; } };');
+// The reader can be stopped dead just before it saves its n-th file: YLS_STOP.
+const stop = 'data:text/javascript,' + encodeURIComponent("import fs from 'node:fs/promises'; import { syncBuiltinESMExports } from 'node:module'; const r = fs.rename; let n = 0; fs.rename = async (a, b) => { if (++n === +process.env.YLS_STOP) process.kill(process.pid, 'SIGKILL'); return r(a, b); }; syncBuiltinESMExports();");
 export const OLD = '2026-12-01T00:00:00.000Z', T = '202701';
 export const copy = () => structuredClone(base);
 
@@ -71,15 +77,15 @@ export async function world() {
   await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: OLD, parts: { courses: { at: OLD }, exams: { at: OLD } }, terms: [T, '202603', '202601'].map((code) => ({ code, label: base[code].label })) }));
   const json = async (f) => JSON.parse(await readFile(at(f), 'utf8'));
   const publish = async (shift = 0) => {
-    const env = { RAW_DIR: raw, OUT_DIR: out, YLS_SHIFT: String(shift) }, built = await run('scripts/build-data.mjs', env); if (built.code) return { crash: 'build', out: built.out };
+    const env = { RAW_DIR: raw, OUT_DIR: out, YLS_SHIFT: shifted(shift) }, built = await run('scripts/build-data.mjs', env); if (built.code) return { crash: 'build', out: built.out };
     const good = await run('tests/data-integrity.mjs', env); if (good.code) return { crash: 'integrity', out: good.out };
     return { core: await json('out/core.json'), desc: async (t) => json(`out/desc-${t}.json`), changes: (await json('out/changes.json')).entries };
   };
-  const read = async (data, { tap, shift = 0, ...mode } = {}, more = {}) => {
+  const read = async (data, { tap, shift = 0, stopAt, ...mode } = {}, more = {}) => {
     const srv = await fake.fakeCatalog(data, mode), front = tap && await tapped(srv.url, tap);
     await writeFile(at('config.json'), JSON.stringify({ ...config, urls: [(front ?? srv).url], allowedHosts: ['127.0.0.1'], probes: [], attempts: 1, retryMs: 20, openMs: 1500, waitMs: 1500, examMs: 1200, requestMs: 1500, ...more }));
     await rm(at('outcome.json'), { force: true });
-    const r = await run('scraper/scrape.mjs', { DATA_DIR: at('data'), CATALOG_CONFIG: at('config.json'), OUTCOME_FILE: at('outcome.json'), CATALOG_LOCAL: '1', YLS_SHIFT: String(shift) }, ['--import', hook]);
+    const r = await run('scraper/scrape.mjs', { DATA_DIR: at('data'), CATALOG_CONFIG: at('config.json'), OUTCOME_FILE: at('outcome.json'), CATALOG_LOCAL: '1', YLS_SHIFT: shifted(shift), YLS_STOP: String(stopAt ?? '') }, ['--import', hook, ...(stopAt ? ['--import', stop] : [])]);
     await front?.stop(); await srv.stop();
     return { ...r, outcome: await json('outcome.json').catch(() => ({ ok: false, cause: 'died', detail: r.out.slice(-300), notes: [] })), ...(await publish(shift)), scrapeOut: r.out };
   };

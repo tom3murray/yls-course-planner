@@ -14,7 +14,11 @@ const KINDS = {
   work: { field: 'evalType', words: table(EVALS), name: 'exam or paper type', none: '' },
 };
 const STORED = new Map(REQS.toReversed().map(([l, t]) => [t, l])); // tag -> the label we store
-const negates = (label) => /\b(not|no longer|never|except|without|non|only if|unless|former(ly)?)\b/i.test(label) && !tagOf(label);
+const negates = (label) => /\b(not|no longer|never|except|without|non|only if|unless|former(ly)?|under review|pending|suspended|ineligible|excluded)\b/i.test(label) && !tagOf(label);
+/** Does a new word say something else than the value whose classes it took over? Then it is not a new name for it. */
+const contrary = (kind, t, v) => { const l = typeof t === 'string' ? t : ''; return kind === 'grade' ? (v === 1 ? /credit|fail|pass|ungraded/i.test(l) : v === 3 ? /letter|\bgraded\b/i.test(l) : false) : kind === 'enroll' ? /clos|full|wait|cancel|suspend/i.test(l) : kind === 'work' ? /exam/i.test(l) !== /exam/i.test(v) && /exam|paper/i.test(l) : false; };
+/** What a new word for grading says in plain terms, or undefined. */
+const graded = (l) => { const g = /\b(letter|graded)\b/i.test(l), c = /credit\W*(or\W*)?fail/i.test(l); return negates(l) ? undefined : g && c ? 2 : c ? 3 : undefined; };
 export const blank = () => ({ v: 1, lists: {}, status: {}, grade: {}, honors: {}, enroll: {}, work: {}, req: {}, seen: {} });
 /** Stored knowledge, whatever state the file is in. */
 export function sound(m) { const b = blank(); for (const k in b) if (k !== 'v' && m?.[k] && typeof m[k] === 'object' && !Array.isArray(m[k])) b[k] = Object.assign(Object.create(null), m[k]); return b; }
@@ -45,7 +49,7 @@ export function successors(pairs, know, { least = 5, sure = 0.9 } = {}) {
  * Returns {notes, issues}: a note is worth a line in the log, an issue is reported to the maintainer.
  */
 export function translate(rows, prev, lists, mem, now = Date.now(), past = new Map()) {
-  const notes = [], issues = [], old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn));
+  const kept = {}, notes = [], issues = [], old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn));
   for (const [kind, K] of Object.entries(KINDS)) {
     const text = K.none === '', list = lists?.[kind], f = K.field, learned = mem[kind];
     const label = (c) => { // the catalog's word for this class's value, or '#5' when it gives none
@@ -56,6 +60,11 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
     const said = new Map(rows.map((c) => [c, label(c)])), pairs = both.filter((c) => said.get(c) !== undefined && old.get(c.crn)[f]).map((c) => [[old.get(c.crn)[f]], said.get(c) ? [said.get(c)] : []]);
     const { learned: found, gone } = successors(pairs, base);
     if (kind !== 'status') for (const [t, v] of successors(rows.filter((c) => said.get(c) && past.get(key(c.title))?.[f]).map((c) => [[past.get(key(c.title))[f]], [said.get(c)]]), base).learned) if (!found.has(t)) found.set(t, v);
+    for (const [t, v] of [...found]) if (contrary(kind, t, v)) { found.delete(t); gone.add(v); } // also what an earlier version learned
+    for (const t of Object.keys(learned)) if (contrary(kind, t, learned[t])) delete learned[t];
+    if (kind === 'grade') for (const t of new Set(said.values())) if (typeof t === 'string' && t[0] !== '#' && !K.words.has(key(t)) && graded(t)) { learned[t] = graded(t); found.delete(t); gone.clear(); }
+    // A word learned for another one, and both are in use side by side: two things after all.
+    if (kind === 'enroll' || kind === 'work') { const n = new Map(); for (const t of said.values()) n.set(key(t), (n.get(key(t)) ?? 0) + 1); for (const t of Object.keys(learned)) if ([...K.words].some(([w, v]) => v === learned[t] && w !== key(t) && n.get(w) >= 3) && n.has(key(t))) delete learned[t]; }
     for (const [t, v] of found) { learned[t] = v; notes.push(`${K.name}: ${t} now stands where ${show(kind, v)} stood, in the same classes. It is read as that.`); }
     // Without the catalog's list a number is only a number. Values that trade places all at once were renumbered; one that moves alone may be real.
     if (!text && !list && kind !== 'status') {
@@ -71,9 +80,11 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
       strange.set(t, [...(strange.get(t) ?? []), c]); if (text) c[f] = t; // new words are shown as they are
       else c[f] = undefined;
       // A word we do not know tells us that the class is no longer what it was. A bare number, or a word on a great many classes, tells us nothing.
-      if (!text && t[0] !== '#' && !gone.size) c[f] = K.none; else if (was !== undefined && (!text || gone.has(was))) c[f] = was; else if (!text) c[f] = K.none;
+      if (contrary(kind, t, was)) { if (!text) c[f] = K.none; } else if (!text && t[0] !== '#' && !gone.size) c[f] = K.none; else if (was !== undefined && (!text || gone.has(was))) c[f] = was; else if (!text) c[f] = K.none;
     }
     for (const [t, l] of strange) issues.push({ kind, token: t, n: l.length, text: `${K.name} ${typeof t === 'string' && t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} on ${l.length} class${l.length === 1 ? '' : 'es'}, for example CRN ${l[0].crn}` });
+    // What was learned is a good guess, not knowledge. It is reported for a month.
+    if (kind !== 'status') for (const t of new Set(said.values())) if (t && K.words.get(key(t)) === undefined && learned[t] !== undefined) issues.push({ kind, token: t, n: 0, mild: true, text: `${K.name} ${t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} is new and is read as ${show(kind, learned[t])}, judging by its words or its classes` });
     if (list) mem.lists[kind] = { ...list };
   }
 
@@ -83,10 +94,17 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   const base = (l) => tagOf(l) ?? tagOf(mem.req[l]), pairs = both.filter((c) => c.reqs).map((c) => [(old.get(c.crn).reqs ?? []).map(tagOf).filter(Boolean), c.reqs]);
   const { learned, gone } = successors(pairs, base); const strange = new Map();
   // Judged by the same courses in earlier terms, a new name can be learned, but what a class had then is not put on it now.
+  for (const tag of new Set(rows.flatMap((c) => c.reqs ?? []).map(tagOf))) if ((prev?.term ?? '9999') >= mem.seen[`abolished ${tag}`]) delete mem.seen[`abolished ${tag}`]; // back in that term or a later one
   const again = rows.filter((c) => c.reqs && past.has(key(c.title))).map((c) => [(past.get(key(c.title)).reqs ?? []).map(tagOf).filter(Boolean), c.reqs]), before = successors(again, base);
   for (const [l, tag] of before.learned) if (!learned.has(l)) learned.set(l, tag);
-  if (again.length >= 20) for (const tag of before.gone) if (!gone.has(tag) && ![...learned.values()].includes(tag)) issues.push({ kind: 'req', token: 'gone before ' + tag, n: 0, text: `no class is marked "${STORED.get(tag)}", though the same courses were in earlier terms` });
-  for (const [l, tag] of learned) { mem.req[l] = STORED.get(tag); notes.push(`Requirement "${l}" now stands where "${STORED.get(tag)}" stood, on the same classes. It is read as that.`); issues.push({ kind: 'req', token: l, n: 0, text: `requirement "${l}" took the place of "${STORED.get(tag)}" on the same classes and is counted as that` }); }
+  if (again.length >= 20) for (const tag of before.gone) if (!gone.has(tag) && !mem.seen[`abolished ${tag}`] && ![...learned.values()].includes(tag)) issues.push({ kind: 'req', token: 'gone before ' + tag, n: 0, later: !rows.some((c) => c.reqs?.length), mild: true, text: `no class is marked "${STORED.get(tag)}", though the same courses were in earlier terms` });
+  for (const [l, tag] of learned) { mem.req[l] = STORED.get(tag); notes.push(`Requirement "${l}" now stands where "${STORED.get(tag)}" stood, on the same classes. It is read as that.`); }
+  for (const l of new Set(rows.flatMap((c) => c.reqs ?? []))) if (!tagOf(l) && mem.req[l]) issues.push({ kind: 'req', token: l, n: 0, mild: true, text: `requirement "${l}" took the place of "${mem.req[l]}" on the same classes and is counted as that` });
+  // Gone for four weeks without a successor: the catalog no longer has it. Until then the stored marks stay, and the site says since when.
+  for (const tag of new Set([...old.values()].flatMap((c) => c.reqs ?? []).map(tagOf).filter(Boolean))) {
+    const k = `${prev.term} without ${tag}`; if (!gone.has(tag)) { delete mem.seen[k]; continue; }
+    mem.seen[k] ??= new Date(now).toISOString(); if (now - Date.parse(mem.seen[k]) >= 28 * 864e5) { gone.delete(tag); mem.seen[`abolished ${tag}`] = prev.term; delete mem.seen[k]; notes.push(`No class has been marked "${STORED.get(tag)}" for four weeks. The mark is taken off.`); } else kept.reqs = [kept.reqs, mem.seen[k]].filter(Boolean).sort()[0];
+  }
   const denied = new Set(); // requirements whose classes now carry a label that takes something back
   for (const tag of gone) { const l = pairs.filter(([o]) => o.includes(tag)); if (l.filter(([, n]) => n.some((x) => negates(x))).length > l.length / 2) denied.add(tag); }
   for (const c of rows) {
@@ -98,6 +116,7 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   for (const tag of gone) issues.push({ kind: 'req', token: 'gone ' + tag, n: 0, text: `no class is marked "${STORED.get(tag)}" any more${denied.has(tag) ? ', and the new label takes it back' : '. The classes that had the mark keep it'}` });
   for (const [l, on] of strange) issues.push({ kind: 'req', token: l, n: on.length, text: `new requirement label "${l}" on ${on.length} class${on.length === 1 ? '' : 'es'}` });
   // A word that is merely new, and shown as it is, is reported for a month. What may be wrong is reported as long as it lasts.
-  const mild = (i) => !/^(#|gone)/.test(i.token) && ['req', 'enroll', 'work'].includes(i.kind);
-  return { notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}`; mem.seen[k] ??= new Date(now).toISOString(); return now - Date.parse(mem.seen[k]) < 30 * 864e5; }) };
+  // A new term without any labels may only be unfinished, so that is reported when it lasts.
+  const mild = (i) => i.mild || i.later || !/^(#|gone)/.test(i.token) && ['req', 'enroll', 'work'].includes(i.kind);
+  return { kept, notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}${/^gone before/.test(i.token) ? ' ' + new Date(now).getUTCFullYear() + (new Date(now).getUTCMonth() < 7 ? 'a' : 'b') : ''}`; mem.seen[k] ??= new Date(now).toISOString(); const old_ = now - Date.parse(mem.seen[k]) >= 30 * 864e5; return i.later ? old_ : !old_; }) };
 }

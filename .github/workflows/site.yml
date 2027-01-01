@@ -1,11 +1,13 @@
 name: Update and publish
-# Started by a push, by hand, or by clock.yml (or, as a spare, health.yml) when a reading is due. It has no schedule of its own, because
-# GitHub sends an email for each timed run that fails, and a lasting problem would send several a day.
+# Started by a push, by hand, or by clock.yml (or, as a spare, health.yml) when a reading is due. It also has a schedule of its own, since
+# GitHub drops most timed runs and any of the three may be the one that runs. The price: GitHub sends an email for each of these that fails.
 # test (which code may go live) -> read (no write access) -> deploy the exact files that were checked, save the data -> report.
 # Plain commands on purpose: GitHub retires add-on actions every year or two, and then a job that names one cannot start.
 # Only the hand-over of files and the publishing itself still need them. "report" and health.yml need none. See docs/RESILIENCE.md.
 on:
   push: { branches: [main] }
+  schedule:
+    - cron: '37 */2 * * *'
   workflow_dispatch:
     inputs:
       accept: { description: 'I compared the catalog with the site. Accept the new list even if it looks wrong.', type: boolean, default: false }
@@ -14,13 +16,12 @@ permissions: {}
 concurrency: { group: site, cancel-in-progress: false }
 env:
   REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-  SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
 jobs:
   # Code goes live only after it passed the tests. The tag "tested" remembers the last code that did. If main has other code, it is
   # tested here; if it fails, the site keeps the tested code and still gets new course data. Data alone never runs the tests, so a
   # test that ages cannot block updates.
   test:
-    if: github.ref_name == github.event.repository.default_branch # started by hand from another branch, it does nothing
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch # started by hand from another branch, it does nothing
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions: { contents: read }
@@ -49,7 +50,7 @@ jobs:
     needs: test
     if: ${{ !cancelled() && needs.test.outputs.code }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 28 # more than the limits of its steps together, so that the last good copy is still published after a slow reading
     permissions: { contents: read }
     env: { CODE: '${{ needs.test.outputs.code }}', DATA: '${{ needs.test.outputs.data }}' }
     steps:
@@ -57,7 +58,7 @@ jobs:
         run: |
           git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" "$DATA" && git checkout -q "$CODE"
           [ "$CODE" = "$DATA" ] || { rm -rf data && git checkout -q "$DATA" -- data; } # site/data is built from it below
-      - run: npm install --no-audit --no-fund || echo "::warning::npm did not answer."
+      - run: timeout 4m npm install --no-audit --no-fund || echo "::warning::npm did not answer."
       - name: Read the public YLS catalog
         env:
           DATA_DIR: ${{ runner.temp }}/out/data
@@ -72,7 +73,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/out"
           # A failed read must not make the site look older than what it already showed.
-          curl -fsSL --retry 2 --max-time 60 "${SITE_URL}data/core.json" -o "$RUNNER_TEMP/live.json" || true
+          curl -fsSL --retry 2 --max-time 60 "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/data/core.json" -o "$RUNNER_TEMP/live.json" || true
           when() { jq -r ".$1 // empty" "$RUNNER_TEMP/live.json" 2>/dev/null || true; }
           classes() { jq -cS .offerings "$1" 2>/dev/null; }
           build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
