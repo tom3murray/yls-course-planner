@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { NONE, askedFor, keeps, byTitle, bySize, 
-countFilters, toAddress, fromAddress, otherHalf, lineOf, wholeOf, waysIn } from '../../site/js/lib/filters.js';
+countFilters, keepsFree, otherHalf, lineOf, wholeOf, waysIn } from '../../site/js/lib/filters.js';
+import { toAddress, fromAddress, afterLink } from '../../site/js/lib/address.js';
 import { unitLine } from '../../site/js/lib/schedule.js';import { nameOf, workOf, limitOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
 import { honorsWords, curve } from '../../site/js/lib/honors.js';
 import { tones, shortTitle, namesOf, breakWord } from '../../site/js/components/week.js';
@@ -16,6 +17,20 @@ test('days and fit', () => {
   assert.equal(keeps(a, f({ off: [5] })), true); assert.equal(keeps(a, f({ off: [3] })), false); assert.equal(keeps(none, f({ off: [1] })), true);
   assert.equal(keeps(b, f({ fit: true }), { picks: [a] }), false); assert.equal(keeps(a, f({ fit: true }), { picks: [a] }), true); assert.equal(keeps(none, f({ fit: true }), { picks: [a] }), true);
 });
+test('a latest finish: nothing that ends after the hour, and it joins the days', () => {
+  const two = { m: [[2, 840, 960], [4, 730, 840]] }, late = { m: [[1, 970, 1080]] };
+  assert.deepEqual([[960], [600], [960, 5], [960, 4]].map((l) => keepsFree(two, l)), [true, true, true, false]); assert.deepEqual([[960], [1080]].map((l) => keepsFree(late, l)), [false, true]); assert.equal(keepsFree({ m: [] }, [1, 960]), true);
+  assert.equal(keeps(o({ crn: '1', ...late }), f({ off: [960] })), false); assert.equal(keeps(o({ crn: '1', ...late }), f({ off: [1080] })), true);
+});
+test('"Fits my schedule" and "at this time" do not cancel out: what could replace a class fits without it', () => {
+  const was = o({ crn: '1' }), other = o({ crn: '2' }), third = o({ crn: '3', m: [[2, 600, 700]] }), c = { picks: [was, third], swap: was };
+  assert.equal(keeps(other, f({ at: '1' }), c), true); assert.equal(keeps(other, f({ at: '1', fit: true }), c), true); assert.equal(keeps(o({ crn: '4', m: [[1, 600, 700], [2, 600, 700]] }), f({ at: '1', fit: true }), c), false);
+});
+test('what a link asked for leaves with its purpose, and what the student chose stays', () => {
+  const link = f({ req: ['crim'] }), own = f({ off: [5], q: 'tax' });
+  assert.deepEqual(afterLink(link, link, NONE), NONE); assert.deepEqual(afterLink(link, link, own), own);
+  assert.deepEqual(afterLink({ ...link, part: 'clinic', size: ['small'] }, link, own), { ...own, part: 'clinic', size: ['small'] }); assert.deepEqual(afterLink(f({ req: ['crim', 'pr'] }), link, NONE).req, ['crim', 'pr']);
+});
 test('units, work, Honors limit and requirements', () => {
   const v = o({ crn: '1', u: 2, u2: 4 }); assert.equal(keeps(v, f({ units: [3] })), true); assert.equal(keeps(v, f({ units: [4] })), true); assert.equal(keeps(v, f({ units: [1] })), false);
   assert.equal(keeps(o({ crn: '2', u: 0.5 }), f({ units: [1] })), true); assert.equal(keeps(o({ crn: '2', u: 5 }), f({ units: [4] })), true);
@@ -28,7 +43,7 @@ test('filters that are on are counted', () => {
   const small = f({ size: ['small'], q: 'x' }), size = (n) => ({ size: () => n }), c = { t: '202701', crn: '9', title: 'C', m: [], req: [], u: 2, cap: 150 };
   assert.equal(keeps(c, small, size(15)), true); assert.equal(keeps(c, small, size(16)), false); assert.equal(keeps(c, small, size(null)), false); assert.equal(keeps({ ...c, cap: 12 }, small, size(null)), true); assert.equal(keeps({ ...c, cap: undefined }, small), false);
   const two = f({ size: ['small', 'to30'] }); assert.deepEqual([15, 16, 30, 31, null].map((n) => keeps(c, two, size(n))), [true, true, true, false, false], 'two sizes widen');
-  assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, off: [1, 2] })), 2);
+  assert.equal(countFilters(NONE), 0); assert.equal(countFilters(f({ q: 'x', fit: true, off: [1, 2] })), 2); assert.equal(countFilters(f({ part: 'clinic' })), 0, 'the kind of course is a place, not a filter');
 });
 test('by size: largest or smallest first, never counted after those, add-ons last', () => {
   const l = [o({ crn: '1', title: 'B', n: 5 }), o({ crn: '2', title: 'C', n: null }), o({ crn: '3', title: 'A', n: 90 }), o({ crn: '4', title: 'Aid: Fieldwork', n: 99 })], ids = (x) => x.map((y) => y.crn).join('');

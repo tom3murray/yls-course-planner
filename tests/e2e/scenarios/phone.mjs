@@ -12,8 +12,8 @@ const tests = {
   },
   async 'filters open in a sheet, and the list below keeps its place unless a filter changed'(t) {
     const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); const all = await p.locator('.count').innerText();
-    await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByRole('button', { name: /^Exam or paper/ }).tap(); await d.getByRole('checkbox', { name: /^Exam/ }).tap(); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });
-    assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); await d.getByRole('button', { name: 'Exam or paper Exam' }).waitFor(); // a second look shows what is on
+    await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByRole('button', { name: /^Exam \d+$/ }).tap(); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });
+    assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); await d.getByRole('button', { name: /^Exam \d+$/, pressed: true }).waitFor(); // a second look shows what is on
   },
   async 'a tap on the words of a choice ticks it, not only a tap on its box'(t) {
     for (const [view, key, words] of [['next', 'size', 'Over 60'], ['courses', 'size', 'Over 60'], ['courses', 'when', 'Spring']]) {

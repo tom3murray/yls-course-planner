@@ -82,5 +82,5 @@ export function openClash(a, b, ctx) {
     return h('li', h('div', h('strong', o.title), [andList(o.prof) || 'Professor not posted', o.m.length ? meets(o.m).replace(/ (?=[AP]M)/g, '\u00a0').replace(/–/g, '–\u2060') : 'No set time', units(o).replace('–', ' to '), examLine(o), s && sizeWords({ ...s, was: '', newer: null })].map((x) => x && h('p', x))),
       h('button.btn', { type: 'button', 'aria-label': `Keep this one: ${nameOf(o, D)}`, onClick: () => { close(); if (picksIn(o, D, store).includes(other)) toggle(other, ctx); } }, 'Keep this one'),
       free.slice(0, 2).map((x) => h('div.offer-also', h('p', `Keep both: take ${o.title} with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}.`), h('button.btn', { type: 'button', 'aria-label': `Keep both: ${nameOf(x, D)}`, onClick: () => { close(); swap(o, x); } }, 'Keep both'))));
-  })), h('a.btn.link', { href: '#/next/fit=1', onClick: () => close() }, 'See other classes that fit')));
+  })), h('a.btn.link', { href: '#/next/fit', onClick: () => close() }, 'See other classes that fit')));
 }

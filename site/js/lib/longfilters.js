@@ -1,13 +1,13 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
-import { bucket, COUNTS, counts, UNITS, inUnits, works } from './filters.js';
+import { bucket, COUNTS, counts, UNITS, inUnits, works, OFF, keepsFree } from './filters.js';
 import { seasonOf, workWords } from './format.js';
 import { expectedIn, regularity, startsIn } from './regular.js';
 import { recentSizes } from './usual.js';
 import { halfOf } from './planops.js';
 
 // Several values in one filter widen the list, different filters narrow it.
-export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [], part: '' };
+export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [], off: [], part: '' };
 /** The semester that a choice under "When to expect it" speaks of. */
 export const seasonFor = (v, D) => (v === 'next' ? seasonOf(D.next) : v);
 /** A course as it is in one semester: only its fall classes, or only its spring ones. Without a season, the course itself. */
@@ -25,6 +25,11 @@ export const latestOf = (g) => g.off.filter((o) => o.t === g.off.at(-1).t);
 /** Does it count for a requirement? 'yes', 'sometimes' when not every past class or section did, '' when it does not in the term one would go by. */
 export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' : g.off.every((o) => counts(o, k)) ? 'yes' : 'sometimes');
 
+/** Its classes of the latest fall and the latest spring: their days and times are what we know of its usual ones. A required first-year class says nothing about the others. */
+export const lastMet = (g) => ['fall', 'spring'].flatMap((s) => { const l = inSeason(g, s).off, open = l.filter((o) => !o.req?.includes('first')), use = open.length ? open : l; return use.filter((o) => o.t === use.at(-1).t); });
+/** Did one of them keep all these days and hours free? 2 yes, 1 not known because none had a set time, 0 no. */
+export const metFree = (g, off) => lastMet(g).reduce((best, o) => Math.max(best, !o.m.length ? 1 : keepsFree(o, off) ? 2 : 0), 0);
+
 // Each filter gives the answers a course fits. With null among them our record does not say it all, so the course might fit another one too.
 // r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan()}.
 const OF = {
@@ -41,6 +46,7 @@ const BY_CLASS = {
     const o = halfOf(g.id, D), [a, b] = [g, o].map((x) => x?.off.at(-1)), l = o && a.u != null && b.u != null ? [{ u: a.u + b.u, u2: (a.u2 ?? a.u) + (b.u2 ?? b.u) }] : latestOf(g);
     return l.flatMap((x) => (x.u == null ? [null] : UNITS.filter((u) => inUnits(x, u))));
   },
+  off: (g) => lastMet(g).flatMap((o) => (o.m.length ? OFF.filter((d) => keepsFree(o, [d])) : [null])),
   work: (g) => said(g).flatMap((o) => (o.ev ? works(o.ev) : [null])),
 };
 /** The same for a row, in words: "exam", "exam or paper". '' when the catalog has never said, or its sections differ in some other way. */
@@ -56,6 +62,8 @@ export function longFilters(c) {
     const id = BY_CLASS[k] && season ? k + season : k; let m = facts.get(id); if (!m) facts.set(id, (m = new Map()));
     if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c) : []) : OF[k](r, c)).filter((v) => v !== false))); } return m.get(r);
   };
+  // Does a course pass one filter? 2 yes, 1 our record does not say, 0 no. Any value will do, but one class has to keep every chosen day and hour free.
+  const passes = (r, k, l, s) => { const v = of(r, k, s); return k === 'off' && l.length > 1 ? metFree(inSeason(r.g, s), l) : l.some((x) => v.has(x)) ? 2 : +v.has(null); };
   // First-term courses are assigned, not chosen: they show in a search, and among the student's own.
   const shown = (r, plan, all) => all || !r.first || plan.some((v) => v !== 'out' && of(r, 'plan').has(v));
   const narrowed = (f) => REST.map((k) => [k, asked(f, k)]).filter(([, l]) => l.length);
@@ -69,7 +77,7 @@ export function longFilters(c) {
       for (const r of rows) {
         if (!shown(r, f.plan, all)) continue; let best = 0;
         for (const s of sides(r, f.when)) {
-          let fit = 2; for (const [k, l] of on) { const v = of(r, k, s); if (l.some((x) => v.has(x))) continue; if (v.has(null)) fit = 1; else { fit = 0; break; } }
+          let fit = 2; for (const [k, l] of on) { fit = Math.min(fit, passes(r, k, l, s)); if (!fit) break; }
           best = Math.max(best, fit);
         }
         if (best) (best === 2 ? yes : maybe).push(r);
@@ -78,7 +86,7 @@ export function longFilters(c) {
     },
     /** How many courses each choice has by itself, with the other filters as they are: {plan: {in: 9}, ...}. */
     tally(rows, f, all = false) {
-      const on = narrowed(f), n = Object.fromEntries(KEYS.map((k) => [k, {}])), misses = (r, s) => on.filter(([k, l]) => !l.some((x) => of(r, k, s).has(x))).map(([k]) => k);
+      const on = narrowed(f), n = Object.fromEntries(KEYS.map((k) => [k, {}])), misses = (r, s) => on.filter(([k, l]) => passes(r, k, l, s) < 2).map(([k]) => k);
       for (const r of rows) {
         const got = new Set();
         for (const s of sides(r, f.when)) { const miss = misses(r, s); if (miss.length < 2) for (const k of miss.length ? miss : REST) for (const v of of(r, k, s)) if (v && shown(r, k === 'plan' ? [v] : f.plan, all)) got.add(k + ' ' + v); }
