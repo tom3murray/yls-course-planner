@@ -44,8 +44,8 @@ export const EVENTS = {
   },
   'professors named as a term fills': async (w) => {
     const name = copy()['202603'].courses.map((c) => c.instructors), make = (f) => posted(copy(), 60, (c, i) => ({ ...c, instructors: f(i) }));
-    await day(w, 0, copy()); await day(w, 1, make((i) => (i < 30 ? name[i] : ''))); const d = make((i) => (i < 9 ? name[i + 10] : name[i])), r = await day(w, 2, d); assert.ok(count(r, (o) => o.prof.length, '202703') >= 50);
-    const z = await day(w, 31, d); assert.ok(off(z, d['202703'].courses[0].crn, '202703').prof.length); assert.equal(z.outcome.cause, null, z.outcome.detail); return 'shown at once, and the changed ones after a month';
+    await day(w, 0, copy()); await day(w, 1, make((i) => (i < 30 ? name[i] : ''))); const d = make((i) => (i < 9 ? name[i + 10] : name[i])); await day(w, 2, d); const named = async () => (await w.json('data/raw/202703.json')).courses.filter((c) => c.instructors); assert.ok((await named()).length >= 50);
+    const z = await day(w, 31, d); assert.equal((await named()).find((c) => c.crn === d['202703'].courses[0].crn)?.instructors, d['202703'].courses[0].instructors); assert.equal(z.outcome.cause, null, z.outcome.detail); return 'shown at once, and the changed ones after a month';
   },
   'a third of the meeting times is withdrawn': async (w) => {
     const d = copy(); let n = 0; for (const c of d[T].courses) if (c.meets.length && n++ % 3 === 0) c.meets = [];

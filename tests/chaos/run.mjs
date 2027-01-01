@@ -6,11 +6,12 @@ import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clock, shifted } from './world.mjs'; // also sets the day these tests run on
 import { fakeCatalog, logAnswer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = JSON.parse(await readFile(new URL('catalog.json', import.meta.url), 'utf8')), config = JSON.parse(await readFile(join(root, 'scraper/config.json'), 'utf8'));
 const copy = () => structuredClone(base), T = '202701', N = base[T].courses.length;
-const node = (file, env) => new Promise((done) => execFile(process.execPath, [join(root, file)], { env: { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', ...env }, timeout: 45000 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
+const node = (file, env) => new Promise((done) => execFile(process.execPath, ['--import', clock, join(root, file)], { env: { ...process.env, YLS_SHIFT: shifted(), LAST_CHECKED: '', LAST_EXAMS: '', ...env }, timeout: 45000 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
 const OLD = '2026-12-01T00:00:00.000Z';
 
 /** A folder holding the last good copy, and a way to read a catalog into it. */
