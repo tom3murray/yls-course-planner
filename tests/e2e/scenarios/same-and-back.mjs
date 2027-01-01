@@ -18,6 +18,19 @@ export default {
     await drag(p, 'Evidence', '202803'); await toast.getByText(/Moved Evidence/).waitFor(); await drag(p, 'Evidence', '202901'); await toast.getByText(/to Spring 2029/).waitFor(); assert.equal(await termOf(p, 'evidence'), '202901');
     await p.keyboard.press('Control+z'); assert.equal(await termOf(p, 'evidence'), '202803'); await p.keyboard.press('Control+z'); assert.equal(await termOf(p, 'evidence'), '202703'); await p.keyboard.press('Control+z'); assert.equal(await termOf(p, 'evidence'), '202703');
   },
+  async 'a move says what was given up, a card says when its course may not run, and Undo stays on the page once the message is gone'(t) {
+    const hist = data.groups.find((x) => x.id === 'american-legal-history');
+    const s = await t.open({ state: student({ 202703: [{ g: 'evidence' }], 202801: [{ g: hist.id }] }), width: 1440, height: 900 }), p = s.page, undo = p.locator('.plan-undo'); await s.goto('plan'); assert.equal(await undo.isVisible(), false);
+    assert.match(await p.locator('.plan-card').filter({ hasText: hist.title }).innerText(), /May not run: offered \d of \d springs/);
+    await drag(p, 'Evidence', '202801'); const toast = p.locator('.toast'); await toast.getByText(/enrolled, instead of .*\d+ to \d+\./).waitFor(); assert.equal(await undo.isVisible(), false, 'one Undo at a time');
+    await p.mouse.move(5, 5); await toast.waitFor({ state: 'detached', timeout: 15000 }); await p.getByRole('button', { name: 'Undo: Moved Evidence to Spring 2028' }).click(); assert.equal(await termOf(p, 'evidence'), '202703');
+    await toast.getByText('Undone. Evidence is back in Fall 2027.').waitFor(); assert.equal(await undo.isVisible(), false); assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H1');
+  },
+  async 'on a phone a tap anywhere on Move opens the window, also beside a choice of units'(t) {
+    const s = await t.open({ state: student({ 202801: [{ g: 'american-legal-history' }] }), width: 390, height: 844 }), p = s.page; await s.goto('plan'); const word = p.locator('.has-units .plan-move'); await word.scrollIntoViewIfNeeded();
+    assert.ok(await word.evaluate((e) => { const r = e.getBoundingClientRect(); return [0.05, 0.3, 0.5, 0.7, 0.95].every((k) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height * k) === e); }), 'the units box covers no part of it');
+    await word.tap(); await p.getByRole('dialog').getByRole('heading', { name: 'When do you want to take it?' }).waitFor();
+  },
   async 'a clinic is one class on the schedule, in its details and on its page, and one press removes both halves'(t) {
     const s = await t.open({ state: student({}, [clinic.crn, half.crn]) }), p = s.page; await s.goto(''); const rows = p.getByRole('list', { name: 'My classes' }).getByRole('listitem');
     await rows.getByRole('button', { name, exact: true }).waitFor(); assert.equal(await rows.count(), 1); assert.match(await rows.innerText(), /Seminar and fieldwork/); if (wholeOf(clinic, data).req.includes('nodrop')) assert.match(await rows.innerText(), /cannot drop once enrolled/); assert.match(await p.locator('.next-sum').innerText(), /^4 units/);

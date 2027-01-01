@@ -22,5 +22,5 @@ test('a move to the other semester names the professor and the size given up, an
   useSizes({ 202503: { 1: [30, 0] }, 202601: { 2: [90, 0] }, 202603: { 3: [40, 0] } });
   assert.match(whoThen(g, '202801', D, '202703'), /^ Last taught by Romano, 90 enrolled, instead of Big, 30 to 40\.$/);
   assert.match(whoThen(g, 'fall', D, 'spring'), /Big, 30 to 40 enrolled, instead of Romano, 90\.$/);
-  assert.doesNotMatch(whoThen(g, '202703', D, '202803'), /instead/); assert.equal(whoThen(g, 'either', D, 'fall'), ''); assert.equal(whoThen(g, '202701', D, '202703'), ''); useSizes(null);
+  assert.equal(whoThen(g, '202703', D, '202803'), '', 'nothing changes'); assert.equal(whoThen(g, 'either', D, 'fall'), ''); assert.equal(whoThen(g, '202701', D, '202703'), ''); useSizes(null);
 });
