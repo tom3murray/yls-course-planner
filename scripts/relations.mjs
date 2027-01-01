@@ -2,7 +2,9 @@
 // Precision matters more than recall: a sentence counts only when it names a course we know, in the form of a rule.
 // `node scripts/relations.mjs` prints every match with its sentence, for review by eye.
 //   group.pre  [gid]  must be taken in an earlier term. group.preAny = 1 when any one of them is enough.
-//   group.rec  [gid]  recommended only
+//   group.near 1       the course it asks for may also be taken in the same term
+//   group.know text    what it asks for that is no course of ours, such as introductory economics
+//   group.rec  [gid]  recommended, preferred or assumed, while the text says that it is not required. group.recWith = 1 when it is recommended for the same term
 //   group.base gid    advanced clinic -> the first clinic (its seminar where seminar and fieldwork are listed apart)
 //   offering.pair [crn]  sections to take in the same term. Several entries are alternatives (tracks): any one is enough.
 //   offering.yl 1     yearlong: it goes on for a second term
@@ -26,8 +28,14 @@ const PRE = [
   /^(.+?) (?:is|which is|are) (?:a |an )?pre-?requisites?\b/i,                                         // X is a prerequisite
   /(?:open|limited|restricted)(?: only)? to .*?(?:completed|have (?:previously )?taken|taken|previously enrolled in) (.+)/i, // Open only to students who have completed X
   /(?:students )?must (?:either )?have (?:previously )?(?:taken|completed) (.+)/i,
+  /\b(?:enrollment in (.+? concurrent with .+)|(?:prior|previous) course in (.+)|background in (.+)),? is required\b/i, // A prior course in X is required
+  /\bintended for students who have already completed (.+)/i,
+  /^\W*knowledge of (.+) will be assumed/i,                                                           // Knowledge of X through the course Y or otherwise will be assumed
 ];
-const REC = /\brecommended\b/i;
+const REC = /\brecommended\b(?! for\b)/i, SOFT = /not a prerequisite[;,] it is preferred|familiarity with [^.]* will be assumed/i; // SOFT: advice in a sentence that also says it is not required. "Helpful, although not required" is less than advice, and is left to the description
+const SAME_TERM = /co-?enrolled|taken in parallel|in parallel with|concurrent/i;
+// What is asked for and is no course of ours. Another sentence of this kind that names nothing we know is printed as `unread`.
+const KNOW = [[/course in introductory economics/i, 'introductory economics'], [/microeconomics or similar/i, 'microeconomics'], [/basic coding skills/i, 'basic coding skills']];
 const YEAR = /\b(?:yearlong|year-long|full-year|all-year)\b[^.]{0,60}\b(?:course|offering|class|seminar|clinic|enroll|commit|and students)|\b(?:course|offering|class|clinic|seminar)(?: is| will be)?(?: a)? (?:yearlong|year-long|full-year)\b|two-term offering|must (?:be enrolled|enroll) (?:in|for) (?:both|two consecutive) (?:terms|semesters)|expected to (?:participate|enroll) for two semesters|two-semester requirement|begins in the fall and culminates in (?:the )?spring|continuation of the fall|enrolled in [^.]* in the previous fall term|simultaneously in both terms/i;
 // In which season a yearlong course takes new students. Only what the description says: that one term is closed to them, or that the other one begins it or is carried over.
 const FROM = { fall: /new students will not be (?:permitted|accepted|able)[^.]*\bspring|no new students[^.]*\bspring|continuation of the fall|in the previous fall term|(?:first \w+ weeks|start|beginning) of the fall|fall term section is open to new students|begins in the fall|enrolled in the fall (?:term )?will be added/i, spring: /new students will not be (?:permitted|accepted|able)[^.]*\bfall|no new students[^.]*\bfall|beginning in the spring/i };
@@ -46,7 +54,7 @@ const EARLY = /selection for this course takes place before|before limited-enrol
 // Words that say which half of a clinic a listing is, or which track, but not which clinic.
 const stem = (title) => title.replace(/^advanced /i, '').replace(/[:,]? *(clinic)?[:,]? *\b(seminar|fieldwork)\b.*$/i, '').replace(/\bclinic\b.*$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 // Phrases that name a subject rather than a listed title, and phrases that only look like one of our titles.
-const SAID = [['criminal law', 'criminal-law-and-administration'], ['criminal procedure', 'criminal-procedure-investigation'], ['criminal procedure', 'criminal-procedure-adjudication'], ['Introduction to the Regulatory State', ''], ['International Law and Foreign Relations in Practice', '']];
+const SAID = [['secured transactions', 'secured-transactions'], ['administrative law', 'administrative-law'], ['corporate law', 'business-organizations'], ['immigration law', 'immigration-law'], ['TWAIL seminar', 'third-world-approaches-to-international-law-seminar'], ['intellectual property class', 'intellectual-property'], ['intellectual property class', 'copyright-law'], ['criminal law', 'criminal-law-and-administration'], ['criminal procedure', 'criminal-procedure-investigation'], ['criminal procedure', 'criminal-procedure-adjudication'], ['Introduction to the Regulatory State', ''], ['International Law and Foreign Relations in Practice', '']];
 const half = (title) => (/\bfieldwork\b/i.test(title) ? 'field' : /\bseminar\b/i.test(title) ? 'sem' : '');
 // First clinics whose title differs from the advanced one. Checked by hand against the descriptions.
 const BASE = {
@@ -86,21 +94,21 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     const s = stem(g.title), was = plainClinics.get(s); if (!was || half(was.title) === 'field' || (half(was.title) === 'sem' && !half(g.title))) plainClinics.set(s, g);
   }
   for (const g of groups) {
-    delete g.pre; delete g.preAny; delete g.rec; delete g.base;
+    delete g.pre; delete g.preAny; delete g.rec; delete g.recWith; delete g.near; delete g.know; delete g.base;
     const mine = offs.get(g.id), lastTerm = mine.at(-1)?.t, latest = mine.filter((o) => o.t === lastTerm); if (!latest.length) continue;
     if (/^advanced /i.test(g.title) && !/directed research/i.test(g.title)) {
       const clinical = mine.at(-1).en === 'clinic' || /clinic|fieldwork|practicum|partnerships/i.test(g.title);
       const b = BASE[g.id] ?? (clinical && plainClinics.get(stem(g.title))?.id); if (b && byGroup.has(b)) { g.base = b; log('base', g.id, b); }
     }
-    const pre = new Set(), rec = new Set(); let any = false;
+    const pre = new Set(), rec = new Set(), given = (x) => offs.get(x).at(-1)?.req?.includes('first'); let any = false; // given: everyone has it from the first term
     for (const o of latest) for (const s of sentences(text(o))) {
       if (!NOT.test(s)) for (const re of PRE) {
-        const m = re.exec(s); if (!m) continue;
-        const ids = named(m[1], g.id).filter((x) => x !== g.base); if (!ids.length || g.base) break;
-        if (/co-?enrolled|taken in parallel|in parallel with|concurrent/i.test(s)) break; // may be taken in the same term
-        if (ids.length > 1 && (/\bor\b/.test(m[1]) || ids.every((x) => x.startsWith('torts')))) any = true; ids.forEach((x) => pre.add(x)); log('pre', g.id, ids.join(any ? ' | ' : ' + '), s); break;
+        const m = re.exec(s); if (!m) continue; const said = m.slice(1).find(Boolean);
+        const all = named(said, g.id).filter((x) => x !== g.base), ids = all.some((x) => !given(x)) ? all.filter((x) => !given(x)) : all; if (!ids.length || g.base) { const know = !g.base && KNOW.find(([k]) => k.test(s))?.[1]; if (know) { g.know = know; log('know', g.id, know, s); } else if (!g.base && /prerequisite/i.test(s)) log('unread', g.id, '', s); break; }
+        if (SAME_TERM.test(s)) g.near = 1;
+        if (ids.length > 1 && (/\bor\b/.test(said) || ids.every((x) => x.startsWith('torts')))) any = true; ids.forEach((x) => pre.add(x)); log('pre', g.id, ids.join(any ? ' | ' : ' + '), s); break;
       }
-      if (REC.test(s) && !/\bnot\b|\bno\b/i.test(s) && !half(g.title)) for (const x of named(s, g.id)) { rec.add(x); log('rec', g.id, x, s); }
+      if (((REC.test(s) && !/\bnot\b|\bno\b/i.test(s)) || SOFT.test(s)) && !half(g.title)) for (const x of named(s, g.id)) { rec.add(x); if (SAME_TERM.test(s)) g.recWith = 1; log('rec', g.id, x, s); }
     }
     if (pre.size) { g.pre = [...pre]; if (any && pre.size > 1) g.preAny = 1; }
     const r = [...rec].filter((x) => !pre.has(x) && x !== g.base); if (r.length) g.rec = r;

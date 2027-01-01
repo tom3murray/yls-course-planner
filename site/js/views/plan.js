@@ -11,7 +11,7 @@ import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { examsOf, sizeBrief, sizeIn } from '../lib/usual.js';
 import { keptLine } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
-import { missingPre, preText, sameWords } from '../lib/relations.js';
+import { missingPre, preNote, preText, sameWords } from '../lib/relations.js';
 import { audit, ONE_OF, paperRecord, repeats, resolve, tooFew } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
 import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, removedText, saidAfter, sayEnrolled, sheetFoot, skips, spanWords, standing, whenChoice, whoLine, whoTeaches, whoThen, withNext } from '../components/addplan.js';
@@ -45,7 +45,7 @@ export function mount(el, { D, store }) {
   // more: who will teach it now. What the change opened again is said in its place, because it matters more.
   const needs = () => (S().profile.start ? reqsView(S(), D).items : []), loads = () => loadsOf([...(nextOpen() ? [D.next] : []), ...later()].map((t) => [t, list(t)]), D), act = (msg, fn, c, go, more = '', undone) => { const was = msg != null ? needs() : null, full = was && loads(), early = was && noFirst(), undo = store.update('plan', P.together(D, fn, N.edit)); if (was) { const x = [reopened(was, needs()), offLoad(full, loads()), before(early)].filter(Boolean).join(' '); if (msg || x) told([msg?.call ? msg() : msg, x || more.trim()].filter(Boolean).join(' '), undo, c, go, undone); } return undo; };
   // Courses that now stand before the one they usually need: "Federal Criminal Law usually needs Criminal Law and Administration first."
-  const noFirst = () => { const all = whole(); return new Map(later().flatMap((t) => (all.plan[t] ?? []).filter((e) => e.g && D.group.has(e.g)).flatMap((e) => { const as = { ...P.listingOf(e, t, D), t }, l = missingPre(as, all, D); return l.length ? [[e.g, `${P.fullName(D.group.get(e.g), D)} ${preText(as, l, D).replace(/^U/, 'u')}.`]] : []; }))); };
+  const noFirst = () => { const all = whole(); return new Map(later().flatMap((t) => (all.plan[t] ?? []).filter((e) => e.g && D.group.has(e.g)).flatMap((e) => { const as = { ...P.listingOf(e, t, D), t }, l = missingPre(as, all, D); return l.length && !D.group.get(e.g).know ? [[e.g, `${P.fullName(D.group.get(e.g), D)} ${preText(as, l, D).replace(/^U/, 'u')}.`]] : []; }))); };
   const before = (was) => [...noFirst()].filter(([g]) => !was.has(g)).map(([, x]) => x)[0] ?? '';
   // Does this term, or this group of "Want to take", fit the course and the professor hoped for? (lib/planops.js)
   const clash = (e, term, season = e.season, state) => (!e.g || (term !== ROOM && firstTerm(term)) ? null : P.conflict(e.g, term !== ROOM ? term : lastOne() ? D.next : season, e.prof, D, ahead(e).filter((t) => !list(t).some((x) => x.g === e.g) && !(t === D.next && nextCatch(e.g, { D })?.closed)), state));
@@ -134,7 +134,7 @@ export function mount(el, { D, store }) {
     const rep = repeats(as, all, D); if (rep) out.push({ text: REPEATS(rep), long: `${sameWords(e.g, all, D) || `You already have this course in ${termLabel(rep)}`}. The units of a repeat may not count, so we leave them out of your total. Ask the registrar.` });
     const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? on.text && { text: on.text, long: '', clash: on.late && { short: on.text } } : !said && !few && ['saw', 'sp'].includes(e.tag) ? { text: askPaper(e.tag), long: '' } : null; if (term <= D.next) return [...out, ...says.filter((x) => ['clash', 'two'].includes(x.k)).map((x) => ({ ...x, clash: { short: x.text } })), c && only ? null : asks, ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].filter(Boolean);
     const rare = !c && P.unsureIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long, rare });
-    const pre = missingPre(as, all, D); if (pre.length) out.push({ text: preText(as, pre, D), long: `${preText(as, pre, D)}.`, clash: { short: preText(as, pre, D) }, say: true });
+    const pre = preNote(as, all, D); if (pre) out.push({ text: pre, long: `${pre}.`, clash: { short: pre }, say: true });
     const met = metTogether(e, term, list(term), D); if (met) out.push({ text: met.short, long: met.long, clash: met, say: true });
     return [...out, asks].filter(Boolean);
   }

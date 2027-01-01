@@ -19,7 +19,7 @@ export function splitInterests(text, { D, S, about = () => 0 }) {
   const parts = text.split(/[,;]/).map((w) => w.trim()).flatMap((t) => (S.offerings(term, t)?.length || !/ (and|or) /i.test(t) ? [t] : t.split(/ (?:and|or) /i))).map((w) => w.trim()).filter((w) => w.length > 1);
   return [...new Set(parts.flatMap(divide))].slice(0, 5);
 }
-/** A reader of interests: read(text) -> [{word, says?, crns: best first, told: those found by their description only, work, wait}]. work: it asks for a way to finish or to be graded and for no subject, so every such class answers it. onRead is called when the descriptions are in, and then the same text may have more. */
+/** A reader of interests: read(text) -> [{word, says?, crns: best first, told: those found by their description only, near: what Courses shows under "Related to", which is no answer but comes before a class on something else, work, wait}]. work: it asks for a way to finish or to be graded and for no subject, so every such class answers it. onRead is called when the descriptions are in, and then the same text may have more. */
 export function interests({ D, S, onRead }) {
   const term = D.next, texts = new Map(); let desc = null; const offs = D.byTerm.get(term) ?? [];
   const load = () => { desc ??= loadDesc(term).then((d) => { desc = d; onRead(); }, () => { desc = {}; }); }, about = (t) => (desc && !desc.then ? aboutWords(t, offs, desc).length : 0);
@@ -27,6 +27,6 @@ export function interests({ D, S, onRead }) {
   return (text) => splitInterests(text ?? '', { D, S, about }).map((word) => {
     const { is, rest } = asks(word), work = is.length > 0 && !rest, crns = (S.well(term, word) ?? []).slice(0, work ? 200 : 40).map((o) => o.crn); if (/\s/.test(word)) load();
     if (S.wantsDesc(word) && !texts.has(word)) { texts.set(word, null); S.searchDesc([term], word).then((l) => l.filter((y) => y.n > 1).slice(0, 40).map((y) => y.o.crn), () => []).then((l) => { texts.set(word, l); onRead(); }); }
-    const told = (texts.get(word) ?? []).filter((x) => !crns.includes(x)); return { word, says: S.goal(word) || undefined, crns: [...crns, ...told], told, work, wait: texts.get(word) === null };
+    const told = (texts.get(word) ?? []).filter((x) => !crns.includes(x)); const close = work ? [] : (S.offerings(term, word) ?? []).filter((o) => S.loose(word, term).has(o)).map((o) => o.crn).filter((x) => !crns.includes(x) && !told.includes(x)); return { word, says: S.goal(word) || undefined, crns: [...crns, ...told], told, near: close, work, wait: texts.get(word) === null };
   });
 }

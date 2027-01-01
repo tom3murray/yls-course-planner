@@ -2,7 +2,7 @@
 // and nothing comes up only after a class was added. Each catch has one short wording. Pure, no DOM. It is loaded after the first screen.
 import { ENROLL, andList, seasonOf, termLabel, yaleDay } from './format.js';
 import { clashesWith, conflicts, examIssues } from './schedule.js';
-import { YEARLONG, halvesWith, missingPair, missingPre, preText, repeatOf, sameWords } from './relations.js';
+import { YEARLONG, halvesWith, missingPair, preNote, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
 import { clinicRule } from './requirements.js';
 import { clinicPair, HIGH, readNext, sections, unitsOf } from './planops.js';
@@ -33,7 +33,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   if (o.t !== D.next) return [];
   const list = on(o.t, D, state), has = list.includes(o), f = otherHalf(o, D), all = [o, f].filter(Boolean), twin = list.find((x) => x.g === o.g && x !== o), was = has ? null : swap ?? twin, gone = was && was !== o ? [was, ...halvesWith(was, list)] : [];
   const rest = list.filter((x) => !all.includes(x) && !gone.includes(x)), c = [...new Set(all.flatMap((x) => clashesWith(x, rest.filter((y) => y.g !== o.g))))], exam = rest.filter((x) => x.g !== o.g && !c.includes(x) && examIssues([o, x]).some((e) => e.k === 'overlap'));
-  const way = wayOf(o, { D, state, html, today }), took = repeatOf(o, state, D) || (f && repeatOf(f, state, D)), pre = took || way?.k === 'only' ? [] : missingPre(o, state, D), pair = f ? [] : missingPair(o, [...rest, o], D);
+  const way = wayOf(o, { D, state, html, today }), took = repeatOf(o, state, D) || (f && repeatOf(f, state, D)), pre = took || way?.k === 'only' ? '' : preNote(o, state, D) || (f && preNote(f, state, D)), pair = f ? [] : missingPair(o, [...rest, o], D);
   // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
   const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
   const two = clinicPair(D.group.get(o.g)?.id, o.t, rest.map((x) => x.g), state, D, !!o.yl && wasIn(o, D, state)) ?? (f && clinicPair(f.g, o.t, rest.map((x) => x.g), state, D, !!f.yl && wasIn(f, D, state)));
@@ -44,7 +44,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
     state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
     two && { k: 'two', soft: two.soft, text: two.short, other: two.other },
     took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || `You took this in ${termLabel(took)}` },
-    pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
+    pre && { k: 'pre', soft: true, text: pre },
     sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units
       text: `Makes ${sum} units, over the maximum of ${HIGH}` },
     exam.length > 0 && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${andList(exam.map((x) => x.title))}` },

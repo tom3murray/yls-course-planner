@@ -186,3 +186,14 @@ test('backups open on something that fits whenever another answer would have one
     const { o, r } = plansFor([crim, admin, romano], {}, { own }); if (!o.beyond) continue; eased++; assert.ok(r.length, JSON.stringify(own)); assert.ok(leadOf(r, { D: frozen, state: heard([crim, admin, romano]), c: o.choices, held: [], beyond: o.beyond }).then[0].startsWith('Nothing fits all your earlier answers')); }
   assert.ok(eased > 1, `${eased} eased`); const all = plansFor([crim, admin, intl, ai], {}, { kept: Object.fromEntries([crim, admin, intl, ai].map((o) => [o.crn, true])) }); assert.ok(all.r.length && all.o.keep.length < 4, 'keeping everything leaves nothing to back up');
 });
+
+test('a class on a waitlist may not come: the first schedule has 12 units without it and says so, whenever that is possible', () => {
+  let n = 0; for (const year of [1, 2, 3]) for (const o of real.byTerm.get(N).filter((x) => x.en === 'open' && x.u >= 3 && x.u < 5 && x.m.length && !x.yl && !x.hid && !x.u2 && !x.req.includes('first')).slice(0, 12)) for (const c of [{}, { exams: 2 }]) {
+    const s = student(year); s.sched[N] = { active: 0, list: [{ name: 'A', picks: [o.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; s.bids = { [N]: { status: { [o.crn]: 'wait' } } }; const r = buildSchedules({ D: real, state: s, keep: [o.crn], choices: { closed: true, ...c } }); if (!r.length) continue;
+    const at = `${year}, ${o.title}, ${JSON.stringify(c)}`, sure = (x) => os(real, x).filter((y) => y !== o).reduce((k, y) => k + y.u, 0); n++; assert.ok(sure(r[0]) >= 12 || !r.some((x) => sure(x) >= 12), at);
+    for (const x of r) { assert.equal(x.sure, sure(x), at); assert.equal(x.notes.some((y) => /^Without .* and you need at least 12\.$/.test(y.text)), sure(x) < 12, at); } if (r[0].pick && sure(r[0]) >= 12) assert.match(r[0].pick, new RegExp(`^${sure(r[0])} units even without `), at); assert.ok(sure(r[0]) >= 12, at);
+  } assert.ok(n > 40, n);
+});
+test('a class that usually needs an earlier one is not offered to a student without it, also when it is on the subject they named', () => {
+  for (const year of [1, 2, 3]) { const crns = real.byTerm.get(N).filter((o) => real.group.get(o.g).pre || real.group.get(o.g).know).map((o) => o.crn), s = student(year), r = buildSchedules({ D: real, state: s, choices: { closed: false, noPerm: false }, topics: [{ word: 'these', crns }] }); for (const x of r) for (const o of os(real, x)) assert.equal(missingPre(o, s, real).length, 0, o.title); }
+});

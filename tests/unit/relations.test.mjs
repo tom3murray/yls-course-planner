@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js';
 import { relate } from '../../scripts/relations.mjs';
-import { missingPre, missingPair, repeatOf, siblingOf, sameIn, sameWords, needWords } from '../../site/js/lib/relations.js';
+import { missingPre, preNote, missingPair, repeatOf, siblingOf, sameIn, sameWords, needWords } from '../../site/js/lib/relations.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url), 'utf8'));
 const core = read('core.json'), desc = new Map(); for (const t of core.terms) for (const [c, d] of Object.entries(read(`desc-${t.code}.json`))) desc.set(`${t.code}-${c}`, d);
@@ -51,4 +51,20 @@ test('a course that the catalog treats as one already taken is known everywhere,
   assert.equal(siblingOf('inside-out-criminal-law', [C], D), C, 'the builder does not add it either'); assert.equal(needWords(g(T), blank(), D), 'Meets the same requirement as Torts and Regulation\u00a0I');
   const old = { ...blank(), profile: { start: '202403', grad: '202705' } }; assert.equal(sameIn(T, old, D), null, 'that class took either one, and only the student knows which');
   assert.deepEqual(D.groups.filter((x) => needWords(x, blank(), D)).map((x) => x.id).sort(), ['inside-out-criminal-law', T]);
+});
+
+test('every prerequisite in a description is known, or the sentence denies one', () => { // all terms, the latest text of each course. A new wording fails here or is printed by `node scripts/relations.mjs unread`
+  const plain = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' '), ASKS = /pre-?requisites?\b|must (?:either )?have (?:previously )?(?:taken|completed)|(?:prior|previous) course in [^.]* is required|background in [^.]* is required|will be assumed/i, NO = /\b(no|not|nor|without|neither)\b[^.]*(pre-?requisite|required)|pre-?requisite[^.]*\bnot\b|Negotiation is essential|for raising long-term debt|have to have prerequisite/i;
+  let n = 0; for (const x of D.groups) for (const o of x.off.filter((y) => y.t === x.off.at(-1).t)) for (const l of plain(desc.get(o.id) ?? '').split(/(?<=[.;!?])\s+(?=[A-Z(])/)) if (ASKS.test(l) && !(NO.test(l) && !/will be assumed/.test(l))) { n++; assert.ok(x.pre || x.know || x.rec || x.base, `${x.title}: ${l}`); } assert.ok(n > 25, n);
+  for (const [id, f, v] of [['entrepreneurship-and-innovation-clinic-seminar', 'near', 1], ['corporate-litigation-seminar', 'pre', ['business-organizations']], ['negotiating-and-drafting-secured-transactions', 'pre', ['secured-transactions']], ['advanced-immigration-topics-and-litigation-seminar', 'pre', ['immigration-law']], ['global-financial-crisis', 'know', 'introductory economics'], ['burden-of-proof-appreciating-and-understanding-evidence-in-a-seemingly-post-truth-world', 'rec', ['evidence']]]) if (g(id)) assert.deepEqual(g(id)[f], v, id);
+});
+test('a 1L who still needs Criminal Law is not taken to have it, and one who has it hears nothing', () => {
+  const W = sec('white-collar-criminal-defense-critical-issues-and-strategies', '202701'), s = (start, more = {}) => ({ ...blank(), profile: { ...blank().profile, start, ...more } }), note = (x) => preNote(W, x, D);
+  assert.match(note(s('202603')), /^Usually needs Criminal Law and Administration or Criminal Procedure first$/); assert.match(note(s('202403')), /^Usually needs/, 'in Fall 2024 only the student knows'); assert.match(note(s('202503', { transfer: true })), /^Usually needs/);
+  assert.equal(note(s('202303')), '', 'the school gave it in the first term'); assert.equal(note(s('202603', { credit: { crim: true } })), ''); for (const x of ['criminal-law-and-administration', 'inside-out-criminal-law', 'criminal-procedure-investigation']) assert.equal(note({ ...s('202503'), plan: { 202601: [{ g: x }] } }), '', x);
+});
+test('what may be taken in the same term, what is only advised, and what is no course of ours', () => {
+  const E = sec('entrepreneurship-and-innovation-clinic-seminar', '202701'), s = blank(); assert.equal(preNote(E, s, D), 'Usually needs Business Organizations, Intellectual Property, or Copyright Law before or in the same term');
+  s.plan['202701'] = [{ g: 'business-organizations' }]; assert.equal(preNote(E, s, D), ''); const B = sec('burden-of-proof-appreciating-and-understanding-evidence-in-a-seemingly-post-truth-world', '202701');
+  assert.equal(preNote(B, s, D), 'Evidence first is advised, not required'); assert.equal(missingPre(B, s, D).length, 0); s.plan['202603'] = [{ g: 'evidence' }]; assert.equal(preNote(B, s, D), ''); assert.equal(preNote({ g: 'global-financial-crisis', t: '202703' }, s, D), 'Usually needs introductory economics first');
 });

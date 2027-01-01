@@ -63,9 +63,10 @@ export async function mount(el, { D, store, params }) {
   await Promise.race([Promise.all([loadEvals(), sized, loadDesc(latest.t).catch(() => {})]), soon(300)]);
 
   // ---- short facts
-  const pre = (g.pre ?? []).map((id) => D.group.get(id)).filter(Boolean), paired = (latest.pair ?? []).map((c) => D.offering.get(latest.t + '-' + c)).filter(Boolean), pairs = [...new Map(paired.map((o) => [o.g, o])).values()];
+  const [pre, rec] = [g.pre, g.rec].map((l) => (l ?? []).map((id) => D.group.get(id)).filter(Boolean)), paired = (latest.pair ?? []).map((c) => D.offering.get(latest.t + '-' + c)).filter(Boolean), pairs = [...new Map(paired.map((o) => [o.g, o])).values()];
   const tracks = tracksOf(g, D), facts = [
-    pre.length > 0 && h('p', `Prerequisite${pre.length > 1 ? 's' : ''}: `, pre.map((x, i) => [i ? (g.preAny ? ' or ' : ', ') : '', courseLink(x)])),
+    pre.length > 0 && h('p', `Prerequisite${pre.length > 1 ? 's' : ''}: `, pre.map((x, i) => [i ? (g.preAny ? ' or ' : ', ') : '', courseLink(x)]), g.near && ', before or in the same term'),
+    g.know && h('p', `Prerequisite: ${g.know}`), rec.length > 0 && h('p', g.recWith ? 'Advised in the same term, not required: ' : 'Advised first, not required: ', rec.map((x, i) => [i ? ', ' : '', courseLink(x)])),
     !halfOf(g.id, D) && pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];
   const profLink = (n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; };
