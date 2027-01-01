@@ -3,7 +3,7 @@
 import { h, icon, dialog, mountIn, announce } from '../lib/dom.js';
 import { andList, meets, units, termLabel, yaleDay } from '../lib/format.js';
 import { loadAll, loadDesc } from '../lib/data.js';
-import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
+import { loadSizes, lastSize, sizeWords, roomWords } from '../lib/sizes.js';
 import { makeSearch } from '../lib/search.js';
 import { interests } from '../lib/interests.js';
 import { wholeOf } from '../lib/filters.js';
@@ -43,7 +43,7 @@ export async function openBackups({ D, store, term }) {
     const none = (rows[0]?.ask.topics ?? []).filter((t) => !t.wait && !rows.some((r) => r.all.some((x) => x.liked === t.word || t.crns.includes(x.o.crn)))); // what was typed in the builder
     mountIn(box, h('p', sure.length > 0 && `You are in ${andList(sure.map(name))}. `, 'Each choice fits beside the rest of your week', late ? '. If a class is full, mark it “Not in” on your schedule, and your backup is one press away.' : ', which stays as it is.', none.length > 0 && ` None of them matches ${none.map((t) => `“${t.word}”`).join(' or ')}.`),
       h('ol.bk-list', { role: 'list' }, rows.map(({ o, ask, all }) => { const others = kept.filter((y) => y.o !== o), gone = lapsed(o, state, D), [first, ...rest] = all;
-        return h('li', h('h3', `If you do not get ${name(o)}`, mark(o) === 'wait' && h('span.muted', ' Waitlisted')), gone && h('p.bk-note', icon('warn'), h('span', `${name(gone)}, your backup, does not fit any more.`)), sectionsOut(ask).map((t) => h('p.muted', `${t}.`)),
+        return h('li', h('h3', `If you do not get ${name(o)}`, mark(o) === 'wait' && h('span.muted', ' Waitlisted')), roomWords(o, D) && h('p.muted', `${roomWords(o, D)}.`), gone && h('p.bk-note', icon('warn'), h('span', `${name(gone)}, your backup, does not fit any more.`)), sectionsOut(ask).map((t) => h('p.muted', `${t}.`)),
           !first ? h('p', whyNone(ask)) : choice(o, first, others, true),
           rest.length > 0 && h('details', { open: open.has(o.crn), onToggle: (e) => { e.currentTarget.open ? open.add(o.crn) : open.delete(o.crn); } }, h('summary', { 'data-f': 's' + o.crn }, `${rest.length} other ${rest.length === 1 ? 'choice' : 'choices'}`, h('span.sr-only', ` if you do not get ${name(o)}`)), h('ul', { role: 'list' }, rest.map((x) => choice(o, x, others)))));
       })));

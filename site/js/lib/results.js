@@ -11,7 +11,7 @@ import { audit, paperIn } from './requirements.js';
 import { phaseFor } from './bids.js';
 import { subjectOf, norm, SUBJECTS } from './search.js';
 import { breaks, CHOICES } from './suggest.js';
-import { mustSit, mustWrite, eitherWay } from './exams.js';
+import { mustSit, mustWrite, eitherWay, paperOf } from './exams.js';
 import { lastSize } from './sizes.js';
 import { schedOf, picksOf } from './store.js';
 
@@ -74,25 +74,25 @@ function weigh({ D, state, target, liked = new Map(), near, subjects, wishes = {
   const open = state.profile?.start && !drop.length ? shorts(swapped(state, D, target, []), D) : null, keys = Object.keys(NEEDS).filter((k) => tags.includes(k) || (lost.some((x) => counts(x, k)) && (!open || open.has(k))));
   const c = { ...CHOICES, ...wishes, noPerm: false }, sits = kept.filter(mustSit).length; // what goes against a wish comes later, and says so
   const against = (add) => [...add.flatMap((x) => breaks(x, c, D).map((y) => (y.key === 'size' ? { ...y, text: `not ${c.size}` } : y))), ...(c.exams != null && add.some(mustSit) && sits >= c.exams ? [{ key: 'exams', text: c.exams ? 'one exam too many' : 'an exam' }] : [])];
-  const broke = new Set(against(lost).map((y) => y.key)), part = (o) => partOfCourse(o.title, [o]), core = (o) => isBlackLetter(D.group.get(o.g) ?? { id: o.g, title: o.title, off: [o] }, state).v, size = (o) => lastSize(o, D)?.n ?? (o.cap <= 30 ? o.cap : 0), clinic = lost.some(isClinic), kind = part(target), isCore = core(target), form = formOf(target), many = size(target), best = new Map(); let tight = 0, timed = 0;
+  const broke = new Set(against(lost).map((y) => y.key)), part = (o) => partOfCourse(o.title, [o]), core = (o) => isBlackLetter(D.group.get(o.g) ?? { id: o.g, title: o.title, off: [o] }, state).v, size = (o) => lastSize(o, D)?.n ?? (o.cap <= 30 ? o.cap : 0), clinic = lost.some(isClinic), kind = part(target), isCore = core(target), form = paperOf(state, term).includes(target.crn) ? 'none' : formOf(target), quiet = form === 'none' || c.papers, had = examDays([...kept, ...lost]), many = size(target), best = new Map(); let tight = 0, timed = 0;
   const shared = (o) => { const l = subjects?.get(target.g) ?? []; return (subjects?.get(o.g) ?? []).flatMap(([t, w]) => l.filter(([u]) => u === t).map(([, v]) => [t, v * w])).sort((x, y) => y[1] - x[1])[0]?.[0]; };
   for (const o of D.byTerm.get(term) ?? []) {
     const same = o.g === target.g, way = o.en === 'open' || o.wl || same || (clinic && o.en === 'clinic') || (o.en === 'limited' && liked.has(o.crn));
-    if (!way || o.hid || drop.includes(o) || lost.some((x) => x.crn === o.crn) || (have.has(o.g) && !(same && !kept.some((x) => x.g === o.g))) || b.status[o.crn] === 'out' || state.interest?.[o.g] === 'no' || wayOf(o, { D, state })?.k === 'only') continue;
+    if (!way || o.hid || drop.includes(o) || lost.some((x) => x.crn === o.crn) || (have.has(o.g) && !(same && !kept.some((x) => x.g === o.g))) || ['out', 'wait'].includes(b.status[o.crn]) || state.interest?.[o.g] === 'no' || wayOf(o, { D, state })?.k === 'only') continue;
     if (!same && ((addOn(o) && !addOn(target)) || o.yl || o.req.includes('first') || missingPre(o, state, D).length || repeatOf(o, state, D) || siblingOf(o.g, have, D))) continue;
     const like = liked.get(o.crn) ?? '', alike = self ? Math.min(1, near(o.g) / self) : 0, clash = !fits(o, kept);
     const halves = missingPair(o, [], D), half = halves.find((x) => fits(x, [...kept, o]) && !have.has(x.g)); if (halves.length && !half) continue;
     const add = half ? [o, half] : [o], full = base + load(add, plan) > MOST; if (full) tight += !clash; else if (clash) timed++; if (full || clash) continue;
-    const met = keys.filter((k) => add.some((x) => does(x, k))), no = against(add).filter((y) => !same || !broke.has(y.key)), easy = same || o.en === 'open', n = size(o), f = formOf(o), needs = met.filter((k) => !PAPERS.includes(k)), cored = isCore && core(o), topic = shared(o);
+    const met = keys.filter((k) => add.some((x) => does(x, k))), no = against(add).filter((y) => !same || !broke.has(y.key)), easy = same || o.en === 'open', n = size(o), f = formOf(o), needs = met.filter((k) => !PAPERS.includes(k)), cored = isCore && core(o), topic = shared(o), newExam = quiet && f === 'exam' && !same && !like && (!met.length || !!open); // an exam for a student who writes papers. What costs a requirement still comes later: leads()
     const s = (same ? 2000 : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + (like || state.interest?.[o.g] ? 340 : 0) + alike * 220 + (f === form ? 60 : f === 'either' || form === 'either' ? 40 : 0) + (cored ? 40 : 0)
-      - (add.some((x) => x.m.some((m) => !days.has(m[0]))) ? 20 : 0) - (o.m.length && target.m.length ? Math.min(90, Math.abs(hoursOf(o) - hoursOf(target)) * 15) : 0) - (n && many ? Math.min(60, Math.abs(Math.log(n / many)) * 30) : 20)
+      - (add.some((x) => x.m.some((m) => !days.has(m[0]))) ? 60 : 0) - (examDays([...kept, ...add]).some((x) => !had.includes(x)) ? 60 : 0) - (newExam ? 120 : 0) - Math.max(0, load(add, plan) - load(lost, plan)) * 15 - (o.m.length && target.m.length ? Math.min(90, Math.abs(hoursOf(o) - hoursOf(target)) * 15) : 0) - (n && many ? Math.min(60, Math.abs(Math.log(n / many)) * 30) : 20)
       - Math.max(0, load(lost, plan) - load(add, plan)) * 30 - (easy || o.en === lost[0].en && !late ? 0 : (o.en === 'limited' ? 40 : 150) + 80 * late) + (clashesWith(o, lost).length ? 2 : 0) - (no.length ? 300 : 0) + (c.papers && add.some((x) => mustWrite(x) || eitherWay(x)) ? 60 : 0);
     const was = best.get(o.g); if (was && was.s >= s) continue;
     // Why this one: the two weightiest things that it shares with the lost class.
     const why = [same && 'Another section', needs.length > 0 && (needs.join() === 'exp' ? 'Also experiential units' : needs.length < keys.filter((k) => !PAPERS.includes(k)).length ? 'Meets one of the same requirements' : 'Meets the same requirement'), met.length > needs.length && `Could also be your ${met.includes('saw') ? 'Supervised Analytic Writing' : 'Substantial Paper'}`, like && `Matches “${like}”`, topic && underOf(like) !== topic && `Also ${SPOKEN[topic] ?? topic[0].toLowerCase() + topic.slice(1)}`, cored && !topic && 'Also black letter',
       form === 'none' && f === 'none' && kind === part(o) && kind !== 1 && 'Also no exam', n && many && n <= 15 && many <= 15 && 'Also a small class', sameTime(o, target) ? 'Also at the same hours' : morning(o) && morning(target) && 'Also in the morning', form === 'none' && f === 'either' && 'You may write a paper, not the exam', load(add, plan) === load(lost, plan) && 'Same units', easy && 'Open to anyone'].filter(Boolean);
     best.set(o.g, { o, also: add.slice(1), counts: needs.map((k) => NAMES[k]), paper: met.find((k) => PAPERS.includes(k)), liked: like, against: no.map((y) => y.text), why: why.slice(0, same || /^(Same units|Open)/.test(why[1]) ? 1 : 2), s, full: same || top + load(add, plan, 'u2') >= floor,
-      level: same && !no.length ? -1 : no.reduce((n, y) => Math.max(n, y.key === 'exams' ? 9 : ['off', 'from', 'until'].includes(y.key) ? 3 : 1), 0) + (late && !easy ? 2 : 0) + (form === 'none' && f === 'exam' && !met.length && !like && !topic ? 1 : 0) }); // no exam for a paper, unless it shares more
+      level: same && !no.length ? -1 : no.reduce((n, y) => Math.max(n, y.key === 'exams' ? 9 : ['off', 'from', 'until'].includes(y.key) ? 3 : 1), 0) + (late && !easy ? 2 : 0) + (newExam ? 1 : 0) });
   }
   const all = [...best.values()].sort((x, y) => y.s - x.s || x.o.title.localeCompare(y.o.title));
   return { all: all.some((x) => x.full) ? all.filter((x) => x.full) : all, kept, units: base, tight, timed, open };
@@ -121,7 +121,9 @@ function leads(rows, { D, state }) {
 export function answers(ask) {
   const { D, state, target, search } = ask, t = target.t, gone = missedOf(state, t, D), marks = bidsOf(state, t), on = picksOf(t, undefined, state).map(at(D, t)).filter(Boolean), whole = [...on, ...gone];
   const list = [...new Set([...whole.filter((o) => marks.status[o.crn] !== 'in' && !standIn(o, state, D) && !(/fieldwork/i.test(o.title) && whole.some((y) => halvesWith(y, whole).includes(o)))), target])].sort((a, b) => chance(b, D, state) - chance(a, D, state) || a.crn.localeCompare(b.crn));
-  const rows = list.map((o) => ({ o, mine: at(D, t)(chosen(state, o))?.g, ...weigh(o === target ? ask : { ...ask, target: o, near: search?.alike([o.g]) }) })), first = leads(rows, { D, state }), used = new Map(), taken = new Set([...first.values()].map((x) => x.o.g)), out = new Map();
+  const keeps = new Map(list.map((o) => [o, at(D, t)(chosen(state, o))])), hits = (x, o) => x.o.g !== o.g && list.some((y) => y !== o && keeps.get(y) && keeps.get(y).g !== x.o.g && [x.o, ...x.also].some((z) => !fits(z, [keeps.get(y)]))); // with a backup that is kept for another class: both may be needed
+  const gentle = ({ all, ...r }, o) => ({ ...r, all: all.map((x) => (hits(x, o) ? { ...x, s: x.s - 250, level: x.level + 4 } : x)) });
+  const rows = list.map((o) => ({ o, mine: keeps.get(o)?.g, ...gentle(weigh(o === target ? ask : { ...ask, target: o, near: search?.alike([o.g]) }), o) })), first = leads(rows, { D, state }), used = new Map(), taken = new Set([...first.values()].map((x) => x.o.g)), out = new Map();
   for (const { o, all } of rows) {
     const mine = all.find((x) => x.o.crn === chosen(state, o)), lead = first.get(o.crn), late = (x) => x.s - (taken.has(x.o.g) ? 200 : 0) - 30 * (used.get(x.o.g) ?? 0); let asks = 0;
     const l = [lead, ...all.filter((x) => x !== lead).sort((a, b) => late(b) - late(a) || a.o.title.localeCompare(b.o.title))].filter((x) => x && x !== mine && (x === lead || x.why.length) && (x.o.en === 'open' || x.o.g === o.g || ++asks < 3)); // most of them are classes one can simply add
@@ -133,12 +135,18 @@ export function answers(ask) {
 const whyText = (l) => l.map((t, i) => (i && /^Also /.test(t) && /^Also /.test(l[i - 1]) ? `, ${/^Also (an?|no) /.test(t) ? 'and ' : ''}${t.slice(5)}` : `${i ? '. ' : ''}${t}`)).join('');
 /** The answers for one class. The first ones are the same whatever `max` is. */
 export const replacements = ({ max = 3, ...ask }) => answers(ask).get(ask.target.crn).slice(0, max);
-/** Another section of the lost course is the nearest answer there is. Where one does not fit, why: ["The section with Bell clashes with Election Law"]. */
+/** What the page says when "Not in" was pressed. The class leaves every saved schedule. before: the student until then. */
+export const offText = (o, before) => `${o.title} is off ${schedOf(o.t, before).list.filter((l) => l.picks.includes(o.crn)).length > 1 ? 'all your schedules' : 'your schedule'}`;
+/** Another section of the lost course is the nearest answer there is. Where one does not fit, why: ["The section with Bell clashes with Election Law"], and the one change that makes room: "... Business Organizations with Sanga leaves room for it". */
 export function sectionsOut({ D, state, target }) {
-  const t = target.t, lost = [target, ...halvesOf(target, state, D)], kept = picksOf(t, undefined, state).map(at(D, t)).filter((x) => x && !lost.includes(x)), sum = (o) => load([...kept, o], state.plan?.[t]), names = (l) => andList(l.map((x) => x.title)); if (kept.some((x) => x.g === target.g)) return [];
+  const t = target.t, lost = [target, ...halvesOf(target, state, D)], kept = picksOf(t, undefined, state).map(at(D, t)).filter((x) => x && !lost.includes(x)), sum = (o, l = kept) => load([...l, o], state.plan?.[t]), who = (o) => andList(o.prof.map(lastName)), names = (l) => andList(l.map((x) => x.title)); if (kept.some((x) => x.g === target.g)) return [];
   return D.byTerm.get(t).filter((o) => o.g === target.g && o !== target && !o.hid && marked(state, o) !== 'out').flatMap((o) => {
     const hit = clashesWith(o, kept), exam = examIssues([o, ...kept]).filter((e) => e.k === 'overlap' && (e.a === o || e.b === o)).map((e) => (e.a === o ? e.b : e.a)), n = sum(o), why = hit.length ? `clashes with ${names(hit)}` : exam.length ? `has its exam at the same time as ${names(exam)}` : n > MOST && `would make ${n} units, over the maximum of ${MOST}`;
-    return why ? [`The section with ${andList(o.prof.map(lastName)) || 'a professor not posted yet'} ${why}`] : [];
+    if (!why) return [];
+    // The one class in the way may have another section that leaves room. Where that one meets with a class too, this is said, because either one may matter more to the student.
+    const all = [...new Set([...hit, ...exam])], rest = kept.filter((x) => x !== all[0]), turn = all.length === 1 && marked(state, all[0]) !== 'in' && D.byTerm.get(t).filter((x) => x.g === all[0].g && x !== all[0] && !x.hid && x.prof.length && marked(state, x) !== 'out' && fits(x, [o]) && sum(o, [...rest, x]) <= MOST)
+      .map((x) => ({ x, off: rest.filter((y) => !fits(x, [y])) })).filter((y) => y.off.length < 2).sort((a, b) => a.off.length - b.off.length)[0], ask = o.en === 'permission' ? `. The section with ${who(o)} needs the professor’s permission` : '';
+    return [`The section with ${who(o) || 'a professor not posted yet'} ${why}${turn ? `. ${turn.x.title} with ${who(turn.x)} leaves room for it${turn.off.length ? `, but clashes with ${names(turn.off)}` : ''}${ask}` : ''}`];
   });
 }
 // ---- backups: what the student would take in the place of a class. Kept with the schedule: sched[term].list[i].backup = {crn: crn}
