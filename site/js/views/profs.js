@@ -41,7 +41,7 @@ export async function mount(el, { D }) {
   function row(p) {
     const all = coursesOf(p, D), newest = all.reduce((t, x) => (x.t > t ? x.t : t), ''), found = (l) => (hits ? [...l].sort((a, b) => b.ids.some((i) => hits.has(i)) - a.ids.some((i) => hits.has(i))) : l); // what was searched for stands first
     const on = newest === D.next, main = found(on ? all.filter((x) => x.t === newest) : all), rest = on ? found(all.filter((x) => x.t !== newest)) : [], [l, more] = some(main), [also, others] = some(rest);
-    return h('article.prof-row', h('h3', h('a', { href: '#/prof/' + p.id }, p.name)),
+    return h('article.prof-row', h('h3', h('a', { href: '#/prof/' + p.id }, p.name), !on && h('small', `Not in ${name}`)),
       h('ul', l.map((x) => h('li', h('span', x.title), h('span.prof-n', x.n ? [h('b', x.n), h('span.sr-only', ' enrolled'), ` in ${termLabel(x.at)}`] : on ? sizesLoaded() && 'Not known' : termLabel(x.t)))), more > 0 && h('li', h('span.muted', `and ${more} more`))),
       h('p', also.length > 0 && [h('span.prof-also', 'Also taught '), also.map((x) => x.title).join('; ') + (others ? `; and ${others} more` : '')]));
   }
@@ -53,12 +53,12 @@ export async function mount(el, { D }) {
     if (found && !found.length) { hits = new Set((search.groups(view.q) ?? []).map((g) => whole(g, D).id)); found = sorted.filter((p) => p.off.some((o) => hits.has(D.group.get(o.g) ? whole(D.group.get(o.g), D).id : ''))); } // no such name: who teaches it
     if (was || hits) invalidateRows(); const l = found ?? sorted, a = l.filter(teaches), b = l.filter((p) => !teaches(p));
     const by = !found && (subjects ??= subjectsOf(D, search)), parts = by && [...SUBJECTS, ''].map((s) => [s || 'Other subjects', a.filter((p) => by[p.id] === s)]).filter(([, l]) => l.length);
-    list.set([...(by ? parts.flatMap(([s, l], i) => [{ head: s, n: l.length, sub: !i && `Teaching in ${name}` }, ...l]) : a.length ? [{ head: `Teaching in ${name}`, n: a.length }, ...a] : []), ...(b.length ? [{ head: `Not teaching in ${name}`, n: b.length }, ...b] : [])]); said.textContent = found ? `${found.length} ${found.length === 1 ? 'professor' : 'professors'}` : '';
+    list.set([...(by ? parts.flatMap(([s, l], i) => [{ head: s, n: l.length, sub: !i && `Teaching in ${name}` }, ...l]) : a.length ? [{ head: `Teaching in ${name}`, n: a.length }, ...a] : []), ...(b.length ? [{ head: `Not teaching in ${name}`, n: b.length, sub: `Classes since ${D.terms[0].label}` }, ...b] : [])]); said.textContent = found ? `${found.length} ${found.length === 1 ? 'professor' : 'professors'}` : '';
   };
   const input = h('input.input', { type: 'search', 'aria-label': 'Search professors', placeholder: 'Name or class', autocomplete: 'off', value: view.q, onPointerdown: (e) => { idle = document.activeElement !== e.currentTarget; }, onClick: (e) => { if (idle) e.currentTarget.select(); idle = false; }, onInput: (e) => { view.q = e.target.value; refresh(); } });
   const interest = interestedIn((v) => { input.value = view.q = v; scrollTo(0, 0); refresh(); });
   el.append(h('div.page.profs', h('header.cheadline', h('h1', 'Professors'), interest.el), input,
-    said, h('div.prof-cols', { 'aria-hidden': 'true' }, h('span', 'Professor'), h('span', 'Teaches'), h('span', 'Enrolled last time'), h('span', 'Also taught')), list.el));
+    said, h('div.prof-cols', { 'aria-hidden': 'true' }, h('span', 'Professor'), h('span', 'Classes'), h('span', 'Enrolled last time'), h('span', `Also taught since ${D.terms[0].label}`)), list.el));
   refresh(); if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && list.el.isConnected) list.refresh(); });
   return { unmount() { view.kept = location.hash.startsWith('#/prof/'); } };
 }

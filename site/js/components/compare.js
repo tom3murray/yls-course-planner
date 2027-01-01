@@ -1,7 +1,7 @@
 // Two or three of the student's own schedules side by side (openCompare): a small week for each, a row for each fact that differs,
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
-import { DAYS_LONG, termLabel, workWords } from '../lib/format.js';
+import { DAYS_LONG, surnames, termLabel, workWords } from '../lib/format.js';
 import { n, totals, withUnits, waitWords, conflicts, examDays, freeDays, hasExam } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
@@ -10,10 +10,10 @@ import { audit } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
 import { wayOf } from '../lib/catches.js';
 import { eitherWay, mustWrite, workLine } from '../lib/exams.js';
-import { wholeOf } from '../lib/filters.js';
+import { lineOf, wholeOf } from '../lib/filters.js';
 import { nameOf, asLines, examWhen } from './offer.js';
 import { nameOf as reqName } from './reqs.js';
-import { tones, shortTitle } from './week.js';
+import { nicks, tones } from './week.js';
 import { miniWeek } from './suggest.js';
 
 const and = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`), MIN = 12, MAX = 16;
@@ -43,16 +43,16 @@ export function compareRows(cols, { D, state, term, texts }) {
     const print = (c) => JSON.stringify([c.lead, c.items.map(id_).sort(), c.bad, c.notes]);
     return { id, title, cells, same: cells.every((c) => print(c) === print(cells[0])) };
   };
-  // After the first row the names students use are enough, unless two classes would read the same.
+  // After the first row the names students use are enough, with the professor where two classes share one (nicks).
   const rows = new Map(cols.map((c) => [c, asLines(c.os, D)])), titleIn = (c, o) => (c.os.includes(wholeOf(o, D).half) ? wholeOf(o, D).title : o.title); // a clinic is one class here too: its seminar with its fieldwork
-  const names = new Map(cols.map((c) => { const l = rows.get(c).map((o) => shortTitle(titleIn(c, o))); return [c.os, new Map(c.os.map((o) => { const s = shortTitle(titleIn(c, o)); return [o, !/fieldwork/i.test(o.title) && l.indexOf(s) === l.lastIndexOf(s) ? s : titleIn(c, o)]; }))]; }));
-  const name = (c, o) => names.get(c.os).get(o), none = (l, words) => (l.length ? '' : words);
+  const lines = cols.flatMap((c) => rows.get(c).map((o) => ({ c, o, crn: o.crn, prof: o.prof, title: titleIn(c, o) }))), called = nicks(lines);
+  const name = (c, o) => { const l = lines.find((x) => x.c === c && x.o === o); return !l ? `${name(c, lineOf(o, D))} fieldwork` : /fieldwork/i.test(l.title) ? l.title : called.get(l); }, none = (l, words) => (l.length ? '' : words);
   const grouped = (c, words, order = []) => { const m = new Map(); for (const o of rows.get(c)) { const w = words(o); if (w) m.set(w, [...(m.get(w) ?? []), name(c, o)]); } const at = (w) => (order.indexOf(w) + 1 || 99); return [...m].sort((a, b) => at(a[0]) - at(b[0])).map(([w, l]) => ({ key: w, text: w, sub: l.sort().join(', ') })); };
   const clash = (c) => conflicts(c.os).map(([a, b]) => (a.g === b.g ? `Two sections of ${a.title}` : `${name(c, a)} and ${name(c, b)}`));
-  const section = (o) => nameOf(o, D).slice(o.title.length).replace(/^ \(|\)$/g, ''); // said only where the schedules have different sections of a course
+  const section = (o) => nameOf(o, D).slice(o.title.length).replace(/^ \(|\)$/g, ''); // with the time, where the schedules have different sections of a course
   const writes = (c, o) => !!state.sched?.[term]?.list?.[c.i]?.paper?.includes(o.crn); // a backup built on the paper in place of the exam
   return [
-    row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : '', g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
+    row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : surnames(o.prof), g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
     row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const at = (o) => (o.ex ? o.ex.s + String(o.ex.at ?? 9999).padStart(4, '0') : 'z'), l = c.os.filter((o) => hasExam(o) && !writes(c, o)).sort((a, b) => at(a).localeCompare(at(b)));

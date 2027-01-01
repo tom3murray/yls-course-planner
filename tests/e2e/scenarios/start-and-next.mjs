@@ -201,10 +201,19 @@ export default {
       await p.getByRole('button', { name: 'Compare', exact: true }).click(); assert.equal(await p.locator('[data-row=exams] .cmp-lead').first().innerText(), '1 exam, 2 exam or paper'); assert.equal(await p.locator('[data-row=classes] td').first().locator('li').count(), 4); await p.keyboard.press('Escape');
       await p.getByRole('button', { name: 'More' }).first().click(); await p.getByText('Add to calendar').click(); const d = p.getByRole('dialog', { name: 'Add Schedule A to calendar' }); assert.ok((await d.innerText()).includes(`no time is set: ${field.title}.`));
       const [file] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]); assert.match(file.suggestedFilename(), /^yls-(spring|fall)-\d{4}-schedule-a\.ics$/); await p.keyboard.press('Escape');
-      await s.goto('changes'); assert.match(await p.locator('main').innerText(), /the 4 classes on Schedule A|^(?![^]*No change to)/); await s.goto(''); await s.goto('changes'); assert.doesNotMatch(await p.locator('main').innerText(), /last visit/, 'still the first visit');
+      await s.goto('changes'); assert.match(await p.locator('main').innerText(), /(No change|none) to your 2 schedules|changes? to your schedules/); await s.goto(''); await s.goto('changes'); assert.doesNotMatch(await p.locator('main').innerText(), /last visit/, 'still the first visit');
     }
     const link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: ids, name: 'A' }); // the very schedule one has, opened by someone who is on another one
     for (const active of [0, 1, 2]) { const s = await t.open({ width: active ? 390 : 1280, height: 844, state: state(active) }); await s.goto(link); await s.page.getByRole('button', { name: 'Compare', exact: true }).click(); const text = await s.page.getByRole('dialog', { name: 'Compare with my schedule' }).innerText(); assert.ok(text.includes(`You share ${crim.title}.`) && text.includes('Schedule B'), text); }
+  },
+  async 'two classes with one short name never read the same on the week, in Compare and on paper'(t) {
+    const con = nextOfferings.filter((o) => /^Advanced Constitutional Law: /.test(o.title) && o.m.length).slice(0, 2); if (con.length < 2) return; const who = con.map((o) => o.prof[0].split(' ').at(-1)), state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: con.map((o) => o.crn) }, { name: 'B', picks: [con[0].crn] }, { name: 'C', picks: [] }] } } };
+    for (const width of [390, 1280]) {
+      const s = await t.open({ width, height: 844, state }), p = s.page, seen = async () => { await p.waitForTimeout(200); const l = (await p.locator('.week-block').evaluateAll((b) => b.map((x) => x.querySelector('.week-title').textContent.replace(/\u00ad/g, '') + ' | ' + x.textContent.replace(/\u00ad/g, '')))); return l; };
+      await s.goto(); const ok = (l) => { const names = new Set(l.map((x) => x.split(' | ')[0])); assert.ok(names.size >= 2, l.join('\n')); for (const x of l) assert.ok(who.some((w) => x.includes(w)), x); }; ok(await seen());
+      if (width > 400) { await p.emulateMedia({ media: 'print' }); await p.evaluate(() => dispatchEvent(new Event('beforeprint'))); ok(await seen()); await p.evaluate(() => dispatchEvent(new Event('afterprint'))); await p.emulateMedia({ media: 'screen' }); }
+      await p.getByRole('button', { name: 'Compare', exact: true }).click(); const d = p.locator('dialog[open]'); await d.locator('tr[data-row=classes]').waitFor(); for (const w of who) assert.ok((await d.locator('tr[data-row=classes]').innerText()).includes(w)); for (const x of await d.locator('tr[data-row=exams] li').allInnerTexts()) assert.match(x, /\(\w+\)/); assert.deepEqual(s.problems, []); await s.close();
+    }
   },
   async 'two of my schedules can be compared and opened'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;

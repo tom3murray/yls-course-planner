@@ -2,7 +2,8 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { findLog, findCourses, logEntry } from '../../scraper/shape.mjs';
 import { judgeLog, mergeLog } from '../../scraper/judge.mjs';
 import { publishedChanges, fieldOf } from '../../scripts/changes.mjs';
-import { describe, newForMe, visit, tagOf, kindOf, KINDS, matcher, dayOf, quiet } from '../../site/js/lib/changes.js';
+import { readFile } from 'node:fs/promises'; import { indexCore } from '../../site/js/lib/data.js'; import { otherHalf, wholeOf } from '../../site/js/lib/filters.js'; import { answer } from '../../site/js/views/changes.js';
+import { describe, newForMe, matcher, oneClass } from '../../site/js/lib/changes.js'; import { visit, tagOf, kindOf, KINDS, dayOf, quiet } from '../../site/js/lib/changelist.js';
 const T = '202701', L = { badLogRows: 0.1 }, now = Date.parse('2027-01-10T00:00:00Z');
 const raw = (o = {}) => ({ Id: '0', ActionStatusId: 1, AttributeChanged: 'Exam Method', OldData: '', NewData: 'Paper Required', CreatedOn: '1900-01-01T00:00:00', UpdatedOn: '2027-01-05T15:00:00Z', CourseTitle: 'Evidence', CourseCRN: '100', TermCode: T, ...o });
 const course = (o = {}) => ({ crn: '100', title: 'Evidence', instructors: 'Ann Able', uLo: 3, uHi: 3, enroll: 'Open Enrollment', evalType: 'Paper Required', gradeMode: 1, honors: 1, cap: 0, status: 2, reqs: [], meets: [{ day: 'Tuesday', start: '10:10', end: '12:00' }], desc: '', ...o });
@@ -70,4 +71,18 @@ test('new since the last visit: only classes in a schedule, by when we first sho
   assert.equal(matcher(st({}).get(), D)(entries[2]), 'section');
   const s = st({ changes: { seen: '0' } }); assert.equal(visit(s, entries, D, 1e12), '0'); assert.equal(visit(s, entries, D, 1e12 + 6e4), '0', 'a reload is the same visit'); assert.equal(await newForMe(D, s), 0); assert.notEqual(visit(s, entries, D, 1e12 + 36e5), '0');
   assert.match(dayOf('2026-12-23T02:00:00Z'), /December 22/);
+});
+test('a clinic is one class: the same news of both halves is one entry, what one half has alone keeps its name', async () => {
+  const C = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), T = C.next, l = C.byTerm.get(T), f = l.find((o) => /fieldwork$/i.test(o.title) && otherHalf(o, C)), s = otherHalf(f, C), name = wholeOf(s, C).title;
+  const mk = (o, x) => ({ at: '2026-12-21', t: T, crn: o.crn, g: o.g, title: o.title, ...x }), one = (...x) => oneClass(x, C).map((e) => [e.crn, e.title]), prof = { kind: 'changed', field: 'prof', add: ['Ann Able'] };
+  assert.deepEqual(one(mk(f, prof), mk(s, prof)), [[s.crn, name]]); assert.deepEqual(one(mk(f, prof)), [[s.crn, name]], 'news of one half is news of the clinic');
+  assert.deepEqual(one(mk(f, { kind: 'added' }), mk(s, { kind: 'added' })), [[s.crn, name]]); assert.deepEqual(one(mk(s, { kind: 'added' }), mk(f, { kind: 'added' })), [[s.crn, name]]);
+  assert.equal(one(mk(f, { kind: 'changed', field: 'units', now: '3' }), mk(s, { kind: 'changed', field: 'units', now: '3' })).length, 2);
+  const gone = (crn, title) => ({ at: '2026-12-21', t: T, crn, title, kind: 'removed' }); assert.deepEqual(one(gone('1', 'Ghost Clinic: Fieldwork'), gone('2', 'Ghost Clinic: Seminar')), [['2', 'Ghost Clinic']]); assert.deepEqual(one(gone('1', 'Ghost'), gone('2', 'Ghost')).length, 2, 'two sections stay two');
+  const two = l.filter((o) => o.g === 'criminal-law-and-administration'); assert.ok(two.length > 1); assert.equal(one(...two.map((o) => mk(o, { kind: 'changed', field: 'desc' }))).length, two.length);
+});
+test('one line answers: did anything change for me, and since when', () => {
+  const a = (classes, scheds, plan, inS, inP) => answer({ classes, scheds, plan }, inS, inP, 'December 10');
+  assert.equal(a(4, 1, true, 0, 0), 'No change to your 4 classes or your plan since December 10'); assert.equal(a(4, 3, true, 0, 0), 'No change to your 3 schedules or your plan since December 10'); assert.equal(a(0, 0, true, 0, 0), 'No change to your plan since December 10');
+  assert.equal(a(4, 1, true, 0, 1), '1 change to your plan since December 10, none to your 4 classes'); assert.equal(a(4, 2, false, 2, 0), '2 changes to your schedules since December 10'); assert.equal(a(1, 1, true, 1, 1), '2 changes to your classes and plan since December 10');
 });

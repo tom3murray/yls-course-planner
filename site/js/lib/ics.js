@@ -33,7 +33,7 @@ function recessDays(t) {
     if ([-3, -2, -1].every((n) => off.has(day(sat + n * DAY))) || [2, 3, 4].every((n) => off.has(day(sat + n * DAY)))) out.push([6, day(sat)], [7, day(sat + DAY)]);
   return out;
 }
-function classEvents(o, t, stamp) {
+function classEvents(o, t, stamp, wait) {
   const slots = new Map();
   for (const [d, a, b] of o.m) { const k = a + '-' + b; (slots.get(k) ?? slots.set(k, { a, b, days: new Set() }).get(k)).days.add(d); }
   const out = [];
@@ -55,7 +55,7 @@ function classEvents(o, t, stamp) {
       `RRULE:FREQ=WEEKLY;UNTIL=${ymd(end + DAY)}T045959Z;BYDAY=${sorted.map((d) => BY[d]).join(',')}`,
       ...(skip.size ? [local('EXDATE', [...skip].sort().map((d) => at(d, a)))] : []),
       ...(extra.length ? [local('RDATE', extra.map((d) => at(d, a)))] : []),
-      'SUMMARY:' + escapeText(o.title),
+      'SUMMARY:' + escapeText(o.title + (wait ? ' (waitlisted)' : '')),
       'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
       'END:VEVENT');
   }
@@ -79,11 +79,11 @@ function examEvent(o, stamp) {
   return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary(e.h ? '' : ' (length not posted)'),
     text(examWords(e), long + (e.h ? '' : ' This entry holds three hours as a placeholder.')), 'END:VEVENT'];
 }
-// dates: {start,end,noClass?,swaps?,recess?}; defaults to the official table. Returns null when the dates are unknown.
-export function makeICS(offerings, term, dates = TERM_DATES[term], now = new Date()) {
+// wait: the numbers of the classes the student is only on the waitlist of. dates: {start,end,noClass?,swaps?,recess?}; defaults to the official table. Returns null when the dates are unknown.
+export function makeICS(offerings, term, dates = TERM_DATES[term], now = new Date(), wait = []) {
   if (!dates || !isoDate(dates.start) || !isoDate(dates.end) || dates.end < dates.start || utc(dates.end) - utc(dates.start) > 250 * DAY) return null;
   const stamp = now.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YLS Course Planner//EN', 'CALSCALE:GREGORIAN', ...VTIMEZONE,
-    ...offerings.flatMap((o) => [...classEvents(o, dates, stamp), ...examEvent(o, stamp)]), 'END:VCALENDAR'];
+    ...offerings.flatMap((o) => [...classEvents(o, dates, stamp, wait.includes(o.crn)), ...examEvent(o, stamp)]), 'END:VCALENDAR'];
   return lines.map(fold).join('\r\n') + '\r\n';
 }
