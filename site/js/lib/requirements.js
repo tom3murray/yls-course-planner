@@ -65,11 +65,11 @@ export function resolve(entry, term, D) {
   const g = D.group.get(entry.g);
   const o = listingOf(entry, term, D), n = unitsOf(entry, term, D);
   const title = entry.custom || o?.title || (g ?? D.old?.get(entry.g))?.title || 'Course';
-  const u = n.v, kind = kindOf(entry, o, title), req = o?.req ?? [];
+  const u = n.v, said = kindOf(entry, o, title), lang = said === 'language', kind = lang ? 'outside' : said, req = o?.req ?? []; // a language class is a course outside the Law School, with a limit of its own
   let gm = o?.gm ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'research' ? 2 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
   if (gm === 3 && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it
   const write = Object.fromEntries(['saw', 'sp'].map((id) => [id, entry.g && kind !== 'group' ? paperRecord(entry.g, id, D, { term, prof: entry.prof, crn: entry.crn }) : { v: '', short: '', long: '' }])), mark = write[entry.tag], ahead = !D.term.has(term) || term >= D.next;
-  return { term, entry, g: entry.g ? canonical(entry.g, D) : null, title, o, u, hi: n.max, kind,
+  return { term, entry, g: entry.g ? canonical(entry.g, D) : null, title, o, u, hi: n.max, kind, ...(lang && { lang }),
     open: !entry.g && kind === 'class' && !gm, // an own entry that names no listed class, so its grading is not known yet
     req, gm, tag: entry.tag, settled: !!o && o.t === term && !!offeringOf(entry, term, D), intensive: kind === 'research' && /intensive semester/i.test(title),
     torts: req.includes('torts') || /^torts and regulation/i.test(title),
@@ -138,8 +138,13 @@ const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.
 
 // Listed twice in one term is a slip, so it counts once (`again`). In two terms it may be a repeat for credit, so both count and the student is told to ask (`rep`).
 const markRepeats = (list) => { const seen = new Map(); for (const x of list) { if (!x.g || x.o?.yl || x.year || x.kind !== 'class' || AGAIN.test(x.title)) continue; const t = seen.get(x.g); if (!t) seen.set(x.g, x.term); else if (t === x.term) x.again = t; else if (!x.clinic) x.rep = t; } };
+/** Why a clinic or an externship adds no experiential units. g: it is in the catalog. */
+export const NO_EXP = (g) => (g ? 'The catalog does not list it as experiential' : 'Open it in your plan and set “Counts for”');
 // Work that is not a paper supervised at the Law School.
 const NO_PAPER = { outside: 'Work outside the Law School cannot count', group: 'A reading group cannot count', student: 'Journal and competition work cannot count' };
+
+/** "4 of your next 5 units must be graded" in the words of a rule that little room is left for. */
+export const riskText = (gap, rest) => (gap > rest ? `${more(gap)}, which is ${gap - rest} beyond your ${R.units}` : gap === rest ? `All of your next ${un(rest)} must count` : `${gap} of your next ${un(rest)} must count`);
 
 // The four requirements of which one course can meet only one, as they read inside a sentence.
 export const ONE_OF = { pr: 'professional responsibility', exp: 'experiential units', saw: 'Supervised Analytic Writing', sp: 'the Substantial Paper' };
@@ -188,11 +193,11 @@ export function audit(state, D) {
     put(id, title, max, a, b, t > max ? `You have ${un(t)} of ${what}. Only ${max} count toward the 83, so ${un(t - max)} ${t - max === 1 ? 'does' : 'do'} not.` : `${t} of up to ${max} units of ${what} used.${extra ? ' ' + extra : ''}`, SOURCES.bulletin, t > max ? 'over' : 'info');
   };
   // Units over a cap do not count toward the 83.
-  const groups = all.filter((x) => x.kind === 'group'), intensive = all.filter((x) => x.intensive), super_ = all.filter((x) => (x.kind === 'research' && !x.intensive) || x.kind === 'reading'), student = all.filter((x) => x.kind === 'student'), outside = all.filter((x) => x.kind === 'outside');
-  const capped = (f) => { const u = (l) => sum(l.filter(f)); return u(all) - (u(groups) + u(super_) - Math.min(R.research, Math.min(R.groups, u(groups)) + u(super_))) - Math.max(0, u(student) - R.student) - Math.max(0, u(outside) - R.outside) - Math.max(0, u(intensive) - R.intensive); };
+  const groups = all.filter((x) => x.kind === 'group'), intensive = all.filter((x) => x.intensive), super_ = all.filter((x) => (x.kind === 'research' && !x.intensive) || x.kind === 'reading'), student = all.filter((x) => x.kind === 'student'), outside = all.filter((x) => x.kind === 'outside'), lang = outside.filter((x) => x.lang);
+  const capped = (f) => { const u = (l) => sum(l.filter(f)); return u(all) - (u(groups) + u(super_) - Math.min(R.research, Math.min(R.groups, u(groups)) + u(super_))) - Math.max(0, u(student) - R.student) - Math.max(0, u(outside) - Math.min(R.outside, u(outside) - u(lang) + Math.min(R.language, u(lang)))) - Math.max(0, u(intensive) - R.intensive); };
   const before = early(credit.units, all), had = capped(past) + before, total = capped(() => true) + before, hi = total + sum(all, (x) => x.hi - x.u), rest = R.units - total;
   put('units', 'Total units', R.units, had, total - had, `${hi > total ? `${total}–${hi}` : total} of ${R.units} units taken or planned.${rest > 0 ? ` Add ${rest} more.` : ''}${assumed ? ` This counts the ${C.first} first-term units for you.` : ''}${before ? ' This counts your earlier credit.' : transfer && !credit.units ? ` Enter the units Yale accepted from your first school, at most ${R.transfer}, to complete this total.` : ''}${joint ? ' Up to 12 units from your other degree can count. Once they are awarded, include them in your finished units.' : ''}`);
-  items[0].hi = hi;
+  items[0].hi = hi; items[0].lost = sum(all) + before - total; // units over a limit: a term shows them, and the degree does not count them
   // Units from the other school of a joint degree cannot be scheduled classes. A running total that covers a term there may hold them, so they come off.
   const other_ = joint && span.some((t) => isAway(state, t) && t < (credit.asOf ?? next)) ? Math.min(R.outside, before) : 0;
   goal('classroom', 'Units in scheduled classes', R.classroom, all.filter((x) => x.kind === 'class'), 'units in regular classes', `Clinics count. Externship fieldwork, journals, and courses outside the Law School do not. The Bulletin does not say whether supervised research and reading groups count, so we leave them out.${other_ ? ` We also left out ${un(other_)} of your earlier credit, in case they come from your other degree, which cannot count here.` : before ? ' We count all of your earlier credit here.' : ''}`, { plus: before - other_ });
@@ -273,6 +278,7 @@ export function audit(state, D) {
   cap('groups', 'Reading groups', R.groups, groups, 'reading groups', `They also use up the ${R.research} units for research and reading.`);
   cap('student', 'Ungraded student-directed work', R.student, student, 'ungraded student-directed programs, such as journals and moot court');
   cap('outside', 'Courses outside the Law School', R.outside, outside, 'courses outside the Law School', `${joint ? 'With 12 units of joint-degree credit, no other outside courses count. ' : ''}No more than ${R.language} of the 12 may be foreign language study.`);
+  if (lang.length) cap('language', 'Foreign language study', R.language, lang, 'foreign language study');
 
   // Which courses count for what, and why the others do not.
   const twice = every.filter((x) => x.again), lateOnes = twice.filter((x) => later.some((y) => y.term === x.term) || x.term > (start ?? ''));
@@ -284,7 +290,8 @@ export function audit(state, D) {
   const is = (k) => (x) => x.req.includes(k), cccOf = items.find((i) => i.id === 'ccc');
   show(cid, marked ? [] : crim.slice(0, 1), [], (x) => k1 !== 'either' && x[k1]);
   show('pr', pr && !credit.pr ? [pr] : [], all.filter((x) => (is('pr')(x) || x.tag === 'pr') && (x !== pr || credit.pr)).map((x) => [x, x.u < R.pr ? (x.hi >= R.pr ? `Choose at least ${R.pr} units for it to count` : `Only ${un(x.u)}, and this needs ${R.pr}`) : jobs.get(x) !== 'pr' ? other(x) : credit.pr ? 'You marked this as done' : !okPr(x) && pr && okPr(pr) ? stays('course') : 'One course is enough']), is('pr'));
-  show('exp', job('exp'), all.filter((x) => (is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp')).map((x) => [x, x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]), is('exp'));
+  const unlisted = (x) => x.clinic && !x.tag && !x.req.includes('exp') && ![...(x.set ?? [])].some(is('exp')); // a student expects every clinic to count
+  show('exp', job('exp'), all.filter((x) => unlisted(x) || ((is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp'))).map((x) => [x, unlisted(x) ? NO_EXP(x.g) : x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]), is('exp'));
   if (cccOf) { const u = cccOf.uses; delete cccOf.uses; show('ccc', u && !credit.ccc && (cccOf.status !== 'short') ? [u] : [], u && cccOf.status === 'short' ? [[u, 'After your first clinic or placement']] : u && !credit.ccc ? all.filter((x) => x !== u && x.req.includes('ccc') && !u.set?.has(x)).map((x) => [x, !certain(x, 'ccc', D) && certain(u, 'ccc', D) ? stays('course') : 'One course is enough']) : []); }
   const cannot = (id) => all.filter((x) => x.no === id).map((x) => [x, x.write[id].short]);
   show('saw', saw, [...cannot('saw'), ...sawAll.filter((x) => !saw.includes(x)).map((x) => [x, x.kind === 'outside' ? NO_PAPER.outside : x.gm === 3 ? 'Ungraded work cannot count' : credit.saw ? 'You marked this as done, and only one counts' : x.may && !saw[0]?.may ? stays('paper') : 'Only one can count'])]);
@@ -292,7 +299,9 @@ export function audit(state, D) {
   const ungraded = (l) => l.filter((x) => !(x.gm === 1 || x.gm === 2)).map((x) => [x, x.open ? 'Not known until you choose a class' : x.gm === 3 ? 'Credit/fail' : 'Grading not listed']);
   show('graded', graded, ungraded(later), (x) => lateOnes.includes(x)); if (second) show('graded2', g2, ungraded(later.filter((x) => x.term === second)), (x) => x.term === second);
   show('classroom', all.filter((x) => x.kind === 'class'), all.filter((x) => x.kind !== 'class').map((x) => [x, ['research', 'reading', 'group'].includes(x.kind) ? 'The Bulletin does not say whether this counts, so we leave it out' : `${KINDS[x.kind]} does not count here`]), () => true); show('afterfirst', later, [], (x) => lateOnes.includes(x));
-  show('research', rr); show('groups', groups); show('student', student); show('outside', outside);
+  show('research', rr); show('groups', groups); show('student', student); show('outside', outside); if (lang.length) show('language', lang);
+  // Near enough to be missed: of the units still to come, all but one or two must count for it. Nobody else has to think about these two rules.
+  for (const [id, open] of [['graded', openU(later)], ['classroom', 0]]) { const i = items.find((x) => x.id === id), gap = i.need - i.have - i.planned - open; const known = id === 'graded' ? !(credit.units || transfer) || credit.graded : !transfer || credit.units; /* earlier credit that was entered without its graded part says nothing */ if (known && start && gap > 0 && rest > 0 && rest - gap < 3) Object.assign(i, { risk: rest - gap, step: `${riskText(gap, rest)}. ${i.step}` }); }
 
   const terms = codes.map((code) => {
     const l = byTerm.get(code), lo = sum(l), hi = sum(l, (x) => x.hi), w = [], k = (...ks) => sum(l.filter((x) => ks.includes(x.kind) && !x.intensive));

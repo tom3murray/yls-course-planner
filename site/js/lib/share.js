@@ -9,7 +9,7 @@ const crn = (x) => typeof x === 'string' && /^\d{4,6}$/.test(x);
 const gid = (x) => typeof x === 'string' && /^[\w.&-]{1,160}$/.test(x) && !BAD.has(x);
 const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
-const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field'];
+const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field', 'language'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
 function entry(e, own) { // own: the student's own backup, which also keeps `live` (lib/nextterm.js)

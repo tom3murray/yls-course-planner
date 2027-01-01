@@ -106,3 +106,4 @@
 @media screen and (max-width:350px){.hg .hg-bar{display:none}}
 @media screen and (max-width:760px){html[data-big]{& .hg .hg-bar{display:none}& .hg,& .hg :is(thead,tbody){display:block}& .hg tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}& .hg :is(th,td){border:0;overflow-wrap:break-word}& .hg tr+tr,& .hg tbody{border-top:1px solid var(--line)}& .hg tbody th,& .hg [colspan]{grid-column:1/-1;width:auto;padding-bottom:0}& .hg thead th:first-child{display:none}& .hg-pick tr+tr{border:0}}}
 .plan-dlg .plan-note{background:var(--accent-bg)}
+.plan-dlg .pick-other{margin:-8px 0}.plan-dlg .pick-other[hidden]{display:none}.plan-dlg .pick-other .btn{padding-inline:0}.plan-dlg .pick-not{color:var(--muted)}.plan-dlg .pick-not strong{color:inherit}.plan-dlg .pick-prof{flex:1 0 100%;display:grid;gap:4px;max-width:320px;padding-top:var(--s2)}

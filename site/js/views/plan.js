@@ -126,11 +126,11 @@ export function mount(el, { D, store }) {
   };
   function card(e, i, term, all) {
     const half = (term === ROOM || term >= D.next) && P.halfWith(e, term === ROOM ? list(ROOM) : all.plan[term] ?? [], D), hu = half ? P.unitsOf(half, term, D) : { v: 0, max: 0 }; // a clinic is one card, its seminar and its fieldwork
-    const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = term < D.next ? P.offeringOf(e, term, D)?.prof ?? [] : [], room = term === ROOM, sub = whoOf(e, term) || (e.tag && COUNTS_SHORT[e.tag]), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D), show = () => openCard(term, i);
+    const ns = notes(e, term, all), flags = ns.filter((n, k) => !k || n.clash), flag = ns.find((n) => n.clash), prof = term < D.next ? P.offeringOf(e, term, D)?.prof ?? [] : [], room = term === ROOM, sub = [whoOf(e, term), (!e.g || !whoOf(e, term)) && e.tag && !COUNTS_SHORT[e.tag].endsWith(e.custom) && COUNTS_SHORT[e.tag]].filter(Boolean).flatMap((x, k) => (k ? ['. ', x] : [x])), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D), show = () => openCard(term, i);
     const moves = leaves(term) && (!lastOne() || targets(term, e).length > 0); // on a phone a word says what a press does; with a mouse the dots do
     return h('li' + (open_ && !room ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, 'data-drag': leaves(term), onClick: show, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } } },
     h('span.plan-line', h('span', h('strong', t), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', h('span.plan-u' + (room || !open_ ? '' : '.plan-print'), P.rangeText(u.v + hu.v, u.max + hu.max).split(' ')[0], h('span.sr-only', u.max + hu.max === 1 ? ' unit' : ' units'))),
-    sub && h('span.plan-sub', sub, ' '), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), !room && !flag && !ns.some((n) => n.may) && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D).replace(/ in (fall|spring)/, '')), moves && h('span.plan-move.no-print', lastOne() ? 'Add' : 'Move'), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
+    sub.length > 0 && h('span.plan-sub', sub, ' '), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), !room && !flag && !ns.some((n) => n.may) && P.likelyText(e, term, D) && h('span.plan-sub.plan-print', P.likelyText(e, term, D).replace(/ in (fall|spring)/, '')), moves && h('span.plan-move.no-print', lastOne() ? 'Add' : 'Move'), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
     open_ && !room && h('select.plan-units-now' + (u.v === u.max ? '' : '.is-open'), { 'aria-label': `Units for ${t}`, 'data-f': `${term}|${i}|u`, onChange: (ev) => { const v = ev.target.value; act('', dropUnits(term, i, v)); } }, unitOptions(e, u, 'Choose ')));
   }
 
@@ -215,10 +215,12 @@ export function mount(el, { D, store }) {
     if (term < D.next && D.term.has(term)) return (await import('../components/took.js')).openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, note: x.note, dates: () => openDates({ D, store }), reopen: () => openPicker(x), after: nextPast(term) && { term: nextPast(term), go: () => openPicker({ term: nextPast(term) }) } });
     (await import('../components/pick.js')).openPick(x, { D, store, search, open, list, ROOM, whole, later: x.need || term > D.next ? later() : free(), nextOpen: nextOpen(), dropIn, change, openCustom, sayHits, say, schedName, move, mark, reopen: openPicker });
   }
+  const lacking = (n) => `#/next${n > 0 && n < 4 ? `/units=${n}` : ''}`; // the last semester lacks a unit or two: the classes that have as many
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
     const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item(), loose = was.status === 'ontrack' && was.courses?.find((c) => c.on && dependsOn(list(c.term)[c.i], c.term, S(), D)?.k === 'section'); if (loose) return openCard(loose.term, loose.i); // the line says to choose a section, so that is what opens
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
     if (was.status === 'short' && can() && !later().length && NEXT_REQ.includes(id)) return takeAlong(), void (location.hash = `#/next/req=${id}`); // the last semester: real classes, with their times
+    if (was.status === 'short' && can() && !later().length && ['afterfirst', 'classroom', 'graded'].includes(id)) return takeAlong(), void (location.hash = lacking(was.need - was.have - was.planned));
     if (was.status === 'short' && can()) return openPicker({ need: id, now: nextOpen() && reqsView(S(), D).now?.term && ['graded2', 'crim', 'torts'].includes(id) }); // a rule of the second term: next semester's classes
     const body = h('div.stack'); let close;
     const draw = () => { const i = item(); if (!i) return; mountIn(body, h('p', i.help || (i.status === 'short' ? i.step ?? i.text : i.text)), mark(id, i), courseList(i, (c, to) => { move(c, to); body.closest('dialog').querySelector('.dialog-head button').focus(); }),
@@ -229,11 +231,9 @@ export function mount(el, { D, store }) {
   const either = (term) => firstTerm(term) && P.asksEither(term, list(term)) && [h('p.muted.small.plan-low', 'Which one did you take that term?'), h('div.row.plan-either.no-print', P.EITHER.map((g) => btn('', g === P.EITHER[0] ? 'Criminal Law' : 'Torts', () => act(`Added to ${termLabel(term)}.`, (s) => N.edit(s, term, D, (l) => { l.push({ g }); })), { 'data-f': `${term}|${g}` })))];
   const addFirst = (term) => store.update('plan', (s) => N.edit(s, term, D, (l) => l.unshift(...missing(term).map((g) => P.makeEntry(g, term, D)))));
   const firstText = (term) => { const n = missing(term).length; return n === P.requiredOf(term).length ? `Add the ${n === 5 ? 'five' : 'four'} required classes` : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
-  function openCustom(term) {
-    const title = h('input.input', { required: true, maxlength: 120 }), kind = h('select.input', Object.entries(P.KINDS).map(([k, t]) => h('option', { value: k }, t))), u = h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: '3' });
-    const past = term < D.next, when = h('select.input', h('option', { value: ROOM }, `Decide later (${P.ROOM})`), free().map((t) => h('option', { value: t, selected: past && t === term }, termLabel(t)))); // only a finished term is known already
-    const close = open('Add something not listed', h('form.stack', { onSubmit: (e) => { e.preventDefault(); const t = title.value.trim(), to = when.value; if (!t) return; close(); act(`Added ${t} to ${placeName(to)}.`, dropIn(to, { g: null, custom: t, u: +u.value || 0, kind: kind.value })); } },
-      h('label', 'What is it?', kind), h('label', 'Title', title), h('label', 'Law School units', u), h('p.muted.small', 'The registrar can tell you how many units count toward your degree.'), h('label', past ? 'Term' : 'Term (optional)', when), h('div', h('button.btn.primary', { type: 'submit' }, 'Add'))));
+  const needOpen = (id) => reqsView(S(), D).items.find((i) => i.id === id)?.status === 'short';
+  async function openCustom(term, preset = { kind: 'research' }) { // work that is not a class in the catalog
+    (await import('../components/own.js')).openOwn(term, preset, { D, store, open, places: free(), opens: needOpen, add: (entry, to) => act(`Added ${entry.custom} to ${placeName(to)}.`, dropIn(to, entry)) });
   }
 
   // ---- terms
@@ -250,7 +250,7 @@ export function mount(el, { D, store }) {
       l.length > 0 && h('ul.plan-cards', l.map((e, i) => (term >= D.next && P.isTucked(e, l, D) ? null : card(e, i, term, all)))),
       l.length > 0 && ask,
       low && h('p.muted.small.plan-low', 'Under 12 units. Is anything missing?'),
-      ph === 'next' ? (l.length ? h('p.plan-go.no-print', h('a.plan-add', { href: '#/next', onClick: takeAlong, ...props(adds + ' to') }, adds), toSchedule(`See ${schedName()}`, { 'data-f': term + '|see' })) : toSchedule(`Make your ${NEXT} schedule`, { class: 'btn no-print plan-start' + (step === term ? ' primary' : ''), 'data-f': term + '|add' }))
+      ph === 'next' ? [l.length ? h('p.plan-go.no-print', h('a.plan-add', { href: lastOne() && need ? lacking(P.LOW - hi) : '#/next', onClick: takeAlong, ...props(adds + ' to') }, adds), toSchedule(`See ${schedName()}`, { 'data-f': term + '|see' })) : toSchedule(`Make your ${NEXT} schedule`, { class: 'btn no-print plan-start' + (step === term ? ' primary' : ''), 'data-f': term + '|add' }), btn('.link.plan-add.no-print', 'Add research or other work', () => openCustom(term), { 'data-f': term + '|own', 'aria-label': `Add research or other work to ${name}` })]
         : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn' + (step === term ? '.primary' : '')) + '.no-print', l.length ? 'Edit' : 'Add what I took', () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
           : !first && btn('.link.plan-add.no-print', adds, () => openPicker({ term }), props(adds + ' to')),
       msgs.length > 0 && h('footer', msgs.map((w) => h('p', icon('warn'), h('span', w)))));
