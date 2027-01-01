@@ -13,6 +13,11 @@ addEventListener('scroll', () => {
 addEventListener('hashchange', () => down(false));
 document.querySelector('.top').addEventListener('focusin', () => down(false));
 
+// Large text, set in the phone or the browser, grows the letters but not the lengths in the style sheets. html[data-big] tells those that need to know.
+const probe = document.createElement('span'); probe.textContent = '0'; probe.ariaHidden = 'true'; probe.style.cssText = 'position:absolute;visibility:hidden;font-size:20px;line-height:1';
+const big = () => { document.body.append(probe); root.toggleAttribute('data-big', probe.offsetHeight > 23); probe.remove(); };
+big(); addEventListener('resize', big);
+
 // A tap on the tab you are on goes back to the top.
 document.querySelector('.top').addEventListener('click', (e) => {
   if (small.matches && e.target.closest('.tabs a')?.getAttribute('href') === (location.hash || '#/')) scrollTo({ top: 0, behavior: scrollY > 6000 || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
