@@ -32,3 +32,5 @@ function work(g, D, real, when, prof) {
 }
 /** The same inside a line of facts: "credit/fail with Amar", or ''. */
 export const gradeWords = (gid, D, where) => { const { short } = gradeRecord(gid, D, where); return short && low(short); };
+/** The same where a student chooses between semesters or classes: "graded" is said too, when other classes of the course are credit/fail. */
+export const gradeChoice = (gid, D, where) => gradeWords(gid, D, where) || (gradeRecord(gid, D).v === 'some' ? 'graded' : '');

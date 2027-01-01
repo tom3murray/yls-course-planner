@@ -24,4 +24,21 @@ export default {
     await s.goto('s/' + await encodeShare({ kind: 'plan', start: me.profile.start, grad: me.profile.grad, plan, profile: me.profile })); const text = await p.locator('main').innerText();
     assert.match(text, /Business Organizations\s+5\s+units/); assert.match(text, new RegExp(total)); assert.match(text, /Yearlong since 2025, starts in fall/); await s.close();
   },
+  async 'how one gets in says what is true of that term: a later fall, a yearlong clinic, a first-year course, and dropping a class'(t) {
+    const IRC = 'legal-assistance-immigrant-rights-clinic', halves = t.data.offerings.filter((o) => o.t === t.data.next && o.g.startsWith(IRC)).map((o) => o.crn), state = { ...me, plan: {}, sched: { [t.data.next]: { active: 0, list: [{ name: 'A', picks: halves }] } } };
+    for (const width of [1440, 390]) {
+      const s = await t.open({ width, height: 900, state }), p = s.page, d = p.locator('dialog[open]').last(); await s.goto('plan');
+      await p.locator('.plan-term', { hasText: 'Fall 2027' }).getByRole('button', { name: /^Add a course/ }).click(); await d.getByRole('searchbox').fill('immigrant rights'); const row = (text) => d.locator('li', { has: p.locator('.pick-name', { hasText: text }) });
+      const irc = await row(/^Legal Assistance: Immigrant Rights Clinic$/).innerText(); assert.match(irc, /May need an application/); assert.doesNotMatch(irc, /Bidding over/, 'that is about next semester');
+      assert.match(await row(/^Worker and Immigrant Rights Advocacy Clinic$/).innerText(), /Yearlong, starts in spring/);
+      await s.goto('bid'); await p.locator('.bid-cases').waitFor(); assert.match(await p.locator('main').innerText(), /If you want to drop a class\s+Before January 14, email registrar\.law@yale\.edu/); assert.equal(await p.locator('a[href="mailto:registrar.law@yale.edu"]').count(), 1);
+      await p.getByRole('button', { name: 'Legal Assistance: Immigrant Rights Clinic', exact: true }).click(); await d.getByText('Open to JD and LLM students. Not posted: any limit by year, hours a week').waitFor(); await p.keyboard.press('Escape');
+      await s.goto('course/contracts-i'); await p.locator('.course-lede', { hasText: 'assigned by the school' }).waitFor(); assert.match(await p.locator('main').innerText(), /assigned by the school/); assert.doesNotMatch(await p.locator('main').innerText(), /open to anyone/i);
+      await s.goto('course/federal-courts'); await p.locator('.course-secs').waitFor(); assert.match(await p.locator('.course-side').innerText(), /graded/); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'without a schedule, Course evaluations names the largest classes, each by its largest section'(t) {
+    const s = await t.open({ width: 1440, height: 900 }), p = s.page; await s.goto('evals'); await p.getByRole('heading', { name: /^For the largest/ }).waitFor(); const rows = await p.locator('.evals-row').allInnerTexts();
+    assert.equal(rows.length, 6); assert.ok(rows.some((x) => /^Business Organizations\s+Sanga/.test(x)), rows.join()); assert.ok(rows.some((x) => /Another professor/.test(x))); await s.close();
+  },
 };

@@ -10,6 +10,7 @@ import { offYear, regularWords, someYears, yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';
+import { entryKind } from '../lib/catches.js';
 import { historyGrid } from './history.js';
 import { honorsTerm } from './term.js';
 import { openPlan, planned, planWords, wantLink, wayLine } from './addplan.js';
@@ -18,14 +19,24 @@ import { get as read } from '../lib/store.js';
 import * as P from '../lib/planops.js';
 
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
+/** What is usual of some classes, newest first: the value of more than half of them, and not of half. Where nothing is, now: what all classes of the latest term have. skip: what a class that does not say counts as. */
+function usually(l, of, skip) {
+  const all = l.filter((x) => of(x) != null && of(x) !== skip), v = most(all.map(of)), t = l.filter((x) => x.t === l[0].t), one = new Set(t.map(of)).size === 1 ? of(t[0]) : null;
+  if (skip != null && (l.length - all.length) * 2 > l.length) return { v: skip }; return v != null && all.filter((x) => of(x) === v).length * 2 > all.length ? { v } : { v: null, now: one };
+}
 /** "open to anyone", and the seats of a class. */
-export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en]?.toLowerCase() ?? ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
+export const enrollWords = (en) => ({ clinic: '', first: 'assigned by the school' }[en] ?? ENROLL[en]?.toLowerCase() ?? ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
+/** The units of these classes: what more than half of them had, else all that they had: "3 or 4 units", "1 to 3 units". */
+function spanOf(l) {
+  const a = l.filter((x) => x.u != null), v = usually(a, units).v; if (v || !a.length) return v; const lo = Math.min(...a.map((x) => x.u)), hi = Math.max(...a.map((x) => x.u2 ?? x.u)); return `${lo} ${hi - lo === 1 && !a.some((x) => x.u2) ? 'or' : 'to'} ${hi} units`;
+}
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." full: with how one enrolls and the seats, for the course page, whose past classes then say only what was different. */
 export const usualLine = (g, D) => usualOf(g, D).text;
+const low = (x) => x[0].toLowerCase() + x.slice(1), saysWork = (w) => (w === 'None' ? 'no exam or paper listed' : w);
 export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honors, mixed}. mixed: not every class of it is graded, so each past class says what it was
-  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), o = (grade.v === 'graded' && l.find((x) => x.gm !== 3)) || l[0], work = most(l.map(workWords)), cap = grade.short || curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1, en = most(l.map((x) => x.en)), common = full && most(l.map((x) => seatsOf(x, D))), seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
-  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper listed' : work, work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
-  return { units: u?.replace('–', ' to '), work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), !grade.short && cap].filter(Boolean).join('. ') + '.' };
+  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), o = (grade.v === 'graded' && l.find((x) => x.gm !== 3)) || l[0], W = usually(l, workWords, 'None'), work = W.v, cap = grade.short || curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1, E = usually(l, entryKind), en = E.v, latest = [saysWork(W.now), full && enrollWords(E.now)].filter(Boolean).map(low), common = full && usually(l, (x) => seatsOf(x, D)).v, seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : spanOf(l), text = [u?.replace('–', ' to '), saysWork(work) ?? (W.now ? '' : 'exam or paper depends on the class'), work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map(low).join(', ');
+  return { units: u?.replace('–', ' to ') ?? '', work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), latest.length && `In ${termLabel(l[0].t)}: ${latest.join(', ')}`, !grade.short && cap].filter(Boolean).join('. ') + '.' };
 }
 
 /** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the professor’s permission. You cannot drop it once you enroll." '' when nothing is special.
@@ -37,7 +48,7 @@ export const sameNeed = (g, D) => needWords(g, read(), D);
 export function aheadLine(g, D) {
   if (D.groups.some((x) => x.was === g.id)) return ''; const a = nextTermCode(D.next), both = [a, nextTermCode(a)]; let said = '';
   const off = both.find((t) => offYear(g, t, D)), rest = off && `may skip ${termLabel(off)} and run again in ${termLabel(nextTermCode(nextTermCode(off)))}. ${someYears(g, seasonOf(off), D)}.`; if (rest) return `Our estimate: ${rest}`; // it never ran in the other semester
-  const parts = both.filter((t) => (g.fc?.[seasonOf(t)] ?? 0) >= 0.25).map((t) => {
+  const parts = both.filter((t) => (!g.yl?.from || g.yl.from === seasonOf(t)) && (g.fc?.[seasonOf(t)] ?? 0) >= 0.25).map((t) => {
     const s = seasonOf(t), w = whoIn(g, s, D, t), how = chance(g.fc[s]).toLowerCase(), who = w && ['likely', 'unclear'].includes(w.kind) && w.word !== 'Last taught by' ? w.people.map((x) => surnames(x.names)).join(' or ') : '';
     const text = `${how === said ? '' : how + ' '}in ${termLabel(t)}`; said = how; return { text, who: who && ` with ${who}` };
   });

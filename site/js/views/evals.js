@@ -25,15 +25,16 @@ export function mount(el, { D, store, params }) {
   function others() {
     const s = store.get(), plan = [...new Set([...Object.entries(s.plan).flatMap(([t, l]) => (t > D.next ? l : [])), ...roomOf(s, D)].map((e) => e.g))].map((g) => D.group.get(g)).filter(Boolean).map((g) => [g.title, pagesOfCourse(g, D).slice(0, 2)]).filter(([, l]) => l.length);
     if (plan.length) return ['For the courses in your plan', plan];
-    const size = (o) => lastSize(o, D)?.n ?? 0, large = [...new Map((D.byTerm.get(D.next) ?? []).filter((o) => !o.hid && !o.req.includes('first')).sort((a, b) => size(b) - size(a)).map((o) => [o.g, o]).reverse()).values()].reverse().slice(0, 6);
-    return sizesLoaded() ? [`For the largest ${termLabel(D.next)} classes`, large.map((o) => [o.title, [pageFor(o, D)].filter((x) => x?.g === o.g)]).filter(([, l]) => l.length)] : ['', []];
+    const size = (o) => lastSize(o, D)?.n ?? 0, seen = new Set(), large = (D.byTerm.get(D.next) ?? []).filter((o) => !o.hid && !o.req.includes('first')).sort((a, b) => size(b) - size(a)).filter((o) => !seen.has(o.g) && seen.add(o.g)).slice(0, 6); // a course by its largest class
+    return sizesLoaded() ? [`For the largest ${termLabel(D.next)} classes`, null, large.map((o) => [o, pageFor(o, D)])] : ['', []];
   }
+  // The closest page for each class: of its professor, if need be in another course, else of whoever taught it before. A class without any is named.
+  const near = (title, all) => { const own = all.map(([o, x]) => [o, x ?? pagesOfCourse(D.group.get(o.g) ?? { off: [] }, D)[0]]), l = own.filter(([, x]) => x), none = own.filter(([, x]) => !x).map(([o]) => o.title); return [h('h2', title), l.map(([o, x]) => h('div.evals-row', h('h3', o.title), h('ul', { role: 'list' }, h('li', pageLink(x), x.g !== o.g ? h('small', `In ${x.title}`) : !x.prof.some((n) => o.prof.includes(n)) && h('small', 'Another professor'))))), none.length > 0 && h('p.muted.small', `None that we know of: ${andList(none)}.`)]; };
   function draw() {
     const q = view.q.trim();
-    if (!q && !picksOf(D.next).length) { const [title, l] = others(); said.textContent = ''; return mountIn(box, l.length > 0 && [h('h2', title), l.map(([name, list]) => row(name, list))]); }
+    if (!q && !picksOf(D.next).length) { const [title, l, large] = others(); said.textContent = ''; return mountIn(box, large ? near(title, large) : l.length > 0 && [h('h2', title), l.map(([name, list]) => row(name, list))]); }
     if (!q) {
-      const own = mine(), l = own.filter(([, x]) => x), none = own.filter(([, x]) => !x).map(([o]) => o.title); said.textContent = '';
-      return mountIn(box, own.length > 0 && [h('h2', `For your ${termLabel(D.next)} classes`), l.map(([o, x]) => h('div.evals-row', h('h3', o.title), h('ul', { role: 'list' }, h('li', pageLink(x), x.g !== o.g && h('small', `In ${x.title}`))))), none.length > 0 && h('p.muted.small', `None that we know of: ${andList(none)}.`)]);
+      const own = mine(); said.textContent = ''; return mountIn(box, own.length > 0 && near(`For your ${termLabel(D.next)} classes`, own));
     }
     const found = findPages(search, q, D), more = found.length - SHOWN;
     said.textContent = found.length ? `${found.length} ${found.length === 1 ? 'course' : 'courses'}` : '';

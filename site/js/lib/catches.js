@@ -1,6 +1,6 @@
 // THE ONE PLACE that says what speaks against a class of the coming term for this student. Every page asks here, so that no page is silent about what another one says,
 // and nothing comes up only after a class was added. Each catch has one short wording. Pure, no DOM. It is loaded after the first screen.
-import { andList, seasonOf, termLabel, yaleDay } from './format.js';
+import { ENROLL, andList, seasonOf, termLabel, yaleDay } from './format.js';
 import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, missingPre, preText, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
@@ -14,6 +14,8 @@ import { get, picksOf } from './store.js';
 const WAY = ['only', 'closed', 'permission', 'limited'];
 const on = (t, D, state) => picksOf(t, undefined, state).map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean);
 
+/** The way into any class, of any term: its kind, and the same in a word. A first-term class is listed as open, but the school assigns it. */
+export const entryKind = (o) => (o.req?.includes('first') ? 'first' : o.en), entryWord = (o) => (entryKind(o) === 'first' ? 'Assigned by the school' : ENROLL[o.en] ?? o.en);
 /** How a class can be entered, when not simply by adding it: {k: 'only' | 'closed' | 'permission' | 'limited', text}, or null. Nothing once the student said that they are in. html: its description, when it is not the loaded one. */
 export function wayOf(o, { D, state = get(), html = descNow(o.t)?.[o.crn], today = yaleDay() }) {
   if (o.en === 'open' && !o.yl || state.bids?.[o.t]?.status?.[o.crn] === 'in') return null;

@@ -86,6 +86,13 @@ function gate(o, html) {
     only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(text)) };
   gates.set(o, r); return r;
 }
+/** Who may take a clinic and how much time it takes, as far as its description says: "Open only to JD students. Not posted: any limit by year, hours a week". '' for one that goes on from another, whose way in says it, and for a class that is no clinic. */
+export function clinicSays(o, html) {
+  const text = plain(html); if (o.en !== 'clinic' || !text.trim() || gate(o, html).only || /^Advanced\b/.test(o.title) || /open only to (?:students|those)[^.]* (?:completed|were)/i.test(text)) return '';
+  const jd = text.replace(/J\.\s?D\.?/g, 'JD').replace(/LL\.?M\.?/g, 'LLM'), m = /open (only )?to (JD (?:and|or) LLM|JD) students/i.exec(jd), year = /\b(?:first|second|third)[- ]year\b|\b[123]Ls?\b/i.test(jd), hours = /at least (\d+) to (\d+) hours outside of class[^.]*each week/i.exec(jd), live = /clinic|fieldwork|practicum|externship/i.test(o.title);
+  const not = [!year && 'any limit by year', !hours && live && 'hours a week'].filter(Boolean);
+  return [m && `Open ${m[1] ?? ''}to ${m[2]} students`, hours && `At least ${hours[1]} to ${hours[2]} hours a week outside class`, not.length && `Not posted: ${not.join(', ')}`].filter(Boolean).join('. ');
+}
 /** Whom to ask for a place, by name. We hold no addresses. */
 export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the professor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };
 /** Does the description count coming to the first class when a place opens for someone on the waitlist? */
@@ -98,7 +105,8 @@ export function situations(term, { notice = '', today = yaleDay() } = {}) {
     ['If you got classes', `YLS:Courses shows them after you sign in. Put those on your schedule here first.${today <= confirm.start ? ` Confirm any marked “cannot be dropped” by ${dayOf(confirm)}.` : ''}`],
     ['If you are on a waitlist', `Answer any offer you get.${/wait/i.test(notice) ? ` YLS:Courses says: “${notice}”` : ''}`],
     ['If you did not bid, or need more', 'Add any class with a free seat on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.'],
-    ['If you want a clinic', `Ask its professors now if a place is still free.${now ? ` Some clinics settle their students before ${dayOf(add)}.` : ''} We do not know which ones you can add ${now ? `from ${spanOf(add)}` : `until ${dayOf(add, add.end)}`}, so check with the Registrar. The next time to apply is normally bidding for ${termLabel(next)}, ${spanOf(again)}.`],
+    ['If you want a clinic', `Ask its professors now if a place is still free, and the Registrar if you can add it ${now ? `from ${spanOf(add)}. Some clinics settle their students before then` : `until ${dayOf(add, add.end)}`}. First-year students can begin clinics in spring. The next time to apply is normally bidding for ${termLabel(next)}, ${spanOf(again)}.`],
+    ['If you want to drop a class', `${now ? `Before ${dayOf(add)}, email registrar.law@yale.edu. From then on, drop it` : 'Drop it'} on Yale Hub. The last day is ${dayOf(add, add.end)}. Tell the professor and the Registrar too, unless the class is open to anyone. You cannot drop one marked “cannot be dropped”.`],
   ];
 }
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
