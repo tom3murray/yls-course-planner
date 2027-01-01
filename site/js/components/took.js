@@ -9,11 +9,11 @@ import { loadSizes, sizeOf } from '../lib/sizes.js';
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
 const count = (n, one) => `${n} ${n === 1 ? one : one + 's'}`;
 
-export function openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, dates, after, note }) {
+export function openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, dates, after, note, reopen }) {
   const sectionSelect = (term, g, crn, onPick, props) => h('select.input.plan-sec', { ...props, onChange: (ev) => onPick(ev.target.value) }, h('option', { value: '' }, term < D.next ? 'Choose your professor' : 'Choose a section'), P.sections(g, term, D).map((s) => h('option', { value: s.crn, selected: s.crn === crn }, secText(s))));
   const firstTerm = term === store.get().profile.start && !P.isTransfer(store.get());
   const name = termLabel(term), pool = [...D.byTerm.get(term)].filter((o) => D.group.has(o.g)).sort((a, b) => a.title.localeCompare(b.title) || (a.prof[0] ?? '').localeCompare(b.prof[0] ?? '')), hadNone = !list(term).length;
-  const mine = h('ul.plan-mine'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' }), req = h('div'), instead = h('p.muted.small.plan-instead', 'Rather not list classes? ', btn('.link', 'Enter your unit totals instead', () => { close(); dates(); })); let shown = 40, hits = pool, close, common = 0;
+  const mine = h('ul.plan-mine'), ul = h('ul.plan-pick'), more = h('div'), total = h('strong', { role: 'status' }), req = h('div'), totals = h('span', ' or ', btn('.link', 'enter unit totals only', () => { close(); dates(); })), instead = h('p.muted.small.plan-instead', btn('.link', 'Paste a list or transcript', pasteIt), totals); let shown = 40, hits = pool, close, common = 0;
   // The classes most students of that year take come first: Criminal Law for a first-year spring, then by how many enrolled.
   const spring1 = firstTerm ? false : P.addTerms(store.get().profile.start, 1) === term && !P.isTransfer(store.get());
   function usual() {
@@ -21,10 +21,15 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
     return pool.filter((o) => size(o) >= 25 && !P.NARROW.test(o.title) && (firstTerm || !P.requiredOf(store.get().profile.start).some((r) => r.startsWith(o.g))) && !(had.has(o.g) && had.get(o.g) < term) && o.req.includes('first') === firstTerm).sort((a, b) => crim(b) - crim(a) || size(b) - size(a)).filter((o) => crim(o) || (!seen.has(o.g) && seen.add(o.g))).slice(0, 12);
   }
   let top = usual(); loadSizes().then(() => { top = usual(); if (ul.isConnected && !q.value.trim()) draw(); });
+  async function pasteIt() {
+    const { openPaste } = await import('./paste.js'), past = store.termsOf().filter((t) => t < D.next && D.term.has(t) && !P.isAway(store.get(), t)); close();
+    openPaste({ term, terms: past, D, store, search, open, secText, back: reopen });
+  }
   const at = (o) => list(term).findIndex((e) => e.g === o.g && P.offeringOf(e, term, D)?.crn === o.crn), edit = (fn) => { store.update('plan', (s) => N.edit(s, term, D, fn)); draw(); };
   const drop = (is) => edit((l) => { const i = l.findIndex(is); if (i >= 0) l.splice(i, 1); }); // by what it is: another tab may have changed the list
-  const q = h('input.input', { type: 'search', placeholder: 'Search by class or professor', 'aria-label': `Search classes offered in ${name}`, autocomplete: 'off', autofocus: true, onInput: () => { shown = 40; draw(); sayHits(q, hits.length); }, onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const o = q.value.trim() && hits[0]; if (o && at(o) < 0) add(o, true); } });
-  function add(o, typing) { // another section of a class already listed takes its place. typing: Enter in the search, which is then ready for the next class. After a press the rows stay where they are
+  const q = h('input.input', { type: 'search', placeholder: matchMedia('(pointer:coarse)').matches ? 'Search by class or professor' : 'Type a class or professor, then Enter', 'aria-label': `Search classes offered in ${name}`, autocomplete: 'off', autofocus: true, onInput: () => { shown = 40; draw(); sayHits(q, hits.length); }, onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const o = q.value.trim() && hits[0]; if (!o) return; if (at(o) < 0) return add(o, true); q.value = ''; shown = 40; draw(); announce(`${o.title} is already on the list.`); },
+    onClick: () => { if (used) q.select(); used = false; } }); let used = false; // used: what stands in the box has found its class, so typing starts the next one
+  function add(o, typing) { used = !typing; // another section of a class already listed takes its place. typing: Enter in the search, which is then ready for the next class. After a press the rows stay where they are
     const box = ul.closest('dialog'), was = ul.offsetTop; if (typing) { q.value = ''; shown = 40; } edit((l) => { const e = l.find((x) => x.g === o.g); e ? (e.crn = o.crn) : l.push({ g: o.g, crn: o.crn }); }); announce(`Added ${o.title}.`);
     if (!typing) box.scrollTop += ul.offsetTop - was; // the list above grew: the next button stays under the finger
     (typing ? q : [...ul.querySelectorAll('li:not(.plan-sep)')][hits.indexOf(o)]?.querySelector('button') ?? q).focus({ preventScroll: true }); // on a phone a tap must not open the keyboard
@@ -44,8 +49,9 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
   function draw() {
     const l = list(term), text = q.value.trim(); hits = text ? (search.offerings(term, text) ?? []).filter((o) => D.group.has(o.g)) : [...top, ...pool.filter((o) => !top.includes(o))]; common = text ? 0 : top.length;
     mountIn(mine, l.length ? l.map(taken) : h('li.muted', 'Nothing yet. Add your classes from the list.')); say(total, P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)));
-    mountIn(req, missing(term).length > 0 && btn('', firstText(term), () => { addFirst(term); draw(); q.focus(); })); instead.hidden = !hadNone || firstTerm; instead.style.visibility = l.length ? 'hidden' : ''; // its line stays, so that the list does not move after the first class
-    ul.replaceChildren(...hits.slice(0, shown).map(row)); if (common) { ul.children[common]?.before(h('li.plan-sep', h('h3', 'All other classes'))); ul.prepend(h('li.plan-sep', h('h3', spring1 ? 'Common in the first-year spring' : 'Largest classes that term'))); } if (!hits.length) ul.append(h('li.plan-none', `No class in ${name} matches. Try fewer letters.`));
+    mountIn(req, missing(term).length > 0 && btn('', firstText(term), () => { addFirst(term); draw(); q.focus(); })); totals.hidden = !hadNone || firstTerm || l.length > 0;
+    ul.replaceChildren(...hits.slice(0, shown).map(row)); if (text) ul.children[0]?.classList.add('is-enter'); // what Enter adds
+    if (common) { ul.children[common]?.before(h('li.plan-sep', h('h3', 'All other classes'))); ul.prepend(h('li.plan-sep', h('h3', spring1 ? 'Common in the first-year spring' : 'Largest classes that term'))); } if (!hits.length) ul.append(h('li.plan-none', `No class in ${name} matches. Try fewer letters.`));
     mountIn(more, hits.length > shown && btn('', `Show all ${hits.length} classes`, () => { const was = ul.children.length; shown = hits.length; draw(); (ul.children[was]?.querySelector('button') ?? q).focus(); }), btn('.link', 'Add something not listed, such as a journal', () => { close(); openCustom(term); }));
   }
   draw();

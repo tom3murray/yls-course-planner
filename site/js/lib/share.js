@@ -46,8 +46,10 @@ function facts(p) {
 // compact array form <-> object form
 const row = (e) => { const a = [e.g ?? 0, e.crn ?? 0, e.u ?? 0, e.tag ?? 0, e.custom ?? 0, e.kind ?? 0, e.prof ?? 0]; while (a.at(-1) === 0) a.pop(); return a; };
 const unrow = (l) => (Array.isArray(l) ? l.map((e) => (Array.isArray(e) ? { g: e[0], crn: e[1], u: e[2], tag: e[3], custom: e[4], kind: e[5], prof: e[6] } : null)) : null);
+const by = (x) => str(x, 200).replace(/[\s\p{C}]+/gu, ' ').trim().slice(0, 40).trim(); // whose it is, if the sender said so. It stands in the link and nowhere else
 function pack(o) {
-  if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? ''];
+  if (o.kind === 'schedule') return ['s', o.term, o.crns, o.name ?? '', ...(by(o.by) ? [by(o.by)] : [])];
+  if (o.kind === 'plan' && by(o.by)) { const a = pack({ ...o, by: '' }); for (const x of ['', 0, 0].slice(a.length - 4)) a.push(x); return [...a, by(o.by)]; }
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.slice(0, 60).map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT];
   throw new Error('Unknown kind of link');
@@ -56,13 +58,13 @@ function unpack(a) {
   if (!Array.isArray(a)) return null;
   if (a[0] === 's') {
     if (!term(a[1]) || !Array.isArray(a[2]) || !a[2].length || a[2].length > MAX_CLASSES || !a[2].every(crn)) return null;
-    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40) };
+    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40), ...(by(a[4]) && { by: by(a[4]) }) };
   }
   if (a[0] === 'p') {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
     const plan = cleanPlan(raw), room = (Array.isArray(a[6]) ? a[6] : []).slice(0, 60).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
-    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }) } : null;
+    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }) } : null;
   }
   if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state }; }
   return null;

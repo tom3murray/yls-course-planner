@@ -58,3 +58,10 @@ test('a shared plan carries the list If there is room in order, and an older lin
   const room = [{ g: 'evidence', prof: 'A B' }, { custom: 'My paper', kind: 'research', u: 3 }], plan = { 202703: [{ g: 'antitrust' }] }, there = async (o) => decodeShare(await encodeShare({ kind: 'plan', start: '202603', grad: '202901', ...o }));
   assert.deepEqual((await there({ plan, room: [...room, null, { u: 2 }] })).room, room); assert.deepEqual((await there({ plan: {}, room })).room, room); assert.equal((await there({ plan })).room, undefined); assert.equal((await there({ plan, room, name: 'Tax', profile: { joint: true } })).profile.joint, true);
 });
+test('the sender’s name travels in the link, short and on one line, and links without one are unchanged', async () => {
+  const sched = { kind: 'schedule', term: '202701', crns: ['12345'], name: 'A' }, plan = { kind: 'plan', start: '202603', grad: '202901', plan: { 202703: [{ g: 'evidence' }] } };
+  for (const o of [sched, plan, { ...plan, room: [{ g: 'antitrust', season: 'fall' }] }, { ...plan, name: 'Tax', profile: { transfer: true } }]) {
+    const was = await decodeShare(await encodeShare(o)), now = await decodeShare(await encodeShare({ ...o, by: '  Maya\n Ortiz ' })); assert.equal(now.by, 'Maya Ortiz'); delete now.by; assert.deepEqual(now, was); assert.equal('by' in was, false);
+    assert.equal((await decodeShare(await encodeShare({ ...o, by: 'x'.repeat(99) }))).by.length, 40);
+  }
+});
