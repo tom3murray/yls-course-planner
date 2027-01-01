@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, clinicSays, situations } from '../../site/js/lib/bids.js';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, lateChances, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, clinicSays, situations } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -20,9 +20,9 @@ test('candidates, ordering and list text', () => {
   assert.match(listText(plan, 'Spring 2027'), /1\. C2 .*CRN 2/);
   assert.deepEqual(move([1, 2, 3], 2, 0), [3, 1, 2]); assert.deepEqual(move([1, 2], 0, -1), [1, 2]);
 });
-test('replacements do not clash and respect enrollment after results', () => {
-  const r = alternatives({ D, state: blank(), term: '202701', target: list[1], keep: [list[0]], listed: [list[0], list[1]], after: true, max: 9 });
-  assert.deepEqual(r.map((x) => x.crn).sort(), ['4', '5']);
+test('every class that still takes applications is named with its day, while that day is ahead', () => {
+  const o = { t: '202701', crn: '9', en: 'permission', title: 'Policy Lab' }, text = { 9: 'Interested students should submit a statement of interest by 5:00 pm on Monday, January 11th.' };
+  assert.deepEqual(lateChances([o], text, '2027-01-11'), [{ o, day: '2027-01-11' }]); assert.deepEqual(lateChances([o], text, '2027-01-12'), []); assert.deepEqual(lateChances([o], null, '2027-01-02'), []);
 });
 test('detects materials with a short quote', () => {
   const m = detectMaterials('About the course. Course Application Information: Students should submit a statement of interest and a CV by Friday.');

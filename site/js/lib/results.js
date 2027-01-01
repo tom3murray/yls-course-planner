@@ -1,15 +1,16 @@
 // What a student heard after bidding (In, Waitlisted, Not in), and the classes that could take the place of a lost one. No DOM.
 // A class marked "Not in" leaves `picks` and waits in `out` of the same schedule (state.sched[term].list[i].out), so nothing that reads the schedule counts it. lib/store.js keeps the two in step.
-import { clashesWith, examIssues, withUnits } from './schedule.js';
+import { clashesWith, examIssues, withUnits, totals, freeDays, examDays } from './schedule.js';
 import { missingPre, missingPair, repeatOf, siblingOf, halvesWith } from './relations.js';
 import { COUNTS, counts, isClinic, partOfCourse, addOn } from './filters.js';
-import { workWords } from './format.js';
+import { andList, DAYS_LONG } from './format.js';
 import { isBlackLetter } from './blackletter.js';
 import { wayOf } from './catches.js';
 import { takenMap } from './planops.js';
 import { paperIn } from './requirements.js';
 import { breaks, CHOICES } from './suggest.js';
 import { mustSit, mustWrite, eitherWay } from './exams.js';
+import { lastSize } from './sizes.js';
 import { schedOf, picksOf } from './store.js';
 
 const bidsOf = (s, t) => ({ order: {}, done: {}, status: {}, skip: {}, swap: {}, ...s.bids?.[t] });
@@ -68,25 +69,47 @@ function weigh({ D, state, target, liked = new Map(), near, wishes = {} }, drop 
     if (!way || o.hid || drop.includes(o) || lost.some((x) => x.crn === o.crn) || have.has(o.g) || b.status[o.crn] === 'out' || state.interest?.[o.g] === 'no' || wayOf(o, { D, state })?.k === 'only') continue;
     if (!same && ((addOn(o) && !addOn(target)) || o.yl || o.req.includes('first') || missingPre(o, state, D).length || repeatOf(o, state, D) || siblingOf(o.g, have, D))) continue;
     const like = liked.get(o.crn) ?? '', alike = self ? Math.min(1, near(o.g) / self) : 0, clash = !fits(o, kept);
-    const halves = missingPair(o, [], D), half = halves.find((x) => fits(x, [...(clash ? [] : kept), o]) && !have.has(x.g)); if (halves.length && !half) continue;
-    const add = half ? [o, half] : [o], full = base + load(add) > MOST; if (full) tight += !clash; else if (clash) timed++;
-    if (full || (clash && !(alike >= 0.5 || like || state.interest?.[o.g]))) continue;
+    const halves = missingPair(o, [], D), half = halves.find((x) => fits(x, [...kept, o]) && !have.has(x.g)); if (halves.length && !half) continue;
+    const add = half ? [o, half] : [o], full = base + load(add) > MOST; if (full) tight += !clash; else if (clash) timed++; if (full || clash) continue;
     const met = keys.filter((k) => add.some((x) => does(x, k))), no = same ? [] : against(add);
-    const s = (same ? (clash ? 30 : 2000) : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + Math.max(like || state.interest?.[o.g] ? 190 : 0, alike * 140) - (clash ? 100 : 0) - (add.some((x) => x.m.some((m) => !days.has(m[0]))) ? 20 : 0) + (isCore && core(o) ? 20 : 0) + (load(add) === load(lost) ? 3 : 0) + (clashesWith(o, lost).length ? 2 : 0) - (no.length ? 250 : 0) + (c.papers && add.some((x) => mustWrite(x) || eitherWay(x)) ? 130 : 0);
-    const was = best.get(o.g); if (!was || was.s < s) best.set(o.g, { o, also: add.slice(1), counts: met.filter((k) => !PAPERS.includes(k)).map((k) => NAMES[k]), paper: met.find((k) => PAPERS.includes(k)), liked: like, clash, against: no, s, full: top + load(add, 'u2') >= floor });
+    const s = (same ? 2000 : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + Math.max(like || state.interest?.[o.g] ? 300 : 0, alike * 140) - (add.some((x) => x.m.some((m) => !days.has(m[0]))) ? 20 : 0) + (isCore && core(o) ? 120 : 0) - (same || o.en === 'open' || o.en === lost[0].en ? 0 : o.en === 'limited' ? 40 : 150) + Math.min(40, (lastSize(o, D)?.n ?? 0) / 3) - Math.max(0, load(lost) - load(add)) * 20 + (clashesWith(o, lost).length ? 2 : 0) - (no.length ? 250 : 0) + (c.papers && add.some((x) => mustWrite(x) || eitherWay(x)) ? 130 : 0);
+    const was = best.get(o.g); if (!was || was.s < s) best.set(o.g, { o, also: add.slice(1), counts: met.filter((k) => !PAPERS.includes(k)).map((k) => NAMES[k]), paper: met.find((k) => PAPERS.includes(k)), liked: like, against: no, s, full: top + load(add, 'u2') >= floor });
   }
   return { all: [...best.values()].sort((x, y) => y.s - x.s || x.o.title.localeCompare(y.o.title)), kept, units: base, tight, timed };
 }
-/** Classes for the place of `target`: no class or exam at the same time as anything that stays, at most 16 units and, where the lost class made the 12, 12 again. Only one on the same subject may meet at the same time as a class that stays; it has `clash`, and the page names it.
- *  The same course comes first, then what does the same job (the requirement it met, or the paper it was marked for), then the same kind of class and the same subject, then what keeps their free days.
- *  liked: crn -> the interest it matches. near: course -> how much it shares with the lost one (alike() of lib/search.js). -> [{o, also: [its other half], counts: [words], paper: 'saw' | 'sp' | undefined, liked: word, clash, against: [which wishes it breaks, in words]}] */
+/** Classes for the place of `target`: no class or exam at the same time as anything that stays, at most 16 units and, where the lost class made the 12, 12 again.
+ *  The backup the student chose comes first (`mine`), then the same course, then what does the same job (the requirement it met, or the paper it was marked for), then the same kind of class and the same subject, then what keeps their free days.
+ *  liked: crn -> the interest it matches. near: course -> how much it shares with the lost one (alike() of lib/search.js). -> [{o, also: [its other half], counts: [words], paper: 'saw' | 'sp' | undefined, liked: word, against: [which wishes it breaks, in words], mine}]. The first ones are the same whatever `max` is. */
 export function replacements({ max = 3, ...ask }) {
-  const { all } = weigh(ask), l = all.some((x) => x.full) ? all.filter((x) => x.full) : all;
-  let asks = 0; return l.filter((x) => (!x.clash && (x.o.en === 'open' || x.o.wl)) || (!x.clash && x.o.g === ask.target.g) || ++asks <= Math.ceil(max / 2)).slice(0, max).map(({ s, full, ...x }) => x); // half of them, at least, are classes one can simply add
+  const { all } = weigh(ask), own = chosen(ask.state, ask.target), l = all.some((x) => x.full) ? all.filter((x) => x.full) : all, mine = all.find((x) => x.o.crn === own);
+  let asks = 0; const open = l.filter((x) => x !== mine && (x.o.en === 'open' || x.o.wl || x.o.g === ask.target.g || ++asks < 3)); // most of them are classes one can simply add
+  return [mine && { ...mine, mine: true }, ...open].filter(Boolean).slice(0, max).map(({ s, full, ...x }) => x);
+}
+// ---- backups: what the student would take in the place of a class. Kept with the schedule: sched[term].list[i].backup = {crn: crn}
+const chosen = (s, o) => schedOf(o.t, s).list[schedOf(o.t, s).active].backup?.[o.crn];
+/** add: the class to take in the place of o, or null for none. Called inside store.update. */
+export function keepBackup(s, o, add) { const x = (s.sched[o.t] ??= schedOf(o.t, s)), l = x.list[x.active], b = { ...l.backup }; if (add) b[o.crn] = add.crn; else delete b[o.crn]; Object.keys(b).length ? (l.backup = b) : delete l.backup; }
+/** The backup the student chose for o, {o, also}, while it still fits beside the other classes. null when there is none. */
+export const backupOf = (o, state, D) => { const x = chosen(state, o) && replacements({ D, state, target: o, max: 1 })[0]; return x?.mine ? x : null; };
+/** The one that was chosen and fits no more, or null. */
+export const lapsed = (o, state, D) => { const c = chosen(state, o); return c && !backupOf(o, state, D) ? at(D, o.t)(c) ?? null : null; };
+/** What Backups and Bidding both ask replacements() with, so that they name the same classes: the answers in the builder, and the subject of the lost class. read: interests() of lib/interests.js. search: makeSearch(). Both may still be loading. */
+export function askFor(target, { D, state, read, search }) {
+  const wishes = state.prefs?.suggest?.own ?? {}, topics = read?.(wishes.about) ?? [], liked = new Map(); for (const { word, crns } of topics) for (const c of crns) if (!liked.has(c)) liked.set(c, word);
+  return { D, state, target, wishes, topics, liked, near: search?.alike([target.g]) };
+}
+/** How likely a class is to be missed: one on a waitlist first, then a seat that somebody gives, then one of few, then a room that was nearly full. */
+export const chance = (o, D, state) => (bidsOf(state, o.t).status[o.crn] === 'wait' ? 9 : ({ clinic: 6, permission: 4, limited: 2 }[o.en] ?? 0) + Math.min(1, (lastSize(o, D)?.n ?? 40) / (o.cap ?? 150)));
+/** What the week would be with `add` in the place of o: {state: the student with that schedule, says: [what differs, in short sentences]}. */
+export function instead(o, add, { D, state }) {
+  const t = o.t, next = structuredClone({ ...state, plan: state.plan, sched: state.sched, bids: state.bids }); replace(next, D, o, add);
+  const list = (s) => picksOf(t, undefined, s).map(at(D, t)).filter(Boolean), before = list(state), after = list(next), sum = (l) => totals(withUnits(l, state.plan?.[t]), state.plan?.[t]), a = sum(before), b = sum(after), range = (x) => (x.lo === x.hi ? `${x.lo}` : `${x.lo} to ${x.hi}`);
+  const free = freeDays(before), now = freeDays(after), days = (l) => andList(l.map((d) => DAYS_LONG[d])), had = examDays(before), lost = free.filter((d) => !now.includes(d)), won = now.filter((d) => !free.includes(d));
+  return { state: next, says: [range(a) !== range(b) && `${range(b)} units in all, not ${range(a)}${b.hi < LEAST ? `. At least ${LEAST} are needed` : ''}`, won.length > 0 && `${days(won)} free`, lost.length > 0 && `Class on ${days(lost)} too`, ...examDays(after).filter((x) => !had.includes(x))].filter(Boolean) };
 }
 /** When there is no replacement: why, and what would make one fit. */
 export function whyNone(ask) {
   const { D, state, target } = ask, { kept, units, tight, timed } = weigh(ask), mark = bidsOf(state, target.t).status;
-  const ways = kept.filter((o) => mark[o.crn] !== 'in' && !/fieldwork/i.test(o.title)).map((o) => ({ o, n: weigh(ask, [o, ...halvesWith(o, kept)]).all.filter((x) => !x.clash).length, wait: mark[o.crn] === 'wait' })).filter((x) => x.n).sort((x, y) => y.wait - x.wait || y.n - x.n)[0];
+  const ways = kept.filter((o) => mark[o.crn] !== 'in' && !/fieldwork/i.test(o.title)).map((o) => ({ o, n: weigh(ask, [o, ...halvesWith(o, kept)]).all.length, wait: mark[o.crn] === 'wait' })).filter((x) => x.n).sort((x, y) => y.wait - x.wait || y.n - x.n)[0];
   return `${tight ? `Your other classes make ${units} units, ${units >= MOST ? 'the maximum' : `and the maximum is ${MOST}`}.` : timed ? 'Every class you could add meets, or has its exam, at the same time as one of yours.' : 'No class is left that you could add.'}${ways ? ` Without ${ways.o.title}, ${ways.n === 1 ? 'one class' : `${ways.n} classes`} would fit.` : ''}`;
 }

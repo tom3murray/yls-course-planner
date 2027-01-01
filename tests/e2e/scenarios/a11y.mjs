@@ -20,13 +20,16 @@ const listen = (context) => context.addInitScript(() => {
 });
 const said = async (page, wait = 900) => { await page.waitForTimeout(wait); return page.evaluate(() => window.said.splice(0)); };
 
+// The builder, from an empty second version: a full schedule leads to Backups.
+const builder = async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Try another version', exact: true }).click(); await p.getByRole('button', { name: 'Start empty' }).click(); await p.getByRole('button', { name: 'Build a schedule for me' }).first().click(); };
 // How to open each dialog: [route, steps].
 const dialogs = {
   'class details': ['', (p) => p.locator('.week-block').first().click()],
   'share': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); }],
-  'schedule builder': ['', async (p) => { await p.getByRole('button', { name: 'Find backups in case one is full' }).click(); }],
-  'builder when nothing fits': ['', async (p) => { await p.getByRole('button', { name: 'Find backups in case one is full' }).click(); for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await p.getByRole('button', { name, exact: true }).click(); }],
-  'builder with every kind of message': ['', async (p) => { await p.getByRole('button', { name: 'Find backups in case one is full' }).click(); const d = p.locator('dialog[open]'); for (let i = 0; i < 4 && await d.locator('.sg-pick button').count(); i++) await d.locator('.sg-pick button').first().click(); await d.getByLabel(/^Interested in/).fill('immigration, zzqqx'); await d.getByText('Papers, exams, units, class size').click(); await p.waitForTimeout(600); }],
+  'schedule builder': ['', async (p) => { await builder(p); }],
+  'backups': ['', async (p) => { await p.getByRole('button', { name: 'Find backups in case one is full' }).click(); await p.locator('.bk summary').first().click(); await p.locator('.bk-keep').first().click(); }],
+  'builder when nothing fits': ['', async (p) => { await builder(p); for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await p.getByRole('button', { name, exact: true }).click(); }],
+  'builder with every kind of message': ['', async (p) => { await builder(p); const d = p.locator('dialog[open]'); for (let i = 0; i < 4 && await d.locator('.sg-pick button').count(); i++) await d.locator('.sg-pick button').first().click(); await d.getByLabel(/^Interested in/).fill('immigration, zzqqx'); await d.getByText('Papers, exams, units, class size').click(); await p.waitForTimeout(600); }],
   'add to plan': ['courses', async (p) => { await p.locator('.plan-it').first().click(); if (!(await p.locator('dialog[open]').count())) await p.locator('.plan-it.is-on').first().click(); }],
   'plan card': ['plan', (p) => p.locator(`[data-f="${later}|0"]`).click()],
   'add a course': ['plan', (p) => p.locator(`[data-f="${later}|add"]`).click()],

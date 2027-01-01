@@ -10,9 +10,9 @@ import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
 import { conflicts, totals, withUnits } from '../lib/schedule.js';
 import { openOffering, openClash, wantSizes, workOf } from '../components/offer.js';
-import { setResult, forget, replace, replacements, whyNone, halvesOf, standIn } from '../lib/results.js';
-import { catchesOf, wayOf } from '../lib/catches.js';
-import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, situations, SEATS } from '../lib/bids.js';
+import { setResult, forget, replace, replacements, whyNone, halvesOf, standIn, askFor } from '../lib/results.js';
+import { wayOf } from '../lib/catches.js';
+import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, lateChances, detectMaterials, listText, seatStep, situations, SEATS } from '../lib/bids.js';
 
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
 // "Tuesday, January 26", or "about January 26" when the date is not firm.
@@ -37,7 +37,6 @@ export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
   let desc = null, failed = false, drag = null, read = null, search = null; // read: what the student typed under "Interested in" in the builder
-  const own = (s) => s.prefs.suggest?.own ?? {}, liked = (l) => { const m = new Map(); for (const { word, crns } of l) for (const c of crns) if (!m.has(c)) m.set(c, word); return m; }; // own: the answers in the builder. liked: class -> the interest it matches
   const gone = new Map(); // crn -> title of a section removed from the catalog
   const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
@@ -58,7 +57,7 @@ export function mount(el, { D, store, params = [] }) {
 
   function ranked(c, s, list, listed) {
     return h('ol.bid-list', c.items.map((o, i) => {
-      const backups = c.id === 'limited' ? alternatives({ D, state: s, term, target: o, keep: list.filter((x) => x !== o), listed: list, max: 2 }) : [];
+      const backups = c.id === 'limited' ? replacements({ ...askFor(o, { D, state: s, read, search }), max: 5 }).map((x) => x.o).filter((x) => !listed.some((y) => y.g === x.g && y !== o)).slice(0, 2) : [];
       const arrow = (dir, to) => h('button.btn.icon-btn.bid-' + dir, { type: 'button', 'data-key': dir + o.crn, disabled: to < 0 || to >= c.items.length, 'aria-label': `Move ${titleOf(o)} ${dir}`, onClick: () => reorder(c.id, c.items, i, to, dir) }, icon('down'));
       return h('li.bid-item', {
         draggable: 'true',
@@ -101,14 +100,14 @@ export function mount(el, { D, store, params = [] }) {
       t.count + w.count > 0 ? h('p', `You are ${[t.count && `in ${span(t)} ${word(t)}`, w.count && `waitlisted for ${span(w)}${t.count ? '' : ` ${word(w)}`}`].filter(Boolean).join(' and ')}.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark what you got. “Not in” takes a class off your schedule and lists what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
-        const topics = read?.(own(s).about) ?? [], ask = { D, state: s, target: o, liked: liked(topics), wishes: own(s), near: search?.alike([o.g]) }, st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements(ask) : [], none = topics.filter((t) => !t.wait && !alts.some((x) => t.crns.includes(x.o.crn))), step = marks && wayOf(o, { D, state: s })?.k !== 'only' && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
+        const ask = askFor(o, { D, state: s, read, search }), { topics } = ask, st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements(ask) : [], none = topics.filter((t) => !t.wait && !alts.some((x) => t.crns.includes(x.o.crn))), step = marks && wayOf(o, { D, state: s })?.k !== 'only' && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
         return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other), step && h('p.small', /^Ask/.test(step) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${step}: ${titleOf(o)}, on YLS:Courses` }, step) : `${step}.`),
           lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${titleOf(o)} from this list`, onClick: () => undoable(`${titleOf(o)} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
           marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + titleOf(o) }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
           lost && !now && h('div.bid-alts', h('h3', st === 'wait' ? 'If you do not get in' : 'Possible replacements'),
             !alts.length ? h('p.small', whyNone(ask))
-              : [none.length > 0 && h('p.small.muted', `None of these matches ${none.map((t) => `“${t.word}”`).join(' or ')}.`), h('ul', alts.map(({ o: a, also, counts, paper, liked: like, clash, against }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
-                h('p.small.muted', [a.g === o.g && 'Another section', meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : `${(wayOf(a, { D, state: s })?.text ?? 'Limited seats').replace(/^./, (x) => x.toLowerCase())}${a.wl && a.en === 'limited' ? ', and if it is full you can join its waitlist' : ''}`, counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), clash && warn(catchesOf(a, { D, state: s, swap: o }).filter((x) => ['clash', 'exam'].includes(x.k)).map((x) => x.text).join('. ')), against.length > 0 && warn(`Not what you asked for in the builder: ${andList(against)}`), also.map(other)),
+              : [none.length > 0 && h('p.small.muted', `None of these matches ${none.map((t) => `“${t.word}”`).join(' or ')}.`), h('ul', alts.map(({ o: a, also, counts, paper, liked: like, against, mine }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
+                h('p.small.muted', [mine && 'Your backup', a.g === o.g && 'Another section', meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : `${(wayOf(a, { D, state: s })?.text ?? 'Limited seats').replace(/^./, (x) => x.toLowerCase())}${a.wl && a.en === 'limited' ? ', and if it is full you can join its waitlist' : ''}`, counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), against.length > 0 && warn(`Not what you asked for in the builder: ${andList(against)}`), also.map(other)),
                 h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${titleOf(o)} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${titleOf(o)} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))]));
       })));
   }
@@ -133,7 +132,7 @@ export function mount(el, { D, store, params = [] }) {
     mountIn(root,
       h('h1', { tabindex: '-1' }, 'Bidding and add/drop'),
       open && h('p.bid-now', `Bidding for ${termLabel(follow)} is open until ${day(next, next.end)}. `, h('a', { href: '#/plan' }, `Check your plan for ${termLabel(follow)}`), guess()),
-      h('div.bid-cols', h('div', h('p.bid-now', now.text), now.more && h('p', linked(now.more)), cases.length > 0 && h('dl.bid-cases', cases.map(([who, what]) => h('div', h('dt', who), h('dd', linked(what), /clinic/.test(who) && [' ', h('a', { href: '#/next/part=clinic' }, 'See the clinics and their professors')])))),
+      h('div.bid-cols', h('div', h('p.bid-now', now.text), !early && lateChances(D.byTerm.get(term), desc, today).map(({ o, day: x }) => h('p', 'You can still apply to ', h('button.offer-title.bid-title', { type: 'button', 'data-key': 'due' + o.crn, onClick: () => openOffering(o, { D, store }) }, titleOf(o)), `, until ${day({ start: x })}.`)), now.more && h('p', linked(now.more)), cases.length > 0 && h('dl.bid-cases', cases.map(([who, what]) => h('div', h('dt', who), h('dd', linked(what), /clinic/.test(who) && [' ', h('a', { href: '#/next/part=clinic' }, 'See the clinics and their professors')])))),
       D.notice && !cases.some((x) => x[1].includes(D.notice)) && h('p', h('strong', 'Notice from YLS:Courses: '), D.notice),
       lost.length > 0 && warn(`No longer in the catalog, so ${lost.length === 1 ? 'it is' : 'they are'} left off your list: ${lost.map((c) => gone.get(c) ?? 'CRN ' + c).join(', ')}. Check YLS:Courses.`),
       !list.length ? h('section', h('p', `You have no ${name} classes yet.`), h('a.btn.primary', { href: '#/next' }, `Choose ${name} classes`))

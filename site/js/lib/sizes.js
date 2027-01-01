@@ -53,3 +53,5 @@ export function sizeWords(s, word = ' enrolled') {
   const over = s.cap && s.n > s.cap, names = s.sameProf && !s.newer ? '' : surnames(s.prof);
   return `${s.n}${over ? ` enrolled, ${s.cap} seats` : word} in ${termLabel(s.term)}${names && ` with ${names}`}${s.was && !(over && /seats/.test(s.was)) ? `, in ${s.was}` : ''}`;
 }
+/** Are this term's seats worth a word: can they keep someone out? 150 stands beside most open classes, which never had so many. last: lastSize(o). */
+export const fewSeats = (o, last) => !!o.cap && o.cap <= (last?.n ?? 60);

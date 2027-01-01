@@ -1,5 +1,4 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
-import { clashesWith } from './schedule.js';
 import * as planops from './planops.js';
 import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
 import { get, picksOf } from './store.js';
@@ -72,6 +71,8 @@ function readDeadline(html, term) {
 }
 /** That day, while it is still ahead. */
 export const stillOpen = (o, html, today = yaleDay()) => { const d = ownDeadline(html, o.t); return d && d >= today ? d : null; };
+/** Every class of a term that takes applications after bidding, the first day first: [{o, day}]. texts: {crn: description}. */
+export const lateChances = (list, texts, today = yaleDay()) => list.filter((o) => !o.hid && texts?.[o.crn]).map((o) => ({ o, day: stillOpen(o, texts[o.crn], today) })).filter((x) => x.day).sort((a, b) => a.day.localeCompare(b.day));
 const ONLY_BEFORE = /\b(?:have (?:already )?completed|who completed|continuing|returning|prerequisite)\b/i, FOR_NEW = /\bnew (?:students|applicants)\b/i;
 /** When a clinic that is closed now normally takes new students again: the next term whose season it ran in lately, and for a yearlong clinic the season it starts in. null when our record shows none. */
 function nextChance(o, D) {
@@ -148,6 +149,7 @@ export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filte
 /** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: the student's own answer (In, Waitlisted, Not in). how: enrollHow(o). html: its description. */
 export function seatStep(o, id, status, how = '', html) {
   if (id === 'results' || id === 'adddrop') {
+    const open = !status && stillOpen(o, html); if (open) return `Apply by ${date(open, FAR)}`;
     if (status) return status === 'wait' && firstClass(html) ? 'Go to the first class. It counts for the waitlist' : '';
     const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
   }
@@ -182,16 +184,6 @@ export function bidPlan(list, bids) {
   });
 }
 export const move = (arr, from, to) => { const a = [...arr]; if (from < 0 || to < 0 || to >= a.length) return a; a.splice(to, 0, ...a.splice(from, 1)); return a; };
-const interestScore = { must: 30, want: 30, maybe: 30 };
-// Courses that could stand in for `target`: no time clash with `keep`, not already listed.
-export function alternatives({ D, state, term, target, keep, listed, after = false, max = 3 }) {
-  const taken = new Set(listed.map((o) => o.crn)), groups = new Set([...keep.map((o) => o.g), ...takenBy(state, D).keys()]);
-  const seen = new Set(); // one section per course
-  return (D.byTerm.get(term) ?? [])
-    .filter((o) => !o.hid && !taken.has(o.crn) && !groups.has(o.g) && state.interest[o.g] !== 'no' && (after ? o.en === 'open' || o.wl : o.en === 'open' || o.en === 'limited') && !clashesWith(o, keep).length)
-    .map((o) => ({ o, s: (o.g === target.g ? 100 : 0) + (interestScore[state.interest[o.g]] ?? 0) + (o.u === target.u ? 3 : 0) + (clashesWith(o, [target]).length ? 2 : 0) - (o.req.includes('first') ? 20 : 0) }))
-    .sort((a, b) => b.s - a.s || a.o.title.localeCompare(b.o.title)).filter((x) => !seen.has(x.o.g) && seen.add(x.o.g)).slice(0, max).map((x) => x.o);
-}
 const WANTS = [['statement', /statement|short paragraph|brief paragraph|paragraph (about|of|explaining)/i], ['resume or CV', /r[eé]sum[eé]|\bC\.?V\b\.?/i], ['application', /submit (an? )?application|application materials|\binterview\b/i], ['writing sample', /writing sample/i], ['transcript', /transcript/i]];
 // Looks for extra materials in a description. Returns {needs:[...], quote} or null. A detection, not a listing.
 export function detectMaterials(text) {

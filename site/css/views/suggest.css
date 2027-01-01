@@ -26,3 +26,4 @@
 @media(min-width:1200px) and (max-height:800px){.sg-card .sg-day{height:108px}}
 @media(max-width:760px){.sg-ask{grid-template-columns:minmax(0,1fr)}}
 .sg>.sg-stage{grid-column:1/-1;color:var(--muted);font-size:14px}
+@media(min-width:761px) and (pointer:fine){.sg-picks .offer-title{padding-block:2px;margin-block:-2px}}
