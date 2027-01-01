@@ -181,7 +181,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
  *  "Every other spring so far: 2025 and 2027". A Likely one that was left out the last time says that too. */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid); if (!g || !/^\d/.test(term) || D.term.has(term) || term < D.next || !OTHER[seasonOf(term)] || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
-  const r = regularity(g, D), s = seasonOf(term), p = likely(r, s), rare = p < WEAK; const gone = leftOut(g, s, D); return p >= 0.5 && !gone ? null : { rare, short: gone ? `Not offered in ${termLabel([...D.term.keys()].filter((t) => seasonOf(t) === s).sort().at(-1))}` : !rare ? someYears(g, s, D) : r.fall.ran + r.spring.ran > 1 ? 'Rarely offered' : 'Offered only once', long: `${rare ? regularWords(g, D) : someYears(g, s, D)}. It may not run in ${termLabel(term)}.` };
+  const r = regularity(g, D), s = seasonOf(term), p = likely(r, s), rare = p < WEAK; const gone = leftOut(g, s, D); return p >= 0.5 && !gone ? null : { rare, short: gone ? `Not offered in ${termLabel([...D.term.keys()].filter((t) => seasonOf(t) === s).sort().at(-1))}` : !rare ? `Possible: ${someYears(g, s, D).replace(/:.*/, '').replace(/^./, (x) => x.toLowerCase())}` : r.fall.ran + r.spring.ran > 1 ? 'Rarely offered' : 'Offered only once', long: `${rare ? regularWords(g, D) : someYears(g, s, D)}. It may not run in ${termLabel(term)}.` };
 }
 /** Only the rare ones, which the sheet calls Unlikely. */
 export const rareIn = (...a) => { const c = unsureIn(...a); return c?.rare ? c : null; };

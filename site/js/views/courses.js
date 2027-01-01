@@ -19,7 +19,7 @@ import { wayTag, askNow } from '../lib/bids.js';
 import { answerTo, asksAbout, notNow } from '../lib/answers.js';
 import { firstSpring } from '../lib/clinics.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
-import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
+import { onlyIf, planButton, planWords, sayEnrolled } from '../components/addplan.js';
 import { KIND_LINE, ownMatches, UNDECIDED } from '../lib/own.js';
 import { openCourse, follow, markOpen, asksFirst, sameNeed } from '../components/coursepane.js';
 import { ticks } from '../components/ticks.js';
@@ -38,9 +38,9 @@ const profLinks = ({ prof }, D) => (!prof.length ? 'Professor not posted' : prof
 const cache = new WeakMap();
 /** When to expect it. A posted class is a fact, and the row names its professors; anything else is our estimate, and says so. season: 'fall' or 'spring' when the student asked for those terms. */
 export function expectWords(g, terms, D, season) {
-  const a = nextTermCode(D.next), ahead = [a, nextTermCode(a)], odds = (t) => (g.off?.length > 1 && offYear(g, t, D) ? 0 : g.fc?.[seasonOf(t)] ?? 0), likely = ahead.filter((t) => odds(t) >= 0.5), asked = ahead.find((t) => seasonOf(t) === season && odds(t) >= 0.25), best = asked ?? likely[0] ?? (odds(ahead[1]) > odds(a) ? ahead[1] : a);
-  if (terms.has(D.next)) return [termLabel(D.next), asked ? `${chance(odds(asked)).toLowerCase()} ${termLabel(asked)}, our estimate` : ''];
-  return odds(best) >= 0.25 ? [`${chance(odds(best))} ${termLabel(best)}`, 'our estimate'] : ['Not expected soon', 'our estimate'];
+  const a = nextTermCode(D.next), ahead = [a, nextTermCode(a)], skips = ahead.find((t) => g.off?.length > 1 && offYear(g, t, D)), odds = (t) => (t === skips ? 0 : g.fc?.[seasonOf(t)] ?? 0), likely = ahead.filter((t) => odds(t) >= 0.5), asked = ahead.find((t) => seasonOf(t) === season && odds(t) >= 0.25), best = asked ?? likely[0] ?? (odds(ahead[1]) > odds(a) ? ahead[1] : a);
+  if (terms.has(D.next)) return [termLabel(D.next), asked ? `${chance(odds(asked)).toLowerCase()} ${termLabel(asked)}, our estimate` : skips ? `may skip ${termLabel(skips)}, our estimate` : ''];
+  return odds(best) >= 0.25 ? [`${chance(odds(best))} ${termLabel(best)}`, 'our estimate'] : [skips ? `May skip ${termLabel(skips)}` : 'Not expected soon', 'our estimate'];
 }
 function courseIndex(D) {
   if (cache.has(D)) return cache.get(D);
@@ -229,11 +229,11 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function sideCell(g, s) {
     const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : 'Not offered')); }
     const x = whoIn(g, s, D), l = x.people.map((y) => y.names), names = l.flat(), size = sizeSaid(g, s, x), link = (prof) => (phone ? prof.map((p, i) => [sep(i, prof.length), p]) : profLinks({ prof }, D)); // the same answer as in My plan and on the course page. On a phone the whole row opens the record, so a name in it is no link of its own
-    const who = x.kind === 'many' ? 'Several professors' : !names.length ? (x.listed ? 'Professor not posted' : 'Professor not known') : [x.word && x.word + ' ', l.length > 1 && l.every((y) => y.length === 1) ? l.map((y, i) => [i ? ' or ' : '', link(y)]) : names.length > 2 ? [link([names.find((y) => found.who.includes(y)) ?? names[0]]), ' and others'] : [link(names)], x.listed && half.off.some((o) => o.t < term && o.prof.length && !o.prof.some((p) => names.includes(p))) && ` in ${term.slice(0, 4)}`]; // next spring's professor is not every spring's. of a team the one who was searched for
+    const who = x.kind === 'many' ? 'Several professors' : !names.length ? (x.listed ? 'Professor not posted' : 'Professor not known') : [x.word && (/^(Prob|Usu)/.test(x.word) && onlyIf(g, seasonOf(nextTermCode(term)) === s ? nextTermCode(term) : nextTermCode(nextTermCode(term)), D) ? 'If it runs, ' : x.word + ' '), l.length > 1 && l.every((y) => y.length === 1) ? l.map((y, i) => [i ? ' or ' : '', link(y)]) : names.length > 2 ? [link([names.find((y) => found.who.includes(y)) ?? names[0]]), ' and others'] : [link(names)], x.listed && half.off.some((o) => o.t < term && o.prof.length && !o.prof.some((p) => names.includes(p))) && ` in ${term.slice(0, 4)}`]; // next spring's professor is not every spring's. of a team the one who was searched for
     return cell(cls, w(name + ': '), h('span', who), h('span.cw.c-comma', ', '), h('small.c-long', size.long), h('small.c-brief', size.brief, /^\D*\d/.test(size.brief) && sr(' enrolled')), F.off.length > 0 && h('small.c-met', metWords(half)));
   }
   function courseRow(r) {
-    const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = (one || F.when.includes('rare')) && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
+    const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = (one || F.when.includes('rare') || /may skip/i.test(when + est)) && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
     const some = F.req.filter((k) => countsFor(shownAs, k) === 'sometimes').map((k) => COUNTS[k]), took = tookIt(), since = found.who.length ? taughtWords(g) : '', seen = [h('p.cwhy', since || whys.get(r)), h('p.cwhy', sameNeed(g, D) || asksFirst(g, D)), some.length > 0 && h('p.cwhy', `Only sometimes counts toward ${some.join(' and ')}. It did in ${termLabel(latest.t)}.`)];
     const row = h('article.crow' + (regularity(g, D).regular ? '' : '.is-rare') + (missed(g, D) ? '.is-missed' : ''), { 'data-gid': id, tabindex: '-1', 'aria-label': fullName(g, D), onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, fullName(g, D))), latest.u != null && h('p.muted', [halfOf(id, D) ? `${fullUnits(g, D)}, seminar and fieldwork` : g.yl ? yearUnits(g, D) : units(unitSpan(shownAs, D) ?? latest), workNow(shownAs), gradeWords(id, D, { season: one })].filter(Boolean).join(', ')), seen),

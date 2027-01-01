@@ -34,6 +34,9 @@ export function saveDates({ D, store }, { visits, ...p }) {
   return store.update('dates', gone.length ? P.together(D, change, edit) : change);
 }
 
+/** " But you need 1 more term at the Law School to graduate.", when these dates hold too few of the six terms. */
+export const tooFewTerms = (state, D) => { const i = audit(state, D).items.find((x) => x.id === 'terms'), n = i?.status === 'short' ? i.need - i.have - i.planned : 0; return n > 0 ? ` But you need ${n} more ${n === 1 ? 'term' : 'terms'} at the Law School to graduate.` : ''; };
+const FIVE = RULES.terms - 1; // at the Law School, for a joint degree
 const at = (t) => +t.slice(0, 4) * 2 + t.endsWith('03');
 const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4) - 1 + '03');
 let uid = 0;
@@ -65,12 +68,13 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     awayBox.hidden = !start; (joint ? rest : more)[joint ? 'prepend' : 'append'](awayBox); if (awayBox.hidden) return;
     const ts = []; for (let t = P.addTerms(start, 1); t <= grad; t = P.addTerms(t, 1)) ts.push(t);
     const again = (t, sel) => { draw(); [...awayBox.querySelectorAll('input')].find((x) => x.value === t && (!sel || x.checked && x.type === 'radio'))?.focus({ preventScroll: true }); (awayBox.querySelector('.dates-which ~ p:last-child') ?? awayBox).scrollIntoView({ block: 'nearest' }); };
-    const tick = (t, on) => { if (on === (away.has(t) || there.has(t))) return; if (!on && there.delete(t)) return again(t); on ? away.add(t) : away.delete(t); if (joint) return; late(on ? 1 : -1); again(t); };
+    const tick = (t, on) => { if (on === (away.has(t) || there.has(t))) return; if (!on && there.delete(t)) return again(t); on ? away.add(t) : away.delete(t); if (joint) return here(); late(on ? 1 : -1); again(t); };
     const units = (t, on) => { if (on) { away.delete(t); there.add(t); } else { there.delete(t); away.add(t); } late(on ? -1 : 1); again(t, true); };
     const gone = joint ? [] : ts.filter((t) => away.has(t) || there.has(t)), leaves = gone.some((t) => away.has(t)), which = (t, on, text) => h('label.dates-check', h('input', { type: 'radio', name: `${id}-${t}`, value: t, checked: there.has(t) === on, onChange: () => units(t, on) }), h('span', text)), note = (...x) => h('p.muted.small', x);
+    const joint_ = h('p.muted.small', { 'aria-live': 'polite' }), here = () => { const n = 1 + ts.filter((t) => !away.has(t)).length; joint_.textContent = `Your plan leaves these terms empty. ${n < FIVE ? `${n} ${n === 1 ? 'is' : 'are'} left at the Law School, and you need at least five.` : 'A joint degree can supply one of the six terms you need, so plan at least five at the Law School.'}`; }; here();
     mountIn(awayBox, h('legend', joint ? 'Which terms will you spend at your other school?' : 'Will you be away for a term?'), h('div', ts.map((t) => check(termLabel(t), away.has(t) || there.has(t), (on) => tick(t, on), { value: t }))),
       gone.map((t) => h('fieldset.dates-which', h('legend', `${termLabel(t)}: with or without units?`), which(t, false, 'Without, on leave'), which(t, true, 'With, at another law school'))),
-      joint ? note('Your plan leaves these terms empty. A joint degree can supply one of the six terms you need, so plan at least five at the Law School.')
+      joint ? joint_
         : !gone.length ? note('Without units, you graduate a term later. With units from another law school you do not, but the dean must agree.')
           : [leaves && note(`A leave needs the dean’s permission and earns nothing. You still need six terms, so you would graduate in ${termLabel(grad)}.`),
             gone.some((t) => there.has(t)) && note(`${leaves ? 'Units from another law school:' : `You would still graduate in ${termLabel(grad)}.`} ${VISIT_RULE} The `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'Bulletin'), ' does not say whether a law school abroad counts, so ask that too.')]);
@@ -93,8 +97,8 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     const visits = joint ? undefined : [...there].filter((t) => t > start && t <= grad).sort(), anew = (visits ?? []).filter((t) => !P.isVisit(store.get(), t));
     const mine = () => P.roomOf(store.get(), D).filter((e, _, l) => !P.isTucked(e, l, D)).map((e) => P.clinicName(P.titleOf(e, D))), had = mine(), paper = () => { const i = !first && audit(store.get(), D).items.find((x) => x.id === 'writingdeadline'); return i && i.status !== 'done' ? i : null; }, due = paper();
     close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: left, credit: c, visits, ...(joint && spare && { solo: spare }) }), moved = mine().filter((x) => !had.includes(x)), now = paper();
-    const kept = `${moved.length ? ` ${andList(moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more`] : moved)} ${moved.length > 1 ? 'are' : 'is'} now in ${P.ROOM}.` : ''}${due && now && due.due !== now.due ? ` Your first paper is now due by ${now.due}, before you register for ${termLabel(now.pen)}, your ${joint ? 'fourth term here' : 'next-to-last term'}.` : ''}`;
-    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.` : fresh.length && !joint ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${kept}` : anew.length ? `${andList(anew.map(termLabel))} ${anew.length > 1 ? 'are' : 'is'} at another law school, if the dean agrees.${kept}` : `Dates saved.${kept}`, { label: 'Undo', onClick: undo }); onDone?.();
+    const few = tooFewTerms(store.get(), D), kept = `${moved.length ? ` ${andList(moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more`] : moved)} ${moved.length > 1 ? 'are' : 'is'} now in ${P.ROOM}.` : ''}${few ? few : due && now && due.due !== now.due ? ` Your first paper is now due by ${now.due}, before you register for ${termLabel(now.pen)}, your ${joint ? 'fourth term here' : 'next-to-last term'}.` : ''}`;
+    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.${few}` : fresh.length && !joint ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${kept}` : anew.length ? `${andList(anew.map(termLabel))} ${anew.length > 1 ? 'are' : 'is'} at another law school, if the dean agrees.${kept}` : `Dates saved.${kept}`, { label: 'Undo', onClick: undo }); onDone?.();
   } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(D, !on).findIndex((x) => x.start === start); transfer = on; spare = null; if (on) credit.open = true;
     if (start) { const x = classCards(D, on)[i < 0 ? 1 : i]; start = x.off ? null : x.start; if (start) grad = usual(); } draw();

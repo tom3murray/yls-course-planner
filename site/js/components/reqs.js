@@ -3,9 +3,9 @@
 import { h, icon, mountIn } from '../lib/dom.js';
 import { seatNeeds } from '../lib/needs.js';
 import { confirmed } from '../lib/waiting.js';
-import { audit, dependsOn, dueNow, riskText, steady, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
+import { audit, dependsOn, dueNow, riskText, steady, resolve, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
-import { clinicName, effectiveTerm, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
+import { clinicName, effectiveTerm, halfOf, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
 import { canAdd, coming, creditFail, LIMITS, limitOf, LOOK, lookOf, termLoad, tight, unitsLeft } from '../lib/rules.js';
 import { picksOf, termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';
@@ -56,6 +56,10 @@ function openAgain(was, now) {
   const e = now.find((i) => i.id === 'exp'), e0 = old.get('exp'), less = e?.status === 'short' && e0?.status === 'short' && e.have + e.planned < e0.have + e0.planned && `${nameOf(e)}: ${e.need - e.have - e.planned} more needed.`; // open before, and now further away
   const swap = ['pr', 'exp'].map((id) => { const i = lost.find((x) => x.id === id), to = OTHER_OF[id], took = i && old.get(id).courses?.find((c) => c.on && !i.courses?.some((x) => x.on && x.title === c.title) && now.find((x) => x.id === to)?.courses?.some((x) => x.on && x.title === c.title && x.term === c.term)); return took && { i, text: `${clinicName(took.title)} now counts for ${ONE_OF[to]}, so ${ONE_OF[id]} ${id === 'pr' ? 'needs another course' : 'are open again'}.` }; }).find(Boolean); // the reason, where a course changed sides
   if (swap) lost.splice(lost.indexOf(swap.i), 1); const names = lost.filter((i) => i !== ccc || !due || again).sort((a, b) => (a === ccc) - (b === ccc)).map(nameOf); if (again && due && names.length > 1) return [swap?.text, `No longer met: ${andList(names)}.`, less, due.replace(/^It/, nameOf(ccc))].filter(Boolean).join(' '); return [swap?.text, names.length && `No longer met: ${andList(names)}.`, less, due].filter(Boolean).join(' ');
+}
+/** The same for a whole course, whoever teaches it, for its page and its panel: every requirement that My plan could count it for stands here. */
+export function countsLine(g, D) {
+  const all = [g, halfOf(g.id, D)].filter(Boolean), t = nextTermCode(D.next), xs = all.flatMap((x) => [null, ...new Set(x.off.flatMap((o) => o.prof))].map((prof) => resolve({ g: x.id, ...(prof && { prof }) }, t, D, true)).concat(x.off.filter((o) => o.t === D.next).map((o) => resolve({ g: x.id, crn: o.crn }, D.next, D)))), text = countsFor(xs, ['crim', 'torts', 'pr', 'exp', 'ccc'].map((id) => ({ id, status: 'short' })), D); return text && `${text}.`;
 }
 // What an open requirement still lacks, in a few words: "6 more units", "One ethics course, 2 units or more".
 export function missing(i) {
@@ -118,14 +122,16 @@ export function linedText(i, l = i.lined ?? []) {
 }
 /** One sentence that answers "am I done?": "24 units and 3 requirements still needed". Only a plan with nothing open says that it covers the degree, and then what is not certain.
  *  units: the item of the total. open: requirements still open. rest: every other item. low: a coming term with too few units. */
-export function summary({ units: u, open, rest, low, high, visit, full }) { // full: why the units cannot all fit. high: a term over the maximum. visit: a coming term at another law school
+export function summary({ units: u, open, rest, low, high, visit, full, may = 0 }) { // may: planned courses that may not run. // full: why the units cannot all fit. high: a term over the maximum. visit: a coming term at another law school
   const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, gap = unitsLeft(u);
   const over = rest.filter((i) => i.status === 'over').length, ask = rest.filter((i) => i.check || i.word === 'Check').length, more = [over && !u.lost && `${over} over the limit`, ask && `${ask} to confirm with the registrar`].filter(Boolean).map((t) => `, ${t}`).join('');
   const need = [gap, open.length && n(open.length, 'requirement')].filter(Boolean).join(' and '); const weak = rest.filter((i) => i.id !== 'writingdeadline' && i.status === 'ontrack' && !i.check && !settledRow(i)).length, unsure = (k) => (weak ? `${weak} ${k && open.length ? 'more' : `requirement${weak === 1 ? '' : 's'}`} ${weak === 1 ? 'is' : 'are'} not certain` : '');
   if (need) return `${need[0].toUpperCase()}${need.slice(1)} still needed${weak ? `, and ${unsure(true)}` : ''}${more}${full ? `. ${full}.` : ''}`; // never finished while something rests on a seat, a professor or a course that may not run
-  const dean = visit && `${termLabel(visit)} needs the dean’s permission`, planned = u.have < u.need || rest.some((i) => i.status === 'ontrack');
-  return `${!planned ? 'Everything is done' : high || low ? `All planned, but ${andList([high && `${termLabel(high)} is over ${HIGH} units`, low && `${termLabel(low)} is under ${LOW}${high ? '' : ' units'}`, dean, weak && unsure()].filter(Boolean))}` : dean ? `All planned, but ${andList([dean, weak && unsure()].filter(Boolean))}` : weak ? `All planned, but ${unsure()}` : 'Everything you need is planned'}${more}`;
+  const dean = visit && `${termLabel(visit)} needs the dean’s permission`, runs = may > 0 && `${n(may, 'course')} may not run`, planned = u.have < u.need || rest.some((i) => i.status === 'ontrack');
+  return `${!planned ? 'Everything is done' : high || low ? `All planned, but ${andList([high && `${termLabel(high)} is over ${HIGH} units`, low && `${termLabel(low)} is under ${LOW}${high ? '' : ' units'}`, dean, weak && unsure(), runs].filter(Boolean))}` : dean || weak || runs ? `All planned, but ${andList([dean, weak && unsure(), runs].filter(Boolean))}` : 'Everything you need is planned'}${more}`;
 }
+/** How many courses of the later terms may not run then. A clinic with its fieldwork is one. */
+const mayNotRun = (state, D) => new Set(termsOf(state).filter((t) => t > D.next && isHere(state, t)).flatMap((t) => effectiveTerm(state, t, D).entries.filter((e) => dependsOn(e, t, state, D)?.k === 'run').map((e) => `${t} ${clinicKey(D.group.get(e.g).title)}`))).size;
 const isAllowance = (i) => i.id === 'graded' && i.status !== 'done'; // stays in sight while anything can still be credit/fail
 const settledRow = (i) => ['done', 'ontrack'].includes(i.status) && !i.check && !i.word && !i.ask && !i.unsure;
 
@@ -165,7 +171,7 @@ export function reqsView(state, D) {
   const g = rest.find((i) => i.id === 'graded'), cf = g && { ...g, name: g.status === 'done' ? 'Graded units' : 'Credit/fail units', ...(!open_.has('graded') && g.status === 'short' && { look: 'info' }) }; // the one rule every student asks about: how much may be credit/fail. An allowance is nothing to reach, so it has no sign until it is planned or broken
   // An open circle is no delay: what has no date of its own waits until the end, and with years to go the page says so.
   const later = near || full || blank.length || open.length < 3 ? [] : left.filter((i) => ['crim', 'torts', 'pr', 'exp'].includes(i.id) && !nowRows.some((x) => x.id === i.id)).map((i) => (ONE_OF[i.id] ? ONE_OF[i.id] : nameOf(i))), wait = later.length ? `${andList(later).replace(/^./, (c) => c.toUpperCase())} can wait until ${end}.` : '';
-  return { wait, units, items, totals: load ? [load, ...totals] : totals, sum: summary({ units, open: [...open_], rest, low, high: load?.high, full, visit: terms.find((t) => t.code >= D.next && isVisit(state, t.code))?.code }), limits: LIMITS.map((id) => (id === 'load' ? load : rest.find((i) => i.id === id))).filter((i) => i && !i.many && i.status !== 'over' && !open_.has(i.id)), left, now, papers: told ? { late: !!gone, text: paperText } : dates ? { late: false, text: dates } : null, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
+  return { wait, units, items, totals: load ? [load, ...totals] : totals, sum: summary({ units, open: [...open_], rest, low, high: load?.high, full, may: mayNotRun(state, D), visit: terms.find((t) => t.code >= D.next && isVisit(state, t.code))?.code }), limits: LIMITS.map((id) => (id === 'load' ? load : rest.find((i) => i.id === id))).filter((i) => i && !i.many && i.status !== 'over' && !open_.has(i.id)), left, now, papers: told ? { late: !!gone, text: paperText } : dates ? { late: false, text: dates } : null, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
      over, near, settled: rest.filter((i) => i.status === 'done' || i.status === 'ontrack' || (i.status === 'info' && i.have + i.planned > 0)), headline,
     blank, notes, wanted, rows: [...MAIN.map((id) => rest.find((i) => i.id === id)).filter(Boolean).map((i) => ({ ...dress(i), ...(due.second && ['crim', 'torts'].includes(i.id) && i.status === 'short' && { note: 'Now or later' }) })), ...(cf ? [cf] : []), ...left.filter((i) => !MAIN.includes(i.id) && i !== g && i.id !== 'graded'), ...shaky, ...over, ...(load?.many ? [{ ...load, look: 'over', urgent: true }] : [])] };
 }

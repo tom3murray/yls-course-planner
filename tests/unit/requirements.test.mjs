@@ -97,7 +97,7 @@ test('courses outside the Law School are graded, and their units stay out of sch
 });
 test('an approved joint degree supplies one of the six terms', () => {
   const p = { start: '202503', joint: true, away: ['202603', '202703'], grad: '202901' }, i = run({}, { ...p, grad: '202801' }).get('terms'); assert.deepEqual([i.have, i.planned, i.status], [3, 2, 'short']);
-  const j = run({}, p).get('terms'); assert.equal(j.status, 'ontrack'); assert.match(j.text, /joint-degree term/); assert.equal(run({}, { start: '202503', away: ['202603'], grad: '202801' }).get('terms').status, 'short', 'a plain leave supplies nothing');
+  const j = run({}, p).get('terms'); assert.equal(j.status, 'ontrack'); assert.equal(j.text, 'Your plan covers 7 terms: 6 at the Law School and 1 from your joint degree. No other term away counts.'); assert.equal(i.text, 'Your plan covers 5 of 6 terms: 4 at the Law School and 1 from your joint degree. No other term away counts. Check your graduation term.'); assert.equal(run({}, { start: '202503', away: ['202603'], grad: '202801' }).get('terms').status, 'short', 'a plain leave supplies nothing');
 });
 test('any student in a clinic needs the second cross-cultural experience by then', () => {
   const one = run({ 202703: [{ g: 'clinic' }] }).get('ccc'); assert.equal(one.by, '202703'); assert.match(one.text, /by Fall 2027, when you take your first clinic or placement \(clinic\)/);
