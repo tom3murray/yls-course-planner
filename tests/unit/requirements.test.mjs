@@ -8,7 +8,7 @@ import { audit, assign, gaps, effectiveTerm, takenMap } from '../../site/js/lib/
 
 const T = ['202503', '202601', '202603', '202701', '202703', '202801'];
 const mk = (rows) => { // [group, {offering fields}]
-  const offerings = rows.map(([g, x], i) => ({ id: `${x.t ?? '202701'}-${i}`, crn: String(i), t: '202701', g, title: g, u: 3, en: 'limited', ev: '', gm: 1, req: [], ...x }));
+  const offerings = rows.map(([g, x], i) => ({ id: `${x.t ?? '202701'}-${i}`, crn: String(i), t: '202701', g, title: g, u: 3, en: 'limited', ev: '', gm: 1, req: [], prof: [], ...x }));
   const ids = [...new Set(rows.map((r) => r[0]))];
   return indexCore({ next: '202701', terms: [...new Set([...T, ...offerings.map((o) => o.t)])].sort().map((code) => ({ code })), offerings, profs: [], groups: ids.map((id) => ({ id, title: id, offered: offerings.filter((o) => o.g === id).map((o) => o.id) })) });
 };

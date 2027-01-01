@@ -17,6 +17,7 @@ import { loadDesc } from '../lib/data.js';
 import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 import { honorsWords } from '../lib/honors.js';
+import { gradeWords } from '../lib/grading.js';
 import { loadSizes, sizesLoaded, sizeOf, smallGroup } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { OTHERS, sizeRange, whoIn } from '../lib/usual.js';
@@ -33,7 +34,7 @@ const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a 
  *  The limit began in Fall 2025, so an older class says nothing of it. */
 function classFacts(o, D, usual) {
   const all = wholeOf(o, D), u = units(all).replace('–', ' to '), seats = seatsOf(o, D), rating = evalsLoaded() && evalFor(o)?.rating, w = honorsWords(o, sizeOf(o)), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
-  const honors = w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && limited && 'no limit on Honors';
+  const honors = w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? `graded${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && limited && 'no limit on Honors';
   const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper' : workWords(o).toLowerCase()), o.en !== usual.en && (enrollWords(o.en) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
   return h('div.course-facts', h('p', all.m.length ? meets(all.m).split('; ').map((x, i) => [i > 0 && '; ', x.split(/ (?=\d)/).map((y, k) => [k > 0 && ' ', h('span', y)])]) : 'No set time'), other && h('p', other[0].toUpperCase() + other.slice(1)));
 }
@@ -42,7 +43,7 @@ function classFacts(o, D, usual) {
 export function laterWords(g, t, D) {
   const p = g.fc?.[seasonOf(t)] ?? 0, some = someYears(g, seasonOf(t), D); if (p < 0.25) return { chance: chance(p), who: '', size: '', some };
   const w = whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], small = w?.kind === 'many' ? sizeRange(g.off.filter((o) => seasonOf(o.t) === seasonOf(t) && smallGroup(o, D)), D).replace(/ enrolled.*/, '') : '';
-  return { chance: chance(p), some, small, each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
+  return { chance: chance(p), some, small, grade: gradeWords(g.id, D, { term: t }), each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
 }
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -95,8 +96,8 @@ export async function mount(el, { D, store, params }) {
   // ---- later: our estimate for the two terms after next semester
   const ahead = [nextTermCode(next), nextTermCode(nextTermCode(next))];
   const guess = (t) => {
-    if (!t) return h('td'); const { chance, who, size, each, small, some } = laterWords(g, t, D), half = who && g.yl?.from && g.yl.from !== seasonOf(t), says = (name, n) => [name, ', ', h('b', sayEnrolled(n.replace(OTHERS, '')))]; // the classes of the others stand right below
-    return h('td', h('strong', chance), each ? each.map((x, i) => [i > 0 && h('br'), h('span', i > 0 && 'or ', says(x.text, x.size))]) : who && h('span', size ? [says(who, size), small && `, or ${small} in a small group`] : [who, sizesLoaded() && !/^Professor/.test(who) && ', enrollment not known yet']), (half || some) && [who && h('br'), h('span', half ? `For students who start in ${g.yl.from}` : some)]);
+    if (!t) return h('td'); const { chance, who, size, each, small, some, grade } = laterWords(g, t, D), half = who && g.yl?.from && g.yl.from !== seasonOf(t), says = (name, n) => [name, ', ', h('b', sayEnrolled(n.replace(OTHERS, '')))]; // the classes of the others stand right below
+    return h('td', h('strong', chance), each ? each.map((x, i) => [i > 0 && h('br'), h('span', i > 0 && 'or ', says(x.text, x.size))]) : who && h('span', size ? [says(who, size), small && `, or ${small} in a small group`] : [who, sizesLoaded() && !/^Professor/.test(who) && ', enrollment not known yet']), grade && h('span', `, ${grade}`), (half || some) && [who && h('br'), h('span', half ? `For students who start in ${g.yl.from}` : some)]);
   };
   // It stands on top of the record as one more school year, so that one reads down a column from what to expect to what was.
   const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));

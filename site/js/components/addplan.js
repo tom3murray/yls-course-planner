@@ -10,6 +10,7 @@ import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
+import { gradeRecord, gradeWords } from '../lib/grading.js';
 import { comparable, OTHERS, sizeBrief, sizeIn, sizeRange, whoIn } from '../lib/usual.js';
 import { historyWith, schoolYear, yearText } from './history.js';
 import * as P from '../lib/planops.js';
@@ -80,7 +81,11 @@ export const whoThen = (g, when, D, from) => {
 };
 /** The one line under a course in My plan and in a shared plan: who, and how many enroll. e: the entry. term: its term, or 'room' for "Want to take". Next semester: its class, with the number of the last time, as on the schedule.
  *  Later: the professor hoped for or expected, with the range of whoIn(). only: next semester is the last one. first: wraps the first names, which a narrow card keeps for paper; without it names are whole. */
-export function cardLine(e, term, D, { only, first } = {}) {
+export function cardLine(e, term, D, opt = {}) {
+  const line = whoCard(e, term, D, opt), grade = e.g && line && gradeWords(e.g, D, term === 'room' ? { season: opt.only ? P.termSeason(D.next) : e.season, prof: e.prof } : { term, prof: e.prof, crn: e.crn }); // credit/fail is worth a word, graded is the usual kind
+  return !grade ? line : Array.isArray(line) ? [[...line[0], `, ${grade}`]] : `${line}, ${grade}`;
+}
+function whoCard(e, term, D, { only, first } = {}) {
   const g = D.group.get(e.g), room = term === 'room', season = !room ? seasonOf(term) : only ? P.termSeason(D.next) : e.season, and = (l, full) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(full ? String : lastName).join(' and ')), line = (...l) => l.filter(Boolean).join(', ');
   if (!e.g) return P.supervised(e) && (room || term >= D.next) ? P.hopeText(e) || 'Supervisor not chosen' : ''; if (!g || (!room && term < D.next)) return '';
   if (term === D.next || (room && only)) { const o = P.offeringOf(e, D.next, D); if (o) return line(and(o.prof, !first), lastWords(o, D)); if (!room) return ''; }
@@ -116,14 +121,14 @@ export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], cr
   const listed = () => (!secs.length ? null : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), [whose(o), on === D.next && (secs.length < 2 || crn === o.crn) ? '' : catchLine(o, { D, state: now_ })].filter(Boolean).join('. '), no(D.next))) : one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections`));
   const cls = (y) => P.yearsOf(span, transfer).find((x) => schoolYear(x.terms[0]) === y)?.label, years = new Map(); // one row for each school year ahead
   for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : one(t, termLabel(t), on === t, () => put(t), P.spanLabel(g.id, t, D) !== termLabel(t) && `and ${termLabel(nextTermCode(t))}`); if (b) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
-  const expect = (s) => { const c = no(s), who = (whoLine(g, s, D, D.next + 1, true)[0] ?? '').replace(/\.$/, '').replace(OTHERS, ''), some = !c && (g.fc?.[s] ?? 0) < 0.5 && skips(g, s, D, D.next + 1); return h('td', c?.level !== 'prof' && !c ? [h('b', SAYS[chance(g.fc?.[s] ?? 0)]), some && h('span.hg-n', some)] : h('span.is-conflict', icon('warn'), c.short), who && who !== some && c?.level !== 'unlikely' && h('span.hg-n', sayEnrolled(who))); };
+  const expect = (s) => { const c = no(s), who = (whoLine(g, s, D, D.next + 1, true)[0] ?? '').replace(/\.$/, '').replace(OTHERS, ''), some = !c && (g.fc?.[s] ?? 0) < 0.5 && skips(g, s, D, D.next + 1); return h('td', c?.level !== 'prof' && !c ? [h('b', SAYS[chance(g.fc?.[s] ?? 0)]), some && h('span.hg-n', some)] : h('span.is-conflict', icon('warn'), c.short), who && who !== some && c?.level !== 'unlikely' && h('span.hg-n', sayEnrolled([who, gradeWords(g.id, D, { season: s, prof: hope?.name })].filter(Boolean).join(', ')))); };
   const row = (th, ...td) => h('tr', h('th', { scope: 'row' }, th), td), wide = (...x) => h('td', { colspan: 2 }, x), season = (k, text) => one(k, text, on === k, () => any(k));
   return h('div.hg-both', h('div.hg-ask-when', h('h3', 'When do you want to take it?'), recordLink(g)), historyWith(g, D, { hope: hope?.name, ahead: [h('tr.hg-expect', h('th', { scope: 'row' }, 'Our estimate'), expect('fall'), expect('spring')), h('tr', h('th', { scope: 'rowgroup', rowspan: 2 }, 'Any year'), h('td', season('fall', 'Any fall')), h('td', season('spring', 'Any spring'))), h('tr', wide(season('either', 'Either'))),
     [...years].map(([y, r]) => row([h('span.hg-y', yearText(y)), cls(y) && h('span.hg-yr', cls(y))], h('td', r.fall), h('td', r.spring))), later, g.off.at(-1)?.yl && h('tr', h('td', { colspan: 3 }, h('p.small', `${YEARLONG}.`))), note && h('tr', h('td', { colspan: 3 }, note)), (hope || now) && h('tr.hg-hope', h('th', { scope: 'row' }, 'Professor'), wide(hope ? hopeFor(g, D, hope) : now))] }));
 }
 /** Whom the student hopes for, with the semesters each professor has taught it. */
 function hopeFor(g, D, { name = '', pick }) {
-  const l = teachers(g, D), n = (k, s) => k > 0 && (k > 1 ? `${k} ${s}s` : `1 ${s}`), said = (x) => [n(x.fall, 'fall'), n(x.spring, 'spring')].filter(Boolean).join(', ');
+  const l = teachers(g, D), n = (k, s) => k > 0 && (k > 1 ? `${k} ${s}s` : `1 ${s}`), mixed = gradeRecord(g.id, D).v === 'some', said = (x) => [n(x.fall, 'fall'), n(x.spring, 'spring'), mixed && gradeWords(g.id, D, { season: 'either', prof: x.name })].filter(Boolean).join(', ');
   return h('select.input', { 'aria-label': 'Professor you hope for', 'data-k': 'hope', onChange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'No preference'),
     name && !l.some((x) => x.name === name) && h('option', { value: name, selected: true }, name), l.map((x) => h('option', { value: x.name, selected: x.name === name }, `${x.name} (${said(x)})`)));
 }
