@@ -34,7 +34,8 @@ const linked = (text) => { const used = new Set(); return text.split(/(YLS:Cours
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
-  let desc = null, failed = false, drag = null, liked = new Map();
+  let desc = null, failed = false, drag = null, read = null; // read: what the student typed under "Interested in" in the builder
+  const liked = (s) => { const m = new Map(); for (const { word, crns } of read?.(s.prefs.suggest?.own?.about) ?? []) for (const c of crns) if (!m.has(c)) m.set(c, word); return m; }; // class -> the interest it matches
   const gone = new Map(); // crn -> title of a section removed from the catalog
   const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
@@ -96,7 +97,7 @@ export function mount(el, { D, store, params = [] }) {
       t.count + w.count > 0 ? h('p', `You are ${[t.count && `in ${span(t)} ${word(t)}`, w.count && `waitlisted for ${span(w)}${t.count ? '' : ` ${word(w)}`}`].filter(Boolean).join(' and ')}.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark what you got. “Not in” takes a class off your schedule and lists what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
-        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o, liked }) : [], step = marks && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
+        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o, liked: liked(s) }) : [], step = marks && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
         return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other), step && h('p.small', /^Ask/.test(step) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${step}: ${o.title}, on YLS:Courses` }, step) : `${step}.`),
           lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => undoable(`${o.title} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
           marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + o.title }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
@@ -140,11 +141,9 @@ export function mount(el, { D, store, params = [] }) {
   }
   const off = store.subscribe(render); wantSizes(); addEventListener('sizes-changed', render); render();
   if (/^\d+$/.test(params[0] ?? '')) setTimeout(() => { const first = at('open' + params[0]); if (!first) return; first.closest('li').scrollIntoView({ block: 'start' }); first.focus({ preventScroll: true }); }, 60); // from a class on the schedule page
+  if (store.get().prefs.suggest?.own?.about) Promise.all([import('../lib/interests.js'), import('../lib/search.js')]).then(([a, b]) => { read = a.interests({ D, S: b.makeSearch(D), onRead: render }); render(); }).catch(() => {});
   loadChanges().then((all) => { for (const e of all) if (e.t === term && e.kind === 'removed') gone.set(String(e.crn), e.title); if (gone.size) render(); }, () => {});
   // What the student typed under "Interested in" in the builder puts matching replacements first.
-  const about = store.get().prefs.suggest?.own?.about?.trim(); if (about) Promise.all([import('../lib/suggest.js'), import('../lib/search.js'), loadDesc(term)]).then(([m, { makeSearch }, d]) => {
-    const S = makeSearch(D); for (const w of about.split(/[,;]/).map((x) => x.trim()).filter((x) => x.length > 1).slice(0, 5)) for (const c of [...(m.goalFor(w, D)?.crns ?? []), ...(S.offerings(term, w) ?? []).slice(0, 40).map((o) => o.crn), ...m.aboutWords(w, D.byTerm.get(term), d)]) if (!liked.has(c)) liked.set(c, w);
-    render(); }).catch(() => {});
   loadDesc(term).then((d) => { desc = d; render(); }, () => { failed = true; render(); });
   return { unmount() { off(); removeEventListener('sizes-changed', render); } };
 }

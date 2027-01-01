@@ -68,16 +68,16 @@ const past = (year, g) => Object.fromEntries(terms.filter((t) => t > `${y - year
 test('300 random choices: every suggestion obeys every choice, has no clash, meets the unit limits and is clearly different', () => {
   let seed = 7, found = 0, none = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = (l) => l[Math.floor(rnd() * l.length)], all = real.byTerm.get(N), groups = [...new Set(all.map((o) => o.g))];
   for (let i = 0; i < 300; i++) {
-    const c = { units: any(UNITS), from: any([null, null, 540, 600, 720]), closed: rnd() < 0.5, exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small', 'both']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
+    const c = { units: any(UNITS), from: any([null, null, 540, 600, 720]), until: any([null, null, null, 840, 960, 1080]), papers: rnd() < 0.25, closed: rnd() < 0.5, exams: any([0, 1, 2, 3, null]), off: [1, 2, 3, 4, 5].filter(() => rnd() < 0.2), size: any([null, null, 'large', 'small', 'both']), noPerm: rnd() < 0.6 }, year = any([0, 1, 2, 3]);
     const state = year ? student(year, { plan: rnd() < 0.5 ? past(year, ['criminal-law-and-administration', 'evidence', 'administrative-law', 'federal-courts']) : {} }) : blank(); for (let k = Math.floor(rnd() * 5); k > 0; k--) state.interest[any(groups)] = 'want';
     const keep = []; for (let k = any([0, 0, 0, 1, 2]); k > 0; k--) { const o = any(all); if (!conflicts([...keep, o]).length && !keep.some((x) => x.g === o.g)) keep.push(o); }
     const topics = rnd() < 0.5 ? [] : [0, 1].map((k) => ({ word: 't' + k, crns: [any(all).crn, any(all).crn] }));
     const r = buildSchedules({ D: real, state, choices: c, topics, keep: keep.map((o) => o.crn) }), say = JSON.stringify({ i, c, year, keep: keep.map((o) => o.title) }); r.length ? found++ : none++;
     for (const x of r) { // with a limit on exams, a paper may take the place of an exam, and then the schedule says so
-      const write = x.notes.some((n) => /choose the paper, not the exam/.test(n.text)), sat = (o) => exam(o) && !(write && /paper option/i.test(o.ev)); assert.ok(!write || c.exams != null, 'only when exams are limited');
+      const write = x.notes.some((n) => /choose the paper, not the exam/.test(n.text)), sat = (o) => exam(o) && !(write && /paper option/i.test(o.ev)); assert.ok(!write || c.exams != null || c.papers, 'only when exams are limited or papers wanted');
       const l = os(real, x), units = l.reduce((k, o) => k + o.u, 0), added = l.filter((o) => !keep.includes(o));
       assert.equal(units, x.units, say); assert.ok(units >= c.units[0] && units <= c.units[1], say); assert.equal(conflicts(l).length, 0, say); assert.equal(new Set(l.map((o) => o.g)).size, l.length, say); assert.ok(keep.every((o) => l.includes(o)), say); assert.ok(added.length, say);
-      assert.equal(l.filter(sat).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]) && m[1] >= (c.from ?? 0))), say);
+      assert.equal(l.filter(sat).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]) && m[1] >= (c.from ?? 0) && m[2] <= (c.until ?? 1e4))), say); if (c.papers) assert.ok(l.filter((o) => /paper (required|option)/i.test(o.ev)).length > x.exams && x.written > x.exams, say);
       if (c.noPerm) assert.ok(added.every((o) => o.en === 'open' || (o.en === 'limited' && !c.closed)), say); for (const o of added.filter((o) => o.en !== 'open')) assert.ok(x.notes.some((n) => /permission|application|limited seats|dropped/.test(n.text)), say);
       topics.forEach((t, k) => { if (x.top & (1 << k)) assert.ok(l.some((o) => t.crns.includes(o.crn)) && x.line.includes(`“${t.word}”`), say); });
       if (c.size === 'both') assert.deepEqual([...new Set(l.filter((o) => o.gm !== 3).map((o) => sizeClass(o, real)).filter(Boolean))].sort(), ['large', 'small'], say);
@@ -123,7 +123,7 @@ test('a full schedule opens with alternatives, one with space keeps its classes'
 test('each schedule says what it meets of the degree, its sizes, and nothing of a student we do not know', () => {
   const D = world([off('Clinic A', 'Adams', [[1, 600, 700]], { u: 3, req: ['exp'] }), off('Tax', 'Clark', [[2, 600, 700]]), off('History', 'Evans', [[3, 800, 900]]), off('Jury', 'Frank', [[4, 800, 900]])]);
   const state = { ...blank(), profile: { ...blank().profile, start: '202603', grad: '202901' } }, r = run(D, state, {}, { keep: [crnOf(D, 'clinic-a')] });
-  assert.ok(r.length); for (const x of r) { assert.match(x.line, /3 of 6 experiential units\./); }
+  assert.ok(r.length); for (const x of r) { assert.match(x.line, /3 of 6 experiential \(hands-on\) units\./); }
   assert.deepEqual(openNeeds({ ...state, profile: { ...state.profile, start: '202701', grad: '202803', transfer: true } }, D).map((x) => x.key).filter(Boolean), ['exp', 'writing'], 'only what a class of this term can meet'); assert.deepEqual(openNeeds(blank(), D).map((x) => Object.keys(x)), [['before', 'ask']], 'a student we do not know is only asked for the year');
 });
 

@@ -1,5 +1,5 @@
 // The schedule builder. Pure functions, no DOM. buildSchedules() picks classes for next term that obey every choice, or says which choice to loosen.
-import { DAYS_LONG, lastName, termLabel, time } from './format.js';
+import { DAYS_LONG, lastName, seasonOf, termLabel, time } from './format.js';
 import { termsOf, isTransfer, schedOf } from './store.js';
 import { isBlackLetter } from './blackletter.js';
 import { examIssues, freeDays, withUnits } from './schedule.js';
@@ -15,10 +15,10 @@ import { norm } from './search.js';
 import { descText } from './desc.js';
 
 /** What a student can wish for. Nothing is limited until they say so: what is usual (about 14 units, two exams) only decides the order, so no answer ever changes by itself.
- *  units: [least, most]. exams: the most, null for no limit. off: days without class (1 = Monday). from: no class before this minute of the day.
+ *  units: [least, most]. exams: the most, null for no limit. off: days without class (1 = Monday). from, until: no class before, or after, this minute of the day. papers: more classes with a paper than exams.
  *  size: 'large' | 'small' | null, for the graded classes we add, or 'both': at least one large and one small graded class on the schedule. noPerm: add no class that needs permission or an application.
  *  closed: bidding is over, so a class with limited seats is not open either. Not a wish: the caller reads it from the dates. */
-export const CHOICES = { units: [12, 16], exams: null, off: [], from: null, size: null, noPerm: true, closed: false };
+export const CHOICES = { units: [12, 16], exams: null, off: [], from: null, until: null, papers: false, size: null, noPerm: true, closed: false };
 export const UNITS = [[12, 13], [13, 15], [15, 16], [12, 16]];
 export const LARGE = 31, SMALL = 15; // over SMALL the Honors cap begins
 const CRIM = 'criminal-law-and-administration', isCrim = (o) => o.g === CRIM || o.req.includes('crim');
@@ -26,8 +26,9 @@ const list = (a) => (a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') 
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 const low = (t) => t[0].toLowerCase() + t.slice(1), onlyFor = (o, state, D) => (wayOf(o, { D, state })?.k !== 'only' ? '' : o.yl ? `is only for students who took it in ${D.group.get(o.g).yl.from}` : 'is only for students who were in the clinic before'); // never a class to suggest: they cannot get in
 const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), eitherWay = (o) => hasExam(o) && /paper option/i.test(o.ev ?? '');
-/** The classes whose exam counts. An exam that a paper can replace counts as it does on the schedule, until the student limits the exams: then they can write the paper. */
-const counted = (c) => (o) => hasExam(o) && (c.exams == null || !eitherWay(o)), examHit = (a, b, c) => examIssues([...a, ...b].filter(counted(c))).some((e) => e.k === 'overlap');
+/** The classes whose exam counts. An exam that a paper can replace counts as it does on the schedule, until the student limits the exams or asks for papers: then they can write the paper. */
+const writes = (c) => c.exams != null || c.papers, hasPaper = (o) => /paper (required|option)/i.test(o.ev ?? '');
+const counted = (c) => (o) => hasExam(o) && (!writes(c) || !eitherWay(o)), examHit = (a, b, c) => examIssues([...a, ...b].filter(counted(c))).some((e) => e.k === 'overlap');
 const needsAsking = (o) => o.en === 'permission' || o.en === 'clinic', shut = (o, c) => needsAsking(o) || (!!c.closed && o.en === 'limited');
 // What students say they are after when it is not a subject: the classes older students would name, best first.
 const GOALS = [
@@ -36,7 +37,7 @@ const GOALS = [
 ];
 /** {crns, says} for a goal such as a clerkship or a paper, or null. */
 export function goalFor(word, D) { const g = GOALS.find(([re]) => re.test(norm(word))); return g ? { crns: g[1]((D.byTerm.get(D.next) ?? []).filter((o) => !o.hid), D).map((o) => o.crn), says: g[2] } : null; }
-const WEAK = /^(laws?|legal|policy|policies|class|classes|courses?|seminars?|clinics?|the|and|or|of|in|on|for|a|an|to|with|about|studies)$/;
+export const WEAK = /^(laws?|legal|policy|policies|class|classes|courses?|seminars?|clinics?|the|and|or|of|in|on|for|a|an|to|with|about|studies|lawyers?|attorneys?)$/;
 /** For an interest of several words that no title has: the classes whose title and description have them all, two of them side by side. desc: {crn: html}. */
 export function aboutWords(word, offs, desc) {
   const w = norm(word).split(' ').filter((x) => x && !WEAK.test(x)).slice(0, 6).map((x) => (x.length > 6 ? x.replace(/(ations?|ions?|ing|ors?|ers?|ive|s)$/, '') : x.length > 3 ? x.replace(/s$/, '') : x)); if (w.length < 2) return [];
@@ -61,6 +62,7 @@ export function breaks(o, c, D, added = true) {
   const out = [], days = [...new Set((o.m ?? []).map((x) => x[0]).filter((d) => c.off.includes(d)))];
   if (days.length) out.push({ key: 'off', text: `meets on ${list(days.map((d) => DAYS_LONG[d]))}` });
   const early = c.from && (o.m ?? []).filter((x) => x[1] < c.from).sort((a, b) => a[1] - b[1])[0]; if (early) out.push({ key: 'from', text: `starts at ${time(early[1])}` });
+  const late = c.until && Math.max(...(o.m ?? []).map((x) => x[2])); if (late > c.until) out.push({ key: 'until', text: `ends at ${time(late)}` });
   if (added && c.noPerm && shut(o, c)) out.push({ key: 'noPerm', text: askWords(o) });
   if (added && c.size && c.size !== 'both' && o.gm !== 3 && sizeClass(o, D) !== c.size) { const last = lastSize(o, D)?.n; out.push({ key: 'size', text: last ? `had ${last} enrolled last time` : 'has no enrollment on record' }); }
   return out;
@@ -101,13 +103,15 @@ const clashing = (a, b) => a.os.some((x) => b.os.some((y) => overlap(x, y)));
 const PLAIN = new Set('advanced american and contemporary course for from in into law laws legal of on policy practice regulation seminar the theory to topics united states with introduction workshop clinic fieldwork research'.split(' '));
 const wordsOf = (t) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !PLAIN.has(w));
 
+/** The requirements a lost class was needed for, which the class in its place should meet: [key or false]. */
+const owedBy = ({ who, without = [] }) => ['pr', 'exp', 'ccc'].map((k) => who.needs.some((x) => x.key === k) && (without ?? []).some((o) => o.req.includes(k)) && k);
 function problem(ctx) { // every class that may be used, as groups of sections: kept, planned, needed, on the student's list, or added by us
   const { D, term, state, keep, skip, c, who } = ctx, byG = new Map(), need = (k) => who.needs.some((x) => x.key === k), prefs = state.prefs?.profs ?? {};
   for (const o of D.byTerm.get(term) ?? []) if (state.bids?.[term]?.status?.[o.crn] !== 'out' && !ctx.without?.includes(o)) byG.has(o.g) ? byG.get(o.g).push(o) : byG.set(o.g, [o]);
   const make = (os, role, base, why) => { // one candidate: a section, with the other half of a clinic where there is one
     const o = os[0], us = withUnits(os, state.plan?.[term]), ids = os.flatMap((x) => x.prof.map((p) => profId(p, D))), sum = (f) => us.reduce((k, x) => k + f(x), 0), ev = evaluation(o, D), last = lastSize(o, D)?.n ?? 0, like = ids.some((x) => prefs[x] === 'like'), avoid = ids.some((x) => prefs[x] === 'avoid');
     const score = base + (ev ? Math.max(-10, Math.min(10, (ev.rating - 3.9) * 9)) - ((ev.work ?? 3) - 3) * 1.5 : 0) + (like ? 12 : 0) - (avoid ? 30 : 0) + ({ open: 2, limited: -5, permission: -14, clinic: -4 }[o.en] ?? 0) + Math.max(-2, Math.min(7, 2.4 * Math.log2((last || 9) / 15))); // what many took before is what older students would name first
-    return { o, os, role, s: score, why: why ?? (like ? 'follow' : ev?.rating >= 4.2 ? 'rated' : null), ev, avoid, exam: os.filter(counted(c)).length, big: os.reduce((b, x) => b | (x.gm === 3 ? 0 : { large: 1, small: 2 }[sizeClass(x, D)] ?? 0), 0), lo: sum((x) => x.u), mins: os.flatMap((x) => x.m ?? []).reduce((b, [d, from, to]) => b + (d < 6 ? Math.round((to - from) / 10) * 64 ** (d - 1) : 0), 0), graded: sum((x) => (x.gm === 1 || x.gm === 2 ? x.u : 0)), days: os.flatMap((x) => x.m ?? []).reduce((b, x) => b | (1 << x[0]), 0),
+    return { o, os, role, s: score, why: why ?? (like ? 'follow' : ev?.rating >= 4.2 ? 'rated' : null), ev, avoid, exam: os.filter(counted(c)).length, pap: os.filter(hasPaper).length, big: os.reduce((b, x) => b | (x.gm === 3 ? 0 : { large: 1, small: 2 }[sizeClass(x, D)] ?? 0), 0), lo: sum((x) => x.u), mins: os.flatMap((x) => x.m ?? []).reduce((b, [d, from, to]) => b + (d < 6 ? Math.round((to - from) / 10) * 64 ** (d - 1) : 0), 0), graded: sum((x) => (x.gm === 1 || x.gm === 2 ? x.u : 0)), days: os.flatMap((x) => x.m ?? []).reduce((b, x) => b | (1 << x[0]), 0),
       pr: os.some((x) => x.req.includes('pr') && x.u >= 2), exp: sum((x) => (x.req.includes('exp') ? x.u : 0)), ccc: os.some((x) => x.req.includes('ccc')), subj: subjectOf(o.g, D) };
   };
   const out = [], seen = new Set(), add = (g, role, base, prof) => {
@@ -125,20 +129,21 @@ function problem(ctx) { // every class that may be used, as groups of sections: 
   // What we may add ourselves.
   const taken = takenMap(state, D), others = new Set([...taken.keys(), ...seen, ...skip, ...Object.entries(state.plan ?? {}).filter(([t]) => t !== term).flatMap(([, l]) => (l ?? []).map((e) => e.g).filter(Boolean))]);
   const words = new Map(); for (const x of [...out.filter((y) => y.role !== 'need'), ...ctx.kept.filter((k) => !isCrim(k.o)).map((k) => ({ title: k.o.title }))]) for (const w of wordsOf(x.title)) words.set(w, x.title);
+  const gone = ctx.without ?? [], about = new Set(gone.flatMap((o) => wordsOf(o.title))), paper = gone.some((o) => hasPaper(o) && o.gm !== 3);
   const topicOf = new Map(); ctx.topics.forEach((t, i) => t.crns.forEach((x, rank) => { const was = topicOf.get(x); topicOf.set(x, { bits: (was?.bits ?? 0) | (1 << i), rank: Math.min(rank, was?.rank ?? 99) }); }));
   for (const x of [...ctx.kept, ...out.flatMap((g) => g.all)]) x.top = x.os.reduce((k, o) => k | (topicOf.get(o.crn)?.bits ?? 0), 0);
   ctx.closedOff = []; // what the student named and cannot simply add
-  const late = who.ahead <= 3 ? 2 : 1, pool = []; ctx.helps = who.second ? 0 : who.ahead > 3 ? 4 : [0, 20, 14, 9][who.ahead]; // what one more covered requirement is worth
+  const late = who.ahead <= 3 ? 2 : 1, pool = []; ctx.helps = who.second ? 0 : who.ahead > 3 ? 4 : [0, 20, 14, 9][who.ahead]; const owed = owedBy(ctx); // what one more covered requirement is worth
   for (const [g, os] of byG) {
     if (seen.has(g) || state.interest?.[g] === 'no') continue;
     const ok = []; for (const o of os) {
       const named = topicOf.get(o.crn), no = o.hid ? [] : breaks(o, c, D); if (named && c.noPerm && no.length === 1 && no[0].key === 'noPerm' && o.u >= 2 && !others.has(o.g) && !/fieldwork/i.test(o.title) && !(o.en === 'clinic' && /^advanced/i.test(o.title)) && !missingPre(o, state, D).length && !onlyFor(o, state, D) && !siblingOf(o.g, others, D)) ctx.closedOff.push({ o, rank: named.rank, bits: named.bits });
       if (!o.m?.length || o.u < 2 || notAsFiller(o, state, D, others, !!named) || no.length) continue;
       const pr = need('pr') && o.req.includes('pr'), exp = need('exp') && o.req.includes('exp'), ccc = need('ccc') && o.req.includes('ccc'), core = isBlackLetter({ ...D.group.get(g), off: [o] }, state).v, word = wordsOf(o.title).map((w) => words.get(w)).find(Boolean);
-      const base = (need('writing') && /Paper/.test(o.ev ?? '') && o.gm !== 3 ? 2 * late : 0) + (word ? 5 : 0) + (core ? [5, 6, 6, 3][who.year] : 0) - (c.size === 'large' && o.gm === 3 && sizeClass(o, D) !== 'large' ? 10 : 0) + Math.min(6, new Set(D.group.get(g).off.map((x) => x.t)).size) * 0.6 + (who.second ? Math.max(early(o, D), named ? 0 : -99) : 0) - (ctx.shown.includes(g) ? 25 : 0) + (named ? 12 - Math.min(named.rank, 12) : 0);
-      const x = make([o], 'fill', base, pr ? 'pr' : exp ? 'exp' : ccc ? 'ccc' : null); if (x.avoid) continue; if (!x.why && word) { x.why = 'word'; x.word = word; } x.core = core; x.top = named?.bits ?? 0; x.adds = (pr ? 1 : 0) | (exp && o.u > 2 ? 2 : 0) | (ccc ? 4 : 0); ok.push(x);
+      const base = (need('writing') && /Paper/.test(o.ev ?? '') && o.gm !== 3 ? 2 * late : 0) + (word ? 5 : 0) + (wordsOf(o.title).some((w) => about.has(w)) ? 12 : 0) + (paper && need('writing') && hasPaper(o) && o.gm !== 3 ? 14 : 0) + (core ? [5, 6, 6, 3][who.year] : 0) + (c.papers && hasPaper(o) ? 10 : 0) - (c.size === 'large' && o.gm === 3 && sizeClass(o, D) !== 'large' ? 10 : 0) + Math.min(6, new Set(D.group.get(g).off.map((x) => x.t)).size) * 0.6 + (who.second ? Math.max(early(o, D), named ? 0 : -99) : 0) - (ctx.shown.includes(g) ? 25 : 0) + (named ? 12 - Math.min(named.rank, 12) : 0);
+      const x = make([o], 'fill', base, pr ? 'pr' : exp ? 'exp' : ccc ? 'ccc' : null); if (x.avoid) continue; if (!x.why && word) { x.why = 'word'; x.word = word; } x.core = core; x.top = named?.bits ?? 0; x.adds = (pr ? 1 : 0) | (exp && o.u > 2 ? 2 : 0) | (ccc ? 4 : 0); x.back = owed.reduce((b, y, i) => b | (y ? x.adds & (1 << i) : 0), 0); ok.push(x);
     }
-    if (ok.length) pool.push({ g, role: 'fill', ok, all: ok, q: Math.max(...ok.map((x) => x.s + gain(x.adds) * ctx.helps + bits(x.top) * 24)) });
+    if (ok.length) pool.push({ g, role: 'fill', ok, all: ok, q: Math.max(...ok.map((x) => x.s + gain(x.adds) * ctx.helps + gain(x.back) * 40 + bits(x.top) * 24)) });
   }
   pool.sort((a, b) => b.q - a.q || a.g.localeCompare(b.g));
   if (ctx.wide) out.push(...pool); else { const some = new Set(pool.slice(0, 16)); for (const x of pool.filter((x) => !x.ok[0].exam).slice(0, 12)) some.add(x); out.push(...some); }
@@ -164,17 +169,17 @@ function search(groups, c, width, ctx, limit = Infinity) {
     if (!bad && A.exam && B.exam) { p = examCost(flat[i], flat[j]); bad = p === Infinity; }
     if (bad) clash[i * N + j] = 1; pile[i * N + j] = p;
   }
-  const value = (s) => s.s - bits(s.days) * 1.2 - Math.abs(s.lo - aim) * 2 - s.ex * 0.5 - (c.exams == null ? Math.max(0, s.ex - 2) ** 2 * 12 : 0) + gain(s.adds) * ctx.helps + bits(s.top) * 24 - Math.max(0, s.sel.length - 4) * 9 - longDays(s.mins); // four classes are a normal term
-  const start = { sel: [], lo: 0, s: 0, ex: 0, days: 0, mins: 0, near: 0, gr: 0, adds: 0, big: 0, top: 0 }; for (let i = 0; i < K; i++) { const x = cand[i]; start.sel.push(i); start.lo += x.lo; start.ex += x.exam; start.gr += x.graded; start.days |= x.days; start.mins += x.mins; start.big |= x.big; start.top |= x.top ?? 0; }
-  if (start.lo > most || (c.exams != null && start.ex > c.exams) || kept.some((x) => breaks(x.o, c, ctx.D, false).length)) return [];
+  const value = (s) => s.s - bits(s.days) * 1.2 - Math.abs(s.lo - aim) * 2 - s.ex * 0.5 - (c.exams == null ? Math.max(0, s.ex - 2) ** 2 * 12 : 0) + gain(s.adds) * ctx.helps + gain(s.back) * 40 + bits(s.top) * 24 - Math.max(0, s.sel.length - 4) * 9 - longDays(s.mins) + (c.papers ? Math.min(0, s.pap - s.ex - 1) * 8 : 0); // four classes are a normal term
+  const start = { sel: [], lo: 0, s: 0, ex: 0, pap: 0, days: 0, mins: 0, near: 0, gr: 0, adds: 0, back: 0, big: 0, top: 0 }; for (let i = 0; i < K; i++) { const x = cand[i]; start.sel.push(i); start.lo += x.lo; start.ex += x.exam; start.pap += x.pap; start.gr += x.graded; start.days |= x.days; start.mins += x.mins; start.big |= x.big; start.top |= x.top ?? 0; }
+  if (start.lo > most || (c.exams != null && start.ex > c.exams) || kept.some((x) => x.os.some((o) => breaks(o, c, ctx.D, false).length))) return [];
   start.v = value(start); let beam = [start]; const done = [];
   for (const g of groups) {
     if (!g.idx.length) continue; const next = beam.slice();
     for (const s of beam) for (const k of g.idx) {
       const x = cand[k]; if (s.lo + x.lo > most || (c.exams != null && s.ex + x.exam > c.exams)) continue;
       let bad = false, p = 0; for (const i of s.sel) { if (clash[k * N + i]) { bad = true; break; } p += pile[k * N + i]; } if (bad) continue;
-      const t = { sel: [...s.sel, k], lo: s.lo + x.lo, gr: s.gr + x.graded, s: s.s + x.s - p, ex: s.ex + x.exam, near: s.near + p, days: s.days | x.days, mins: s.mins + x.mins, adds: s.adds | (x.adds ?? 0), big: s.big | x.big, top: s.top | (x.top ?? 0) }; t.v = value(t);
-      next.push(t); if (t.lo >= least && (c.size !== 'both' || t.big === 3)) done.push(t);
+      const t = { sel: [...s.sel, k], lo: s.lo + x.lo, gr: s.gr + x.graded, s: s.s + x.s - p, ex: s.ex + x.exam, pap: s.pap + x.pap, near: s.near + p, days: s.days | x.days, mins: s.mins + x.mins, adds: s.adds | (x.adds ?? 0), back: s.back | (x.back ?? 0), big: s.big | x.big, top: s.top | (x.top ?? 0) }; t.v = value(t);
+      next.push(t); if (t.lo >= least && (c.size !== 'both' || t.big === 3) && (!c.papers || t.pap > t.ex)) done.push(t);
     }
     next.sort((a, b) => b.v - a.v); const seen = new Map();
     beam = next.filter((s) => { const k = (s.lo * 20 + s.ex) * 4 + (c.size === 'both' ? s.big : 0), had = seen.get(k) ?? 0; seen.set(k, had + 1); return had < width; });
@@ -215,22 +220,26 @@ function forDegree(os, { D, state, term }) {
   if (!state.profile?.start) return [];
   const x = schedOf(term, state), s = { ...state, sched: { ...state.sched, [term]: { ...x, list: x.list.map((l, i) => (i === x.active ? { ...l, picks: os.map((o) => o.crn) } : l)) } } }, items = audit(s, D).items, exp = items.find((i) => i.id === 'exp');
   const here = (i) => i.courses?.some((k) => k.on && k.term === term), units = (exp?.courses ?? []).filter((k) => k.on && k.term === term).reduce((k, y) => k + y.u, 0);
-  return [...items.filter((i) => REQS[i.id] && isMet(i) && here(i)).map((i) => REQS[i.id]), ...(units ? [`${units} of ${exp.need} experiential units`] : [])];
+  return [...items.filter((i) => REQS[i.id] && isMet(i) && here(i)).map((i) => REQS[i.id]), ...(units ? [`${units} of ${exp.need} experiential (hands-on) units`] : [])];
 }
 export { openNeeds } from './needs.js';
-const short = (o) => o.title.split(': ')[0].replace(/^\[(The|A)\] /, '');
+const head = (o) => o.title.split(': ')[0].replace(/^\[(The|A)\] /, '');
+const once = (t) => t.replaceAll('..', '.'); // after "Prof. Resp."
+let twins = null; // names that two different courses of the term share: these keep their full title
+const nameTwins = (D) => { if (twins?.D === D && twins.t === D.next) return; twins = { D, t: D.next, by: new Map() }; for (const o of D.byTerm.get(D.next) ?? []) { const k = head(o); twins.by.set(k, (twins.by.get(k) ?? new Set()).add(o.g)); } };
+const short = (o) => (twins?.by.get(head(o))?.size > 1 ? o.title : head(o));
 function report({ s, l }, ctx) {
   const { D, state, c, who } = ctx, crimFirst = (x) => (x.os.some(isCrim) ? 0 : x.role === 'kept' ? 1 : 2); l = [...l].sort((a, b) => crimFirst(a) - crimFirst(b));
   const os = l.flatMap((x) => x.os), of = (f) => l.filter((x) => x.role !== 'kept' && f(x)), names = (a) => list(a.map((x) => short(x.o))), are = (a) => (a.length === 1 ? 'is' : 'are');
   const meets = forDegree(os, ctx), plan = of((x) => x.role === 'plan'), want = of((x) => x.role === 'want'), told = new Set([...plan, ...want]), says = [];
   if (meets.length) says.push(`${meets.length === 1 && /^\d/.test(meets[0]) ? 'Adds' : 'Meets'} ${list(meets)}.`);
-  ctx.topics.forEach((t, i) => { const a = l.filter((x) => (x.top ?? 0) & (1 << i)); if (a.length) says.push(`For “${t.word}”: ${names(a)}.${t.says ? ` ${t.says}.` : ''}`); });
+  ctx.topics.forEach((t, i) => { const a = l.filter((x) => (x.top ?? 0) & (1 << i)); if (a.length) says.push(`For “${t.word}”: ${list(a.map((x) => short(x.o) + (t.told && x.os.every((o) => t.told.includes(o.crn)) ? ' (from its description)' : '')))}.${t.says ? ` ${t.says}.` : ''}`); });
   const first = who.second ? of((x) => !x.os.some(isCrim) && askedFor(D).has(x.o.g)) : []; if (first.length) says.push(`Some later courses ask for ${names(first)} first.`);
   if (plan.length) says.push(`${names(plan)} ${are(plan)} in your plan.`); if (want.length) says.push(`${names(want)} ${are(want)} on your list.`);
   const like = of((x) => !told.has(x) && x.why === 'follow'), rated = of((x) => !told.has(x) && x.why === 'rated');
   if (like.length) says.push(`You follow the professor of ${names(like)}.`); else if (rated.length) says.push(`${names(rated)} ${are(rated)} rated 4.2 or higher in the evaluations you loaded.`);
   const sizes = os.map((o) => lastSize(o, D)?.n).filter(Boolean).sort((a, b) => a - b);
-  const either = c.exams == null ? [] : os.filter(eitherWay), all = os.filter(hasExam).length, write = either.length > 0 && (all > c.exams || examIssues(os).some((x) => x.k === 'overlap')), sat = write ? os.filter((o) => !eitherWay(o)) : os; // sat: the exams that are left when the student writes the papers
+  const either = writes(c) ? os.filter(eitherWay) : [], all = os.filter(hasExam).length, write = either.length > 0 && (c.papers || all > c.exams || examIssues(os).some((x) => x.k === 'overlap')), sat = write ? os.filter((o) => !eitherWay(o)) : os; // sat: the exams that are left when the student writes the papers
   const notes = examIssues(sat).map((x) => ({ exam: true, text: x.text })), note = (text) => notes.push({ text }); if (write) note(`In ${list(either.map(short))}, choose the paper, not the exam.`);
   if (who.second && s.gr < 9) note(`Only ${n(s.gr, 'unit')} here can be graded, and your second term needs at least 9.`);
   for (const x of of(() => true)) for (const o of x.os) {
@@ -238,7 +247,7 @@ function report({ s, l }, ctx) {
     if (o.en === 'limited') note(c.closed ? `${short(o)} has limited seats, and bidding is over. Look for a free seat.` : `${short(o)} has limited seats, given by bid rank, so keep a backup.`);
     else if (o.en === 'permission') note(`${short(o)} needs permission, so keep a backup.`); else if (o.en === 'clinic' && o === x.o) note(c.closed ? `${short(o)} fills by application. Ask the clinic if you can still join.` : `${short(o)} fills by application, so keep a backup.`);
   }
-  return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, exams: write ? s.ex : all, papers: write ? either.map((o) => o.crn) : [], free: freeDays(os), covers: meets.length, meets, line: says.join(' '), sizes: sizes.length > 1 ? [sizes[0], sizes.at(-1)] : null, top: s.top, core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
+  return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, exams: write ? s.ex : all, papers: write ? either.map((o) => o.crn) : [], written: os.filter(hasPaper).length, free: freeDays(os), covers: meets.length, meets, line: once(says.join(' ')), sizes: sizes.length > 1 ? [sizes[0], sizes.at(-1)] : null, top: s.top, core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
 }
 // What sets each one apart, always true among those shown.
 function headline(rs, D, term) {
@@ -247,7 +256,7 @@ function headline(rs, D, term) {
   };
   give((r) => r.covers, () => 'Does the most for your degree', true); give((r) => r.wants, () => 'Most of your own list', true);
   give((r) => r.exams, (r) => (r.exams ? 'Fewest exams' : 'No exams')); give((r) => r.free.length, (r) => (r.free.length > 2 ? `Only ${n(5 - r.free.length, 'day')} of class` : `${names(r.free)} free`), true);
-  give((r) => r.core, () => 'Most black letter classes', true); give((r) => r.close, () => 'Exams furthest apart'); give((r) => r.units, () => 'Lightest load'); give((r) => r.units, () => 'Most units', true);
+  give((r) => r.core, () => 'Most black letter classes (core legal rules)', true); give((r) => r.close, () => 'Exams furthest apart'); give((r) => r.units, () => 'Fewest units'); give((r) => r.units, () => 'Most units', true);
   for (const r of left) { const own = r.crns.map((x) => D.offering.get(`${term}-${x}`)).filter((o) => rs.every((x) => x === r || !x.crns.includes(o.crn))).sort((a, b) => b.u - a.u || short(a).length - short(b).length)[0]; r.label = own ? `With ${short(own)}` : 'A schedule that fits'; }
 }
 
@@ -267,16 +276,18 @@ function loosen(ctx) {
     c.off.forEach((d, i) => c.off.slice(i + 1).forEach((e) => { const off = c.off.filter((x) => x !== d && x !== e); if (off.length && out.length < 3 && works({ off })) put(`Allow classes on ${DAYS_LONG[d]} and ${DAYS_LONG[e]}`, { off }); }));
     if (!out.length && works({ off: [] })) put('Allow classes on any day', { off: [] });
   }
-  if (c.from) for (const t of FROM.filter((x) => x !== 660 && (x ?? 0) < c.from)) if (works({ from: t })) { put(t ? `Allow classes from ${clock(t)}` : 'Allow classes at any hour', { from: t }); break; }
+  if (c.from) for (const t of FROM.filter((x) => x !== 660 && (x ?? 0) < c.from)) if (works({ from: t })) { put(t ? `Allow classes from ${clock(t)}` : 'Allow early classes', { from: t }); break; }
+  if (c.until) for (const t of [960, 1080, null].filter((x) => (x ?? 1e4) > c.until)) if (works({ until: t })) { put(t ? `Allow classes until ${clock(t)}` : 'Allow late classes', { until: t }); break; }
+  if (c.papers && works({ papers: false })) put('Allow more exams', { papers: false });
   if (c.units[0] > 12 || c.units[1] < 16) if (works({ units: [12, 16] })) put('Allow 12 to 16 units', { units: [12, 16] });
   if (c.size && works({ size: null })) put('Allow graded classes of any size', { size: null });
   if (c.noPerm && works({ noPerm: false })) put(ask, { noPerm: false });
   for (const o of ctx.keep) if (out.length < 5 && works({}, [o.crn])) put(dropLabel(o), null, [o.crn]);
   if (!out.length) {
-    const all = [c.exams != null && [{ exams: null }, 'any number of exams'], c.off.length && [{ off: [] }, 'classes on any day'], c.from && [{ from: null }, 'classes at any hour'], (c.units[0] > 12 || c.units[1] < 16) && [{ units: [12, 16] }, '12 to 16 units'], c.size && [{ size: null }, 'graded classes of any size'], c.noPerm && [{ noPerm: false }, c.closed ? 'classes that are not open to everyone' : 'classes that need permission']].filter(Boolean);
+    const all = [c.exams != null && [{ exams: null }, 'any number of exams'], c.off.length && [{ off: [] }, 'classes on any day'], (c.from || c.until) && [{ from: null, until: null }, 'classes at any hour'], c.papers && [{ papers: false }, 'more exams'], (c.units[0] > 12 || c.units[1] < 16) && [{ units: [12, 16] }, '12 to 16 units'], c.size && [{ size: null }, 'graded classes of any size'], c.noPerm && [{ noPerm: false }, c.closed ? 'classes that are not open to everyone' : 'classes that need permission']].filter(Boolean);
     all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (out.length < 2 && works({ ...a[0], ...b[0] })) put(`Allow ${a[1]} and ${b[1]}`, { ...a[0], ...b[0] }); }));
   }
-  if (!out.length) { const open = { units: [12, 16], exams: null, off: [], from: null, size: null, noPerm: false }; works(open) ? put('Clear these wishes', open) : ctx.keep.length && put('Start without the classes I have', open, ctx.keep.map((o) => o.crn)); }
+  if (!out.length) { const open = { units: [12, 16], exams: null, off: [], from: null, until: null, papers: false, size: null, noPerm: false }; works(open) ? put('Clear these wishes', open) : ctx.keep.length && put('Start without the classes I have', open, ctx.keep.map((o) => o.crn)); }
   return out;
 }
 const FITS_NOT = 'does not fit beside the others';
@@ -299,9 +310,10 @@ function crimOut(ctx, groups, skipped) {
   const { c, D } = ctx, { why, keys, drop } = whyNot(g, ctx), works = tries(ctx), fixes = [], put = (label, patch, d) => { if (fixes.length < 2 && works(patch ?? {}, d, isCrim)) fixes.push({ label, ...(patch && { patch }), ...(d && { drop: d }) }); };
   if (drop) for (const o of drop) put(drop.length > 1 ? 'Do not keep these' : dropLabel(o), null, drop.map((x) => x.crn));
   if (c.off.length) { const days = new Set(g.all.filter((x) => !x.os.some((o) => shut(o, c))).flatMap((x) => x.os.flatMap((o) => o.m.map((m) => m[0])))), hit = c.off.filter((d) => days.has(d)); if (hit.length) put(`Allow classes on ${list(hit.map((d) => DAYS_LONG[d]))}`, { off: c.off.filter((d) => !days.has(d)) }); }
-  if (c.from && keys?.includes('from')) put('Allow classes at any hour', { from: null });
+  for (const k of ['from', 'until']) if (c[k] && keys?.includes(k)) put(`Allow ${k === 'from' ? 'early' : 'late'} classes`, { [k]: null });
   if (c.size && c.size !== 'both') put('Allow graded classes of any size', { size: null });
   if (c.exams != null) put(c.exams < 3 ? `Allow ${n(c.exams + 1, 'exam')}` : 'Allow any number of exams', { exams: c.exams < 3 ? c.exams + 1 : null });
+  if (c.papers) put('Allow more exams', { papers: false });
   return { why, fixes: fixes.filter((f, i) => fixes.findIndex((y) => y.label === f.label) === i) };
 }
 /** Two kept classes that cannot both stay: {a, b, twin, both: [{from, to}]}, both being another section of either that lets the two stay. null when there is no clash. */
@@ -323,6 +335,7 @@ export function keptClash(os, D, c = CHOICES) {
  *  `out` (courses on the student's own list that no schedule has, and why), `asks` ([{o, why}], classes that fit but cannot simply be added), `missed` ([{word, o?, why?, asked, left}], interests no schedule has; left: every class on it that is not among `asks`, [{o, why}]), `more` ([{word, left}], the same for interests that are met),
  *  `fixes` when nothing fits: [{label, patch?, drop?}], and `kept` ([{title, why}], the kept classes that go against a wish). */
 export function buildSchedules({ D, state, choices = {}, keep = [], skip = [], shown = [], seen = [], never = [], topics = [], backup = [], use = [], nick = short, fixes = true }) {
+  nameTwins(D);
   const term = D.next, c = { ...CHOICES, ...choices }, held = keep.map((x) => D.offering.get(`${term}-${x}`)).filter(Boolean), clash = keptClash(held, D, c);
   if (clash) return Object.assign([], { who: standing(state, D), clash, out: [], asks: [], missed: [], fixes: [], kept: [] });
   const made = (x) => contextOf({ D, state, c, skip, shown, never, topics, ...x }), before = seen.map((r) => ({ chosen: r.chosen, free: r.open })), all = new Map((D.byTerm.get(term) ?? []).map((o) => [o.crn, o]));
@@ -345,9 +358,9 @@ function backups(mine, held, made, before, nick) {
   for (const [i, lose] of plans.entries()) {
     const stay = [], odd = []; for (const u of units) if (!lose.includes(u)) (u.some((o) => breaks(o, c, D, false).length || [...held, ...stay].some((x) => x.g === o.g || overlap(x, o) || examHit([x], [o], c))) ? odd : stay).push(...u);
     const without = [...lose.flat(), ...odd], ctx = made({ keep: [...held, ...stay], without }); ctx.skip = [...ctx.skip, ...without.filter((o) => !need(o)).map((o) => o.g)]; ctx.aim = Math.max(12, Math.min(16, full));
-    const want = { count: plans.length > 1 ? 1 : 3, before: [...before, ...res.map((r) => ({ chosen: r.chosen, free: r.open }))] }; let some = find(ctx, { ...want, fresh: Math.min(2, lose.length) }); if (!some.length) some = find(ctx, want);
+    const want = { count: plans.length > 1 ? 1 : 3, before: [...before, ...res.map((r) => { const own = (l) => l.filter((g) => !D.byTerm.get(D.next).some((o) => o.g === g && r.crns.includes(o.crn) && owedBy(ctx).some((k) => k && o.req.includes(k)))); return { chosen: own(r.chosen), free: own(r.open) }; })] }; let some = find(ctx, { ...want, fresh: Math.min(2, lose.length) }); if (!some.length) some = find(ctx, want);
     const names = list([...new Set(lose.map((u) => nick(u[0])))]), left = held.length + stay.length; // a clinic and its fieldwork are one name
-    for (const y of some) { const r = report(y, ctx), fresh = y.l.filter((x) => x.role !== 'kept').map((x) => nick(x.o)); r.without = without; if (fresh.length) r.line = `New: ${list(fresh)}. ${r.line}`.trim();
+    for (const y of some) { const r = report(y, ctx), fresh = y.l.filter((x) => x.role !== 'kept').map((x) => nick(x.o)); r.without = without; if (fresh.length) r.line = once(`New: ${list(fresh)}. ${r.line}`.trim());
       r.label = i === 2 ? (left ? `If you get only ${list(held.map((o) => nick(o)))}` : 'If you get none of your classes') : `If you do not get ${lose.length > 1 ? names.replace(/ and (?!.* and )/, ' or ') : names}`;
       if (odd.length) r.notes.push({ text: `Also leaves out ${list(odd.map((o) => `${nick(o)}, which ${breaks(o, c, D, false)[0]?.text ?? 'clashes with another of your classes'}`))}.` }); res.push(r); }
     res.ctx = ctx;
@@ -370,7 +383,8 @@ function withUse(use, held, made, before, nick, count = 3) {
 /** Everything that keeps one class off the schedules, in a few words each: {why, crim?}. What no answer changes comes first and alone. */
 function reasons(o, ctx, groups) {
   const { D, c, state, term, skip } = ctx, taken = takenMap(state, D).get(o.g), later = Object.entries(state.plan ?? {}).find(([t, l]) => t !== term && l?.some((e) => e.g === o.g))?.[0], pre = missingPre(o, state, D), others = [...takenMap(state, D).keys(), ...ctx.kept.map((k) => k.o.g)];
-  const twin = siblingOf(o.g, others, D), fixed = taken ? 'already taken' : skip.includes(o.g) ? 'you chose not to keep it' : later ? `is in your plan for ${termLabel(later)}` : state.bids?.[term]?.status?.[o.crn] === 'out' ? 'you did not get in' : state.interest?.[o.g] === 'no' ? 'you said no to it' : onlyFor(o, state, D) ? onlyFor(o, state, D) : pre.length ? low(preText(o, pre, D)) : twin ? `covers the same subject as ${D.group.get(twin)?.title ?? 'a class you have'}` : null;
+  const half = o.yl && D.group.get(o.g).yl?.from;
+  const twin = siblingOf(o.g, others, D), fixed = taken ? (half && half !== seasonOf(term) ? 'goes on from last term, so add it under Courses' : 'already taken') : skip.includes(o.g) ? 'you chose not to keep it' : later ? `is in your plan for ${termLabel(later)}` : state.bids?.[term]?.status?.[o.crn] === 'out' ? 'you did not get in' : state.interest?.[o.g] === 'no' ? 'you said no to it' : onlyFor(o, state, D) ? onlyFor(o, state, D) : pre.length ? low(preText(o, pre, D)) : twin ? `covers the same subject as ${D.group.get(twin)?.title ?? 'a class you have'}` : null;
   if (fixed) return { why: fixed };
   const broken = breaks(o, c, D).map((y) => (y.key === 'size' && lastSize(o, D)?.n ? `is not ${c.size}` : y.text)), kind = `${o.title} ${o.req.includes('rg') ? 'reading group' : ''}`, out = [...broken];
   if (o.en === 'clinic' && !broken.includes(askWords(o))) out.push(askWords(o)); else if (o.hid && !out.length) out.push('is not in the bidding');
@@ -415,3 +429,22 @@ export function openWith({ D, state, keep = [], own = {}, closed = false }) {
 /** Enough classes for a term: then a student who asks again wants a plan B, not one more class. */
 export const isFull = (os, state) => withUnits(os, state.plan?.[os[0]?.t]).reduce((k, o) => k + o.u, 0) >= 12;
 export const groupsOf = (crns, D) => crns.map((x) => D.offering.get(`${D.next}-${x}`)?.g).filter(Boolean);
+
+/** The choices in words: "at most 1 exam and no class on Friday", or ''. */
+export const wishWords = (c) => list([c.units.join() !== CHOICES.units.join() && `${c.units[0]} to ${c.units[1]} units`, c.exams === 0 ? 'no exams' : c.exams != null && `at most ${n(c.exams, 'exam')}`, c.papers && 'more papers than exams', c.from && `no class before ${clock(c.from)}`, c.until && `no class after ${clock(c.until)}`, c.off.length > 0 && `no class on ${list(c.off.map((d) => DAYS_LONG[d]))}`, c.size && (c.size === 'both' ? 'a large and a small graded class' : `${c.size} graded classes`)].filter(Boolean));
+/** What stands above the schedules: {lead, then: [sentences]}. tests/unit/buildtruth.test.mjs checks each against the catalog, so a new sentence needs its check there.
+ *  held: the kept classes. fresh, full: the schedule opened without all of its classes, and because it makes a full term. others: these follow "Show others". */
+export function leadOf(out, { D, state, c, held = [], use = false, fresh = false, full = false, others = false, nick = short }) {
+  const k = out.length, wish = wishWords(c), names = (l) => list([...new Set(l.map(nick))]), load = withUnits(held, state.plan?.[D.next]).reduce((n, o) => n + o.u, 0), keeps = new Set(held.map(nick)).size;
+  const around = keeps ? ` around ${keeps > 3 ? `the ${keeps} classes you keep` : names(held)}` : '', stay = keeps === 1 ? 'stays' : 'stay', press = 'press its name';
+  if (!k) return { lead: use ? 'None of these classes fits.' : others ? 'These were all the schedules that differ clearly.' : load >= c.units[1] ? `Your classes already make ${load} units, so nothing fits beside them.` : once(`Nothing fits${around}${wish && ` with ${wish}`}.`),
+    then: [out.kept.map((x) => `${x.title} ${x.why}.`).join(' '), out.fixes.length > 0 && `${out.fixes.length > 1 ? 'Any one of these changes is' : 'This change is'} enough:`].filter(Boolean) };
+  const plans = out.some((r) => r.without), has = out.filter((r) => r.crns.some((x) => isCrim(D.offering.get(`${D.next}-${x}`)))).length, mine = held.some(isCrim), crim = !mine && has > 0 && out.who.needs.some((x) => x.key === 'crim');
+  const odd = ['large', 'small'].includes(c.size) ? held.filter((o) => o.gm !== 3 && sizeClass(o, D) !== c.size) : [], off = odd.filter((o) => lastSize(o, D)?.n), blank = odd.filter((o) => !off.includes(o)), needed = held.length === 1 && mine && !takenMap(state, D).has(held[0].g);
+  const many = k === 1 ? 'One schedule' : use ? `${k} schedules` : `${k} different schedules`, withWish = wish && ` with ${wish}`;
+  return { lead: plans ? `${k === 1 ? 'One backup' : `${k} backups`}${withWish}, in case a class you want is full.` : use ? `${many}${withWish}, each with one of the classes you asked for.` : once(`${many}${around}${withWish}.`),
+    then: [plans ? (keeps ? `${names(held)} ${stay} in ${k === 1 ? 'it' : 'each'}${needed ? ', because you need it to graduate' : ''}. To keep another class, ${press}.` : `To keep one of your classes, ${press}.`)
+      : fresh ? `${full ? 'Your schedule is full' : 'Nothing fits beside all of your classes'}, so ${k === 1 ? 'this is another way' : 'these are other ways'} to build it. To keep a class, ${press}.` : load >= 12 && `Your classes already make ${load} units. To build without one, ${press}.`,
+    crim && `${has < k ? (has === 1 ? 'One has' : `${has} of them have`) : k === 1 ? 'It has' : 'Each has'} Criminal Law. You need it to graduate${out.who.ahead > 1 ? ', now or in a later term' : ''}.`,
+    off.length > 0 && `${names(off)}, which you keep, ${off.length > 1 ? 'are' : 'is'} not ${c.size}.`, blank.length > 0 && `We have no class size for ${names(blank)}, which you keep.`].filter(Boolean) };
+}

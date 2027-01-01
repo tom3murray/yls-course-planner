@@ -67,6 +67,8 @@ export function mount(el, { D, store }) {
     });
     toast(`${name} deleted`, { label: 'Undo', onClick: undo });
   }
+  let stage = ''; // what one can do now. A full schedule has backups in the place of its last words
+  const isFull = (t) => t.lo >= 12 && /^[YB]/.test(stage), paintStep = (full) => keepFocus(step, () => mountIn(step, stage && h('a', { href: '#/bid' }, full ? stage.replace(/ Bidding is over\.$/, '') : stage), full && [' ', h('button.btn.link', { type: 'button', 'data-f': 'backup', onClick: build }, 'Find backups in case one is full')]), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null, met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. met, had: the requirements now and before the last change
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
@@ -82,7 +84,7 @@ export function mount(el, { D, store }) {
   const more = menu('More', () => {
     // What cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [full && shown().length < 3 && ['Try another version', another], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+    return [full && shown().length < 3 && ['Try another version', another], !isFull(sums(mine)) && ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
       many && ['Rename', rename],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
@@ -118,10 +120,11 @@ export function mount(el, { D, store }) {
   }
   let asked = false, at = null; // at: the schedule on screen
   function paint() {
-    const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t), plans = paintNeeds();
+    const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), full = isFull(t), [total, aside] = unitLine(t), plans = paintNeeds();
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
+    paintStep(full);
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
     mountIn(sum, h('strong', total), plans && mine.length && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? brief(unset[0].title) : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
@@ -142,7 +145,7 @@ export function mount(el, { D, store }) {
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});
   Promise.all([import('../components/seats.js'), withCatches()]).then(([m, c]) => { C = c;
-    seat = m.seats(ctx, { heading, says: () => `${sum.textContent}. ${needs.textContent}` }); mountIn(step, h('a', { href: '#/bid' }, seat.stage()));
+    seat = m.seats(ctx, { heading, says: () => `${sum.textContent}. ${needs.textContent}` }); stage = seat.stage();
     if (alive) { paint(); fit(); }
   }).catch(() => step.remove());
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});

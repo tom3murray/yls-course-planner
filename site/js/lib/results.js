@@ -3,6 +3,7 @@
 import { clashesWith, examIssues, withUnits } from './schedule.js';
 import { missingPre, missingPair, repeatOf, siblingOf, halvesWith } from './relations.js';
 import { COUNTS, counts, isClinic, partOfCourse, addOn } from './filters.js';
+import { workWords } from './format.js';
 import { isBlackLetter } from './blackletter.js';
 import { wayOf } from './catches.js';
 import { takenMap } from './planops.js';

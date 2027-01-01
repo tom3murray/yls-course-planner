@@ -149,6 +149,7 @@ for (const [list, topic] of [[TOPICS, true], [SHORTHAND, false]]) for (const [sa
   for (const s of says.split('|')) for (const w of s.includes('s?') ? [s.replace('s?', ''), s.replace('s?', 's')] : [s]) ALIASES.set(w, x); }
 /** Is this a nickname for a course, such as IP or biz orgs? A topic, such as climate, is not. */
 export const isShorthand = (phrase) => ALIASES.get(norm(phrase))?.topic === false;
+export const isTopic = (phrase) => ALIASES.has(norm(phrase)); // a nickname or a topic
 // A topic still being typed, such as "death pen" or "asyl". `known`: titles or names begin with these letters, so one word finds those instead.
 const begun = (phrase, known) => { if (phrase.includes(' ') ? phrase.length > 4 : phrase.length > 2 && !known) for (const [k, x] of ALIASES) if (k.startsWith(phrase)) return { ...x, only: false, topic: true, typing: true }; return null; };
 // A nickname or topic with a slip in it, such as "imigration" or "death penelty"; the last word may still be unfinished.

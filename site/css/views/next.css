@@ -28,7 +28,7 @@
 /* The schedule page */
 .next p{margin:0}
 .next-head{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-bottom:var(--s4)}.next-title,.next-head h1{flex:1}
-.next-line{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 20px;align-items:baseline;margin-top:2px}.next h1{margin:0}.next h1:focus{outline:0}.next-sum{color:var(--muted);font-size:15px;line-height:22px}.next-sum .btn.btn.link{display:inline;min-height:0!important;padding:0;font-size:15px;font-weight:600;text-align:left}.classes-do a{color:var(--link)}.next-sum strong{color:var(--ink);font-weight:600}
+.next-line{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 20px;align-items:baseline;margin-top:2px}.next h1{margin:0}.next h1:focus{outline:0}.next-sum{color:var(--muted);font-size:15px;line-height:22px}:is(.next-sum,.next-step) .btn.btn.link{display:inline;min-height:0!important;padding:0;font-size:inherit;font-weight:600;text-align:left}.classes-do a{color:var(--link)}.next-sum strong{color:var(--ink);font-weight:600}
 .next-tabs{display:flex;padding:3px;border-radius:10px;background:var(--panel)}.next-tabs button{min-width:38px;min-height:34px;max-width:160px;padding:0 var(--s3);border:0;border-radius:7px;background:none;color:var(--muted);font-weight:550;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .next-tabs button:hover{color:var(--ink)}.next-tabs button:active{background:var(--press)}.next-tabs button[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:0 0 0 1px var(--edge)}
 .next-acts{display:flex;gap:var(--s2)}.next-more .icon{width:14px;height:14px;margin-right:-4px}
@@ -49,7 +49,7 @@
 @media screen and (max-width:760px){
 .next-needs a~.next-year{margin:var(--s1) 0 0}
 .next-head:has(.next-more)>.next-acts{display:contents}.next-head h1{flex:1 1 calc(100% - 110px)}.next-more .btn{padding:0 9px}.next-tabs{flex:1 0 100%}.next-tabs button{flex:1 1 0;max-width:none}.next-open.btn{flex:1 0 auto;white-space:nowrap;padding:0 8px;order:5;margin-top:12px}.next-tabs button{min-width:44px;min-height:40px}.next-menu button{min-height:46px}
-.next-step a{display:inline-block;padding-block:11px;margin-block:-11px;position:relative}
+.next-step a:only-child{display:inline-block}.next-step :is(a,.btn.btn.link){padding-block:11px;margin-block:-11px;position:relative}
 :is(.offer-notes,.next-issues) .btn.btn.btn.link{display:inline-block;padding-block:11px;margin-block:-11px;position:relative}
 .offer-foot{gap:0 20px}.offer-foot .offer-main{flex:1 0 100%}
 .shared .next-acts{flex:1 0 100%}.shared .next-acts .btn{flex:1}
