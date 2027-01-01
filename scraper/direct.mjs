@@ -148,6 +148,13 @@ export function writeDown({ used, caps, link, old, now }) {
   return { v: 1, at: new Date(now).toISOString(), module, ...(link ?? old?.link ? { link: link ?? old.link } : {}), requests };
 }
 export const usable = (r) => !!r && r.v === 1 && isRec(r.requests) && NEEDED.every((k) => typeof r.requests[k]?.path === 'string' && isRec(parse(r.requests[k].body)));
+/** The stored requests, with each missing or damaged one taken from `seed`. Their versions are then looked up anew (module: null).
+ *  Without any of its own, the browser has its turn first (at: long ago). */
+export function healed(r, seed) {
+  const good = (o) => Object.fromEntries(Object.entries(isRec(o?.requests) ? o.requests : {}).filter(([, x]) => typeof x?.path === 'string' && x.path.includes('/screenservices/') && isRec(parse(x.body))));
+  const own = r?.v === 1 ? good(r) : {}, spare = good(seed), all = { ...spare, ...own }, whole = usable(r) && Object.keys(all).every((k) => k in own) && Object.keys(own).length === Object.keys(r.requests).length;
+  return whole || !Object.keys(all).length ? r : { ...(isRec(r) && r.v === 1 ? r : { v: 1, at: new Date(0).toISOString(), link: seed.link }), module: null, requests: all };
+}
 /** Is there anything in `b` worth saving over `a`? The date alone is saved about once a week, so that it does not make a change every day. */
 export const worthSaving = (a, b) => { const bare = (x) => JSON.stringify({ ...x, at: 0 }); return !!b && (!a || bare(a) !== bare(b) || Date.parse(b.at) - Date.parse(a.at) > 6 * 864e5); };
 

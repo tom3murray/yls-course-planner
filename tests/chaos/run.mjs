@@ -208,6 +208,11 @@ Object.assign(scenarios, {
     for (const bad of [{ EnrollmentStartDatetime: '1900-01-01T00:00:00Z', EnrollmentEndDatetime: '1900-01-01T00:00:00Z' }, { TermId: '77' }]) { fine(await w.read(copy(), days(bad))); assert.deepEqual((await stored()).adddrop, good); }
     fine(await w.read(copy())); assert.deepEqual((await stored()).adddrop, good); return 'read with the list, and kept when they vanish or cannot be right';
   },
+  'plain: damaged requests, and no browser': async (w) => {
+    const old = await learn(w), f = join(w.dir, 'data/requests.json'), none = { CATALOG_NO_BROWSER: '1' };
+    for (const text of ['{"v":1,"requ', JSON.stringify({ ...old, requests: { ...old.requests, exam: null } }), JSON.stringify({ ...old, requests: { ...old.requests, log: { path: 7, body: '{' } } }), '']) { await writeFile(f, text); const r = await w.read(news(), {}, {}, none); assert.ok(r.outcome.ok && !['down', 'unknown'].includes(r.outcome.cause), JSON.stringify(r.outcome) + r.out); assert.equal(r.core.offerings.find((o) => o.t === T && o.crn === base[T].courses[0].crn).prof.join(), 'Newly Named'); }
+    return 'the copy beside the reader fills in';
+  },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
 });
 

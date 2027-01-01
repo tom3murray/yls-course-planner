@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
+import { healed } from './direct.mjs';
 import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
 import { translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
@@ -50,7 +51,8 @@ async function main() {
   setAutoAliases(aliases);
   const past = new Map((await Promise.all(files.map(stored))).filter(Boolean).map((r) => [r.term, r]));
   cfg.known = new Map([...past.values()].flatMap((r) => r.courses.flatMap((c) => people(c.instructors))).map((n) => [n.toLowerCase(), n])); // names as we know them
-  cfg.recipes = await readJSON(RECIPES);
+  const spare = await readFile(new URL('requests.seed.json', import.meta.url), 'utf8').then(JSON.parse).catch(() => null);
+  cfg.recipes = healed(await readJSON(RECIPES), process.env.CATALOG_NO_SEED ? null : spare);
   site = await openSite({ cfg, log, recipes: cfg.recipes, launch: () => launch(process.env.CATALOG_LOCAL ? { local: true } : {}), now });
   if (site.movedTo) notes.push(`The catalog address now leads to ${site.movedTo}. Reading still works. Put the new address in scraper/config.json.`);
   const since = files.at(-1), link = (await site.link?.().catch(() => null)) ?? status.link;

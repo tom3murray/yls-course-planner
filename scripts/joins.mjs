@@ -17,6 +17,7 @@ export function numbered(a, b) {
 /** Is a class that changed its name and number still the same course? Its name or its text says so. */
 export function alikeCourse(a, b) {
   if (name(slug(baseTitle(a.title))) === name(slug(baseTitle(b.title)))) return true;
+  if (words(a.desc).length > 3 && words(a.desc).join() === words(b.desc).join()) return true; // however short
   const A = runs(a.desc), B = runs(b.desc), n = [...A].filter((x) => B.has(x)).length; return n >= 8 && n >= Math.max(A.size, B.size) * 0.3;
 }
 /** Could these two names be one kind of course? A seminar is not its fieldwork, and a clinic's "Fieldwork: X" is one track of it. */

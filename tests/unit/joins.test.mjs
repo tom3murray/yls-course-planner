@@ -82,5 +82,6 @@ test('courses that differ by a number or a season stay apart, and a section name
   assert.ok(numbered('legal-history-practicum-i', 'legal-history-practicum-ii')); assert.ok(numbered('moot-court-fall-competition', 'moot-court-spring-competition'));
   assert.ok(!numbered('moot-court-2027', 'moot-court-2028')); assert.ok(!numbered('legal-practicum', 'legal-practicum-i')); assert.ok(!numbered('evidence', 'evidence'));
   assert.equal(baseTitle('Civil Rights Litigation: Section 1983'), 'Civil Rights Litigation: Section 1983'); assert.equal(baseTitle('Contracts: Group 2'), 'Contracts'); assert.equal(baseTitle('Torts: Section B'), 'Torts');
+  assert.ok(alikeCourse({ title: 'History of the Common Law', desc: 'A short text about old cases.' }, { title: 'Early English Courts', desc: 'A short text about old cases.' }));
   assert.ok(!alikeCourse({ title: 'Capital Punishment', desc: 'a b c d e f g h i j k l m n o p' }, { title: 'Space Law', desc: 'q r s t u v w x y z a1 b1 c1 d1' }));
 });
