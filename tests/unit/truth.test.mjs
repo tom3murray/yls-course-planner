@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { lastName } from '../../site/js/lib/format.js'; import { lastSaid, lastSizes, personSaid, sizeIn, whoIn } from '../../site/js/lib/usual.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, SIDES = ['fall', 'spring'];
 const season = (o) => (o.t.endsWith('3') ? 'fall' : 'spring'), n = (o) => E[o.t]?.[o.crn]?.[0] ?? 0, first = (o) => o.req.includes('first'), terms = [...new Set(D.offerings.map((o) => o.t))].sort(), win = (s) => terms.filter((t) => season({ t }) === s).slice(-4), from = terms.slice(-4)[0];
-const small = (o, g) => first(o) && n(o) > 0 && n(o) <= 22 && g.off.some((x) => first(x) && n(x) >= 40);
+const held = (o) => n(o) || (o.cap ?? 0), small = (o, g) => first(o) && held(o) > 0 && held(o) <= 22 && g.off.some((x) => first(x) && held(x) >= 40);
 // the classes that a student choosing courses can compare
 const kind = (g, s) => { const ran = g.off.filter((o) => season(o) === s), open = ran.filter((o) => !/for federal clerks/i.test(o.title)), l = open.length ? open : ran, up = l.filter((o) => !first(o)), big = l.filter((o) => !small(o, g)); return up.length ? up : big.length ? big : l; };
 const recent = (g, s) => { const l = kind(g, s), w = l.filter((o) => win(s).includes(o.t)); return w.length ? w : l.filter((o) => o.t === l.at(-1).t); }, here = (p) => D.offerings.some((o) => o.t >= from && o.prof.includes(p));

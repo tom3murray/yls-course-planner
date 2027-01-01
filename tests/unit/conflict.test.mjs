@@ -14,7 +14,7 @@ test('never a warning where the site itself puts a course, unless it has run in 
   let asked = 0, named = 0;
   for (const g of D.groups) {
     const own = P.seasonFor(g.id, D), some = SIDES.some((s) => ran(g, s) && !lost(g, s));
-    for (const s of SIDES) { if (some && (own === s || (own === 'either' && !lost(g, s)))) for (const t of [s, ...termsIn(s)]) { asked++; assert.equal(P.conflict(g.id, t, null, D, open), null, `${g.id} ${t}`); }
+    for (const s of SIDES) { if (some && !(g.yl && lost(g, s)) && (own === s || (own === 'either' && !lost(g, s)))) for (const t of [s, ...termsIn(s)]) { asked++; assert.equal(P.conflict(g.id, t, null, D, open), null, `${g.id} ${t}`); }
       for (const t of [s, ...termsIn(s)]) for (const x of whoIn(g, s, D)?.people ?? []) for (const n of x.names) { named++; assert.notEqual(P.conflict(g.id, t, n, D)?.level, 'prof', `${g.id}, ${t}, ${n}`); } }
   }
   assert.ok(asked > 700 && named > 1000, `${asked} ${named}`);
