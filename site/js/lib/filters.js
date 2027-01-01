@@ -1,5 +1,6 @@
 // Which of next term's classes to show: the filters, what each one means, and the order of the list.
-import { honorsStatus } from './honors.js';
+import { lastSize } from './sizes.js';
+import { curve, noLimit } from './honors.js';
 import { clashesWith, examIssues } from './schedule.js';
 import { halvesWith } from './relations.js';
 
@@ -53,7 +54,7 @@ export function waysIn(o, how = '') {
 }
 /** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do.
  *  over: offering -> would it take the term over 16 units, or is its exam at the time of another? Then it does not fit, whatever its hours. */
-export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, barred, over } = {}) {
+export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, barred, over, last = (x) => lastSize(x) } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
   if (f.at && swap) {
     const gone = [swap, ...halvesWith(swap, picks)], rest = picks.filter((p) => !gone.some((x) => x.id === p.id)); // its fieldwork goes with it
@@ -70,7 +71,7 @@ export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, ba
   if (f.units.length && !f.units.some((u) => inUnits(o, u))) return false;
   if (f.en.length && !(ways(o) ?? []).some((w) => f.en.includes(w))) return false;
   if (f.work.some((w) => w !== 'cf') && !works(o.ev).some((w) => f.work.includes(w === 'paper' ? 'noexam' : w)) || f.work.includes('cf') && o.gm !== 3) return false; // credit/fail narrows further
-  if (f.nocap && !['none', 'maybe'].includes(honorsStatus(o).k)) return false;
+  if (f.nocap && !noLimit(curve(o, { last: last(o) }).short)) return false;
   return !f.req.length || f.req.some((k) => counts(o, k));
 }
 const bare = (o) => o.title.replace(/^\[?(the|an?)\]?\s+/i, '');

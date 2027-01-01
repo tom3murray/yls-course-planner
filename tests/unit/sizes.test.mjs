@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import * as sz from '../../site/js/lib/sizes.js';
-import { honorsWords, honorsStatus } from '../../site/js/lib/honors.js';
+import { honorsWords } from '../../site/js/lib/honors.js';
 import { workWords, lastName } from '../../site/js/lib/format.js';
 import { byProfessor, enrollmentRange, sizeText, sizeWith, recentSizes } from '../../site/js/lib/usual.js';
 import { merge, readRows } from '../../scripts/update-enrollment.mjs';
@@ -71,7 +71,7 @@ test('Honors limit and exam words', () => {
   assert.equal(honorsWords(a, null), '40% if over 15 enroll'); assert.equal(honorsWords(a, { n: 16 }), '40%'); assert.equal(honorsWords(a, { n: 15 }), 'Usually none');
   assert.equal(honorsWords(next, null), '40% if over 15 enroll', 'the coming term has no final enrollment, so seats decide');
   assert.equal(honorsWords({ ...a, cap: 12 }, null), 'Usually none'); assert.equal(honorsWords({ ...a, cap: undefined }, null), 'Usually none'); assert.equal(honorsWords({ ...a, hl: 0, cap: undefined }, null), 'Not stated');
-  assert.equal(honorsWords({ ...a, hl: 3 }, { n: 40 }), 'None'); assert.equal(honorsStatus({ ...a, cap: 12 }).long, 'None if 15 or fewer enroll.');
+  assert.equal(honorsWords({ ...a, hl: 3 }, { n: 40 }), 'None');
   assert.equal(workWords({ ev: 'Exam with Paper Option' }), 'Exam or paper'); assert.equal(workWords({ ev: '' }), 'None'); assert.equal(workWords({ ev: 'Not Applicable' }), 'None'); assert.equal(workWords({ ev: '', exu: 'Oral Exam' }), 'Exam'); assert.equal(workWords({ ev: 'Midterm, Final Exam required' }), 'Exam');
 });
 

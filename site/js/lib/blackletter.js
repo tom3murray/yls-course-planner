@@ -1,6 +1,7 @@
 // "Black letter" is our judgment call, never a catalog fact. Students can override it (prefs.blackletter).
 import { update } from './store.js';
-import { honorsStatus } from './honors.js';
+import { curve } from './honors.js';
+import { lastSize } from './sizes.js';
 
 // Core doctrinal courses, matched against the whole course title.
 const CORE = [
@@ -41,7 +42,7 @@ const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 export function balance(offerings, state) {
   const list = [...new Map((offerings ?? []).map((o) => [o.g, o])).values()];
   const blackLetter = list.filter((o) => isBlackLetter({ id: o.g, title: o.title, off: [o] }, state).v).length;
-  const smallNoCap = list.filter((o) => honorsStatus(o).k === 'maybe').length;
+  const smallNoCap = list.filter((o) => /^Usually no/.test(curve(o, { last: lastSize(o) }).short)).length;
   const graded = list.filter((o) => o.gm !== 3).length;
   const exams = list.filter((o) => /^Exam (Required|with)/.test(o.ev ?? '')).length;
   const text = list.length

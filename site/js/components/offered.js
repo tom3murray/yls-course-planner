@@ -1,12 +1,12 @@
 // profTable(p, {D}): every class one professor teaches or taught, newest first, with all its facts, above all how many people were in it.
 // On a narrow page or in a dialog each offering becomes a card (css/views/offered.css).
 // A custom element, so it listens for enrollment and evaluations only while it is on screen.
-import { honorsWords } from '../lib/honors.js';
+import { curve, honorsWords } from '../lib/honors.js';
 import { h, mountIn } from '../lib/dom.js';
 import { entryWord, wayOf } from '../lib/catches.js';
 import { meets, units, termLabel, workWords } from '../lib/format.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
-import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
+import { lastSize, loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 
 const SHOWN = 10, SPARE = 2; // on screen, more rows than this wait behind one button (paper has them all), unless there are only a couple more
@@ -16,9 +16,11 @@ const cell = (cls, ...kids) => h('td.' + cls, { role: 'cell' }, ...kids);
 const extra = (text) => h('span.past-card', text);
 const quiet = (text) => h('span.past-quiet', text);
 
+/** How a class is graded, in the words of its row under Courses (curve in lib/honors.js). */
+export function gradingWords(o, D) { const size = o.t < D.next ? sizeOf(o, D) : null, w = honorsWords(o, size); return curve(o, { size, last: lastSize(o, D) }).short || (w === 'None then' ? 'Graded' : w); }
 function row(x, { D, multi, rated, slugs, loading, prof }) {
   const o = prof ? wholeOf(x, D) : x, s = sizeOf(x, D), n = s?.n, cap = s?.cap, wait = loading && o.t < D.next, // an empty cell of the right height until the number arrives
-    said = honorsWords(o, o.t < D.next ? s : null), old = said === 'None then', limit = { '40%': 'At most 40% get Honors', '40% if over 15 enroll': 'At most 40% get Honors if over 15 enroll', 'Usually none': 'Usually no limit on Honors' }[said] ?? (old ? 'Graded' : said === 'None' ? 'No limit on Honors' : said), coming = o.t >= D.next;
+    coming = o.t >= D.next, limit = gradingWords(o, D);
   const names = (list) => list.map((n, i, l) => [i ? ' ' : '', h('span.past-name', slugs.has(n) ? h('a', { href: '#/prof/' + encodeURIComponent(slugs.get(n)) }, n) : n, i < l.length - 1 && ',')]);
   const term = [termLabel(o.t), multi && h('span.past-sec', ` Section ${o.sec}`)], others = prof && o.prof.filter((n) => n !== prof);
   const rating = rated && evalFor(o)?.rating;

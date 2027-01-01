@@ -20,7 +20,7 @@ import { loadDesc } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
 import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
-import { honorsWords } from '../lib/honors.js';
+import { honorsWords, noLimit } from '../lib/honors.js';
 import { gradeChoice } from '../lib/grading.js';
 import { loadSizes, sizesLoaded, sizeOf, smallGroup } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
@@ -34,11 +34,16 @@ const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) 
 const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', x]);
 
 const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a school year, by the fall it starts in
+/** What a past class says of Honors, beside what the course says (usualOf): nothing where the two are the same. */
+export function honorsFact(o, D, usual) {
+  const size = sizeOf(o, D), w = honorsWords(o, size), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
+  return w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? `graded${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && !noLimit(usual.honors) && `${w === 'None' || size?.n != null ? '' : 'usually '}no limit on Honors`;
+}
 /** What a past class was: when it met, always, and then only what was not as usual (usualOf in components/coursepane.js), which the page says once under the record: units, exam or paper, how one enrolled, seats, the limit on Honors.
  *  The limit began in Fall 2025, so an older class says nothing of it. */
 function classFacts(o, D, usual) {
-  const all = wholeOf(o, D), u = units(all).replace('–', ' to '), seats = seatsOf(o, D), rating = evalsLoaded() && evalFor(o)?.rating, w = honorsWords(o, sizeOf(o)), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
-  const honors = w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? `graded${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && limited && 'no limit on Honors';
+  const all = wholeOf(o, D), u = units(all).replace('–', ' to '), seats = seatsOf(o, D), rating = evalsLoaded() && evalFor(o)?.rating;
+  const honors = honorsFact(o, D, usual);
   const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper listed' : workWords(o).toLowerCase()), entryKind(o) !== usual.en && (enrollWords(entryKind(o)) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
   return h('div.course-facts', h('p', all.m.length ? meets(all.m).split('; ').map((x, i) => [i > 0 && '; ', x.split(/ (?=\d)/).map((y, k) => [k > 0 && ' ', h('span', y)])]) : 'No set time'), other && h('p', other[0].toUpperCase() + other.slice(1)));
 }

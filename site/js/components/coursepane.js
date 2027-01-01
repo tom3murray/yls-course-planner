@@ -1,7 +1,7 @@
 // One course across the years, opened from the long-term list: when it ran, with whom, at what size. On a computer a panel beside the list, on a phone a sheet.
 import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
 import { ENROLL, chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords } from '../lib/format.js';
-import { curve } from '../lib/honors.js';
+import { curve, noLimit } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
 import { loadDesc } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
@@ -31,11 +31,18 @@ export const enrollWords = (en) => ({ clinic: '', first: 'assigned by the school
 function spanOf(l) {
   const a = l.filter((x) => x.u != null), v = usually(a, units).v; if (v || !a.length) return v; const lo = Math.min(...a.map((x) => x.u)), hi = Math.max(...a.map((x) => x.u2 ?? x.u)); return `${lo} ${hi - lo === 1 && !a.some((x) => x.u2) ? 'or' : 'to'} ${hi} units`;
 }
+/** What is true of a course, of which these are classes: their curve().short where they agree, else what holds for each of them. '' when none says. l: [{o, short}]. */
+export function curveOf(l) {
+  const say = l.filter((x) => x.short && x.short !== 'Credit/fail'), all = [...new Set(say.map((x) => x.short))], free = all.filter(noLimit);
+  if (all.length < 2) return all[0] ?? ''; if (free.length === all.length) return 'Usually no limit on Honors';
+  const over = 'At most 40% get Honors if over 15 enroll'; if (!free.length && !all.includes(over)) return all.find((x) => /^Probably/.test(x));
+  return say.some(({ o }) => o.hl === 1 || o.hl === 3) ? 'The limit on Honors depends on the class' : over;
+}
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." full: with how one enrolls and the seats, for the course page, whose past classes then say only what was different. */
 export const usualLine = (g, D) => usualOf(g, D).text;
 const low = (x) => x[0].toLowerCase() + x.slice(1), saysWork = (w) => (w === 'None' ? 'no exam or paper listed' : w);
 export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honors, mixed}. mixed: not every class of it is graded, so each past class says what it was
-  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), o = (grade.v === 'graded' && l.find((x) => x.gm !== 3)) || l[0], W = usually(l, workWords, 'None'), work = W.v, cap = grade.short || curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1, E = usually(l, entryKind), en = E.v, latest = [saysWork(W.now), full && enrollWords(E.now)].filter(Boolean).map(low), common = full && usually(l, (x) => seatsOf(x, D)).v, seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
+  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), W = usually(l, workWords, 'None'), work = W.v, cap = grade.short || curveOf(l.map((x) => ({ o: x, short: curve(x, { size: x.t < D.next ? sizeOf(x, D) : null, last: lastSize(x, D) }).short }))) || curve(l[0]).short, often = l.length > 1, E = usually(l, entryKind), en = E.v, latest = [saysWork(W.now), full && enrollWords(E.now)].filter(Boolean).map(low), common = full && usually(l, (x) => seatsOf(x, D)).v, seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
   const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : spanOf(l), text = [u?.replace('–', ' to '), saysWork(work) ?? (W.now ? '' : 'exam or paper depends on the class'), work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map(low).join(', ');
   return { units: u?.replace('–', ' to ') ?? '', work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), latest.length && `In ${termLabel(l[0].t)}: ${latest.join(', ')}`, !grade.short && cap].filter(Boolean).join('. ') + '.' };
 }
