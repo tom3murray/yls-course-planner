@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js';
-import { unitNote, examDays, compareRows } from '../../site/js/components/compare.js'; import { needWords } from '../../site/js/components/offer.js';
+import { unitNote, compareRows } from '../../site/js/components/compare.js'; import { examDays } from '../../site/js/lib/schedule.js'; import { needWords } from '../../site/js/components/offer.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), term = D.next, now = D.byTerm.get(term);
 test('a shortfall or an excess of units, in words', () => {
   const w = (lo, hi = lo) => unitNote({ lo, hi, count: 3 });

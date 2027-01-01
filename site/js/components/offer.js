@@ -6,7 +6,7 @@ import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
 import { clashesWith, examIssues, totals, withUnits } from '../lib/schedule.js';
-import { missingPre, missingPair, repeatOf } from '../lib/relations.js';
+import { missingPre, missingPair, repeatOf, halvesWith } from '../lib/relations.js';
 
 const slugs = new WeakMap(); // D -> Map(name -> prof id)
 const slugOf = (D, name) => { let m = slugs.get(D); if (!m) slugs.set(D, (m = new Map(D.profs.map((p) => [p.name, p.id])))); return m.get(name); };
@@ -69,12 +69,16 @@ export function addPair(o, pair, ctx) {
     h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${andList(x.prof) || 'Professor not posted'}. ${meets(x.m)}. ${units(x)}`)),
       h('button.btn', { type: 'button', 'aria-label': `Add ${nameOf(x, D)}`, onClick: () => { close(); add(x); } }, 'Add'))))));
 }
-export function notesOf(o, { D, store }, all) { // all: also what matters only once a student looks closely
+/** The classes that leave the schedule when o takes the place of ctx.swap: that class and its other half. */
+const leaving = (o, { D, store, swap }) => (swap && swap.id !== o.id ? [swap, ...halvesWith(swap, picksIn(o, D, store))] : []);
+export function notesOf(o, ctx, all) { // all: also what matters only once a student looks closely
+  const { D, store } = ctx;
   if (o.t !== D.next) return [];
-  const s = store.get(), mine = picksIn(o, D, store).filter((x) => x.id !== o.id), c = clashesWith(o, mine), twin = mine.some((x) => x.g === o.g), was = repeatOf(o, s, D), pre = was || !all ? [] : missingPre(o, s, D);
+  const s = store.get(), gone = leaving(o, ctx), mine = picksIn(o, D, store).filter((x) => x.id !== o.id && !gone.includes(x)), c = clashesWith(o, mine), twin = mine.some((x) => x.g === o.g), was = repeatOf(o, s, D), pre = was || !all ? [] : missingPre(o, s, D);
   return [
     twin && { k: 'twin', text: 'Another section is on your schedule' },
     !twin && c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
+    s.bids[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
     was && { k: 'taken', text: `You took this in ${termLabel(was)}` },
     pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
     all && o.req.includes('nodrop') && { k: 'nodrop', soft: true, text: 'You cannot drop this class once you enroll' },
@@ -115,9 +119,10 @@ async function sayNext(o, ctx, undo) {
   if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, undo && { label: 'Undo', onClick: undo });
 }
 
-/** ctx.said: say it in words too, where the page may not show that the class was added. */
+/** ctx.said: say it in words too, where the page may not show that the class was added. ctx.swap: the class whose place it takes, and ctx.swapped what follows then. */
 export function toggle(o, ctx) {
-  const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn), name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
+  const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
+  const name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
   const undo = store.togglePick(o.t, o.crn);
   if (had) toast(`${o.title} removed`, { label: 'Undo', onClick: undo });
@@ -131,9 +136,10 @@ export function toggle(o, ctx) {
   }
   onChange?.(o, !had);
 }
-export function paintAdd(btn, o, store, name, long) {
+export function paintAdd(btn, o, store, name, long, swap) { // swap: the class whose place it would take
   const on = store.picksOf(o.t).includes(o.crn), n = store.schedLabel(o.t);
   btn.classList.toggle('is-on', on); if (long) btn.classList.toggle('primary', !on);
+  if (!on && swap) { btn.textContent = long ? `Swap with ${swap.title}` : 'Swap'; btn.setAttribute('aria-label', long ? `Swap with ${swap.title}: ${name}` : `Swap ${swap.title} for ${name}`); return; }
   const [does, where] = on ? ['Remove', `from ${n}`] : ['Add', `to ${n}`];
   btn.textContent = long ? `${does} ${where}` : does; btn.setAttribute('aria-label', long ? `${does} ${where}: ${name}` : `${does} ${name} ${where}`); // the name starts with the words on the button
 }

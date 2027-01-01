@@ -40,6 +40,20 @@ export function examIssues(list) {
   return out;
 }
 
+const far = (iso) => date(iso, { month: 'long', day: 'numeric' }), NUM = ['', '', 'Two', 'Three', 'Four', 'Five'];
+/** Exams on one day or on days in a row, in words. Exams whose day the student chooses, or that have no date yet, are left out. */
+export function examDays(list) {
+  const by = new Map(), hit = new Set(examIssues(list).filter((x) => x.k === 'overlap').map((x) => x.a.ex.s.slice(0, 10))), out = [];
+  for (const x of examList(list)) if (!x.window) { const k = x.date.slice(0, 10); by.set(k, (by.get(k) ?? 0) + 1); }
+  for (const [k, c] of by) if (c > 1) out.push(hit.has(k) ? `Exams at the same time on ${far(k)}` : `${NUM[c] ?? c} exams on the same day, ${far(k)}`);
+  let run = []; for (const k of [...by.keys(), null]) {
+    if (k && run.length && dayNumber(k) - dayNumber(run.at(-1)) === 1) { run.push(k); continue; }
+    if (run.length > 1) out.push(run.length === 2 ? `Exams on consecutive days, ${far(run[0])} and ${far(run[1])}` : `Exams on ${run.length} days in a row, ${far(run[0])} to ${far(run.at(-1))}`);
+    run = [k];
+  }
+  return out;
+}
+
 // Classes with the units the student chose for them, where the catalog gives a range. entries: state.plan[term].
 export const withUnits = (list, entries) => list.map((o) => { const u = o.u2 && entries?.find((e) => e.crn === o.crn)?.u; return u ? { ...o, u, u2: undefined } : o; });
 export function totals(list) {

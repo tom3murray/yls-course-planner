@@ -29,7 +29,7 @@ function inPage(KEY) {
     // What is saved, without what is only bookkeeping: empty schedules, finished terms closed, the time of the last look at What changed, how one likes schedules to be built.
     saved() {
       const s = m.lib.store.migrate(JSON.parse(localStorage.getItem(KEY) ?? 'null')), { sched = {}, prefs = {}, plan, plans, ...rest } = s, board = (p) => Object.fromEntries(Object.entries(p ?? {}).filter(([, l]) => l.length)), { changes, suggest, share, ...own } = prefs;
-      const terms = Object.entries(sched).filter(([, x]) => x.active || x.list.some((l, i) => l.picks.length || l.open || l.name !== 'ABC'[i])).map(([t, { g, done, ...x }]) => [t, x]);
+      const terms = Object.entries(sched).filter(([, x]) => x.active || x.list.some((l, i) => l.picks.length || l.open || l.name !== 'ABC'[i])).map(([t, { g, c, done, ...x }]) => [t, x]);
       return JSON.stringify(sorted({ ...rest, sched: Object.fromEntries(terms), prefs: own, plans: { active: plans.active, list: plans.list.map((p, i) => ({ name: p.name, plan: board(i === plans.active ? plan : p.plan) })) } }));
     },
     calm() { // has the page caught up with the last action?

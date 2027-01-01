@@ -1,6 +1,7 @@
 // Which of next term's classes to show: the filters, what each one means, and the order of the list.
 import { honorsStatus } from './honors.js';
-import { clashesWith } from './schedule.js';
+import { clashesWith, examIssues } from './schedule.js';
+import { halvesWith } from './relations.js';
 
 export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
 export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural', crim: 'Criminal law' };
@@ -24,7 +25,10 @@ export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)
 /** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do. */
 export function keeps(o, f, { picks = [], size, swap, planned } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
-  if (f.at && swap && (o.id === swap.id || !clashesWith(o, [swap]).length || clashesWith(o, picks.filter((p) => p.id !== swap.id)).length)) return false;
+  if (f.at && swap) {
+    const gone = [swap, ...halvesWith(swap, picks)], rest = picks.filter((p) => !gone.some((x) => x.id === p.id)); // its fieldwork goes with it
+    if (o.id === swap.id || !clashesWith(o, [swap]).length || clashesWith(o, rest).length || rest.some((p) => p.g && p.g === o.g) || examIssues([o, ...rest]).some((e) => e.k === 'overlap' && [e.a, e.b].includes(o))) return false;
+  }
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   if (f.off.length && o.m.some((m) => f.off.includes(m[0]))) return false; // a class with no set time keeps every day free

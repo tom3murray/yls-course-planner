@@ -1,6 +1,6 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
-import { h, icon, announce, mountIn, dialog } from '../lib/dom.js';
+import { h, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep, chance } from '../lib/format.js';
 import { makeSearch } from '../lib/search.js';
 import { NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, askedFor, keeps, byTitle, bySize, countFilters, toAddress, fromAddress } from '../lib/filters.js';
@@ -66,7 +66,7 @@ function startFresh() { kept.q.next = ''; kept.next = { ...NONE }; kept.sort.nex
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
   const { openOffering, nameOf, notesOf, paintAdd, picksIn, toggle, track, workOf, enrollHow } = await offer;
-  const term = D.next, name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, add: addToPlan, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); } }, phone = matchMedia('(max-width:760px)').matches;
+  const term = D.next, name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, add: addToPlan, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
   const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, SORTS = next ? [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', 'Most popular first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']], sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
   // ---- the filters: [key, legend, kind, choices, words when none is chosen]. A choice is [value, words on the button, words on its chip]. Kind 'set': any number of the choices.
@@ -93,7 +93,11 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['kind', 'Only black letter (core legal rules)', 'one', [['bl', 'Black letter (our estimate)']]],
   ];
   // What the list shows at first: a link that asks for one thing (#/next/pr), else the filters in the address, else those of the last visit.
-  const swapFor = (crn) => all.find((o) => o.crn === crn);
+  const swapFor = (crn) => all.find((o) => o.crn === crn), swapping = () => { const o = F.at && swapFor(F.at); return o && picks().includes(o) ? o : null; }; // "Find another class at this time": what is chosen here takes the place of that class
+  async function swapped(o, was) { // the week then shows what came of it
+    const { replace } = await import('../lib/results.js'), undo = store.update('schedule', (s) => replace(s, D, was, [o])); kept.next = { ...F, at: '' };
+    addEventListener('hashchange', () => toast(`${was.title} swapped for ${o.title}`, { label: 'Undo', onClick: undo }), { once: true }); go(''); // a message does not outlive the page it was sent from
+  }
   const want = next ? askedFor(params[0]) : Object.hasOwn(NEEDS, params[0] ?? '') ? NEEDS[params[0]] : null;
   const fresh = next && moved; if (next) { watch(store, term); moved = false; if (fresh) startFresh(); }
   const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(location.hash, inAddress, (k, v) => (k === 'part' ? Object.hasOwn(PART, v) : k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : GROUPS.find((g) => g[0] === k)?.[3]?.some(([x]) => x === v)));
@@ -111,6 +115,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     asked = true;
     const { q = kept.q[view], ...f } = patch; kept.q[view] = q; F = kept[view] = { ...F, ...f, ...(next && { q }) }; // the class filters read the words too
     if (!next && ['when', 'req', 'size'].some((k) => k in f)) invalidateRows(); // a row answers what was asked for
+    if (next && 'at' in patch) for (const r of drawnRows.values()) r.refresh(); // Swap or Add
     paint(); if ('q' in patch) { clearTimeout(later); later = setTimeout(address, 400); } else address();
   }
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
@@ -160,7 +165,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
       size, facts, btn, took);
     row.refresh = () => {
       const on = store.picksOf(term).includes(o.crn), notes = notesOf(o, ctx), was = !on && whereInPlan(o.g), list = was?.taken ? notes.filter((x) => x.k !== 'taken') : notes, last = lastSize(o, D); took.say(btn, was?.taken && was.term); // a class taken before can still be added, from its details
-      paintAdd(btn, o, store, nameOf(o, D)); plan.textContent = !on && inPlan(o) && whereInPlan(o.g).term !== term ? 'In my plan' : ''; row.classList.toggle('is-in', on); row.setAttribute('aria-label', nameOf(o, D) + (on ? ', on my schedule' : '')); onIt.textContent = on ? ', on my schedule' : ''; note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft); note.classList.toggle('is-ink', ['taken', 'twin'].includes(list[0]?.k));
+      paintAdd(btn, o, store, nameOf(o, D), false, ctx.swap); plan.textContent = !on && inPlan(o) && whereInPlan(o.g).term !== term ? 'In my plan' : ''; row.classList.toggle('is-in', on); row.setAttribute('aria-label', nameOf(o, D) + (on ? ', on my schedule' : '')); onIt.textContent = on ? ', on my schedule' : ''; note.textContent = list[0]?.text ?? ''; note.classList.toggle('is-soft', !!list[0]?.soft); note.classList.toggle('is-ink', ['taken', 'twin'].includes(list[0]?.k));
       const way = o.en === 'open' ? '' : enrollHow(o).replace(/^See .*/, ''), entry = way && o.en === 'limited' && o.cap ? `${way}, ${n(o.cap, 'seat')}` : way, cap = curve(o, { last }).short; // open to anyone is the usual way, so only another one is worth a word
       // The students last time, and never the seats of that year: the seats here are this term's.
       const past = last && sizeWords({ ...last, cap: null, newer: null, was: /seats/.test(last.was) ? `a ${last.cap < o.cap ? 'smaller' : 'larger'} class` : last.was }, '');
@@ -222,7 +227,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const clashing = () => { const l = picks(); return new Set(l.length ? all.filter((o) => clashesWith(o, l).length).map((o) => o.id) : []); };
   let clash = null; if (next) { const now = clashing(); clash = kept.clash = kept.clash ? new Set([...kept.clash].filter((id) => now.has(id))) : now; }
   const kinds = new Map(), kindOf = (o) => { if (!kinds.has(o)) kinds.set(o, partOfCourse(o.title, [o])); return kinds.get(o); };
-  const partOf = (o) => (mineFirst.has(o.id) ? -1 : bySizes() && !F.part && kindOf(o) ? 1 + kindOf(o) : kept.sort.next !== 'name' && clash.has(o.id) ? 1 : 0);
+  const partOf = (o) => (mineFirst.has(o.id) ? -1 : bySizes() && !F.part && kindOf(o) ? 1 + kindOf(o) : kept.sort.next !== 'name' && !swapping() && clash.has(o.id) ? 1 : 0);
   const inPlan = (o) => { const at = whereInPlan(o.g); return !!at && !at.taken; };
   const fits = (l, f) => { const c = { picks: picks(), size: usualSize, swap: swapFor(f.at), planned: inPlan }; return l.filter((o) => keeps(o, f, c)); };
   function classes(f) {

@@ -3,6 +3,8 @@
 import { h, icon } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, timeRange, time, surnames } from '../lib/format.js';
 import { lastSize, sizeWords } from '../lib/sizes.js';
+import { tonesFor } from '../lib/tones.js';
+import { schedOf } from '../lib/store.js';
 
 // The names students use, for a narrow column. A word that is still too wide is abbreviated (fitWord), so none is cut by the edge.
 const SHORT = { administration: 'Admin', amendment: 'Amend.', administrative: 'Admin', advanced: 'Adv.', business: 'Biz', civil: 'Civ', constitutional: 'Con', corporate: 'Corp.', corporations: 'Corps', criminal: 'Crim', environmental: 'Envtl.', federal: 'Fed', government: "Gov't", international: "Int'l", introduction: 'Intro', litigation: 'Lit.', organizations: 'Orgs', regulation: 'Reg.', securities: 'Sec.', taxation: 'Tax', and: '&' };
@@ -21,16 +23,8 @@ export function fitWord(word, fits) {
 }
 let pen = null; // measures words
 const wide = (text, size) => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = `600 ${size}px "Instrument Sans","Until it loads",sans-serif`; return pen.measureText(text).width; };
-const ORDER = [0, 3, 1, 5, 2, 4, 7, 6]; // neighbors in this list look least alike: blue, gold, green, pink, violet, teal, lime, indigo
-
-// One color per class on a schedule. A class keeps its color when others come and go, and when it comes back.
-const kept = new Map(); // group -> its color so far
-export function tones(list, keep = true) { // keep: false for schedules that are only being looked at
-  const m = new Map(), used = new Set(), take = (g, t) => { used.add(t); m.set(g, t); if (keep) kept.set(g, t); };
-  for (const { g } of list) if (!m.has(g) && kept.has(g) && !used.has(kept.get(g))) take(g, kept.get(g));
-  for (const { g } of list) if (!m.has(g)) take(g, ORDER.find((t) => !used.has(t)) ?? ORDER[m.size % 8]);
-  return m;
-}
+/** One color per class, the saved one where the class is on a schedule of the student (lib/tones.js). */
+export const tones = (list) => tonesFor(list, schedOf(list[0]?.t).c);
 
 const profs = (o) => surnames(o.prof ?? []);
 const hourLabel = (m) => `${Math.floor(m / 60) % 12 || 12} ${m < 720 || m >= 1440 ? 'AM' : 'PM'}`;
