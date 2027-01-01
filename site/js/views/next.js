@@ -57,7 +57,7 @@ export function mount(el, { D, store }) {
   const more = menu('More', () => {
     // What cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [full && shown().length < 3 && ['Try another version', versions('another')], !isFull(sums(mine)) && ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+    return [full && shown().length < 3 && ['Try another version', versions('another')], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
       many && ['Rename', versions('rename')],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });

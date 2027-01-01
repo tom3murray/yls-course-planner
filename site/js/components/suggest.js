@@ -31,7 +31,7 @@ export function miniWeek(os, { times, free, color = tones(os) } = {}) { // times
   return h('div.sg-week', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((d) => h('div', h('span', DAYS[d]), h('div.sg-day', free && !m.some(([x]) => x[0] === d) && h('b', 'Free'), m.filter(([x]) => x[0] === d).map(([x, o], i, l) => { const hit = l.filter(([z]) => z[1] < x[2] && x[1] < z[2]), k = hit.findIndex(([z]) => z === x), side = hit.length > 1 ? { left: `${(k / hit.length) * 100}%`, width: `${100 / hit.length}%` } : {}; return h('i.week-block.week-t' + color.get(o.g), { title: o.title, style: { ...side, top: y(x[1]), height: `calc(${((x[2] - x[1]) / (hi - lo)) * 100}% - 1px)` } }, times && hit.length < 2 && x[2] - x[1] > 60 && time(x[1]).slice(0, -3)); })))));
 }
 
-const ANY = UNITS.at(-1).join(), day = (o) => examLine(o).replace(/ \w+ \d+ to \w+ \d+(, you choose the day)(, or a paper)?/, (_, x, either) => (either ? ' or paper' : x)).replace(/, \d+:\d\d [AP]M/, '').replace(/^Exam [A-Z][a-z]{2}, (\w+) /, 'Exam\u00a0$1\u00a0'); // without the weekday and the hour
+const ANY = UNITS.at(-1).join(), day = (o) => examLine(o).replace(/ \w+ \d+ to \w+ \d+(, you choose the day)(, or a paper)?/, (_, x, either) => (either ? ' or paper' : x)).replace(/, (\d+)(:\d\d) ([AP]M)/, (_, h, m, p) => `, ${h}${m === ':00' ? '' : m}\u00a0${p}`).replace(/^Exam [A-Z][a-z]{2}, (\w+) /, 'Exam\u00a0$1\u00a0'); // without the weekday
 // A few wishes, none of them needed, and up to three schedules that follow every change at once.
 export function openScheduleBuilder({ D, store }) {
   const term = D.next, S = makeSearch(D), saved = store.get().prefs.suggest ?? {}, now = picksOf(term, undefined, store.get()).filter((x) => D.offering.has(`${term}-${x}`)), of = (crn) => D.offering.get(`${term}-${crn}`);
@@ -83,13 +83,16 @@ export function openScheduleBuilder({ D, store }) {
   const place = () => { // an empty schedule is used first, so nothing is lost
     const x = schedOf(term, store.get()), empty = !x.list[x.active].picks.length ? x.active : x.list.findIndex((l) => !l.picks.length); return { x, at: empty >= 0 ? empty : x.active, full: empty < 0 };
   };
-  function use_(r) {
-    save(); const { at, x, full } = place(), was = x.active; close();
+  function use_(r, to) {
+    save(); const { at: free, x, full } = place(), at = to ?? free, was = x.active; close();
     const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)); y.list[at].picks = [...r.crns]; delete y.list[at].out; delete y.list[at].paper; if (r.papers.length) y.list[at].paper = [...r.papers]; y.active = at; });
     toast(full ? `${schedLabel(term, at)} replaced.` : at === was ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}.`, { label: 'Undo', onClick: undo });
   }
+  function which(box, r, x) { // all three are in use: the student says which one goes
+    mountIn(box, h('div.sg-which', { role: 'group', 'aria-label': 'Replace which one?' }, h('span', { 'aria-hidden': 'true' }, 'Replace which one?'), x.list.map((l, i) => h('button.btn', { type: 'button', onClick: () => use_(r, i) }, label(i).replace(/^m/, 'M'))))); box.scrollIntoView({ block: 'center' }); box.querySelector('button').focus({ preventScroll: true });
+  }
   const title = (o) => h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(of(o.crn), look) }, (lineOf(o, D) === o ? wholeOf(o, D) : o).title), who = (o) => o.prof.map(lastName).join(', ') || 'Professor not posted';
-  const hours = (o) => meets(o.m).replace(/ AM(?=–)/g, ''); // 10:10–12:00 PM: short enough for one line, and there is only one way to read it
+  const hours = (o) => meets(o.m).replace(/ AM(?=–)/g, '').replace(/ (?=[AP]M)/g, '\u00a0'); // 10:10–12:00 PM: short enough for one line, and there is only one way to read it
   // How many took it last time. The seats of this term only where they can keep someone out: 150 stands beside most open classes, which never had so many.
   const sizeLines = (o) => { const s = lastSize(o, D), few = o.cap && o.cap <= (s?.n ?? SMALL * 4); return [s ? sizeWords({ ...s, was: '', newer: null }) : sizesLoaded() && 'No past enrollment', few && `${n(o.cap, 'seat')} in ${termLabel(term)}`].filter(Boolean); };
   const colorsOf = (rs) => { const x = { c: { ...schedOf(term, store.get()).c }, g: {}, list: rs.map((r) => ({ picks: r.crns })) }; for (const r of rs) for (const crn of r.crns) x.g[crn] = of(crn).g; assignTones(x); return x.c; }; // a course has one color in all of them
@@ -106,7 +109,7 @@ export function openScheduleBuilder({ D, store }) {
         pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper' : day(o)), pair(sizeLines(o).map((t) => h('span', t)), now.includes(o.crn) ? (mark === 'in' ? 'You are in' : mark === 'wait' ? 'Waitlisted' : 'Your class') : o.gm === 3 && 'Credit/fail'),
         o.u2 && pair(`Counted as ${n(withUnits(o.half ? [x, o.half] : [x], chosen).reduce((k, y) => k + y.u, 0), 'unit')}`), twin && pair(`Another section than ${lost ? 'the one you did not get' : 'on your schedule'}${((w) => (w ? `. ${w.text}` : ''))(wayOf(o, { D }))}`))); })),
       r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
-      h('div.sg-use', h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${label(at)} with this` : at === x.active ? 'Use this schedule' : `Use as ${label(at)}`))));
+      h('div.sg-use', h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: (e) => (full ? which(e.currentTarget.parentNode, r, x) : use_(r)) }, full ? 'Replace a schedule with this' : at === x.active ? 'Use this schedule' : `Use as ${label(at)}`))));
   }
   // On a phone the schedules stand side by side as small weeks, and the one that is pressed stands under them.
   const tabs = (rs) => rs.length > 1 && h('div.sg-tabs', { role: 'group', 'aria-label': 'Schedule to show' }, rs.map((r, i) => { const os = r.crns.map(of), all = colorsOf(rs);
