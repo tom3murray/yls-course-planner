@@ -91,3 +91,36 @@ test('no exam, credit/fail and graded ask the record of a class and never its de
   assert.ok(S.groups('tax no exam').every((g) => /tax/i.test(g.title))); assert.ok(S.groups('kahan exam').length); assert.deepEqual(S.people('kahan exam'), ['Dan Kahan']);
 });
 test('an ordinary word is no slip for a name', () => { for (const q of ['novel', 'faith', 'career', 'news', 'teaching']) assert.deepEqual(S.people(q), [], q); assert.ok(!S.groups('novel').some((g) => /Tax/.test(g.title))); assert.ok(!S.groups('sports').length, 'a film is no answer to sports'); });
+
+// ---- round 50: sixty things a first-time student types, in the words they use. [query, the first one]
+const SAID = [
+  ['crim law', /^Criminal Law and/], ['crim proc', /^Criminal Procedure/], ['civ pro', /^Procedure I$/], ['civ proc', /^Procedure I$/], ['conlaw', /^Constitutional Law I$/], ['con law 2', /Constitution/], ['bizorgs', /^Business Org/], ['biz org', /^Business Org/], ['corporate law', /^Business Org/], ['admin', /^Administrative Law$/],
+  ['fed tax', /^Federal Income Tax/], ['tax law', /^Federal Income Tax/], ['tax laws', /^Federal Income Tax/], ['corp tax', /^Corporate Tax/], ['t&e', /^Wills, Trusts/], ['wills', /^Wills, Trusts/], ['sec reg', /^Securities Reg/], ['PR', /^Professional Resp/], ['legal ethics', /^Professional Resp/], ['M&A', /Merger/],
+  ['evidance', /^Evidence$/], ['constitutinal law', /Constitution/], ['bankrupcy', /^Bankruptcy$/], ['negociation', /Negotiat/], ['proffessional responsibility', /^Professional Resp/], ['coporate', /^Business Org/], ['anti-trust', /^Antitrust$/],
+  ['akhil', /Constitution|Federal Courts/], ['harold', /Rule of Law/], ['judith', /Liman/], ['abbe', /Medical Legal|Health/], ['bill eskridge', /^Statutory Interp|^AI and/], ['oona', /International Law/], ['gerkin', /San Francisco/], ['kapzinski', /^Intellectual Property$/], ['resnick', /Liman/], ['amy chua', /^International Business/], ['john witt', /Legal History|Legal Theory/], ['professor gluck', /Medical Legal|Health/],
+  ['immigration clinic', /Immigrant Rights/], ['immigrant clinics', /Immigrant Rights/], ['housing clinic', /^Housing Clinic/], ['prison clinic', /Mass Incarceration/], ['veterans clinic', /^Veterans/], ['startup clinic', /^Entrepreneurship/], ['environmental clinic', /^Environment/], ['supreme court clinic', /^Supreme Court Adv/], ['education clinic', /^Access to Law School/], ['criminal justice clinic', /^Criminal Justice Clinic/],
+  ['clinics', /Clinic/], ['workshop', /Workshop/], ['workshops', /Workshop/], ['seminars', /Seminar/], ['reading groups', /^Reading Group/], ['reading group on race', /^Reading Group/], ['practicums', /Practicum/], ['policy labs', /Policy Lab/], ['first year', /I$|^Criminal Law and/], ['1L classes', /I$|^Criminal Law and/], ['war powers', /National Security|Diplomacy/], ['a class on sentencing', /Sentencing/], ['capital punishment', /^Capital Punishment/], ['supreme court', /Supreme Court/],
+];
+test(`${SAID.length} more searches in a student's own words`, () => { assert.ok(SAID.length >= 60); assert.deepEqual(SAID.flatMap(([q, re]) => { const [g] = S.groups(q); return g && re.test(g.title) ? [] : [`${q}: ${g?.title}`]; }), []); });
+test('one or many is the same search', () => {
+  for (const w of ['workshop', 'seminar', 'clinic', 'reading group', 'practicum', 'colloquium', 'tax law', 'externship', 'institution', 'power', 'transaction']) { const more = w.replace(/y$/, 'ie') + 's', set = (q) => S.groups(q).map((g) => g.id).sort(), has = S.groups(w).length; assert.ok(has, w); assert.deepEqual(set(more), set(w), w); assert.equal(S.wantsDesc(more), S.wantsDesc(w), w); }
+  assert.ok(!S.groups('news').some((g) => /New Zealand/.test(g.title)), 'news is not many of new');
+});
+test('a clinic is found as one, also where its title does not say so, and nothing else is', async () => {
+  const { partOfCourse } = await import('../../site/js/lib/filters.js'), clinic = (x) => partOfCourse(x.title, x.off ?? [x]) === 1;
+  for (const q of ['clinic', 'clinics']) { const l = S.groups(q); assert.ok(l.every(clinic)); assert.deepEqual(D.groups.filter((g) => clinic(g) && !l.includes(g)).map((g) => g.title), []); const now = S.offerings(D.next, q); assert.ok(now.every(clinic)); assert.equal(now.length, D.byTerm.get(D.next).filter(clinic).length); }
+  assert.ok(S.groups('immigration clinic').some((g) => /^International Refugee Assistance Project/.test(g.title))); assert.ok(S.groups('prison clinic').every(clinic), 'a reading group is no clinic');
+  const none = S.groups('tax clinic'), far = S.loose('tax clinic'); assert.ok(none.length && none.every((g) => far.has(g)), 'there is none, so tax classes are only close');
+});
+test('hands-on units and first-year classes are read from the record', () => {
+  const sure = (q, t) => { const far = S.loose(q, t); return (t ? S.offerings(t, q) : S.groups(q)).filter((x) => !far.has(x)); };
+  for (const q of ['experiential', 'hands-on']) { assert.ok(sure(q, D.next).length > 20); assert.ok(sure(q, D.next).every((o) => o.req.includes('exp'))); assert.equal(S.wantsDesc(q), false); }
+  assert.ok(S.groups('first year').every((g) => g.off.some((o) => o.req.includes('first')))); assert.ok(!S.groups('first year').some((g) => /Amendment/.test(g.title)));
+});
+test('a workshop that only its description names is found, and a class that only holds workshops is not', () => reading(async (L, S) => {
+  const all = L.terms.map((t) => t.code), of = async (q, t) => (await S.searchDesc(t, q)).map((x) => x.o.title);
+  for (const q of ['workshop', 'workshops']) { assert.ok(S.wantsDesc(q)); const l = await of(q, all); for (const t of [/^Law, Economics, and Organization/, /Pleadings Stage/, /^Pathways to Decarbonization/]) assert.ok(l.some((x) => t.test(x)), `${q} ${t}`); assert.ok(!l.some((x) => /Reentry|Access to Law School|Community Lawyering/.test(x)), l.join('; ')); }
+  for (const x of await S.searchDesc(all, 'workshop')) assert.match(x.quote()[1], /workshop$/i); assert.ok(new Set(await of('seminar', all)).size > 40);
+}));
+test('words that are no name find no professor, and two short words do not find half of the catalog', () => { assert.deepEqual(S.profs('no exam'), []); assert.ok(S.profs('kahan exam').length); assert.ok(S.groups('pro bono').length < 5); assert.ok(S.groups('bar exam').length < 5); });
+test('the builder keeps one interest whole, also with a slip in it', async () => { const { splitInterests } = await import('../../site/js/lib/interests.js'); for (const q of ['proffessional responsibility', 'immigration clinic']) assert.deepEqual(splitInterests(q, { D, S }), [q]); assert.equal(splitInterests('immigration housing', { D, S }).length, 2); });

@@ -3,13 +3,13 @@ import { aboutWords, WEAK } from './suggest.js';
 import { loadDesc } from './data.js';
 import { asks, isTopic, norm } from './search.js';
 
-/** "immigration housing" are two interests, "corporate finance" is one: a phrase stays whole when it is a known topic, a professor, the words of one title, or when three classes describe themselves that way (about(phrase) -> how many).
+/** "immigration housing" are two interests, "corporate finance" is one: a phrase stays whole when it is a known topic, a professor, the words of one title, when a class answers to all of it (also with a slip, "proffessional responsibility"), or when three classes describe themselves that way (about(phrase) -> how many).
  *  Otherwise it is divided, and only where every part finds something. */
 export function splitInterests(text, { D, S, about = () => 0 }) {
   const term = D.next, strong = (l) => l.filter((w) => !WEAK.test(norm(w))), titled = (l) => { const w = strong(l).map(norm); return w.length > 0 && D.groups.some((g) => { const t = norm(g.title).split(' '); return w.every((x) => t.some((y) => (x.length > 2 ? y.startsWith(x.replace(/s$/, '')) : y === x))); }); };
   const known = (l) => asks(l.join(' ')).is.length > 0 || isTopic(l.join(' ')) || S.people(l.join(' ')).length > 0 || titled(l);
   const divide = (t) => {
-    const all = t.split(/\s+/), out = []; if (strong(all).length < 2 || known(all) || about(t) > 2) return [t];
+    const all = t.split(/\s+/), out = []; if (strong(all).length < 2 || known(all) || S.offerings(term, t)?.length || about(t) > 2) return [t];
     for (let i = 0; i < all.length;) {
       let n = Math.min(4, all.length - i); while (n > 1 && !(strong(all.slice(i, i + n)).length && known(all.slice(i, i + n)))) n--;
       const part = all.slice(i, i + n); i += n; if (strong(part).length) out.push(part.join(' ')); else if (out.length) out.push(`${out.pop()} ${part.join(' ')}`);
