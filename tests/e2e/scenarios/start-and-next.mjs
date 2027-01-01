@@ -95,7 +95,7 @@ export default {
     const down = s.page.locator('button.bid-down:not([disabled])').first();
     if (await down.count()) { await down.click(); await s.page.waitForTimeout(200); assert.notDeepEqual(await ranks(), before, 'moving a course changes the order'); await s.page.reload(); await t.ready(s.page); assert.notDeepEqual(await ranks(), before, 'order survives reload'); }
     await on(add.start); await s.page.reload(); await t.ready(s.page);
-    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^Bidding is closed\. If you missed it, you can still add classes with open seats until /);
+    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^Bidding for .* is over\. You can still add classes with free seats until /); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
     assert.doesNotMatch(await mainText(s.page), /You are in/); await s.page.getByRole('button', { name: 'In', exact: true }).first().click(); assert.match(await mainText(s.page), /You are in \d/);
   },
   async '"Not in" takes a clinic and its fieldwork off the schedule, and a replacement can be added and undone'(t) {
@@ -114,6 +114,15 @@ export default {
     const color = async (x) => { await p.locator('.week-block').first().waitFor(); return p.locator(`.week-block[data-title="${x.title}"]`).first().evaluate((e) => e.className.match(/week-t\d/)[0]); };
     await row.locator('.cadd').click(); await t.ready(p); assert.equal(new URL(p.url()).hash, '#/'); const now = await picks(p); assert.ok(now.length === 2 && now.includes(ev.crn) && !now.includes(crim.crn)); const was = await color(ev);
     await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [ev.crn, crim.crn].sort()); await p.reload(); await t.ready(p); assert.equal(await color(ev), was, 'the same color after a reload');
+  },
+  async 'the schedule, the builder and a class say what stage enrollment is in'(t) {
+    const s = await t.open({ state: on([]) }), to = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00')), { start, end } = datesFor(next).find((x) => x.id === 'adddrop'), o = nextOfferings.find((x) => x.en === 'limited' && x.m.length);
+    for (const [day, words] of [[end, /^Bidding is over\. You can still add classes with free seats until /], [datesFor(next).find((x) => x.id === 'bidding').start, /^Bidding is open\. Submit your list by /]]) {
+      await to(day); await s.goto(); await s.page.reload(); await t.ready(s.page); await s.page.locator('.next-step a').waitFor(); assert.match(await s.page.locator('.next-step').innerText(), words);
+      await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await s.page.locator('.sg-stage').waitFor(); assert.match(await s.page.locator('.sg-stage').innerText(), words); await s.page.keyboard.press('Escape');
+    }
+    await to(start); await s.goto('next/en=limited'); await s.page.getByRole('searchbox').fill(o.title); await s.page.locator('.offer-title', { hasText: o.title }).first().click(); const way = s.page.locator('.offer-stage'); await way.locator('strong').waitFor();
+    assert.match(await way.innerText(), /Bidding is over\.|You can still apply/);
   },
   async 'two of my schedules can be compared and opened'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;
@@ -179,7 +188,7 @@ export default {
     const pick = (f) => nextOfferings.find((o) => !o.u2 && !o.req.includes('first') && f(o)), ask = pick((o) => o.en === 'permission'), half = pick((o) => o.pair?.length === 1 && /seminar/i.test(o.title)), open = pick((o) => o.en === 'open' && o.m.length);
     const s = await t.open({ state: on([]) }), toast = s.page.locator('.toast'); await s.page.clock.setFixedTime(new Date('2026-12-31T12:00:00')); await s.goto('next');
     const add = async (o) => { await s.page.getByRole('searchbox').fill(o.title); await s.page.locator(`[data-id="${o.id}"] .cadd`).click(); };
-    await add(ask); await toast.getByText(/^Added\. Ask the instructor for permission/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
+    await add(ask); await toast.getByText(/^Added\. (Ask the instructor for permission|Bidding is over\. Ask the instructor if a place is still free)/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
     await add(half); await toast.getByText('Added. It is taken together with its fieldwork.').waitFor(); await toast.getByRole('button', { name: 'Add fieldwork' }).click(); assert.ok((await picks(s.page)).includes(half.pair[0]));
     if (data.offering.get(`${next}-${half.pair[0]}`).u2) await s.page.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click();
     await s.page.getByRole('searchbox').fill(open.title); await s.page.locator(`[data-id="${open.id}"] .offer-title`).click(); await s.page.locator('.offer-main').click(); await s.page.getByRole('button', { name: /^Remove from my schedule/ }).waitFor(); // the panel stays and says so

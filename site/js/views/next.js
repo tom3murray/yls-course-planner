@@ -6,7 +6,7 @@ import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair, repeatOf, halvesWith } from '../lib/relations.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, openClash, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, examWhen, hasExam } from '../components/offer.js';
+import { openOffering, openClash, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, textOf, examWhen, hasExam } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
@@ -38,7 +38,7 @@ export function mount(el, { D, store }) {
   const picks = () => store.picksOf(term).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
-  const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine');
+  const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine'), held = h('p.next-held'); // held: where to see one's seats, once bidding is over
   const wk = week({ offerings: picks(), onPick: (o) => openOffering(o, ctx) });
   const sums = (l) => totals(withUnits(l, store.get().plan[term]));
   const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed`, { label: 'Undo', onClick: undo }); };
@@ -67,7 +67,7 @@ export function mount(el, { D, store }) {
   }
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null; const needs = h('p.next-needs', { hidden: true }); // for a student with a long-term plan: what the degree still needs, once the rules are loaded
-  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'A semester takes 12 to 16 units, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
+  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; delete y.list[y.active].out; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
@@ -126,15 +126,15 @@ export function mount(el, { D, store }) {
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
-    const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), held = sum.contains(document.activeElement);
-    mountIn(sum, h('strong', total), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? unset[0].title : n(unset.length, 'class')}`)]); if (held) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
+    mountIn(sum, h('strong', total), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? unset[0].title : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
       const rows = byExam(mine), close = examDays(mine).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); paintMissed(); mineBox.hidden = !mine.length && missedBox.hidden; // exams at the same time are among the problems above
-      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], missedBox]);
+      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }), held.hasChildNodes() && held], missedBox]);
     }, () => heading);
     wk.set({ offerings: mine, empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }
@@ -145,8 +145,13 @@ export function mount(el, { D, store }) {
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});
-  import('./bid.js').then((m) => { const text = m.nextStep(term); if (text) mountIn(step, h('a', { href: '#/bid' }, text)); else step.remove(); }).catch(() => {});
-  import('../lib/bids.js').then((m) => { const { id } = m.phaseFor(term, yaleDay()); seat = (o) => { const text = m.seatStep(o, id, m.bidsOf(store.get(), term).status[o.crn], enrollHow(o)); return /^Check|^See/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text; }; if (alive) paint(); }).catch(() => {});
+  import('../lib/bids.js').then((m) => {
+    const { id } = m.phaseFor(term, yaleDay()); mountIn(step, h('a', { href: '#/bid' }, m.stageLine(term)));
+    const linked = (text, o) => (/^See/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text);
+    seat = (o) => { const said = m.bidsOf(store.get(), term).status[o.crn], open = !said && m.stillOpen(o, textOf(o)); return open ? `Apply by ${date(open, { month: 'long', day: 'numeric' })}` : linked(m.seatStep(o, id, said, enrollHow(o)), o); };
+    if (['results', 'adddrop'].includes(id)) mountIn(held, 'We cannot see who has a seat. ', h('a', { href: m.SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), ' shows yours after you sign in.');
+    if (alive) { paint(); fit(); }
+  }).catch(() => step.remove());
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
   let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());

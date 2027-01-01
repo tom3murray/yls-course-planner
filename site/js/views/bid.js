@@ -18,33 +18,19 @@ const day = (x, iso = x.start) => (x.approx ? 'about ' + date(iso, far) : date(i
 /** What to do now and by when: {text, more, used: ids of the dates it already gives}. */
 export function nowText(phase, name, today) {
   const at = (id) => phase.dates.find((x) => x.id === id), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
-  const rules = 'Add and drop classes on Yale Hub.', waitlist = 'Answer any waitlist offer you get.';
-  const closed = `Bidding is closed. If you missed it, you can still add classes with open seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}.`;
+  const rules = 'You add and drop classes on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.', waitlist = 'If you are on a waitlist, answer any offer you get.';
+  const closed = `Bidding for ${name} is over. You can still add classes with free seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}.`;
   switch (phase.id) {
     case 'before': return { text: `Put your ${name} classes in order, then submit them on YLS:Courses from ${day(bid)} to ${day(bid, bid.end)}.`, more: 'That is bidding: you rank the classes you want, and where seats are limited your rank counts.', used: ['bidding'] };
     case 'bidding': return { text: `Submit your ranked list on YLS:Courses by ${day(bid, bid.end)}.`, more: 'You cannot change your cart after you submit it, and a cart you do not submit is not considered.', used: ['bidding'] };
     case 'review': return { text: closed, more: `Results and waitlist offers come out ${at('results').approx ? '' : 'on '}${day(at('results'))}.`, used: ['bidding', 'review', 'results', 'adddrop'] };
     case 'results': return today <= confirm.start
-      ? { text: closed, more: `Got into a class marked “cannot be dropped”? Confirm it by ${day(confirm)}. ${waitlist}`, used: ['results', 'confirm', 'adddrop'] }
-      : { text: closed, more: `${waitlist} ${rules}`, used: ['results', 'adddrop'] };
-    case 'adddrop': return { text: closed, more: `${waitlist} ${rules}`, used: ['adddrop'] };
+      ? { text: closed, more: `If you got into a class marked “cannot be dropped”, confirm it by ${day(confirm)}. ${waitlist} ${rules}`, used: ['results', 'confirm', 'adddrop'] }
+      : { text: closed, more: `${rules} ${waitlist}`, used: ['results', 'adddrop'] };
+    case 'adddrop': return { text: closed, more: `${rules} ${waitlist}`, used: ['adddrop'] };
     default: return { text: `Add/drop for ${name} has ended, so there is nothing to do now.`, used: ['adddrop'] };
   }
 }
-/** The next dated step in a few words, for the schedule page. '' when none is left this term. */
-export function nextStep(term, today = yaleDay()) {
-  const { id, dates } = phaseFor(term, today), at = (k) => dates.find((x) => x.id === k), d = (iso) => date(iso, far), about = (x) => (x.approx ? 'about ' : '');
-  const span = (x) => about(x) + d(x.start) + ' to ' + (x.start.slice(0, 7) === x.end.slice(0, 7) ? +x.end.slice(8) : d(x.end)), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
-  switch (id) {
-    case 'before': return `Bidding runs ${span(bid)}`;
-    case 'bidding': return `Submit your bids by ${about(bid)}${d(bid.end)}`;
-    case 'review': return `Bidding results: ${about(at('results'))}${d(at('results').start)}`;
-    case 'results': return today <= confirm.start ? `Confirm no-drop classes by ${about(confirm)}${d(confirm.start)}` : `Add/drop runs ${span(add)}`;
-    case 'adddrop': return `Add/drop ends ${about(add)}${d(add.end)}`;
-    default: return '';
-  }
-}
-
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
@@ -106,8 +92,8 @@ export function mount(el, { D, store, params = [] }) {
       const n = v !== 'in' && !off ? at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length : 0, text = [v === 'out' && !off && `${o.title} is off your schedule.`, n && `${n} replacement${n === 1 ? '' : 's'} listed below.`].filter(Boolean).join(' '); if (text) dom.announce(text); }; // they appear without a word otherwise
     const undoable = (text, fn, next) => { const undo = store.update('schedule', fn); toast(text, { label: 'Undo', onClick: undo }); if (!root.contains(document.activeElement) || document.activeElement.localName === 'h1') (at(next) ?? root.querySelector('h1')).focus({ preventScroll: true }); };
     const other = (x) => h('p.small.muted', `${/fieldwork/i.test(x.title) ? 'With its fieldwork' : 'With its seminar'}, ${[x.m.length && meets(x.m), units(x)].filter(Boolean).join(', ')}`);
-    return h('section', h('h2', marks ? 'Your results' : `Your ${name} classes`),
-      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark where you got in. For a class you missed, we list what still fits.'),
+    return h('section', h('h2', `Your ${name} classes`),
+      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Did you bid for these? Mark the result, and for a class you did not get we list what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
         const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o }) : [], does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
@@ -147,7 +133,7 @@ export function mount(el, { D, store, params = [] }) {
         : ['before', 'bidding'].includes(phase.id) ? ranking(s, list) : results(s, list, phase.id !== 'review')),
       h('section.panel', h('h2', 'Later dates'), h('ul.bid-dates',
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),
-        !open && h('li', `Bidding for ${termLabel(follow)}, when you rank the classes you want: ${day(next)} to ${date(next.end, far)}`, guess())),
+        !open && h('li', `Bidding for ${termLabel(follow)}, when you rank classes and apply to clinics: ${day(next)} to ${date(next.end, far)}`, guess())),
       h('p.small.muted.bid-end', phase.dates[0].source.startsWith('http') ? ['Before you act, check the Registrar’s ', h('a', { href: phase.dates[0].source, target: '_blank', rel: 'noopener' }, 'course selection slides'), '.'] : 'Before you act, check the dates with the Registrar.'))));
     if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }

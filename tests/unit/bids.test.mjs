@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep } from '../../site/js/lib/bids.js';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, ownDeadline } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -42,6 +42,31 @@ test('deadlines follow the day at Yale, not on the device', async () => {
 
 test('a class on the schedule says what it needs, and nothing once the student is in', () => {
   const o = { en: 'limited' }, p = { en: 'permission' };
-  assert.equal(seatStep(o, 'bidding'), 'Rank it when you bid'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), 'Check that you have a seat');
+  assert.equal(seatStep(o, 'bidding'), 'Rank it when you bid'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), ''); assert.equal(seatStep(p, 'adddrop'), 'Ask if a place is still free'); assert.equal(seatStep({ en: 'clinic' }, 'results'), 'Bidding for clinics is over');
   assert.equal(seatStep(o, 'adddrop', 'wait'), 'On the waitlist'); for (const x of [seatStep(o, 'results', 'in'), seatStep(o, 'done'), seatStep({ en: 'open' }, 'bidding')]) assert.equal(x, '');
+});
+
+test('every stage says what one can still do and when, from the dates', () => {
+  const at = (d, t = '202701') => stageLine(t, d);
+  assert.equal(at('2026-10-01'), 'Bidding runs October 22 to 29.'); assert.equal(at('2026-10-29'), 'Bidding is open. Submit your list by October 29.');
+  assert.match(at('2026-11-10'), /^Bidding is over, and results come out about November 23\./); assert.equal(at('2027-01-01'), 'Bidding is over. You can still add classes with free seats from January 14 to 26.');
+  assert.equal(at('2027-01-20'), 'Bidding is over. You can still add classes with free seats until January 26.'); assert.equal(at('2027-01-27'), 'Add/drop ended January 26.');
+  assert.equal(at('2027-03-01', '202703'), 'Bidding runs about June 25 to July 9.', 'dates we only estimate say so');
+});
+test('the way into one class follows the stage, how it enrolls and its description', () => {
+  const way = (x, html, today = '2027-01-01', D) => wayIn(o('9', x), { D, html, today }), ran = (...t) => ({ group: new Map([['g9', { off: t.map((x) => ({ t: x })) }]]) });
+  const cv = 'Permission of the instructors required. Students should submit a CV by 4:30 p.m. on the last day of the bidding period.';
+  assert.equal(way({ en: 'limited' }), 'Bidding is over. You can add this class from January 14 to 26 if a seat is free. YLS:Courses shows free seats after you sign in.');
+  assert.match(way({ wl: 1 }, '', '2027-01-20'), /until January 26 if a seat is free, or join its waitlist\./); assert.match(way({ en: 'limited' }, '', '2026-10-25'), /^Bidding is open until October 29\. Seats go mostly by/);
+  assert.match(way({ en: 'permission' }, cv), /^Applications closed with bidding, on October 29\. Ask the instructor/);
+  assert.match(way({ en: 'clinic' }, cv, undefined, ran('202603', '202701')), /The next chance is normally bidding for Fall 2027, about June 25 to July 9\.$/);
+  assert.match(way({ en: 'clinic' }, cv, undefined, ran('202601', '202701')), /bidding for Spring 2028, about October 22 to 29\.$/); assert.match(way({ en: 'clinic' }, cv, undefined, ran('202301')), /Ask the clinic when it next takes students\.$/);
+  assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'Open only to students who have completed the Aid Clinic.'), /^Only for students who were in the clinic before\./);
+  assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'The Fall term section is open to new students. Continuing students rank it last.'), /^Bidding is over/);
+  assert.match(way({ en: 'clinic' }, 'Permission of the instructors is not required for this course.'), /You can add this class from/); assert.equal(way({ en: 'limited' }, '', '2027-02-10'), 'Add/drop ended January 26.');
+});
+test('a class with its own last day to apply stays open until then', () => {
+  const html = '<p>Interested students should add themselves to the waiting list and submit a CV to Professor Lee by 5:00 pm on Monday, January 11th.</p>', way = (today) => wayIn(o('9', { en: 'permission' }), { html, today });
+  assert.equal(ownDeadline(html, '202701'), '2027-01-11'); assert.equal(ownDeadline('Statements should be submitted by November 1.', '202701'), '2026-11-01'); assert.equal(ownDeadline('Papers must be submitted by May 6.', '202701'), null);
+  assert.equal(way('2027-01-11'), 'You can still apply, until January 11. The description says how.'); assert.match(way('2027-01-12'), /^Applications closed January 11\. Ask the instructor/);
 });

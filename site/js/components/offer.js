@@ -40,6 +40,8 @@ function wantTexts(D) {
   const get = () => details().catch(() => {}) && loadDesc(D.next).then((m) => { texts = m; refreshAll(); }).catch(() => { fetching = false; });
   window.requestIdleCallback ? requestIdleCallback(get, { timeout: 4000 }) : setTimeout(get, 1500);
 }
+/** The description of one of next term's classes, once they are loaded. */
+export const textOf = (o) => texts?.[o.crn];
 export function howIn(html) {
   const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
   return perm ? `Needs the instructor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'See YLS:Courses for how to enroll';
@@ -98,13 +100,15 @@ export function unitPick(o, ctx, props) {
   const now = chosenUnits(o, ctx.store);
   return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2} units`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, unitWord(n))));
 }
-/** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. */
-export function nextFor(o, { id, dates }, how = enrollHow(o)) {
+/** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. own: its own last day to apply, when that is still ahead. */
+export function nextFor(o, { id, dates }, how = enrollHow(o), own = null) {
+  if (own) return `You can still apply, until ${date(own, { month: 'long', day: 'numeric' })}. The description says how.`;
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
   const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
-  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `If you have no seat yet, look on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`}.`;
-  const permission = /permission/i.test(how), apply = /application/i.test(how), when = early ? 'and rank it when you bid' : id === 'adddrop' ? 'now' : `before ${day}`;
-  return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} ${when}.` : 'Its description on YLS:Courses says how to apply.';
+  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`} if a seat is free.`;
+  if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the instructor'} if a place is still free.`;
+  const permission = /permission/i.test(how), apply = /application/i.test(how);
+  return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} and rank it when you bid.` : 'Its description on YLS:Courses says how to apply.';
 }
 /** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes after an answer. */
 function askUnits(o, ctx, more, then) {
@@ -113,7 +117,7 @@ function askUnits(o, ctx, more, then) {
 }
 /** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. */
 async function sayNext(o, ctx, undo) {
-  const { store } = ctx, at = location.hash, text = await import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(o.t, yaleDay())), () => '');
+  const { store } = ctx, at = location.hash, text = await import('../lib/bids.js').then((m) => { return nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, texts?.[o.crn])); }, () => '');
   if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; // the student moved on
   if (o.u2 && o.t === ctx.D.next && !chosenUnits(o, store)) return askUnits(o, ctx, text);
   if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, undo && { label: 'Undo', onClick: undo });
