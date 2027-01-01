@@ -11,7 +11,7 @@
 .week-block::before{content:"";position:absolute;inset:3px auto 3px 3px;width:3px;border-radius:2px;background:var(--edge)}.week-block:is(:hover,:active){border-color:var(--edge)}.week-block:active{background:color-mix(in srgb,var(--fill),var(--edge) 14%)}.week-block:focus-visible{z-index:3;outline-offset:0;border-radius:6px}
 .week-block>span{padding:0 3px 0 10px}
 .week-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,2);overflow:hidden;font-weight:600;overflow-wrap:normal;word-break:normal;text-overflow:ellipsis;flex:none}
-.is-snug{padding-block:0}
+.week .is-snug{padding-block:0;& .week-meta{line-height:13px}}
 .week-meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .week-flag{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}.week-flag .icon{width:12px;height:12px}
 @container (min-width:145px){.week-block>span{padding:0 8px 0 13px}.week-block .week-title{font-size:14px;line-height:17px}.week-block .week-meta{line-height:16px}}

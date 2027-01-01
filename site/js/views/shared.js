@@ -54,12 +54,18 @@ export async function mount(el, { D, store, params }) {
     return;
   }
   if (data.plan) await loadOld(D, Object.values(data.plan).flat().map((e) => !e.custom && e.g));
-  return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0] }) : plan(el, { D, store, data });
+  return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
 }
 
-function schedule(el, { D, store, data, link }) {
+// "See what they see" opens one's own link with /preview at its end: the page as someone new to the site sees it. Its buttons are there to be looked at, so they do nothing. The mark says nothing to anyone else.
+const stranger = (store) => { const s = { ...blank(), notes: store.get().notes }; return { ...store, get: () => s, picksOf: (t, i) => store.picksOf(t, i, s), schedOf: (t) => store.schedOf(t, s), schedLabel: (t, i) => store.schedLabel(t, i, s) }; };
+const previewLine = (what, href) => h('p.shared-preview.no-print', { role: 'note' }, h('strong', 'Preview. '), `This is what someone new to the site sees. ${what} `, h('a', { href }, href === '#/' ? 'Back to my schedule' : 'Back to my plan'));
+const lookOnly = (root) => root.querySelectorAll('.shared-add,.shared-copy').forEach((b) => { b.disabled = true; });
+
+function schedule(el, { D, store: own_, data, link, mark }) {
   const { term, crns } = data, L = termLabel(term), over = term < D.next; // a finished term is a record of what the student took, so nothing is copied into it
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
+  const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
   const gone = crns.length - list.length;
   if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
   const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true, data.paper), examPeriod(list, data.paper), ...examDays(list.filter((o) => !data.paper?.includes(o.crn))).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
@@ -67,7 +73,7 @@ function schedule(el, { D, store, data, link }) {
   const pairs = new Map(), pair = (a, b) => { const k = [a.id, b.id].sort().join(), x = pairs.get(k) ?? { a, b }; pairs.set(k, x); return x; };
   for (const [a, b] of conflicts(list)) if (a.g !== b.g) pair(a, b).meet = true; for (const { k, a, b } of examIssues(list)) if (k === 'overlap' && a.g !== b.g) pair(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });
   const clashes = [...pairs.values()].map(({ a, b, meet, exam }) => `${brief(a.title)} and ${brief(b.title)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`);
-  const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store }) });
+  const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store: own_, look: preview }) });
   const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
   // Each class has the button that it has in Courses, and says before the press what speaks against it. Nobody has to take all of them.
   const table = h('div'), ctx = { D, store }, open = term === D.next, before = new Set(store.picksOf(term)); let says = null, taken = false; // says: lib/catches.js. taken: a class was added here during this visit. before: what the reader had on coming here. It is theirs, and this page never takes it away
@@ -77,16 +83,16 @@ function schedule(el, { D, store, data, link }) {
     return () => { const has = (x) => store.picksOf(term).includes(x.crn), half = f && has(o) !== has(f), own = has(o) && !half && before.has(o.crn); yours.hidden = !own; btn.hidden = own; paintAdd(btn, half && has(o) ? f : o, store, name, false, swapFor(o, ctx)); const l = (says?.notesOf(o, ctx) ?? []).filter((x) => !x.full && !['pair', 'noexp'].includes(x.k)); note.textContent = l.map((x) => x.text).join('. '); note.classList.toggle('is-clash', l.some((x) => x.k === 'clash')); };
   };
   let paints = []; const paint = () => paints.forEach((f) => f());
-  const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
+  const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, look: preview, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (preview) lookOnly(table); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
   const head = h('div.next-acts'), bare = !store.schedOf(term).list.some((x) => x.picks.length);
   const lines = (l) => asLines(l, D).map((o) => (l.some((y) => y !== o && otherHalf(o, D) === y) ? wholeOf(o, D) : o)); // a clinic with its fieldwork is one class
-  const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), same = () => store.schedOf(term).list.findIndex((x) => key(x.picks) === this_);
+  const same = () => store.schedOf(term).list.findIndex((x) => key(x.picks) === this_);
   const twin = same() >= 0; // the reader has just these classes: their own link, or a copy of it
   function drawActs() { // once it is among the student's own schedules, the way there takes the place of the copy
     const own = store.schedOf(term).list.some((x) => x.picks.length), vs = rival() >= 0 && h('button.btn', { type: 'button', onClick: compare }, 'Compare'), at = same(), had = head.contains(document.activeElement), some = taken && list.some((o) => store.picksOf(term).includes(o.crn));
     mountIn(head, over ? h('a.btn', { href: '#/' }, 'Open my schedule') : at >= 0 || some ? [vs, h('a.btn.primary', { href: '#/', onClick: () => { if (at >= 0 && store.schedOf(term).active !== at) store.update('schedule', (s) => { if (s.sched[term]) s.sched[term].active = at; }); } }, 'Open my schedule')]
-      : [printBtn(), vs, h('button.btn', { type: 'button', onClick: choose }, own && store.schedOf(term).list.some((x) => !x.picks.length) ? 'Copy as a new schedule' : 'Copy all to my schedule')]);
-    if (had) (head.querySelector('.primary') ?? head.lastChild).focus();
+      : [printBtn(), vs, h('button.btn.shared-copy', { type: 'button', onClick: choose }, own && store.schedOf(term).list.some((x) => !x.picks.length) ? 'Copy as a new schedule' : 'Copy all to my schedule')]);
+    if (preview) lookOnly(head); if (had) (head.querySelector('.primary') ?? head.lastChild).focus();
   }
   // The student's schedule to compare with: the one in use, or another one when that is empty or is this very schedule.
   const rival = () => { const x = store.schedOf(term); return [x.active, 0, 1, 2].find((i) => x.list[i]?.picks.some((c) => D.offering.has(term + '-' + c)) && key(x.list[i].picks) !== this_) ?? -1; };
@@ -114,6 +120,7 @@ function schedule(el, { D, store, data, link }) {
     dialog('Which schedule should it replace?', (close) => h('div.stack', h('p', 'All your schedules have classes. The one you choose is replaced, and you can undo that.'), l.map((x, k) => h('button.btn', { type: 'button', onClick: () => { close(); copy(k); } }, `${store.schedLabel(term, k)}, ${((n) => `${n} ${n === 1 ? 'class' : 'classes'}`)(totals(x.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean)).count)}`))));
   }
   mountIn(el, h('div.page.shared.next',
+    preview && previewLine('These are your own classes, so its buttons are off.', '#/'),
     h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', total), aside.replace(/\. Choose units.*/, ''), data.on && ['. ', asOf(data)]), !over && h('p.shared-seats', PLAN_ONLY, open && !twin && h('span.no-print', ` ${stageLine(term).replace(/ Bidding is over\.$/, '')}`))),
       head),
     (isNew(store) || (bare && open)) && h('p.shared-what.no-print', isNew(store) && SITE, bare && open && ` To plan around ${data.by || 'it'}, add the classes you want to share, then your own. Compare shows when you are both free.`),
@@ -121,8 +128,8 @@ function schedule(el, { D, store, data, link }) {
     over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
     (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map((c) => h('li', icon('warn'), h('p', c)))),
     wk.el, h('section.next-mine', h('header', h('h2', 'Classes'), when && h('p.muted.small', when)), table), isNew(store) && h('p.muted.no-print', YOURS)));
-  if (term === D.next && same() < 0) keepFriend({ term, by: data.by, link });
-  drawTable(); withCatches().then((m) => { says = m; drawTable(); }, () => {}); drawActs(); const off = store.subscribe(() => { drawActs(); paint(); });
+  if (term === D.next && same() < 0 && !preview) keepFriend({ term, by: data.by, link });
+  drawTable(); withCatches().then((m) => { says = m; drawTable(); }, () => {}); drawActs(); const off = preview ? () => {} : store.subscribe(() => { drawActs(); paint(); });
   fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
@@ -134,12 +141,12 @@ export function readPlan(data, D) {
   for (const e of room) if (e.g) theirs.interest[e.g] = 'want'; Object.assign(theirs.prefs, { room, season: Object.fromEntries(room.filter((e) => e.g).map((e) => [e.g, e.season])) }); // the checklist says what is on the list, as the owner's does
   return { theirs, room };
 }
-function plan(el, { D, store, data }) {
+function plan(el, { D, store: own_, data, mark }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true }).el;
-  const any = open.length > 0 || room.length > 0;
+  const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent(entriesOf(own_.get(), t, D))), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
   const second = (e, t) => !!e.g && !!P.startOf(theirs, e.g, t, D); // the second term of a yearlong course is no second course
@@ -155,7 +162,7 @@ function plan(el, { D, store, data }) {
   const brings = () => { const s = store.get(), at = P.whereIn(s, D), there = placed(s), aside = apart(), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !there(e) && !P.isTucked(e, all, D) && !second(e, t)).length; };
     return { all: open.filter((t) => t !== next || !aside).reduce((n, t) => n + count(t), 0), soon: data.plan[next] && !aside ? count(next) : 0, listed: room.filter((e) => !P.isTucked(e, room, D) && !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, beside: aside && !have() }; };
   const canCopy = any && !(own() && ((x) => !x.all && !x.listed && !x.beside)(brings())); // nothing to copy: one's own plan, or one that was copied before
-  const tells = copyWords(data.by), fresh = isNew(store), view = h('a.btn', { href: '#/plan' }), copyBtn = canCopy && h('button.btn.primary', { type: 'button', onClick: () => (mine ? where() : intoMine()) }, 'Copy into my plan'), drawActs = (on) => { if (copyBtn) copyBtn.hidden = on; tells.hidden = on; view.classList.toggle('primary', on); view.textContent = fresh && canCopy && !on ? 'Start my own' : 'Open my plan'; }, show = () => { drawActs(true); view.focus(); }, back = () => { drawActs(false); copyBtn.focus(); }; // once it is copied, the way there takes the place of the button
+  const tells = copyWords(data.by), fresh = isNew(store), view = h('a.btn', { href: '#/plan' }), copyBtn = canCopy && h('button.btn.primary.shared-copy', { type: 'button', onClick: () => (mine ? where() : intoMine()) }, 'Copy into my plan'), drawActs = (on) => { if (copyBtn) copyBtn.hidden = on; tells.hidden = on; view.classList.toggle('primary', on); view.textContent = fresh && canCopy && !on ? 'Start my own' : 'Open my plan'; }, show = () => { drawActs(true); view.focus(); }, back = () => { drawActs(false); copyBtn.focus(); }; // once it is copied, the way there takes the place of the button
   const intoMine = () => {
     let added = 0, listed_ = 0; const aside = apart(), to = aside && !have() ? slot() : -1;
     const undo = store.update('plan', (s) => {
@@ -202,12 +209,13 @@ function plan(el, { D, store, data }) {
       h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
   draw(); const again = () => el.contains(board) && draw(); if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
+    preview && previewLine('This is your own plan, so its copy button is off.', '#/plan'),
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', asOf(data) || 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what.no-print', SITE, canCopy && tells),
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
     (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : any ? 'Your plan already has all of these.' : 'These terms are over, so this plan can be read but not copied.'),
     h('div.shared-plan', panel, board), sheet,
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS)));
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
 }
