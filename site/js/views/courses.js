@@ -78,7 +78,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['size', 'Class size', 'set', sizeOpts, 'Any size'],
     ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['en', 'How to enroll', 'set', [['open', 'Open to anyone'], ['limited', 'Limited, by bid rank'], ['permission', 'Instructor’s permission']], 'Any way'],
-    ['nocap', 'Usually no Honors cap', 'check'],
+    ['nocap', 'Usually no limit on Honors', 'check'],
     ['fit', 'Fits my schedule', 'check'],
     ['plan', 'In my plan', 'check'],
   ] : [

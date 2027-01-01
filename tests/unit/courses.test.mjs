@@ -18,5 +18,5 @@ test('how it has run, plainly', () => {
 });
 test('how to enroll, short enough for a table', () => {
   assert.equal(enrollHow({ en: 'limited' }), 'Limited'); assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required. Students should submit a brief statement of interest.'), 'Permission and application');
-  assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required.'), 'Permission'); assert.equal(enrollHow({ en: 'clinic' }, 'A clinic.'), 'See YLS:Courses'); assert.equal(enrollHow({ en: 'clinic' }), 'Clinic / practicum');
+  assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required.'), 'Permission'); assert.equal(enrollHow({ en: 'clinic' }, 'A clinic.'), 'See YLS:Courses'); assert.equal(enrollHow({ en: 'clinic' }), 'Clinic');
 });

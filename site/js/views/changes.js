@@ -24,9 +24,11 @@ export async function mount(el, { D, store }) {
     fresh.note && h('p.changes-notice', fresh.note),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${t.count} course${t.count === 1 ? '' : 's'} so far. You can plan with it here once most courses are listed.`)),
     D.notice && h('p.changes-notice', h('strong', 'Notice from YLS:Courses: '), D.notice)];
-  const end = h('p.muted.small.changes-end', oldest && `The oldest entry is from ${noYear(dayOf(oldest.at)).replace(/^\w+, /, '')}. `, !late && `The change log on YLS:Courses was read ${ago(logAt)}.`);
+  const short = (iso) => noYear(dayOf(iso)).replace(/^\w+, /, '');
+  // When YLS last changed something, and how fresh that is, before anything else.
+  const asOf = h('p.muted.changes-asof', all.length > 0 && `YLS last changed a class on ${noYear(dayOf(all[0].at))}.`, !late && ` We checked ${ago(logAt)}.`);
   if (!all.length) {
-    mountIn(el, h('div.page.changes-page', title, notes, h('p.changes-empty', h('strong', `Nothing has changed in ${term} so far.`), ' New classes, cancellations, and changes of time, professor, units or exam will be listed here. The classes on your schedule will be marked.'), end));
+    mountIn(el, h('div.page.changes-page', title, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), asOf, h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), notes));
     return;
   }
 
@@ -46,7 +48,7 @@ export async function mount(el, { D, store }) {
     const o = classOf(e), href = courseHref(e, D);
     // A link, so that a long name wraps like text. It opens the class here; in a new tab it opens the course page.
     const show = (ev) => { if (!o || ev.metaKey || ev.ctrlKey || ev.shiftKey || (ev.type === 'click' && String(getSelection()))) return; ev.preventDefault(); openOffering(o, { D, store }); };
-    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), sub = [mine && noYear(dayOf(e.at)).replace(/^\w+, /, ''), e.t !== D.next && termLabel(e.t), mine && holds(e)].filter(Boolean).join(', ');
+    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), sub = [mine && short(e.at), e.t !== D.next && termLabel(e.t), mine && holds(e)].filter(Boolean).join(', ');
     return h('li' + (o ? '.is-open' : ''), { onClick: show },
       h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, ' ', describe(e)), sub && h('p.muted.small', sub));
   }
@@ -59,14 +61,14 @@ export async function mount(el, { D, store }) {
     const chose = Object.values(store.get().sched[D.next]?.list ?? {}).some((l) => l.picks.length), plain = !kind.value && !words.length;
     mountIn(top,
       mine.length > 0 && h('section.changes-mine', h('h2', `On ${many() ? named() : 'your schedule'}`), h('ul', mine.map((e) => row(e, true)))),
-      !mine.length && chose && plain && h('p.changes-none', icon('check'), `None of the classes on ${many() ? named() : 'your schedule'} changed.`));
+      !mine.length && chose && plain && h('p.changes-none', icon('check'), `None of the classes on ${many() ? named() : 'your schedule'} changed${oldest ? ` since ${short(oldest.at)}` : ''}.`));
     mountIn(list,
       !found.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { kind.value = ''; query.value = ''; redraw(); query.focus(); } }, 'Show all changes')),
       [...days].map(([d, l]) => h('section', h('h2', noYear(d)), h('ul', l.map((e) => row(e))))),
       rest.length > limit && h('button.btn', { type: 'button', onClick: () => { const was = list.querySelectorAll('li').length; limit += PAGE; draw(); const li = list.querySelectorAll('li')[was]; if (li) { li.tabIndex = -1; li.focus(); } } }, `Show older changes (${rest.length - limit})`),
       texts.length > 0 && h('section.changes-texts', h('h2', 'New descriptions'), h('p.muted', [...new Map(texts.map((e) => [e.title, e])).values()].map((e, i) => { const href = courseHref(e, D); return [i ? ', ' : '', href ? h('a', { href }, e.title) : e.title]; }))));
   }
-  mountIn(el, h('div.page.changes-page', title, top, notes, all.length >= MANY && h('div.changes-filters', query, kind), status, list, end));
+  mountIn(el, h('div.page.changes-page', title, asOf, top, notes, all.length >= MANY && h('div.changes-filters', query, kind), status, list));
   draw();
   const off = store.subscribe((_, what) => { if (/schedule|undo|import|other tab/.test(what)) draw(); });
   return { unmount: off };

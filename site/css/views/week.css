@@ -1,6 +1,6 @@
 /* Week grid (components/week.js). Every selector starts with .week. */
 .week{container-type:inline-size;position:relative;--gap:2px}@media(max-width:700px){.week{--gap:1px}}
-.week-grid{position:relative;display:grid;grid-template-columns:52px repeat(var(--days),minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:light-dark(#fff,color-mix(in srgb,var(--panel),var(--bg) 45%));padding-bottom:8px}
+.week-grid{position:relative;display:grid;grid-template-columns:var(--hours,52px) repeat(var(--days),minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:light-dark(#fff,color-mix(in srgb,var(--panel),var(--bg) 45%));padding-bottom:8px}
 .week-day{font-size:14px;line-height:20px;font-weight:600;text-align:center;padding:6px 0;color:var(--ink);border-bottom:1px solid var(--line);margin-bottom:8px}
 .week-corner{border-bottom:1px solid var(--line);margin-bottom:8px}
 .week-hours{position:relative}.week-hours span{position:absolute;right:8px;transform:translateY(-50%);font-size:12px;color:var(--muted);white-space:nowrap}
@@ -16,13 +16,16 @@
 .week:has(.week-empty) .week-hours{visibility:hidden}
 .week-start{display:none}
 @container (max-width:117px){.week-time{display:none}.week-start{display:block}.week-meta{font-size:12px;line-height:15px}.week-block>span{padding:0 3px 0 9px}.week-title{font-size:12px;line-height:15px}}@container (max-width:90px){.week-clash .week-word{display:none}}
+/* Letters set larger than usual: week.js chooses what fits, and a narrow block runs its name down. */
+.week-probe{position:absolute;visibility:hidden;font-size:20px;line-height:20px}
+.week[data-big]{& .week-block>span{padding:0 3px 0 10px}& .week-block .week-title{font-size:12px;line-height:15px}& .week-block .week-meta{font-size:12px;line-height:15px}& .is-slim .week-time,& .is-slim .week-word{display:none}& .is-slim:not(.is-tall) .week-start{display:block}& .is-tall .week-meta{display:none}& .is-tall>.week-title{padding:0}}
 /* A phone: the only type below 12px on the site. */
 @container (max-width:80px){
   .week-block::before{inset:2px auto 2px 2px;width:2px}.week-block>span{padding:0 1px 0 6px}
   .week-title{font-size:11.5px;line-height:14px}.week-meta{font-size:11px;letter-spacing:-.02em}
 }
 /* Narrow lanes of a clash: the name runs down the block, so that words stay whole. */
-.week .is-tall .week-title{display:block;flex:0 1 auto;align-self:center;max-width:100%;writing-mode:vertical-rl;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:13px;letter-spacing:-.02em;padding:0 0 0 3px}.is-tall :is(.week-meta,.week-flag){display:none}
+.week .is-tall .week-title{display:block;flex:0 1 auto;align-self:center;max-width:100%;writing-mode:vertical-rl;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:13px;letter-spacing:-.02em;padding:0 0 0 3px}.is-tall .week-meta{display:none}.week .is-tall .week-flag{justify-content:center;padding:0 0 2px 5px}.is-tall .week-word{display:none}
 @container (max-width:520px){
   .week-grid{grid-template-columns:36px repeat(var(--days),minmax(0,1fr));padding-right:0}
   .week-day{font-size:12px}
@@ -38,7 +41,7 @@
 .week-t6{--fill:light-dark(#e6ecff,#2d324f);--edge:light-dark(#616cbd,#97a4f3);--text:light-dark(#232849,#e6eafc)}
 .week-t7{--fill:light-dark(#eaf1d4,#31380f);--edge:light-dark(#6f7c2d,#a4b55d);--text:light-dark(#292f07,#e9eedb)}
 /* A clash keeps the color of its class, so that the class is known again on its other days. */
-.week-block.week-clash{border-color:var(--accent)}.week-block.week-more{--fill:var(--accent-bg);border-color:var(--accent);padding:4px 0 0;text-align:center;font-weight:600}.week-more::before{display:none}
+.week-block.week-clash{border:2px solid var(--accent);padding-block:2px}.week-block.week-more{--fill:var(--accent-bg);border-color:var(--accent);padding:4px 0 0;text-align:center;font-weight:600}.week-more::before{display:none}
 .week-clash .week-flag{color:var(--accent)}
 /* Class size and exam, at the foot of a block with room for them */
 .week-foot{margin-top:auto;padding-bottom:4px}.week-foot b{font-weight:600}@container (max-width:117px){.week-foot{display:none}}

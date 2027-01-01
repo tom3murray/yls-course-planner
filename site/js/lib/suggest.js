@@ -9,6 +9,7 @@ import { audit, gaps } from './requirements.js';
 import { effectiveTerm, takenMap, roomOf, totalUnits } from './planops.js';
 import { missingPre, missingPair, repeatOf, siblingOf, subjectOf } from './relations.js';
 import { sizeOf, lastSize } from './sizes.js';
+import { counts } from './filters.js';
 
 /** What a student can choose. units: [least, most]. exams: the most, null for no limit. off: days without class (1 = Monday).
  *  size: 'large' | 'small' | null, for the graded classes we add, or 'both': at least one large and one small graded class on the schedule. noPerm: add no class that needs permission or an application. */
@@ -172,11 +173,12 @@ function forDegree(os, { D, state, term }) {
   const rest = items.filter((i) => REQS[i.id]), met = rest.filter((i) => isMet(i) && here(i)), open = rest.filter((i) => i.status === 'short');
   return [exp && (here(exp) || !isMet(exp)) && `${Math.min(have, exp.need)} of ${exp.need} experiential units`, met.length && `Meets ${list(met.map((i) => REQS[i.id]))}`, open.length && `${capital(list(open.map((i) => REQS[i.id])))} still open`].filter(Boolean).map((t) => t + '.').join(' ');
 }
-/** "You still need Criminal Law, 6 experiential units and Substantial Paper.", for a student whose record we have. '' otherwise. */
-export function stillNeeds(state, D) {
-  if (!state.profile?.start || unknownPast(state, D)) return '';
-  const items = audit(state, D).items, l = items.filter((i) => (REQS[i.id] || i.id === 'exp') && i.status === 'short').map((i) => (i.id === 'exp' ? n(i.need - i.have - i.planned, 'experiential unit') : REQS[i.id]));
-  return l.length ? `You still need ${list(l)}.` : '';
+/** What the degree still needs that a class of next term can meet: [{key, text}], key being a list of its own on the Courses tab (#/next/key). [] for a student whose record we do not have. */
+export function openNeeds(state, D) {
+  if (!state.profile?.start || unknownPast(state, D)) return [];
+  const open = new Map(audit(state, D).items.filter((i) => i.status === 'short').map((i) => [i.id, i])), exp = open.get('exp'), papers = ['saw', 'sp'].filter((k) => open.has(k)), now = D.byTerm.get(D.next).filter((o) => !o.hid && !o.req.includes('first'));
+  return [...['crim', 'pr'].filter((k) => open.has(k)).map((k) => ({ key: k, text: REQS[k] })), exp && { key: 'exp', text: n(exp.need - exp.have - exp.planned, 'experiential unit') }, open.has('ccc') && { key: 'ccc', text: REQS.ccc }]
+    .filter((x) => x && now.some((o) => counts(o, x.key))).concat(papers.length ? { key: 'writing', text: papers.length > 1 ? 'two papers' : REQS[papers[0]] } : []);
 }
 const short = (o) => o.title.split(': ')[0].replace(/^\[(The|A)\] /, '');
 function report({ s, l }, ctx) {
