@@ -37,7 +37,7 @@ function addNow(g, ctx) {
 export const whoTeaches = (g, s, D, term) => whoIn(g, s, D, term);
 /** "Offered 2 of the last 4 springs", where a plan depends on a semester that the course sometimes skips. '' for a term that is posted or past, and where a warning about the same thing stands beside it. */
 export const skips = (g, s, D, term) => ((term && String(term) <= D.next) || ['unlikely', 'no'].includes(P.conflict(g.id, s, null, D)?.level) || P.rareIn(g.id, String(term ?? ''), D) ? '' : someYears(g, s, D));
-/** The same in a few words for a card, one text for each thing to say: ["Probably Amar, 30 to 81, others 102"], ["Romano, 10 to 26; Sanga, 73"], ["10 to 91, depends on professor.", "Offered 2 of the last 4 springs"],
+/** The same in a few words for a card, one text for each thing to say: ["Probably Amar, 30 to 81, 102 with others"], ["Romano, 10 to 26; Sanga, 73"], ["10 to 91, depends on professor.", "Offered 2 of the last 4 springs"],
  *  or for Either ["Fall: Kahan or Shechtman, 16 to 42.", "Spring: Carter, 116 to 123"]. A name without a word is in the catalog, except for Either, which weighs two semesters and leaves out "Probably" to stay short. full: first names too, where there is room. */
 export function whoLine(g, season, D, term, full) {
   const add = (...l) => l.filter(Boolean).join(', '), say = (s, brief) => {
@@ -53,13 +53,13 @@ export function whoLine(g, season, D, term, full) {
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
   return text([f && `Fall: ${f}`, s && `Spring: ${s}`]);
 }
-/** "Probably Parrillo, 82 to 109" -> "Probably Parrillo, 82 to 109 enrolled": the first number on a line says what it counts. */
+/** "Probably Parrillo, 82 to 109, 37 with others" -> "Probably Parrillo, 82 to 109 enrolled, 37 with others": the first number on a line says what it counts. */
 export const sayEnrolled = (t) => (/enroll/.test(t) ? t : t.replace(/(^|, |: )(\d+(?: to \d+)?)(?=$|[,.;])/, '$1$2 enrolled'));
 /** Said after a course moved to a year or a semester: who will probably teach it then, and who it is instead of when the semester changed: " Jolls, 46 to 73 enrolled, instead of Parrillo, 82 to 109.". '' for next semester, which is in the catalog, and for Either. from: where it was. */
 export const whoThen = (g, when, D, from) => {
-  const at = (x) => (/^\d/.test(x) ? seasonOf(x) : x), season = /^\d/.test(when) && when <= D.next ? '' : at(when), was = at(from ?? ''), line = (s) => (['fall', 'spring'].includes(s) ? (whoLine(g, s, D, D.next + 1)[0] ?? '').replace(/\.$|, others [^;]*$/g, '') : '');
-  const t = line(season), old = was === season ? '' : line(was).replace(/^(Probably|Taught by) /, ''); if (!t) return '';
-  return ` ${sayEnrolled(t)}${old && !/^No |^Professor not|^Several|;| or |depends/.test(old) && old !== t.replace(/^(Probably|Taught by) /, '') ? `, instead of ${old}` : ''}.`;
+  const at = (x) => (/^\d/.test(x) ? seasonOf(x) : x), season = /^\d/.test(when) && when <= D.next ? '' : at(when), was = at(from ?? ''), line = (s) => (['fall', 'spring'].includes(s) ? (whoLine(g, s, D, D.next + 1)[0] ?? '').replace(/\.$/, '').replace(/, \d[\d to]* with others$/, '') : '');
+  const t = line(season), old = was === season ? '' : line(was).replace(/^(Probably|Usually|Taught by) /, ''); if (!t) return '';
+  return ` ${sayEnrolled(t)}${old && !/^No |^Professor not|^Several|;| or |depends/.test(old) && old !== t.replace(/^(Probably|Usually|Taught by) /, '') ? `, instead of ${old}` : ''}.`;
 };
 /** The sheet's two halves, always in sight together: the record (who taught the course in each fall and spring, how many enrolled), and the choice that hangs on it.
  *  on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open. secs: the classes listed for next semester. put(term, crn).
@@ -73,7 +73,7 @@ export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], cr
   const years = new Map(); // one row for each school year ahead
   for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t), '', P.conflict(g.id, t, hope?.name, D))] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
   // The record stands beside it, so only the likely professor is worth a word.
-  const expect = (s) => { const c = against[s], who = (whoLine(g, s, D, D.next + 1, true)[0] ?? '').replace(/^Probably /, '').replace(/, others [^;]*$|\.$/, ''); return h('td', c ? h('span.is-conflict', icon('warn'), c.short) : h('b', chance(g.fc?.[s] ?? 0)), who && c?.level !== 'unlikely' && h('span.hg-n', who)); };
+  const expect = (s) => { const c = against[s], who = (whoLine(g, s, D, D.next + 1, true)[0] ?? '').replace(/^Probably /, '').replace(/\.$/, '').replace(/, \d[\d to]* with others$/, ''); return h('td', c ? h('span.is-conflict', icon('warn'), c.short) : h('b', chance(g.fc?.[s] ?? 0)), who && c?.level !== 'unlikely' && h('span.hg-n', who)); };
   const choice = h('div.hg-choice', h('h3', 'When do you want to take it?'), h('table.hg.hg-pick', h('caption.sr-only', 'When do you want to take it?'), h('colgroup', h('col'), h('col'), h('col')),
     h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring'))),
     h('tbody', h('tr.hg-expect', h('th', { scope: 'row' }, 'Our estimate'), expect('fall'), expect('spring')),

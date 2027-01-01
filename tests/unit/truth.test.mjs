@@ -21,8 +21,8 @@ test('every course: the number beside a name is from that person\'s own classes 
       else if (x.size) { const o = s === 'fall' ? 'spring' : 'fall'; assert.match(x.size, new RegExp(` in (a ${o} class|${o} classes)$`), at); assert.equal(x.short, x.size, at); assert.deepEqual(nums(x.size), own(g, o, x.names), at); }
     }
     if (!w.people.length || w.varies) assert.deepEqual(nums(w.size), span(kind(g, s)), at);
-    else if (/with others/.test(w.size)) { assert.ok(w.people.every((x) => !x.size), at); assert.deepEqual(nums(w.size), span(kind(g, s)), at); }
-    else if (w.people.some((x) => own(g, s, x.names).length)) { const l = w.people.flatMap((x) => own(g, s, x.names)); assert.deepEqual(nums(w.size.split(', others ')[0]), [...new Set([Math.min(...l), Math.max(...l)])], at); }
+    else if (/with others/.test(w.size) && !/, [\d to]+ with others$/.test(w.size)) { assert.ok(w.people.every((x) => !x.size), at); assert.deepEqual(nums(w.size), span(kind(g, s)), at); }
+    else if (w.people.some((x) => own(g, s, x.names).length)) { const l = w.people.flatMap((x) => own(g, s, x.names)); assert.deepEqual(nums(w.size.replace(/, [\d to]+ with others$/, '')), [...new Set([Math.min(...l), Math.max(...l)])], at); }
   });
   assert.ok(seen > 600, String(seen));
 });
@@ -33,7 +33,7 @@ test('every course: plan card, sheet and requirement picker say the same names a
     const split = two && (w.listed || (w.varies && !/depends/.test(card[0]))); assert.deepEqual(nums(card[0]), split ? apart : nums(w.size), `${at}: ${card}`);
     if (split && !w.listed) assert.deepEqual([Math.min(...apart), Math.max(...apart)], span(kind(g, s)), at); // two names stand for the whole range only when they cover it
     for (const x of w.people) for (const t of /depends/.test(card[0]) ? [pick] : [card[0], pick]) assert.ok(t.includes(lastName(x.names[0])), `${at}: ${t}`);
-    assert.equal(/taught by/.test(pick), w.word === 'Taught by', at); assert.equal(/^Taught by/.test(card[0]), w.word === 'Taught by', at); assert.equal(/^Probably/.test(card[0]), w.word === 'Probably', at); assert.equal(/probably/.test(pick), w.word === 'Probably', at);
+    assert.equal(/taught by/.test(pick), w.word === 'Taught by', at); assert.equal(/^Taught by/.test(card[0]), w.word === 'Taught by', at); assert.equal(/^Usually/.test(card[0]), w.word === 'Usually', at); assert.equal(/^Probably/.test(card[0]), w.word === 'Probably', at); assert.equal(/probably/.test(pick), w.word === 'Probably', at);
   });
 });
 test('every course: Probably only where we expect the course and the person still teaches here; one team is never "varies"', () => {
@@ -74,7 +74,7 @@ test('how often it runs is said only for a semester it sometimes skips, as the r
 test('the examples that testers found', () => {
   each((g, s, w) => {
     if (g.id === 'business-organizations' && s === 'spring') { assert.equal(w.size, '10 to 91, depends on professor'); assert.deepEqual(whoLine(g, s, D, '202801'), ['10 to 91, depends on professor']); }
-    if (g.id === 'federal-courts' && s === 'fall') assert.deepEqual(whoLine(g, s, D), ['Probably Amar, 30 to 81, others 102']);
+    if (g.id === 'federal-courts' && s === 'fall') assert.deepEqual(whoLine(g, s, D), ['Probably Amar, 30 to 81, 102 with others']);
     if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Offered 2 of the last 4 springs']);
     if (g.id === 'corporate-taxation' && s === 'spring') assert.equal(w.size, '13 in a fall class');
   });

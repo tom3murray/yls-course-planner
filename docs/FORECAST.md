@@ -73,7 +73,7 @@ Limits: no forecast in this test had four terms of one season behind it, so "3 o
 A course that began recently is judged by the whole record, so it looks weaker than it may be. The curve was fitted on these same terms. Leave and visiting plans are not in the data.
 
 ### The professor (`site/js/lib/profhist.js`)
-Three forms: "Probably Stephen Carter"; "Taught by Stephen Carter", which only states the past, where the course is Unlikely that season, or one person or team taught it but too little speaks for a return, or they taught nothing at YLS in the last two terms (no past forecast tests such a name); or that it is not clear yet, with two recent teachers. Every page takes the words and numbers from `whoIn` in `site/js/lib/usual.js`. A name without a word is in the catalog for next semester; a plan card under Either leaves out "Probably" to stay short. "Right" means that one of the people we named taught it.
+Four forms: "Probably Stephen Carter"; "Usually Christine Jolls", where the same people taught it every time, three times or more, but the estimate stays below the mark for "Probably"; "Taught by Stephen Carter", which only states the past, where the course is Unlikely that season, or one person or team taught it but too little speaks for a return, or they taught nothing at YLS in the last two terms (no past forecast tests such a name); or that it is not clear yet, with two recent teachers. Every page takes the words and numbers from `whoIn` in `site/js/lib/usual.js`. A name without a word is in the catalog for next semester; a plan card under Either leaves out "Probably" to stay short. "Right" means that one of the people we named taught it.
 
 | Estimate | On the site | n | We said | Right |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ One rule, wherever a range of class sizes is shown (list of courses, course page
 classes it speaks of whose enrollment we know** (since Fall 2023). For a course, all its classes; for a professor, all of that professor's classes in the course. No class is left out as
 old or unusual, so a range always agrees with the table of past classes, and a test checks that for every course.
 **In the short summaries** (a course's fall or spring in a list, a plan card, the estimate) a named professor leads with their own classes in that semester, and classes of others
-that had 20 students more or fewer are added: "30 to 81, others 102". Where several could teach it and the average class of one is at least 20 students and half as large again as that of another, the range covers
+that had 20 students more or fewer (or 8, when that is also half as large again) are added: "30 to 81, 102 with others". Where several could teach it and the average class of one is at least 20 students and half as large again as that of another, the range covers
 every class of the semester: "10 to 91, depends on professor". One kind of class is left out there when the course has others in that semester: one whose title says that it is for clerks, such as "Federal Courts for
 Federal Clerks". Nothing else in the catalog marks a special section reliably. Numbers from the other semester say so: "15 in a fall class". The plan card and the estimate add "Offered 2 of the last 4 springs" (`someYears`) for a
 semester the course sometimes skips, unless a warning says the same. `tests/unit/truth.test.mjs` holds every course to this.
