@@ -4,7 +4,7 @@ import { meets, seasonOf, termLabel } from './format.js';
 import * as P from './planops.js';
 import { catchesOf, nextCatch } from './catches.js';
 import { dependsOn, paperRecord, repeats, tooFew } from './requirements.js';
-import { missingPre, preText } from './relations.js';
+import { preNote } from './relations.js';
 import { clashesWith } from './schedule.js';
 import { whoIn } from './usual.js';
 
@@ -35,7 +35,7 @@ export function cardNotes(e, term, state, D) {
   const rep = repeats(as, state, D); if (rep) out.push({ text: REPEATS(rep) });
   const on = dependsOn(e, term, state, D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list).length) ? on.text ? [{ text: on.text, clash: !!on.late }] : [] : !said && paper && !few ? [{ text: askPaper(e.tag) }] : [];
   if (term <= D.next) return [...out, ...says.filter((x) => ['clash', 'two'].includes(x.k)).map((x) => ({ ...x, clash: true })), ...(c && only ? [] : asks), ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].map(({ text, clash }) => ({ text, clash }));
-  const rare = !c && P.unsureIn(e.g, term, D, state), pre = missingPre(as, state, D), met = metTogether(e, term, list, D); if (rare) out.push({ text: rare.short }); if (pre.length) out.push({ text: preText(as, pre, D), clash: true }); if (met) out.push({ text: met.short, clash: true });
+  const rare = !c && P.unsureIn(e.g, term, D, state), pre = preNote(as, state, D), met = metTogether(e, term, list, D); if (rare) out.push({ text: rare.short }); if (pre) out.push({ text: pre, clash: true }); if (met) out.push({ text: met.short, clash: true });
   return [...out, ...asks];
 }
 /** A card has one caution: what is wrong with the place first, else the weightiest. The window of the course has the others. */

@@ -136,8 +136,8 @@ export function openScheduleBuilder({ D, store }) {
   const waits = (list) => list.flatMap((t) => { const first = t.crns[0], y = [...out.missed, ...(out.more ?? [])].find((x) => x.word === t.word)?.left?.find((x) => x.o.crn === first && /^is in your plan/.test(x.why)); return y ? [y] : []; });
   function missedBox(list) { // the interests no schedule has: what is possible, and why the rest is not
     const l = out.missed.filter((m) => m.o), asked = l.some((m) => m.asked), left = whys(l); if (!l.length || use.length) return null;
-    const only = l.every((m) => [m.o, ...m.left.map((y) => y.o)].every((o) => list.find((t) => t.word === m.word)?.told.includes(o.crn))), word = quoted(l).join(' or '); // only: no title is about it
-    const top = `${only ? `No class title matches ${word}, so these schedules go without it.` : `None has ${word}.`}${l.map((m) => later(m.word)).filter(Boolean).map((t) => ` ${t}`).join('')}`;
+    const only = l.every((m) => [m.o, ...m.left.map((y) => y.o)].every((o) => list.find((t) => t.word === m.word)?.told.includes(o.crn))), word = quoted(l).join(' or '), kin = l[0].akin; // only: no title is about it. kin: how many have a class that Courses lists as related
+    const top = `${only ? `No class title matches ${word}, so these schedules go without it.` : `None has ${word}${kin && l.every((m) => m.akin === kin) ? `, but ${kin === out.length ? (kin > 1 ? 'each has' : 'it has') : kin > 1 ? `${kin} have` : 'one has'} a related class` : ''}.`}${l.map((m) => later(m.word)).filter(Boolean).map((t) => ` ${t}`).join('')}`;
     return h('div.sg-missed', asked ? asksBox(top, list, only) : h('p', top), left && (asked ? h('details.sg-more', { open: matchMedia('(min-width:761px)').matches }, h('summary', 'Why not the others'), left) : left));
   }
   function asksBox(top, list = read(own.about), only) { // classes that are not open to everyone, where each would fit, and schedules with them at a press

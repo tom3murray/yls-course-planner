@@ -6,7 +6,7 @@ import { chance, nextTermCode, termLabel, seasonOf, lastName, meets } from '../l
 import { recordOf, regularWords, someYears } from '../lib/regular.js';
 import { catchLine, nextCatch } from '../lib/catches.js';
 import { clinicRule } from '../lib/requirements.js';
-import { YEARLONG, sameWords } from '../lib/relations.js';
+import { YEARLONG, preNote, sameWords } from '../lib/relations.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
@@ -211,7 +211,8 @@ export function openPlan(g, { D, store, extra }) {
     const open = openTerms(s), now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id);
     const next = at.terms[0] === D.next, o = next && P.offeringOf(now, D.next, D), remove = () => { const text = removedText(title, g.id, at.terms[0], D, next && NOUN.schedule(D), s), undo = store.update('plan', P.together(D, (x) => { without(x); }, N.edit)); undos.length = 0; close(); toast(text, { label: 'Undo', onClick: undo }); };
     const rule = clinicRule([g.id, P.halfOf(g.id, D)?.id].filter(Boolean), at.terms[0], s, D);
-    mountIn(body, rule && h('p.small', `${rule}.`), !extra?.low && sameWords(g.id, s, D) && h('p.small', icon('warn'), ` ${sameWords(g.id, s, D)}.`), whenChoice(g, D, { span: store.termsOf(), transfer: P.isTransfer(s), on: at.room ? at.season : at.terms[0], terms: open, years: !s.profile.start && askYear(), secs: P.sections(g.id, D.next, D), crn: now?.crn ?? o?.crn, any: want, put, now: next && classNow(o), hope: (at.room || at.terms[0] > D.next) && hopeIn(at),
+    const first = !open.includes(D.next) && !extra?.low && !g.base && preNote({ g: g.id, t: at.terms[0] ?? '999903' }, s, D); // My plan says it in the list under the choice, and a course that runs next semester in that choice
+    mountIn(body, rule && h('p.small', `${rule}.`), first && h('p.small', `${first}.`), !extra?.low && sameWords(g.id, s, D) && h('p.small', icon('warn'), ` ${sameWords(g.id, s, D)}.`), whenChoice(g, D, { span: store.termsOf(), transfer: P.isTransfer(s), on: at.room ? at.season : at.terms[0], terms: open, years: !s.profile.start && askYear(), secs: P.sections(g.id, D.next, D), crn: now?.crn ?? o?.crn, any: want, put, now: next && classNow(o), hope: (at.room || at.terms[0] > D.next) && hopeIn(at),
       note: span && s.profile.start ? h('p.small', span.text, h('button.btn.link', { type: 'button', onClick: () => { const { undo } = span; span = null; undo(); draw(); body.querySelector('.hg-ask+div button')?.focus({ preventScroll: true }); } }, 'Change')) : s.profile.start && !open.length && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')) }),
       extra?.low?.(draw),
       sheetFoot((at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: remove }, next ? `Remove from my schedule${at.terms.length > 1 ? ' and plan' : ''}` : 'Remove from plan'), undos, () => close()));

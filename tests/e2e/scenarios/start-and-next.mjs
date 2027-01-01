@@ -269,6 +269,12 @@ export default {
     const week = s.page.locator('.week-block'), marked = async (o) => (await week.evaluateAll((e, id) => e.filter((x) => x.dataset.key.startsWith(id + '/')).map((x) => x.getAttribute('aria-label')), o.id)); // the week marks what is not sure yet
     if (l[0].m.length) assert.ok((await marked(l[0])).every((x) => /not confirmed/.test(x))); if (l[2].m.length) assert.ok((await marked(l[2])).every((x) => !/not confirmed/.test(x)));
   },
+  async 'the builder: a class on a waitlist may not come, a related class is no missing interest, and a prerequisite is said before adding'(t) {
+    const il = nextOfferings.find((x) => x.title === 'International Law' && x.en === 'open'), need = nextOfferings.find((x) => /^White Collar/.test(x.title)); if (!il || !need) return;
+    const s = await t.open({ state: { ...on([il.crn]), profile: { start: '202603', grad: '202901' }, bids: { [next]: { status: { [il.crn]: 'wait' } } }, prefs: { suggest: { own: { about: 'civil rights' } } } } }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await more(p, 'Build a schedule for me');
+    const first = d.locator('.sg-card').first(); await first.getByText(/^1[2-6] units even without International Law/).waitFor(); await first.getByText(/Related to “civil rights”: /).waitFor(); await d.getByText(/None has “civil rights”, but .* a related class\./).waitFor(); assert.doesNotMatch(await d.innerText(), /Goes without “civil rights”/); await d.getByRole('button', { name: 'Close' }).click(); await d.waitFor({ state: 'detached' });
+    for (const route of ['next', 'courses']) { await s.goto(route); const box = p.locator('main').getByRole('searchbox').first(); await box.waitFor({ timeout: 15000 }); await box.fill('white collar'); await p.getByText(/^Usually needs Criminal Law and Administration or Criminal Procedure first$/).first().waitFor(); }
+  },
   async 'dashed means no confirmed seat: the week says so, and from the first answer on only "In" is solid'(t) {
     const of = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open' && o.m.length), ev = of(/^Evidence$/), crim = of(/^Criminal Law and Admin/), limited = nextOfferings.find((o) => o.en === 'limited' && o.m.length && !o.hid && !clashesWith(o, [ev, crim]).length);
     for (const width of [1366, 390]) {

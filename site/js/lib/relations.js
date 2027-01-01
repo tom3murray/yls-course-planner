@@ -1,5 +1,5 @@
 // What a course depends on: prerequisites, a first clinic, the other half of a clinic, and repeats. Pure functions, no DOM.
-// The fields come from scripts/relations.mjs (group pre, preAny, base; offering pair, yl). A missing field means none.
+// The fields come from scripts/relations.mjs (group pre, preAny, near, know, rec, recWith, base; offering pair, yl). A missing field means none.
 import { picksOf, AGAIN, isTransfer } from './store.js';
 import { andList, termLabel } from './format.js';
 
@@ -22,20 +22,24 @@ const familyOf = (g, D) => { // the course itself and, for a clinic, its other h
   const s = stem(x.title); return new Set([g, ...D.groups.filter((y) => stem(y.title) === s && !/^advanced/i.test(y.title)).map((y) => y.id)]);
 };
 const met = (g, before, state, D, t) => {
-  for (const x of family(g, D)) if (before.has(x)) return true;
-  if (g === 'criminal-law-and-administration' && state.profile?.credit?.crim) return true;
-  const start = state.profile?.start; // everyone past the first term has taken its required courses
-  return !!start && start < t && !!D.group.get(g)?.off?.some((o) => o.req.includes('first'));
+  const k = sameKey(g, D); for (const x of family(g, D)) if (before.has(x)) return true; if (k) for (const x of before) if (sameKey(x, D) === k) return true; // the same course under another name is enough
+  if (k === 'crim' && state.profile?.credit?.crim) return true; const start = state.profile?.start; if (!start || start >= t || !D.group.get(g)?.off?.some((o) => o.req.includes('first'))) return false;
+  return k === 'crim' || (k === 'torts' && !isTransfer(state)) ? givenTo(state) === FIRST[k] : true; // everyone past the first term has its courses, but which of these two it held depends on the year
 };
-
-/** The one wording for a prerequisite. l: what missingPre() gave. A clinic has its own name here too, without "Seminar". */
-export const preText = (o, l, D) => { const names = l.map((g) => g.title.replace(/: Seminar$/, '')); return `Usually needs ${D.group.get(o.g)?.preAny ? names.join(' or ') : andList(names)} first`; };
-/** Courses the catalog says must come in an EARLIER term and that the student has not placed before o.t. */
+/** Courses the catalog says must come in an EARLIER term (or the same one, where it says that this is enough) and that the student has not placed by then. What is no course of ours, such as introductory economics, we cannot see, so it is always among them. */
 export function missingPre(o, state, D) {
-  const g = D.group.get(o.g); if (!g?.pre?.length && !g?.base) return [];
-  const before = new Set(coursesIn(state, D).filter((x) => x.t < o.t).map((x) => x.g)), need = [...(g.base ? [g.base] : []), ...(g.pre ?? [])];
-  const miss = need.filter((x) => D.group.has(x) && !met(x, before, state, D, o.t));
-  return (g.preAny && miss.length < need.length ? [] : miss).map((x) => D.group.get(x));
+  const g = D.group.get(o.g); if (!g?.pre?.length && !g?.base && !g?.know) return [];
+  const before = placed(o, state, D, g.near), need = [...(g.base ? [g.base] : []), ...(g.pre ?? [])], miss = need.filter((x) => D.group.has(x) && !met(x, before, state, D, o.t));
+  return [...(g.preAny && miss.length < need.length ? [] : miss).map((x) => D.group.get(x)), ...(g.know ? [{ title: g.know }] : [])];
+}
+const placed = (o, state, D, near) => new Set(coursesIn(state, D).filter((x) => x.t < o.t || (near && x.t === o.t && x.g !== o.g)).map((x) => x.g));
+const names = (l, any) => { const all = l.map((g) => g.title.replace(/: Seminar$/, '')), head = (x) => x.split(': ')[0], t = any ? [...new Set(all.map((x) => (all.filter((y) => head(y) === head(x)).length > 1 ? head(x) : x)))] : all; return !any ? andList(t) : t.length < 3 ? t.join(' or ') : `${t.slice(0, -1).join(', ')}, or ${t.at(-1)}`; }; // a clinic has its own name here too, without "Seminar". Either Criminal Procedure is "Criminal Procedure"
+/** The one wording for a prerequisite. l: what missingPre() gave. */
+export const preText = (o, l, D) => { const g = D.group.get(o.g); return `Usually needs ${names(l, g?.preAny)} ${g?.near ? 'before or in the same term' : 'first'}`; };
+/** What a class asks to have been taken before, as every page says it: what it needs, else what it only advises. '' when nothing is missing. */
+export function preNote(o, state, D) {
+  const l = missingPre(o, state, D); if (l.length) return preText(o, l, D); const g = D.group.get(o.g); if (!g?.rec) return '';
+  const before = placed(o, state, D, g.recWith), miss = g.rec.filter((x) => D.group.has(x) && !met(x, before, state, D, o.t)).map((x) => D.group.get(x)); return miss.length ? `${names(miss)} ${g.recWith ? 'in the same term' : 'first'} is advised, not required` : '';
 }
 /** The other half that must be taken in the same term. Several results are alternatives: any one is enough. picks: crns or offerings. */
 export function missingPair(o, picks, D) {
@@ -55,12 +59,14 @@ const FIRST = { torts: 'torts-and-regulation-i', crim: 'criminal-law-and-adminis
 const needOf = (g) => Object.keys(FIRST).find((k) => g.id === FIRST[k] || g.off?.some((o) => o.req?.includes(k)));
 // 2. Its description names the other one: "Students who have taken Statutory Interpretation in the Regulatory State are not eligible to take this course" (Legislation), and "this course is a substitute for the advanced course in Legislation".
 const STATED = [['legislation', 'statutory-interpretation-in-the-regulatory-state']];
+/** Which of the two the school gave this student in the first term: the id, or false when only the student knows. In Fall 2024 it was either one (lib/planops.js, requiredOf). */
+const givenTo = (state) => { const { start } = state.profile ?? {}; return !!start && !isTransfer(state) && !away(state, start) && (start >= '202503' ? FIRST.torts : start < '202403' && FIRST.crim); };
 const sames = new WeakMap(); // worked out once for a catalog: group id -> what it shares with the courses that are the same
 const sameKey = (gid, D) => { let m = sames.get(D); if (!m) { sames.set(D, m = new Map()); for (const g of D.groups) { const k = needOf(g) ?? STATED.find((l) => l.includes(g.id))?.[0]; if (k) m.set(g.id, k); } } return m.get(D.group.get(gid)?.id ?? gid); };
 /** The same course as `gid` under another name that the student has in a term, the earliest first: {g, t}, or null. The first term of a student who has not listed it holds its assigned Torts or Criminal Law. */
 export function sameIn(gid, state, D) {
   const k = sameKey(gid, D); if (!k) return null; const { start } = state.profile ?? {}, id = D.group.get(gid)?.id ?? gid, all = coursesIn(state, D);
-  const given = start && start < D.next && !isTransfer(state) && !away(state, start) && !all.some((x) => x.t === start) && (start >= '202503' ? FIRST.torts : start < '202403' && FIRST.crim); // in Fall 2024 it was either one (lib/planops.js, requiredOf)
+  const given = start && start < D.next && !all.some((x) => x.t === start) && givenTo(state);
   return [...all, ...(given ? [{ g: given, t: start }] : [])].filter((x) => (D.group.get(x.g)?.id ?? x.g) !== id && sameKey(x.g, D) === k).sort((a, b) => a.t.localeCompare(b.t))[0] ?? null;
 }
 /** "You took Torts and Regulation I in Fall 2026", "Torts and Regulation is in your plan for Fall 2027", or '' when no other course is the same as this one. */
