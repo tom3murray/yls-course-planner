@@ -12,8 +12,8 @@ export const windowOf = (s, D) => covered(D).filter((t) => seasonOf(t) === s).sl
 /** The first of the last four main terms: whoever taught nothing since is not named any more. */
 export const since = (D) => covered(D).slice(-LAST)[0] ?? '';
 
-/** All classes of a course, oldest first: its own and, for one that was divided or renamed by halves (g.was), those from before, when the two were one. The history shows the same. */
-export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < off[0]?.t), ...off] : off; };
+/** All classes of a course, oldest first: its own and, for one that was divided or renamed by halves (g.was), those from before, when the two were one. The history shows the same. since: its first listing, where that is older than what core.json holds. */
+export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < (g.since ?? off[0]?.t)), ...off] : off; };
 
 function side(s, on, D, older) {
   const all = covered(D), win = windowOf(s, D), first = on[0], began = !older && !!first && win.length > 0 && first >= win[0] && (all[0] < first || !!D.goesBack); // its first listing ever is inside the window, and the catalog reaches further back

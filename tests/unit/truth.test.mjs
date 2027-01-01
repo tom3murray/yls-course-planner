@@ -1,7 +1,7 @@
 // Whom every page names for a course in a fall or spring, and the numbers beside them. Checked on every course in the real data, against the offerings and the enrollment file themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { lastName } from '../../site/js/lib/format.js'; import { lastSaid, lastSizes, personSaid, sizeIn, whoIn } from '../../site/js/lib/usual.js';
-const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, SIDES = ['fall', 'spring'];
+const J = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, SIDES = ['fall', 'spring'];
 const season = (o) => (o.t.endsWith('3') ? 'fall' : 'spring'), n = (o) => E[o.t]?.[o.crn]?.[0] ?? 0, first = (o) => o.req.includes('first'), terms = [...new Set(D.offerings.map((o) => o.t))].sort(), win = (s) => terms.filter((t) => season({ t }) === s).slice(-4), from = terms.slice(-4)[0];
 const held = (o) => n(o) || (o.cap ?? 0), small = (o, g) => first(o) && held(o) > 0 && held(o) <= 22 && g.off.some((x) => first(x) && held(x) >= 40);
 // the classes that a student choosing courses can compare

@@ -1,7 +1,7 @@
 // A clinic's seminar and fieldwork are taken together: on the plan one half brings the other along, and nothing else moves.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import * as N from '../../site/js/lib/nextterm.js'; import { blank } from '../../site/js/lib/store.js';
-const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), S = 'housing-clinic-seminar', F = 'housing-clinic-fieldwork', A = '202803', B = '202901';
+const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), S = 'housing-clinic-seminar', F = 'housing-clinic-fieldwork', A = '202803', B = '202901';
 const state = () => { const s = blank(); s.profile.start = '202603'; s.profile.grad = '202901'; return s; }, at = (s, g) => Object.entries(s.plan).filter(([, l]) => l.some((e) => e.g === g)).map(([t]) => t).join() || P.roomOf(s, D).find((e) => e.g === g)?.season || '';
 const add = (g, t, x) => (s) => N.edit(s, t, D, (l) => { l.push({ g, ...x }); }), cut = (g, t) => (s) => N.edit(s, t, D, (l) => { l.splice(l.findIndex((e) => e.g === g), 1); }), want = (g, k) => (s) => P.editRoom(s, D, (l) => P.putIn(l, { g }, k)), go = (s, fn) => P.together(D, fn, N.edit)(s);
 test('every pair names each other, and an ordinary course has none', () => {

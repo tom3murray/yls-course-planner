@@ -2,7 +2,7 @@
 // Checked on every course against the offerings and the enrollment file, without the helpers of the site. That core.json is a true copy of the catalog is checked by tests/data-integrity.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { sizeOf, useSizes } from '../../site/js/lib/sizes.js'; import { historyOf } from '../../site/js/components/history.js'; import { recordOf } from '../../site/js/lib/record.js';
-const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms;
+const J = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms;
 const main = D.terms.map((t) => t.code).filter((t) => /0[13]$/.test(t)).sort(), side = (t) => (t.endsWith('3') ? 'fall' : 'spring'), cells = (g) => historyOf(g, D).flatMap((r) => [r.fall, r.spring]).filter(Boolean);
 const whole = (g) => D.groups.find((x) => x.id === g.was), ids = (l) => l.map((o) => o.t + o.crn).sort();
 

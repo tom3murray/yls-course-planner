@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
 import { audit } from '../../site/js/lib/requirements.js'; import { oneClinic } from '../../site/js/components/reqs.js'; import { catchesOf, sound } from '../../site/js/lib/catches.js'; import { cardNotes } from '../../site/js/lib/plannotes.js';
 import { wayIn, datesFor } from '../../site/js/lib/bids.js'; import { taughtIn } from '../../site/js/views/prof.js';
-const json = (f) => JSON.parse(readFileSync(new URL(`../../site/data/${f}.json`, import.meta.url), 'utf8')), D = indexCore(json('core')), descs = json('desc-202701');
+const json = (f) => JSON.parse(readFileSync(new URL(`../fixtures/${f}.json`, import.meta.url), 'utf8')), D = indexCore(json('core')), descs = json('desc-202701');
 const CMI = 'challenging-mass-incarceration-clinic-seminar', CMIF = 'challenging-mass-incarceration-clinic-fieldwork', RE = 'legal-assistance-reentry-clinic', NEXT = '202701';
 const state = (x) => ({ ...blank(), profile: { start: '202603', grad: '202901' }, ...x }), of = (g, t = NEXT) => P.sections(g, t, D)[0], pair = (a, b, t = '202703', s = state()) => P.clinicPair(a, t, [b], s, D);
 const picked = (...gs) => state({ sched: { [NEXT]: { active: 0, list: [{ name: 'A', picks: gs.map((g) => of(g).crn) }] } } }), two = (g, s) => catchesOf(of(g), { D, state: s, html: '' }).find((x) => x.k === 'two');

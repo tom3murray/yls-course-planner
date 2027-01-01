@@ -18,7 +18,7 @@ test('a clock that is wrong is put right by the server, and only by more than a 
   assert.equal(setClock(t0 + 400 * 864e5), true); assert.equal(off(), 400); assert.notEqual(yaleDay(), yaleDay(t0)); assert.equal(setClock(t0, true), true); assert.equal(off(), 0);
 });
 
-const json = (f) => JSON.parse(readFileSync(new URL('../../' + f, import.meta.url), 'utf8')), E = json('site/data/enrollment.json').terms, codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'];
+const json = (f) => JSON.parse(readFileSync(new URL('../../' + f, import.meta.url), 'utf8')), E = json('tests/fixtures/enrollment.json').terms, codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'];
 const moved = (n) => { const core = structuredClone(json('tests/fixtures/core.json')); let t = core.terms.at(-1).code; core.sizes = null; for (let i = 0; i < n; i++) { t = nextTermCode(t); core.terms.push({ code: t, label: t, season: t.endsWith('03') ? 'fall' : 'spring', year: +t.slice(0, 4) }); core.offerings.push(...core.offerings.filter((o) => o.t === String(+t - 100)).map((o) => ({ ...o, id: undefined, t }))); } core.next = t; return indexCore(JSON.parse(JSON.stringify(core))); };
 test('class sizes: a school year without new ones and nothing is ordered, filtered or said by them, while each still shows its term', () => {
   useSizes(Object.fromEntries(Object.entries(E).filter(([t]) => codes.slice(0, 7).includes(t)))); try {

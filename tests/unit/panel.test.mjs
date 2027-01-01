@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { personSaid, sizeSaid, whoIn } from '../../site/js/lib/usual.js';
 import { limitOf } from '../../site/js/components/offer.js'; import { usualOf } from '../../site/js/components/coursepane.js'; import { curve } from '../../site/js/lib/honors.js'; import { lastSize, lastWords } from '../../site/js/lib/sizes.js'; import { asksFor, wayIn } from '../../site/js/lib/bids.js'; import { wayOf } from '../../site/js/lib/catches.js';
 import { recordOf } from '../../site/js/lib/record.js'; import { workLine } from '../../site/js/components/details.js'; import { lawPage } from '../../site/js/lib/lawpages.js'; import { lastName } from '../../site/js/lib/format.js'; import { blank } from '../../site/js/lib/store.js';
-const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, texts = J(`desc-${D.next}.json`), now = D.byTerm.get(D.next), today = '2027-01-01';
+const J = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, texts = J(`desc-${D.next}.json`), now = D.byTerm.get(D.next), today = '2027-01-01';
 
 test('a class size beside a professor is their own, or says whose it is', () => {
   useSizes(E); let borrowed = 0; try {

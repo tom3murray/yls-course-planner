@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { seatsOf, usualOf } from '../../site/js/components/coursepane.js';
 import { entryKind, entryWord } from '../../site/js/lib/catches.js'; import { units, workWords } from '../../site/js/lib/format.js'; import { halfOf } from '../../site/js/lib/planops.js';
-const file = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')); useSizes(await file('enrollment.json'));
+const file = async (f) => JSON.parse(await readFile(new URL(`../fixtures/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')); useSizes(await file('enrollment.json'));
 
 test('“Usually” is said only of what more than half of the classes had, and of no seats that are gone', () => {
   for (const g0 of D.groups.filter((x) => x.off.length > 1)) { const ran = [...new Set(g0.off.map((o) => o.t))].slice(-4), g = { ...g0, off: g0.off.filter((o) => ran.includes(o.t)) }; // the last four terms it ran

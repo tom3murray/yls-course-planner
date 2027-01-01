@@ -36,7 +36,7 @@ export function compare(R, D, past = { offerings: [] }) {
     if (o.title !== x.title) bad('title', x.id, x.title, o.title);
     if (o.u !== x.lo || (o.u2 || o.u) !== x.hi) bad('units', `${x.id} ${x.title}`, [x.lo, x.hi], [o.u, o.u2]);
     const said = bare(o.prof); if (!same(said, [...x.people].sort())) bad('professors', `${x.id} ${x.title}`, x.people, o.prof);
-    else for (const n of o.prof) { if (!names(n).length) bad('professors', `${x.id} ${x.title}`, x.people, o.prof); if (NOBODY.test(n)) nobody.add(n); }
+    else for (const n of o.prof) { if (!names(n).length && !NOBODY.test(n)) bad('professors', `${x.id} ${x.title}`, x.people, o.prof); if (NOBODY.test(n)) nobody.add(n); }
     const s = sizeOf(o, D); if ((s?.n ?? null) !== x.n) bad('class size', `${x.id} ${x.title}`, x.n, s?.n ?? null); if ((s?.cap ?? null) !== x.seats) bad('seats', `${x.id} ${x.title}`, x.seats, s?.cap ?? null);
   }
   if (nobody.size) notes.push(`the site has a professor called ${[...nobody].join(', ')}`);

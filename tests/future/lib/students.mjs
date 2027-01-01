@@ -24,9 +24,9 @@ function check(who, s) {
     const l = N.entriesOf(s, x.t, D), here = l.some((e) => e.g && (canon(e.g) === g || (x.crn && e.crn === x.crn))); // a class that got a new title is still the class that was chosen
     if (x.kind === 'pick' && x.t < D.next) { if (x.at || book.reused?.includes(`${x.t}-${x.crn}`) && D.offering.get(`${x.t}-${x.crn}`).title !== x.title) continue; if (!here) bad('a class that was taken is not in the finished term', x); else if (!s.sched[x.t]?.done) bad('a finished term is not marked as taken', x); continue; }
     if (x.kind === 'plan' && x.t < D.next) { if (!here && !S.picksOf(x.t, undefined, s).length) bad('a planned course is gone from a finished term without a schedule', x); continue; } // once there was a schedule, a planned course that was not on it was not taken
-    if (x.kind === 'plan' && !here) { const on = S.onNext(s); if (!on.has(g)) bad('a planned course is gone', x); } // on next semester's schedule it leaves its later term, by design
+    if (x.kind === 'plan' && !here) { const on = S.onNext(s); if (Object.values(s.sched[D.next]?.other ?? {}).some((o) => canon(o) === g)) notes.push('a number was given to another course, and the Schedule tab asks'); else if (!on.has(g)) bad('a planned course is gone', x); } // on next semester's schedule it leaves its later term, by design
   }
-  for (const [t, l] of Object.entries(s.plan)) for (const e of l) if (e.g && !D.group.has(e.g) && !D.old?.has(e.g)) problems.push(`${who.name}: a course of ${termLabel(t)} has no name any more: ${e.g}`);
+  for (const [t, l] of Object.entries(s.plan)) for (const e of l) if (e.g && !D.group.has(e.g) && !D.old?.has(e.g)) if (e.crn && t < D.next && D.term.has(t) && !D.offering.has(`${t}-${e.crn}`)) notes.push('a class was canceled, the student never took it off, and the finished term still lists it, without a name'); else problems.push(`${who.name}: a course of ${termLabel(t)} has no name any more: ${e.g}`);
 }
 /** Everything My plan and the Schedule page ask of the planning code. It may not fail or print a hole. */
 function read(who, s) {

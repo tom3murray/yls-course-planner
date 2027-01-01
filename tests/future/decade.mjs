@@ -25,11 +25,11 @@ export async function decade({ stopped = false, years = 10, seed = 2037, browser
 
   /** One day: build, check, recount, the decision on the next semester, the students, and now and then the pages. */
   const day = async (d, what, more = []) => {
-    const bad = [...more], b = await w.build(d); bad.push(...b.problems);
+    const bad = [...more], b = await w.build(d, () => onDay(d, 'tests/future/lib/students.mjs', [dir, people])); bad.push(...b.problems);
     if (b.next) {
       bad.push(...nextProblems({ day: d, was, next: b.next, posted, calendar: w.calendar, usualSize: 200 })); was = b.next;
       const c = await compareWorld({ raw: w.raw, out: w.out }); const same = identity(cat, c.D); missed = same.missed; bad.push(...c.problems, ...same.problems); for (const n of c.notes) if (!seen.has(n)) { seen.add(n); say('    note: ' + n); }
-      const s = await onDay(d, 'tests/future/lib/students.mjs', [dir, people]); let r; try { r = JSON.parse(s.out.trim().split('\n').at(-1)); } catch { r = { problems: ['the planning code stopped: ' + s.out.slice(-500)] }; } bad.push(...r.problems);
+      const s = b.more; let r; try { r = JSON.parse(s.out.trim().split('\n').at(-1)); } catch { r = { problems: ['the planning code stopped: ' + s.out.slice(-500)] }; } bad.push(...r.problems); for (const n of r.notes ?? []) if (!seen.has(n)) { seen.add(n); say('    note: ' + n); }
       if (browser && BROWSER_ON.includes(d)) { const { pages } = await import('./lib/pages.mjs'), p = await pages({ dir, day: d, students: read(people), say }); bad.push(...p); }
     }
     rows.push({ day: d, next: b.next, ...b.sizes, terms: b.terms?.length }); const fresh = bad.filter((x) => !problems.some((p) => p.text === x));

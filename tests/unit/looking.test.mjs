@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { makeSearch, SUBJECTS } from '../../site/js/lib/search.js';
 import { studentsAYear } from '../../site/js/lib/longfilters.js'; import { halfOf } from '../../site/js/lib/planops.js'; import { about, whoTeaches } from '../../site/js/views/profs.js';
-const read = (f) => JSON.parse(readFileSync(new URL(`../../site/data/${f}.json`, import.meta.url), 'utf8')), D = indexCore(read('core')), S = makeSearch(D);
+const read = (f) => JSON.parse(readFileSync(new URL(`../fixtures/${f}.json`, import.meta.url), 'utf8')), D = indexCore(read('core')), S = makeSearch(D);
 test('students a year: everyone in the past classes by the school years, without the coming term and without first-year classes', () => {
   const T = ['202503', '202601', '202603', '202701'].map((code) => ({ code })), o = (t, crn, req = []) => ({ id: `${t}-${crn}`, t, crn, g: 'x', prof: [], req }), X = { next: '202703', terms: [...T, { code: '202703' }], term: new Map(), offering: new Map() };
   useSizes({ 202503: { 1: [60, 0], 2: [20, 0] }, 202601: { 3: [40, 0] }, 202701: { 9: [5, 0] }, 202703: { 4: [500, 0] } });

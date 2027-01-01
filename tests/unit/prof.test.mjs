@@ -29,7 +29,7 @@ test('a professor page names every term of the last four falls and springs in wh
   }
 });
 test('the size beside a course is that of a class of their own, in the year it names', () => {
-  const E = JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms; useSizes(E); let n = 0;
+  const E = JSON.parse(readFileSync(new URL('../fixtures/enrollment.json', import.meta.url))).terms; useSizes(E); let n = 0;
   try { for (const p of D.profs) for (const s of SIDES) for (const x of taughtIn(p, s, D)) if (x.size) { n++; for (const k of x.size.n.match(/\d+/g)) assert.ok(D.offerings.some((o) => o.t === x.size.t && o.prof.includes(p.name) && E[o.t]?.[o.crn]?.[0] === +k), `${p.name}: ${x.title}`); assert.ok(x.size.when.endsWith(x.size.t.slice(0, 4))); } } finally { useSizes(null); }
   assert.ok(n > 300, String(n));
 });

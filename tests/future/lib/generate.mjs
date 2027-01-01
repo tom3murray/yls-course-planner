@@ -25,6 +25,7 @@ export class Catalog {
       for (const s of ['fall', 'spring']) from[s] ??= from[s === 'fall' ? 'spring' : 'fall'] ?? [];
       for (const x of c.classes) this.truth.set(x.id, c.key); return { key: c.key, title: null, habit, from };
     }).filter((c) => c.from.fall.length);
+    for (const c of this.courses) { const name = c.from.fall[0].row.title; if (/clinic|fieldwork/i.test(name)) c.clinic = name.replace(/\b(clinic|seminar|fieldwork)\b.*$/i, '').replace(/[^a-z]/gi, '').toLowerCase(); } for (const c of this.courses) c.half = !!c.clinic && /fieldwork/i.test(c.from.fall[0].row.title) && this.courses.some((x) => x !== c && x.clinic === c.clinic && !/fieldwork/i.test(x.from.fall[0].row.title));
     this.profs = [...R.people.keys()];
   }
   rnd() { let t = (this.seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -35,9 +36,9 @@ export class Catalog {
   /** What changes before a term is posted. */
   #live(t) {
     const s = season(t), runs = (c) => c.habit[s] && !c.gone, pool = () => { let c; do c = this.some(this.courses); while (c.gone || !runs(c) || c.from[s].length > 3 || c.from[s][0].row.reqs.includes('First Term JD')); return c; }, titleOf = (c) => c.title ?? c.from[s][0].row.title;
-    for (const c of this.courses) if (!c.gone && this.rnd() < 0.025) { c.gone = t; this.happened(t, 'stopped', { key: c.key }); }
+    for (const c of this.courses) if (!c.gone && !c.half && this.rnd() < 0.025) for (const x of [c, ...this.courses.filter((x) => x.half && x.clinic === c.clinic)]) { x.gone ??= t; this.happened(t, 'stopped', { key: x.key }); } // a clinic stops with its fieldwork
     for (let k = 0; k < 3; k++) { // small edits of a title: the same course to any reader
-      const c = pool(), was = titleOf(c), now = this.some([(x) => (/ and /.test(x) ? x.replace(' and ', ' & ') : x + '.'), (x) => (/: /.test(x) ? x.replace(/: +/, ' - ') : x + ' '), (x) => (/,/.test(x) ? x.replace(/,/g, '') : x.replace(' ', '\u00a0')), (x) => (/ Law\b/.test(x) ? x.replace(/ Law\b/, ' Laws') : x.replace(/^(The )?/, (y) => (y ? '' : 'The ')))])(was);
+      const c = pool(), was = titleOf(c), now = this.some([(x) => (/ and /.test(x) ? x.replace(' and ', ' & ') : x + '.'), (x) => (/: /.test(x) ? x.replace(/: +/, ' - ') : x + ' '), (x) => (/,/.test(x) ? x.replace(/,/g, '') : x.replace(' ', '\u00a0')), (x) => (/ Law\b/.test(x) ? x.replace(/ Law\b/, ' Laws') : x.replace(/^(The )?/, (y) => (y || /^\[The\]/i.test(x) ? '' : 'The ')))])(was);
       c.title = now; this.happened(t, 'small retitle', { key: c.key, was, now }); }
     { const c = pool(), was = titleOf(c); c.title = this.fresh(); this.happened(t, 'new title', { key: c.key, was, now: c.title }); } // the same course under a truly different title
     if (this.rnd() < 0.35) { const c = pool(), was = titleOf(c); c.gone = t; for (const part of ['Direct Representation', 'Policy and Research']) { const n = { key: `${c.key}|${part}`, was: c.key, title: `${was}: ${part}`, habit: { ...c.habit }, from: copy(c.from) }; this.courses.push(n); } this.happened(t, 'divided', { key: c.key, was }); }
@@ -51,13 +52,13 @@ export class Catalog {
 
   /** One whole term as Yale would post it. size: 1 is the usual number of classes. exams: first and last day. -> {term, label, courses, exams} */
   term(t, { size = 1, exams = [t.endsWith('03') ? `${t.slice(0, 4)}-12-08` : `${t.slice(0, 4)}-05-03`] } = {}) {
-    const s = season(t), y = +t.slice(0, 4), out = [], ex = [], used = new Set(), before = this.crns.get(`${y - 1}${t.slice(4)}`) ?? [], older = this.crns.get(`${y - 2}${t.slice(4)}`) ?? [];
+    const s = season(t), y = +t.slice(0, 4), ran = {}, out = [], ex = [], used = new Set(), before = this.crns.get(`${y - 1}${t.slice(4)}`) ?? [], older = this.crns.get(`${y - 2}${t.slice(4)}`) ?? [];
     const crnOf = () => { for (;;) { const c = this.rnd() < 0.15 && before.length ? this.some(before) : this.rnd() < 0.15 && older.length ? this.some(older) : String(20000 + Math.floor(this.rnd() * 19999)); if (!used.has(c)) { used.add(c); return c; } } }; // numbers come back from earlier years, on other classes
     if (s !== 'summer') this.#live(t);
     const add = (c, { row, exam }) => {
       const x = copy(row), crn = crnOf(); Object.assign(x, { crn, status: 2, updated: `${y}-01-01T00:00:00Z` }); if (c.title) x.title = c.title; if (this.rnd() < 0.08 && !/First Term/.test(x.reqs.join())) x.instructors = this.some(this.profs); if (this.rnd() < 0.02) { x.uLo = 2; x.uHi = 4; }
       out.push(x); this.truth.set(`${t}-${crn}`, c.key); if (exam) { const e = { ...exam, crn }, days = Math.round((Date.parse(exams[0]) - Date.parse(firstExam(exam.start))) / 864e5); for (const k of ['start', 'end']) if (e[k] > '2000') e[k] = shift(e[k], days); ex.push(e); } };
-    for (const c of this.courses) { const h = c.habit[s === 'summer' ? 'spring' : s]; if (!h || c.gone) continue; if (c.due !== t && !(typeof h === 'object' ? y % h.every === h.year : this.rnd() < h * Math.min(1, size))) continue; if (c.once) c.gone = t; for (const x of c.from[s === 'summer' ? 'spring' : s]) add(c, x); if (s === 'summer' && out.length > 7) break; }
+    for (const c of this.courses) { const h = c.habit[s === 'summer' ? 'spring' : s]; if (!h || c.gone) continue; if (c.clinic) ran[c.clinic] ??= this.rnd(); if (c.due !== t && !(typeof h === 'object' ? y % h.every === h.year : (c.clinic ? ran[c.clinic] : this.rnd()) < h * Math.min(1, size))) continue; if (c.once) c.gone = t; for (const x of c.from[s === 'summer' ? 'spring' : s]) add(c, x); if (s === 'summer' && out.length > 7) break; }
     while (size > 1 && out.length < this.size * size) { const c = this.some(this.courses.filter((x) => !x.gone)), title = this.fresh(); add({ key: `extra ${t} ${out.length}`, title }, { row: { ...c.from.fall[0].row, reqs: [], short: title.slice(0, 30), num: String(26000 + out.length), instructors: this.person(), desc: `This course considers ${title.toLowerCase()}.` } }); } // more courses than ever, each of its own
     if (s !== 'summer') this.#odd(t, out); this.crns.set(t, out.map((c) => c.crn)); const r = { term: t, label: label(t), courses: out.sort((a, b) => a.crn.localeCompare(b.crn)), exams: ex }; return r;
   }

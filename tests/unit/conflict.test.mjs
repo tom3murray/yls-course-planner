@@ -1,7 +1,7 @@
 // Does a semester fit a course and the professor hoped for? Checked on every course in the real data against the offerings themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { hopeable, lastTaught, teachesHere } from '../../site/js/lib/profhist.js'; import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js';
-const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), SIDES = ['fall', 'spring'], other = { fall: 'spring', spring: 'fall' };
+const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), SIDES = ['fall', 'spring'], other = { fall: 'spring', spring: 'fall' };
 const season = (t) => (t.endsWith('3') ? 'fall' : 'spring'),
   rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; }, // a divided class also ran while it was whole
   ran = (g, s) => new Set(rec(g).filter((o) => season(o.t) === s).map((o) => o.t)).size;
