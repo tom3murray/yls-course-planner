@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { launch } from '../scraper/browser.mjs';
 import { startServer, open, ready, sample, seeded, data, next } from './e2e/helpers.mjs';
 
-const started = Date.now(), site = new URL('../site/', import.meta.url), bad = [], { group, prof, a } = sample();
+const NEW = { v: 1, profile: { start: '202603', grad: '202905' } }, started = Date.now(), site = new URL('../site/', import.meta.url), bad = [], { group, prof, a } = sample();
 // The list of pages is read from the site, so a new page that has no example here fails until it gets one.
 const names = [...readFileSync(new URL('js/app.js', site), 'utf8').match(/const ROUTES = \{([^]*?)\n\};/)[1].matchAll(/(?:^|[\s,])(''|\w+): \(\) => import/g)].map((m) => m[1].replace("''", ''));
 const split = data.groups.find((g) => g.was)?.id ?? group, old = Object.keys(JSON.parse(readFileSync(new URL('data/old-courses.json', site), 'utf8')))[0];
@@ -18,7 +18,10 @@ async function visit(who, state, size) {
   const step = async (name, fn) => { opened++; try { await fn(); } catch (e) { bad.push(`${at(name)}: ${e.message.split('\n')[0].slice(0, 300)}`); } for (const x of seen()) bad.push(`${at(name)}: ${x}`); };
   const page = (route) => step(`#/${route.slice(0, 40)}`, async () => {
     await p.goto('about:blank'); await p.goto(server.base + '#/' + route); await ready(p);
-    const { h1, text } = await p.evaluate(() => ({ h1: document.querySelector('main h1')?.textContent.trim() ?? '', text: document.querySelector('main').textContent.trim() }));
+    const { h1, text, stray } = await p.evaluate(() => ({ h1: document.querySelector('main h1')?.textContent.trim() ?? '', text: document.querySelector('main').textContent.trim(),
+      stray: (() => { const l = [], w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); while (w.nextNode()) { const x = w.currentNode, t = x.data.trim(); if (/undefined|NaN|\[object/.test(t) || (/^(0|null|false|true)$/.test(t) && /[a-z.]$/i.test(x.previousSibling?.textContent ?? ''))) l.push((x.previousSibling?.textContent ?? '').slice(-30) + x.data); } return l; })() }));
+    if (stray.length) throw new Error(`a value stands in the text: "${stray[0]}"`); // such as "No classes yet0"
+   
     if (!h1) throw new Error('no heading, so the page did not open'); if (BROKEN.test(h1)) throw new Error(`the page says "${h1}"`); if (text.length < h1.length + 40) throw new Error('the page is empty below its heading');
   });
   const dialog = (name, fn, has) => step(name, async () => { await fn(); const d = p.locator('dialog[open]').last(); await d.waitFor(); if (has) await d.locator(has).first().waitFor(); await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); }); await p.waitForFunction(() => !document.querySelector('dialog[open]') && !history.state?.dlg); });
@@ -35,11 +38,11 @@ async function visit(who, state, size) {
   await dialog('the sheet of My plan', () => part('components/addplan.js', '(m, x, id) => m.openPlan(x.D.group.get(id), x)', group), 'table.hg');
   await dialog('the details of a class', () => part('components/offer.js', '(m, x, id) => m.openOffering(x.D.offering.get(id), x)', `${next}-${a.crn}`));
   await dialog('the schedule builder', () => part('components/suggest.js', '(m, x) => m.openScheduleBuilder(x)'));
-  if (state) { await page('plan'); await dialog('a course of My plan', () => p.locator('.plan-term.future .plan-card').first().click(), 'table.hg'); }
+  if (state && state !== NEW) { await page('plan'); await dialog('a course of My plan', () => p.locator('.plan-term.future .plan-card').first().click(), 'table.hg'); }
   if (!state && size.width > 500) await step('every module by itself', async () => { const no = await p.evaluate((l) => Promise.all(l.map((f) => import(new URL('js/' + f, location.origin + location.pathname)).then(() => null, (e) => `${f}: ${e.message}`))), modules); if (no.some(Boolean)) throw new Error(no.filter(Boolean).join('; ')); });
   await s.close();
 }
-try { await Promise.all([[undefined, { width: 1280, height: 800 }], [seeded(), { width: 1280, height: 800 }], [undefined, { width: 390, height: 844 }], [seeded(), { width: 390, height: 844 }]].map(([state, size]) => visit(state ? 'a full plan' : 'a new student', state, size))); }
+try { await Promise.all([[undefined, { width: 1280, height: 800 }], [seeded(), { width: 1280, height: 800 }], [undefined, { width: 390, height: 844 }], [NEW, { width: 1280, height: 800 }], [seeded(), { width: 390, height: 844 }]].map(([state, size]) => visit(state === NEW ? 'a 1L with nothing chosen' : state ? 'a full plan' : 'a new student', state, size))); }
 finally { await browser.close(); await server.stop(); }
 for (const x of [...new Set(bad)]) console.log('FAIL ' + x);
 console.log(`smoke: ${opened} pages and windows opened, ${bad.length} problems, in ${((Date.now() - started) / 1000).toFixed(1)}s`);
