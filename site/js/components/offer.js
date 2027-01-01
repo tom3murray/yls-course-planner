@@ -129,7 +129,7 @@ async function sayNext(o, ctx, undo) {
 export function wholeToggle(x, ctx, add) {
   const { D, store, onChange } = ctx, t = x.t, o = lineOf(x, D), at = location.hash, both = [o, otherHalf(o, D)].map((y) => y.crn), have = store.picksOf(t), on = both.every((c) => have.includes(c)), out = on || !add, name = wholeOf(o, D).title;
   const undo = store.update('schedule', (s) => { const y = (s.sched[t] ??= store.schedOf(t, s)), l = y.list[y.active]; l.picks = out ? l.picks.filter((c) => !both.includes(c)) : [...new Set([...l.picks, ...both])]; });
-  if (out) toast(`${name} removed, seminar and fieldwork`, { label: 'Undo', onClick: undo });
+  if (out) toast(`${name} removed, seminar and fieldwork${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(t, yaleDay()), undefined, m.stillOpen(o, texts?.[o.crn]))).catch(() => '').then((text) => { if (location.hash === at && store.picksOf(t).includes(o.crn)) toast(`Added, seminar and fieldwork.${text ? ` ${text}` : ''}`, { label: 'Undo', onClick: undo }); });
   onChange?.(o, !out);
 }
@@ -141,7 +141,7 @@ export function toggle(o, ctx) {
   const name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
   const undo = store.togglePick(o.t, o.crn);
-  if (had) toast(`${o.title} removed`, { label: 'Undo', onClick: undo });
+  if (had) toast(`${o.title} removed${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.
     const { lo, hi } = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t]));

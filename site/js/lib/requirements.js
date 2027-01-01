@@ -345,19 +345,19 @@ function finalWord({ items, all, res, next, byTerm, blank, start, transfer, seco
         : room ? `There is room for only ${more(room)} ${when}, so replace a class you do not need with one that counts.` : `${full}, so replace a class you do not need with one that counts.`;
   const end = res.at(-1), short_ = left.includes(end) && units(end) + Math.max(gap('units'), need) < R.min ? ` Your last term also needs at least ${R.min} units.` : '';
   const lead = `To graduate in ${last} you still need ${and(miss)}. ${fit}`, more_ = `${first}${short_}${g2}${slow}${late}`.trim(); // lead: enough to see where one stands. more: the details
-  return { tone: 'warn', text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${g2}${slow}${late}`, lead, more: more_ };
+  return { tone: 'warn', over: lack > room, text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${g2}${slow}${late}`, lead, more: more_ };
 }
 
-/** What is due now, apart from what the degree needs by graduation: { second, items } from an audit. second: next semester is the student's second term, which has a rule of its own, so the items are
+/** What is due now, apart from what the degree needs by graduation: { second, items, met } from an audit. met: the classes of the second term keep all its rules. second: next semester is the student's second term, which has a rule of its own, so the items are
  *  its graded units and the required course that is left (any later term will do for that one). Otherwise the first paper, once its date comes before the term after next, or has passed;
  *  and the second cross-cultural experience when a first clinic is next semester. Nothing while a finished term is empty, and nothing apart in the last term, when everything is due. */
-export function dueNow(state, D, { items, blank } = audit(state, D)) {
-  const next = D.next, last = termsOf(state).filter((t) => !isAway(state, t)).at(-1), it = (id) => items.find((i) => i.id === id), none = { second: false, items: [] };
+export function dueNow(state, D, { items, blank, terms = [] } = audit(state, D)) {
+  const next = D.next, last = termsOf(state).filter((t) => !isAway(state, t)).at(-1), it = (id) => items.find((i) => i.id === id), none = { second: false, items: [], met: false };
   if (blank.length || !last || last <= next || isAway(state, next)) return none;
   const g2 = it('graded2'), second = g2?.term === next, ccc = it('ccc'), wd = it('writingdeadline'), out = second ? [g2, it('crim') ?? it('torts')] : [];
   if (ccc?.status === 'short' && ccc.by === next) out.push(ccc);
   if (!second && wd?.status === 'short' && wd.pen <= nextTermCode(next)) out.push(wd);
-  return { second, items: out };
+  return { second, items: out, met: second && out.every((i) => i.status !== 'short') && (terms.find((t) => t.code === next)?.hi ?? 0) >= R.min };
 }
 
 // What to look for when choosing courses for D.next: [{key, title, text}], most pressing first. Empty before the student's second term.

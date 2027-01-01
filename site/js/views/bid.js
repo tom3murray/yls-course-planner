@@ -19,7 +19,7 @@ const day = (x, iso = x.start) => (x.approx ? 'about ' + date(iso, far) : date(i
 export function nowText(phase, name, today) {
   const at = (id) => phase.dates.find((x) => x.id === id), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
   const rules = 'You add and drop classes on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.', waitlist = 'If you are on a waitlist, answer any offer you get.';
-  const closed = `Bidding for ${name} is over. You can still add classes with free seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}.`;
+  const closed = `You can add ${name} classes with free seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}. Bidding is over.`;
   switch (phase.id) {
     case 'before': return { text: `Put your ${name} classes in order, then submit them on YLS:Courses from ${day(bid)} to ${day(bid, bid.end)}.`, more: 'That is bidding: you rank the classes you want, and where seats are limited your rank counts.', used: ['bidding'] };
     case 'bidding': return { text: `Submit your ranked list on YLS:Courses by ${day(bid, bid.end)}.`, more: 'You cannot change your cart after you submit it, and a cart you do not submit is not considered.', used: ['bidding'] };
@@ -93,7 +93,7 @@ export function mount(el, { D, store, params = [] }) {
     const undoable = (text, fn, next) => { const undo = store.update('schedule', fn); toast(text, { label: 'Undo', onClick: undo }); if (!root.contains(document.activeElement) || document.activeElement.localName === 'h1') (at(next) ?? root.querySelector('h1')).focus({ preventScroll: true }); };
     const other = (x) => h('p.small.muted', `${/fieldwork/i.test(x.title) ? 'With its fieldwork' : 'With its seminar'}, ${[x.m.length && meets(x.m), units(x)].filter(Boolean).join(', ')}`);
     return h('section', h('h2', `Your ${name} classes`),
-      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Did you bid for these? Mark the result, and for a class you did not get we list what still fits.'),
+      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'If you bid for these, mark the result. “Not in” takes a class off your schedule and lists what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
         const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o }) : [], does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';

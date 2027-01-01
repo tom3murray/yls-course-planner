@@ -34,7 +34,7 @@ function menu(label, items) { // a button with a short list of actions. items() 
   return { el, off: () => show(false) };
 }
 export function mount(el, { D, store }) {
-  const term = D.next, ctx = { D, store, term }, wide = matchMedia('(min-width:1000px)');
+  const term = D.next, ctx = { D, store, term, left: () => left() }, wide = matchMedia('(min-width:1000px)');
   let alive = true, gone = new Map(), seat = null; // seat: what a class still needs (lib/bids.js), once that is loaded
   const picks = () => store.picksOf(term).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
@@ -42,7 +42,7 @@ export function mount(el, { D, store }) {
   const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine'), held = h('p.next-held'); // held: where to see one's seats, once bidding is over
   const wk = week({ offerings: picks(), onPick: (o) => openOffering(o, ctx) });
   const sums = (l) => totals(withUnits(l, store.get().plan[term]));
-  const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed`, { label: 'Undo', onClick: undo }); };
+  const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed${left()}`, { label: 'Undo', onClick: undo }); };
   const edit = (what, fn) => store.update(what, (s) => fn((s.sched[term] ??= store.schedOf(term, s))));
   const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);
   function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
@@ -67,7 +67,10 @@ export function mount(el, { D, store }) {
     toast(`${name} deleted`, { label: 'Undo', onClick: undo });
   }
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
-  let rules = null; const needs = h('p.next-needs', { hidden: true }); // for a student with a long-term plan: what the degree still needs, once the rules are loaded
+  let rules = null, met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. met, had: the requirements now and before the last change
+  const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
+  async function setYear(i) { const m = await import('../components/dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`Saved: ${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (needs.textContent) announce(needs.textContent); }
+  const askYear = (text) => h('span.next-year', h('span', { 'aria-hidden': 'true' }, text), h('span.seg', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, ['1L', '2L', '3L'].map((x, i) => h('button', { type: 'button', 'data-f': 'y' + i, onClick: () => setYear(i) }, x)), h('button', { type: 'button', 'aria-label': 'Other: transfer, joint degree or not started yet', onClick: async () => (await import('../components/dates.js')).openDates({ D, store, onDone() {} }) }, 'Other')));
   const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; delete y.list[y.active].out; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
@@ -115,11 +118,12 @@ export function mount(el, { D, store }) {
     wk.set({ fill: Math.min(wide.matches ? 1e4 : 640, innerHeight - bar - top - (wide.matches ? (picks().length ? 170 : 66) : 54)) });
   }
   function toUnits(o) { const e = mineBox.querySelector(`[data-f="u${o.crn}"]`); if (!e) return; e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); } // to the one open question
-  const findRules = () => Promise.all([import('../lib/suggest.js'), loadAll()]).then(([m]) => { rules = m; if (alive) paint(); }).catch(() => {});
+  const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), loadAll()]).then(([a, b]) => { rules = { ...a, ...b }; if (alive) { count(); paint(); } }).catch(() => {});
   function paintNeeds() {
-    const l = rules ? rules.openNeeds(store.get(), D) : []; needs.hidden = !l.length;
-    keepFocus(needs, () => mountIn(needs, l.map((x) => [x.before, x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'year' }, x.text) : x.text])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
-    return l.length > 0;
+    // The question stands there from the start. The rules, which most of a first visit does without, follow.
+    const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]).filter((x) => !x.met || !conflicts(picks()).length); needs.hidden = !l.length;
+    keepFocus(needs, () => mountIn(needs, l.map((x) => (x.ask ? askYear(x.ask) : [x.before, x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text]))), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
+    return l.some((x) => !x.ask && !x.met);
   }
   let asked = false, at = null; // at: the schedule on screen
   function paint() {
@@ -156,6 +160,6 @@ export function mount(el, { D, store }) {
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
   let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());
-  const unsub = store.subscribe((s, what) => { if (what === 'filters' || what === 'note' || what === 'interest') return; paint(); });
+  const unsub = store.subscribe((s, what) => { if (what === 'filters' || what === 'note' || what === 'interest') return; if (rules) count(); paint(); });
   return { unmount() { alive = false; unsub(); more.off(); removeEventListener('resize', turned); removeEventListener('sizes-changed', again); } };
 }
