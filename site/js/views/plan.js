@@ -1,6 +1,6 @@
 // "My plan": what the degree still needs, beside every term from start to graduation.
 // Finished terms are records of what the student took. Next semester is a summary of the schedule page (lib/nextterm.js) and is edited there. Later terms are planned here.
-import { h, icon, toast, dialog, mountIn, announce, undoable, undoLast } from '../lib/dom.js';
+import { h, icon, toast, clearToast, dialog, mountIn, announce, undoable, undoLast } from '../lib/dom.js';
 import { termLabel, seasonOf, meets, lastName } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { waitText } from '../lib/waiting.js';
@@ -14,10 +14,13 @@ import { catchesOf } from '../lib/catches.js';
 import { missingPre, preText, repeatOf, sameWords } from '../lib/relations.js';
 import { audit, ONE_OF, paperRecord } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
-import { cardLine, classNow, homeward, openPlan, recordLink, saidAfter, sayEnrolled, sheetFoot, skips, standing, whenChoice, whoLine, whoTeaches, whoThen } from '../components/addplan.js';
+import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, saidAfter, sayEnrolled, sheetFoot, skips, standing, whenChoice, whoLine, whoTeaches, whoThen } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
 import { dependsOn, reopened, reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 import { takeAlong, cameBack } from '../components/planback.js';
+import { menu } from '../components/menu.js';
+import { keepUndo } from '../lib/planundo.js';
+import * as V from '../lib/plans.js';
 
 // Loaded when first needed, to keep the first visit light.
 const dates = () => import('../components/dates.js'), openDates = (x) => dates().then((m) => m.openDates(x));
@@ -187,7 +190,7 @@ export function mount(el, { D, store }) {
     body.querySelector('.hg-pick [aria-pressed=true]')?.focus({ preventScroll: true });
     import('../components/evals.js').then((m) => { if (evalBadge !== m.evalBadge) { evalBadge = m.evalBadge; if (body.isConnected) draw(); } }).catch(() => {});
     const off = store.subscribe((_, what) => { if (/^(other tab|undo)/.test(what)) draw(); });
-    body.closest('dialog').addEventListener('close', () => { off(); const card_ = find() && `${term}|${i}`; if (card_) focusKey(card_); if (undos.length && g && leaves(term)) return saidAfter(g, { D, store, also: (c) => reopened(had, needs()) || (!c && find() && !now().prof ? whoThen(g, term === ROOM ? now().season : term, D, began) : '') }, () => ahead(mine), undos, (b) => { if (find()) undos.push(/^\d/.test(b) ? moveTo(term, i, b, 0, undefined, true) : moveTo(term, i, ROOM, 0, b, true)); }); if (undos.length) toast(`${title} saved.`, { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
+    body.closest('dialog').addEventListener('close', () => { off(); const card_ = find() && `${term}|${i}`; if (card_) focusKey(card_); if (undos.length && g && leaves(term)) return saidAfter(g, { D, store, also: (c) => reopened(had, needs()) || (!c && find() && !now().prof ? whoThen(g, term === ROOM ? now().season : term, D, began) : '') }, () => ahead(mine), undos, (b) => { if (find()) undos.push(/^\d/.test(b) ? moveTo(term, i, b, 0, undefined, true) : moveTo(term, i, ROOM, 0, b, true)); }); if (undos.length) toast(`${title} saved.`, { label: 'Undo', undos: [...undos], onClick: () => { for (const u of undos.reverse()) u(); } }); });
   }
   const seasonButtons = (on, pick) => h('div.plan-when', { role: 'group', 'aria-label': 'Semester' }, P.SEASONS.map((k) => btn('', P.SEASON[k], () => pick(k), { 'aria-pressed': String(on === k), 'data-k': k })));
   function upDown(at, moved) { // the order within a group, by button
@@ -300,17 +303,24 @@ export function mount(el, { D, store }) {
         focusKey(`${ROOM}|${r.i}`, true); was >= 0 ? told(`Moved ${nameFor(ROOM, x.e)}.`, r.undo) : told(`Moved ${P.titleOf(x.e, D)} to ${P.SEASON[to]}.`, r.undo, clash(x.e, ROOM, to), (b) => { const y = rank(x.i, null, b); if (y) told(`Moved ${P.titleOf(x.e, D)} to ${P.SEASON[b]}.`, y.undo); }); }) };
     } });
 
-  // Students who made a second plan in an older version keep it: they can switch, or delete one.
-  function oldPlans() {
-    const p = store.plansOf(); if (p.list.length < 2) return null; const { name } = p.list[p.active];
-    return [h('select.input.plan-switch', { 'aria-label': 'Plan on screen', 'data-f': 'top|plan', onChange: (e) => { store.setActivePlan(+e.target.value); announce(`Showing ${store.plansOf().list[+e.target.value]?.name}.`); } }, p.list.map((x, i) => h('option', { value: String(i), selected: i === p.active }, x.name))),
-      btn('', 'Delete this plan', () => { const undo = store.removePlan(p.active); toast(`Deleted ${name}.`, { label: 'Undo', onClick: undo }); }, { 'data-f': 'top|delete' })];
+  // ---- versions of the plan, for a "what if". Nothing about them shows until there are two.
+  const versions = () => store.plansOf().list, nowName = () => { const p = store.plansOf(); return p.list[p.active].name; };
+  function another() { const was = nowName(), undo = V.addPlan(); page.querySelector('h1').focus(); toast(`Started ${nowName()}, a copy. ${was} stays as it is.`, { label: 'Undo', onClick: undo }); }
+  function rename() {
+    const i = store.plansOf().active, was = nowName(); let inp;
+    dialog('Rename this plan', (close) => h('form.stack', { onSubmit: (e) => { e.preventDefault(); const undo = V.renamePlan(i, inp.value); close(); if (nowName() !== was) toast(`${was} is now ${nowName()}.`, { label: 'Undo', onClick: undo }); } },
+      h('label', { for: 'plan-name' }, 'Name'), inp = h('input.input', { id: 'plan-name', maxlength: 40, autocomplete: 'off', value: was }), h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name')))); inp.select();
   }
+  function remove() { const was = nowName(), undo = V.removePlan(store.plansOf().active); page.querySelector('h1').focus(); toast(`${was} deleted.`, { label: 'Undo', onClick: undo }); }
+  const switcher = () => { const p = store.plansOf(); return p.list.length > 1 && h('div.plan-versions.no-print', h('div.next-tabs', { role: 'group', 'aria-label': 'My plans' }, p.list.map((x, i) => h('button', { type: 'button', 'aria-pressed': String(i === p.active), 'data-f': 'top|v' + i, title: x.name, onClick: () => { if (i === p.active) return; clearToast(); V.setActivePlan(i); announce(`Showing ${x.name}.`); } }, x.name))),
+    nextOpen() && h('p.small.muted', `${p.list.length > 2 ? 'All' : 'Both'} have the same ${NEXT} schedule.`)); };
+  const print_ = ['Print', () => print()], share = async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' });
+  const more = menu('More', () => { const many = versions().length > 1, phone = matchMedia('(max-width:760px)').matches;
+    return [later().length > 0 && versions().length < store.MAX_PLANS && ['Try another version', another], phone && ['Share plan', share], print_, many && ['Rename', rename], many && [`Delete ${nowName()}`, remove, 'next-clear']].filter(Boolean); });
 
-  // The last change can still be taken back once its message has gone. Its place is always kept, so that nothing moves when it shows.
+  // The last change can be taken back here for as long as the site stays open (lib/planundo.js). Its place is always kept, so that nothing moves when it shows.
   const undoer = btn('.plan-undo', 'Undo', () => { undoLast(); if (!undoable()) page.querySelector('h1').focus({ preventScroll: true }); }, { 'data-f': 'top|undo' });
   const offerUndo = () => { const what = undoable(); undoer.classList.toggle('is-off', !what); undoer.title = what; undoer.setAttribute('aria-label', `Undo: ${what}`); }; offerUndo(); addEventListener('undo-noted', offerUndo);
-  const printIt = () => btn('', 'Print', () => print(), { 'data-f': 'top|print' }), share = () => btn('', 'Share plan', async () => (await import('../components/share.js')).openShare({ D, store: live, kind: 'plan' }), { 'data-f': 'top|share' });
   function render() {
     if (!dropping) page.style.minHeight = ''; // a shorter page would scroll by itself under the pointer
     const st = S(), phone = matchMedia('(max-width:760px)').matches; if (!st.profile.start) { reqs = null; return setup(); }
@@ -320,11 +330,12 @@ export function mount(el, { D, store }) {
     const gone = ts.filter((t) => t < D.next && !P.isAway(st, t)), bare = gone.filter((t) => !list(t).length), step = bare[0] ?? (nextOpen() && !list(D.next).length ? D.next : null); // what to do first: say what was taken, then choose next semester
     if (bare.length || gone.some((t) => either(t) || missing(t).length || P.totalUnits(list(t), t, D) !== P.maxUnits(list(t), t, D))) past ??= true; const fold = phone && gone.length > 1 && !past;
     const lost = Object.entries(st.plan).filter(([t, l]) => !ts.includes(t) && l.length).reduce((n, [, l]) => n + l.length, 0);
-    mountIn(page, pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change my year', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my year or dates' })),
-      h('div.plan-actions.no-print', undoer, oldPlans(), !phone && [printIt(), share()])),
+    const head = pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change my year', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my year or dates' })),
+      h('div.plan-actions.no-print', undoer, !phone && btn('', 'Share plan', share, { 'data-f': 'top|share' }), more.el)); if (versions().length > 1) head.querySelector('h1').dataset.name = nowName(); // on paper
+    mountIn(page, head, switcher(),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
     word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('div', word.lead ?? word.text, word.more && h('details', { open: wordOpen, onToggle: (e) => { wordOpen = e.currentTarget.open; } }, h('summary', { 'data-f': 'top|word' }, 'More about this'), word.more))),
-    h('div.plan-main', reqs.el, h('div.plan-terms', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, fold && h('button.btn.link.plan-past.no-print', { type: 'button', 'data-f': 'top|past', onClick: () => { past = true; render(); page.querySelector('.plan-board h2').focus(); } }, `Show ${count(gone.length, 'finished term')}`, icon('down')), years.map((y) => h('section.plan-year' + (fold && y.terms.every((t) => t < D.next) ? '.is-folded' : ''), h('h2', { tabindex: '-1' }, y.label), y.terms.map((t) => { const x = column(t, all, rows.get(t) ?? [], step); if (fold && t < D.next) x.classList.add('is-folded'); return x; })))), room(all), h('p.plan-kept.no-print', keptLine()), phone && h('p.plan-share.no-print', share()))));
+    h('div.plan-main', reqs.el, h('div.plan-terms', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, fold && h('button.btn.link.plan-past.no-print', { type: 'button', 'data-f': 'top|past', onClick: () => { past = true; render(); page.querySelector('.plan-board h2').focus(); } }, `Show ${count(gone.length, 'finished term')}`, icon('down')), years.map((y) => h('section.plan-year' + (fold && y.terms.every((t) => t < D.next) ? '.is-folded' : ''), h('h2', { tabindex: '-1' }, y.label), y.terms.map((t) => { const x = column(t, all, rows.get(t) ?? [], step); if (fold && t < D.next) x.classList.add('is-folded'); return x; })))), room(all), h('p.plan-kept.no-print', keptLine()))));
     const n = list(ROOM).length; if (asked && n) toast(`Your ${count(n, 'course')} ${n === 1 ? 'is' : 'are'} in ${P.ROOM}.`, { label: 'Show', onClick: () => { const x = page.querySelector('.plan-room h2'); x?.scrollIntoView({ block: 'start' }); x?.focus({ preventScroll: true }); } }); asked = false;
     if (had && !document.querySelector('dialog[open]')) (named(key) ?? page.querySelector('h1')).focus({ preventScroll: true }); // what was pressed may be gone, such as Delete this plan
   }
@@ -339,6 +350,7 @@ export function mount(el, { D, store }) {
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && page.isConnected && page.querySelector('[data-drag]')) render(); }).catch(() => {});
   loadDesc(D.next).then(() => page.isConnected && render(), () => {}); // how one gets into a clinic is in its description
   tidy(); render(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left
+  const unkeep = keepUndo(D), came = cameFor(); if (came) setTimeout(() => { const i = list(ROOM).findIndex((e) => e.g === came), x = named(`${ROOM}|${i}`) ?? page.querySelector('.plan-room h2'); if (!x) return; x.scrollIntoView({ block: 'center' }); x.focus({ preventScroll: true }); }, 80); // from a message that names the list
   if (cameBack()) setTimeout(() => { if (page.isConnected) { const x = named(D.next + '|add'); x?.focus({ preventScroll: true }); x?.closest('.plan-term').scrollIntoView({ block: 'nearest' }); } }, 80); // from the schedule, back to the term one left
-  return { unmount() { off(); removeEventListener('undo-noted', offerUndo); undrag(); closeDlg?.(); }, refresh: render };
+  return { unmount() { off(); removeEventListener('undo-noted', offerUndo); unkeep(); more.off(); undrag(); closeDlg?.(); }, refresh: render };
 }

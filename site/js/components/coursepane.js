@@ -10,7 +10,7 @@ import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';
 import { historyGrid } from './history.js';
-import { openPlan, planned, planWords, wayLine } from './addplan.js';
+import { openPlan, planned, planWords, wantLink, wayLine } from './addplan.js';
 import { YEARLONG, needWords } from '../lib/relations.js';
 import { get as read } from '../lib/store.js';
 import * as P from '../lib/planops.js';
@@ -59,7 +59,7 @@ export const markOpen = (row, id) => { const on = isBeside(id); row.classList.to
 /** Where the course stands in the plan, and what one press can do about it. */
 function footOf(g, ctx, full) {
   const { D, store } = ctx, el = h('div.offer-foot');
-  const add = () => { opened = performance.now(); const undo = P.addToWant(g.id), at = planned(g.id, ctx); toast(`${P.halfOf(g.id, D) ? 'Seminar and fieldwork added' : 'Added'} to ${P.ROOM}, ${NAMES[at.season]}.`, { label: 'Undo', onClick: undo }); el.querySelector(`[data-k="${at.season}"]`)?.focus(); };
+  const add = () => { opened = performance.now(); const undo = P.addToWant(g.id), at = planned(g.id, ctx); toast([`${P.halfOf(g.id, D) ? 'Seminar and fieldwork added' : 'Added'} to `, wantLink(g.id), `, ${NAMES[at.season]}.`], { label: 'Undo', onClick: undo }); el.querySelector(`[data-k="${at.season}"]`)?.focus(); };
   const put = (season) => { clearToast(); P.addToWant(g.id, season); }; // no message: the row of semesters shows it, and one more press takes it back
   const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
   el.paint = () => {

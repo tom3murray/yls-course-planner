@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 let raw = null; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { raw = v; } } });
 globalThis.dispatchEvent ??= () => true;
-const { indexCore } = await import('../../site/js/lib/data.js'); const S = await import('../../site/js/lib/store.js'); const N = await import('../../site/js/lib/nextterm.js'); const P = await import('../../site/js/lib/planops.js');
+const { indexCore } = await import('../../site/js/lib/data.js'); const S = await import('../../site/js/lib/store.js'); const V = await import('../../site/js/lib/plans.js'); const N = await import('../../site/js/lib/nextterm.js'); const P = await import('../../site/js/lib/planops.js');
 const { makeBackup, readBackup, encodeShare, decodeShare } = await import('../../site/js/lib/share.js'); const { coursesIn } = await import('../../site/js/lib/relations.js'); const { matcher } = await import('../../site/js/lib/changes.js');
 const X = '202701', Y = '202703', T = (code) => ({ code, label: code });
 const O = (t, crn, g, x = {}) => ({ t, crn, g, title: g, prof: ['A B'], u: 3, req: [], m: [], ...x });
@@ -56,8 +56,8 @@ test('an old backup, which has no live marks, does not bring back removed classe
   begin(['21997', '22034']); plan((l) => { l[0].u = 4; }); S.togglePick(X, '22034'); const f = old(S.get()); begin(); S.replaceAll(readBackup(f).state); S.update('x', (s) => N.settle(s, D)); assert.deepEqual(S.picksOf(X), ['21997']);
   const two = { ...S.blank(), profile: { start: '202603', grad: '202901', joint: false }, plan: { 202603: [{ g: 'old', crn: '10001' }], [X]: [{ g: 'var', crn: '21997', u: 4 }] }, sched: { [X]: { active: 0, list: [{ name: 'A', picks: ['21997'] }] } } };
   two.plans = { active: 0, list: [{ name: 'One', plan: two.plan }, { name: 'Two', plan: { [X]: [{ g: 'c', crn: '22000', u: 3 }, { g: 'd' }, { custom: 'Journal', u: 1 }], [Y]: [{ g: 'later' }] } }] };
-  begin(); S.replaceAll(readBackup(old(two)).state); S.setActivePlan(1); S.update('x', (s) => N.settle(s, D)); assert.deepEqual(S.picksOf(X), ['21997']); assert.deepEqual(N.readNext(S.get(), D).map((e) => e.g ?? e.custom), ['var', 'Journal']); assert.equal(S.get().plan[Y][0].g, 'later');
-  S.setActivePlan(0); assert.deepEqual(S.get().plan['202603'], [{ g: 'old', crn: '10001' }]); assert.deepEqual(roll(), ['var']); assert.deepEqual(S.plansOf().list[1].plan[X].map((e) => e.g ?? e.custom).sort(), ['Journal', 'var'], 'a finished term is the same in every plan');
+  begin(); S.replaceAll(readBackup(old(two)).state); V.setActivePlan(1); S.update('x', (s) => N.settle(s, D)); assert.deepEqual(S.picksOf(X), ['21997']); assert.deepEqual(N.readNext(S.get(), D).map((e) => e.g ?? e.custom), ['var', 'Journal']); assert.equal(S.get().plan[Y][0].g, 'later');
+  V.setActivePlan(0); assert.deepEqual(S.get().plan['202603'], [{ g: 'old', crn: '10001' }]); assert.deepEqual(roll(), ['var']); assert.deepEqual(S.plansOf().list[1].plan[X].map((e) => e.g ?? e.custom).sort(), ['Journal', 'var'], 'a finished term is the same in every plan');
 });
 test('share links never carry the marks', async () => { const d = await decodeShare(await encodeShare({ kind: 'plan', plan: { [X]: [{ g: 'b', crn: '22034', live: 1 }] } })); assert.deepEqual(d.plan[X], [{ g: 'b', crn: '22034' }]); });
 test('undo still takes back a pick, and leaves nothing behind', () => { begin(); const a = S.togglePick(X, '22034'), b = S.togglePick(X, '22000'); a(); assert.deepEqual(S.picksOf(X), ['22000']); b(); assert.deepEqual(roll(), []); });

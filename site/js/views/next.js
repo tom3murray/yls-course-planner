@@ -8,6 +8,7 @@ import { missingPair } from '../lib/relations.js';
 import { otherHalf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, withCatches } from '../components/offer.js';
+import { menu } from '../components/menu.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
@@ -18,22 +19,6 @@ const keepFocus = (el, paint, fallback) => { // rebuild part of the page without
   const a = document.activeElement, k = el.contains(a) && a.dataset.f; paint();
   if (!k) return; el.querySelector(`[data-f="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); if (document.activeElement?.dataset.f !== k) fallback().focus({ preventScroll: true }); // gone, or hidden by now
 };
-function menu(label, items) { // a button with a short list of actions. items() -> [[text, onClick]], read each time it opens
-  const box = h('div.next-menu', { hidden: true }), btn = h('button.btn', { type: 'button', 'aria-expanded': 'false', 'data-f': 'more', onClick: () => show(box.hidden) }, label, icon('down')), el = h('div.next-more', btn, box);
-  const away = (e) => { if (!el.contains(e.target)) show(false); };
-  function show(on) {
-    if (on) mountIn(box, items().map(([text, fn, cls]) => h('button', { class: cls, type: 'button', disabled: !fn, onClick: () => { show(false); btn.focus({ preventScroll: true }); fn(); } }, text)));
-    box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', away);
-    if (on) box.querySelector('button:enabled')?.focus({ preventScroll: true });
-  }
-  el.addEventListener('keydown', (e) => {
-    if (box.hidden) return; const l = [...box.querySelectorAll('button:enabled')], i = l.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); show(false); btn.focus(); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); }
-  });
-  el.addEventListener('focusout', (e) => { if (!box.hidden && e.relatedTarget && !el.contains(e.relatedTarget)) show(false); });
-  return { el, off: () => show(false) };
-}
 export function mount(el, { D, store }) {
   const term = D.next, ctx = { D, store, term, left: () => left() }, wide = matchMedia('(min-width:1000px)');
   let C = null, alive = true, gone = new Map(), seat = null; // seat: where the student stands with each class (components/seats.js), once that is loaded

@@ -1,7 +1,7 @@
 // The one way to put a course in the long-term plan, from the list and from its own page: a press adds it to "Want to take" (lib/planops.js),
 // in the semester the catalog suggests. Its sheet shows the record and the choice of a semester together.
 import { h, icon, toast, dialog, mountIn, ignoreSecond, announce } from '../lib/dom.js';
-import { catalog, get as read } from '../lib/store.js';
+import { catalog, get as read, plansOf } from '../lib/store.js';
 import { chance, nextTermCode, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
 import { recordOf, regularWords, someYears } from '../lib/regular.js';
 import { catchLine } from '../lib/catches.js';
@@ -15,6 +15,9 @@ import { historyWith, schoolYear, yearText } from './history.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
 
+/** "Want to take" in a message, as the way there: My plan, with the course in sight. */
+let wanted = null; export const wantLink = (gid) => h('a', { href: '#/plan', style: { color: 'inherit' }, onClick: () => { wanted = gid; } }, P.ROOM, plansOf().list.length > 1 && ` (${plansOf().list[plansOf().active].name})`);
+export const cameFor = () => { const g = wanted; wanted = null; return g; };
 const NOUN = { schedule: (D) => `your ${termLabel(D.next)} schedule` }, IN = { fall: 'in fall', spring: 'in spring', either: 'in fall or spring' };
 /** Where a course stands: {terms, room, season}. terms: next semester and after. room: on "Want to take", in the group `season`. */
 export function planned(g, { D, store }) {
@@ -34,10 +37,10 @@ export const planButton = (g, ctx, cls = '', inPlan = 'In plan') => {
 /** "Add to plan" from a row or the course page. A course that runs about as often in fall as in spring asks which, in the message: one press, and no answer leaves it under Either. */
 function addToPlan(g, ctx) {
   const { D } = ctx; ignoreSecond(); const undo = P.addToWant(g.id), at = P.whereInPlan(g.id); if (!at?.want) return;
-  const text = `${P.halfOf(g.id, D) ? `${P.fullName(g, D)}, seminar and fieldwork, added` : 'Added'} to ${P.ROOM}`;
-  if (at.season !== 'either') return toast(`${text}, ${P.SEASON[at.season]}. ${regularWords(g, D)}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
-  const pick = (s) => h('button.btn', { type: 'button', 'aria-label': `Take ${P.fullName(g, D)} in ${s}`, onClick: () => { ignoreSecond(); const back = P.addToWant(g.id, s); toast(`${P.ROOM} in ${s}.${whoThen(g, s, D)}`, { label: 'Undo', onClick: back, more: { label: 'Change', onClick: () => openPlan(g, ctx) } }); } }, P.SEASON[s]);
-  toast([`${text}. Which semester? `, h('span.cask', pick('fall'), pick('spring'))], { label: 'Undo', onClick: undo });
+  const text = [`${P.halfOf(g.id, D) ? `${P.fullName(g, D)}, seminar and fieldwork, added` : 'Added'} to `, wantLink(g.id)];
+  if (at.season !== 'either') return toast([...text, `, ${P.SEASON[at.season]}. ${regularWords(g, D)}.`], { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
+  const pick = (s) => h('button.btn', { type: 'button', 'aria-label': `Take ${P.fullName(g, D)} in ${s}`, onClick: () => { ignoreSecond(); const back = P.addToWant(g.id, s); toast([wantLink(g.id), ` in ${s}.${whoThen(g, s, D)}`], { label: 'Undo', onClick: back, more: { label: 'Change', onClick: () => openPlan(g, ctx) } }); } }, P.SEASON[s]);
+  toast([...text, '. Which semester? ', h('span.cask', pick('fall'), pick('spring'))], { label: 'Undo', onClick: undo });
 }
 /** How to get into a class of next semester now, in a line (wayIn in lib/bids.js). Empty once the student has said that they are in. A class that one must ask for waits for its description. n: how many sentences. */
 export function wayLine(o, { D, store }, n = 2, before = '') {
@@ -143,7 +146,7 @@ export function standing(g, { D, store }, open) {
 /** Said once, when the sheet has closed after a change. Undo takes back all that was done in it, and also the move to the better semester offered here. go(better) makes that move and adds its undo to undos. */
 export function saidAfter(g, ctx, open, undos, go) {
   const { text, c } = standing(g, ctx, open());
-  toast(`${text} ${ctx.also?.(c) ?? ''}`.trim(), { label: 'Undo', undone: () => standing(g, ctx, open()).text, onClick: () => { for (const u of undos.splice(0).reverse()) u(); }, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { go(c.better); saidAfter(g, ctx, open, undos, go); } } }) });
+  toast(`${text} ${ctx.also?.(c) ?? ''}`.trim(), { label: 'Undo', undos: [...undos], undone: () => standing(g, ctx, open()).text, onClick: () => { for (const u of undos.splice(0).reverse()) u(); }, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { go(c.better); saidAfter(g, ctx, open, undos, go); } } }) });
 }
 /** extra: { undos, low(redraw), closed() }, what My plan adds to the sheet. */
 export function openPlan(g, { D, store, extra }) {

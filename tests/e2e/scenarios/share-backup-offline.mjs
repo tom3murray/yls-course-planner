@@ -76,7 +76,7 @@ export default {
   },
   async 'My plan, a shared plan and a schedule print from a button, and paper has a heading for every year'(t) {
     const printed = (s) => s.page.evaluate(() => { window.prints = 0; window.print = () => { window.prints += document.querySelector('dialog[open]') ? 100 : 1; }; }), count = (s) => s.page.waitForFunction(() => window.prints).then((x) => x.jsonValue());
-    const a = await t.open({ state: seeded() }); await a.goto('plan'); await printed(a); await a.page.getByRole('button', { name: 'Print', exact: true }).click(); assert.equal(await count(a), 1);
+    const a = await t.open({ state: seeded() }); await a.goto('plan'); await printed(a); await a.page.getByRole('button', { name: 'More', exact: true }).click(); await a.page.getByRole('button', { name: 'Print', exact: true }).click(); assert.equal(await count(a), 1);
     await a.page.getByRole('button', { name: 'Share plan' }).click(); const url = await shareLink(a); await printed(a); await a.page.getByRole('button', { name: 'Print or save as PDF' }).click(); assert.equal(await count(a), 1, 'the page prints, not the window over it');
     await a.goto(); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click(); await printed(a); await a.page.getByRole('button', { name: 'Print or save as PDF' }).click(); assert.equal(await count(a), 1);
     const b = await t.open(); await b.page.goto(url); await t.ready(b.page); await printed(b); await b.page.getByRole('button', { name: 'Print', exact: true }).click(); assert.equal(await count(b), 1);

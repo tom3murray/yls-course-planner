@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 let raw = null, full = 0, broken = false; const on = {};
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { if (broken) throw new Error('quota'); raw = v; } } });
 globalThis.dispatchEvent = (e) => { if (e.type === 'store-full') full++; return true; };
-const S = await import('../../site/js/lib/store.js'); const { indexCore } = await import('../../site/js/lib/data.js');
+const S = await import('../../site/js/lib/store.js'); const V = await import('../../site/js/lib/plans.js'); const { indexCore } = await import('../../site/js/lib/data.js');
 const reset = () => { broken = false; S.replaceAll(S.blank()); }, saved = () => S.migrate(JSON.parse(raw));
 const A = '202701', B = '202703', e = (g) => ({ g });
 const add = (t, g) => S.update('plan', (s) => { (s.plan[t] ??= []).push(e(g)); });
@@ -33,14 +33,14 @@ test('a full browser store is reported for edits, undo and import, and nothing i
 test('old saves load unchanged, and alternatives keep separate plans', () => {
   const old = { v: 1, profile: { start: '202603', grad: null, joint: false }, plan: { [A]: [e('x')] } }; raw = JSON.stringify(old); reset(); S.replaceAll(old);
   assert.deepEqual(S.get().plan, old.plan); assert.equal(S.plansOf().list.length, 1); assert.equal(S.get().plans.list[0].plan, S.get().plan);
-  const first = add(A, 'inOne'); S.addPlan('Clinic year', true); add(B, 'z'); assert.equal(S.plansOf().active, 1); first(); // undo reaches the plan it was made in
+  const first = add(A, 'inOne'); V.addPlan('Clinic year'); add(B, 'z'); assert.equal(S.plansOf().active, 1); first(); // undo reaches the plan it was made in
   assert.deepEqual(S.get().plan[A].map((x) => x.g), ['x', 'inOne']); assert.deepEqual(S.plansOf().list[0].plan, { [A]: [e('x')] });
   const back = saved(); assert.deepEqual([back.plans.active, back.plans.list.map((p) => p.name), Object.keys(back.plan)], [1, ['My plan', 'Clinic year'], [A, B]]);
-  S.setActivePlan(0); assert.equal(S.get().plan[B], undefined); S.renamePlan(0, 'Clinic year'); assert.equal(S.plansOf().list[0].name, 'Clinic year 2');
-  const u = S.removePlan(1); assert.equal(S.plansOf().list.length, 1); u(); assert.deepEqual(S.plansOf().list[1].plan[B], [e('z')]); S.removePlan(1); S.removePlan(0); assert.equal(S.plansOf().list.length, 1);
+  V.setActivePlan(0); assert.equal(S.get().plan[B], undefined); V.renamePlan(0, 'Clinic year'); assert.equal(S.plansOf().list[0].name, 'Clinic year 2');
+  const u = V.removePlan(1); assert.equal(S.plansOf().list.length, 1); u(); assert.deepEqual(S.plansOf().list[1].plan[B], [e('z')]); V.removePlan(1); V.removePlan(0); assert.equal(S.plansOf().list.length, 1);
 });
 test('a renamed course keeps its interest, note, label and place in every plan', () => {
-  reset(); S.update('x', (s) => { s.interest.old = 'must'; s.notes.old = 'n'; s.prefs.blackletter = { old: true }; s.plan[A] = [e('old'), e('b')]; }); S.addPlan('Two');
+  reset(); S.update('x', (s) => { s.interest.old = 'must'; s.notes.old = 'n'; s.prefs.blackletter = { old: true }; s.plan[A] = [e('old'), e('b')]; }); V.addPlan('Two');
   const D = indexCore({ next: A, terms: [{ code: A }], offerings: [], profs: [], groups: [{ id: 'new', aliases: ['old'], offered: [] }] }); S.applyAliases(D); const s = S.get();
   assert.deepEqual([s.interest, s.notes, s.prefs.blackletter], [{ new: 'must' }, { new: 'n' }, { new: true }]); for (const p of S.plansOf().list) assert.deepEqual(p.plan[A], [e('new'), e('b')]);
 });
