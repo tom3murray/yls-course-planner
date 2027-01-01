@@ -95,7 +95,7 @@ test('the examples that testers found', () => {
     if (g.id === 'business-organizations' && s === 'spring') { assert.equal(w.size, '10 to 26 with Romano, 73 with Sanga, or 59 to 91 with Morley or Myers'); assert.deepEqual(whoLine(g, s, D, '202801'), ['Romano, 10 to 26, or Sanga, 73, or 59 to 91 with Morley or Myers']); }
     if (g.id === 'federal-courts' && s === 'fall') assert.deepEqual(whoLine(g, s, D), ['Probably Amar, 30 to 81, or 102 with Smith']);
     if (g.id === 'bankruptcy' && s === 'spring') assert.deepEqual(whoLine(g, s, D), ['Janger, 18, or Brunstad, 53.', 'Offered 2 of the last 4 springs: 2025 and 2026']);
-    if (g.id === 'american-legal-history' && s === 'spring') { assert.deepEqual(whoLine(g, s, D, '202801'), ['Probably Witt and James, 33']); assert.equal(P.conflict(g.id, '202801', null, D).short, 'May skip Spring 2028: ran in spring 2025 and 2027'); const t = '202901'; assert.deepEqual(whoLine(g, s, D, t), ['Probably Witt and James, 33.', 'Every other spring so far: 2025 and 2027']); const c = P.unsureIn(g.id, t, D); assert.deepEqual([c.rare, c.short], [false, 'Every other spring so far: 2025 and 2027']); }
+    if (g.id === 'american-legal-history' && s === 'spring') { assert.deepEqual(whoLine(g, s, D, '202801'), ['Probably Witt and James, 33']); assert.equal(P.conflict(g.id, '202801', null, D).short, 'May skip Spring 2028: ran in spring 2025 and 2027'); const t = '202901'; assert.deepEqual(whoLine(g, s, D, t), ['Probably Witt and James, 33.', 'Every other spring so far: 2025 and 2027']); const c = P.unsureIn(g.id, t, D); assert.deepEqual([c.rare, c.short], [false, 'Possible: every other spring so far']); }
     if (g.id === 'corporate-taxation' && s === 'spring') assert.equal(w.size, '13 in a fall class');
   });
 });

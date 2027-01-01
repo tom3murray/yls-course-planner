@@ -73,7 +73,7 @@ function readDeadline(html, term) {
 export const stillOpen = (o, html, today = yaleDay()) => { const d = ownDeadline(html, o.t); return d && d >= today ? d : null; };
 /** Every class of a term that takes applications after bidding, the first day first: [{o, day}]. texts: {crn: description}. */
 export const lateChances = (list, texts, today = yaleDay()) => list.filter((o) => !o.hid && texts?.[o.crn]).map((o) => ({ o, day: stillOpen(o, texts[o.crn], today) })).filter((x) => x.day).sort((a, b) => a.day.localeCompare(b.day));
-const ONLY_BEFORE = /\b(?:have (?:already )?completed|who completed|continuing|returning|prerequisite)\b/i, FOR_NEW = /\bnew (?:students|applicants)\b/i;
+const ONLY_BEFORE = /\b(?:have (?:already )?completed|who completed|continuing|returning|prerequisite)\b/i, FOR_NEW = /\bnew (?:students|applicants)\b|\b(?:preference|priority) (?:is |will be )?given to [^.]*\bprevious(?:ly)?\b/i; // a preference for those who were in it shuts nobody out
 /** When a clinic that is closed now normally takes new students again: the next term whose season it ran in lately, and for a yearlong clinic the season it starts in. null when our record shows none. */
 function nextChance(o, D) {
   const g = D?.group?.get(o.g), ran = [...(D?.group?.get(g?.was)?.off ?? []), ...(g?.off ?? [])].map((x) => x.t), a = nextTermCode(o.t);

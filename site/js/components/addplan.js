@@ -90,6 +90,8 @@ export function cardLine(e, term, D, opt = {}) {
   const grade = gradeRecord(e.g, D, where), more = [!opt.bare && workFor(D.group.get(e.g), D, where).text, { cf: 'credit/fail', some: 'maybe credit/fail' }[grade.v]].map((x) => (x === 'maybe credit/fail' && / with /.test(grade.short) ? gradeWords(e.g, D, where) : x)).filter(Boolean).map((x) => `, ${x}`).join(''); // credit/fail is worth a word, graded is the usual kind, and the window says on what it depends
   return !more ? line : Array.isArray(line) ? [[...line[0], more]] : line + more;
 }
+/** Is the course itself only possible in this coming term, or may it skip it? Then its professor is not called probable, in My plan and in the list: "If it runs, Torres". */
+export const onlyIf = (g, term, D) => !g.yl && !!(P.unsureIn(g.id, term, D) || P.conflict(g.id, term, null, D)?.level === 'off');
 function whoCard(e, term, D, { only, first } = {}) {
   const g = D.group.get(e.g), room = term === 'room', season = !room ? seasonOf(term) : only ? P.termSeason(D.next) : e.season, and = (l, full) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(full ? String : lastName).join(' and ')), line = (...l) => l.filter(Boolean).join(', ');
   if (!e.g) return P.supervised(e) && (room || term >= D.next) ? P.hopeText(e) || 'Supervisor not chosen' : ''; if (!g || (!room && term < D.next)) return '';
@@ -106,7 +108,7 @@ function whoCard(e, term, D, { only, first } = {}) {
     return a && b ? (a === b ? `${a} enrolled` : `${a} enrolled in fall, ${b} in spring`) : sayEnrolled(line(who, a || b));
   };
   // The course itself is only possible that year, so its professor is not called probable: "If it runs, Torres, 9 to 10 enrolled".
-  const t = expected(season), may = !room && !g.yl && (P.unsureIn(g.id, term, D) || P.conflict(g.id, term, null, D)?.level === 'off');
+  const t = expected(season), may = !room && onlyIf(g, term, D);
   return !may || !t || /^(Last taught|Professor not|No )/.test(t) ? t : `If it runs, ${t.replace(/^(Probably|Usually) /, '').replace(/^Several/, 'several')}`;
 }
 /** c: what speaks against the place a course was just moved to. was: what spoke against the one it came from. Where nothing did, the way out is the way back, and Undo says so: "Back to Spring 2028". */

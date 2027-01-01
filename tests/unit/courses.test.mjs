@@ -11,7 +11,7 @@ test('when to expect a course: a posted class is a fact, the rest is our estimat
   assert.deepEqual(expectWords({ fc: { fall: 1 }, off: [{ t: '202603', prof: ['Akhil Reed Amar'] }, { t: '202701', prof: ['Garrett West'] }] }, new Set(['202701']), D), ['Spring 2027', '']); assert.deepEqual(expectWords({ fc: { fall: 0.2, spring: 0.7 } }, on, D), ['Likely Spring 2028', 'our estimate']);
   assert.deepEqual(expectWords({ fc: { fall: 0.3, spring: 0.1 } }, on, D), ['Possible Fall 2027', 'our estimate']); assert.deepEqual(expectWords({}, on, D), ['Not expected soon', 'our estimate']);
   const both = { fc: { fall: 0.8, spring: 0.8 } }; assert.equal(expectWords(both, on, D, 'spring')[0], 'Likely Spring 2028'); assert.deepEqual(expectWords(both, new Set(['202701']), D, 'fall'), ['Spring 2027', 'likely Fall 2027, our estimate']);
-  const two = (...t) => ({ fc: { fall: 0.05, spring: 0.32 }, off: t.map((x) => ({ t: x, prof: [] })) }); assert.deepEqual(expectWords(two('202501', '202701'), new Set(['202701']), D, 'spring'), ['Spring 2027', ''], 'not possible in the year it would skip'); assert.equal(expectWords(two('202401', '202601'), on, D, 'spring')[0], 'Possible Spring 2028');
+  const two = (...t) => ({ fc: { fall: 0.05, spring: 0.32 }, off: t.map((x) => ({ t: x, prof: [] })) }); assert.deepEqual(expectWords(two('202501', '202701'), new Set(['202701']), D, 'spring'), ['Spring 2027', 'may skip Spring 2028, our estimate'], 'not possible in the year it would skip'); assert.equal(expectWords(two('202401', '202601'), on, D, 'spring')[0], 'Possible Spring 2028');
 });
 test('how it has run, plainly', () => {
   const D = { terms: codes.map((code) => ({ code })) }, g = (...t) => ({ off: t.map((x) => ({ t: x })) });
