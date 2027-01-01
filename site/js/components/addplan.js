@@ -1,10 +1,11 @@
 // The one way to put a course in the long-term plan, from the list and from its own page: a press adds it to "Want to take" (lib/planops.js),
-// in the semester the catalog suggests. Its sheet shows both semesters side by side, and below them the years.
+// in the semester the catalog suggests. Its sheet shows the record and the choice of a semester together.
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { get as read } from '../lib/store.js';
-import { termLabel, seasonOf, lastName, meets } from '../lib/format.js';
+import { chance, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
 import { regularWords } from '../lib/regular.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { teachers } from '../lib/profhist.js';
 import { whoIn } from '../lib/usual.js';
 import { historyGrid, schoolYear, yearText } from './history.js';
 import * as P from '../lib/planops.js';
@@ -47,24 +48,30 @@ export function whoLine(g, season, D, term) {
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
   return [f && `Fall: ${f}`, s && `Spring: ${s}`].filter(Boolean).map((x, i, l) => (i < l.length - 1 ? x + '.' : x));
 }
-/** The one question of the sheet, and the record that answers it, in one table: who taught the course in each fall and spring and how many enrolled, and under each column its own choices.
+/** The sheet's two halves, always in sight together: the record (who taught the course in each fall and spring, how many enrolled), and the choice that hangs on it.
  *  on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open. secs: the classes listed for next semester. put(term, crn).
- *  hope: {name, pick(name)}, to hope for a professor by pressing the name. */
-export function whenChoice(g, D, { on, terms, secs = [], crn, any, put, hope }) {
-  const next = termLabel(D.next);
-  const one = (k, text, is, onClick, small, warn) => h('button.btn', { type: 'button', 'aria-pressed': String(is), 'data-k': k, onClick }, h('span', text, small && h('span.small', small), warn && h('span.small.is-conflict', warn)), icon('check'));
-  const names = (o) => (o.prof.length ? (o.prof.length > 2 ? `${lastName(o.prof[0])} and others` : o.prof.map(lastName).join(' and ')) : `Section ${o.sec}`);
-  const listed = () => (!secs.length ? [] : secs.length > 1 && secs.length <= 4 ? secs.map((o) => one(D.next + o.crn, next, on === D.next && crn === o.crn, () => put(D.next, o.crn), names(o))) : [one(D.next, next, on === D.next, () => put(D.next, secs.length === 1 ? secs[0].crn : undefined), secs.length > 1 && `${secs.length} sections`)]);
+ *  hope: {name, pick(name)}, the professor hoped for. note: a line under the choices. What speaks against a semester stands once, over its column; its choices carry the sign. */
+export function whenChoice(g, D, { on, terms, secs = [], crn, any, put, hope, note }) {
+  const next = termLabel(D.next), against = { fall: P.conflict(g.id, 'fall', hope?.name, D), spring: P.conflict(g.id, 'spring', hope?.name, D) };
+  const one = (k, text, is, onClick, small, c) => h('button.btn', { type: 'button', 'aria-pressed': String(is), 'data-k': k, class: c ? 'is-conflict' : '', onClick }, h('span', text, small && h('span.small', small)), c ? [icon('warn'), h('span.sr-only', c.short)] : icon('check'));
+  const names = (o) => (o.prof.length ? (o.prof.length > 2 ? `${lastName(o.prof[0])} and others` : o.prof.map(lastName).join(' and ')) : `Section ${o.sec}`), not = P.conflict(g.id, D.next, hope?.name, D);
+  const listed = () => (!secs.length ? [] : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), names(o), secs.length < 2 && not)) : [one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections`, not)]);
   const years = new Map(); // one row for each school year ahead
-  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t), '', P.conflict(g.id, t, hope?.name, D)?.short)] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
-  const after = h('tbody.hg-pick', h('tr', h('th.hg-ask', { scope: 'rowgroup', colspan: 3 }, 'When do you want to take it?')),
-    h('tr', h('th', { scope: 'row' }, 'Any year'), ['fall', 'spring'].map((s) => h('td', one(s, `Any ${s}`, on === s, () => any(s), '', P.conflict(g.id, s, hope?.name, D)?.short)))),
-    h('tr', h('td'), h('td', { colspan: 2 }, one('either', 'Fall or spring, decide later', on === 'either', () => any('either')))),
-    [...years].map(([y, r]) => h('tr', h('th', { scope: 'row' }, yearText(y)), h('td', r.fall), h('td', r.spring))));
-  return [hopeLine(hope), historyGrid(g, D, { hope, after }), recordLink(g)];
+  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t), '', P.conflict(g.id, t, hope?.name, D))] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
+  const expect = (s) => { const c = against[s], who = whoLine(g, s, D, D.next + 1).join(' '); return h('td', c ? h('span.is-conflict', icon('warn'), c.short) : h('b', chance(g.fc?.[s] ?? 0)), who && c?.level !== 'unlikely' && h('span.hg-n', who)); };
+  const choice = h('div.hg-choice', h('h3', 'When do you want to take it?'), h('table.hg.hg-pick', h('caption.sr-only', 'When do you want to take it?'), h('colgroup', h('col'), h('col'), h('col')),
+    h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring'))),
+    h('tbody', h('tr.hg-expect', h('th', { scope: 'row' }, 'Our estimate'), expect('fall'), expect('spring')),
+      h('tr', h('th', { scope: 'row' }, 'Any year'), h('td', { colspan: 2 }, h('div.hg-any', one('fall', 'Any fall', on === 'fall', () => any('fall'), '', against.fall), one('spring', 'Any spring', on === 'spring', () => any('spring'), '', against.spring), one('either', 'Either', on === 'either', () => any('either'))))),
+      [...years].map(([y, r]) => h('tr', h('th', { scope: 'row' }, yearText(y)), h('td', r.fall), h('td', r.spring))))), note, hope && hopeFor(g, D, hope));
+  return h('div.hg-both', h('div.hg-past', historyGrid(g, D, { hope: hope?.name }), recordLink(g)), choice);
 }
-/** What to do with the names in the table, or whom the student hopes for. */
-const hopeLine = (hope) => hope && h('p.muted.small', hope.name ? ['Hoping for ', h('b', hope.name), '. ', h('button.btn.link.hg-clear', { type: 'button', 'data-k': 'no hope', onClick: () => hope.pick('') }, 'No preference')] : 'Press a name to hope for that professor.');
+/** Whom the student hopes for, with the semesters each professor has taught it. */
+function hopeFor(g, D, { name = '', pick }) {
+  const l = teachers(g, D), n = (k, s) => k > 0 && (k > 1 ? `${k} ${s}s` : `1 ${s}`), said = (x) => [n(x.fall, 'fall'), n(x.spring, 'spring')].filter(Boolean).join(', ');
+  return h('label.hg-hope', h('span', 'Professor'), h('select.input', { 'aria-label': 'Professor you hope for', 'data-k': 'hope', onChange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'No preference'),
+    name && !l.some((x) => x.name === name) && h('option', { value: name, selected: true }, name), l.map((x) => h('option', { value: x.name, selected: x.name === name }, `${x.name} (${said(x)})`))));
+}
 /** The way to everything else about its past classes, unless that page is already below the sheet. */
 export const recordLink = (g) => { const to = '#/course/' + encodeURIComponent(g.id); return location.hash.split('?')[0] !== to && h('p.small', h('a', { href: to }, 'Meeting times, exams and papers of every class')); };
 
@@ -96,12 +103,12 @@ export function openPlan(g, { D, store, extra }) {
     if (next && !moving) return mountIn(body, h('p', h('span.muted', `On ${NOUN.schedule(D)}`), h('br'), h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && [h('br'), meets(o.m)]),
       historyGrid(g, D, { on: D.next, crn: o?.crn, mark: 'On your schedule' }), recordLink(g),
       h('div', h('button.btn', { type: 'button', onClick: () => { moving = true; draw(); body.querySelector('.hg-pick button')?.focus(); } }, 'Move to another term')), foot);
-    mountIn(body, ...whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: s.profile.start ? open.filter((t) => !next || t !== D.next) : [], secs: P.sections(g.id, D.next, D), crn: now?.crn, any: want, put, hope: at.room && extra?.hope?.(draw) }),
-      !s.profile.start && h('p.muted', 'To pick a year, ', h('button.btn.link', { type: 'button', onClick: dates }, 'choose your class'), '.'),
-      s.profile.start && !open.some((t) => t > D.next || P.sections(g.id, t, D).length) && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')),
+    mountIn(body, whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: s.profile.start ? open.filter((t) => !next || t !== D.next) : [], secs: P.sections(g.id, D.next, D), crn: now?.crn, any: want, put, hope: at.room && extra?.hope?.(draw),
+      note: !s.profile.start ? h('p.muted', 'To pick a year, ', h('button.btn.link', { type: 'button', onClick: dates }, 'choose your class'), '.')
+        : !open.some((t) => t > D.next || P.sections(g.id, t, D).length) && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')) }),
       extra?.low?.(draw),
       foot);
-    if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
+    if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   }
   try { draw(); close = dialog(g.title, body, { wide: false }); } finally { opening = false; }
   const dlg = body.closest('dialog'); dlg.classList.add('plan-dlg'); (body.querySelector('.hg-pick [aria-pressed=true]') ?? body.querySelector('.hg-pick button, .plan-edit-foot button')).focus({ preventScroll: true });

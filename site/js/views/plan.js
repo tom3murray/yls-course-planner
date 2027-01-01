@@ -97,7 +97,7 @@ export function mount(el, { D, store }) {
     if (!D.group.has(e.g)) return [{ text: 'No longer in the catalog', long: 'This course is no longer in our copy of the catalog.' }];
     const rep = repeatOf(as, all, D); if (rep) out.push({ text: `Repeats ${termLabel(rep)}. Ask the registrar`, long: `You already have this course in ${termLabel(rep)}. We count both, so ask the registrar whether the repeat earns units.` });
     if (term <= D.next) return out;
-    const rare = !c && P.rareIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long });
+    const rare = !c && P.rareIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long, rare });
     const pre = missingPre(as, all, D).map((g) => g.title); if (pre.length) out.push({ text: `Needs ${pre[0]} first`, long: `The catalog asks for ${pre.join(' and ')} in an earlier term.` });
     return out;
   }
@@ -131,16 +131,16 @@ export function mount(el, { D, store }) {
     const place = () => { undos = []; close(); }; // what comes next has an Undo of its own, and a message about the edits would hide it
     function draw() {
       if (!find()) return close?.(); const e = now();
-      const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), ns = notes(e, term, whole()), next = term === D.next, key = document.activeElement?.dataset?.k;
+      const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), next = term === D.next, chooses = g && !room && leaves(term) && (!next || moving), ns = notes(e, term, whole()).filter((n) => !chooses || !(n.clash || n.rare)), key = document.activeElement?.dataset?.k;
       const past = g ? teachers(g, D) : [];
       const why = { exp: last && !last.req.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'Ask the instructor to agree before you rely on this.', saw: 'You need a faculty supervisor and approval.' }[e.tag];
       const canHope = g && !secs.length && ahead && past.length > 0, setHope = (v) => save((x) => { v ? (x.prof = v) : delete x.prof; });
       const to = [...targets(term, e), ...(!room && leaves(term) ? [ROOM] : [])];
       const when = [
         room && !e.g && seasonButtons(e.season, (k) => { const x = rank(i, null, k); if (x) { undos.push(x.undo); i = x.i; draw(); } }), room && !e.g && upDown(() => i, (x) => { undos.push(x.undo); i = x.i; draw(); }),
-        g && !(leaves(term) && (!next || moving)) && [historyGrid(g, D, { on: term, crn: e.crn ?? o?.crn, mark: next ? 'On your schedule' : 'You took it' }), recordLink(g)],
+        g && !chooses && [historyGrid(g, D, { on: term, crn: e.crn ?? o?.crn, mark: next ? 'On your schedule' : 'You took it' }), recordLink(g)],
         g && next && leaves(term) && !moving ? to.length > 0 && h('div', btn('', 'Move to another term', () => { moving = true; draw(); body.querySelector('.hg-pick button')?.focus(); }))
-          : g && !room && leaves(term) ? whenChoice(g, D, { hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn, terms: [...to.filter((t) => t !== ROOM), ...(next ? [] : [term])], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== e.crn && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
+          : chooses ? whenChoice(g, D, { hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn, terms: [...to.filter((t) => t !== ROOM), ...(next ? [] : [term])], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== e.crn && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
           : to.length > 0 && h('div', h('h3', room ? 'Pick the year' : 'Move to'), termChoices(e.g, to, (t) => { place(); moveTo(term, i, t); })),
       ];
       const fields = !(room && g) && h('div.plan-pair',
@@ -157,9 +157,9 @@ export function mount(el, { D, store }) {
         ...when.flat(),
         g ? h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, h('span', 'Options', set && h('span.muted.small', set)), icon('down')), h('div.stack', fields, why && !room && h('p.muted.small', why))) : [fields, why && !room && h('p.muted.small', why)],
         h('div.plan-edit-foot', next && e.g && toSchedule(`Open ${schedName()}`), btn('', next && e.crn ? `Remove from ${schedName()}` : 'Remove', () => { place(); removeAt(term, i); }), h('span.grow'), btn('.primary', 'Done', () => close())));
-      if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
+      if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     }
-    draw(); close = open(title, h('div', h('p.muted', room ? P.ROOM : termLabel(term)), body));
+    draw(); close = open(title, h('div', (!g || !leaves(term) || term === D.next) && h('p.muted', room ? P.ROOM : termLabel(term)), body));
     if (g && !sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
     import('../components/evals.js').then((m) => { if (evalBadge !== m.evalBadge) { evalBadge = m.evalBadge; if (body.isConnected) draw(); } }).catch(() => {});
     const off = store.subscribe((_, what) => { if (what === 'other tab') draw(); });

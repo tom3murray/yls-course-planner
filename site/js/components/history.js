@@ -1,7 +1,6 @@
 // The record of a course at a glance, and the choice that hangs on it: one row for each school year since our records begin, Fall on the left and Spring on the right.
-// A semester shows who taught it and how many enrolled, or says that it was not offered. The same view stands on the course page and in the sheet of My plan,
-// where the years ahead follow the past ones, so that one reads down a column and presses at its foot.
-import { h } from '../lib/dom.js';
+// A semester shows who taught it and how many enrolled, or says that it was not offered. The same view stands on the course page, in the list's pane and in the sheet of My plan.
+import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesLoaded } from '../lib/sizes.js';
 
@@ -19,25 +18,34 @@ export function historyOf(g, D) {
   return [...rows].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
 const FULL = 150; // the longest bar: the largest class on record has 144. One scale for every course, so a small class looks small everywhere
-function people(o, hope) { // one or two in full, a clinic's team by last name
-  const l = o.prof, say = (n) => (l.length > 2 ? lastName(n) : n); if (!l.length) return 'Professor not posted';
-  return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), hope ? h('button.hg-name', { type: 'button', 'aria-pressed': String(hope.name === n), 'aria-label': n, 'data-k': `hope ${o.id} ${n}`, onClick: () => hope.pick(hope.name === n ? '' : n) }, h('span', say(n))) : say(n)]);
-}
+const people = (o, hope) => { // one or two in full, a clinic's team by last name
+  const l = o.prof; if (!l.length) return 'Professor not posted';
+  return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), h(n === hope ? 'mark' : 'span', l.length > 2 ? lastName(n) : n)]);
+};
+const unfolded = new Set(); // the long lists of sections that are open, since the table is drawn again when enrollment arrives
 function cell(c, g, { on, crn, hope, mark }) {
   if (!c) return h('td');
   const mine = on === c.t && h('span.hg-mine', mark), one = mine && c.off.some((o) => o.crn === crn), cls = mine ? 'is-on' : '';
   if (!c.off.length) return h('td.hg-none', { class: cls }, c.next ? 'Not listed' : 'Not offered', mine);
-  const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, a line for each. titles: two classes of a term that are not the same
-  return h('td' + (many ? '.hg-many' : ''), { class: cls }, c.off.map((o) => {
+  const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, which open on demand. titles: two classes of a term that are not the same
+  const line = (o, k) => {
     const n = sizeOf(o)?.n;
     return h('div.hg-class', h('span.hg-who', people(o, hope)), titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `Listed, ${o.cap} seats` : 'Listed')
-      : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), !many && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Enrollment not known'), one && o.crn === crn && mine);
-  }), !one && mine);
+      : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), k !== 'in' && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Enrollment not known'), k !== 'in' && one && o.crn === crn && mine);
+  };
+  if (!many) return h('td', { class: cls }, c.off.map(line), !one && mine);
+  const ns = c.off.map((o) => sizeOf(o)?.n).filter((n) => n != null), lo = Math.min(...ns), hi = Math.max(...ns), key = g.id + c.t;
+  return h('td.hg-many', { class: cls }, c.off.filter((o) => (one && o.crn === crn) || (hope && o.prof.includes(hope))).map(line), // the one that matters to the student stays in sight
+    h('details', { open: unfolded.has(key), onToggle: (e) => { e.currentTarget.open ? unfolded.add(key) : unfolded.delete(key); } },
+      h('summary', { 'data-k': 'names ' + c.t }, h('span.hg-who', `${c.off.length} sections`, icon('down')), h('span.hg-n', c.next ? 'Listed' : ns.length ? [h('b', lo === hi ? lo : `${lo} to ${hi}`), ' enrolled'] : sizesLoaded() && 'Enrollment not known')), c.off.map((o) => line(o, 'in'))), !one && mine);
 }
-/** The table, oldest year first, so that time runs down the page and into the years ahead.
- *  on, crn, mark: a term to point out, the class in it when one is chosen, and the words for it. hope: {name, pick(name)}, to choose a professor by name. after: what follows the past years, a tbody. */
-export function historyGrid(g, D, { on, crn, mark, hope, after } = {}) {
+/** The table, oldest year first, so that time runs down the page and into the years ahead. A semester in which it never ran says so once for the whole column.
+ *  on, crn, mark: a term to point out, the class in it when one is chosen, and the words for it. hope: the professor to point out. */
+export function historyGrid(g, D, { on, crn, mark, hope } = {}) {
+  const rows = historyOf(g, D), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on);
+  const side = { fall: never('fall'), spring: never('spring') };
+  const at = (r, i, s) => (!side[s] ? cell(r[s], g, { on, crn, hope, mark }) : !i && h('td.hg-none', { rowspan: rows.length }, `Not offered in the last ${rows.length} ${s}s`));
   return h('table.hg', h('caption.sr-only', `When ${g.title} was offered, by whom, and how many enrolled`),
     h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring'))),
-    h('tbody', historyOf(g, D).map((r) => h('tr', h('th', { scope: 'row' }, r.year), cell(r.fall, g, { on, crn, hope, mark }), cell(r.spring, g, { on, crn, hope, mark })))), after);
+    h('tbody', rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
 }
