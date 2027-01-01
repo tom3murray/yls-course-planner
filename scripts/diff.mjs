@@ -1,9 +1,10 @@
 // Pure helpers for the scraper: row validation, and "what changed" between two reads of one term.
 import { clean, groupId } from './titles.mjs';
 import { tagOf } from './labels.mjs';
+import { split } from '../scraper/fields.mjs';
 import { meets, date, time, REQ, ENROLL, GRADE, termLabel } from '../site/js/lib/format.js';
 
-export const people = (s) => clean(s).split(/\s*,\s*and\s+|\s+and\s+|\s*,\s*(?!Jr|Sr|II|III|IV)/).map(clean).filter(Boolean);
+export const people = (s) => [...new Set(split(s))];
 
 const DAY = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const str = (v) => typeof v === 'string';
