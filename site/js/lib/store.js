@@ -91,7 +91,7 @@ function tend(s) {
 // A course is in the plan once: on next semester's schedule it leaves its later term (`from`), and returns there when taken off it, unless that was done in My plan. A later copy added meanwhile is a repeat on purpose.
 // The second term of a yearlong course that starts next semester comes and goes with it, whichever page does it. In My plan, bothTerms() in planops.js sees to that. Returns what to say about it.
 /** Courses that change every time, or run over several terms, may be taken again for credit. */
-export const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)|workshop/i;
+export const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)/i;
 export const gidOf = (g) => cat.group.get(g)?.id ?? g;
 const twoOf = (g) => { const y = cat.group.get(g)?.yl; return y && (y.from ?? seasonOf(cat.next)) === seasonOf(cat.next); };
 const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return { ...e, g, ...(u && all && { u: all - u }) }; }; // the other term of a yearlong course

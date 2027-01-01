@@ -6,7 +6,7 @@ import { gradeRecord } from '../lib/grading.js';
 import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
-import { regularWords, yearWords } from '../lib/regular.js';
+import { offYear, regularWords, someYears, yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';
@@ -17,7 +17,6 @@ import { YEARLONG, needWords } from '../lib/relations.js';
 import { get as read } from '../lib/store.js';
 import * as P from '../lib/planops.js';
 
-const NAMES = { ...P.SEASON, either: 'Fall or spring' };
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
 /** "open to anyone", and the seats of a class. */
 export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en]?.toLowerCase() ?? ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
@@ -37,6 +36,7 @@ export const sameNeed = (g, D) => needWords(g, read(), D);
 /** What to expect of the next fall and spring that the catalog does not reach, in one line: "Our estimate: likely in Fall 2027 with Jolls, and in Spring 2028 with Parrillo." '' for a course that was divided, since its parts go on. */
 export function aheadLine(g, D) {
   if (D.groups.some((x) => x.was === g.id)) return ''; const a = nextTermCode(D.next), both = [a, nextTermCode(a)]; let said = '';
+  const off = both.find((t) => offYear(g, t, D)), rest = off && `may skip ${termLabel(off)} and run again in ${termLabel(nextTermCode(nextTermCode(off)))}. ${someYears(g, seasonOf(off), D)}.`; if (rest) return `Our estimate: ${rest}`; // it never ran in the other semester
   const parts = both.filter((t) => (g.fc?.[seasonOf(t)] ?? 0) >= 0.25).map((t) => {
     const s = seasonOf(t), w = whoIn(g, s, D, t), how = chance(g.fc[s]).toLowerCase(), who = w && ['likely', 'unclear'].includes(w.kind) && w.word !== 'Last taught by' ? w.people.map((x) => surnames(x.names)).join(' or ') : '';
     const text = `${how === said ? '' : how + ' '}in ${termLabel(t)}`; said = how; return { text, who: who && ` with ${who}` };
@@ -60,7 +60,7 @@ export const markOpen = (row, id) => { const on = isBeside(id); row.classList.to
 /** Where the course stands in the plan, and what one press can do about it. */
 function footOf(g, ctx, full) {
   const { D, store } = ctx, el = h('div.offer-foot');
-  const add = () => { opened = performance.now(); const undo = P.addToWant(g.id), at = planned(g.id, ctx); toast([`${P.halfOf(g.id, D) ? 'Seminar and fieldwork added' : 'Added'} to `, wantLink(g.id), `, ${NAMES[at.season]}.`], { label: 'Undo', onClick: undo }); el.querySelector(`[data-k="${at.season}"]`)?.focus(); };
+  const add = () => { opened = performance.now(); const undo = P.addToWant(g.id), at = planned(g.id, ctx); toast([`${P.halfOf(g.id, D) ? 'Seminar and fieldwork added' : 'Added'} to `, wantLink(g.id), ` for any ${at.season === 'either' ? 'fall or spring' : at.season}.`], { label: 'Undo', onClick: undo }); el.querySelector(`[data-k="${at.season}"]`)?.focus(); };
   const put = (season) => { clearToast(); P.addToWant(g.id, season); }; // no message: the row of semesters shows it, and one more press takes it back
   const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
   el.paint = () => {

@@ -5,6 +5,7 @@ import { fullName, halfOf } from '../lib/planops.js';
 import { lastWords, loadSizes } from '../lib/sizes.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeRange, whoIn } from '../lib/usual.js';
+import { offYear } from '../lib/regular.js';
 import { backLink } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
@@ -26,7 +27,7 @@ export function teachesNext(p, t, D) {
     const mine = w.kind === 'many' ? last.some((o) => o.prof.includes(p.name)) : w.people.some((x) => x.names.includes(p.name)); if (!mine) continue;
     const one = whole(g, D), title = fullName(one, D); if (out.has(one.id)) continue; const own = ran.filter((o) => o.prof.includes(p.name)), others = w.people.length === 1 ? w.people[0].names.filter((n) => n !== p.name) : [];
     const who = w.kind === 'many' ? 'One of several professors' : w.each ? '' : w.people.length > 1 ? w.people.map((x) => x.text).join(' or ') : others.length ? `With ${others.length > 2 ? `${others[0]} and others` : others.join(' and ')}` : w.word === 'Probably' || w.word === 'Usually' ? '' : `${w.word} ${w.people[0].text}`;
-    out.set(one.id, { g: id, title, odds, chance: chance(odds), who, size: (w.kind === 'many' && sizeRange(own, D).replace(/^[\d to]+$/, '$& enrolled')) || w.size, first: last.every((o) => o.req?.includes('first')), from: g.yl?.from && g.yl.from !== s ? g.yl.from : '' });
+    out.set(one.id, { g: id, title, odds, chance: offYear(g, t, D) ? 'May skip this year' : chance(odds), who, size: (w.kind === 'many' && sizeRange(own, D).replace(/^[\d to]+$/, '$& enrolled')) || w.size, first: last.every((o) => o.req?.includes('first')), from: g.yl?.from && g.yl.from !== s ? g.yl.from : '' });
   }
   return [...out.values()].sort((a, b) => a.first - b.first || b.odds - a.odds || a.title.localeCompare(b.title));
 }

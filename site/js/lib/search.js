@@ -3,7 +3,7 @@ import { loadDesc } from './data.js';
 import { descText } from './desc.js';
 import { gradeRecord } from './grading.js';
 import { worksOf } from './longfilters.js';
-import { usualWork } from './usual.js';
+import { workFor } from './usual.js';
 import { partOfCourse } from './filters.js';
 import { workWords } from './format.js';
 
@@ -397,7 +397,7 @@ export function makeSearch(D) {
   /** Does the record of a class, or of a course over the years, say this? 2 yes, 1 only if the student chooses so or not every time, 0 no. season: as "Add a course" says it, for 'fall', 'spring' or '' for either. */
   function holds(x, k, season) {
     if (k === 'cf' || k === 'graded') { const v = x.off ? gradeRecord(x.id, D, { season }).v : x.gm === 3 ? 'cf' : 'graded'; return v === k ? 2 : +(v === 'some'); }
-    const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [usualWork(x.off, season)]).map((w) => (k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
+    const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [workFor(x, D, { season: season || undefined }).text || 'None']).map((w) => (/ with /.test(w) ? 1 : k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
   }
   // What a search finds by titles, names and facts. docs: where to look. find(words) -> the courses. What rests on a choice comes after the others, as what is only close to a topic does.
   function byFact(q, docs, find, season) {

@@ -4,6 +4,7 @@ import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections
 import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
+import { expectedOff } from './usual.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
 export const SOURCES = {
@@ -45,14 +46,15 @@ export function kindOf(entry, o, title = '') {
 export const paperIn = (o, id) => { const ev = o.ev ?? ''; return o[id] === 0 || /short response/i.test(ev) && !o[id] ? 'no' : /^(exam and )?paper/i.test(ev) ? 'yes' : /paper option/i.test(ev) || o[id] === 1 ? 'pick' : /exam/i.test(ev) ? 'no' : ''; };
 const papers = new WeakMap();
 /** THE ONE ANSWER to "can I write this paper in this course?": {v, short, long}. v: 'yes', 'some' it depends on the professor or the year, 'no', or '' when the record does not say. short: a few words, '' when there is nothing to add.
- *  A listed term answers for itself. Later it goes by the last two terms of the professor hoped for, and without one by the last two of each professor. where: {term, prof, crn}. */
-export function paperRecord(gid, id, D, { term, prof, crn } = {}) {
+ *  A listed term answers for itself. Later it goes by the last two terms of the professor hoped for, and without one by the last two of each professor expected in that fall or spring (whoIn), so a paper that only Katz gives, in spring, is
+ *  not offered for a fall. Without a term, or with `any`, it speaks of every professor. where: {term, prof, crn, any}. */
+export function paperRecord(gid, id, D, { term, prof, crn, any } = {}) {
   const g = D.group.get(gid), none = { v: '', short: '', long: '' }; if (!g?.off?.length) return none;
-  const real = D.term.has(term) ? sections(gid, term, D) : [], key = [g.id, id, real.length ? term + (crn ?? '') : '', prof ?? ''].join('|'); let m = papers.get(D); if (!m || m.n !== D.offering.size) papers.set(D, (m = Object.assign(new Map(), { n: D.offering.size })));
-  if (!m.has(key)) m.set(key, judge(g, id, real.filter((o) => !crn || o.crn === crn), prof, real.length > 0)); return m.get(key);
+  const real = D.term.has(term) ? sections(gid, term, D) : [], key = [g.id, id, real.length ? term + (crn ?? '') : any || !term ? '' : seasonOf(term), prof ?? ''].join('|'); let m = papers.get(D); if (!m || m.n !== D.offering.size) papers.set(D, (m = Object.assign(new Map(), { n: D.offering.size })));
+  if (!m.has(key)) m.set(key, judge(g, id, real.filter((o) => !crn || o.crn === crn), prof, real.length > 0, !any && term && seasonOf(term), D)); return m.get(key);
 }
-function judge(g, id, real, prof, listed) {
-  const his = (l) => (prof && l.some((o) => o.prof?.includes(prof)) ? l.filter((o) => o.prof?.includes(prof)) : l), off = his(listed ? real : g.off), mine = !!prof && off.some((o) => o.prof?.includes(prof)), by = new Map(), PAPER = ONE_OF[id];
+function judge(g, id, real, prof, listed, season, D) {
+  const his = (l) => (prof && l.some((o) => o.prof?.includes(prof)) ? l.filter((o) => o.prof?.includes(prof)) : l), off = his(listed ? real : prof && g.off.some((o) => o.prof.includes(prof)) ? g.off : expectedOff(g, season, D)), mine = !!prof && off.some((o) => o.prof?.includes(prof)), by = new Map(), PAPER = ONE_OF[id];
   for (const o of off) { const ps = o.prof ?? [], k = mine ? prof : ps.length > 2 ? `${surnames(ps.slice(0, 1))} and others` : surnames(ps); by.has(k) ? by.get(k).push(o) : by.set(k, [o]); }
   const all = [...by].map(([name, every]) => { const l = every.filter((o) => paperIn(o, id)), t = [...new Set(l.map((o) => o.t))].slice(-2), said = l.filter((o) => t.includes(o.t)).map((o) => paperIn(o, id)).filter(Boolean); return { name: mine ? surnames([prof]) : name, v: !said.length ? '' : said.every((x) => x === 'no') ? 'no' : !said.includes('no') ? (said.every((x) => x === 'pick') ? 'pick' : 'yes') : 'some', denied: l.some((o) => t.includes(o.t) && o[id] === 0), exam: l.every((o) => !t.includes(o.t) || /exam/i.test(o.ev ?? '')) }; }).filter((x) => x.v);
   if (!all.length) return { v: '', short: '', long: '' };
@@ -64,14 +66,15 @@ function judge(g, id, real, prof, listed) {
   return { v: 'some', short, long: `${short}. It can count for ${PAPER} only in a class that has a paper, so check again when the class is listed${mine || listed ? '' : ', or choose the professor you hope for'}.` };
 }
 const SIMULATION = /trial practice|pretrial|negotiating|advocacy in|crisis management/i; // enrolled like a clinic, but no clients
-export function resolve(entry, term, D) {
+/** any: the course has no term yet, so `term` only stands for one: what the record says of either semester counts. */
+export function resolve(entry, term, D, any) {
   const g = D.group.get(entry.g);
   const o = listingOf(entry, term, D), n = unitsOf(entry, term, D);
   const title = entry.custom || o?.title || (g ?? D.old?.get(entry.g))?.title || 'Course';
   const u = n.v, said = kindOf(entry, o, title), lang = said === 'language', kind = lang ? 'outside' : said, req = o?.req ?? []; // a language class is a course outside the Law School, with a limit of its own
   const grade = gradeRecord(entry.g, D, { term, prof: entry.prof, crn: entry.crn }); let gm = (o && grade.v ? grade.gm : o?.gm) ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'research' ? 2 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
   if ((gm === 3 || grade.v === 'some') && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it
-  const write = Object.fromEntries(['saw', 'sp'].map((id) => [id, entry.g && kind !== 'group' ? paperRecord(entry.g, id, D, { term, prof: entry.prof, crn: entry.crn }) : { v: '', short: '', long: '' }])), mark = write[entry.tag], ahead = !D.term.has(term) || term >= D.next;
+  const write = Object.fromEntries(['saw', 'sp'].map((id) => [id, entry.g && kind !== 'group' ? paperRecord(entry.g, id, D, { term, prof: entry.prof, crn: entry.crn, any }) : { v: '', short: '', long: '' }])), mark = write[entry.tag], ahead = !D.term.has(term) || term >= D.next;
   return { term, entry, g: entry.g ? canonical(entry.g, D) : null, title, o, u, hi: n.max, kind, ...(lang && { lang }),
     // mix: graded with some professors or in some years only, so its units are not sure to be graded
     open: !entry.g && kind === 'class' && !gm, // an own entry that names no listed class, so its grading is not known yet
@@ -119,6 +122,7 @@ export function assign(list, next, { pr: prDone = false, exp: before = () => 0, 
   const base = (id) => [...out].filter(([x, v]) => v === id && fits(x, id)).map(([x]) => x), only = (l, id) => l.filter((x) => fits(x, id));
   const past = (x) => x.term < next, prA = base('pr'), expA = base('exp'), prOK = (l) => prDone || l.some((x) => x.u >= R.pr);
   // [unmet, units still needed, the same two counting only what is certain, no PR, the same two for finished terms only, units given up, term]: smaller is better, from the left.
+  // So a course can change sides when another one is added, because that is the shorter way to finish. Whoever makes the change is told (`reopened` in components/reqs.js).
   const cost = (p, e, pick) => { const need = (l) => Math.max(0, R.exp - sum(l) - before(l)), a = need(e), ok = prOK(p), sp = prOK(p.filter((x) => !weak(x))), se = need(e.filter((x) => !weak(x))), pp = prOK(p.filter(past)), pe = need(e.filter(past));
     return [+!ok + +(a > 0), (ok ? 0 : R.pr) + a, +!sp + +(se > 0), (sp ? 0 : R.pr) + se, +!ok, +!pp + +(pe > 0), (pp ? 0 : R.pr) + pe, pick ? sum(only(pick, 'exp')) : 0, +(pick?.[0].term ?? 0)]; };
   // One course of 2 units meets PR, so at most one shared course ever has to go there.
@@ -138,11 +142,12 @@ function join(l, D) {
   }
   return l;
 }
+export const termIn = (season, t) => (seasonOf(t) === season ? t : nextTermCode(t));
 /** What the courses in "Want to take" are for: [[course as in resolve(), the one of ONE_OF it is used for, or undefined]]. The same rules as for courses with a term, on top of
  *  what those already meet (items: from audit). A paper counts only when the student said which requirement it is for. */
 export function wantedFor(state, D, items) {
   const at = nextTermCode(D.next), room = roomOf(state, D), get = (id) => items.find((i) => i.id === id), exp = get('exp');
-  const l = join(room.map((e) => ({ ...resolve(e, at, D), alone: isFieldwork(e, at, D) && partners(e, at, D, room).length > 0 })).map((x) => (x.year ? { ...x, u: x.year, hi: x.year } : x)), D); // without a term yet, a yearlong course stands for both of its terms
+  const l = join(room.map((e) => ({ ...resolve(e, e.season === 'either' ? at : termIn(e.season, at), D, e.season === 'either'), alone: isFieldwork(e, at, D) && partners(e, at, D, room).length > 0 })).map((x) => (x.year ? { ...x, u: x.year, hi: x.year } : x)), D); // without a term yet, a yearlong course stands for both of its terms
   const jobs = assign(l, D.next, { pr: get('pr').status !== 'short', exp: () => exp.have + exp.planned });
   return l.map((x) => [{ ...x, shaky: ['pr', 'exp', 'ccc'].filter((id) => x.g && x.req.includes(id) && D.group.has(x.g) && !steady(D.group.get(x.g), id)) }, jobs.get(x)]); // shaky: what it did not count for every time
 }
@@ -293,6 +298,7 @@ export function audit(state, D) {
   const least = (x) => (x.intensive && x.u > R.intensiveGraded ? { ...x, u: R.intensiveGraded, hi: R.intensiveGraded } : x), graded = later.filter((x) => x.gm === 1 || x.gm === 2).map(least), opt = sum(graded.filter((x) => x.gm === 2));
   const openU = (l) => sum(l.filter((x) => x.open)), mixIn = (l) => l.filter((x) => x.mix);
   goal('graded', transfer ? 'Graded units' : 'Graded units after the first term', R.graded, graded, 'graded units', transfer && !credit.graded ? 'Ask the registrar how many graded units carry over from your first school.' : `${transfer ? '' : 'Of the units after your first term, 51 must be graded, not credit/fail.'}${opt ? ` ${un(opt)} may be taken graded or credit/fail. We count them as graded.` : ''}`.trim(), { plus: early(credit.graded, graded), open: openU(later), mix: mixIn(later) });
+  if (!transfer && start) { const i = items.at(-1), cf = sum(later.filter((x) => x.gm === 3)), can = Math.max(0, C.after - R.graded - cf); i.free = can; } // how many more of the units after the first term may be credit/fail, for whoever stops at 83
   const second = start && !transfer ? res[1] : null, g2 = second ? graded.filter((x) => x.term === second) : [];
   const covered = (c) => !!credit.units && c < next; // that term is inside the student's running total, so its own list may be partial
   if (second && !(covered(second) && !byTerm.get(second)?.length)) goal('graded2', 'Graded units in the second term', R.graded2, g2, `graded units for ${termLabel(second)}`, '', { open: openU(byTerm.get(second) ?? []), mix: mixIn(byTerm.get(second) ?? []) }); if (items.at(-1).id === 'graded2') Object.assign(items.at(-1), { term: second, over: second < next, name: `Graded units in ${termLabel(second)}` }); // over: only what was taken then can count

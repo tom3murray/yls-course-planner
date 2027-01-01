@@ -1,13 +1,24 @@
 // What a card of a plan says under its course, for someone else's plan (views/shared.js). The words come from the same functions as on the
 // cards of My plan (notes in views/plan.js), in the same order, and "a shared plan says what My plan says" in tests/e2e/scenarios/print.mjs compares the two pages.
-import { termLabel } from './format.js';
+import { meets, seasonOf, termLabel } from './format.js';
 import * as P from './planops.js';
 import { catchesOf, nextCatch } from './catches.js';
 import { dependsOn, paperRecord } from './requirements.js';
 import { missingPre, preText, repeatOf } from './relations.js';
+import { clashesWith } from './schedule.js';
+import { whoIn } from './usual.js';
 
 /** Said of work that has no professor or size to show. */
 export const COUNTS_SHORT = { saw: 'Counts as Supervised Analytic Writing', sp: 'Counts as Substantial Paper', pr: 'Counts as professional responsibility', exp: 'Counts as experiential' };
+/** Two courses planned for one later term that met at the same time the last time that fall or spring was held, with the professors expected now: {short, long}, or null. Of such pairs half met at the same time again the year after, and of any two
+ *  courses 1 in 13 (docs/FORECAST.md), so it is worth a warning and is no fact about the term. It speaks only when every class the student could expect of one overlaps every one of the other, and on the later of the two cards. */
+export function metTogether(e, term, list, D) {
+  if (!e.g || D.term.has(term) || term < D.next) return null; const s = seasonOf(term), at = [...D.term.keys()].filter((t) => seasonOf(t) === s).sort().at(-1);
+  const then = (x) => { const g = D.group.get(x.g), names = x.prof ? [x.prof] : whoIn(g ?? { off: [] }, s, D, true)?.people.flatMap((y) => y.names) ?? [], l = g ? P.sections(x.g, at, D).filter((o) => o.prof.some((n) => names.includes(n))) : []; return l.every((o) => o.m?.length) ? l : []; };
+  const mine = then(e), i = list.indexOf(e), other = mine.length > 0 && list.slice(0, i).find((x) => { const l = x.g && x.g !== e.g ? then(x) : []; return l.length > 0 && l.every((o) => clashesWith(o, mine).length === mine.length); }); if (!other) return null;
+  const name = (x) => P.clinicName(P.titleOf(x, D)), when = (x) => [...new Set(then(x).map((o) => meets(o.m)))].join(' or ');
+  return { short: `Same time as ${name(other)} in ${termLabel(at)}`, long: `In ${termLabel(at)} this course met ${when(e)}, and ${name(other)} met ${when(other)}. Times can change, but about half of such pairs meet at the same time again.` };
+}
 /** [{text, clash?}]: the weightiest, and every trouble with the semester. state: the plan that is read. */
 export function cardNotes(e, term, state, D) {
   const room = term === 'room', first = term === state.profile.start && !state.profile.transfer, list = state.plan[term] ?? []; if (!e.g || first) return [];
@@ -22,7 +33,7 @@ export function cardNotes(e, term, state, D) {
   const rep = repeatOf(as, state, D); if (rep && !D.group.get(e.g).yl) out.push({ text: `Repeats ${termLabel(rep)}` });
   const on = dependsOn(e, term, state, D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list).length) ? on.text ? [{ text: on.text, clash: !!on.late }] : [] : !said && paper ? [{ text: 'Paper, if the professor agrees' }] : [];
   if (term <= D.next) return [...out, ...says.filter((x) => x.k === 'clash').map((x) => ({ ...x, clash: true })), ...(c && only ? [] : asks), ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].map(({ text, clash }) => ({ text, clash }));
-  const rare = !c && P.unsureIn(e.g, term, D, state), pre = missingPre(as, state, D); if (rare) out.push({ text: rare.short }); if (pre.length) out.push({ text: preText(as, pre, D) });
+  const rare = !c && P.unsureIn(e.g, term, D, state), pre = missingPre(as, state, D), met = metTogether(e, term, list, D); if (rare) out.push({ text: rare.short }); if (pre.length) out.push({ text: preText(as, pre, D), clash: true }); if (met) out.push({ text: met.short, clash: true });
   return [...out, ...asks];
 }
 export const shownNotes = (...a) => cardNotes(...a).filter((n, k) => !k || n.clash);

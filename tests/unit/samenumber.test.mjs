@@ -28,5 +28,5 @@ test('next semester: plan card, shared plan, schedule and class details give the
   } finally { useSizes(null); } assert.ok(seen > 100, String(seen));
 });
 test('Kahan, whom a tester found with two ranges', () => {
-  useSizes(E); const e = { g: 'criminal-law-and-administration', prof: 'Dan Kahan' }; for (const f of [card, copy]) assert.equal(f(e, '202801'), 'Hoping for Dan Kahan, 16 to 34 enrolled'); useSizes(null);
+  useSizes(E); const e = { g: 'criminal-law-and-administration', prof: 'Dan Kahan' }; for (const f of [card, copy]) assert.equal(f(e, '202801'), 'Hoping for Dan Kahan, 16 to 34 enrolled, exam'); useSizes(null);
 });

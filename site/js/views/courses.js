@@ -7,7 +7,7 @@ import { interestedIn } from '../components/interest.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor, whenOf, typicalSize, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { missed, regularity, regularWords, usualClass } from '../lib/regular.js';
+import { missed, offYear, regularity, regularWords, usualClass } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
 import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
@@ -36,7 +36,7 @@ const profLinks = ({ prof }, D) => (!prof.length ? 'Professor not posted' : prof
 const cache = new WeakMap();
 /** When to expect it. A posted class is a fact, and the row names its professors; anything else is our estimate, and says so. season: 'fall' or 'spring' when the student asked for those terms. */
 export function expectWords(g, terms, D, season) {
-  const a = nextTermCode(D.next), ahead = [a, nextTermCode(a)], odds = (t) => g.fc?.[seasonOf(t)] ?? 0, likely = ahead.filter((t) => odds(t) >= 0.5), asked = ahead.find((t) => seasonOf(t) === season && odds(t) >= 0.25), best = asked ?? likely[0] ?? (odds(ahead[1]) > odds(a) ? ahead[1] : a);
+  const a = nextTermCode(D.next), ahead = [a, nextTermCode(a)], odds = (t) => (g.off?.length > 1 && offYear(g, t, D) ? 0 : g.fc?.[seasonOf(t)] ?? 0), likely = ahead.filter((t) => odds(t) >= 0.5), asked = ahead.find((t) => seasonOf(t) === season && odds(t) >= 0.25), best = asked ?? likely[0] ?? (odds(ahead[1]) > odds(a) ? ahead[1] : a);
   if (terms.has(D.next)) return [termLabel(D.next), asked ? `${chance(odds(asked)).toLowerCase()} ${termLabel(asked)}, our estimate` : ''];
   return odds(best) >= 0.25 ? [`${chance(odds(best))} ${termLabel(best)}`, 'our estimate'] : ['Not expected soon', 'our estimate'];
 }

@@ -352,8 +352,8 @@ export default {
   async 'adding a course that runs in both semesters asks which, in the message, and waits for no answer'(t) {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 900, state: mine }), p = s.page, season = async () => (await stateOf(p)).prefs.season?.['professional-responsibility'] ?? 'either'; await s.goto('courses'); await p.locator('article[data-gid="professional-responsibility"] .cadd').click();
-      const toast = p.locator('.toast'); await toast.getByText('Which semester?').waitFor(); assert.ok((await stateOf(p)).interest['professional-responsibility']); assert.equal(await season(), 'either'); await toast.getByRole('button', { name: /in spring$/ }).click(); await toast.getByText('Want to take in spring.').waitFor(); assert.equal(await season(), 'spring');
-      await toast.getByRole('button', { name: 'Undo' }).click(); assert.equal(await season(), 'either'); assert.ok((await stateOf(p)).interest['professional-responsibility']); await p.locator('article[data-gid="international-business-transactions"] .cadd').click(); await toast.getByText(/Want to take, Spring/).waitFor(); assert.equal(await toast.getByText('Which semester?').count(), 0); assert.deepEqual(s.problems, []); await s.close();
+      const toast = p.locator('.toast'); await toast.getByText('Which semester?').waitFor(); assert.ok((await stateOf(p)).interest['professional-responsibility']); assert.equal(await season(), 'either'); await toast.getByRole('button', { name: /in spring$/ }).click(); await toast.getByText('Want to take for any spring.').waitFor(); assert.equal(await season(), 'spring');
+      await toast.getByRole('button', { name: 'Undo' }).click(); assert.equal(await season(), 'either'); assert.ok((await stateOf(p)).interest['professional-responsibility']); await p.locator('article[data-gid="international-business-transactions"] .cadd').click(); await toast.getByText(/Want to take for any spring/).waitFor(); assert.equal(await toast.getByText('Which semester?').count(), 0); assert.deepEqual(s.problems, []); await s.close();
     }
   },
 };

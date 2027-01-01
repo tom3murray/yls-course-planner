@@ -34,11 +34,6 @@ export function recentSizes(g, D) {
   const later = g.off.filter((o) => !isFirst(o)), all = known(later.length ? later : g.off.filter((o) => !smallGroup(o, D)), D), terms = [...new Set(all.map((x) => x.t))].sort().slice(-4);
   return all.filter((x) => terms.includes(x.t));
 }
-/** "exam", "paper", "short papers": what most of its classes ask for, those of this semester when there are any, and of equals the latest. '' for none. */
-export function usualWork(off, s) {
-  const here = off.filter((o) => seasonOf(o.t) === s), n = new Map(); for (const o of [...(here.length ? here : off)].reverse()) { const w = workWords(o); n.set(w, (n.get(w) ?? 0) + 1); }
-  const w = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; return !w || w === 'None' ? '' : w.toLowerCase();
-}
 const isFirst = (o) => !!o.req?.includes('first');
 const range = (ns) => { const lo = Math.min(...ns), hi = Math.max(...ns); return lo === hi ? String(lo) : `${lo} to ${hi}`; };
 /** THE RULE for a range of class sizes, everywhere on the site: the smallest and the largest of all the classes it speaks of whose enrollment we know. Nothing is left out
@@ -131,3 +126,22 @@ export function whoIn(g, s, D, later) {
 }
 /** "Fall 2023": the first term of a season that we have, for "No fall class on record (since Fall 2023)". */
 export const neverRan = (s, D) => { const t = D.terms.map((x) => x.code).filter((c) => seasonOf(c) === s).sort()[0]; return `No ${s} class on record${t ? ` (since ${termLabel(t)})` : ''}`; };
+
+/** The classes that say what a later fall or spring of a course may be like: every one of the professors expected then, or of everyone who taught it the last time when nobody stands out. Without a semester, or when it never ran in it, all its classes. */
+export function expectedOff(g, s, D) {
+  const pool = ['fall', 'spring'].includes(s) ? comparable(g, s, D) : [], w = pool.length && whoIn(g, s, D, true); if (!w) return g.off; const names = new Set(w.people.flatMap((x) => x.names)), t = pool.at(-1).t;
+  if (['unclear', 'many'].includes(w.kind)) for (const o of pool) if (o.t === t) o.prof.forEach((n) => names.add(n)); const l = g.off.filter((o) => o.prof.some((n) => names.has(n))); return l.length ? l : pool;
+}
+/** THE ONE ANSWER to "exam or paper?" for a course in a plan: {text, lo, hi}. text: "exam", "exam or paper", "short papers", "paper with Katz" where only the professor decides, or ''. lo, hi: how many exams that may be, 0 or 1.
+ *  A listed term answers for itself, later the latest classes of the professor hoped for, or of each one expected in that semester. where: {term or season, prof, crn}. */
+export function workFor(g, D, { term, season, prof, crn } = {}) {
+  const real = term && D.term.has(term) ? g.off.filter((o) => o.t === term) : [], one = real.filter((o) => o.crn === crn), his = prof ? (real.length ? real : g.off).filter((o) => o.prof.includes(prof)) : [], off = one.length ? one : his.length ? his : real.length ? real : expectedOff(g, term ? seasonOf(term) : season, D), by = new Map();
+  for (const o of off) { const k = his.length ? prof : o.prof.join(); if (workWords(o) !== 'None') by.set(k, by.get(k)?.t === o.t ? by.get(k) : o); } // the latest class of each
+  const l = [...by.values()].map((o) => ({ o, w: workWords(o).toLowerCase() })), kinds = [...new Set(l.map((x) => x.w))]; if (!l.length) return { text: '', lo: 0, hi: 0 };
+  const lo = l.every((x) => /^exam(?! or)/.test(x.w)) ? 1 : 0, hi = l.some((x) => /^exam/.test(x.w)) ? 1 : 0, paper = l.filter((x) => !/^exam/.test(x.w)), named = kinds.length === 2 && kinds.includes('exam') && paper.length > 0 && paper.length < 3 && paper.every((x) => x.o.prof.length);
+  return { text: kinds.length === 1 ? kinds[0] : named ? `${paper[0].w} with ${paper.map((x) => team(x.o.prof)).join(' or ')}` : hi ? 'exam or paper' : 'paper', lo, hi };
+}
+/** "2 exams", "1 to 3 exams" where a choice or the professor decides, or '' without any: the exams of one term of a plan. entries: its courses. */
+export function examsOf(entries, term, D) {
+  const l = entries.filter((e) => D.group.has(e.g)).map((e) => workFor(D.group.get(e.g), D, { term, prof: e.prof, crn: e.crn })), sum = (k) => l.reduce((n, x) => n + x[k], 0), lo = sum('lo'), hi = sum('hi'); return !hi ? '' : `${lo === hi ? hi : lo ? `${lo} to ${hi}` : `up to ${hi}`} exam${hi === 1 ? '' : 's'}`;
+}

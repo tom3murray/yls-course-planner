@@ -42,14 +42,25 @@ export function usualClass(g, D, prof) {
 /** The years of the falls or springs in which it ran: "2025 and 2027". */
 const ranIn = (g, s, D) => { const ran = new Set(recordOf(g, D).map((o) => o.t)); return D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().map((t) => ran.has(t) && t.slice(0, 4)); }, yearsIn = (g, s, D) => andList(ranIn(g, s, D).filter(Boolean));
 /** For a course that skips years in this season, what happened and no promise: "Every other spring so far: 2025 and 2027", "Ran in spring 2024 and 2025", "Offered 3 of the last 4 springs". '' when it ran every time, or never.
- *  The words alone carry the pattern. A number that follows it forecasts worse (docs/FORECAST.md), so both coming years have the same estimate. */
+ *  Left out the last time, it says so: "Offered 3 of the last 4 falls, not in Fall 2026". Which year of a pattern is the likelier one: offYear(). */
 export function someYears(g, s, D) {
   const r = regularity(g, D)[s]; if (!r?.ran || r.ran === r.of) return ''; const l = ranIn(g, s, D);
   if (r.ran > 1 && r.of > 3 && l.every((x, i) => !i || !x !== !l[i - 1])) return `Every other ${s} so far: ${yearsIn(g, s, D)}`;
-  return r.ran < 3 ? `Ran in ${s} ${yearsIn(g, s, D)}` : `Offered ${r.ran} of the last ${r.of} ${s}s${l.at(-1) ? '' : `, not in ${D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().at(-1).slice(0, 4)}`}`; // the year it was left out matters most when it is the latest
+  return r.ran < 3 ? `Ran in ${s} ${yearsIn(g, s, D)}` : `Offered ${r.ran} of the last ${r.of} ${s}s${l.at(-1) ? '' : `, not in ${termLabel(lastOf(s, D))}`}`;
 }
+const lastOf = (s, D) => D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().at(-1);
 /** Was it left out of the whole latest school year? Only once both of its semesters are in the catalog. It matters most to whoever reads "3 of the last 4 falls". */
 export const missed = (g, D) => { const all = D.terms.map((t) => t.code), now = all.filter((t) => year(t) === Math.max(...all.map(year))); return now.length > 1 && !recordOf(g, D).some((o) => now.includes(o.t)); };
+/** Did it run most falls (or springs), but not the latest one? Of the courses that ran two in a row and then stopped, 3 in 10 came back the year after. */
+export const leftOut = (g, s, D) => { const r = regularity(g, D)[s], t = lastOf(s, D); return r.ran > 2 && !!t && !recordOf(g, D).some((o) => o.t === t); };
+/** THE RULE for a course that runs every other year: is `term`, later than the catalog, a year it would skip? Only for a course that ran every other fall (or spring) and never in the other semester, so Federal Criminal Law (Fall 2023 and 2025)
+ *  skips Fall 2028. Two offerings are a pattern and no promise: of the courses like these, 4 in 10 ran in the year they would have skipped (docs/FORECAST.md). So the words are "may skip", never "will not run". */
+export function offYear(g, term, D) {
+  const s = seasonOf(term), r = regularity(g, D), last = r.last; if (D.term.has(term) || r[s].ran < 2 || r[s === 'fall' ? 'spring' : 'fall'].ran || !someYears(g, s, D).startsWith('Every other')) return false;
+  return (+term.slice(0, 4) - +last.slice(0, 4)) % 2 === 1;
+}
+/** "May skip Fall 2028: ran in fall 2023 and 2025". */
+export const offWords = (g, term, D) => `May skip ${termLabel(term)}: ran in ${seasonOf(term)} ${yearsIn(g, seasonOf(term), D)}`;
 /** "Offered 3 of the last 4 falls", "Offered in spring 2025 and 2027", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
 export function regularWords(g, D) {
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';
