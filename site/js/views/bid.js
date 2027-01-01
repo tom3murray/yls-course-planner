@@ -33,6 +33,8 @@ export function nowText(phase, name) {
   }
 }
 const PAGES = { 'YLS:Courses': SEATS, Registrar: 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/course-registration', 'First-year students can begin clinics in spring': 'https://law.yale.edu/clinics', 'registrar.law@yale.edu': 'mailto:registrar.law@yale.edu' };
+/** The cases other pages lead to: #/bid/wait, #/bid/clinic, #/bid/changed. */
+const partOf = (who) => (/waitlist/.test(who) ? 'wait' : /clinic/.test(who) ? 'clinic' : /changes/.test(who) && 'changed');
 const linked = (text) => { const used = new Set(); return text.split(new RegExp(`(${Object.keys(PAGES).join('|')})`)).map((x) => (PAGES[x] && !used.has(x) && used.add(x) ? h('a', { href: PAGES[x], ...(!/^mailto/.test(PAGES[x]) && { target: '_blank', rel: 'noopener' }) }, x) : x)); };
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
@@ -133,7 +135,7 @@ export function mount(el, { D, store, params = [] }) {
     mountIn(root,
       h('h1', { tabindex: '-1' }, 'Bidding and add/drop'),
       open && h('p.bid-now', `Bidding for ${termLabel(follow)} is open until ${day(next, next.end)}. `, h('a', { href: '#/plan' }, `Check your plan for ${termLabel(follow)}`), guess()),
-      h('div.bid-cols', h('div', h('p.bid-now', now.text), !early && lateChances(D.byTerm.get(term), desc, today).map(({ o, day: x }) => h('p', 'You can still apply to ', h('button.offer-title.bid-title', { type: 'button', 'data-key': 'due' + o.crn, onClick: () => openOffering(o, { D, store }) }, titleOf(o)), `, until ${day({ start: x })}.`)), now.more && h('p', linked(now.more)), cases.length > 0 && h('dl.bid-cases', cases.map(([who, what]) => h('div', h('dt', /changes/.test(who) && { 'data-key': 'changed', tabindex: '-1' }, who), h('dd', linked(what), /clinic/.test(who) && [' ', h('a', { href: '#/next/part=clinic' }, 'See the clinics and their professors')], /full/.test(who) && list.length > 0 && [' ', h('button.btn.link', { type: 'button', 'data-key': 'backups', onClick: async () => (await import('../components/backups.js')).openBackups({ D, store, term }) }, 'Find backups')])))),
+      h('div.bid-cols', h('div', h('p.bid-now', now.text), !early && lateChances(D.byTerm.get(term), desc, today).map(({ o, day: x }) => h('p', 'You can still apply to ', h('button.offer-title.bid-title', { type: 'button', 'data-key': 'due' + o.crn, onClick: () => openOffering(o, { D, store }) }, titleOf(o)), `, until ${day({ start: x })}.`)), now.more && h('p', linked(now.more)), cases.length > 0 && h('dl.bid-cases', cases.map(([who, what]) => h('div', h('dt', ((k) => k && { 'data-key': k, tabindex: '-1' })(partOf(who)), who), h('dd', linked(what), /clinic/.test(who) && [' ', h('a', { href: '#/next/part=clinic' }, 'See the clinics and their professors')], /full/.test(who) && list.length > 0 && [' ', h('button.btn.link', { type: 'button', 'data-key': 'backups', onClick: async () => (await import('../components/backups.js')).openBackups({ D, store, term }) }, 'Find backups')])))),
       D.notice && !cases.some((x) => x[1].includes(D.notice)) && h('p', h('strong', 'Notice from YLS:Courses: '), D.notice),
       lost.length > 0 && warn(`No longer in the catalog, so ${lost.length === 1 ? 'it is' : 'they are'} left off your list: ${lost.map((c) => gone.get(c) ?? 'CRN ' + c).join(', ')}. Check YLS:Courses.`),
       !list.length ? h('section', h('p', `You have no ${name} classes yet.`), h('a.btn.primary', { href: '#/next' }, `Choose ${name} classes`))
@@ -145,7 +147,7 @@ export function mount(el, { D, store, params = [] }) {
     if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }
   const off = store.subscribe(render); wantSizes(); addEventListener('sizes-changed', render); render();
-  if (/^(\d+|changed)$/.test(params[0] ?? '')) setTimeout(() => { const first = at(params[0] === 'changed' ? 'changed' : 'open' + params[0]); if (!first) return; (first.closest('li') ?? first).scrollIntoView({ block: 'start' }); first.focus({ preventScroll: true }); }, 60); // from a class on the schedule page, or from What changed
+  if (/^(\d+|changed|wait|clinic)$/.test(params[0] ?? '')) setTimeout(() => { const first = at(/^\d/.test(params[0]) ? 'open' + params[0] : params[0]); if (!first) return; (first.closest('li') ?? first).scrollIntoView({ block: 'start' }); first.focus({ preventScroll: true }); }, 60); // from a class on the schedule page, or from What changed
   // The subject of the lost class, and what the student typed under "Interested in" in the builder, put matching replacements first.
   Promise.all([import('../lib/interests.js'), import('../lib/search.js')]).then(([a, b]) => { search = b.makeSearch(D); read = a.interests({ D, S: search, onRead: render }); render(); }).catch(() => {});
   loadChanges().then((all) => { for (const e of all) if (e.t === term && e.kind === 'removed') gone.set(String(e.crn), e.title); if (gone.size) render(); }, () => {});

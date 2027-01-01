@@ -1,4 +1,4 @@
-import { h, dialog, toast, icon } from '../lib/dom.js';
+import { h, announce, dialog, toast, icon } from '../lib/dom.js';
 import { termLabel, date, time, brief, andList, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
@@ -15,8 +15,10 @@ export function saveFile(name, type, text) {
   const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-export async function copyText(text, input) {
-  try { await navigator.clipboard.writeText(text); toast('Link copied'); }
+// The button itself says that it worked: a message would lie over what stands beside it.
+const said = new WeakMap();
+export async function copyText(text, input, btn) {
+  try { await navigator.clipboard.writeText(text); clearTimeout(said.get(btn)); btn.textContent = 'Link copied'; announce('Link copied'); said.set(btn, setTimeout(() => { btn.textContent = 'Copy link'; }, 4000)); }
   catch { if (input) { input.hidden = false; input.select(); } toast('Select the link, then copy it.'); }
 }
 // Copy link and, where the device has one, the system share sheet. The address itself shows only where the browser does not let us copy it, or when `shown`. link(url) on the node puts another link in it.
@@ -24,7 +26,7 @@ export function linkBox(url, title, shown = true) {
   const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
   const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
   const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share'),
-    h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: () => copyText(url, input) }, 'Copy link'),
+    h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: (e) => copyText(url, input, e.currentTarget) }, 'Copy link'),
     navigator.share && !sys && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
   box.link = (to) => { url = input.value = to; }; return box;
 }
@@ -96,7 +98,7 @@ export async function openShare({ D, store, kind, term }) {
   const seats = picksOf(kind === 'schedule' ? term : D.next, undefined, s).some((c) => s.bids[term ?? D.next]?.status?.[c]); // the reader sees every class alike
   const mine = s.profile.transfer ? 'your units with those you transferred' : s.profile.credit?.units ? 'your units with those you finished earlier' : 'your units';
   const others = h('div.stack',
-    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${((n) => (n === 1 ? 'one class' : `${n} classes`))(totals(list).count)}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${((l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]))(['Your notes', kind === 'schedule' && which && 'other schedules', seats && 'what you said under “Got a seat?”'].filter(Boolean))} are left out.`),
+    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${((n) => (n === 1 ? 'one class' : `${n} classes`))(totals(list).count)}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${((l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]))(['Your notes', kind === 'schedule' && Object.keys(schedOf(term, s).list[schedOf(term, s).active]?.backup ?? {}).length > 0 && 'your backups', kind === 'schedule' && which && 'other schedules', seats && 'what you said under “Got a seat?”'].filter(Boolean))} are left out.`),
     h('label.share-by', h('span', 'Your name (optional) ', h('span.muted.small', 'Kept only in the link')), name),
     box, h('p.share-also', see, h('button.btn.link.share-print', { type: 'button', onClick: () => printPage(close) }, 'Print or save as PDF')));
   const own = h('div', { hidden: true }), tabs = [['Someone else', others], ['My other device', own]].map(([text, part], i) => h('button', { type: 'button', 'aria-pressed': String(!i), onClick: async (e) => {

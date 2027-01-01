@@ -29,6 +29,8 @@ Sources, all public, read December 31, 2026:
 | One of the two certified with a final grade before registering for the penultimate term: August 1 for a fall penultimate term, last day of fall exams for a spring one (December 22 in 2026 and in 2027, K). Usually the fifth term, the fourth for joint-degree students | B, W |
 | 51 graded units after the first term, 9 of them in the second term | B |
 | Credit/fail: all first-term required classes and "certain advanced courses" are offered only that way (G). A student may request a change of grading basis, by a "firm deadline" (S27 slides under C; [form](https://law.yale.edu/about-yale-law-school/offices-services/registrar/forms-policies)). [Important dates](https://law.yale.edu/about-yale-law-school/offices-services/registrar/important-dates), read January 1, 2027: October 9, 2026 and March 12, 2027, "for any course or clinic". Some descriptions say that a class is not available credit/fail. `lib/creditfail.js` has the dates: add each new term | C, G |
+| Waitlists: the registrar keeps them, except for experiential courses and some limited or permission courses. An email offers the place, with 24 hours to answer (read January 1, 2027). In that break YLS:Courses announced "extended response times" without a length | C |
+| Grades: Honors, Pass, Low Pass, Credit, Failure | G |
 | One course meets at most one of PR, SAW, Substantial Paper, experiential | B 60, M |
 | The seminar and fieldwork of one clinic meet only one of these in a semester | M |
 | Up to 5 ungraded units in student-directed programs | B |

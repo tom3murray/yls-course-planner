@@ -5,6 +5,8 @@ import { date, termLabel, yaleDay } from './format.js';
 /** "Last day to change grading mode for any course or clinic", on the registrar's page of important dates. A term that is not here has no date posted that we know. */
 export const GRADING_DAYS = { 202603: '2026-10-09', 202701: '2027-03-12' };
 export const FORMS = 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/forms-policies';
+/** The grades of a graded class, best first (registrar's grades page and transcript key, read January 1, 2027). */
+export const GRADES = 'Honors is the top grade. Below it are Pass, Low Pass and Failure.';
 /** What it is and who decides. today: YYYY-MM-DD. */
 export function meaning(today = yaleDay()) {
   const [t, day] = Object.entries(GRADING_DAYS).find(([, d]) => d >= today) ?? [];
