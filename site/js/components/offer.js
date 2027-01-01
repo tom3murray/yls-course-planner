@@ -103,7 +103,7 @@ async function sayNext(o, ctx, undo) {
   const { store } = ctx, at = location.hash, text = await nextText(o, ctx);
   if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; // the student moved on
   if (o.u2 && o.t === ctx.D.next && !chosenUnits(o, store)) return askUnits(o, ctx, text);
-  if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, undo && { label: 'Undo', onClick: undo });
+  if (text || undo) { const t = totals(withUnits(picksIn(o, ctx.D, store), store.get().plan[o.t], store.get().bids[o.t]?.status), store.get().plan[o.t]), sum = `now ${t.lo === t.hi ? t.lo : `${t.lo} to ${t.hi}`} units${waitWords(t)}`; toast(text ? `Added, ${sum}. ${text}` : `Added to ${store.schedLabel(o.t)}, ${sum}`, undo && { label: 'Undo', onClick: undo }); }
 }
 
 /** Adds both halves of a clinic, or takes both out. add: a half that is there already stays, and the other joins it. */

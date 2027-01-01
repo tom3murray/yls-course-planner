@@ -165,3 +165,13 @@ test('a class that waits beside the schedule is no replacement for another one',
   const [kahan, romano, tax] = [pro(CRIM, 'Kahan'), pro(/^Business Organizations/, 'Romano'), one(/^Federal Income Tax/)], s = student([kahan, romano, tax].map((o) => o.crn)); R.setResult(s, D, tax, 'wait'); R.replace(s, D, tax, [one(/^Federal Courts/)]); R.setResult(s, D, kahan, 'out');
   const l = R.replacements({ D, state: s, target: kahan, max: 99 }); assert.ok(l.length > 3 && !l.some((x) => x.o === tax));
 });
+// ---- round 54
+test('a kept backup stays when another class is lost, and is named as long as nothing it meets is in its way', { skip: !known }, () => {
+  const l = [pro(CRIM, 'Kahan'), one(/^International Law$/), one(/^Comparative Law/), one(/^Research Methods in Foreign/)], [, intl, comp] = l, fil = one(/^Federal Indian/), s = student(l.map((o) => o.crn)); R.keepBackup(s, comp, fil); assert.equal(R.backupOf(comp, s, D)?.o, fil);
+  R.setResult(s, D, intl, 'out'); assert.equal(R.backupOf(comp, s, D)?.o, fil, 'too few units now, and still the backup'); assert.equal(R.lapsed(comp, s, D), null); const first = R.replacements({ ...R.askFor(comp, { D, state: s }), late: true }); assert.equal(first[0].o, fil); assert.equal(first[0].mine, true); assert.equal(new Set(first.map((x) => x.o.crn)).size, first.length, 'named once');
+});
+test('a backup that leaves too few units without a waitlisted class comes after every one that does not', { skip: !known }, async () => {
+  const { search } = await with51(), [crim, ev, admin, intl] = [pro(CRIM, 'Kahan'), one(/^Evidence$/), one(/^Administrative Law$/), one(/^International Law$/)], s = student([crim, ev, admin, intl].map((o) => o.crn), { bids: { [T]: { status: { [crim.crn]: 'in', [ev.crn]: 'wait' } } } });
+  const l = R.replacements({ ...R.askFor(admin, { D, state: s, search }), late: true, max: 99 }).filter((x) => x.o.u >= 2), thin = l.map((x) => R.instead(admin, [x.o, ...x.also], { D, state: s }).says.some((t) => /^Only \d+ if you do not get Evidence/.test(t)));
+  assert.ok(thin.includes(true) && thin.includes(false)); assert.equal(thin.indexOf(true), thin.filter((x) => !x).length, l.map((x, i) => `${+thin[i]} ${x.o.title}`).join());
+});

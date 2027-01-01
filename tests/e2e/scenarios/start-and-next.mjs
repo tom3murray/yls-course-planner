@@ -100,7 +100,7 @@ export default {
   async 'the builder follows every choice at once, says so, shows sizes and grading, and remembers'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'), lead = d.locator('.sg-out p').first(); await s.goto();
     const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(), press = (name) => d.getByRole('button', { name, exact: true }).click(); await start();
-    assert.match(await lead.innerText(), /^3 different schedules\. Each has Criminal Law/); await d.getByText('Papers, exams, units, class size').click(); await press('2'); await press('Friday'); await d.getByLabel('No class before').selectOption('600'); await press('31 or more');
+    assert.match(await lead.innerText(), /^3 different schedules\. (Each has|2 of them have) Criminal Law/); await d.getByText('Papers, exams, units, class size').click(); await press('2'); await press('Friday'); await d.getByLabel('No class before').selectOption('600'); await press('31 or more');
     assert.match(await lead.innerText(), /with at most 2 exams, no class before 10 AM, no class on Friday, and large graded classes\./);
     const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d+\s+units\s+((No\s+exams|[12]\s+exams?)|\d\s+exam or paper)/); assert.match(c, /\d+ enrolled in (Fall|Spring) 20\d\d/); assert.doesNotMatch(c, /150 seats|Graded|enrolled last time/, 'a card says only what tells classes apart'); }
     await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByLabel('No class before').inputValue(), '600'); for (const name of ['Friday', '2', '31 or more']) assert.equal(await d.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
@@ -111,7 +111,7 @@ export default {
   async 'the builder keeps the year for My plan, reads an interest, opens a class in front and comes back'(t) {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844 }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await p.getByRole('button', { name: 'Build a schedule for me' }).click();
-      await d.getByRole('button', { name: '1L' }).click(); assert.match(await d.locator('.sg-out p').first().innerText(), /Each has Criminal Law/); assert.match(await d.locator('.sg-picks button').first().innerText(), /^Criminal Law/);
+      await d.getByRole('button', { name: '1L' }).click(); assert.match(await d.locator('.sg-out p').first().innerText(), /(Each has|2 of them have) Criminal Law/); assert.match(await d.locator('.sg-picks button').first().innerText(), /^Criminal Law/);
       await d.getByLabel(/^Interested in/).fill('climate, zzqqx'); await d.getByText('matches “zzqqx”').waitFor(); await d.getByText(/For “climate”: |None has “climate”/).first().waitFor();
       const name = d.locator('.sg-picks button').nth(1), title = await name.innerText(); await name.click(); const c = p.getByRole('dialog', { name: title, exact: true }); await c.waitFor();
       assert.ok(await c.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 80)); }), 'the class is in front'); assert.equal(await c.getByRole('button', { name: /^Add to/ }).count(), 0);

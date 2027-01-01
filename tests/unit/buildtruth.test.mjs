@@ -54,7 +54,8 @@ function checkLead(out, x, at) {
   const last = (o) => E ? Object.keys(E).filter((t) => t < N && D.byTerm.get(t)?.some((x) => x.g === o.g && E[t][x.crn]?.[0])).length : 0;
   eat(/ We have no class size for ([^.]+), which you keep\./, ([, t]) => named(t).length > 0 && named(t).every((o) => !last(o))); eat(/ ([^.]+), which you keep, (?:is|are) not (large|small)\./, ([, t, s]) => c.size === s && named(t).length > 0 && named(t).every((o) => last(o) && (s === 'small' ? !(o.cap <= 15) : true)));
   { const early = l.flatMap((os, i) => os.filter((o) => exam(o) && o.ex?.at >= 360 && o.ex.at < c.from && !out[i].papers.includes(o.crn)).map((o) => o.ex.at)); assert.equal(/ Some exams start at/.test(left), early.length > 0, `an exam before the hour they asked for is said: ${say}`); eat(/ Some exams start at (\d+)(?::(\d\d))? AM\./, ([, h, m]) => +h * 60 + +(m ?? 0) === Math.min(...early)); }
-  if (!k) { eat(/ [^.]+ (?:meets on|starts at|ends at) [^.]+\./, () => out.kept.length > 0); left = left.replace(/ [^.]+ (?:meets on|starts at|ends at) [^.]+\./g, ''); eat(/ (?:Any one of these changes is|This change is) enough:/, () => out.fixes.length > 0); }
+  if (!k) { eat(/ [^.]+ (?:meets on|starts at|ends at) [^.]+\./, () => out.kept.length > 0); left = left.replace(/ [^.]+ (?:meets on|starts at|ends at) [^.]+\./g, ''); eat(/ (Days that can be free together: |Two days of class work on )([^.]+)\./, ([, kind, t]) => { const said = t.split(/; (?:or )?/).map((x) => x.match(/\w+day/g).map((d) => DAY.indexOf(d))), sets = said.map((l) => (/^Two/.test(kind) ? [1, 2, 3, 4, 5].filter((d) => !l.includes(d)) : l)); return sets.every((off) => off.length === c.off.length && buildSchedules({ D, state, choices: { ...c, off }, keep: held.map((o) => o.crn), fixes: false }).length > 0); });
+    eat(/ (?:Any one of these changes is|This change is) enough:/, () => out.fixes.length > 0); }
   assert.match(left, /^[ ]*$/, `a sentence nobody checked, “${left}”: ${say}`);
 }
 const INTERESTS = [['history'], ['legal history', 'technology'], ['constitutional law'], ['human rights'], ['corporate'], ['tax'], ['criminal'], ['environmental'], ['immigration'], ['clerkship'], ['health', 'race'], ['litigation'], []];
@@ -107,8 +108,8 @@ test('every reason, count, label and note is true, and every class on an interes
 test('the findings of first-time students stay fixed', { skip: N !== '202701' }, () => {
   useSizes(E); const go = (year, words, c = {}) => buildSchedules({ D, state: student(year), choices: { closed: true, ...c }, topics: words.map(topic) }), has = (r, re) => r.some((x) => x.crns.some((k) => re.test(of(k).title)));
   assert.ok(has(go(1, ['history'], { exams: 0 }), /^History of the Common Law/), 'exam or paper is possible without an exam');
-  const crim = go(1, ['history'], { exams: 0 }).crim; assert.deepEqual(crim.fixes.map((f) => f.label), ['Allow 1 exam']); const one = go(1, ['history'], { exams: 1 }); assert.equal(one.crim, null); assert.ok(one[0].crns.some((k) => isCrim(of(k))), 'the change brings in Criminal Law, and first'); assert.ok(has(one, /^History of the Common Law/), 'beside what they asked for');
-  const r = go(1, ['legal history', 'technology']), said = [...r.asks.map((y) => y.o.title), ...r.missed.flatMap((m) => m.left.map((y) => y.o.title))]; for (const t of ['American Legal History', 'Legal History Forum', 'History of the Common Law', 'Regulating Artificial Intelligence', 'Cybersecurity Policy and Law', 'Constitutional Originalism']) assert.ok(said.includes(t), t);
+  const crim = go(1, ['history'], { exams: 0 }).crim; assert.deepEqual(crim.fixes.map((f) => f.label), ['Allow 1 exam']); const one = go(1, ['history'], { exams: 1 }); assert.equal(one.crim, null); assert.ok(one.some((x) => x.crns.some((k) => isCrim(of(k)))), 'the change brings in Criminal Law'); assert.ok(has(one, /^History of the Common Law/), 'beside what they asked for');
+  const r = go(1, ['legal history', 'technology']), said = [...r.asks.map((y) => y.o.title), ...r.missed.flatMap((m) => m.left.map((y) => y.o.title)), ...r.more.flatMap((m) => m.left.map((y) => y.o.title)), ...r.flatMap((x) => x.crns.map((k) => of(k).title))]; for (const t of ['American Legal History', 'Legal History Forum', 'History of the Common Law', 'Regulating Artificial Intelligence', 'Cybersecurity Policy and Law', 'Constitutional Originalism']) assert.ok(said.includes(t), t);
   const use = r.asks.map((y) => y.o.crn), with_ = buildSchedules({ D, state: student(1), choices: { closed: true }, topics: ['legal history', 'technology'].map(topic), use }); assert.ok(use.every((k) => with_.some((x) => x.crns.includes(k)) || with_.unused.some((y) => y.o.crn === k)));
 });
 
@@ -174,8 +175,8 @@ test('a replacement knows what the lost class was for', { skip: N !== '202701' }
 });
 test('the first schedule is one a sensible adviser would show a 1L: 12 to 15 units, Criminal Law, at most three exams', { skip: N !== '202701' }, () => {
   for (const sizes of [E, null]) { useSizes(sizes); for (const closed of [true, false]) for (const wish of [{}, { off: [5] }, { from: 600 }, ...(sizes ? [{ size: 'large' }] : []), { papers: true }, { units: [15, 16] }]) for (const words of [[], ['Parrillo'], ['corporate'], ['history']]) {
-    const [r, ...rest] = buildSchedules({ D, state: student(1), choices: { closed, ...wish }, topics: words.map(topic) }), at = JSON.stringify({ closed, wish, words }); assert.ok(r, at);
-    assert.ok(r.units >= 12 && r.units <= 15 && r.exams + r.either <= 3 + (wish.papers ? r.either : 0), `${r.units} units, ${r.exams} exams: ${at}`); assert.ok(r.crns.some((k) => isCrim(of(k))), at); assert.notEqual(r.label, 'Most units', at); assert.ok(rest.length, at);
+    const l = buildSchedules({ D, state: student(1), choices: { closed, ...wish }, topics: words.map(topic) }), [r, ...rest] = l, at = JSON.stringify({ closed, wish, words }); assert.ok(r, at);
+    assert.ok(r.units >= 12 && r.units <= 15 && r.exams + r.either <= 3 + (wish.papers ? r.either : 0), `${r.units} units, ${r.exams} exams: ${at}`); if (l.typed) { assert.ok(words.length && r.top && /Goes without (.+ and )?Criminal Law\./.test(r.line), at); assert.ok(rest.some((x) => x.crns.some((k) => isCrim(of(k)))), at); } else assert.ok(r.crns.some((k) => isCrim(of(k))), at); assert.notEqual(r.label, 'Most units', at); assert.ok(rest.length, at);
   } }
   useSizes(E);
 });
@@ -205,4 +206,13 @@ test('a saved schedule goes, and the ones beside it stay as they were', () => {
 test('units that rest on a waitlist are not counted as sure', { skip: N !== '202701' }, () => {
   useSizes(E); const ev = all.find((o) => /^Evidence$/.test(o.title)), state = student(1); state.sched[N] = { active: 0, list: [{ name: 'A', picks: [ev.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; state.bids = { [N]: { status: { [ev.crn]: 'wait' } } };
   const l = buildSchedules({ D, state, choices: { closed: true }, keep: [ev.crn] }); assert.ok(l.length); for (const r of l) { assert.equal(r.waiting, ev.u); const sure = r.units - ev.u; assert.equal(r.notes.some((n) => n.text === `Without Evidence, this has ${sure} units, and you need at least 12.`), sure < 12, r.label); }
+});
+test('a class or professor that was typed leads, also where it clashes with Criminal Law, which one of the three then has', { skip: N !== '202701' }, () => {
+  useSizes(E); let typed = 0; const go = (words, year = 1) => buildSchedules({ D, state: student(year), choices: { closed: true }, topics: words.map(topic) });
+  for (const word of ['human rights', 'international human rights law', 'Hathaway', 'evidence', 'energy law', 'history', 'tax', 'Macey', 'Esty']) { const t = topic(word), r = go([word]), on = (x) => x.crns.some((k) => t.crns.includes(k)); assert.ok(on(r[0]), word); assert.ok(r.filter(on).length >= 2, word); assert.ok(r.some((x) => x.crns.some((k) => isCrim(of(k)))), word); typed += !!r.typed; }
+  assert.ok(typed > 1); const r = go(['human rights']); assert.match(r[0].line, /Goes without Criminal Law\.$/); assert.ok(/Bell/.test(r.other.o.prof.join()), 'and the section that fits beside it is named');
+});
+test('one of the three has the fewest days of class, and says so', { skip: N !== '202701' }, () => {
+  useSizes(E); for (const words of [[], ['tax'], ['evidence'], ['Hathaway']]) { const ask = { D, state: student(1), choices: { closed: true }, topics: words.map(topic) }, r = buildSchedules(ask), days = (x) => new Set(x.crns.flatMap((k) => of(k).m.map((m) => m[0]))).size, least = Math.min(...r.map(days)), few = r.find((x) => days(x) === least); assert.ok(r.every((x) => x === few || days(x) > least) && (few.label === `Only ${least} days of class` || few === r[0]), words.join());
+    for (let m = 0; m < 32; m++) { const off = [1, 2, 3, 4, 5].filter((d) => (m >> (d - 1)) & 1); if (off.length !== 5 - least + 1) continue; const x = buildSchedules({ ...ask, choices: { closed: true, off }, fixes: false }); assert.ok(!x.length || words.length && !x[0].top, `fewer days: ${off} ${words} ${least} ${x[0]?.crns.map((k) => of(k).title + of(k).gm + of(k).u)}`); } }
 });

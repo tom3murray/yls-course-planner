@@ -3,7 +3,7 @@ import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
 import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
-import { setResult, forget, replace, backupOf, backupName, offText } from '../lib/results.js';
+import { setResult, forget, replace, backupOf, lapsed, backupName, offText } from '../lib/results.js';
 import { paperOf, workLine } from '../lib/exams.js';
 import { openOffering, enrollHow, textOf } from './offer.js';
 
@@ -28,7 +28,7 @@ export function seats(ctx, { heading, says }) {
     /** From the top of the page to the first question, which stands below the week. null once one is answered. */
     first: (mine) => late && mine.length > 0 && !mine.some((o) => marks()[o.crn]) && h('button.btn.link', { type: 'button', 'data-f': 'seats', onClick: () => { const e = document.querySelector('.seat-pick'); e?.scrollIntoView({ block: 'center' }); e?.focus({ preventScroll: true }); } }, 'Got a seat?'),
     step(o) { // a backup built on writing the paper keeps that advice
-      const x = store.schedOf(term), plan = marks()[o.crn] !== 'in' && backupOf(o, store.get(), D), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), l = [ask(o), paper, plan && h('span.is-advice', `Backup: ${backupName(plan.o, D)}`, h('span.classes-crn', `, CRN ${[plan.o, ...plan.also].map((y) => y.crn).join(' and ')}`))].filter(Boolean); return l.length ? l.flatMap((y, i) => (i ? ['. ', y] : [y])) : '';
+      const x = store.schedOf(term), open = marks()[o.crn] !== 'in', plan = open && backupOf(o, store.get(), D), late = open && !plan && lapsed(o, store.get(), D), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), l = [ask(o), paper, late && !x.list[x.active].picks.includes(late.crn) && h('span.is-advice', `Your backup ${backupName(late, D)} no longer fits`), plan && h('span.is-advice', `Backup: ${backupName(plan.o, D)}`, h('span.classes-crn', `, CRN ${[plan.o, ...plan.also].map((y) => y.crn).join(' and ')}`))].filter(Boolean); return l.length ? l.flatMap((y, i) => (i ? ['. ', y] : [y])) : '';
     },
     pick: late && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }),
     /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */
