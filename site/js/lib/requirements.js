@@ -371,7 +371,7 @@ export function audit(state, D) {
   const is = (k) => (x) => x.req.includes(k), cccOf = items.find((i) => i.id === 'ccc');
   show(cid, marked ? [] : crim.slice(0, 1), [], (x) => k1 !== 'either' && x[k1]);
   show('pr', pr && !credit.pr ? [pr] : [], all.filter((x) => (is('pr')(x) || x.tag === 'pr') && (x !== pr || credit.pr)).map((x) => [x, x.u < R.pr ? (x.hi >= R.pr ? `Choose at least ${R.pr} units for it to count` : `Only ${un(x.u)}, and this needs ${R.pr}`) : jobs.get(x) !== 'pr' ? other(x) : credit.pr ? 'You marked this as done' : instead(x, pr, 'pr')]), is('pr'));
-  const unlisted = (x) => x.clinic && !x.tag && !x.req.includes('exp') && ![...(x.set ?? [])].some(is('exp')); // a student expects every clinic to count
+  const unlisted = (x) => x.clinic && !x.tag && !x.req.includes('exp') && !x.o?.unk?.includes('exp') && ![...(x.set ?? [])].some(is('exp')); // a student expects every clinic to count
   show('exp', job('exp'), all.filter((x) => unlisted(x) || ((is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp'))).map((x) => [x, unlisted(x) ? (x.g ? NO_EXP + ', by the catalog' : 'Open it in your plan and set “Counts for”') : x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]), is('exp'));
   if (cccOf) { const u = cccOf.uses; delete cccOf.uses; show('ccc', u && !credit.ccc && (cccOf.status !== 'short') ? [u] : [], u && cccOf.status === 'short' ? [[u, 'After your first clinic or placement']] : u && !credit.ccc ? all.filter((x) => x !== u && x.req.includes('ccc') && !u.set?.has(x)).map((x) => [x, clinicLate(x) ? 'After your first clinic or placement' : instead(x, u, 'ccc')]) : []); }
   const cannot = (id) => all.filter((x) => x.no === id).map((x) => [x, x.write[id].short]);

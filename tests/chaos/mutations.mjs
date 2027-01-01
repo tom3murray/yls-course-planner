@@ -234,8 +234,8 @@ if (PAIRS) {
 }
 
 // ---- judging
-const FIELDS = ['title', 'prof', 'm', 'u', 'u2', 'en', 'ev', 'gm', 'hl', 'req', 'ex', 'exu', 'cap', 'num', 'sec', 'desc'], HONEST = new Set(['prof', 'gm', 'hl', 'cap', 'desc', 'en', 'num', 'sec', 'ev', 'req']);
-const empty = (v) => v == null || v === 'Could not be read' || same(v, ['x-requirements-could-not-be-read']) || v === '' || v === 0 || (Array.isArray(v) && !v.length), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const FIELDS = ['title', 'prof', 'm', 'u', 'u2', 'en', 'ev', 'gm', 'hl', 'req', 'ex', 'exu', 'cap', 'num', 'sec', 'desc'], HONEST = new Set(['prof', 'u', 'm', 'gm', 'hl', 'cap', 'desc', 'en', 'num', 'sec', 'ev', 'req']);
+const empty = (v) => v == null || v === 'Not stated' || same(v, ['0,0,0']) || v === '' || v === 0 || (Array.isArray(v) && !v.length), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const facts = async (r, sorted = (o) => o) => { const out = new Map(); if (!r.core) return out; const d = {}; for (const t of r.core.terms) d[t.code] = await r.desc(t.code); for (const o of r.core.offerings) out.set(`${o.t}-${o.crn}`, sorted({ ...o, req: [...o.req].sort(), m: [...o.m].map(String).sort(), desc: d[o.t][o.crn] })); return out; };
 const truths = new Map();
 /** What the site should say, built from the intended data. */
@@ -274,12 +274,12 @@ const label = (r) => (r.v === 'fine' ? 'fine' : `${r.silent ? 'SILENT ' : ''}${r
 // What still goes wrong, by verdict. Everything not named here must be fine. When a fix makes one better, move or delete its line; worse fails the test.
 const KNOWN = {
   // The catalog says too little to go on: the last good copy stays, and an issue says so.
-  'stale': ['names: only surnames', 'titles: all "undefined"', 'titles: all "LAW 21434: undefined"', 'titles: all the same', 'names: all the same', 'exams: no record arrives', 'times: 1:30, no AM or PM', 'times: ISO in UTC', 'times: minutes since midnight', "days: Yale's own day numbers", 'days: blank', 'units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'CRN: letters in front', 'one field renamed: units, name unknown', 'terms: the coming term is emptied for good', 'terms: the coming term leaves the menu'],
-  // A new class shows "could not be read" in that place.
-  'blank': ['one field renamed: requirements, name unknown', 'one field renamed: exam type, name unknown', 'one field renamed: grade mode, name unknown', 'descriptions: a sign-in notice in place of all'],
+  'stale': ['names: only surnames', 'titles: all "undefined"', 'titles: all "LAW 21434: undefined"', 'titles: all the same', 'names: all the same', 'exams: no record arrives', 'times: 1:30, no AM or PM', 'times: ISO in UTC', 'times: minutes since midnight', "days: Yale's own day numbers", 'days: blank', 'CRN: letters in front', 'terms: the coming term is emptied for good', 'terms: the coming term leaves the menu'],
+  // A new class shows "not stated" in that place.
+  'blank': ['units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'one field renamed: units, name unknown', 'one field renamed: requirements, name unknown', 'one field renamed: exam type, name unknown', 'one field renamed: grade mode, name unknown', 'descriptions: a sign-in notice in place of all'],
   'extra': ['one field renamed: status, name unknown, one class canceled'],
-  'SILENT wrong': ['titles: capitals'], // a new class alone: "LAW OF NEW THINGS", as the catalog has it
-  'SILENT crash': ['clock: a year behind'], // GitHub's clock cannot be a year behind
+  // The check of the data fails, because every stored time lies in the future. So nothing is published and the live site stays as it is: no student sees a difference. In GitHub's run the report then names the cause "build".
+  'SILENT crash': ['clock: a year behind'],
 };
 const RANK = ['fine', 'blank', 'news', 'stale', 'lost', 'crash', 'extra', 'wrong'], rank = (l) => (/harness/.test(l) ? 99 : RANK.indexOf(l.replace('SILENT ', '')) + (/^SILENT (?!blank)/.test(l) ? 10 : 0));
 const due = (n) => Object.keys(KNOWN).find((v) => KNOWN[v].includes(n)) ?? 'fine';

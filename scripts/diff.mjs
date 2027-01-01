@@ -8,31 +8,8 @@ export const people = (s) => [...new Set(split(s))];
 
 const DAY = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const str = (v) => typeof v === 'string';
-const num = (v) => Number.isFinite(v) && v >= 0;
-const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 // Letters, not markup or broken encoding.
 export const goodTitle = (v) => str(v) && v.length <= 400 && (v.match(/\p{L}/gu) ?? []).length >= 2 && !/[\uFFFD\u0000-\u0008\u000E-\u001F<>]/.test(v);
-const CHECKS = {
-  crn: (v) => str(v) && /^\d+$/.test(v), num: (v) => str(v) && v !== 'undefined', sec: str, title: goodTitle,
-  instructors: str, uLo: (v) => num(v) && v <= 20, uHi: (v) => num(v) && v <= 20, enroll: str, evalType: str,
-  gradeMode: num, honors: num, cap: num, status: num, desc: str,
-  reqs: (v) => Array.isArray(v) && v.every(str),
-  meets: (v) => Array.isArray(v) && v.every((m) => (m.day === '' || m.day in DAY) && hhmm(m.start) && hhmm(m.end)),
-};
-/** What is wrong with one row, or null. */
-export const checkRow = (c) => { const f = Object.keys(CHECKS).filter((k) => !CHECKS[k](c?.[k])); return f.length ? 'bad ' + f.join(', ') : null; };
-/** Returns a list of problems; empty means every row is usable. */
-export function checkCourses(courses) {
-  if (!Array.isArray(courses)) return ['course list is not an array'];
-  const bad = [], seen = new Set();
-  for (const [i, c] of courses.entries()) {
-    const why = checkRow(c);
-    if (why) bad.push(`row ${i} (CRN ${c?.crn}): ${why}`);
-    else if (seen.has(c.crn)) bad.push(`row ${i}: duplicate CRN ${c.crn}`);
-    seen.add(c?.crn);
-  }
-  return bad;
-}
 /** True when a new read is so much smaller than the stored one that it is probably broken. */
 export const collapsed = (before, after, drop = 0.15) => before > 0 && after < before * (1 - drop);
 /** The catalog's course states: 1 recently canceled, 2 published, 3 inactive, 4 new (not published yet). Only published ones are listed:
@@ -43,11 +20,11 @@ export const realTime = (hms) => String(hms ?? '') >= '05:00';
 
 const flat = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
-const units = (c) => (c.uHi > c.uLo ? `${c.uLo}–${c.uHi}` : String(c.uLo));
+const units = (c) => (c.uLo == null ? 'not stated' : c.uHi > c.uLo ? `${c.uLo}–${c.uHi}` : String(c.uLo));
 const profs = (c) => people(c.instructors).sort().join(', ') || 'not named';
-const when = (c) => meets(c.meets.map((m) => [DAY[m.day] ?? 0, mins(m.start), mins(m.end)]).filter((m) => m[0] && m[2] > m[1]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) || 'no meeting time';
-const enroll = (c) => ENROLL[{ 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' }[c.enroll]] ?? clean(c.enroll);
-const reqs = (c) => [...new Set(c.reqs.map((r) => REQ[tagOf(r)] ?? clean(r)))].sort().join(', ') || 'none';
+const when = (c) => meets(c.meets.map((m) => [DAY[m.day] ?? 0, mins(m.start), mins(m.end)]).filter((m) => m[0] && m[2] > m[1]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) || (c.odd?.includes('time') ? 'not stated' : 'no meeting time');
+const enroll = (c) => ENROLL[{ 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' }[c.enroll]] ?? (clean(c.enroll) || 'not stated');
+const reqs = (c) => [...new Set(c.reqs.map((r) => REQ[tagOf(r)] ?? clean(r)))].sort().join(', ') || (c.odd?.includes('requirements') ? 'not stated' : 'none');
 const honors = (c) => ({ 1: 'limit applies at any size', 2: 'may be exempt at 15 or fewer students', 3: 'limit not applicable' }[c.honors] ?? 'not stated');
 const examDay = (e) => {
   if (!e || !(e.start > '2000')) return clean(e?.desc) ? `${clean(e.desc)}, date not posted` : 'not posted';

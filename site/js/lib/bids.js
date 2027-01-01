@@ -1,5 +1,5 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
-import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
+import { ENROLL, seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
 import { denies, sure, spares } from './denies.js';
 import { get } from './store.js';
 import { TERM_DATES } from './dates.js';
@@ -112,6 +112,7 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
   const { id, bid, add, results, early } = stageOf(o.t, today), open = stillOpen(o, html, today), { clinic, asks, applied, first, only, shut } = gate(o, html), who = askWho(o);
   if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, because it counts for the waitlist.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
+  if (!ENROLL[o.en]) return `${o.en === 'Not stated' || !o.en ? 'How to enroll is not stated here.' : `The catalog says “${o.en}”.`} Look at YLS:Courses.`; // no known way in, so no advice that could be wrong
   if (shut && id !== 'done' && !wasIn(o, D, state)) return shut;
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
   if (first) { const n = /at least (\w+) months in advance/i.exec(gate(o, html).text)?.[1]; return `Students ${early ? 'are' : 'were'} chosen before bidding. ${n ? `Places are arranged at least ${n} months ahead, so ask the clinic early.` : `Ask the clinic when it ${early ? '' : 'next '}takes applications.`}`; }

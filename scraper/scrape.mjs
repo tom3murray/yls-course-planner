@@ -89,14 +89,14 @@ async function main() {
       if (r.term && r.term !== t.code) { if (!site.hasApi) return null; continue; } // the page shows another term
       // A term can be in the menu before any course is posted. It is picked up once it has courses.
       if (!r.courses.length) { if (!prev) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
-      const clean = tidy(r.courses, prev, L);
+      const clean = tidy(r.courses, prev, L, [...past.values()].flatMap((o) => o.courses));
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', id.why]; continue; }
       const means = translate(clean.courses, prev, lists, mem, now, over ? undefined : sameBefore(t.code)), marks = {}, mended = mend(clean.courses, prev, L, (f, ids) => { marks[f] = ids; const h = held[`${t.code}-${f}`]; return ACCEPT || (h && similar(h.crns ?? [], ids) && now - Date.parse(h.at) >= L.holdLong * 864e5); });
       const v = id ?? judge(prev, mended.courses, L, { over, others, short: r.short });
       if (v.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', v.why]; continue; }
-      const now_ = { courses: mended.courses, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
+      const now_ = { courses: mended.courses, left: clean.left, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
       if (now_.verdict.verdict === 'hold') { got ??= now_; continue; }
       got = now_; break;
     }
@@ -141,7 +141,7 @@ async function main() {
       exams = list;
     } catch (e) { log('WARNING: keeping stored exams for', t.label, '-', e.message.split('\n')[0]); }
     log(t.label, courses.length, 'courses,', exams ? exams.length + ' exams' : 'exams not read', `(${how})`);
-    return { prev, held: isHeld, kept, exams: !!exams, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [] } };
+    return { prev, held: isHeld, kept, exams: !!exams, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [], ...(got.left ? { left: got.left } : {}) } };
   };
   // Terms we hold go first: what their classes teach about new words then helps to read a new term.
   const safely = (t) => readTerm(t).catch((e) => { console.error(e); problems.push(say('unknown', `${t.label}: ${e.message.split('\n')[0]}`)); return null; }); // one term must not stop the others

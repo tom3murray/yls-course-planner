@@ -52,7 +52,7 @@ const BY_CLASS = {
   },
   off: (g) => lastMet(g).flatMap((o) => (o.m.length ? OFF.filter((d) => keepsFree(o, [d])) : [null])),
   cf: (g, { D }, season) => [/cf|some/.test(gradeRecord(g.id, D, { season }).v) && 'cf'], // as its row says it: "credit/fail with Amar" too
-  work: (g) => said(g).flatMap((o) => (o.ev ? works(o.ev) : [null])),
+  work: (g) => said(g).flatMap((o) => (works(o.ev).length ? works(o.ev) : [null])),
 };
 /** The same for a row, in words: "exam", "exam or paper". '' when the catalog has never said, or its sections differ in some other way. */
 const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; };

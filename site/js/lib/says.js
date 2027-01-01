@@ -31,7 +31,7 @@ export function walkTo(o, list, text) {
   const mine = awayOf(text(o));
   for (const x of list) {
     const theirs = awayOf(text(x)); if (!mine === !theirs) continue; // both there, or both at the school
-    for (const [d, a, b] of o.m) for (const [e, c, f] of x.m) if (d === e) {
+    for (const [d, a, b] of o.m) for (const [e, c, f] of x.m) if (d && d === e) {
       const gap = a >= f ? a - f : c >= b ? c - b : CLOSE + 1; if (gap > CLOSE) continue;
       return `${a >= f ? `Starts ${gap} minutes after ${x.title} ends` : `Ends ${gap} minutes before ${x.title} starts`}${mine ? `, and ${mine}` : `, which ${theirs}`}`;
     }

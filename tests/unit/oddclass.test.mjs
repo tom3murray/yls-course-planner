@@ -52,7 +52,7 @@ test('a class with any odd fact leaves every other class as it is, and the updat
     for (const [id, what] of hurt) { const o = now.get(id); if (!o) { assert.match(what, /^(title|crn|CRN|only a number|not a class|status: .*number)/, `${what}: the class is gone`); continue; }
       assert.ok(o.u === null || (o.u >= 0 && o.u <= 20), what); assert.ok(o.title && !/[<>\u0000]/.test(o.title + o.prof.join() + o.ev + o.en + o.req.join()), what); assert.ok([o.title, o.ev, o.en, ...o.req].every((x) => x.length <= 300), what);
       if (/^(evalType|"No Exam")/.test(what) && !/empty/.test(what)) assert.ok(o.ev || o.evc, `${what}: nothing is said about exam or paper`); if (/^(enroll:|"Not Open")/.test(what)) assert.notEqual(o.en, 'open', what); if (/^(time|a time|25|a short day|meets: (missing|null))/.test(what)) assert.ok(o.m.some((m) => !m[0]), `${what}: it reads as a class without a time`); }
-    if ([...hurt].some(([id, what]) => id.startsWith(NEXT) && !now.has(id) && !/^status/.test(what))) { assert.equal(r.outcome.cause, 'items', r.out); } n += batch.length;
+    if ([...hurt].some(([id, what]) => id.startsWith(NEXT) && !now.has(id) && !/^status/.test(what))) { assert.equal(r.outcome.cause, 'items', r.out); assert.ok(r.core.left > 0, 'students are told too'); } n += batch.length;
   }
   assert.equal(n, DAMAGE.length);
 });

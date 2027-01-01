@@ -1,5 +1,6 @@
 // Decides whether a read of one term may replace the stored copy. Pure functions, no network.
-import { checkRow, goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
+import { goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
+import { mend as sound, ODD } from '../scripts/facts.mjs';
 import { namesOf, textOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
@@ -7,19 +8,20 @@ const pc = (x) => Math.round(x * 100) + '%';
 const top = (c) => (c.uHi > c.uLo ? c.uHi : 0); // the upper end of a range of units
 const say = (f, c) => (f === 'uLo' ? [c.uLo, c.uHi].filter(Boolean).join(' to ') : JSON.stringify(c[f]));
 export const FIELDS = { title: 'titles', instructors: 'professors', meets: 'meeting times', uLo: 'units', uHi: 'units', enroll: 'enrollment types', evalType: 'exam or paper types', reqs: 'requirements', desc: 'descriptions', num: 'course numbers', sec: 'section numbers', gradeMode: 'grading', honors: 'Honors limits', status: 'class states', cap: 'class sizes', showCap: 'class sizes' };
-const EMPTY = { instructors: '', enroll: '', evalType: '', reqs: [], desc: '', num: '', sec: '', gradeMode: 0, honors: 0, uHi: 0, cap: 0, showCap: false };
+const EMPTY = { uLo: null, meets: [], instructors: '', enroll: '', evalType: '', reqs: [], desc: '', num: '', sec: '', gradeMode: 0, honors: 0, uHi: 0, cap: 0, showCap: false };
 const SIDE = { short: '', wlOpen: false, wlMode: '', hidden: false, lottery: false, updated: '' }; // not worth a word when they are missing
- // meeting times and units have none: a class without them is held back
-const isBlank = (v) => v === undefined || v === '' || v === 0 || (typeof v === 'string' ? clean(v) === '' : Array.isArray(v) && !v.length);
+const isBlank = (v) => v == null || v === '' || v === 0 || (typeof v === 'string' ? clean(v) === '' : Array.isArray(v) && !v.length);
 const sameValue = (f, a, b) => (f === 'instructors' ? people(a).sort().join() === people(b).sort().join() : typeof a === 'string' ? clean(a) === clean(b) : JSON.stringify(a) === JSON.stringify(b));
 
 /**
  * One list of usable classes from what was read: several rows of one class are joined, and a row with an unusable CRN or title gives way
- * its stored ones. Fields that could not be read stay undefined; mend() deals with them. Returns {courses, notes, issues} or {bad}.
+ * its stored ones. Fields that could not be read stay undefined; mend() deals with them. Returns {courses, notes, issues, left} or {bad}. left: how many classes could not be placed, so that the site can say that they are missing.
  */
-export function tidy(rows, prev, L) {
+export function tidy(rows, prev, L, titles = []) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), seen = new Map(), notes = [], bad = [], issues = [];
-  common(rows); alike(rows, 'title', isPlaceholder); for (const c of rows) if (textOf(c.title) === undefined) c.title = undefined;
+  common(rows); alike(rows, 'title', isPlaceholder); const loud = (c) => /\p{Lu}{2}/u.test(c.title ?? '') && c.title === c.title.toUpperCase();
+  if (rows.length >= 20 && rows.filter(loud).length > rows.length * 0.8) { const known = new Map([...titles, ...old.values()].map((c) => [clean(c.title).toUpperCase(), c.title])); for (const c of rows) if (loud(c)) c.title = known.get(clean(c.title)) ?? calm(c.title); } // all in capitals is a new style, and no new titles
+  for (const c of rows) if (textOf(c.title) === undefined) c.title = undefined;
   for (const c of rows) {
     const why = !c.crn ? 'no usable CRN' : !goodTitle(c.title) ? 'no usable title' : null;
     if (why) { bad.push([c, why]); continue; }
@@ -40,13 +42,16 @@ export function tidy(rows, prev, L) {
   if (lost.length > Math.max(few, rows.length * 0.2)) return { bad: `${lost.length} of ${rows.length} rows are unusable, for example CRN ${lost[0][0]?.crn || 'missing'}: ${lost[0][1]}` };
   if (lost.length > few) issues.push({ field: 'class', text: `${lost.length} of ${rows.length} rows are unusable and were left out, for example CRN ${lost[0][0]?.crn || 'missing'}: ${lost[0][1]}` });
   if (mended > few) issues.push({ field: 'crn', text: `${mended} of ${rows.length} classes have ${bad[0][1]}, so the stored one is shown` });
-  return { courses: [...seen.values()].sort((a, b) => a.crn.localeCompare(b.crn)), notes, issues };
+  return { courses: [...seen.values()].sort((a, b) => a.crn.localeCompare(b.crn)), notes, issues, left: lost.filter(([c]) => c?.crn || goodTitle(c?.title)).length };
 }
 /** One and the same long text, professor or title in very many classes is a notice or a fault, not a fact about each of them. */
 function alike(rows, f, fine = () => false) {
   const n = new Map(); for (const c of rows) if (!isBlank(c[f])) n.set(c[f], (n.get(c[f]) ?? 0) + 1);
   for (const [v, k] of n) if (k >= 20 && k > rows.length * 0.3 && !fine(v)) for (const c of rows) if (c[f] === v) c[f] = undefined;
 }
+const SMALL = /^(a|an|and|as|at|by|for|from|in|into|of|on|or|the|to|with)$/, SHORT = /^(i{1,3}|iv|vi{0,3}|ix|x|us|u\.s\.|usa|uk|eu|un|ai|ip|llm|jd|msl|hiv|aids|ccc|nyc|wto|ngo|esg|ada|sec|irs|fda|epa|lgbtq?|lso)$/;
+/** "LAW OF THE SEA: II" -> "Law of the Sea: II". */
+const calm = (t) => t.toLowerCase().split(' ').map((w, i, l) => { const bare = w.replace(/^\W+|[^\w.]+$/g, ''); return SHORT.test(bare) ? w.toUpperCase() : SMALL.test(bare) && i && !/[:–—-]$/.test(l[i - 1]) ? w : w.replace(/(^|[-/("“'‘&])(\p{L})/gu, (x, a, b) => (a === "'" && w[0] !== "'" ? x : a + b.toUpperCase())); }).join(' ');
 /** A course number in front of nearly every title, or one ending behind them, is decoration and not part of the name. */
 function common(rows) {
   if (rows.length < 20) return;
@@ -81,15 +86,15 @@ export function mend(rows, prev, L, believe = () => false) {
       if (many(moved.length, had.length) && !(['title', 'meets', 'honors'].includes(f) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(c[f])}`)))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, f === 'title' ? moved : [...moved, ...fresh]); }
     }
   }
-  const held = [];
   for (const c of rows) {
     for (const f in SIDE) c[f] ??= was(c)?.[f] ?? SIDE[f];
     const o = was(c), miss = Object.keys(FIELDS).filter((f) => c[f] === undefined);
-    for (const f of miss) c[f] = o?.[f] ?? (f === 'status' ? 2 : f === 'evalType' ? 'Could not be read' : f === 'reqs' ? ['Requirements could not be read'] : structuredClone(EMPTY[f])); // the public list shows published classes only
-    const why = checkRow(c); if (!why) { out.push({ ...c }); if (miss.some((f) => !kept.has(f))) notes.push(`CRN ${c.crn}: ${[...new Set(miss.filter((f) => !kept.has(f)).map((f) => FIELDS[f]))].join(', ')} not readable; ${o ? 'kept the stored value' : 'left empty'}`); continue; }
-    if (o && !checkRow(o)) { out.push(structuredClone(o)); notes.push(`CRN ${c.crn}: ${why}; kept the stored row`); } else held.push(`${c.crn} (${why})`);
+    // What nobody could read yet is named in `odd`, and the site says "not stated" (scripts/facts.mjs). It goes as soon as the fact is read.
+    const odd = [...new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f]))]; delete c.odd; if (odd.length) c.odd = odd;
+    for (const f of miss) c[f] = o?.[f] ?? (f === 'status' ? 2 : structuredClone(EMPTY[f])); // the public list shows published classes only
+    const m = sound(c); if (!m.row) { notes.push(`CRN ${c.crn}: ${m.aside}; ${o ? 'kept the stored row' : 'skipped'}`); if (o) out.push(structuredClone(o)); continue; }
+    out.push(m.row); const l = [...new Set(miss.filter((f) => !kept.has(f)).map((f) => FIELDS[f]))]; if (l.length) notes.push(`CRN ${c.crn}: ${l.join(', ')} not readable; ${odd.length ? 'not stated on the site' : 'kept the stored value'}`);
   }
-  if (held.length) issues.push({ field: 'class', text: `${held.length} new class${held.length === 1 ? ' is' : 'es are'} held back because a fact about ${held.length === 1 ? 'it' : 'them'} could not be read: ${held.slice(0, 5).join(', ')}` });
   return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept] };
 }
 
@@ -134,6 +139,7 @@ export function judge(prev, courses, L, { over = false, others = [], short = nul
   if (!b.length && (a.length || courses.length >= L.smallTerm)) return a.length ? hold(L.holdLong, 'every course is marked as not published') : no('every course is marked as not published');
   if (!a.length) {
     // A term seen for the first time has no earlier copy of itself. Its courses ran before, mostly with the same units, and most of its professors taught before.
+    const blind = (w) => b.filter((c) => c.odd?.includes(w)).length; for (const w of ['units', 'time']) if (blind(w) >= L.fewest && blind(w) > b.length * L.shareFall) return no(`a new term, and the ${w} of ${blind(w)} of ${b.length} classes could not be read`);
     const ran = new Map(others.flatMap((o) => o.courses.map((c) => [clean(c.title), c]))), again = b.filter((c) => ran.has(clean(c.title))), same = again.filter((c) => c.uLo === ran.get(clean(c.title)).uLo).length;
     const who = new Set(b.flatMap((c) => people(c.instructors))), met = new Set(others.flatMap((o) => o.courses.flatMap((c) => people(c.instructors)))), seen = [...who].filter((n) => met.has(n)).length;
     if (again.length >= L.smallTerm && same < again.length * 0.5) return hold(L.holdLong, `a new term in which ${again.length - same} of ${again.length} courses have other units than before`);
