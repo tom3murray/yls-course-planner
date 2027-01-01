@@ -1,10 +1,10 @@
 // About this site: who runs it, where the information comes from, what the record words mean, privacy, contact. One screen.
-import { h } from '../lib/dom.js';
+import { contact, h } from '../lib/dom.js';
 import { sizesEnd, sizesOld } from '../lib/sizes.js';
 import { date, termLabel } from '../lib/format.js';
 import { ruleNews } from '../lib/dates.js';
 
-const REPO = 'https://github.com/tom3murray/yls-course-planner', LONG = { month: 'long', day: 'numeric', year: 'numeric' };
+const LONG = { month: 'long', day: 'numeric', year: 'numeric' };
 const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const part = (title, ...ps) => h('section', h('h2', title), ps.map((p) => h('p', p)));
 
@@ -25,5 +25,5 @@ export function mount(el, { D }) {
       part('Privacy',
         ['There is no account and no tracking. What you save stays in this browser, and clearing your browser data erases it, so ', h('a', { href: '#/data/backup' }, 'keep a backup'), '. Whoever has a link you shared can read what is in it. GitHub hosts the site and can log visits.']),
       part('Report a mistake',
-        [out(REPO + '/issues', 'Write to us on GitHub'), ' with the class and the semester. It needs a free account, and anyone can read it.']))));
+        [out(contact(), 'Write to us on GitHub'), ' with the class and the semester. It needs a free account, and anyone can read it.']))));
 }

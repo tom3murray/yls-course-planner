@@ -1,6 +1,6 @@
 # YLS Course Planner: architecture and working rules
 
-A static website (GitHub Pages, no server, no build step, no framework) for Yale Law School students. Live: https://tom3murray.github.io/yls-course-planner/
+A static website (GitHub Pages, no server, no build step, no framework) for Yale Law School students.
 Goals, in order: (1) next semester planned in minutes, (2) a full three-year plan built around courses that recur, by professor, (3) always current, (4) zero lag on a phone, (5) shareable with classmates by plain link.
 
 ## Pipeline
