@@ -26,7 +26,7 @@ test('past days and times: the latest class of each semester decides, one class 
   assert.deepEqual(got({ off: [5] }), ['moved two sections', 'unset']); assert.deepEqual(got({ off: [960] }), ['moved two sections', 'unset']);
   assert.deepEqual(got({ off: [5, 960] }), ['moved sections', 'unset'], 'not Friday off in one class and the evening in another');
   assert.deepEqual(got({ off: [5], when: ['fall'] })[0].includes('two'), false, 'with Fall asked, the fall class decides');
-  const n = L.tally(l, LONG); for (const v of [1, 5, 600, 960, 1080]) assert.equal(n.off[v] ?? 0, L.pick(l, { ...LONG, off: [v] }).yes.length, String(v));
+  const n = L.tally(l, LONG); for (const v of [1, 5, 600, 900, 960, 1080]) assert.equal(n.off[v] ?? 0, L.pick(l, { ...LONG, off: [v] }).yes.length, String(v));
   assert.deepEqual(lastMet(l[0].g).map((o) => o.crn), ['m2']); assert.equal(metFree(l[2].g, [5]), 1);
 });
 test('size groups', () => assert.deepEqual([1, 15, 16, 30, 31, 60, 61].map(bucket), ['small', 'small', 'to30', 'to30', 'to60', 'to60', 'over60']));

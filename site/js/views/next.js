@@ -1,5 +1,5 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
-import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
+import { h, icon, toast, clearToast, mountIn, announce } from '../lib/dom.js';
 import { brief, termLabel, date } from '../lib/format.js';
 import { n, unitLine, waitWords, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll, loadDesc } from '../lib/data.js';
@@ -32,19 +32,7 @@ export function mount(el, { D, store }) {
   const edit = (what, fn) => store.update(what, (s) => fn((s.sched[term] ??= store.schedOf(term, s))));
   const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);
   function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
-  function rename() {
-    const x = store.schedOf(term), i = x.active;
-    dialog('Rename this schedule', (close) => { const inp = h('input.input', { id: 'next-name', maxlength: 24, value: x.list[i].name });
-      return h('form.stack', { onSubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) edit('schedule', (y) => { y.list[i].name = v; }); close(); } }, h('label', { for: 'next-name' }, 'Name'), inp, h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name'))); });
-    document.getElementById('next-name')?.select();
-  }
-  function another() {
-    const x = store.schedOf(term), was = x.active, i = [0, 1, 2].find((k) => !shown().includes(k));
-    const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { const l = y.list[was], { name } = y.list[i]; l.open = true; y.list[i] = { ...(picks.length ? structuredClone(l) : { picks: [] }), name, open: true }; y.active = i; });
-      toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo }); };
-    dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is. You can switch between the two and compare them.'),
-      h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
-  }
+  const versions = (k) => async () => (await import('../components/versions.js')).versions({ store, term, edit, label, shown })[k]();
   function remove() { // the last one left is "my schedule" again
     const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y) => {
       y.list[i] = { name: 'ABC'[i], picks: [] }; y.active = rest[0];
@@ -55,9 +43,9 @@ export function mount(el, { D, store }) {
   let stage = ''; // what one can do now. A full schedule has backups in the place of its last words
   const isFull = (t) => t.lo >= 12 && /^[YB]/.test(stage), paintStep = (full) => keepFocus(step, () => mountIn(step, stage && h('a', { href: '#/bid' }, full ? stage.replace(/ Bidding is over\.$/, '') : stage), full && [' ', h('button.btn.link', { type: 'button', 'data-f': 'backup', onClick: build }, 'Find backups in case one is full')]), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
-  let rules = null, met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. met, had: the requirements now and before the last change
+  let rules = null, good = '', met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. good: they are met. met, had: the requirements now and before the last change
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
-  async function setYear(i) { const m = await import('../components/dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (needs.textContent) announce(needs.textContent); }
+  async function setYear(i) { const m = await import('../components/dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (rules) announce(needs.textContent || sum.textContent); }
   const askYear = (text) => h('span.next-year', h('span', { 'aria-hidden': 'true' }, text), h('span.seg', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, ['1L', '2L', '3L'].map((x, i) => h('button', { type: 'button', 'data-f': 'y' + i, onClick: () => setYear(i) }, x)), h('button', { type: 'button', 'aria-label': 'Other: transfer, joint degree or not started yet', onClick: async () => (await import('../components/dates.js')).openDates({ D, store, onDone() {} }) }, 'Other')));
   const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; delete y.list[y.active].out; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
@@ -69,8 +57,8 @@ export function mount(el, { D, store }) {
   const more = menu('More', () => {
     // What cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [full && shown().length < 3 && ['Try another version', another], !isFull(sums(mine)) && ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
-      many && ['Rename', rename],
+    return [full && shown().length < 3 && ['Try another version', versions('another')], !isFull(sums(mine)) && ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+      many && ['Rename', versions('rename')],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
   const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
@@ -99,8 +87,8 @@ export function mount(el, { D, store }) {
   const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), loadAll(), loadDesc(term).catch(() => {})]).then(([a, b]) => { rules = { ...a, ...b }; if (alive) { count(); paint(); } }).catch(() => {});
   function paintNeeds() {
     // The question stands there from the start. The rules, which most of a first visit does without, follow.
-    const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]); needs.hidden = !l.length;
-    keepFocus(needs, () => mountIn(needs, l.map((x) => [x.before, x.ask ? askYear(x.ask) : x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
+    const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]); good = l.find((x) => x.met)?.before.trim() ?? ''; needs.hidden = good !== '' || !l.length;
+    keepFocus(needs, () => mountIn(needs, good ? [] : l.map((x) => [x.before, x.ask ? askYear(x.ask) : x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
     return l.some((x) => !x.ask && !x.met);
   }
   let asked = false, at = null; // at: the schedule on screen
@@ -111,7 +99,7 @@ export function mount(el, { D, store }) {
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
     paintStep(full && mine.some((o) => marks()[o.crn] !== 'in'));
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
-    mountIn(sum, h('strong', total), plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? brief(unset[0].title) : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    mountIn(sum, h('strong', total), good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? brief(unset[0].title) : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button' + (x.list[i].name.length > 12 ? '.is-named' : ''), { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(totals(picks(i)).count, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;

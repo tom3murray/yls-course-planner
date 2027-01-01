@@ -9,7 +9,7 @@ import { interests } from '../lib/interests.js';
 import { phaseFor } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { halvesWith } from '../lib/relations.js';
-import { lineOf, wholeOf } from '../lib/filters.js';
+import { lineOf, wholeOf, LATEST } from '../lib/filters.js';
 import { regularWords } from '../lib/regular.js';
 import { lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { saveDates } from './dates.js';
@@ -60,7 +60,7 @@ export function openScheduleBuilder({ D, store }) {
     const bs = opts.map(([v, text, spoken]) => h('button', { type: 'button', 'aria-label': spoken, onClick: () => onPick(v) }, text)); syncs.push(() => bs.forEach((b, i) => b.setAttribute('aria-pressed', String(isOn(opts[i][0])))));
     return h('div.sg-q', { role: 'group', 'aria-label': label }, h('span', { 'aria-hidden': 'true' }, label), h('div.seg' + (/^(Units|Size)/.test(label) ? '.is-four' : ''), bs));
   };
-  const hour = (label, key, l) => { const sel = h('select.input', { id: 'sg-' + key, onChange: () => change({ [key]: +sel.value || null }) }, h('option', { value: '' }, 'Any'), l.map((m) => h('option', { value: m }, m === 720 ? 'Noon' : clock(m)))); syncs.push(() => { sel.value = c[key] ?? ''; }); return h('div.sg-q', h('label', { for: 'sg-' + key }, label), sel); };
+  const hour = (label, key, l) => { const sel = h('select.input', { id: 'sg-' + key, onChange: () => change({ [key]: +sel.value || null }) }, h('option', { value: '' }, 'Any'), [...new Set([...l, c[key] ?? l[0]])].sort((a, b) => a - b).map((m) => h('option', { value: m }, m === 720 ? 'Noon' : clock(m)))); syncs.push(() => { sel.value = c[key] ?? ''; }); return h('div.sg-q', h('label', { for: 'sg-' + key }, label), sel); };
   const tick = (key, text) => { const box = h('input', { type: 'checkbox', onChange: () => change({ [key]: box.checked }) }); syncs.push(() => { box.checked = c[key]; }); return h('label.sg-check', box, h('span', text)); };
   let typing; const about = h('input.input', { id: 'sg-about', type: 'search', autocomplete: 'off', maxlength: 120, placeholder: 'Tax, climate, a professor', value: own.about ?? '', onInput: () => { clearTimeout(typing); typing = setTimeout(() => { if (about.value.trim() !== (own.about ?? '')) change({ about: about.value.trim() }); }, 350); } });
   const more = h('details.sg-more', { open: [own.units && own.units.join() !== ANY, own.exams != null, own.papers, own.size, own.noPerm === false].some(Boolean) }, h('summary', 'Papers, exams, units, class size'), h('div', tick('papers', 'More papers than exams'),
@@ -71,7 +71,7 @@ export function openScheduleBuilder({ D, store }) {
   const questions = h('div.sg-ask',
     asks && ask('What year of law school are you in now?', years.map((y) => [y.start, y.label]), isYear, (v) => { setYear(v); again(); }),
     !alone() && now.some((x) => !isIn(x)) && ask('Keep in every schedule', now.filter((x) => !half.has(x) && !isIn(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); if (isFull(now.map(of), store.get())) { for (const x of now) if (x === v || half.get(x) === v) chose[x] = keep.includes(x); asked = true; } swap.clear(); fresh = false; again(); }),
-    h('div.sg-hours', hour('No class before', 'from', [540, 600, 720]), hour('No class after', 'until', [720, 840, 960, 1080])),
+    h('div.sg-hours', hour('No class before', 'from', [540, 600, 720]), hour('No class after', 'until', LATEST)),
     ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })),
     h('div.sg-q', h('label', { for: 'sg-about' }, 'Interested in ', h('span.muted', '(optional)')), about), more);
 
@@ -156,7 +156,7 @@ export function openScheduleBuilder({ D, store }) {
       out.crim && h('div.sg-warn', h('p', icon('warn'), h('span', `${out.length > 1 ? 'None of these has' : 'This one does not have'} Criminal Law, which you need to graduate: ${out.crim.why.replace(/^(?!you )/, 'it ')}.${out.asks.filter(({ o }) => o.req.includes('crim')).slice(0, 1).map(({ o, why }) => ` The section with ${who(o)} fits: ${low(wayOf(o, { D })?.text ?? why)}.`).join('')}`)), fixes(out.crim.fixes)),
       (out.unused ?? []).map(({ o, why }) => h('p', title(o), ` is not in any: it ${why}.`)),
       !use.length && out.length > 0 && [...new Map(waits(list).map((y) => [y.o, y])).values()].map(({ o, why }) => h('p', title(o), ` also runs in ${termLabel(term)}, but ${why}. `, h('button.btn.link', { type: 'button', 'data-f': 'w' + o.crn, onClick: () => { use = [o.crn]; again(); toLead(); } }, 'Build schedules with it'))),
-      out.missed.map((m) => !m.o && !list.find((t) => t.word === m.word)?.wait && h('p', `No class in ${termLabel(term)} matches “${m.word}”, so these schedules go without it. ${later(m.word)}`)), missedBox(list),
+      out.missed.map((m) => !m.o && !list.find((t) => t.word === m.word)?.wait && h('p', /\b(\w+days?|mornings?|afternoons?|evenings?|early|late|small|large|big|units?|credits?)\b/i.test(m.word) ? `“${m.word}” is not read here. Choose it with the other answers.` : `No class in ${termLabel(term)} matches “${m.word}”, so these schedules go without it. ${later(m.word)}`)), missedBox(list),
       out.who.unknown && h('p.small.muted', 'My plan has no classes for some of your earlier terms, so we may count something you already did as still needed. ', h('a', { href: '#/plan', onClick: () => close() }, 'Add them in My plan')),
       out.length ? h('ol.sg-list', out.map((r, i) => card(r, i, out))) : fixes(out.fixes),
       out.out.length > 0 && out.length > 0 && h('p.small.muted', `Not in any of these: ${out.out.slice(0, 5).map((x) => `${x.title} (${x.why})`).join('; ')}.`),

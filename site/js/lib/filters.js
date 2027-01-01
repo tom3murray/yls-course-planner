@@ -41,8 +41,10 @@ export function howIn(html) {
   const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
   return perm ? `Needs the professor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'Ask the clinic how to enroll';
 }
-/** Days and hours to keep free: 1 to 7 is a day, 600 nothing that starts before 10 AM, 960 and 1080 nothing that ends after 4 or 6 PM. A class with no set time keeps every day free. */
-export const OFF = [1, 2, 3, 4, 5, 600, 960, 1080];
+/** The hours one can ask to be done by, here and in the builder: 3, 4 and 6 PM, when most afternoon classes end. */
+export const LATEST = [900, 960, 1080];
+/** Days and hours to keep free: 1 to 7 is a day, 600 nothing that starts before 10 AM, LATEST nothing that ends later. A class with no set time keeps every day free. */
+export const OFF = [1, 2, 3, 4, 5, 600, ...LATEST];
 export const keepsFree = (o, off) => !o.m.some((m) => off.some((d) => (d < 8 ? m[0] === d : d < 720 ? m[1] < d : m[2] > d)));
 /** The ways into a class: 'open', 'limited', 'permission', 'application'. how: what its row and details say of a clinic (enrollHow in components/offer.js). Null when they do not say. */
 export function waysIn(o, how = '') {

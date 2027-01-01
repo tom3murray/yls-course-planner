@@ -69,7 +69,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const s = lastSize(b.o), w = colW / b.lanes, size = s ? sizeWords({ ...s, was: '', cap: 0, newer: null }, w > 178 ? undefined : '') : b.o.cap ? `${b.o.cap} seats` : '';
     const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= (lineH === 17 && o.title.length * 7.2 < w - 24 ? 39 : 50) + flag, full = lineH < 17 ? Math.min(3, name.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
     let showProf = height >= (full ? Math.max(74, 41 + full) : 58) + flag && (o.prof?.length ?? 0) > 0 && !printing && (big || inner > 80 || wide(profs(o), 12) - profs(o).length * 0.48 <= space); // on paper the table names them
-    const foot = size && w >= 126 && lineH === 17 && height >= 55 + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title leaves room
+    const foot = size && w >= 126 && lineH === 17 && height >= (o.prof?.length ? 69 : 55) + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title and the professor leave room
     const room = height - (lineH < 15 ? 7 : 9) - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor((x + 1) / lineH));
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs; let lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
     const names = namesOf(o.title), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, pt, space) <= Math.min(lines, 5);
@@ -80,6 +80,8 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       label = known(); if (showProf && !one && (!label || (inner > 80 && label !== names[0]))) { const was = lines; lines = linesIn(room); const more = known(); if (more && (!label || more.length > label.length)) { label = more; showProf = false; } else lines = was; } // the name comes before the professor
       label ??= names.slice(3).map(broken).find(holds) ?? namesOf(o.title, true).slice(3).map(broken).find(holds) ?? broken(names.at(-1));
     }
+    // A narrow column: start and end on one line, without AM and PM if need be; else on two, where there is room; else the start.
+    const ends = timeRange(start, end), cut = ends.replace(/ [AP]M/g, ''), slip = (x) => wide(x, inner <= 80 && !big ? 11 : 12) - (inner <= 80 && !big ? x.length * 0.22 : 0) <= space - 2, both = [ends, cut].find(slip) ?? (height >= 21 + flag + rowsOf(label, pt, space) * lineH + 15 * (showProf + 1) && [...cut.split('–')].map((x, i) => (i ? [h('br'), x] : x + '–')));
     const mine = state.wait.has(o) ? 'Waitlisted' : state.ask.has(o) ? 'Not confirmed' : ''; // no seat yet: a dashed frame, and the word in the place of last time's size
     const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`, mine && ' ' + mine.toLowerCase()].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
     return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : mine ? '.is-wait' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : '') + (snug ? '.is-snug' : ''), {
@@ -89,7 +91,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     },
     mark && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
     h('span.week-title', label),
-    showTime && [h('span.week-meta.week-time', timeRange(start, end), one && `, ${profs(o)}`), h('span.week-meta.week-start', time(start))],
+    showTime && [h('span.week-meta.week-time', timeRange(start, end), one && `, ${profs(o)}`), h('span.week-meta.week-start', both || time(start))],
     showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', mine || size));
   }
 

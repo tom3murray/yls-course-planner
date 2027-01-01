@@ -8,6 +8,8 @@ import { isBlackLetter } from './blackletter.js';
 import { wayOf } from './catches.js';
 import { takenMap } from './planops.js';
 import { paperIn } from './requirements.js';
+import { breaks, CHOICES } from './suggest.js';
+import { mustSit, mustWrite, eitherWay } from './exams.js';
 import { schedOf, picksOf } from './store.js';
 
 const bidsOf = (s, t) => ({ order: {}, done: {}, status: {}, skip: {}, swap: {}, ...s.bids?.[t] });
@@ -52,12 +54,14 @@ export function replace(s, D, o, add) {
 // ---- what could take its place
 const fits = (o, list) => !clashesWith(o, list).length && !examIssues([o, ...list]).some((e) => e.k === 'overlap' && (e.a === o || e.b === o));
 const NEEDS = { crim: 300, torts: 300, pr: 200, saw: 200, sp: 200, ccc: 100, exp: 100 }, NAMES = { ...COUNTS, torts: 'Torts' }, PAPERS = ['saw', 'sp'], MOST = 16, LEAST = 12;
-/** Every class that could take the place of `target`, weighed. drop: a class that is thought away. -> {all, units: what stays, tight: classes that only the 16 units keep out, timed: those that only the hours or the exam do}. */
-function weigh({ D, state, target, liked = new Map(), near }, drop = []) {
+/** Every class that could take the place of `target`, weighed. drop: a class that is thought away. -> {all, units: what stays, tight: classes that only the 16 units keep out, timed: those that only the hours or the exam do}. wishes: what the student chose in the builder ({exams, papers, off, until ...}). */
+function weigh({ D, state, target, liked = new Map(), near, wishes = {} }, drop = []) {
   const term = target.t, b = bidsOf(state, term), held = Object.keys(b.status).filter((c) => b.status[c] === 'in'), mine = [...new Set([...picksOf(term, undefined, state), ...held])].map(at(D, term)).filter((x) => x && !drop.includes(x));
   const lost = [target, ...halvesOf(target, state, D)], kept = mine.filter((x) => !lost.some((y) => y.crn === x.crn)), load = (l, k = 'u') => withUnits(l, state.plan?.[term]).reduce((n, x) => n + (x[k] ?? x.u), 0);
   const base = load(kept), top = load(kept, 'u2'), floor = Math.min(LEAST, top + load(lost)), have = new Set([...takenMap(state, D).keys(), ...kept.map((x) => x.g)]), tags = (state.plan?.[term] ?? []).filter((e) => lost.some((x) => x.crn === e.crn)).map((e) => e.tag), keys = Object.keys(NEEDS).filter((k) => tags.includes(k) || lost.some((x) => counts(x, k)));
   for (const x of drop) have.delete(x.g); const days = new Set([...kept, ...lost].flatMap((x) => x.m.map((m) => m[0]))), does = (x, k) => (PAPERS.includes(k) ? x.gm !== 3 && paperIn(x, k) === 'yes' : counts(x, k)), self = near?.(target.g);
+  const c = { ...CHOICES, ...wishes, noPerm: false }, sits = kept.filter(mustSit).length, size = (x) => (x.key === 'size' ? `not ${c.size}` : x.text); // what goes against a wish comes later, and says so
+  const against = (add) => [...add.flatMap((x) => breaks(x, c, D).map(size)), ...(c.exams != null && add.some(mustSit) && sits >= c.exams ? [c.exams ? 'one exam too many' : 'an exam'] : [])];
   const part = (o) => partOfCourse(o.title, [o]), core = (o) => isBlackLetter(D.group.get(o.g) ?? { id: o.g, title: o.title, off: [o] }, state).v, clinic = lost.some(isClinic), kind = part(target), isCore = core(target), best = new Map(); let tight = 0, timed = 0;
   for (const o of D.byTerm.get(term) ?? []) {
     const same = o.g === target.g, way = o.en === 'open' || o.wl || same || (clinic && o.en === 'clinic');
@@ -67,15 +71,15 @@ function weigh({ D, state, target, liked = new Map(), near }, drop = []) {
     const halves = missingPair(o, [], D), half = halves.find((x) => fits(x, [...(clash ? [] : kept), o]) && !have.has(x.g)); if (halves.length && !half) continue;
     const add = half ? [o, half] : [o], full = base + load(add) > MOST; if (full) tight += !clash; else if (clash) timed++;
     if (full || (clash && !(alike >= 0.5 || like || state.interest?.[o.g]))) continue;
-    const met = keys.filter((k) => add.some((x) => does(x, k)));
-    const s = (same ? (clash ? 30 : 2000) : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + Math.max(like || state.interest?.[o.g] ? 190 : 0, alike * 140) - (clash ? 100 : 0) - (add.some((x) => x.m.some((m) => !days.has(m[0]))) ? 20 : 0) + (isCore && core(o) ? 20 : 0) + (load(add) === load(lost) ? 3 : 0) + (clashesWith(o, lost).length ? 2 : 0);
-    const was = best.get(o.g); if (!was || was.s < s) best.set(o.g, { o, also: add.slice(1), counts: met.filter((k) => !PAPERS.includes(k)).map((k) => NAMES[k]), paper: met.find((k) => PAPERS.includes(k)), liked: like, clash, s, full: top + load(add, 'u2') >= floor });
+    const met = keys.filter((k) => add.some((x) => does(x, k))), no = same ? [] : against(add);
+    const s = (same ? (clash ? 30 : 2000) : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + Math.max(like || state.interest?.[o.g] ? 190 : 0, alike * 140) - (clash ? 100 : 0) - (add.some((x) => x.m.some((m) => !days.has(m[0]))) ? 20 : 0) + (isCore && core(o) ? 20 : 0) + (load(add) === load(lost) ? 3 : 0) + (clashesWith(o, lost).length ? 2 : 0) - (no.length ? 250 : 0) + (c.papers && add.some((x) => mustWrite(x) || eitherWay(x)) ? 130 : 0);
+    const was = best.get(o.g); if (!was || was.s < s) best.set(o.g, { o, also: add.slice(1), counts: met.filter((k) => !PAPERS.includes(k)).map((k) => NAMES[k]), paper: met.find((k) => PAPERS.includes(k)), liked: like, clash, against: no, s, full: top + load(add, 'u2') >= floor });
   }
   return { all: [...best.values()].sort((x, y) => y.s - x.s || x.o.title.localeCompare(y.o.title)), kept, units: base, tight, timed };
 }
 /** Classes for the place of `target`: no class or exam at the same time as anything that stays, at most 16 units and, where the lost class made the 12, 12 again. Only one on the same subject may meet at the same time as a class that stays; it has `clash`, and the page names it.
  *  The same course comes first, then what does the same job (the requirement it met, or the paper it was marked for), then the same kind of class and the same subject, then what keeps their free days.
- *  liked: crn -> the interest it matches. near: course -> how much it shares with the lost one (alike() of lib/search.js). -> [{o, also: [its other half], counts: [words], paper: 'saw' | 'sp' | undefined, liked: word, clash}] */
+ *  liked: crn -> the interest it matches. near: course -> how much it shares with the lost one (alike() of lib/search.js). -> [{o, also: [its other half], counts: [words], paper: 'saw' | 'sp' | undefined, liked: word, clash, against: [which wishes it breaks, in words]}] */
 export function replacements({ max = 3, ...ask }) {
   const { all } = weigh(ask), l = all.some((x) => x.full) ? all.filter((x) => x.full) : all;
   let asks = 0; return l.filter((x) => (!x.clash && (x.o.en === 'open' || x.o.wl)) || (!x.clash && x.o.g === ask.target.g) || ++asks <= Math.ceil(max / 2)).slice(0, max).map(({ s, full, ...x }) => x); // half of them, at least, are classes one can simply add

@@ -4,7 +4,7 @@ import { h, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, ENROLL, meets, units, termLabel, lastName, surnames, nextTermCode, seasonOf, sep, chance, yaleDay } from '../lib/format.js';
 import { makeSearch, subjectOf } from '../lib/search.js';
 import { interestedIn } from '../components/interest.js';
-import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree } from '../lib/filters.js';
+import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, LATEST } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor, whenOf, typicalSize, workNow, lastMet, metFree } from '../lib/longfilters.js';
 import { missed, offYear, regularity, regularWords, usualClass } from '../lib/regular.js';
@@ -60,7 +60,7 @@ const NEEDS = { ...Object.fromEntries(Object.keys(COUNTS).map((k) => [k, { req: 
 const ethics = (r) => !r.part && /ethics|professional responsib|legal profession\b/i.test(r.g.title);
 
 // Days and hours to keep free: [value, words on a button, words on a chip]. Days, then hours. Saturday only when a class meets then.
-const freeOpts = (all) => [...(all.some((o) => o.m.some((m) => m[0] > 5)) ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5]).map((d) => [d, DAYS[d], `No class on ${DAYS_LONG[d]}`]), [600, 'Before 10', 'No class before 10 AM'], [960, 'After 4', 'No class after 4 PM'], [1080, 'After 6', 'No class after 6 PM']];
+const freeOpts = (all) => [...(all.some((o) => o.m.some((m) => m[0] > 5)) ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5]).map((d) => [d, DAYS[d], `No class on ${DAYS_LONG[d]}`]), [600, 'Before 10', 'No class before 10 AM'], ...LATEST.map((m) => [m, `After ${m / 60 - 12}`, `No class after ${m / 60 - 12} PM`])];
 
 // Remembered while the page stays open, for each view on its own. came: the link that brought the student here, {set, before, hash}, until they come back another way.
 const kept = { came: {}, q: { next: '', long: '' }, next: { ...NONE }, long: { ...LONG }, sort: { next: 'big', long: 'common' }, clash: null, open: { next: false, long: false }, active: { next: null, long: null } };
