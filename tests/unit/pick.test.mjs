@@ -44,6 +44,7 @@ test('the summary counts every line once', () => {
   const say = (units, open, ...rest) => summary({ units: { need: 83, ...units }, open: open.map((x) => x.id), rest });
   assert.equal(say({ have: 17, planned: 42, hi: 59 }, [row('short', { lined: l(3) }), row('short')], row('ontrack')), '24 units and 2 requirements still needed', 'chosen without a term is still needed');
   assert.equal(say({ have: 17, planned: 42, hi: 59 }, [], row('ontrack')), '24 units still needed', 'every requirement planned is not a finished plan');
+  assert.equal(say({ have: 17, planned: 42, hi: 59 }, [], row('ontrack', { unsure: 'x' }), row('ontrack', { word: 'Possible' })), '24 units still needed, and 2 requirements are not certain'); assert.equal(say({ have: 17, planned: 42, hi: 59 }, [row('short')], row('ontrack', { ask: true })), '24 units and 1 requirement still needed, and 1 more is not certain');
   assert.equal(say({ have: 17, planned: 23, hi: 41 }, []), '42–43 units still needed'); assert.equal(say({ have: 17, planned: 65, hi: 84 }, [row('short')]), 'Up to 1 unit and 1 requirement still needed');
   assert.equal(say({ have: 17, planned: 66 }, [], row('ontrack')), 'Everything you need is planned'); assert.equal(say({ have: 17, planned: 66 }, [], row('ontrack', { unsure: 'x' })), 'All planned, but 1 requirement is not certain');
   assert.equal(say({ have: 83, planned: 0 }, [], row('done'), row('over')), 'Everything is done, 1 over the limit');

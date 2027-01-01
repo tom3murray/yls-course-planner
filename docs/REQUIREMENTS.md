@@ -41,7 +41,7 @@ Sources, all public, read December 31, 2026:
 
 ## Our interpretations
 - **64 units.** The Bulletin's footnote lists what counts and excludes field placements, co-curricular credit, and other schools. It does not name supervised research or reading groups, so we leave them out to be safe, and say that the Bulletin does not settle it. When a joint-degree student's running total covers a term at the other school, up to 12 units of it are left out here, in case they come from there. An externship listing with no separate seminar is left out whole.
-- **Graded units.** "Graded or credit/fail" courses count as graded. Courses outside the Law School count as graded, because the registrar says they are graded on the Law School scale (C, G). One taken credit/fail would not count.
+- **Graded units.** "Graded or credit/fail" courses count as graded. Courses outside the Law School count as graded, because the registrar says they are graded on the Law School scale (C, G). One taken credit/fail would not count. A planned course follows the last two terms of the professor it is planned with (`lib/grading.js`); when those differ, or professors differ, its units are not counted as graded and the rule says so.
 - **Student-directed programs** are not defined in that sentence. We count journals, moot court, and similar entries, not reading groups.
 - **SAW and Substantial Paper** count only when the student sets `tag`. A listing cannot show which paper a supervisor accepted.
 - **Criminal law** accepts any listing YLS:Courses flags as criminal law, though the Bulletin names only Criminal Law and Administration.

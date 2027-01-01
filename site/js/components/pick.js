@@ -17,6 +17,7 @@ import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { typicalSize } from '../lib/longfilters.js';
 import { KIND_LINE, ownMatches } from '../lib/own.js';
 import { teachers } from '../lib/profhist.js';
+import { gradeWords } from '../lib/grading.js';
 import { historyGrid } from './history.js';
 import { cardLine } from './addplan.js';
 import { SAYS } from './term.js';
@@ -94,7 +95,7 @@ export const roomy = (g, season, D) => { const n = typicalSize(g, season, D); re
 /** Why a course that matches a search is not offered for `need`, in a few words. f: resolve() of it. '' need: a term or the list. next: only that term's classes are offered, and it has none. */
 export function whyNot(g, f, need, { next = '' } = {}) {
   if (next) return `Not listed in ${next}`; if (last(g).req.includes('first') && !['crim', 'torts'].includes(need)) return 'First-year class, assigned by the school';
-  if (['graded', 'graded2'].includes(need)) return 'Not graded'; if (need === 'classroom') return 'Not a scheduled class'; if (!PAPER_IDS.includes(need)) return `Does not count for ${ALSO[need]}`;
+  if (['graded', 'graded2'].includes(need)) return f.mix ?? (f.gm === 3 ? 'Credit/fail' : 'Not graded'); if (need === 'classroom') return 'Not a scheduled class'; if (!PAPER_IDS.includes(need)) return `Does not count for ${ALSO[need]}`;
   const w = f.write[need]; return w.v === 'no' ? w.short : w.v === '' ? 'The catalog does not say that it has a paper, so ask the professor' : f.gm === 3 ? 'Credit/fail' : (f.year ?? f.hi) < RULES[need] ? `Under ${RULES[need]} units` : 'Does not count for this paper';
 }
 const access = (g) => ({ permission: 'Needs the professor’s permission', clinic: 'May need an application' })[last(g).en] ?? '';
@@ -191,7 +192,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     // Without a requirement: how often in this semester, units, exam or paper, and then the line that its card in the plan will have.
     const often = () => { const w = toWant ? oftenWords(hist, D) : oftenWords({ off: hist.off.filter((o) => seasonOf(o.t) === season) }, D); return !toWant && /^Not since/.test(w) ? oftenWords(hist, D) : w; };
     const facts1 = (e) => { const who = cardLine(e ?? { g: g.id, season: r.season }, toWant ? 'room' : term, D, {}); return h('span.small', h('span', [often(), units, usualWork(hist.off, season)].filter(Boolean).join(', ')), who && [h('span.pick-dot', '. '), h('span', who)]); };
-    const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && lastWords(secs[0], D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', '')].filter(Boolean).join(', ');
+    const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && lastWords(secs[0], D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', ''), gradeWords(g.id, D, { ...(only ? { term: D.next } : { season }), crn: v.sec?.crn })].filter(Boolean).join(', ');
     const soon = () => only || (!toWant && term === D.next), catches = () => (!soon() ? [] : v.sec ? catchesOf(v.sec, { D, state: store.get() }) : courseCatches(g.id, { D, state: store.get() })); // next semester: what every page says of its classes
     const paint = (focus) => {
       const on = status(g, r); if (v.sec && on.here && !list(D.next).some((e) => e.g === g.id && e.crn === v.sec.crn)) Object.assign(on, { here: false, done: false, text: '' }); // the other section is the one chosen
@@ -205,7 +206,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       const now = !need && on.here ? (toWant ? P.roomOf(store.get(), D) : list(term)).find((e) => e.g === g.id) : null, hope = !need && !toWant && on.here ? hopefuls(g, term, D) : [];
       const now_ = on.here ? '' : catches().filter((x) => !WAYS.includes(x.k) && !['noexp', 'yl', 'nodrop', 'pair'].includes(x.k)).map((x) => x.text).join('. '), pre = !need && !on.here && !soon() && (!toWant || v.adv) ? missingPre({ g: g.id, t: toWant ? '999903' : term }, store.get(), D) : [], same = need ? '' : sameWords(g.id, store.get(), D), c = !toWant ? fitOf(v) : on.here && P.conflict(g.id, on.term ?? on.season, hopes.get(g.id), D), warn = now_ ? now_ : same ? same : c ? c.short : pre.length ? preText({ g: g.id }, pre, D) : !on.here && spare() ? spare() : on.term === D.next && on.here && !v.sec && !on.crn && P.sections(g.id, D.next, D).length > 1 ? `Choose a section on your ${termLabel(D.next)} schedule` : tooLate();
       const when = toWant && !only && on.here && choices(title, on, { ran: (k) => hist.off.some((o) => seasonOf(o.t) === k), listed: () => P.sections(g.id, D.next, D).length > 0, clash: (k) => P.conflict(g.id, k, hopes.get(g.id), D), terms: late(v) ? ahead : early, secs: P.sections(g.id, D.next, D), best: r.season }, (k) => { go(k); li.querySelector(`[data-k="${k}"]`)?.focus(); });
-      const whom = hope.length > 0 && h('div.plan-when.pick-when', { role: 'group', 'aria-label': `Professor you hope for in ${title}` }, ['', ...hope].map((p) => btn('', p ? [lastName(p), sizeIn(g, [p], season, D).short].filter(Boolean).join(', ') : 'Any professor', () => {
+      const whom = hope.length > 0 && h('div.plan-when.pick-when', { role: 'group', 'aria-label': `Professor you hope for in ${title}` }, ['', ...hope].map((p) => btn('', p ? [lastName(p), sizeIn(g, [p], season, D).short, gradeWords(g.id, D, { term, prof: p })].filter(Boolean).join(', ') : 'Any professor', () => {
         store.update('plan', (s) => edit(s, term, D, (l) => { const e = l.find((x) => x.g === g.id); if (e) p ? (e.prof = p) : delete e.prof; })); p ? hopes.set(g.id, p) : hopes.delete(g.id); fits_.delete(g.id); paint(); [...li.querySelectorAll('.pick-when .btn')].find((b) => b.dataset.k === p)?.focus(); announce(p ? `Hoping for ${p}.` : 'Any professor.');
       }, { 'aria-pressed': String((now?.prof ?? '') === p), 'data-k': p })));
       mountIn(li, h('div.grow', h('strong', name), on.text && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.here || on.want ? '.pick-in' : ''), (on.here || on.want) && icon('check'), on.text)],
@@ -244,7 +245,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   }
   function refresh() {
     const tell = (text, mark) => { if (total.textContent !== text) mountIn(total, mark === 'ok' && icon('check'), text); total.dataset.is = mark ?? ''; };
-    if (!need) { if (toWant) return; const l = list(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D); return tell(!l.length ? `No courses yet, at most ${P.HIGH} units` : lo > P.HIGH ? `${P.rangeText(lo, hi)}, over the maximum of ${P.HIGH}` : `${P.rangeText(lo, hi).replace(/ units?$/, '')} of at most ${P.HIGH} units`, lo > P.HIGH && 'over'); }
+    if (!need) { if (toWant) return; const l = list(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D); return tell(!l.length ? `No courses yet, ${P.LOW} to ${P.HIGH} units a term` : lo > P.HIGH ? `${P.rangeText(lo, hi)}, over the maximum of ${P.HIGH}` : `${P.rangeText(lo, hi).replace(/ units?$/, '')} of ${P.LOW} to ${P.HIGH} units`, lo > P.HIGH && 'over'); }
     const v = view(), i = itemOf(v) ?? item, on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on), moves = off.length > 0 || on.some((c) => c.to?.length), up = i.lined ?? [], ok = i.status !== 'short' && !i.word, wait = ok && !i.unsure ? [] : linedUp(v.wanted, i);
     const was = JSON.stringify([...used]); used = uses(); if (JSON.stringify([...used]) !== was) for (const f of rows) f(); // one more course can change what another is used for
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };

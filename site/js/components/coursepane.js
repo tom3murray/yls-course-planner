@@ -2,6 +2,7 @@
 import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
 import { ENROLL, chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve } from '../lib/honors.js';
+import { gradeRecord } from '../lib/grading.js';
 import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
@@ -21,11 +22,10 @@ const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x)
 export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en]?.toLowerCase() ?? ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." full: with how one enrolls and the seats, for the course page, whose past classes then say only what was different. */
 export const usualLine = (g, D) => usualOf(g, D).text;
-export function usualOf(g, D, full) { // -> {text, units, work, en, cap, honors}
-
-  const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = (full && o.t === D.next ? curve(o) : curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) })).short, often = l.length > 1, en = most(l.map((x) => x.en)), seats = full && most(l.map((x) => seatsOf(x, D)));
-  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, cap === 'Credit/fail' && cap, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
-  return { units: u?.replace('–', ' to '), work, en, seats, honors: cap, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.' };
+export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honors, mixed}. mixed: not every class of it is graded, so each past class says what it was
+  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), o = (grade.v === 'graded' && l.find((x) => x.gm !== 3)) || l[0], work = most(l.map(workWords)), cap = grade.short || (full && o.t === D.next ? curve(o) : curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) })).short, often = l.length > 1, en = most(l.map((x) => x.en)), seats = full && most(l.map((x) => seatsOf(x, D)));
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  return { units: u?.replace('–', ' to '), work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), !grade.short && cap].filter(Boolean).join('. ') + '.' };
 }
 
 /** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the professor’s permission. You cannot drop it once you enroll." '' when nothing is special.
