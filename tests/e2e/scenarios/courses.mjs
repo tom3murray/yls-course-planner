@@ -29,7 +29,7 @@ export default {
   async 'how to enroll: once bidding is over a clinic says that applications are closed and whom to ask, and the filter asks the same'(t) {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state: mine }), p = s.page, res = datesFor(next).find((x) => x.id === 'results'); await p.clock.setFixedTime(new Date(res.start + 'T16:00:00Z')); await s.goto('next/en=application&part=clinic'); await p.waitForFunction(() => location.hash === '#/next/en=permission&part=clinic');
-      await p.locator('.c-way', { hasText: /^bidding is over, ask the clinic$/i }).filter({ visible: true }).first().waitFor(); const l = await p.locator('.crow').evaluateAll((rows) => rows.map((r) => r.querySelector('.c-way')?.textContent ?? r.textContent)), ok = /^Bidding is over, ask the (clinic|professor)$|^Only if you (were in the clinic before|took it in (fall|spring))$|^Students were chosen before bidding$|^Apply by /;
+      await p.locator('.c-way', { hasText: /^bidding over, ask the clinic$/i }).filter({ visible: true }).first().waitFor(); const l = await p.locator('.crow').evaluateAll((rows) => rows.map((r) => r.querySelector('.c-way')?.textContent ?? r.textContent)), ok = /^Bidding over, ask the (clinic|professor)$|^Only if you (were in the clinic before|took it in (fall|spring))$|^Students were chosen before bidding$|^Apply by /;
       assert.ok(l.length > 20); assert.ok(l.every((x) => ok.test(x)), l.find((x) => !ok.test(x))); assert.equal(await p.getByRole('heading', { name: 'These do not say how to enroll' }).count(), 0); assert.deepEqual(s.problems, []); await s.close();
     }
   },

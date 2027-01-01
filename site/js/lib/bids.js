@@ -83,12 +83,12 @@ function gate(o, html) {
 }
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
-/** wayIn in a few words, for a row of a list: "Bidding is over, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
+/** wayIn in a few words, for a row of a list: "Bidding over, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
 export function wayTag(o, html, today = yaleDay()) {
   if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id, early } = stageOf(o.t, today);
   if (open) return `Apply by ${date(open, FAR)}`; if (only) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
   if (early) return null; if (!asks) return ''; const own = ownDeadline(html, o.t);
-  return `Bidding is over${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'professor'}`}`;
+  return `Bidding over${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'professor'}`}`;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, today = yaleDay() } = {}) {
