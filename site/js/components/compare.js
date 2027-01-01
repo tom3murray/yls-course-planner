@@ -25,11 +25,12 @@ export function unitNote({ lo, hi, count }) {
   return [lo < MIN && `Short of the minimum of ${MIN} unless you choose more units`, hi > MAX && `Over the maximum of ${MAX} if you choose the most units`].filter(Boolean).join('. ');
 }
 const REQS = ['crim', 'torts', 'pr', 'exp', 'ccc', 'saw', 'sp', 'graded2'];
-/** What a schedule does for the degree, by the same count as My plan: [{key, text, sub}]. */
+/** What a schedule adds to the degree, by the same count as My plan: [{key, text, sub}]. Units that go on in other terms say how many of them stand here. */
 function degree(i, { D, state, term }) {
   const s = { ...state, sched: { ...state.sched, [term]: { ...state.sched[term], active: i } } }, second = termsOf(s).filter((t) => !isAway(s, t))[1] === term;
   return audit(s, D).items.filter((x) => REQS.includes(x.id) && (x.id === 'graded2' ? second : x.courses?.some((c) => c.on && c.term === term))).map((x) => {
-    const met = x.status === 'done' || x.status === 'ontrack', have = x.have + x.planned;
+    const met = x.status === 'done' || x.status === 'ontrack', have = x.have + x.planned, here = (x.courses ?? []).reduce((k, c) => k + (c.on && c.term === term ? c.u : 0), 0);
+    if (x.id === 'exp' && here < x.need) return { key: x.id, text: `${here} of ${x.need} experiential units`, sub: '' };
     return { key: x.id, text: x.id === 'graded2' ? 'Graded units in your second term' : reqName(x), sub: x.word || x.check ? 'Possible. Its line in My plan says what to check' : x.id === 'graded2' ? `${n(have, 'unit')}${met ? '' : ', short'} of at least ${x.need}` : !met ? `${have} of ${x.need} units in your plan` : '' };
   });
 }
@@ -63,7 +64,7 @@ export function compareRows(cols, { D, state, term, texts }) {
     cols.some((c) => c.os.some((o) => o.gm === 3)) && row('creditfail', 'Credit/fail', (c) => { const l = rows.get(c).filter((o) => o.gm === 3); return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o) })) }; }),
     sizesLoaded() && row('honors', 'Honors', (c) => { const items = grouped(c, (o) => o.gm !== 3 && curve(o, { last: lastSize(o, D) }).short); return { lead: none(items, 'Not stated'), items }; }),
     row('enroll', 'Permission or limited seats', (c) => { const items = grouped(c, (o) => wayOf(o, { D, state, html: texts?.[o.crn] })?.text, ['Needs the professor’s permission', 'Needs the professor’s permission and an application', 'Needs an application']); return { lead: none(items, 'None'), items }; }),
-    row('degree', 'Degree requirements met', (c) => { const items = degree(c.i, { D, state, term }); return { lead: none(items, 'None'), items }; }),
+    row('degree', 'Toward the degree', (c) => { const items = degree(c.i, { D, state, term }); return { lead: none(items, 'None'), items }; }),
   ].filter(Boolean);
 }
 

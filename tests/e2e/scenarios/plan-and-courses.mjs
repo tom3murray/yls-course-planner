@@ -17,6 +17,15 @@ const OLD = { v: 1, profile: { start: '202603', grad: '202901', joint: false }, 
 const room = (s) => s.page.getByRole('region', { name: 'Want to take', exact: true }), onList = (s) => room(s).locator('strong').allInnerTexts();
 
 export default {
+  async 'the terms of a course just added stand above the foot of the window'(t) {
+    for (const [width, height] of [[390, 844], [1280, 700]]) { const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: {}, sched: {} } }), p = s.page; await s.goto('plan'); await p.locator('[data-f="req|pr"]').click(); const d = p.locator('dialog[open]'), add = d.locator('.pick-body [data-add]'); await add.nth(5).waitFor();
+      for (const n of [2, 4]) { const b = add.nth(n), name = (await b.getAttribute('aria-label')).slice(4); await b.evaluate((e) => { const box = e.closest('dialog'); box.scrollTop += e.getBoundingClientRect().bottom + 4 - box.querySelector('.plan-pickfoot').getBoundingClientRect().top; }); // the lowest place where it can be pressed
+        await b.click(); const when = d.getByRole('group', { name: `When to take ${name}`, exact: true }); await when.waitFor(); const [low, foot] = [await when.evaluate((e) => e.getBoundingClientRect().bottom), await d.locator('.plan-pickfoot').evaluate((e) => e.getBoundingClientRect().top)]; assert.ok(low <= foot + 1, `${name} at ${width}: ${low} of ${foot}`); await p.waitForTimeout(650); } }
+  },
+  async 'a print of a term at another law school says what to settle before it'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202803: [{ g: null, custom: 'Semester in Chicago', kind: 'visit', u: 12 }] }, sched: {} } }), p = s.page; await s.goto('plan'); await p.emulateMedia({ media: 'print' });
+    assert.match(await p.locator('.sheet-reqs').innerText(), /Before Fall 2028, get the dean’s permission[^.]*ask the registrar whether your first paper keeps its date and how the units are graded\./);
+  },
   async 'three year plan: add, move, undo and remove a course'(t) {
     const s = await t.open();
     await s.goto('plan');

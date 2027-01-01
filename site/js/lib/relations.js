@@ -38,9 +38,12 @@ const names = (l, any) => { const all = l.map((g) => g.title.replace(/: Seminar$
 export const preText = (o, l, D) => { const g = D.group.get(o.g); return `Usually needs ${names(l, g?.preAny)} ${g?.near ? 'before or in the same term' : 'first'}`; };
 /** What a class asks to have been taken before, as every page says it: what it needs, else what it only advises. '' when nothing is missing. */
 export function preNote(o, state, D) {
-  const l = missingPre(o, state, D); if (l.length) return preText(o, l, D); const g = D.group.get(o.g); if (!g?.rec) return '';
+  const l = missingPre(o, state, D); if (l.length) return preText(o, l, D); const g = D.group.get(o.g), over = overlap(o, state, D); if (over || !g?.rec) return over;
   const before = placed(o, state, D, g.recWith), miss = g.rec.filter((x) => D.group.has(x) && !met(x, before, state, D, o.t)).map((x) => D.group.get(x)); return miss.length ? `${names(miss)} ${g.recWith ? 'in the same term' : 'first'} is advised, not required` : '';
 }
+// [course, one the student has, what a description says of the two].
+const PR = 'property-and-regulation', SAME = 'Covers much the same as', FIT = 'federal-income-taxation', OVER = [['property', PR, SAME], [PR, 'property', SAME], [FIT + '-business-and-finance-basics', FIT, 'Not open to those who have taken']];
+const overlap = (o, state, D) => OVER.filter((x) => x[0] === o.g).map(([g, other, words]) => { const at = (k) => coursesIn(state, D).find((x) => x.g === k)?.t, t = at(other); return t && t <= (at(g) ?? t) ? `${words} ${D.group.get(other).title}` : ''; })[0] ?? '';
 /** The other half that must be taken in the same term. Several results are alternatives: any one is enough. picks: crns or offerings. */
 export function missingPair(o, picks, D) {
   if (!o.pair?.length) return []; const have = new Set((picks ?? []).map((x) => x?.crn ?? x));
@@ -53,11 +56,10 @@ export function halvesWith(o, list) {
 }
 const topic = (t) => t.toLowerCase().replace(/ (i|ii)$/, '').replace(/^(u\.s\.|the) /, '');
 // ---- THE ONE PLACE that says two courses are the same one to a student. Only what the catalog states:
-// 1. It marks both for the same required first-year subject. "Students will satisfy the Torts and Regulation graduation requirement by successfully completing this course" (Torts and Regulation), and
-//    "Students may satisfy the graduation requirement by satisfactorily completing Criminal Law and Administration or Criminal Law, but may not enroll in both courses" (Fall 2025).
+// 1. It marks both for the same required first-year subject. The sentences: docs/ARCHITECTURE.md, Prerequisites.
 const FIRST = { torts: 'torts-and-regulation-i', crim: 'criminal-law-and-administration' };
 const needOf = (g) => Object.keys(FIRST).find((k) => g.id === FIRST[k] || g.off?.some((o) => o.req?.includes(k)));
-// 2. Its description names the other one: "Students who have taken Statutory Interpretation in the Regulatory State are not eligible to take this course" (Legislation), and "this course is a substitute for the advanced course in Legislation".
+// 2. Its description names the other one.
 const STATED = [['legislation', 'statutory-interpretation-in-the-regulatory-state']];
 /** Which of the two the school gave this student in the first term: the id, or false when only the student knows. In Fall 2024 it was either one (lib/planops.js, requiredOf). */
 const givenTo = (state) => { const { start } = state.profile ?? {}; return !!start && !isTransfer(state) && !away(state, start) && (start >= '202503' ? FIRST.torts : start < '202403' && FIRST.crim); };
