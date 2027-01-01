@@ -69,7 +69,7 @@ test('sections of one course are told apart by professor and time', () => {
 });
 test('facts on a row', () => {
   assert.deepEqual(['Exam Required', 'Exam with Paper Option', 'Exam and Paper Required', 'Multiple/Short Response Papers', ''].map((ev) => workOf({ ev })), ['Exam', 'Exam or paper', 'Exam and paper', 'Short papers', '']);
-  assert.equal(limitOf(o({ crn: '1' })), 'Honors cap if over 15'); assert.equal(limitOf(o({ crn: '1', gm: 3 })), 'Credit/fail'); assert.equal(limitOf(o({ crn: '1', cap: 12 })), 'Usually no Honors cap');
+  assert.equal(limitOf(o({ crn: '1' })), 'At most 40% get Honors if over 15 enroll'); assert.equal(limitOf(o({ crn: '1', gm: 3 })), 'Credit/fail'); assert.equal(limitOf(o({ crn: '1', cap: 12 })), 'Usually no limit on Honors');
   assert.equal(sizeText(o({ crn: '1', cap: 76 }), {}), '76 seats'); assert.equal(sizeText(o({ crn: '1', cap: undefined }), {}), '');
 });
 test('classes on one schedule get different colors, and keep them when more are added', () => {
@@ -92,10 +92,10 @@ test('another class at this time meets when the class does and fits the rest', (
 
 test('enrollment and the Honors cap in one line, with no more than the record supports', () => {
   const past = (n, x = {}) => ({ n, term: '202601', prof: ['Ann Lee'], sameProf: true, was: '', newer: null, ...x }), c = (x, last) => curve(o({ crn: '1', ...x }), { last });
-  assert.deepEqual(c({ hl: 1 }, past(34)), { short: '40% Honors cap', plain: 'At most 40% get Honors', text: '34 enrolled last time (Spring 2026). Honors capped at 40%.' });
-  assert.deepEqual(c({}, past(34)), { short: 'Likely 40% Honors cap', plain: 'Probably at most 40% get Honors', text: '34 enrolled last time (Spring 2026). Honors capped at 40% if more than 15 enroll again.' });
-  assert.deepEqual(c({ cap: 12 }, past(7)), { short: 'Usually no Honors cap', plain: 'Usually no limit on Honors', text: '7 enrolled last time (Spring 2026). Usually no Honors cap, confirm on YLS:Courses.' });
-  assert.equal(c({}, past(13)).short, 'Honors cap if over 15', 'many seats, so one small year promises nothing'); assert.equal(c({}, past(40, { was: 'a larger class' })).short, 'Honors cap if over 15');
-  assert.equal(c({ cap: 12 }).text, 'No past enrollment, 12 seats. Usually no Honors cap, confirm on YLS:Courses.'); assert.match(c({}, past(20, { sameProf: false })).text, /^20 enrolled last time \(Spring 2026, with Lee\)\./);
-  assert.match(c({}, past(73, { newer: past(58) })).text, /^73 enrolled when Lee last taught it \(Spring 2026\)\./); assert.equal(c({ gm: 3 }, past(25)).short, 'Credit/fail'); assert.equal(c({ hl: 3 }, past(25)).short, 'No Honors cap');
+  assert.deepEqual(c({ hl: 1 }, past(34)), { short: 'At most 40% get Honors', text: '34 enrolled last time (Spring 2026). At most 40% get Honors.' });
+  assert.deepEqual(c({}, past(34)), { short: 'Probably at most 40% get Honors', text: '34 enrolled last time (Spring 2026). At most 40% get Honors if more than 15 enroll again.' });
+  assert.deepEqual(c({ cap: 12 }, past(7)), { short: 'Usually no limit on Honors', text: '7 enrolled last time (Spring 2026). Usually no limit on Honors, confirm on YLS:Courses.' });
+  assert.equal(c({}, past(13)).short, 'At most 40% get Honors if over 15 enroll', 'many seats, so one small year promises nothing'); assert.equal(c({}, past(40, { was: 'a larger class' })).short, 'At most 40% get Honors if over 15 enroll');
+  assert.equal(c({ cap: 12 }).text, 'No past enrollment, 12 seats. Usually no limit on Honors, confirm on YLS:Courses.'); assert.match(c({}, past(20, { sameProf: false })).text, /^20 enrolled last time \(Spring 2026, with Lee\)\./);
+  assert.match(c({}, past(73, { newer: past(58) })).text, /^73 enrolled when Lee last taught it \(Spring 2026\)\./); assert.equal(c({ gm: 3 }, past(25)).short, 'Credit/fail'); assert.equal(c({ hl: 3 }, past(25)).short, 'No limit on Honors');
 });

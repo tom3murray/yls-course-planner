@@ -10,12 +10,11 @@ import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
-const HONORS = { '40% Honors cap': 'At most 40% can get Honors', 'Likely 40% Honors cap': 'Probably at most 40% can get Honors', 'Honors cap if over 15': 'If more than 15 enroll, at most 40% can get Honors', 'No Honors cap': 'No limit on Honors', 'Usually no Honors cap': 'Usually no limit on Honors' };
-/** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% can get Honors." */
+/** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." */
 export function usualLine(g, D) {
   const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
   const u = P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
-  return [often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), HONORS[cap]].filter(Boolean).join('. ') + '.';
+  return [often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
 }
 
 // A double click: its second half lands on whatever stands there once the pane has opened, be it a button. It does nothing, and selects no text.

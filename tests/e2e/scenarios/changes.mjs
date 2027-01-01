@@ -11,7 +11,7 @@ export default {
     const many = [...entries, ...Array.from({ length: 25 }, () => mk(b, 10, { kind: 'changed', field: 'desc' }))], s = await start(t, many, { state: state(at(5)) }), rows = s.page.locator('.changes-list li');
     assert.equal(await rows.count(), 3); assert.match(await rows.first().innerText(), new RegExp('moved to Tue, Thu 10:10 AM\\. It was Mon, Wed 2:10 PM\\.'));
     assert.match(await s.page.locator('.changes-list section').first().innerText(), /^On your schedule/); assert.match(await s.page.locator('.changes-texts').innerText(), /^New descriptions/); assert.equal(await s.page.locator('.changes-new').count(), 2);
-    assert.match(await s.page.locator('.changes-end').innerText(), /The oldest entry is from .*was read 2 hours ago\./);
+    assert.match(await s.page.locator('.changes-asof').innerText(), /^YLS last changed a class on \w+, \w+ \d+(, \d+)?\. We checked 2 hours ago\.$/);
     await s.page.getByLabel('Kind of change').selectOption('removed'); assert.equal(await rows.count(), 1); assert.match(await rows.innerText(), /was canceled/);
     await s.page.getByLabel('Search the changes').fill('zzzz'); assert.match(await s.page.locator('.changes-list').last().innerText(), /No changes match/);
     await s.page.getByRole('button', { name: 'Show all changes' }).click(); assert.equal(await rows.count(), 3);

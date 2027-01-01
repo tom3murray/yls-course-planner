@@ -32,14 +32,14 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
   const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, which open on demand. titles: two classes of a term that are not the same
   const line = (o, k) => {
     const n = sizeOf(o)?.n;
-    return h('div.hg-class', h('span.hg-who', people(o, hope)), o.g !== g.id && !whole ? h('span.hg-n', 'Before the split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `Listed, ${o.cap} seats` : 'Listed')
-      : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), k !== 'in' && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Enrollment not known'), k !== 'in' && one && o.crn === crn && mine);
+    return h('div.hg-class', h('span.hg-who', people(o, hope)), o.g !== g.id && !whole ? h('span.hg-n', 'Before the split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `${o.cap} seats` : 'Listed')
+      : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), k !== 'in' && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Size not recorded'), k !== 'in' && one && o.crn === crn && mine);
   };
   if (!many) return h('td', { class: cls }, c.off.map(line), !one && mine);
   const ns = c.off.map((o) => sizeOf(o)?.n).filter((n) => n != null), lo = Math.min(...ns), hi = Math.max(...ns), key = g.id + c.t;
   return h('td.hg-many', { class: cls }, c.off.filter((o) => (one && o.crn === crn) || (hope && o.prof.includes(hope))).map(line), // the one that matters to the student stays in sight
     h('details', { open: unfolded.has(key), onToggle: (e) => { e.currentTarget.open ? unfolded.add(key) : unfolded.delete(key); } },
-      h('summary', { 'data-k': 'names ' + c.t }, h('span.hg-who', `${c.off.length} sections`, icon('down')), h('span.hg-n', c.next ? 'Listed' : ns.length ? [h('b', lo === hi ? lo : `${lo} to ${hi}`), ' enrolled'] : sizesLoaded() && 'Enrollment not known')), c.off.map((o) => line(o, 'in'))), !one && mine);
+      h('summary', { 'data-k': 'names ' + c.t }, h('span.hg-who', `${c.off.length} sections`, icon('down')), h('span.hg-n', c.next ? 'Listed' : ns.length ? [h('b', lo === hi ? lo : `${lo} to ${hi}`), ' enrolled'] : sizesLoaded() && 'Size not recorded')), c.off.map((o) => line(o, 'in'))), !one && mine);
 }
 /** The table, oldest year first, so that time runs down the page and into the years ahead. A semester in which it never ran says so once for the whole column.
  *  on, crn, mark: a term to point out, the class in it when one is chosen, and the words for it. hope: the professor to point out. */

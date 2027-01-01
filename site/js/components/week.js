@@ -56,11 +56,12 @@ for (const k of ['beforeprint', 'afterprint']) globalThis.addEventListener?.(k, 
 globalThis.addEventListener?.('sizes-changed', () => redraw?.()); // enrollment arrives after the week
 
 export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
-  const el = h('div.week');
-  let state = { offerings, fill, empty }, color = new Map();
+  const el = h('div.week'), probe = h('span.week-probe', { 'aria-hidden': 'true' }, '0');
+  let state = { offerings, fill, empty }, color = new Map(), zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
 
   function block(b, lo, ppm, colW) {
-    const inner = colW / b.lanes - (narrow() ? 4 : 6), lineH = colW / b.lanes > 148 ? 17 : 15, tall = b.lanes > 1 && inner <= 56, space = inner - (inner <= 80 ? 8 : inner < 145 ? 14 : 22), fits = (x) => wide(x, inner < 145 ? 12 : 14) - (inner <= 80 ? x.length * 0.24 : 0) <= space; // the paddings in week.css
+    const real = ppm; ppm /= zoom; colW /= zoom;
+    const big = zoom > 1, inner = colW / b.lanes - (narrow() ? 4 : 6) / zoom, lineH = !big && colW / b.lanes > 148 ? 17 : 15, tall = (b.lanes > 1 || big) && inner <= 56, slim = big && inner <= 117, space = inner - (inner <= 80 ? 8 : inner < 145 ? 14 : 22), fits = (x) => wide(x, inner < 145 ? 12 : 14) - (inner <= 80 && !big ? x.length * 0.24 : 0) <= space; // the paddings in week.css
     const words = b.o.title.split(' '), name = inner > 80 && words.every((x) => x.split('-').every(fits)) ? b.o.title : tall ? shortTitle(b.o.title) : shortTitle(b.o.title).split(' ').map((x) => fitWord(x, fits)).join(' ');
     const s = lastSize(b.o), w = colW / b.lanes, size = s ? sizeWords({ ...s, was: '', cap: 0, newer: null }, w > 178 ? undefined : '') : b.o.cap ? `${b.o.cap} seats` : '';
     const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= (lineH === 17 && o.title.length * 7.2 < w - 24 ? 39 : 50) + flag, full = lineH === 15 ? Math.min(3, name.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
@@ -69,9 +70,9 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const room = height - 9 - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor(x / lineH));
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs, lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
     const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
-    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : ''), {
+    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : ''), {
       type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`, 'data-f': `${o.id}/${b.day}/${start}`,
-      style: { top: (start - lo) * ppm + 'px', height: height - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2 * var(--gap))`, '--lines': String(Math.min(lines, 5)) },
+      style: { top: (start - lo) * real + 'px', height: (end - start) * real - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2 * var(--gap))`, '--lines': String(Math.min(lines, 5)) },
       onClick: onPick && (() => onPick(o)),
     },
     clash && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
@@ -80,6 +81,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', size));
   }
 
+  const letters = () => { el.append(probe); const k = probe.offsetHeight / 20; probe.remove(); return !printing && k > 1.15 ? k : 1; };
   const narrow = () => matchMedia('(max-width:700px)').matches;
   // More classes at one time than a phone can show side by side: the last lane says how many, and leads to the list of classes.
   function lanes(l, lo, ppm, colW) {
@@ -116,15 +118,17 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       }
     }
     const days = [1, 2, 3, 4, 5, 6, 7].filter((d) => d < 6 || byDay[d].length);
-    const ppm = printing ? 370 / (hi - lo) : state.fill ? Math.max(0.7, state.fill / (hi - lo)) : 1, height = (hi - lo) * ppm;
+    zoom = letters(); el.toggleAttribute('data-big', zoom > 1);
+    const hoursW = el.clientWidth <= 520 ? 38 : 54 * zoom;
+    const ppm = printing ? 370 / (hi - lo) : Math.max((zoom > 1 && all.length ? 1.1 : 0.7) * zoom, state.fill ? state.fill / (hi - lo) : 1), height = (hi - lo) * ppm;
     for (const d of days) layout(byDay[d]);
-    const colW = printing ? 130 : (el.clientWidth - (el.clientWidth <= 520 ? 38 : 54)) / days.length;
+    const colW = printing ? 130 : (el.clientWidth - hoursW) / days.length;
     const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);
 
     // The same week in words: a sentence first, then each day with classes as a heading over its classes in order.
     const on = days.filter((d) => byDay[d].length), names = (l, w = 'and') => l.map((d) => DAYS_LONG[d]).join(', ').replace(/, (?=\w+$)/, ` ${w} `), free = days.filter((d) => !byDay[d].length), at = on.flatMap((d) => byDay[d]);
     const words = on.length ? `Classes on ${names(on)}, between ${time(Math.min(...at.map((b) => b.start)))} and ${time(Math.max(...at.map((b) => b.end)))}.${free.length ? ` None on ${names(free, 'or')}.` : ''}` : all.length ? 'No class has a set time.' : state.empty ? '' : 'No classes on this schedule.';
-    const grid = h('div.week-grid', { style: { '--days': String(days.length), '--hour': 60 * ppm + 'px' } },
+    const grid = h('div.week-grid', { style: { '--days': String(days.length), '--hour': 60 * ppm + 'px', '--hours': el.clientWidth > 520 && zoom > 1 ? hoursW + 'px' : null } },
       h('div.week-sr', h('h2', 'The week'), words && h('p', words)),
       h('div.week-corner'), days.map((d) => h('div.week-day', { 'aria-hidden': 'true' }, DAYS[d])),
       h('div.week-hours', { 'aria-hidden': 'true', style: { height: height + 'px' } }, hours.slice(0, -1).map((m) => h('span', { style: { top: (m - lo) * ppm + 'px' } }, hourLabel(m)))),
@@ -138,6 +142,6 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   }
 
   let drawn = 0; redraw = render; render();
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => (el.clientWidth === drawn || printing ? relabel() : render())).observe(el);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => (printing || (el.clientWidth === drawn && letters() === zoom) ? relabel() : render())).observe(el);
   return { el, set(next = {}) { state = { ...state, ...next }; render(); } };
 }

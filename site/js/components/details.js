@@ -1,11 +1,12 @@
 // Everything about one offering. On a computer a panel beside the page, on a phone a sheet. Opened through openOffering in offer.js.
-import { h, dialog, mountIn } from '../lib/dom.js';
-import { meets, units, termLabel, catalogURL, ENROLL, REQ, surnames, workWords } from '../lib/format.js';
+import { h, dialog, mountIn, toast } from '../lib/dom.js';
+import { meets, units, termLabel, catalogURL, ENROLL, REQ, surnames, workWords, andList } from '../lib/format.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
-import { sizeOf, lastSize, sizesLoaded } from '../lib/sizes.js';
+import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { missingPair } from '../lib/relations.js';
+import { clashesWith, examIssues } from '../lib/schedule.js';
 import { profLinks, picksIn, nameOf, wantSizes, howIn, pairWord, notesOf, toggle, paintAdd, unitPick, examLine } from './offer.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
@@ -41,10 +42,10 @@ export function openOffering(o, ctx) {
     const paint = () => {
       if (add) paintAdd(add, o, store, nameOf(o, D), true);
       const mine = next && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
-      const list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
+      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
-      notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.')));
-      const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
+      notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
+      const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
       mountIn(facts, [next && !sizesLoaded() ? '' : curve(o, { size, last }).text, examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next, posted), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
       if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });
@@ -60,4 +61,16 @@ export function openOffering(o, ctx) {
     queueMicrotask(() => body.closest('dialog')?.addEventListener('close', () => { save(); unsub(); removeEventListener('sizes-changed', paint); }));
     return body;
   }, { side: true, key: o.id });
+}
+
+// Two classes that clash, side by side with what decides between them. A press keeps one and takes the other off. Another section of either that fits is offered too.
+export function openClash(a, b, ctx) {
+  const { D, store } = ctx, rest = picksIn(a, D, store).filter((x) => x !== a && x !== b), twins = a.g === b.g;
+  const swap = (o, x) => { const undo = store.update('schedule', (s) => { const l = s.sched[o.t].list[s.sched[o.t].active].picks, i = l.indexOf(o.crn); if (i >= 0) l[i] = x.crn; }); toast(`${o.title} is now with ${surnames(x.prof) || 'another professor'}`, { label: 'Undo', onClick: undo }); };
+  return dialog(twins ? 'Which section do you keep?' : 'Which one do you keep?', (close) => h('div.offer-clash', h('ul', { role: 'list' }, [[a, b], [b, a]].map(([o, other]) => {
+    const s = lastSize(o, D), now = [...rest, other], free = twins ? [] : D.byTerm.get(o.t).filter((x) => x.g === o.g && x !== o && !x.hid && !clashesWith(x, now).length && !examIssues([x, other]).some((e) => e.k === 'overlap'));
+    return h('li', h('div.grow', h('strong', o.title), h('p', `${andList(o.prof) || 'Professor not posted'}. ${o.m.length ? meets(o.m) : 'No set time'}`), h('p.muted', [units(o).replace('–', ' to '), examLine(o), s && sizeWords({ ...s, was: '', newer: null })].filter(Boolean).join('. '))),
+      h('button.btn', { type: 'button', 'aria-label': `Keep this one: ${nameOf(o, D)}`, onClick: () => { close(); if (picksIn(o, D, store).includes(other)) toggle(other, ctx); } }, 'Keep this one'),
+      free.slice(0, 2).map((x) => h('div.offer-also', h('p', `Keep both: take ${o.title} with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}.`), h('button.btn', { type: 'button', 'aria-label': `Keep both: ${nameOf(x, D)}`, onClick: () => { close(); swap(o, x); } }, 'Keep both'))));
+  })), h('a.btn.link', { href: '#/next/fit=1', onClick: () => close() }, 'See other classes that fit')));
 }

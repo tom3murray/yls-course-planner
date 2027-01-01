@@ -1,5 +1,5 @@
 // The page shell (Back, dialogs, messages, long lists) and the first run.
-import { assert, seeded, sample, next, data, stateOf, mainText } from '../helpers.mjs';
+import { assert, seeded, sample, next, nextOfferings, data, stateOf, mainText } from '../helpers.mjs';
 
 const at = (page) => page.evaluate(() => ({ hash: location.hash, open: document.querySelectorAll('dialog[open]').length, dlg: history.state?.dlg ?? 0, locked: document.documentElement.classList.contains('locked') }));
 const back = async (page) => { await page.evaluate(() => history.back()); await page.waitForTimeout(250); };
@@ -100,6 +100,36 @@ export default {
       assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Backup and evaluations', 'How this works']);
       await menu.getByRole('link', { name: 'Professors' }).click();
       await s.page.waitForFunction(() => location.hash === '#/profs'); assert.ok(!(await menu.isVisible()), 'the menu closes');
+    }
+  },
+  async 'two classes that clash: one press keeps one, and it can be undone'(t) {
+    const { a, b } = sample(), list = [{ name: 'A', picks: [a.crn, b.crn] }];
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, state: { v: 1, sched: { [next]: { active: 0, list } } } }), p = s.page, picks = async () => (await stateOf(p)).sched[next].list[0].picks; await s.goto();
+      const open = p.getByRole('list', { name: 'Problems' }).getByRole('button', { name: 'Choose one' }); await open.focus(); await p.keyboard.press('Enter');
+      const d = p.getByRole('dialog', { name: 'Which one do you keep?' }); await d.waitFor(); assert.equal(await d.getByRole('button', { name: /^Keep this one/ }).count(), 2);
+      assert.equal(await d.getByRole('link', { name: 'See other classes that fit' }).getAttribute('href'), '#/next/fit=1');
+      await d.getByRole('button', { name: /^Keep this one/ }).first().press('Enter'); await p.waitForTimeout(200); assert.equal((await picks()).length, 1); assert.equal(await p.locator('.next-issues li').count(), 0);
+      assert.notEqual(await p.evaluate(() => document.activeElement.localName), 'body', 'the focus stays on the page');
+      await p.getByRole('button', { name: 'Undo' }).click(); assert.equal((await picks()).length, 2);
+      await p.locator('.week-clash').first().click(); await p.locator('dialog[open] .offer-notes').getByRole('button', { name: 'Choose one' }).click(); await d.waitFor(); await s.close();
+    }
+  },
+  async 'what the degree still needs shows only to a student with a long-term plan, and leads to the classes'(t) {
+    const { a } = sample(), sched = { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }] } }, none = await t.open({ state: { v: 1, sched } }); await none.goto(); assert.equal(await none.page.locator('.next-needs').isVisible(), false); assert.doesNotMatch(await none.page.locator('.next-sum').innerText(), /12 to 16/);
+    const s = await t.open({ state: { v: 1, sched, profile: { start: '202603', grad: '202901', joint: false } } }), line = s.page.locator('.next-needs'); await s.goto(); await line.waitFor();
+    assert.match(await line.innerText(), /^Your degree still needs .*experiential units?.* and two papers\.$/); assert.match(await s.page.locator('.next-sum').innerText(), /units?, 12 to 16 needed/);
+    await line.getByRole('link', { name: /experiential/ }).click(); await s.page.getByRole('button', { name: /^Remove filter: Experiential/ }).waitFor();
+  },
+  async 'letters twice as large: every class of the week can be read'(t) {
+    const { a, b } = sample(), rest = []; for (const o of nextOfferings) if (o.m.length && rest.length < 3 && ![a, b, ...rest].some((x) => x.g === o.g || x.m.some(([d, s, e]) => o.m.some(([d2, s2, e2]) => d === d2 && s < e2 && s2 < e)))) rest.push(o);
+    for (const width of [390, 1280]) {
+      const s = await t.open({ width, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a, b, ...rest].map((o) => o.crn) }] } } } }), p = s.page; await s.goto();
+      await p.evaluate(() => { // as a browser does that enlarges only the text
+        const walk = (rules) => { for (const r of rules) { for (const k of ['font-size', 'line-height']) { const v = r.style?.getPropertyValue(k); if (/px/.test(v)) r.style.setProperty(k, `calc(2 * (${v}))`, r.style.getPropertyPriority(k)); } if (r.cssRules) walk(r.cssRules); } }; for (const x of document.styleSheets) walk(x.cssRules); if (innerWidth < 761) document.documentElement.toggleAttribute('data-big', true);
+      }); await p.locator('.week[data-big]').waitFor(); await p.waitForTimeout(200);
+      const cut = await p.evaluate(() => [...document.querySelectorAll('.week-block')].flatMap((b) => { const box = b.getBoundingClientRect(), t = b.querySelector('.week-title'), r = t.getBoundingClientRect(), out = [...b.children].filter((e) => e.checkVisibility()).some((e) => { const q = e.getBoundingClientRect(); return q.bottom > box.bottom + 1 || q.right > box.right + 1 || q.left < box.left - 1; }); return out || r.height < 20 ? [b.textContent] : []; }));
+      assert.deepEqual(cut, [], `at ${width} px`); await s.close();
     }
   },
   async 'the schedule names the clash and the class that is gone'(t) {
