@@ -77,7 +77,8 @@ export function season(name, ran, first, terms) {
  *  onlyFirst: they only taught its assigned first-term classes, which a page may leave out, since nobody chooses those. */
 export function taughtLately(R, c, name) {
   const window = c[name].window, here = R.here ??= new Set([...R.classes.values()].filter((x) => x.t >= (R.sure.slice(-4)[0] ?? '')).flatMap((x) => x.people));
-  const by = new Map(); for (const x of c.all) if (window.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
+  if (!c[name].ran.length) return []; // a term whose list still grows proves no absence, and whoever it names for the course is named
+  const more = R.terms.filter((t) => !R.sure.includes(t) && seasonOf(t) === name), by = new Map(); for (const x of c.all) if (window.includes(x.t) || more.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
   return [...by].map(([who, l]) => ({ name: who, terms: uniq(l.map((x) => x.t)).reverse(), onlyFirst: l.every((x) => x.first) })).sort((a, b) => b.terms[0].localeCompare(a.terms[0]) || a.name.localeCompare(b.name));
 }
 /** Class sizes we know, each with its term, newest first: [{t, n}]. */

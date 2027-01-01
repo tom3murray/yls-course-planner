@@ -104,6 +104,6 @@ export async function openShare({ D, store, kind, term }) {
   const own = h('div', { hidden: true }), tabs = [['Someone else', others], ['My other device', own]].map(([text, part], i) => h('button', { type: 'button', 'aria-pressed': String(!i), onClick: async (e) => {
     tabs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); others.hidden = part !== others; own.hidden = part !== own; if (part === own && !own.firstChild) own.append(await moveBox());
   } }, text));
-  const close = dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.share-body.stack', h('div.share-for', { role: 'group', 'aria-label': 'Who is it for?' }, h('span', 'Who is it for?'), h('div.seg', tabs)), others, own));
+  const close = dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.sendbox.stack', h('div.share-for', { role: 'group', 'aria-label': 'Who is it for?' }, h('span', 'Who is it for?'), h('div.seg', tabs)), others, own));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');

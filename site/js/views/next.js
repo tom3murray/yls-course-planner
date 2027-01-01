@@ -42,11 +42,11 @@ export function mount(el, { D, store }) {
   async function setYear(i) { const m = await import('../components/dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (rules) announce(needs.textContent || sum.textContent); }
   const askYear = (text) => h('span.next-year', h('span', { 'aria-hidden': 'true' }, text), h('span.seg', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, ['1L', '2L', '3L'].map((x, i) => h('button', { type: 'button', 'data-f': 'y' + i, onClick: () => setYear(i) }, x)), h('button', { type: 'button', 'aria-label': 'Other: transfer, joint degree or not started yet', onClick: async () => (await import('../components/dates.js')).openDates({ D, store, onDone() {} }) }, 'Other')));
   const planned = () => { const l = (store.get().plan[term] ?? []).filter((e) => e.g).map((e) => D.group.get(e.g)?.title).filter(Boolean); return l.length > 0 && h('p', `From My plan: ${andList(l.length > 4 ? [...l.slice(0, 3), `${l.length - 3} more`] : l)}.`); }; // what was planned for this term long ago waits here
-  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), planned(), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
+  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), planned(), app && !store.get().profile.start && h('p.small', 'Is your planner in your browser? This app keeps its own. ', h('a', { href: '#/data' }, 'Bring it here')), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
-  let kept = null;
+  let kept = null, app = false;
   let pal = null; import('../lib/friend.js').then((m) => { pal = m.friend(term); }).catch(() => {}); // a friend's schedule that was opened here
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
@@ -125,7 +125,7 @@ export function mount(el, { D, store }) {
     seat = m.seats(ctx, { heading, says: () => `${sum.textContent}. ${needs.textContent}` }); stage = seat.stage();
     if (alive) { paint(); fit(); }
   }).catch(() => step.remove());
-  import('../lib/copied.js').then((m) => { if (!m.forgets()) return; kept = m.keptLine; if (alive) paint(); }).catch(() => {}); // Safari may clear what is saved, and some students never open My plan
+  import('../lib/copied.js').then((m) => { app = m.inApp(); if (!app && !m.forgets()) return; kept = app ? null : m.keptLine; if (alive) paint(); }).catch(() => {}); // Safari may clear what is saved, and some students never open My plan
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
   let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());

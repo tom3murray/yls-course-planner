@@ -163,7 +163,7 @@ export default {
     for (const r of ['course/' + past.g, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id]) { await t.nav(p, r); await p.locator(`[data-view=${r.split('/')[0]}] .evals-line a[target=_blank]`).first().waitFor(); const l = await hrefs('.evals-line a[target=_blank]'); assert.ok(l.length > 0 && l.length <= 3 && l.every(isPast), r); }
     await p.evaluate((rows) => new Promise((ok) => { const o = indexedDB.open('yls-evals', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onsuccess = () => { const tx = o.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ v: 1, saved: true, rows }, 'data'); tx.oncomplete = () => { o.result.close(); ok(); }; }; }), [{ crn: past.crn, term: past.t, rating: 4.6, rec: 92, value: 4.1, work: null, n: 0, title: 'Invented', instr: 'Invented' }]);
     await s.goto('data'); await p.reload(); await t.ready(p); await p.getByText('You loaded ratings of 1 class.').waitFor();
-    assert.equal(asked, 0, 'nothing is loaded from Yale'); assert.ok(!JSON.stringify(await stateOf(p)).includes('4.6'));
+    assert.equal(asked, 0, 'nothing is loaded from Yale'); assert.doesNotMatch(JSON.stringify(await stateOf(p)), /\b4\.6\b/);
     await t.nav(p, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id); await p.getByRole('columnheader', { name: 'Rating' }).waitFor();
     await t.nav(p, 'data'); await p.getByRole('button', { name: 'Delete them' }).click(); await p.locator('.toast', { hasText: 'Ratings deleted.' }).waitFor(); assert.equal(await p.locator('.evals-have').isVisible(), false); await p.reload(); await t.ready(p); assert.equal(await p.locator('.evals-have').isVisible(), false, 'gone for good');
     assert.deepEqual(s.problems, []);

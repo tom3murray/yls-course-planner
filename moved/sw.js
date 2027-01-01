@@ -5,9 +5,6 @@ const ROOT = new URL('./', self.location.href).href;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
   const open = await clients.matchAll({ type: 'window', includeUncontrolled: true }); for (const c of open) c.postMessage({ type: 'code' });
-  if (open.length) return;
-  for (const n of await caches.keys()) if (n.startsWith('ylscp-')) await caches.delete(n);
-  await self.registration.unregister();
 })()));
 self.addEventListener('fetch', (event) => {
   const req = event.request; if (req.method !== 'GET' || !req.url.startsWith(ROOT)) return;

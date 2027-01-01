@@ -116,7 +116,7 @@ export function mount(el, { D, store }) {
     draw();
     mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in now?'), h('p.muted', `${kept ? `The ${count(kept, 'course')} in your plan ${kept === 1 ? 'is' : 'are'} saved. ` : ''}Then you see every term through graduation, and what your degree still needs.`),
       h('label.plan-transfer', h('input', { type: 'checkbox', onChange: (e) => { transfer = e.target.checked; draw(); } }), 'I transferred to YLS from another law school'), years,
-      h('p', btn('.link', 'Plan for a joint degree', () => openDates({ D, store, preset: { joint: true } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
+      h('p', btn('.link', 'Plan for a joint degree', () => openDates({ D, store, preset: { joint: true } }))), kept > 0 && h('p', btn('.link', 'I started in another year', () => openDates({ D, store, preset: { leave: '' } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
   }
 
   const waiting = () => list(ROOM).length > 0 && room(whole());
@@ -125,6 +125,7 @@ export function mount(el, { D, store }) {
   function notes(e, term, all) {
     const few = term !== ROOM && !firstTerm(term) && tooFew(e, term, all, D), less = few ? [{ text: few, long: `${few}.`, clash: { short: few, units: true }, say: true }] : []; // where the units are chosen
     if (e.kind === 'visit' && (term === ROOM || term >= D.next)) return [{ text: VISIT_IF, long: visitRule() }]; if (!e.g || (term !== ROOM && firstTerm(term))) return less;
+    if (term < D.next && !e.crn && D.group.has(e.g) && D.term.has(term) && !P.sections(e.g, term, D).length) return [{ text: `Not listed in ${termLabel(term)}`, long: `The catalog does not list this course for ${termLabel(term)}. Remove it if you did not take it.` }, ...less]; // planned once, and never taken
     const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state: S() }).map((x) => ({ ...x, long: `${x.text}.` })) : [], only = o?.yl && says.find((x) => x.k === 'only'); let c = clash(e, term); if (c && only) c = { ...c, short: only.text }; // a class of next semester is said as on every other page
     const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM) { const r = !c && !lastOne() && notLately(e, D, S()); return r ? [{ text: r.short, long: '' }] : fit; } if (c?.level === 'no') return fit;
     const half = P.partners(e, term, D, list(term))[0]; // a clinic is both halves

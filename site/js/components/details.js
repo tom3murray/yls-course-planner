@@ -81,9 +81,9 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
       if (next && o.en === 'open' && size?.cap === 150) [...facts.children].find((e) => /150 seats in all$/.test(e.textContent))?.append(`. ${SEATS_150}.`); // the one place that explains the number
     };
     import('./evals.js').then((m) => { evals = m; paint(); }).catch(() => {});
-    paint(); load(); unsub = store.subscribe((_, w) => { if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);
-    const save = () => { clearTimeout(timer); if (note.value.trim() !== (store.get().notes[o.g] ?? '').trim()) store.setNote(o.g, note.value); };
-    const note = h('textarea.input', { id: 'offer-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', value: store.get().notes[o.g] ?? '', onInput: () => { clearTimeout(timer); timer = setTimeout(save, 500); }, onBlur: save });
+    paint(); load(); unsub = store.subscribe((_, w) => { if (!typed) note.value = store.get().notes[o.g] ?? ''; if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);
+    let typed = false; const save = () => { clearTimeout(timer); if (typed) { typed = false; store.setNote(o.g, note.value); } }; // only what was typed here, as in views/course.js
+    const note = h('textarea.input', { id: 'offer-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', value: store.get().notes[o.g] ?? '', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(save, 500); }, onBlur: save });
     const body = h('div.offer-full', h('div.offer-lead', who, when, stage, facts), notes, h('section', h('h3', 'Description'), desc), past,
       h('section', h('h3', h('label', { for: 'offer-note' }, 'My note')), note),
       h('div.offer-foot', add, h('a.btn.link', { href: catalogURL(o, D), target: '_blank', rel: 'noopener' }, 'Open in YLS:Courses'), g && h('a.btn.link', { href: '#/course/' + encodeURIComponent(o.g) }, 'Course page')));

@@ -1,5 +1,5 @@
 import { h, mountIn, 
-navigate, announce, nameOf, undoLast, forgetUndo } from './lib/dom.js';
+navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
@@ -165,21 +165,21 @@ addEventListener('store-full', () => {
   warn('This browser is not saving your changes.', ' Its storage is full or blocked, so they will be gone when you close this tab.', 'Download a backup', async () => (await import('./views/mydata.js')).downloadBackup(store));
 });
 addEventListener('store-newer', () => { // lib/store.js. The worker then asks the server first, so that the reload brings the newest page
-  navigator.serviceWorker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date and cannot save changes.', ' Reload it, then make your change again.', 'Reload', () => location.reload());
+  navigator.serviceWorker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date, so your change was not saved.', ' Reload it, then make the change again.', 'Reload', () => location.reload());
 });
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
 addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 idle(() => import('./lib/paper.js').catch(() => {})); offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
 try {
-  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
+  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (what === 'other tab') clearToast(); if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));
     if (to) { e.preventDefault(); to.focus(); to.scrollIntoView(); }
   });
   addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(); });
-  await route(); evals(); styled();
+  await route(); evals(); styled(); const text = store.unreadable(); if (text) warn('What was saved in this browser could not be read.', ' Download it as it is before you start again.', 'Download', () => import('./components/share.js').then((m) => m.saveFile('yls-planner-saved.txt', 'text/plain', text)));
   if (!whole) try { // the page is usable already, so a failure here is only told by the pages that need the rest
     ahead('next'); const { builtAt, next } = D; await everything();
     if (D.builtAt === builtAt && D.next === next) dispatchEvent(new CustomEvent('sizes-changed')); else await route(true); // another list went live in between
