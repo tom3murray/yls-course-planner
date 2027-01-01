@@ -1,10 +1,11 @@
 /* Week grid (components/week.js). Every selector starts with .week. */
 .week{container-type:inline-size;position:relative;--gap:2px}@media(max-width:700px){.week{--gap:1px}}
-.week-grid{position:relative;display:grid;grid-template-columns:var(--hours,52px) repeat(var(--days),minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:light-dark(#fff,color-mix(in srgb,var(--panel),var(--bg) 45%));padding-bottom:8px}
+.week-grid{position:relative;display:grid;grid-template-columns:var(--hours,52px) repeat(var(--days),minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:light-dark(#fff,color-mix(in srgb,var(--panel),var(--bg) 45%))}
 .week-day{font-size:14px;line-height:20px;font-weight:600;text-align:center;padding:6px 0;color:var(--ink);border-bottom:1px solid var(--line);margin-bottom:8px}
 .week-corner{border-bottom:1px solid var(--line);margin-bottom:8px}
 .week-hours{position:relative}.week-hours span{position:absolute;right:8px;transform:translateY(-50%);font-size:12px;color:var(--muted);white-space:nowrap}
-.week-col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--line),transparent 25%) 0 1px,transparent 1px var(--hour))}
+.week-col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--line),transparent 25%) 0 1px,transparent 1px var(--hour)) 0 0/100% calc(100% - 4px) no-repeat}
+.week-col::before{content:"";position:absolute;inset:-8px auto auto -1px;height:8px;border-left:1px solid var(--line)}
 .week-block{position:absolute;container-type:inline-size;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;margin:0 var(--gap);padding:3px 0;overflow:hidden;text-align:left;font-size:12px;line-height:15px;border:1px solid transparent;border-radius:6px;background:var(--fill);color:var(--text);cursor:pointer}
 .week-block::before{content:"";position:absolute;inset:3px auto 3px 3px;width:3px;border-radius:2px;background:var(--edge)}.week-block:is(:hover,:active){border-color:var(--edge)}.week-block:active{background:color-mix(in srgb,var(--fill),var(--edge) 14%)}.week-block:focus-visible{z-index:3;outline-offset:0;border-radius:6px}
 .week-block>span{padding:0 3px 0 10px}

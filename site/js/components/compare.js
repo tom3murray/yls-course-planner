@@ -4,7 +4,7 @@ import { h, dialog, mountIn } from '../lib/dom.js';
 import { DAYS_LONG, workWords } from '../lib/format.js';
 import { n, totals, withUnits, conflicts, examDays, freeDays } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
-import { loadSizes, sizesLoaded, lastSize } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
 import { audit } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
@@ -31,11 +31,11 @@ function degree(i, { D, state, term }) {
   });
 }
 
-/** cols: [{i, os, lost}], each a schedule of the student. -> [{id, title, same, cells}], a cell being {lead, items: [{key, text, sub, same}], bad: [], notes: []}.
+/** cols: [{i, os, lost}], each a schedule of the student. -> [{id, title, same, cells}], a cell being {lead, items: [{key, text, sub, note, same}], bad: [], notes: []}.
  *  same: the row says the same of every schedule. An item that every schedule has is marked too, and comes last where the order means nothing. */
 export function compareRows(cols, { D, state, term, texts }) {
   const row = (id, title, of, ordered) => {
-    const cells = cols.map((c) => ({ lead: '', items: [], bad: [], notes: [], ...of(c) })), id_ = (x) => [x.key, x.text, x.sub].join('|'), sets = cells.map((c) => new Set(c.items.map(id_)));
+    const cells = cols.map((c) => ({ lead: '', items: [], bad: [], notes: [], ...of(c) })), id_ = (x) => [x.key, x.text, x.sub, x.note].join('|'), sets = cells.map((c) => new Set(c.items.map(id_)));
     for (const c of cells) { for (const x of c.items) x.same = sets.every((s) => s.has(id_(x))); if (!ordered) c.items.sort((a, b) => a.same - b.same || (a.same ? a.text.localeCompare(b.text) : 0)); }
     const print = (c) => JSON.stringify([c.lead, c.items.map(id_).sort(), c.bad, c.notes]);
     return { id, title, cells, same: cells.every((c) => print(c) === print(cells[0])) };
@@ -54,7 +54,7 @@ export function compareRows(cols, { D, state, term, texts }) {
       return { lead: l.length ? n(l.length, 'exam') : 'None', bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = c.os.filter((o) => ['Paper', 'Short papers', 'Exam and paper'].includes(workWords(o))); return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam' }[workWords(o)] ?? '' })) }; }),
     row('days', 'Days without class', (c) => { const timed = c.os.some((o) => o.m.length), free = freeDays(c.os), loose = c.os.filter((o) => !o.m.length).map((o) => name(c, o)); return { lead: !timed ? '' : free.length ? and(free.map((d) => DAYS_LONG[d])) : 'None', notes: loose.length ? [`No set time: ${loose.join(', ')}`] : [] }; }),
-    row('sizes', 'Enrollment and Honors', (c) => ({ lead: none(c.os, 'None'), items: c.os.map((o) => ({ key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : curve(o, { last: lastSize(o, D) }).text })) })),
+    row('sizes', 'Enrollment and Honors', (c) => ({ lead: none(c.os, 'None'), items: c.os.map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null }) : o.cap ? `No past enrollment, ${n(o.cap, 'seat')}` : 'No past enrollment', note: sizesLoaded() ? curve(o, { last }).short : '' }; }) })),
     row('enroll', 'Permission or limited seats', (c) => { const items = grouped(c, (o) => (o.en === 'open' ? '' : needWords(o, texts?.[o.crn]) || 'Clinic'), ['Needs permission', 'Needs permission and an application', 'Needs an application']); return { lead: none(items, 'None'), items }; }),
     row('degree', 'Degree requirements met', (c) => { const items = degree(c.i, { D, state, term }); return { lead: none(items, 'None'), items }; }),
   ].filter(Boolean);
@@ -72,14 +72,14 @@ export async function openCompare({ D, store, term, onUse }) {
   const box = h('div.cmp'), short = (i) => x.list[i].name;
   const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ enrolled|(?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a number and a term are never cut in two
   const cell = (c, tone) => [c.lead && h('p.cmp-lead', c.lead), c.bad.map((t) => h('p.cmp-bad', t)),
-    c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, '')))), c.notes.map((t) => h('p.cmp-note', t))];
+    c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, ''), it.note && h('p.cmp-note', it.note)))), c.notes.map((t) => h('p.cmp-note', t))];
   function paint() {
     const two = narrow.matches && all.length > 2, cols = two ? pair : all, rows = compareRows(cols, { D, state: store.get(), term, texts }), diff = rows.filter((r) => !r.same), same = rows.filter((r) => r.same), both = cols.length > 2 ? 'all three' : 'both';
     const act = box.contains(document.activeElement) && document.activeElement.dataset.f, colors = cols.map((c) => tones(c.os)), others = cols.filter((c) => c.i !== x.active).length; box.style.setProperty('--cols', String(cols.length));
     mountIn(box,
       two && h('div.cmp-pairs', { role: 'group', 'aria-label': 'Schedules to compare' }, pairs.map((p, k) => h('button.btn', { type: 'button', 'data-f': 'p' + k, 'aria-pressed': String(p === pair), onClick: () => { pair = p; paint(); } }, `${short(p[0].i)} and ${short(p[1].i)}`))),
       h('table', { role: 'table', 'aria-label': 'What differs' },
-        h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, h('td.cmp-corner', { role: 'cell' }), cols.map((c) => h('th', { role: 'columnheader', scope: 'col' }, h('span.cmp-name', label(c.i)), miniWeek(c.os))))),
+        h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, h('td.cmp-corner', { role: 'cell' }), cols.map((c) => h('th', { role: 'columnheader', scope: 'col' }, h('span.cmp-name', label(c.i)), miniWeek(c.os, { times: true }))))),
         h('tbody', { role: 'rowgroup' }, diff.map((r) => h('tr', { role: 'row', 'data-row': r.id }, h('th', { role: 'rowheader', scope: 'row' }, r.title), r.cells.map((c, k) => h('td', { role: 'cell' }, cell(c, { color: colors[k] }))))))),
       !diff.length && h('p', `Nothing here differs between ${cols.length > 2 ? 'these three' : 'the two'}.`),
       same.length > 0 && h('details.cmp-same', { open, onToggle: (e) => { open = e.currentTarget.open; } }, h('summary', { 'data-f': 'same' }, `The same in ${both}: ${and(same.map((r) => r.title.replace(/^[A-GI-Z]/, (c) => c.toLowerCase())))}`),

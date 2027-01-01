@@ -1,6 +1,6 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
-import { DAYS_LONG, termLabel, date, yaleDay, catalogURL } from '../lib/format.js';
+import { DAYS_LONG, brief, termLabel, date, yaleDay, catalogURL } from '../lib/format.js';
 import { n, unitLine, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
@@ -100,7 +100,7 @@ export function mount(el, { D, store }) {
     const both = new Map(), pairOf = (a, b) => { const k = [a.id, b.id].sort().join(), x = both.get(k) ?? { a, b }; both.set(k, x); return x; };
     for (const [a, b] of conflicts(mine)) if (a.g !== b.g) pairOf(a, b).meet = true;
     for (const { k, a, b } of examIssues(mine)) if (k === 'overlap' && a.g !== b.g) pairOf(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });
-    for (const { a, b, meet, exam } of both.values()) add(`${a.title} and ${b.title} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
+    for (const { a, b, meet, exam } of both.values()) add(`${brief(a.title)} and ${brief(b.title)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
     for (const o of mine) {
       const was = repeatOf(o, s, D), pair = missingPair(o, mine, D);
@@ -127,14 +127,14 @@ export function mount(el, { D, store }) {
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
-    mountIn(sum, h('strong', total), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? unset[0].title : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    mountIn(sum, h('strong', total), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, ''), unset.length > 0 && ['. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? brief(unset[0].title) : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button', { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(x.list[i].picks.length, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
       const rows = byExam(mine), close = examDays(mine).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); paintMissed(); mineBox.hidden = !mine.length && missedBox.hidden; // exams at the same time are among the problems above
-      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }), held.hasChildNodes() && held], missedBox]);
+      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], missedBox, mine.length > 0 && held.hasChildNodes() && held]);
     }, () => heading);
     wk.set({ offerings: mine, empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }

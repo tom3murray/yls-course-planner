@@ -1,5 +1,6 @@
 // The page shell (Back, dialogs, messages, long lists) and the first run.
 import { assert, seeded, sample, next, nextOfferings, data, stateOf, mainText } from '../helpers.mjs';
+import { brief } from '../../../site/js/lib/format.js';
 
 const at = (page) => page.evaluate(() => ({ hash: location.hash, open: document.querySelectorAll('dialog[open]').length, dlg: history.state?.dlg ?? 0, locked: document.documentElement.classList.contains('locked') }));
 const back = async (page) => { await page.evaluate(() => history.back()); await page.waitForTimeout(250); };
@@ -148,7 +149,7 @@ export default {
     const st = seeded(), { a, b, group } = sample(), title = data.group.get(group).title, s = await t.open({ state: st });
     await s.goto();
     const problems = (x) => x.page.getByRole('list', { name: 'Problems' });
-    const text = await problems(s).innerText(); assert.ok(text.includes(a.title) && text.includes(b.title) && /meet at the same time|clash, in class/.test(text), text); assert.ok(await problems(s).getByRole('listitem').count() <= 3, 'two problems, then the number of others');
+    const text = await problems(s).innerText(); assert.ok([a, b].every((o) => text.includes(brief(o.title))) && /meet at the same time|clash, in class/.test(text), text); assert.ok(await problems(s).getByRole('listitem').count() <= 3, 'two problems, then the number of others');
     st.sched[next].list[0].picks.push('99999'); st.plan[next] = [{ g: group, crn: '99999' }];
     const s2 = await t.open({ state: st }); await s2.goto();
     const gone = problems(s2).getByRole('listitem').filter({ hasText: 'no longer in the YLS catalog' });

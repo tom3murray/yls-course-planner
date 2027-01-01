@@ -1,5 +1,5 @@
 /* changes */
-.changes-page.changes-page > * { max-width: 860px; }
+.changes-page.changes-page > * { max-width: 1000px; }
 .changes-page .changes-asof { margin: calc(var(--s2) - var(--s4)) 0 var(--s5); }
 .changes-notice { padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
 .changes-filters { display: flex; gap: var(--s2); margin-block: var(--s4); }
@@ -11,10 +11,19 @@
 .changes-list li p { margin: 0; }
 .changes-list .is-open { cursor: pointer; }
 .changes-list .is-open:hover { background: color-mix(in srgb, var(--bg), var(--ink) 3%); }
-.changes-page .changes-list li a.changes-title { display: inline; font-weight: 650; }
+.changes-page .changes-list li a.changes-title { display: inline; color: var(--ink); font-weight: 600; text-decoration-color: transparent; }
+.changes-list a.changes-title:hover, .changes-list .is-open:hover a.changes-title { color: var(--link); text-decoration-color: currentColor; }
 .changes-new { color: var(--link); }
 .changes-page .changes-none { display: flex; gap: 8px; align-items: center; margin: 0 0 var(--s4); font-weight: 600; }
 .changes-none .icon { color: var(--ok); }
+/* With room, the day stands beside what changed on it. */
+@media (min-width: 761px) {
+  .changes-list section { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 0 var(--s5); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+  .changes-list section h2 { margin: 0; padding: var(--s2) 0; border: 0; line-height: 24px; letter-spacing: 0; }
+  .changes-list section li { padding: var(--s2) 0; border: 0; }
+  .changes-list section.changes-texts > p { margin: 0; padding: var(--s2) 0; max-width: none; }
+}
+.changes-notice ~ .changes-list { margin-top: var(--s5); }
 .changes-list .changes-mine { margin-bottom: var(--s5); }
 .changes-mine h2 { margin-top: 0; }
 .changes-texts > p { padding-top: 12px; }

@@ -166,8 +166,8 @@ export function classTable(list, { D, store, tones, onRemove, step, label = 'My 
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
       h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title), h('p', (andList(o.prof) || 'Professor not posted') + (o.m.length ? '' : ', no set time')), ['permission', 'limited'].includes(o.en) && h('p.classes-how', needWords(o))),
       h('div.classes-u', o.u2 && onRemove ? unitPick(o, { D, store }, { 'data-f': 'u' + o.crn }) : units(o).replace('–', ' to ')),
-      h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o)), h('p', s ? sizeWords({ ...s, was: '', newer: null }) : seats(o))),
-      h('p.classes-do', todo), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));
+      h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o))),
+      h('div.classes-size', h('span', s ? sizeWords({ ...s, was: '', newer: null }) : seats(o)), todo && h('p.classes-do', todo)), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + nameOf(o, D), onClick: () => onRemove(o) }, icon('x'))));
   }));
 }
 

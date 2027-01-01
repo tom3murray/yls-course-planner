@@ -23,6 +23,8 @@ export function fitWord(word, fits) {
 }
 let pen = null; // measures words
 const wide = (text, size) => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = `600 ${size}px "Instrument Sans","Until it loads",sans-serif`; return pen.measureText(text).width; };
+/** How many lines a text takes in a given width. */
+const rowsOf = (text, size, width) => { let n = 1, line = ''; for (const w of text.split(' ')) { const next = line ? `${line} ${w}` : w; if (line && wide(next, size) > width) { n++; line = w; } else line = next; } return n; };
 /** One color per class, the saved one where the class is on a schedule of the student (lib/tones.js). */
 export const tones = (list) => tonesFor(list, schedOf(list[0]?.t).c);
 
@@ -63,6 +65,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const foot = size && w >= 126 && lineH === 17 && height >= 55 + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title leaves room
     const room = height - 9 - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor(x / lineH));
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs, lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
+    const label = name === b.o.title && rowsOf(name, lineH === 17 ? 14 : 12, space) > lines ? shortTitle(name) : name; // the name students use says more than the start of a long title
     const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
     return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : ''), {
       type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`, 'data-f': `${o.id}/${b.day}/${start}`,
@@ -70,7 +73,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       onClick: onPick && (() => onPick(o)),
     },
     clash && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
-    h('span.week-title', name),
+    h('span.week-title', label),
     showTime && [h('span.week-meta.week-time', timeRange(start, end), one && `, ${profs(o)}`), h('span.week-meta.week-start', time(start))],
     showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', size));
   }
@@ -114,7 +117,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const days = [1, 2, 3, 4, 5, 6, 7].filter((d) => d < 6 || byDay[d].length);
     zoom = letters(); el.toggleAttribute('data-big', zoom > 1);
     const hoursW = el.clientWidth <= 520 ? 38 : 54 * zoom;
-    const ppm = printing ? 370 / (hi - lo) : Math.max((zoom > 1 && all.length ? 1.1 : 0.7) * zoom, state.fill ? state.fill / (hi - lo) : 1), height = (hi - lo) * ppm;
+    const ppm = printing ? 370 / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : 0.7) * zoom, state.fill ? state.fill / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
     for (const d of days) layout(byDay[d]);
     const colW = printing ? 130 : (el.clientWidth - hoursW) / days.length;
     const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);
@@ -126,7 +129,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       h('div.week-sr', h('h2', 'The week'), words && h('p', words)),
       h('div.week-corner'), days.map((d) => h('div.week-day', { 'aria-hidden': 'true' }, DAYS[d])),
       h('div.week-hours', { 'aria-hidden': 'true', style: { height: height + 'px' } }, hours.slice(0, -1).map((m) => h('span', { style: { top: (m - lo) * ppm + 'px' } }, hourLabel(m)))),
-      days.map((d) => h('div.week-col', { style: { height: height + 'px' } }, byDay[d].length > 0 && h('h3.week-sr', `${DAYS_LONG[d]}, ${byDay[d].length} ${byDay[d].length === 1 ? 'class' : 'classes'}`), lanes(byDay[d], lo, ppm, colW))));
+      days.map((d) => h('div.week-col', { style: { height: height + 4 + 'px' } }, byDay[d].length > 0 && h('h3.week-sr', `${DAYS_LONG[d]}, ${byDay[d].length} ${byDay[d].length === 1 ? 'class' : 'classes'}`), lanes(byDay[d], lo, ppm, colW))));
 
     if (state.empty && !all.length) grid.append(h('div.week-empty', state.empty));
     const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
