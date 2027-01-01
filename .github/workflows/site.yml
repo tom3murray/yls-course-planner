@@ -36,7 +36,9 @@ jobs:
           ACCEPT: ${{ inputs.accept && '--accept' || '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/out" && cp -r data site "$RUNNER_TEMP/out/"
-          timeout 14m node scraper/scrape.mjs $ACCEPT || echo "::warning::The catalog was not fully read. The last good copy stays online."
+          timeout 13m node scraper/scrape.mjs $ACCEPT || echo "::warning::The catalog was not fully read. The last good copy stays online."
+          command -v pdftotext > /dev/null || timeout 2m sudo apt-get install -y -qq poppler-utils > /dev/null || true # a later year's calendar is only a PDF
+          timeout 3m node scraper/yearly.mjs || echo "::warning::The calendar and the degree rules were not read. The stored ones stay."
       - name: Check the data
         run: |
           out="$RUNNER_TEMP/out"

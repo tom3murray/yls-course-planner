@@ -2,7 +2,9 @@
 // waits in a fold. A line opens what counts for it (components/pick.js). How many credit/fail units are left is a line of its own. The limits on units are one fold, and one that is broken stands in the list.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { seatNeeds } from '../lib/needs.js';
+import { ruleNews } from '../lib/dates.js';
 import { confirmed } from '../lib/waiting.js';
+import { degreeNews, degreeStamp } from '../lib/degree.js';
 import { audit, dependsOn, dueNow, riskText, steady, resolve, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
 import { clinicName, effectiveTerm, halfOf, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
@@ -85,7 +87,7 @@ export function countsFor(xs, items, D) {
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
 const has = (k) => (x) => x.req.includes(k), paper = (id) => (x) => ['yes', 'some'].includes(x.write?.[id].v) && x.gm !== 3 && x.kind !== 'outside' && (x.year ?? x.hi) >= RULES[id], isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
 export const FITS = { crim: (x) => x.crim, torts: (x) => x.torts, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper('saw'), sp: paper('sp'), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
-export const fitsFor = (i, id = i?.id) => (i?.fit ? (x) => x.torts || (i.fit === 'either' && x.crim) : FITS[id] ?? (() => true));
+export const fitsFor = (i, id = i?.id) => (i?.fit ? (x) => x.torts || (i.fit === 'either' && x.crim) : FITS[id] ?? (i?.titles ? (x) => i.titles.some((t) => t.toLowerCase() === x.title.toLowerCase()) : () => true));
 export const PAPER_IDS = ['saw', 'sp'];
 // ---- can a course still meet a requirement in time?
 /** The terms a student can still choose courses for. The school assigns the first one. */
@@ -203,8 +205,11 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
   // One of the unit limits: what it asks, and the student's own number beside it. It has no sign, because a limit is nothing to tick off.
   const ruleRow = (i) => { const r = limitOf(i); return h('li', h('button.reqs-row', { type: 'button', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
     h('span.reqs-name', r.text, r.why && [' ', h('span', r.why)]), h('span.reqs-mine', h('span.sr-only', '. Yours: '), r.mine))); };
+  // The rules this plan was last counted by. When they change, the page says what is different for this student (lib/degree.js).
+  const stamp = () => store.update('term seen', (s) => { s.prefs.degree = { start: s.profile.start, ...degreeStamp(s.profile.start) }; });
   function refresh() {
-    const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, s.bids, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
+    const s = store.get(), was_ = s.prefs?.degree, news = reader || !s.profile.start || was_?.start !== s.profile.start ? [] : degreeNews(was_, s.profile.start); if (!reader && s.profile.start && was_?.start !== s.profile.start) return stamp(), refresh();
+    const key = JSON.stringify([s.plan, s.profile, s.sched, s.bids, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
     if (key === last) return; last = key;
     const { units: u, limits, rows, blank, headline, notes, papers, near, now: due, sum, wait } = reqsView(s, D), all = u.have + u.planned, open = shown;
     const now = [s.profile.start, s.profile.grad, isTransfer(s)].join(); if (now !== span) { span = now; stay.clear(); } for (const i of [...rows, ...(due?.rows ?? [])]) if (!settledRow(i) || isAllowance(i)) stay.add(i.id);
@@ -217,10 +222,13 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
       h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), (u.planned > 0 || u.lost > 0 || u.twice > 0) && h('span', [u.planned > 0 && takenText(u, s, D), u.lost > 0 && `${u.lost} over a limit ${u.lost === 1 ? 'does' : 'do'} not count`, u.twice > 0 && `${u.twice} may not count`].filter(Boolean).join('. '))),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
       (!near || reader) && h('p.reqs-sum', wait && !reader ? `${sum.replace(/\.$/, '')}. ${wait}` : sum),
-      isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(28, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),
+      isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(RULES.transfer, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),
       blank.length > 0 && h('p.reqs-blank', reader ? `${andList(blank.map(termLabel))} ${blank.length > 1 ? 'are' : 'is'} not entered, so the units taken may be higher.` : headline.text),
+      news.length > 0 && h('div.reqs-news', { role: 'note' }, icon('warn'), h('div', h('p', h('strong', news[0])), h('ul', news.slice(1).map((t) => h('li', t))), h('p', 'Your courses are as you left them. What is still needed is counted by the new rules. ', h('button.btn.link', { type: 'button', onClick: () => { stamp(); last = null; refresh(); } }, 'Got it')))),
+      notes.filter((n) => n.fresh).map((n) => h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', h('strong', `${n.title}. `), n.text, ' ', h('a', { href: n.url, target: '_blank', rel: 'noopener' }, 'Read the rule'), '.'))),
+      ruleNews.changed.length > 0 && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `Yale no longer words ${ruleNews.changed.length === 1 ? 'this rule' : 'these rules'} the way we know ${ruleNews.changed.length === 1 ? 'it' : 'them'}: ${ruleNews.changed.map((x) => x.what).join('; ')}. Check `, h('a', { href: ruleNews.changed[0].see, target: '_blank', rel: 'noopener' }, ruleNews.changed[0].page), ' or ask the registrar.')),
       h('details.reqs-limits', { open: fold, onToggle: (e) => { const el_ = e.currentTarget; if (el_.open && !fold) el_.scrollIntoView({ block: 'nearest' }); fold = el_.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Unit limits'), icon('down')),
-          h('ul.reqs-rules', limits.map(ruleRow), notes.map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text))))), // beside the total, where one looks for how much is allowed
+          h('ul.reqs-rules', limits.map(ruleRow), notes.filter((n) => !n.fresh).map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text))))), // beside the total, where one looks for how much is allowed
       h('div.reqs-body', h('ul', list),
         folded.length > 0 && list.length > 0 && h('button.btn.link.reqs-fold.no-print', { type: 'button', 'data-f': 'req|met', 'aria-expanded': String(met), onClick: () => { met = !met; refresh(); el.querySelector('.reqs-fold').focus(); } }, h('span', { done: 'Done', ontrack: 'Planned' }[kinds] ?? 'Done and planned', !met && h('span.reqs-names', `: ${folded.map(nameOf).join(', ')}`)), icon('down')),
         folded.length > 0 && h('ul', { class: met || !list.length ? null : 'reqs-shut' }, folded.map((i) => row(i))),

@@ -9,7 +9,7 @@ const D = { byTerm: new Map([['202701', list]]) };
 test('phases for Spring 2027 and an estimated term', () => {
   const p = (d) => phaseFor('202701', d).id;
   assert.deepEqual(['2026-10-01', '2026-10-29', '2026-11-05', '2026-12-31', '2027-01-20', '2027-03-01'].map(p), ['before', 'bidding', 'review', 'results', 'adddrop', 'done']);
-  assert.equal(phaseFor('202703', '2026-12-31').estimate, true);
+  assert.equal(phaseFor('202703', '2026-12-31').estimate, false);
   assert.ok(KEY_DATES.every((x) => x.term && x.id && x.label && x.start && x.source));
 });
 test('detects materials with a short quote', () => {

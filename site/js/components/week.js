@@ -155,7 +155,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       h('div.week-hours', { 'aria-hidden': 'true', style: { height: height + 'px' } }, hours.slice(0, -1).map((m) => h('span', { style: { top: (m - lo) * ppm + 'px' } }, hourLabel(m)))),
       days.map((d) => h('div.week-col', { style: { height: height + 4 + 'px' } }, byDay[d].length > 0 && h('h3.week-sr', `${DAYS_LONG[d]}, ${byDay[d].length} ${byDay[d].length === 1 ? 'class' : 'classes'}`), lanes(byDay[d], lo, ppm, colW))));
 
-    if (loose.length || key) grid.append(h('div.week-under', loose.length > 0 && h('p.week-loose', `No set time: ${loose.map((o) => o.title).join(', ')}`), key && h('p.week-key', { 'aria-hidden': 'true' }, 'Dashed: no confirmed seat yet'))); // each block says it aloud by itself
+    if (loose.length || key) grid.append(h('div.week-under', loose.length > 0 && h('p.week-loose', `No set time: ${loose.map((o) => o.title).join(', ')}`), key && h('p.week-key', { 'aria-hidden': 'true' }, state.key ?? 'Dashed: no confirmed seat yet'))); // each block says it aloud by itself
     if (state.empty && !all.length) grid.append(h('div.week-empty', state.empty));
     const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     el.replaceChildren(grid);

@@ -13,7 +13,7 @@ import { worksOfTerm } from '../lib/usual.js';
 import { keptLine } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
 import { missingPre, preNote, preText, sameWords } from '../lib/relations.js';
-import { asksGrade, audit, ONE_OF, RULES, paperRecord, repeats, resolve, tagFor, tooFew, VISIT_IF, VISIT_RULE } from '../lib/requirements.js';
+import { asksGrade, audit, ONE_OF, RULES, paperRecord, repeats, resolve, tagFor, tooFew, VISIT_IF, visitRule } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
 import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, removedText, saidAfter, sheetFoot, spanWords, standing, whenChoice, whoThen, withNext } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
@@ -123,7 +123,7 @@ export function mount(el, { D, store }) {
   // ---- what to say about a course: only what the student can act on, most pressing first. [{text, long, to}]
   function notes(e, term, all) {
     const few = term !== ROOM && !firstTerm(term) && tooFew(e, term, all, D), less = few ? [{ text: few, long: `${few}.`, clash: { short: few, units: true }, say: true }] : []; // where the units are chosen
-    if (e.kind === 'visit' && (term === ROOM || term >= D.next)) return [{ text: VISIT_IF, long: VISIT_RULE }]; if (!e.g || (term !== ROOM && firstTerm(term))) return less;
+    if (e.kind === 'visit' && (term === ROOM || term >= D.next)) return [{ text: VISIT_IF, long: visitRule() }]; if (!e.g || (term !== ROOM && firstTerm(term))) return less;
     const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state: S() }).map((x) => ({ ...x, long: `${x.text}.` })) : [], only = o?.yl && says.find((x) => x.k === 'only'); let c = clash(e, term); if (c && only) c = { ...c, short: only.text }; // a class of next semester is said as on every other page
     const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM && lastOne() && P.sections(e.g, D.next, D).length) { const n = withNext(c, nextCatch(e.g, { D })); return n ? [{ text: n.short, long: n.long, clash: n }] : []; } if (term === ROOM) { const r = !c && !lastOne() && rareWant(e, D, S()); return r ? [{ text: r.short, long: '' }] : fit; } if (c?.level === 'no') return fit;
     const half = P.partners(e, term, D, list(term))[0]; // a clinic is both halves

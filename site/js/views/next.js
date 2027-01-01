@@ -40,7 +40,8 @@ export function mount(el, { D, store }) {
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
   async function setYear(i) { const m = await import('../components/dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (rules) announce(needs.textContent || sum.textContent); }
   const askYear = (text) => h('span.next-year', h('span', { 'aria-hidden': 'true' }, text), h('span.seg', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, ['1L', '2L', '3L'].map((x, i) => h('button', { type: 'button', 'data-f': 'y' + i, onClick: () => setYear(i) }, x)), h('button', { type: 'button', 'aria-label': 'Other: transfer, joint degree or not started yet', onClick: async () => (await import('../components/dates.js')).openDates({ D, store, onDone() {} }) }, 'Other')));
-  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
+  const planned = () => { const l = (store.get().plan[term] ?? []).filter((e) => e.g).map((e) => D.group.get(e.g)?.title).filter(Boolean); return l.length > 0 && h('p', `From My plan: ${andList(l.length > 4 ? [...l.slice(0, 3), `${l.length - 3} more`] : l)}.`); }; // what was planned for this term long ago waits here
+  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), planned(), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
@@ -111,7 +112,9 @@ export function mount(el, { D, store }) {
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');
   const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: compare }, 'Compare');
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), needs, ownBox, banner, issues, wk.el, mineBox);
+  const switched = h('div', { hidden: true }); // the semester has changed, or is about to (components/turn.js). Most of the year there is nothing to say
+  if (D.posting.length || Object.keys(store.get().sched).some((t) => t < term)) import('../components/turn.js').then((m) => { const x = m.turnLine({ D, store }); if (x && alive) { switched.replaceWith(x); fit(); } }).catch(() => {});
+  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), switched, needs, ownBox, banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});

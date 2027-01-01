@@ -9,6 +9,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const place = (p) => (p.startsWith('data/raw') && process.env.RAW_DIR ? resolve(process.env.RAW_DIR) + p.slice(8) : p.startsWith('site/data') && process.env.OUT_DIR ? resolve(process.env.OUT_DIR) + p.slice(9) : join(root, p));
 const json = async (p) => JSON.parse(await readFile(place(p), 'utf8'));
 const fails = [], warns = [];
+const odd = (msg) => warns.push(['names', msg]);
 const fail = (check, msg) => fails.push([check, msg]);
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const min = (s) => Number(s.split(':')[0]) * 60 + Number(s.split(':')[1]);
@@ -21,7 +22,7 @@ const everything = await Promise.all(termFiles.map((f) => json('data/raw/' + f))
 for (const r of everything) r.courses = r.courses.filter((c) => c.status !== 1 && c.status !== 3 && c.status !== 4);
 const raws = everything.filter((r) => core.terms.some((t) => t.code === r.term));
 if (raws.length !== core.terms.length || raws.length < 3) fail('terms', `core lists ${core.terms.length} terms, raw has ${raws.length} of them`);
-for (const r of everything) if (!raws.includes(r) && r.courses.length > 100 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
+for (const r of everything) if (!raws.includes(r) && !core.posting?.some((p) => p.code === r.term) && r.courses.length > 100 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
 for (const t of core.terms) if (t.code.endsWith('02')) fail('terms', 'a summer term must not be a planning term');
 for (const k of ['checkedAt', 'examsCheckedAt', 'builtAt']) if (!(Date.parse(core[k]) <= Date.now() + 6e5)) fail('terms', `${k} is not a past time: ${core[k]}`);
 const sizes = raws.map((r) => r.courses.length).sort((a, b) => a - b);
@@ -30,7 +31,7 @@ if (core.offerings.filter((o) => o.t === core.next).length < sizes[sizes.length 
 {
   const first = await json('site/data/next.json'), { offerings, groups, profs, ...rest } = core, coming = offerings.filter((o) => o.t === core.next), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const want = { ...rest, offerings: coming, groups: groups.filter((g) => coming.some((o) => o.g === g.id)), profs: profs.filter((p) => coming.some((o) => o.prof.includes(p.name))) };
-  for (const k of new Set([...Object.keys(want), ...Object.keys(first)])) if (!same(first[k], want[k])) fail('next', `next.json and core.json differ in ${k}`);
+  for (const k of new Set([...Object.keys(want), ...Object.keys(first)])) if (!['rules', 'degree'].includes(k) && !same(first[k], want[k])) fail('next', `next.json and core.json differ in ${k}`);
 }
 // core.json leaves out ids and course/professor lists; rebuild them here independently.
 const sorted = (f) => core.offerings.filter(f).map((o) => o.id).sort();
@@ -80,7 +81,6 @@ for (const r of raws) {
 if (core.offerings.length !== rawCount) fail('once', `core has ${core.offerings.length} offerings, raw has ${rawCount}`);
 
 // An unusual name ("Staff") is worth a look but must never stop an update.
-const odd = (msg) => warns.push(['names', msg]);
 function checkNames(id, o, raw) {
   for (const n of o.prof) {
     if (/,(?!\s*(Jr|Sr|II|III|IV)\b)|;|&|\//.test(n)) odd(`${id}: unsplit name ${JSON.stringify(n)}`);

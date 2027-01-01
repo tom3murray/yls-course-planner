@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The page shell (Back, dialogs, messages, long lists) and the first run.
 import { assert, seeded, sample, next, nextOfferings, data, stateOf, mainText } from '../helpers.mjs';
 import { brief } from '../../../site/js/lib/format.js';
@@ -6,6 +7,7 @@ const at = (page) => page.evaluate(() => ({ hash: location.hash, open: document.
 const back = async (page) => { await page.evaluate(() => history.back()); await page.waitForTimeout(250); };
 const topRow = (page) => page.evaluate(() => { const r = [...document.querySelectorAll('.vlist-row')].find((x) => x.getBoundingClientRect().bottom > 0); return { key: r?.vkey, top: r?.getBoundingClientRect().top }; });
 
+const NEXT = (() => { const c = JSON.parse(readFileSync(new URL('../../../site/data/core.json', import.meta.url))); return c.terms.find((t) => t.code === c.next).label; })(); // the switch names the semester
 export default {
   async 'Back closes a dialog and stays on the page'(t) {
     const s = await t.open({ state: seeded() });
@@ -96,15 +98,15 @@ export default {
       const to = async (link, hash) => { await link.click(); await s.page.waitForFunction((x) => location.hash === x, hash); await t.ready(s.page); return seen(); };
       const tab = (name) => s.page.locator('.tabs').getByRole('link', { name, exact: true });
       await s.goto(); const home = await seen();
-      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'Catalog changes']]);
+      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', [NEXT], 'Schedule', ['Schedule', 'Courses', 'Catalog changes']]);
       const far = await to(sw.getByRole('link', { name: 'Long term' }), '#/courses');
       assert.deepEqual([far.space, far.on, far.tab, far.tabs], ['long', ['Long term'], 'Courses', ['Courses', 'My plan']]); assert.notEqual(far.band, home.band, 'the colours change');
       assert.equal((await to(tab('My plan'), '#/plan')).tab, 'My plan'); assert.equal(await s.page.locator('h1').innerText(), 'My plan');
-      await to(sw.getByRole('link', { name: 'Next semester' }), '#/'); assert.equal((await to(tab('Catalog changes'), '#/changes')).space, 'next');
+      await to(sw.getByRole('link', { name: NEXT }), '#/'); assert.equal((await to(tab('Catalog changes'), '#/changes')).space, 'next');
       assert.equal((await to(sw.getByRole('link', { name: 'Long term' }), '#/plan')).tab, 'My plan', 'back on the last tab');
       // A course page belongs to the place it was opened from, also after a reload and after Back.
       await t.nav(s.page, 'course/' + group); assert.equal((await seen()).space, 'long'); await s.page.reload(); await t.ready(s.page); assert.equal((await seen()).space, 'long');
-      await to(sw.getByRole('link', { name: 'Next semester' }), '#/changes'); await t.nav(s.page, 'course/' + group); assert.deepEqual([(await seen()).space, (await seen()).tab], ['next', '']);
+      await to(sw.getByRole('link', { name: NEXT }), '#/changes'); await t.nav(s.page, 'course/' + group); assert.deepEqual([(await seen()).space, (await seen()).tab], ['next', '']);
       await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });

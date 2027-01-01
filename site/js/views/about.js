@@ -2,6 +2,7 @@
 import { h } from '../lib/dom.js';
 import { loadJSON } from '../lib/data.js';
 import { date } from '../lib/format.js';
+import { ruleNews } from '../lib/dates.js';
 
 // The repository follows from the address of the site, which is set in one place: og:url in index.html.
 const repo = () => document.querySelector('meta[property="og:url"]').content.replace(/^https:\/\/([\w-]+)\.github\.io\/([^/]+)\/$/, 'https://github.com/$1/$2'), LONG = { month: 'long', day: 'numeric', year: 'numeric' };
@@ -17,7 +18,7 @@ export function mount(el, { D }) {
     h('div.about-parts',
       part('Where the facts come from',
         ['Classes since ', D.terms[0].label, ' come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), '. The site reads it several times a day', at && `, last on ${at}`, '.', [D.freshness.note, D.freshness.examsNote].filter(Boolean).map((x) => ' ' + x)],
-        ['The number of students in each past class also comes from Yale', sizes, '. The degree requirements come from the YLS Bulletin.']),
+        ['The number of students in each past class also comes from Yale', sizes, '. The degree requirements come from the YLS Bulletin and the registrar', ruleNews.at ? `. The site compared them with Yale’s pages on ${date(ruleNews.at, LONG)}${ruleNews.changed.length ? '. Yale no longer words these the way we know them, so ask the registrar: ' + ruleNews.changed.map((x) => x.what).join('; ') : ' and found every one'}` : '', '.']),
       part('What is our estimate',
         `Yale has listed classes up to ${D.nextTerm.label}. For later semesters we go by the few years since ${D.terms[0].label}: a course that ran in most recent falls is “Likely” next fall, in about half of them “Possible”, in fewer “Unlikely”.`,
         'We checked this by predicting past semesters from the ones before them. About 8 in 10 “Likely” courses ran, about 1 in 3 “Possible” ones, and about 1 in 10 “Unlikely” ones. When we said “Probably” before a professor’s name, we were right more than 9 times in 10. We do not know about leaves or new hires.'),

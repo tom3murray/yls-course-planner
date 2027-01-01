@@ -6,7 +6,7 @@ import { KINDS, ROOM } from '../lib/planops.js';
 import { OWN, runsInto, UNDECIDED, withOwn } from '../lib/own.js';
 import { asksGrade, ONE_OF, RULES } from '../lib/requirements.js';
 
-const USES = { research: ['saw', 'sp'], field: ['exp'] }, SAYS = { saw: `Supervised Analytic Writing, at least ${RULES.saw} units`, sp: `Substantial Paper, at least ${RULES.sp} units`, exp: 'Experiential units' };
+const USES = { research: ['saw', 'sp'], field: ['exp'] }, SAYS = { get saw() { return `Supervised Analytic Writing, at least ${RULES.saw} units`; }, get sp() { return `Substantial Paper, at least ${RULES.sp} units`; }, exp: 'Experiential units' };
 const GRADES = [['', 'Not decided yet'], ['g', 'Graded'], ['cf', 'Credit/fail']], UNMARKED = 'Until you decide, these units are not counted toward the 51 graded units you need.';
 /** The question only the student can answer, here and in the window of a card. */
 export const gradeField = (on, pick, props) => h('label', 'Graded or credit/fail?', h('select.input', { ...props, onChange: (e) => pick(e.target.value) }, GRADES.map(([v, t]) => h('option', { value: v, selected: v === (on ?? '') }, t))));

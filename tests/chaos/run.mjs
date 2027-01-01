@@ -27,7 +27,7 @@ async function world() {
     await writeFile(join(dir, 'config.json'), JSON.stringify({ ...config, urls: [srv.url], allowedHosts: ['127.0.0.1'], probes: [], attempts: 1, retryMs: 50, openMs: 1500, waitMs: 2500, examMs: 2000, requestMs: 2000, holdMinutes: 0, ...more }));
     const env = { DATA_DIR: join(dir, 'data'), CATALOG_CONFIG: join(dir, 'config.json'), OUTCOME_FILE: join(dir, 'outcome.json'), CATALOG_LOCAL: '1' };
     const r = await node('scraper/scrape.mjs', env); await srv.stop();
-    const b = { RAW_DIR: raw, OUT_DIR: out }, built = await node('scripts/build-data.mjs', b); assert.equal(built.code, 0, built.out);
+    const b = { RAW_DIR: raw, OUT_DIR: out, ...(mode.day && { BUILD_DAY: mode.day }) }, built = await node('scripts/build-data.mjs', b); assert.equal(built.code, 0, built.out);
     const good = await node('tests/data-integrity.mjs', b); assert.equal(good.code, 0, good.out);
     const core = await json('out/core.json');
     return { ...r, outcome: await json('outcome.json'), core, n: (t = T) => core.offerings.filter((o) => o.t === t).length, title: (crn, t = T) => core.offerings.find((o) => o.t === t && o.crn === crn)?.title, changes: (await json('out/changes.json')).entries, status: await json('data/raw/_status.json'), logAt: (await json('out/changes.json')).logAt };
@@ -83,7 +83,7 @@ const scenarios = {
   },
   'garbage text': async (w) => kept(await w.read(copy(), { rows: (l) => l.map((x) => { x.STR_CourseInfoForCourseDetailForStudentWB.Course.Title = '\uFFFD\uFFFD<1>'; return x; }) }), 'changed', /unusable/),
   'one malformed row': async (w) => { const r = await w.read(copy(), { rows: (l) => { if (l.length > 1) l[2].STR_CourseInfoForCourseDetailForStudentWB.Course.LowUnits_New = 'n/a'; return l; } }); fine(r); assert.equal(r.n(), N); assert.equal(r.changes.length, 0); assert.match(r.outcome.notes.join(), /kept the stored row/); return 'published, stored row used for that course'; },
-  'new term': async (w) => { const d = copy(); d['202703'] = term('202703', 'Fall 2027', 60); const r = await w.read(d); fine(r); assert.equal(r.core.next, '202703'); assert.equal(r.n('202703'), 60); return 'becomes the next semester'; },
+  'new term': async (w) => { const d = copy(); d['202703'] = term('202703', 'Fall 2027', 60); const a = await w.read(d, { day: '2027-01-20' }); fine(a); assert.equal(a.core.next, T); assert.equal(a.core.posting[0].code, '202703'); const r = await w.read(d, { day: '2027-06-02' }); fine(r); assert.equal(r.core.next, '202703'); assert.equal(r.n('202703'), 60); const back = await w.read(copy(), { day: '2027-06-03' }); assert.equal(back.core.next, '202703'); return 'waits for add/drop to end, becomes the next semester, and stays'; },
   'new term, few courses': async (w) => { const d = copy(); d['202703'] = term('202703', 'Fall 2027', 9); const r = await w.read(d); assert.equal(r.core.next, T, r.out); assert.deepEqual(r.core.posting, [{ code: '202703', label: 'Fall 2027', count: 9 }]); assert.equal(r.n('202703'), 0); return 'announced as being posted, not planned on'; },
   'summer term': async (w) => { const d = copy(); d['202702'] = term('202702', 'Summer 2027', 60); const r = await w.read(d); assert.equal(r.core.next, T, r.out); assert.equal(r.core.posting[0].code, '202702'); assert.equal(r.core.terms.length, 3); return 'announced, never the next semester'; },
 };

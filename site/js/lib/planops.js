@@ -20,7 +20,8 @@ export const asksEither = (start, l) => start >= '202403' && start < '202503' &&
 export const wrongFirst = (start, l) => !!start && start < '202503' && !!l?.some((e) => e.g === TORTS) && l.every((e) => REQUIRED.includes(e.g) && !e.crn) && (start < '202403' || l.at(-1).g !== TORTS);
 export const isPrefill = (start, l) => !!l && (wrongFirst(start, l) || (l.length === requiredOf(start).length && l.every((e) => requiredOf(start).includes(e.g) && !e.crn)));
 export const KINDS = { research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', field: 'Externship fieldwork', outside: 'Course outside the Law School', language: 'Foreign language class', visit: 'Semester at another law school', group: 'Reading group', class: 'Law School class not chosen yet, or not in our list' };
-export const LOW = 12, HIGH = 16;
+export let LOW = 12, HIGH = 16; // units in a term, for the class of the student at hand (lib/degree.js)
+export const setRange = (lo, hi) => { LOW = lo; HIGH = hi; };
 export const WEAK = 0.25;
 
 /** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */

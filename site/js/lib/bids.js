@@ -1,6 +1,7 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
 import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
 import { get } from './store.js';
+import { TERM_DATES } from './dates.js';
 import { coursesIn, missingPre } from './relations.js';
 
 const S27 = 'https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf';
@@ -20,7 +21,12 @@ export const KEY_DATES = [
   d('202701', 'classes', 'Classes begin', '2027-01-19', null, S27),
   d('202701', 'adddrop', 'Add/drop period, on Yale Hub', '2027-01-14', '2027-01-26', BULLETIN),
 ];
+/** The dates of a term: what we were told of its bidding, and the add/drop period and first day of classes from Yale's calendar. What is not posted is the usual time of year. */
 export function datesFor(term) {
+  const t = TERM_DATES[term], add = t && (t.adddrop ?? [t.start, new Date(Date.parse(t.start + 'T12:00:00Z') + 8 * 864e5).toISOString().slice(0, 10)]), rows = planned(term);
+  return !t ? rows : rows.map((x) => (x.id === 'adddrop' && (t.adddrop || x.approx) ? d(term, x.id, x.label, add[0], add[1], t.source, !t.adddrop) : x.id === 'classes' ? { ...x, start: t.start } : x));
+}
+function planned(term) {
   const known = KEY_DATES.filter((x) => x.term === term);
   if (known.length) return known;
   const y = +term.slice(0, 4), src = 'Usual timing in past cycles';

@@ -87,7 +87,7 @@ export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
 const ahead = (s, t) => !!cat && t >= cat.next && !!s.sched[t]?.done;
 /** Writes the record of a term that is over into every version of the plan. Also for a copy from elsewhere (lib/copied.js). */
 export function finish(s, t, D) {
-  const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), now = plans.map((p) => tookIn(s, t, D, p[t] ?? []));
+  const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, D, p[t] ?? []).filter((e) => !(e.crn && off[e.crn] === 'wait'))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
   const class_ = (l, e) => l.find((y) => y.g && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); s.sched[t].done = 1; for (const p of s.plans.list) delete p.seen; // those were this term's classes
 }
@@ -164,7 +164,7 @@ const save = () => {
   fresh(); if (locked()) return tell('store-newer'); // fresh: another tab saved during this very change
   try { if (bad) { stash(UNREAD, bad, put); bad = null; } const text = dump(mem); put(KEY, text); seen = text; base = snap(); if (failed) { failed = false; tell('store-ok'); } } catch { failed = true; tell('store-full'); }
 };
-const commit = (what) => { if (!locked() && !/^(cat|ren|ch|ne|sh|su)/.test(what)) try { localStorage.setItem(AT, Date.now()); } catch {} save(); emit(what); };
+const commit = (what) => { if (!locked() && !/^(cat|ren|ch|ne|sh|su|term)/.test(what)) try { localStorage.setItem(AT, Date.now()); } catch {} save(); emit(what); };
 export const snap = () => JSON.stringify(norm(mem));
 
 // ---- undo: takes back only what one change did. Anything edited later stays.
@@ -212,7 +212,7 @@ export function update(what, fn) {
   const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   if (locked() || rewrites(JSON.parse(before), norm(mem))) { mem = migrate(JSON.parse(before)); if (reread) emit('other tab'); tell('store-newer'); return () => {}; }
-  const back = change(before, after, what), old = seen; back.also = also; commit(what);
+  const back = change(before, after, what), old = seen; back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what);
   if (old && !failed && (what === 'renamed courses' || ended(after) > ended(before))) try { stash(SITE, old, (k, x) => localStorage.setItem(k, x)); } catch {}
   return back;
 }

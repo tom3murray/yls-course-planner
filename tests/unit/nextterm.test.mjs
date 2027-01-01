@@ -1,32 +1,20 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
-import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import * as N from '../../site/js/lib/nextterm.js';
-const T = (code) => ({ code, label: code, season: code.endsWith('03') ? 'fall' : 'spring', year: +code.slice(0, 4) });
-const O = (t, crn, g, x = {}) => ({ id: t + '-' + crn, t, crn, g, title: g, prof: ['A B'], u: 3, req: [], m: [], ...x });
-const off = [O('202603', '10002', 'old'), O('202701', '10003', 'solo', { u: 2, u2: 4 }), O('202701', '10004', 'biz'), O('202701', '10005', 'biz', { u: 4 })];
-const G = (id) => ({ id, title: id, offered: off.filter((o) => o.g === id).map((o) => o.id), fc: { fall: 0.5, spring: 0.5 } });
-const D = indexCore({ next: '202701', terms: [T('202603'), T('202701')], offerings: off, groups: [G('old'), G('solo'), G('biz')], profs: [] });
-const state = (plan, picks = []) => ({ ...blank(), profile: { start: '202603', grad: '202901', joint: false }, plan, sched: { 202701: { active: 0, list: [{ name: 'A', picks }, { name: 'B', picks: ['10003'] }, { name: 'C', picks: [] }] } } });
-const picks = (s) => s.sched['202701'].list[0].picks, ids = (s) => N.readNext(s, D).map((e) => e.g ?? e.custom);
-
-test('a plain schedule is all there is to store', () => {
-  const s = state({ 202701: [{ g: 'solo', crn: '10003' }] }); N.settle(s, D);
-  assert.deepEqual(picks(s), ['10003']); assert.equal(s.plan['202701'], undefined); assert.deepEqual(ids(s), ['solo']);
+// When the site moves on to the following semester: once most of it is posted, never during add/drop, and never back.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { chooseNext } from '../../scripts/nextterm.mjs';
+const T = (term, n) => ({ term, label: term, n }), past = [T('202501', 180), T('202503', 160), T('202601', 185), T('202603', 165)], CAL = { 202701: { end: '2027-04-26', adddrop: ['2027-01-14', '2027-01-26'] }, 202703: { end: '2027-11-30', adddrop: ['2027-08-24', '2027-09-03'] } };
+const at = (day, l, was = '202701', cal = CAL) => chooseNext([...past, T('202701', 179), ...l], cal, was, day);
+test('an ordinary year: fall is posted in June, spring in October', () => {
+  assert.equal(at('2027-05-30', []).next, '202701'); assert.equal(at('2027-06-02', [T('202703', 158)]).next, '202703');
+  const fall = [T('202703', 158)]; assert.equal(at('2027-10-10', [...fall, T('202801', 40)], '202703').next, '202703'); assert.deepEqual(at('2027-10-10', [...fall, T('202801', 40)], '202703').posting, [{ code: '202801', label: '202801', count: 40 }]);
+  assert.equal(at('2027-10-15', [...fall, T('202801', 170)], '202703').next, '202801');
 });
-test('courses added elsewhere reach the schedule; own items and open sections stay', () => {
-  const s = state({ 202701: [{ g: 'solo', crn: '10003', tag: 'sp' }, { g: 'biz' }, { custom: 'Journal', u: 1 }] }, ['10004']); N.settle(s, D);
-  assert.deepEqual(picks(s), ['10004', '10003']); assert.deepEqual(ids(s), ['biz', 'solo', 'Journal']);
-  const again = structuredClone(s); N.settle(again, D); assert.deepEqual(again, s, 'settling twice changes nothing');
+test('never while classes can still be added or dropped', () => {
+  const r = at('2027-09-01', [T('202703', 158), T('202801', 170)], '202703'); assert.equal(r.next, '202703'); assert.deepEqual(r.posting, [{ code: '202801', label: '202801', count: 170, from: '2027-09-03' }]); assert.ok(!r.use.includes('202801'));
+  assert.equal(at('2027-09-04', [T('202703', 158), T('202801', 170)], '202703').next, '202801'); assert.equal(at('2031-09-01', [T('202703', 158), T('202801', 170)], '202703', {}).next, '202801', 'long ago, without a calendar');
 });
-test('a course taken out of the schedule leaves the board, and its choices do not come back', () => {
-  const s = state({ 202701: [{ g: 'solo', crn: '10003', tag: 'sp' }, { custom: 'Journal', u: 1 }] }); N.settle(s, D);
-  s.sched['202701'].list[0].picks = []; assert.deepEqual(ids(s), ['Journal']); N.settle(s, D); assert.deepEqual(picks(s), []);
+test('never back, and no flicker while a term is being posted or taken down', () => {
+  let was = '202701'; const seen = []; for (const n of [0, 12, 70, 99, 60, 110, 90, 20, 0, 150]) { was = at('2027-04-10', n ? [T('202703', n)] : [], was).next; seen.push(was); }
+  assert.deepEqual(seen, ['202701', '202701', '202701', '202701', '202701', '202703', '202703', '202703', '202701', '202703']); // gone altogether is gone; the reader keeps its stored copy long before that (judge.mjs)
 });
-test('switching schedules switches the board, and board edits land in the active one', () => {
-  const s = state({}, ['10005']); assert.deepEqual(ids(s), ['biz']); s.sched['202701'].active = 1; assert.deepEqual(ids(s), ['solo']);
-  N.edit(s, '202701', D, (l) => { l.splice(0, 1); }); assert.deepEqual(s.sched['202701'].list.map((x) => x.picks), [['10005'], [], []]);
-});
-test('changing a section moves the pick, and finished terms change in every plan', () => {
-  const s = state({}, ['10004']); N.edit(s, '202701', D, (l) => { l[0].crn = '10005'; }); assert.deepEqual(picks(s), ['10005']);
-  s.plans = { active: 0, list: [{ name: 'a', plan: null }, { name: 'b', plan: {} }] }; N.edit(s, '202603', D, (l) => { l.push({ g: 'old', crn: '10002' }); });
-  assert.deepEqual(s.plans.list[1].plan['202603'], s.plan['202603']);
-});
+test('a small term counts once the one before it is over', () => { assert.equal(at('2027-04-20', [T('202703', 80)]).next, '202701'); assert.equal(at('2027-05-01', [T('202703', 80)]).next, '202703'); });
+test('summer is announced, never planned', () => { const r = at('2027-05-01', [T('202702', 60)]); assert.equal(r.next, '202701'); assert.equal(r.posting[0].code, '202702'); });
+test('a fresh copy, which knows nothing of before, decides the same', () => assert.equal(at('2027-10-15', [T('202703', 158), T('202801', 170)], null).next, '202801'));
