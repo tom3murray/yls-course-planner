@@ -5,7 +5,7 @@ const span = { start: '202503', grad: '202801' }, save = (p) => saveDates({ D, s
 test('turning transfer on clears the first-term courses, in every start term and plan, and keeps the rest', () => {
   save(span); assert.equal(S.get().plan['202503'].length, 5); S.update('plan', (s) => { s.plan['202503'][0].crn = '10001'; s.plan['202503'].push({ g: 'evidence' }); }); V.addPlan('Two');
   save({ ...span, transfer: true }); for (const p of S.plansOf().list) assert.deepEqual(p.plan['202503'], [{ g: 'evidence' }]);
-  save({ start: '202603', grad: '202801', transfer: true }); assert.deepEqual([...P.takenMap(S.get(), D).keys()].filter((g) => P.REQUIRED.includes(g)), []);
+  save({ start: '202603', grad: '202801', transfer: true }); assert.deepEqual([...P.takenMap(S.get(), D).keys()].filter((g) => P.assignedEver().has(g)), []);
   S.update('plan', (s) => { s.plan['202603'] = [{ g: 'contracts-i' }]; }); save({ start: '202603', grad: '202803', transfer: true }); assert.equal(S.get().plan['202603'].length, 1, 'a later choice stays');
 });
 test('a class graduates in the same term for transfers, who join two terms later, and every choice keeps its place', () => {

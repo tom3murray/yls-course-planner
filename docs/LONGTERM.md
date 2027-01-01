@@ -10,8 +10,10 @@ Each fact below comes from a source that can stop: a page can move, a robot can 
 | Exam dates | Exam schedule in the catalog | After a week a line says when they were last checked | The out-of-date box |
 | Changes to classes | The catalog's change log, and our own comparison | The page says what was checked last, and when | The same |
 | School's notice | Catalog | Hidden as soon as the list is a week old | Hidden |
-| First and last day, holidays, exam period, add/drop, last day to change grading | YLS calendar, read by robot | A later semester shows the usual time of year, marked "about" | The same. If Yale moves its calendar by weeks, "about" is wrong by weeks |
-| Degree rules | `data/degree-rules.json`, compared with the Bulletin and the registrar's pages by robot | If Yale's words change, My plan names the rule and links to the page. If nobody has looked for half a year, My plan says when we last did | The same |
+| First and last day, holidays, exam period, last day to change grading | YLS calendar and the registrar's feed, read by robot | Nothing is said of a later semester's days. A calendar file asks the student for them | The same |
+| Bidding and add/drop | The catalog gives the days of the semester it is working on with every list of courses. `data/calendar.json` (`enroll`) says where and when they were read | No stage and no day. A page says when bidding usually is ("in late October", by the newest year we know) and links to YLS:Courses | The same |
+| Courses of the first term | The classes that the catalog of that fall tags "First Term" (`scripts/firstterm.mjs`) | A student who starts in a fall we do not have is asked nothing and shown none. The units are counted | The same |
+| Degree rules | `data/degree-rules.json`, compared with the Bulletin and the registrar's pages by robot | If Yale's words change, My plan names the rule and links to the page. If nobody has looked for half a year, My plan says when we last did. Students who start after the last Bulletin we compared (`bulletin` in the file, raised by the robot when the page names a newer year and every rule is still worded the same) see whose rules these are, and are never told that nothing is missing | The same |
 | Limit on Honors (40%, 15 students) | Registrar's page, compared in the same way | As for degree rules | As for degree rules |
 | The name of the semester, its tabs, all lists of semesters | The catalog | They stay at the last one, under the out-of-date box | The same |
 | Course history and our estimates | Made from the classes above | They stay at the last semester read | The same |
@@ -21,11 +23,10 @@ Each fact below comes from a source that can stop: a page can move, a robot can 
 | Fact | Source | After 1 year without a person | After 3 and 10 years |
 |---|---|---|---|
 | Number enrolled in past classes | A spreadsheet, up to Fall 2026 | In past classes each number stands beside its semester. Once two finished semesters in a row have none, lists say once that sizes stop at Fall 2026. From then on sizes order nothing, filter nothing and suggest nothing | A number from more than eight semesters back is also no longer used to say what to expect. It stays in the history, in its own year |
-| Bidding dates | Registrar's slides, for Fall 2026 and Spring 2027 only | "about", from the same weeks of earlier years | The same. This is a guess and is worded as one |
 | Professors' pages at Yale | List of addresses, opened January 1, 2027 | New professors have no link. A professor who left may lead to Yale's "not found" page | More of both. Nothing false is shown |
 | Topics and everyday words in search | List in `lib/search.js`, matched against titles | New courses are found by title, professor and description, and by topic where a title has a known word | A new field of law has no topic of its own |
 | Basic courses ("black letter") | List of title words, our opinion | A new basic course is not marked. The student can mark it | The same |
-| Rules for entering classes of Fall 2023, 2024 and 2025 | Typed, with their years | Right for good: they describe the past | The same |
+| Rules for entering classes of Fall 2023, 2024 and 2025 | Typed, with their years | Right for good: they describe the past: the units of the first term, the limit on Honors, the cross-cultural requirement | The same |
 | Links to YLS:Courses, the Bulletin, the registrar and evaluations | Typed addresses | A moved page shows Yale's own error | The same |
 | How often our estimates were right (About) | Typed after a test on past semesters | True of the test, not of later years | The same. Reading the figures from the test would be better |
 | Explanation of grades and credit/fail | Registrar's pages, read January 1, 2027. Only the numbers are compared by robot | A new sentence at Yale is not noticed | **Still open**: this can go wrong without a word |

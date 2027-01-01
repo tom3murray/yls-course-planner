@@ -3,6 +3,7 @@ import { h, toast, dialog, mountIn } from '../lib/dom.js';
 import { andList, termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit } from '../lib/nextterm.js';
+import { firstOf } from '../lib/dates.js';
 import { UNDECIDED } from '../lib/store.js';
 import { keepDates, moveDates } from '../lib/plans.js';
 import { audit, RULES, SOURCES, visitRule } from '../lib/requirements.js';
@@ -23,13 +24,13 @@ export function saveDates({ D, store }, { visits, ...p }) {
     for (const t of gone) for (const e of [...(s.plan[t] ?? [])]) { edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
     for (const t of new_) edit(s, t, D, (l) => { l.push({ g: null, custom: P.KINDS.visit, u: RULES.min, kind: 'visit' }); });
     const was = P.isTransfer(s), old = s.profile.start, had = s.plan[old];
-    if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.EITHER].includes(e.g))))) delete s.plan[old]; // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
+    if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.eitherOf(old)].includes(e.g))))) delete s.plan[old]; // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
     s.profile = { ...s.profile, joint: false, transfer: false, away: [], solo: undefined, ...p }; if (!s.profile.solo) delete s.profile.solo;
     for (const t of Object.keys(s.plan)) if (!s.profile.joint || !s.profile.away.includes(t)) { s.plan[t] = s.plan[t].filter((e) => e.custom !== P.JOINT); if (!s.plan[t].length) delete s.plan[t]; } // credit from the other school goes with its term
     if (first && first !== p.start || was !== !!p.transfer) moveDates(s, was !== !!p.transfer ? null : (t) => { let n = at(p.start) - at(first); for (; n > 0; n--) t = P.addTerms(t, 1); for (; n < 0; n++) t = lastTerm(t); return t; });
     // A transfer student took the first-term courses elsewhere: they count through the units YLS accepted, not twice.
-    if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.REQUIRED.includes(e.g) && !(t === old && !e.crn && P.requiredOf(old).includes(e.g))); if (!x[t].length) delete x[t]; }
-    if (!p.transfer && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
+    if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.assignedEver().has(e.g) && !(t === old && !e.crn && P.requiredOf(old).includes(e.g))); if (!x[t].length) delete x[t]; }
+    if (!p.transfer && firstOf(p.start) && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
   };
   return store.update('dates', gone.length ? P.together(D, change, edit) : change);
 }
@@ -76,7 +77,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
       gone.map((t) => h('fieldset.dates-which', h('legend', `${termLabel(t)}: with or without units?`), which(t, false, 'Without, on leave'), which(t, true, 'With, at another law school'))),
       joint ? joint_
         : !gone.length ? note('Without units, you graduate a term later. With units from another law school you do not, but the dean must agree.')
-          : [leaves && note(`A leave needs the dean’s permission and earns nothing. You still need six terms, so you would graduate in ${termLabel(grad)}.`),
+          : [leaves && note(`A leave needs the dean’s permission and earns nothing. You still need ${RULES.terms} terms, so you would graduate in ${termLabel(grad)}.`),
             gone.some((t) => there.has(t)) && note(`${leaves ? 'Units from another law school:' : `You would still graduate in ${termLabel(grad)}.`} ${visitRule()} The `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'Bulletin'), ' does not say whether a law school abroad counts, so ask that too.')]);
   }
   const creditNote = h('p.muted.small'), jointBox = check('Plan for a joint degree', joint, (on) => {

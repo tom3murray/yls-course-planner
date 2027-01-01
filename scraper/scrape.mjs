@@ -18,11 +18,12 @@ import { inRecord, goodLink, labelOf } from './terms.mjs';
 import { collapsed, diffTerm, listed, people } from '../scripts/diff.mjs';
 import { groupId, setAutoAliases, addAlias, slug, baseTitle } from '../scripts/titles.mjs';
 import { joinTerms } from '../scripts/joins.mjs';
+import { keepWindows } from './calendar.mjs';
 
 const ALL = process.argv.includes('--all'), ACCEPT = process.argv.includes('--accept');
 const cfg = JSON.parse(await readFile(process.env.CATALOG_CONFIG ? resolve(process.env.CATALOG_CONFIG) : new URL('config.json', import.meta.url), 'utf8')), L = cfg.limits;
 const DATA = process.env.DATA_DIR ? pathToFileURL(resolve(process.env.DATA_DIR) + '/') : new URL('../data/', import.meta.url);
-const OUT = new URL('raw/', DATA), LOG = new URL('changelog.json', DATA), YLSLOG = new URL('yls-log.json', DATA), HELD = new URL('pending.json', DATA), ALIAS = new URL('aliases.json', DATA), RECIPES = new URL('requests.json', DATA), MEANS = new URL('meanings.json', DATA), STATUS = new URL('_status.json', OUT);
+const OUT = new URL('raw/', DATA), LOG = new URL('changelog.json', DATA), YLSLOG = new URL('yls-log.json', DATA), HELD = new URL('pending.json', DATA), ALIAS = new URL('aliases.json', DATA), RECIPES = new URL('requests.json', DATA), MEANS = new URL('meanings.json', DATA), CAL = new URL('calendar.json', DATA), STATUS = new URL('_status.json', OUT);
 const log = (...a) => console.log('[scrape]', ...a);
 const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), damaged = [];
 /** A stored file. One that is missing, half written or of another kind counts as absent, so that it can never stop the updates. */
@@ -79,6 +80,7 @@ async function main() {
 
   /** title -> the same course in the newest term before this one that had it. */
   const sameBefore = (code) => new Map([...past.values()].filter((o) => o.term < code).sort((a, b) => a.term.localeCompare(b.term)).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c])));
+  const windows = new Map(); // the bidding and add/drop days that came with the lists
   const readTerm = async (t) => {
     const prev = past.get(t.code) ?? null, over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
     // Try each way of reading until one gives a list that holds up. A doubtful one is used only if no other way does better.
@@ -86,6 +88,7 @@ async function main() {
     for (const way of site.ways(t, stored, fromPage)) {
       let r;
       try { r = await way(); } catch (e) { first ??= [e instanceof ReadError ? e.cause : 'unknown', e.message]; continue; }
+      for (const w of r.windows ?? []) windows.set(JSON.stringify(w), w);
       if (r.term && r.term !== t.code) { if (!site.hasApi) return null; continue; } // the page shows another term
       // A term can be in the menu before any course is posted. It is picked up once it has courses.
       if (!r.courses.length) { if (!prev) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
@@ -173,6 +176,9 @@ async function main() {
   if (renamed || lacks(ALIAS)) await writeJSON(ALIAS, JSON.stringify(aliases, null, 1));
   if (Object.keys(held).length || existsSync(HELD)) await writeJSON(HELD, JSON.stringify(held));
   for (const { data } of results) await writeJSON(new URL(data.term + '.json', OUT), JSON.stringify(data, null, 1));
+
+  // When bidding and add/drop run. An extra too: days that are missing or cannot be right leave the stored ones.
+  try { const cal = { terms: {}, grading: {}, ...await readJSON(CAL) }; if (keepWindows(cal, [...windows.values()], site.terms, new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), cfg.urls[0])) { await writeJSON(CAL, JSON.stringify(cal, null, 1)); log('bidding and add/drop days changed'); } } catch (e) { notes.push(`Bidding and add/drop days not read: ${e.message}.`); }
 
   // The catalog's own change log. An extra: the course files above are already saved, and a failure here is only reported.
   let logAt = status.parts?.log?.at ?? null, logBad = null;

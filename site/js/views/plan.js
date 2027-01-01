@@ -34,7 +34,7 @@ const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const UNITS = ['load', 'graded', 'classroom', 'research', 'groups', 'student', 'outside', 'language'];
 const NEXT_REQ = ['exp', 'pr', 'ccc', 'crim']; // what the filter "Counts toward" of next semester's Courses knows
-const COUNTS = { saw: 'Supervised Analytic Writing (graded, 3 units, closely supervised)', sp: 'Substantial Paper (a second paper, 2 units)', pr: 'Professional responsibility (ethics)', exp: 'Experiential units' };
+const COUNTS = { get saw() { return `Supervised Analytic Writing (graded, ${RULES.saw} units, closely supervised)`; }, get sp() { return `Substantial Paper (a second paper, ${RULES.sp} units)`; }, pr: 'Professional responsibility (ethics)', exp: 'Experiential units' };
 
 export function mount(el, { D, store }) {
   const page = h('div.page.plan'); el.append(page);
@@ -250,7 +250,7 @@ export function mount(el, { D, store }) {
     return h('div.row', other && go('Choose an earlier paper', () => openPicker({ need: other }), true), lead?.i != null && i.status === 'short' && go(`Move ${lead.title}`, () => openCard(lead.term, lead.i), !other), !other && i.status !== 'short' && go('Find a surer course', () => openPicker({ need: ['saw', 'sp'].find((k) => list(lead.term)[lead.i]?.tag === k) ?? 'saw' }), true));
   }
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
-    const item = () => { return lineOf(reqsView(S(), D), id); }, [{ FITS }, { explain }, CF] = await Promise.all([import('../components/pick.js'), import('../components/term.js'), import('../lib/creditfail.js')]), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item(), loose = was.unsure === 'Choose a section' && was.courses?.find((c) => c.on && dependsOn(list(c.term)[c.i], c.term, S(), D)?.k === 'section'); if (loose) return openCard(loose.term, loose.i); // the line says to choose a section, so that is what opens
+    const item = () => { return lineOf(reqsView(S(), D), id); }, [{ FITS }, { explain }, CF] = await Promise.all([import('../components/pick.js'), import('../components/term.js'), import('../lib/creditfail.js')]), can = () => FITS[id] && !item()?.missed && !item()?.untagged && (later().length || nextOpen()), was = item(), loose = was.unsure === 'Choose a section' && was.courses?.find((c) => c.on && dependsOn(list(c.term)[c.i], c.term, S(), D)?.k === 'section'); if (loose) return openCard(loose.term, loose.i); // the line says to choose a section, so that is what opens
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
     if (was.status === 'short' && can() && !later().length && NEXT_REQ.includes(id)) return takeAlong(), void (location.hash = `#/next/${id}`); // the last semester: real classes, with their times
     const rule = UNITS.includes(id); // a rule on units is explained first, and its courses come on demand
@@ -262,9 +262,9 @@ export function mount(el, { D, store }) {
     draw(); close = open(nameOf(was), body); const off = store.subscribe(draw); body.closest('dialog').addEventListener('close', off);
   }
   const missing = (term) => (firstTerm(term) ? P.requiredOf(term).filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);
-  const either = (term) => firstTerm(term) && P.asksEither(term, list(term)) && [h('p.muted.small.plan-low', 'Which one did you take that term?'), h('div.row.plan-either.no-print', P.EITHER.map((g) => btn('', g === P.EITHER[0] ? 'Criminal Law' : 'Torts', () => act(`Added to ${termLabel(term)}.`, (s) => N.edit(s, term, D, (l) => { l.push({ g }); })), { 'data-f': `${term}|${g}` })))];
+  const either = (term) => firstTerm(term) && P.asksEither(term, list(term)) && [h('p.muted.small.plan-low', 'Which one did you take that term?'), h('div.row.plan-either.no-print', P.eitherOf(term).map((g, i) => btn('', i === 0 ? 'Criminal Law' : 'Torts', () => act(`Added to ${termLabel(term)}.`, (s) => N.edit(s, term, D, (l) => { l.push({ g }); })), { 'data-f': `${term}|${g}` })))];
   const addFirst = (term) => store.update('plan', (s) => N.edit(s, term, D, (l) => l.unshift(...missing(term).map((g) => P.makeEntry(g, term, D)))));
-  const firstText = (term) => { const n = missing(term).length; return n === P.requiredOf(term).length ? `Add the ${n === 5 ? 'five' : 'four'} required classes` : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
+  const firstText = (term) => { const n = missing(term).length; return n === P.requiredOf(term).length ? `Add the ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][n] ?? n} required ${n === 1 ? 'class' : 'classes'}` : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
   const needOpen = (id) => reqsView(S(), D).items.find((i) => i.id === id)?.status === 'short';
   async function openCustom(term, preset = { kind: 'research' }) { // work that is not a class in the catalog
     if (preset.kind === 'away') return openDates({ D, store, preset: { leave: term } });
@@ -289,7 +289,7 @@ export function mount(el, { D, store }) {
       ph === 'taken' && l.length > 0 && btn('.link.plan-peek.no-print', opened.has(term) ? 'Hide courses' : `Show ${count(P.courseCount(l, D), 'course')}`, () => { opened.has(term) ? opened.delete(term) : opened.add(term); render(); }, { 'data-f': term + '|peek', 'aria-expanded': String(opened.has(term)) }),
       l.length > 0 && h('ul.plan-cards', l.map((e, i) => (term >= D.next && P.isTucked(e, l, D) ? null : card(e, i, term, all)))),
       l.length > 0 && ask,
-      low && h('p.muted.small.plan-low', 'Under 12 units. Is anything missing?'),
+      low && h('p.muted.small.plan-low', `Under ${RULES.min} units. Is anything missing?`),
       paper && h('p.muted.small.plan-low', `To register for this term, finish one of your two papers by ${paper}.`),
       ph === 'next' ? [l.length ? h('p.plan-go.no-print', h('a.plan-add', { href: lastOne() && need ? lacking(want.lo - hi) : '#/next/all', onClick: takeAlong, ...props(adds + ' to') }, adds), toSchedule(`See ${schedName()}`, { 'data-f': term + '|see' })) : toSchedule(`Make your ${NEXT} schedule`, { class: 'btn no-print plan-start' + (step === term ? ' primary' : ''), 'data-f': term + '|add' }), btn('.link.plan-add.no-print', 'Add research or other work', () => openCustom(term), { 'data-f': term + '|own', 'aria-label': `Add research or other work to ${name}` })]
         : ph === 'taken' ? [missing(term).length > 0 && btn('.plan-took-btn.no-print', firstText(term), () => { addFirst(term); }, { 'data-f': term + '|first' }), !(first && l.length && !missing(term).length) && btn((l.length ? '.link.plan-add' : '.plan-took-btn' + (step === term ? '.primary' : '')) + '.no-print', l.length ? 'Edit' : 'Add what I took', () => openPicker({ term }), props(l.length ? 'Edit what I took in' : 'Add what I took in'))]
@@ -381,7 +381,7 @@ export function mount(el, { D, store }) {
     store.update('next semester', (x) => N.settle(x, D)); return true;
   }
   { const { start } = S().profile, boards = (s) => [s.plan, ...s.plans.list.map((x) => x.plan)].filter((p) => P.wrongFirst(start, p?.[start])); // fills in the first term, and puts right what an older version filled in
-    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start]) || boards(S()).length)) store.update('plan', (s) => { s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
+    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start] && P.requiredOf(start).length) || boards(S()).length)) store.update('plan', (s) => { if (P.requiredOf(start).length) s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && page.isConnected && page.querySelector('[data-drag]')) render(); }).catch(() => {});
   loadDesc(D.next).then(() => page.isConnected && render(), () => {}); // how one gets into a clinic is in its description
   tidy(); render(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left

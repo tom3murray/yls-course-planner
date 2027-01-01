@@ -90,6 +90,19 @@ test('a 2L with a first clinic, the last semester, and finished terms that are m
   assert.equal(line(at({ ...done, units: 71, graded: 51 }, ['admin', 'biz', 'evid'])), 'Nothing blocks graduation this term. See My plan');
   assert.deepEqual(openNeeds(make([], { profile: { start: '202703', grad: '203001', joint: false } }), D), [], 'starts next fall');
 });
+test('a class that started under a later Bulletin gets the sums and no verdict', async () => {
+  const { useDegree, olderRules } = await import('../../site/js/lib/degree.js'), { summary } = await import('../../site/js/components/reqs.js'), file = { numbers: {}, dropped: [], added: [] }, { came } = await import('../../site/js/lib/dates.js'), was = came.degree;
+  const credit = { crim: true, pr: true, ccc: true, saw: true, sp: true, exp: 6, asOf: X, units: 71, graded: 51 }, s = make(['admin', 'biz', 'evid'], { profile: { start: '202403', grad: '202701', joint: false, credit } }), OK = /Nothing blocks|cover the degree|On track|Everything|meet the rules/;
+  const one = make(['crim', 'admin', 'biz'], { profile: L1 }), every = () => [s, one, make(['admin'], { profile: L2, plan: { 202601: past[202601] } })].map((x) => JSON.stringify([line(x), audit(x, D), reqsView(x, D).sum])).join(' ');
+  for (const [year, old] of [[2024, ''], [2023, '2023-24']]) { useDegree({ ...file, year }); assert.equal(olderRules('202403'), old); assert.equal(OK.test(line(s)), !old); assert.equal(audit(s, D).items[0].planned, 13, 'the sums stay'); assert.match(reqsView(s, D).sum, old ? /^All of these are planned/ : /^Everything you need is planned/); }
+  assert.doesNotMatch(every(), OK); useDegree({ ...file, year: 2026 }); assert.match(every(), /classes meet the rules/); assert.equal(olderRules('202701'), '', 'a transfer in spring joins that year'); assert.equal(olderRules(undefined), ''); came.degree = was;
+});
+test('nobody is sent to look for a class that counts when YLS tags none', async () => {
+  const bare = indexCore({ next: X, terms: D.terms.map(({ code }) => ({ code })), offerings: offerings.map((o) => (o.t === X ? { ...o, req: o.req.filter((r) => !['pr', 'exp', 'ccc'].includes(r)) } : o)), groups: D.groups.map((g) => ({ id: g.id, title: g.title, offered: g.off.map((o) => o.id) })), profs: [] }), { gaps } = await import('../../site/js/lib/requirements.js');
+  const s = make(['admin'], { profile: L2, plan: { 202601: past[202601], 202603: [{ g: 'evid' }] } }), ids = ['pr', 'exp', 'ccc'], items = reqsView(s, bare).items.filter((i) => ids.includes(i.id));
+  for (const i of items) { assert.equal(i.status, 'short'); assert.match(missing(i), /YLS tags no class for this now$/); assert.match(i.text, /YLS tags no class for this now\.$/); assert.equal(i.need_key, null); }
+  assert.ok(!gaps(s, bare).some((g) => ids.includes(g.key))); assert.ok(gaps(s, D).some((g) => g.key === 'pr')); assert.ok(!openNeeds(s, bare).some((x) => ids.includes(x.key))); assert.doesNotMatch(missing(reqsView(s, D).items.find((i) => i.id === 'pr')), /tags/);
+});
 const { bothOf } = await import('../../site/js/components/pick.js');
 test('a course meets one of four requirements, and the cross-cultural one besides', () => {
   const say = (...l) => bothOf(l.map((id) => ({ id })));

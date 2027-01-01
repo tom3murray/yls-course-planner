@@ -1,4 +1,5 @@
 // Shared pieces of the browser harness: server, contexts that record every problem, seeded state.
+import { datesFor } from '../../site/js/lib/bids.js';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -58,6 +59,8 @@ export const mainText = (page) => page.locator('main').innerText();
 // ---- data picks
 export const next = data.next;
 export const nextOfferings = data.offerings.filter((o) => o.t === next && !o.hid);
+/** First and last day of a stage of the coming term: 'bidding', 'results' (bidding is over, add/drop has not begun) or 'adddrop'. */
+export const stageDays = (id) => { const { bid, add } = datesFor(next), after = (d) => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10), [start, end] = id === 'bidding' ? bid : id === 'adddrop' ? add : [after(bid[1]), bid[1]]; return { start, end }; };
 const overlap = (a, b) => a.m.some(([d, s, e]) => b.m.some(([d2, s2, e2]) => d === d2 && s < e2 && s2 < e));
 export function clashingPair() {
   for (const a of nextOfferings) { if (!a.m.length) continue; const b = nextOfferings.find((x) => x.crn !== a.crn && x.g !== a.g && overlap(a, x)); if (b) return [a, b]; }

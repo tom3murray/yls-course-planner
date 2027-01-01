@@ -3,6 +3,7 @@
 import { ReadError } from './causes.mjs';
 import { arrays, findCourses, findTerms, readRow, looseFields, looseExam, declared, isEmptyList, forTerm, inTerm, findLog, logEntry } from './shape.mjs';
 import { crnOf } from './fields.mjs';
+import { windowsIn } from './calendar.mjs';
 import { ourCode, goodLink } from './terms.mjs';
 
 export const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
@@ -92,7 +93,7 @@ export function reader({ send, cfg, tries = cfg.attempts, cat, need, rows: seen 
     if (other.length) { log('WARNING:', term.label, other.length, 'records of another term left out'); rows = rows.filter((r) => !other.includes(r)); }
     seen(term, rows);
     const courses = rows.map((r) => readRow(r, { term: term.yale ?? term.code, known: cfg.known })).filter(Boolean), other_ = courses.filter((c) => c.shape).length;
-    return { courses, how: other_ > courses.length / 2 ? 'shape' : 'api', short };
+    return { courses, how: other_ > courses.length / 2 ? 'shape' : 'api', short, windows: windowsIn(rows) };
   }
   async function exams(term) {
     const { list, det } = await need.exams(), j = await post(list, forTerm(list.req, term, 0, 1000)), ids = idsIn(j) ?? [];

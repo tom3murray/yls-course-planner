@@ -1,5 +1,6 @@
 // What a student sees of things that have grown old: the course list (components/age.js), class sizes (lib/sizes.js), a wrong clock, and a catalog of many years (scripts/build-data.mjs).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process'; import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import './known.mjs';
 import { freshnessOf, indexCore } from '../../site/js/lib/data.js'; import { ageOf } from '../../site/js/components/age.js'; import { clock, setClock, yaleDay, nextTermCode } from '../../site/js/lib/format.js';
 import { lastSize, recentSize, sizesNote, sizesOld, useSizes } from '../../site/js/lib/sizes.js'; import { curve } from '../../site/js/lib/honors.js'; import { studentsAYear } from '../../site/js/lib/longfilters.js'; import { loadPast, loadOld } from '../../site/js/lib/old.js'; import { titleOf, unitsOf } from '../../site/js/lib/planops.js';
 
@@ -8,7 +9,7 @@ test('updates stop: nothing for a week, then the date, then out of date on every
   assert.equal(at('2027-02-01', '2027-02-01'), null); assert.equal(at('2027-02-01', '2027-02-02'), null); assert.equal(at('2027-02-01', '2027-02-07'), null);
   const week = at('2027-02-01', '2027-02-08'); assert.equal(said(week), 'This course list is from February 1, 2027. See YLS:Courses for changes since then.'); assert.ok(!week.every); assert.equal(said(at('2027-02-01', '2027-05-01')), said(week));
   for (const day of ['2027-06-01', '2029-02-01', '2037-01-01']) { const x = at('2027-02-01', day); assert.ok(x.every); assert.equal(said(x), 'This site is out of date. Its newest classes are Spring 2027, last read on February 1, 2027. See YLS:Courses for current ones.'); }
-  assert.ok(at('2026-09-10', '2026-10-30', undefined, '202603').every, 'bidding for the semester after it has begun, and this list does not know it'); assert.ok(!at('2026-09-10', '2026-10-01', undefined, '202603').every);
+  assert.ok(at('2026-09-10', '2026-10-30', undefined, '202603').every, 'it is the time of bidding for the semester after it, and this list does not know it'); assert.ok(!at('2026-09-10', '2026-10-01', undefined, '202603').every);
 });
 test('the readings go on: a semester that is over says so, and old exam dates are named', () => {
   assert.match(said(at('2027-06-01', '2027-06-01')), /^Spring 2027 is over\. Fall 2027 classes will show here once/); assert.match(said(at('2027-02-10', '2027-02-10', '2027-02-01')), /^Exam dates were last checked on February 1, 2027\./); assert.match(said(at('', '2027-02-10', '')), /a day we do not know/);

@@ -82,11 +82,11 @@ export function unitPick(o, ctx, props) {
   return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2} units`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, unitWord(n))));
 }
 /** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. own: its own last day to apply, when that is still ahead. */
-export function nextFor(o, { id, dates }, how = enrollHow(o), own = null) {
+export function nextFor(o, { id, add }, how = enrollHow(o), own = null) {
   if (own) return `You can still apply, until ${date(own, { month: 'long', day: 'numeric' })}. The description says how.`;
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
-  const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
-  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`} if a seat is free.`;
+  const early = id === 'before' || id === 'bidding'; if (id === 'unknown') return o.en === 'limited' ? 'Seats are limited.' : 'Its description says how to apply.';
+  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : add ? `from ${date(add[0], { month: 'long', day: 'numeric' })}` : 'in add/drop'} if a seat is free.`;
   if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the professor'} if a place is still free.`;
   const permission = /permission/i.test(how), apply = /application/i.test(how);
   return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';
