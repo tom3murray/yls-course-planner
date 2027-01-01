@@ -1,5 +1,6 @@
 // Pure helpers for the scraper: row validation, and "what changed" between two reads of one term.
 import { clean, groupId } from './titles.mjs';
+import { tagOf } from './labels.mjs';
 import { meets, date, time, REQ, ENROLL, GRADE, termLabel } from '../site/js/lib/format.js';
 
 export const people = (s) => clean(s).split(/\s*,\s*and\s+|\s+and\s+|\s*,\s*(?!Jr|Sr|II|III|IV)/).map(clean).filter(Boolean);
@@ -11,8 +12,8 @@ const hhmm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 // Letters, not markup or broken encoding.
 export const goodTitle = (v) => str(v) && v.length <= 400 && (v.match(/\p{L}/gu) ?? []).length >= 2 && !/[\uFFFD\u0000-\u0008\u000E-\u001F<>]/.test(v);
 const CHECKS = {
-  crn: (v) => str(v) && /^\d+$/.test(v), num: (v) => str(v) && v !== '' && v !== 'undefined', sec: str, title: goodTitle,
-  instructors: str, uLo: (v) => num(v) && v <= 20, uHi: (v) => num(v) && v <= 20, enroll: (v) => str(v) && v !== '', evalType: str,
+  crn: (v) => str(v) && /^\d+$/.test(v), num: (v) => str(v) && v !== 'undefined', sec: str, title: goodTitle,
+  instructors: str, uLo: (v) => num(v) && v <= 20, uHi: (v) => num(v) && v <= 20, enroll: str, evalType: str,
   gradeMode: num, honors: num, cap: num, status: num, desc: str,
   reqs: (v) => Array.isArray(v) && v.every(str),
   meets: (v) => Array.isArray(v) && v.every((m) => (m.day === '' || m.day in DAY) && hhmm(m.start) && hhmm(m.end)),
@@ -33,8 +34,9 @@ export function checkCourses(courses) {
 }
 /** True when a new read is so much smaller than the stored one that it is probably broken. */
 export const collapsed = (before, after, drop = 0.15) => before > 0 && after < before * (1 - drop);
-/** The catalog's course states: 1 recently canceled, 2 published, 3 inactive, 4 new (not published yet). Only published ones are listed. */
-export const listed = (c) => ![1, 3, 4].includes(c.status);
+/** The catalog's course states: 1 recently canceled, 2 published, 3 inactive, 4 new (not published yet). Only published ones are listed:
+ * a state we do not know is not one of them. The reader translates the catalog's numbers into these (scraper/meaning.mjs). */
+export const listed = (c) => c.status === 2;
 /** A clock time before 5 AM is the catalog's way of saying "no time" (12:00 or 12:01 AM). */
 export const realTime = (hms) => String(hms ?? '') >= '05:00';
 
@@ -44,8 +46,7 @@ const units = (c) => (c.uHi > c.uLo ? `${c.uLo}–${c.uHi}` : String(c.uLo));
 const profs = (c) => people(c.instructors).sort().join(', ') || 'not named';
 const when = (c) => meets(c.meets.map((m) => [DAY[m.day] ?? 0, mins(m.start), mins(m.end)]).filter((m) => m[0] && m[2] > m[1]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) || 'no meeting time';
 const enroll = (c) => ENROLL[{ 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' }[c.enroll]] ?? clean(c.enroll);
-const REQ_RE = [[/Experiential/i, 'exp'], [/Professional Responsibility/i, 'pr'], [/No Drop/i, 'nodrop'], [/Cross-Cultural/i, 'ccc'], [/^First Term/i, 'first'], [/Reading Group/i, 'rg'], [/Criminal Law/i, 'crim'], [/Torts/i, 'torts'], [/New York Bar/i, 'nybar'], [/remote/i, 'remote']];
-const reqs = (c) => [...new Set(c.reqs.map((r) => REQ[REQ_RE.find(([x]) => x.test(r))?.[1]] ?? clean(r)))].sort().join(', ') || 'none';
+const reqs = (c) => [...new Set(c.reqs.map((r) => REQ[tagOf(r)] ?? clean(r)))].sort().join(', ') || 'none';
 const honors = (c) => ({ 1: 'limit applies at any size', 2: 'may be exempt at 15 or fewer students', 3: 'limit not applicable' }[c.honors] ?? 'not stated');
 const examDay = (e) => {
   if (!e || !(e.start > '2000')) return clean(e?.desc) ? `${clean(e.desc)}, date not posted` : 'not posted';

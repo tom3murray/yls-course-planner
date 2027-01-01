@@ -135,7 +135,7 @@ export async function mount(el, { D, store, params }) {
 
   // ---- description: of the newest term that has one, each under the names of the professors whose class it describes. Sections that share a text share it here. A very long one is folded.
   const first = matchMedia('(max-width:900px)').matches; // on a phone it stands right under the record, a few lines of it, before the buttons. On a computer it is in sight beside the record
-  const desc = h('div.course-desc', h('p.muted', 'Loading the description.')), source = (o, whose) => h('p.no-print', h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': whose && `Open in YLS:Courses: ${whose}` }, 'Open in YLS:Courses'));
+  const desc = h('div.course-desc', h('p.muted', 'Loading the description.')), source = (o, whose) => h('p.no-print', h('a', { href: catalogURL(o, D), target: '_blank', rel: 'noopener', 'aria-label': whose && `Open in YLS:Courses: ${whose}` }, 'Open in YLS:Courses'));
   const fold = (text, most = 420) => { // measured once it is on the page
     if (text.offsetHeight <= most) return;
     const all = h('button.btn.link', { type: 'button', onClick: () => { open(); text.tabIndex = -1; text.focus({ preventScroll: true }); } }, 'Read all of it'), open = () => { text.classList.remove('is-folded'); all.remove(); }; text.classList.add('is-folded'); text.after(all); text.addEventListener('focusin', open, { once: true }); // a link in the hidden part

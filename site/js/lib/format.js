@@ -34,7 +34,8 @@ export const andList = (l) => l.map((x, i) => sep(i, l.length) + x).join('');
 export const surnames = (l) => { const s = l.map(lastName); return andList(s.length > 3 ? [s[0], s[1], `${s.length - 2} others`] : s); };
 /** A long title without its second half, for a sentence on the student's own classes: "Imprisoned". The list beside it has the whole title. */
 export const brief = (title) => { if (title.length <= 44) return title; const t = title.replace(/\s*\([^)]*\)$/, ''), head = t.split(': ')[0]; return head.length > 7 && !/legal assistance|legal research|clinic|seminar/i.test(head) ? head : t; };
-export const catalogURL = (o) => `https://courses.law.yale.edu/CourseDetailPage?TermCode=${o.t}&CRN=${o.crn}`;
+/** The class on Yale's own catalog page. The address and any unusual term codes come with the course list, so links follow when the catalog moves. */
+export const catalogURL = (o, D) => (D?.catalog?.link ?? 'https://courses.law.yale.edu/CourseDetailPage?TermCode={term}&CRN={crn}').replace('{term}', encodeURIComponent(D?.catalog?.codes?.[o.t] ?? o.t)).replace('{crn}', encodeURIComponent(o.crn));
 // Forecast wording. ALWAYS shown as an estimate, never as a listing.
 // Three words. The number behind them is seasonChance() in regular.js, which follows the record shown beside them: of four falls, 3 or 4 is Likely, 2 is Possible, fewer is Unlikely.
 export const chance = (p) => (p >= 0.5 ? 'Likely' : p >= 0.25 ? 'Possible' : 'Unlikely');

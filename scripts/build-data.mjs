@@ -10,6 +10,9 @@ import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
 import { readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
+import { tagOf } from './labels.mjs';
+import { catalogOf, LINK } from '../scraper/terms.mjs';
+import { FIELDS } from '../scraper/judge.mjs';
 export { people };
 // RAW_DIR and OUT_DIR let tests build from a scratch copy.
 const dir = (env, rel) => (env ? pathToFileURL(resolve(env) + '/') : new URL(rel, import.meta.url));
@@ -24,14 +27,15 @@ const examsCheckedAt = [status.parts?.exams?.at ?? status.checkedAt, process.env
 setAutoAliases(await readFile(new URL('../aliases.json', RAW), 'utf8').then(JSON.parse, (e) => { if (e.code === 'ENOENT') return {}; throw e; }));
 const n = status.notice, now = Date.now();
 const notice = n?.text && !(Date.parse(n.from) > now) && !(Date.parse(n.to) < now) ? n.text : null;
-const changelog = await readFile(new URL('../changelog.json', RAW), 'utf8').then(JSON.parse, (e) => { if (e.code === 'ENOENT') return []; throw e; });
-const yls = await readFile(new URL('../yls-log.json', RAW), 'utf8').then((t) => JSON.parse(t).entries, () => []); // an extra: without it, only our own comparison is published
+const changelog = await readFile(new URL('../changelog.json', RAW), 'utf8').then(JSON.parse).catch((e) => { if (e.code !== 'ENOENT') console.log('WARNING our own change list was left out:', e.message); return []; });
+const yls = await readFile(new URL('../yls-log.json', RAW), 'utf8').then((t) => JSON.parse(t).entries ?? []).catch(() => []); // an extra: without it, only our own comparison is published
 const DAY = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 const ENROLL = { 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' };
-const REQ = [[/Experiential/i, 'exp'], [/Professional Responsibility/i, 'pr'], [/No Drop/i, 'nodrop'], [/Cross-Cultural/i, 'ccc'], [/^First Term/i, 'first'], [/Reading Group/i, 'rg'], [/Criminal Law/i, 'crim'], [/Torts/i, 'torts'], [/New York Bar/i, 'nybar'], [/remote/i, 'remote']];
-const unknownReqs = new Set();
-const reqTags = (l) => l.map((r) => { const m = REQ.find(([x]) => x.test(r)); if (!m) unknownReqs.add(r); return m?.[1] ?? slug(r); });
+const unknownReqs = new Map();
+// Facts the reader could not read for the whole newest term, so that the stored ones are shown: {what, at}.
+const old = Object.entries(status.parts?.courses?.kept ?? {}).filter(([f]) => FIELDS[f]), kept = old.length ? { what: [...new Set(old.map(([f]) => FIELDS[f]))], at: old.map(([, d]) => d).sort()[0] } : null;
+const reqTags = (l) => l.map((r) => { const t = tagOf(r); if (t) return t; const s = 'x-' + slug(r); unknownReqs.set(s, clean(r)); return s; }); // a label we do not know is shown in the catalog's words
 // The planner works in fall and spring terms that are fully posted. What is not yet is announced in `posting`: planning on it, or forecasting from it, would mislead.
 const size = (r) => r.courses.filter(listed).length, extra = (f) => readFile(new URL('../' + f, RAW), 'utf8').then(JSON.parse, () => ({})), calendar = await extra('calendar.json');
 const was = await readFile(new URL('core.json', OUT), 'utf8').then((t) => JSON.parse(t).next, () => null), yale = (process.env.BUILD_DAY ? new Date(process.env.BUILD_DAY + 'T17:00:00Z') : new Date()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -69,7 +73,9 @@ catch (e) { console.log('WARNING relations skipped:', e.message); }
 // `id` and `offered` are derived again by site/js/lib/data.js, which keeps the first load small.
 const slim = (a, k) => a.map((x) => { const y = { ...x }; delete y[k]; return y; });
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
-const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+const where = catalogOf(status), isUsual = (c) => c.link === LINK && !c.codes; // the address the site knows by itself
+const opt = (k, v) => (v ? `"${k}":${JSON.stringify(v)},` : ''); // left out when there is nothing to say
+const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},${opt("catalog", isUsual(where) ? null : where)}${opt("kept", kept)}${opt("labels", unknownReqs.size ? Object.fromEntries(unknownReqs) : null)}"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
 // The dates of this term, the one before and later ones, and which degree rules Yale's pages still state (scraper/yearly.mjs). Extras: without them the site says that it does not know.
 const degree = readDegree(JSON.parse(await readFile(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url), 'utf8')));
 const known = await extra('rules.json'), before = terms.at(-2)?.code ?? next;
@@ -85,5 +91,5 @@ catch (e) { console.log('WARNING the catalog\'s change log was left out:', e.mes
 await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.parts?.log?.at ?? null)},"entries":${line(changes)}}\n`);
 // The switch at the top names the semester, from the first moment of a first visit.
 const index = new URL('../index.html', OUT); if (existsSync(index)) { const page = await readFile(index, 'utf8'), named = page.replace(/(data-go="next">)[^<]*/, `$1${terms.at(-1).label}`); if (named !== page) await writeFile(index, named); }
-if (unknownReqs.size) console.log('NOTE unknown requirement labels:', [...unknownReqs]);
+if (unknownReqs.size) console.log('NOTE unknown requirement labels:', [...unknownReqs.values()]);
 console.log(terms.length, 'terms,', offerings.length, 'offerings,', groups.size, 'courses,', profs.size, 'professors; next =', next);
