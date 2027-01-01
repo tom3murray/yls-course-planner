@@ -28,4 +28,4 @@ jobs:
     permissions: { actions: write }
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: for f in site.yml health.yml; do gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$f/enable"; done
+        run: for f in clock.yml health.yml; do gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$f/enable"; done

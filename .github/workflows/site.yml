@@ -1,31 +1,14 @@
 name: Update and publish
+# Started by a push, by hand, or by clock.yml when a reading is due.
 # read (no write access) -> save the data, deploy the exact files that were checked -> report. See docs/RESILIENCE.md.
 on:
   push: { branches: [main] }
-  schedule:
-    # GitHub starts scheduled runs late and drops some, so the clock asks twice an hour and the job "due" decides:
-    # the catalog is read once the last reading is about 4 hours old (2 hours in the months of bidding and add/drop).
-    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       accept: { description: 'I compared the catalog with the site. Accept the new list even if it looks wrong.', type: boolean, default: false }
 permissions: {}
 concurrency: { group: site, cancel-in-progress: false }
 jobs:
-  due:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions: {}
-    outputs: { go: '${{ steps.age.outputs.go }}' }
-    steps:
-      - id: age
-        run: |
-          at="$(curl -fsS --max-time 20 "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/core.json?$(date +%s)" | head -c 600 | grep -oP '"checkedAt":"\K[^"]+' | head -1 || true)"
-          last="$(date -d "$at" +%s 2>/dev/null || echo 0)"; [ -n "$at" ] || last=0
-          case "$(date +%m)" in 01|06|07|08|10|11) wait=100 ;; *) wait=220 ;; esac
-          if [ $(( ($(date +%s) - last) / 60 )) -ge "$wait" ]; then echo "go=true"; else echo "go=false"; fi >> "$GITHUB_OUTPUT"
-
   # Code changes must pass the tests. A new course list is judged only by the data checks below, so tests cannot block updates.
   test:
     if: github.event_name == 'push'
@@ -33,9 +16,8 @@ jobs:
     uses: ./.github/workflows/tests.yml
 
   read:
-    needs: [test, due]
-    # When the clock's own check fails, the catalog is read all the same.
-    if: ${{ !cancelled() && needs.test.result != 'failure' && needs.due.outputs.go != 'false' }}
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions: { contents: read }
