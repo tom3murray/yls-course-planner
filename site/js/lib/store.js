@@ -38,7 +38,7 @@ export function migrate(s) {
   for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
     const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).slice(0, 3).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i], picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{4,6}$/.test(c)), ...(l.out && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{4,6}$/.test(c)) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    b.sched[t] = { ...x, active: [0, 1, 2].includes(x.active) ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
+    b.sched[t] = { ...x, active: [0, 1, 2].includes(x.active) ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.other && { other: keep(x.other, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
   }
   b.bids = keep(s.bids, (v, k) => isObj(v) && isTerm(k));
   const list = []; for (const x of (Array.isArray(s.plans?.list) ? s.plans.list : []).filter(isObj).slice(0, MAX_PLANS)) { const name = freeName(planName(x.name) || (list.length ? `Plan ${list.length + 1}` : 'My plan'), list); list.push({ id: freeName(planName(x.id) || name, list, 'id'), name, plan: planTerms(x.plan), ...(isObj(x.want) && { want: x.want }), ...(isObj(x.seen) && { seen: x.seen }) }); } // id: undo finds a plan by it, also under a new name
@@ -74,7 +74,7 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past) {
     let i = left.findIndex((e) => e.g === g && e.crn === crn); if (i < 0) i = left.findIndex((e) => e.g === g && !picks.includes(e.crn));
     out.push({ ...(i < 0 ? {} : left.splice(i, 1)[0]), g, crn, live: 1 });
   }
-  return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
+  return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g || (e.crn && x.crn === e.crn)))]; // one number is one seat, also where the school gave it to another course
 }
 /** What the student took in a finished term: the schedule and their own items, or a later record. */
 export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
@@ -82,10 +82,12 @@ export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
   const all = scheduled(s, t, D, plan, true), first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
   return (all.some((e) => e.live) && !first ? all.filter((e) => e.live || !e.g) : all).map(({ live, ...e }) => e);
 }
+const sameAs = (old, id) => gidOf(old) === id || cat.group.get(id)?.was === gidOf(old); // under a new name, or one half of a course that was divided
 function tend(s) {
   if (!cat) return;
   for (const [t, x] of Object.entries(s.sched)) {
-    const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
+    const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g, was = x.g?.[c]; if (id ?? was) g[c] = id ?? was; if (id && was && !x.done && !sameAs(was, id)) (x.other ??= {})[c] ??= was; } // which course a pick was, should its class leave the catalog
+    for (const c of Object.keys(x.other ?? {})) if (!g[c] || x.done || sameAs(x.other[c], g[c])) delete x.other[c]; if (x.other && !Object.keys(x.other).length) delete x.other; // other: what the student chose, where the school has since given the number to another course. The Schedule tab asks (views/next.js)
     Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
     if (t >= cat.next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
     const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, cat, p[t]).filter((e) => !(e.crn && off[e.crn] === 'wait'))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
