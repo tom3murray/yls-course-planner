@@ -145,7 +145,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT)); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true }).el;
+  const reqs = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
   const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent(entriesOf(own_.get(), t, D))), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
@@ -207,7 +207,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
       h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
-  draw(); const again = () => el.contains(board) && draw(); if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
+  draw(); const again = () => { if (el.contains(board)) { draw(); if (reqs) reqs.refresh(); } }; if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
     preview && previewLine('This is your own plan, so its copy button is off.', '#/plan'),
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
@@ -215,7 +215,7 @@ function plan(el, { D, store: own_, data, mark }) {
     fresh && h('p.shared-what.no-print', SITE, canCopy && tells),
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
     (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : any ? 'Your plan already has all of these.' : 'These terms are over, so this plan can be read but not copied.'),
-    h('div.shared-plan', panel, board), sheet,
+    h('div.shared-plan', reqs && reqs.el, board), sheet,
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
 }

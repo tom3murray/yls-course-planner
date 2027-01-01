@@ -1,6 +1,6 @@
 // Statements first-time students found to be wrong, each against the real catalog.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { indexCore } from '../../site/js/lib/data.js'; import { audit, tooFew } from '../../site/js/lib/requirements.js'; import { termLoad } from '../../site/js/lib/rules.js'; import { weeklyPapers } from '../../site/js/lib/says.js'; import { coursesOf } from '../../site/js/views/profs.js';
+import { indexCore } from '../../site/js/lib/data.js'; import { audit, tooFew } from '../../site/js/lib/requirements.js'; import { termLoad } from '../../site/js/lib/rules.js'; import { weeklyPapers } from '../../site/js/lib/says.js'; import { coursesOf } from '../../site/js/views/profs.js'; import { worksOfTerm } from '../../site/js/lib/usual.js'; import { usualLine } from '../../site/js/components/coursepane.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), blank = { v: 1, profile: { start: '202603', grad: '202901' }, plan: {}, sched: {}, bids: {} };
 
 test('a paper over both terms of a yearlong course counts with the units of both, whichever half carries the mark', () => {
@@ -17,3 +17,7 @@ test('weekly response papers are not called one paper with a due date', () => { 
 test('a professor who teaches only the advanced clinic next semester is listed with that one', () => {
   const p = D.profs.find((x) => x.name === 'James Forman'), now = coursesOf(p, D).filter((x) => x.now.length).map((x) => x.title); assert.ok(now.includes('Advanced Access to Law School'), now.join('; ')); assert.ok(!now.includes('Access to Law School'));
 });
+test('a paper written in a class with an exam is counted beside the exam', () => {
+  const e = { g: 'constitutional-law-at-the-supreme-court' }; assert.equal(worksOfTerm([e], '202901', D), '1 exam'); assert.equal(worksOfTerm([{ ...e, tag: 'sp' }], '202901', D), '1 exam, 1 paper');
+});
+test('a course whose latest class has a paper is not summed up as having none', () => { assert.match(usualLine(D.group.get('constitutional-litigation-seminar'), D), /paper/); assert.doesNotMatch(usualLine(D.group.get('constitutional-litigation-seminar'), D), /no exam or paper/); });

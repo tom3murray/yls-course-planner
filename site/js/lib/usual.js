@@ -147,6 +147,6 @@ export function workFor(g, D, { term, season, prof, crn } = {}) {
 export function worksOfTerm(entries, term, D, write = []) {
   let e = 0, x = 0, p = 0; for (const y of entries) {
     const g = D.group.get(y.g), marked = ['saw', 'sp'].includes(y.tag); if (!g) { if (!y.g && (marked || y.kind === 'research')) p++; continue; }
-    const w = workFor(g, D, { term, prof: y.prof, crn: y.crn }), may = !w.lo && w.hi; if (may && (marked || (write.includes(y.crn) && eitherWay(D.offering.get(`${term}-${y.crn}`) ?? {})))) p++; else { e += w.lo; x += +!!may; p += +(!!w.text && (!w.hi || / and .*paper/.test(w.text))); } }
+    const w = workFor(g, D, { term, prof: y.prof, crn: y.crn }), may = !w.lo && w.hi; if (may && (marked || (write.includes(y.crn) && eitherWay(D.offering.get(`${term}-${y.crn}`) ?? {})))) p++; else { e += w.lo; x += +!!may; p += +(!!w.text && (!w.hi || / and .*paper/.test(w.text) || marked)); } }
   return [e && `${e} exam${e === 1 ? '' : 's'}`, x && `${x} exam or paper`, p && `${p} paper${p === 1 ? '' : 's'}`].filter(Boolean).join(', ');
 }
