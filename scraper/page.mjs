@@ -3,7 +3,7 @@ import { ReadError } from './causes.mjs';
 import { findCourses, findTerms, looseExam, isEmptyList, arrays, findLog } from './shape.mjs';
 import { namesOf } from './fields.mjs';
 import { linkPattern, ourCode, yaleCode } from './terms.mjs';
-import { parse, pool, onYale, loginAt, idsIn, listsFrom, noticeIn, reader, openDirect, writeDown, worthSaving, usable } from './direct.mjs';
+import { parse, pool, onYale, loginAt, idsIn, listsFrom, noticeIn, reader, openDirect, versionIn, writeDown, worthSaving, usable } from './direct.mjs';
 export { pool };
 
 export async function openCatalog(browser, cfg, log) {
@@ -49,6 +49,8 @@ async function attempt(page, url, cfg, log) {
     cards = await domCards(); if (cards && Date.now() - t > Math.min(5000, cfg.waitMs / 2)) break;
     await page.waitForTimeout(100);
   }
+  // The term on screen can be empty while others are not. The same request then asks for those.
+  if (!cat && !cards && !pageOnly && status < 400) cat = caps.findLast((c) => c.status === 200 && c.req && /courses/i.test(c.url.split('/').pop()) && isEmptyList(c.json) && !findTerms(c.json).length && /term/i.test(c.req)) ?? cat;
   const at = page.url();
   if (!onYale(at, cfg.allowedHosts)) throw new ReadError('moved', `the catalog address now leads outside Yale, to ${new URL(at).host}`);
   if (!cat && !cards) {
@@ -79,7 +81,7 @@ async function attempt(page, url, cfg, log) {
   /** Layer three: read the cards on the page, one page at a time. Only the term on screen can be read. */
   async function viaPage(prevOf) {
     await page.locator('select').filter({ hasText: /50 per page/ }).first().selectOption({ label: '50 per page' }, { timeout: 2000 }).catch(() => {});
-    const seen = new Map(); let total = null, term = null;
+    const seen = new Map(); let total = null, term = null, still = 0;
     for (let p = 0; p < 100; p++) {
       await page.waitForTimeout(cfg.waitMs > 10000 ? 1500 : 50);
       const look = () => page.evaluate(() => {
@@ -95,7 +97,7 @@ async function attempt(page, url, cfg, log) {
       total = +(got.text.match(/\bof\s+(\d+)\s+items/i)?.[1] ?? 0) || total;
       const before = seen.size;
       for (const c of got.cards) if (c.crn && c.title.trim() && !seen.has(c.crn)) { term ||= c.term; seen.set(c.crn, c); }
-      if (total ? seen.size >= total : seen.size === before) break;
+      still = seen.size === before ? still + 1 : 0; if (total ? seen.size >= total || still > 1 : still) break;
       const next = page.locator('button[aria-label*="next" i], a[aria-label*="next" i]').first();
       if (!(await next.count()) || (await next.isDisabled())) break;
       const first = got.cards[0]?.crn;
@@ -110,13 +112,19 @@ async function attempt(page, url, cfg, log) {
   }
 
   const fromRecipe = (like, r) => { const b = parse(r?.body), v = parse(like.req)?.versionInfo; return b && typeof r.path === 'string' ? { url: new URL(r.path, like.url).href, headers: like.headers, req: JSON.stringify({ ...(v ? { versionInfo: { ...v, apiVersion: r.api } } : {}), ...b }) } : null; };
+  /** A request of an earlier run, with the version that the catalog's scripts give it today. */
+  async function current(c) {
+    if (!c) return c; const b = parse(c.req), path = new URL(c.url).pathname, base = path.split('/screenservices/')[0], file = path.split('/screenservices/')[1]?.split('/').slice(0, -1).join('.') + '.mvc.js';
+    const src = await page.evaluate(async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); return r.ok ? r.text() : ''; }, new URL(`${base}/scripts/${file}`, at).href).catch(() => ''), api = versionIn(src, path);
+    return api && b?.versionInfo ? { ...c, req: JSON.stringify({ ...b, versionInfo: { ...b.versionInfo, apiVersion: api } }) } : c;
+  }
   let ex; const used = { courses: cat }; // the requests this run found, for reading without a browser
   const examRequests = () => (ex ??= (async () => {
     await page.getByText('Exams', { exact: true }).first().click({ timeout: cfg.examMs });
     const find = async (pred, what) => { for (const t = Date.now(); Date.now() - t < cfg.examMs;) { const c = caps.findLast(pred); if (c) return c; await page.waitForTimeout(100); } throw new ReadError('exams', `${what} did not appear`); };
     const list = await find((c) => c.status === 200 && c.req && (/exams$/i.test(c.url) ? c.json : /exams/i.test(c.url) && idsIn(c.json)), 'the exam list');
     // A new term has no exams yet, so the page never asks for a detail. An earlier run wrote that request down.
-    const det = idsIn(list.json) ? await find((c) => c.status === 200 && c.req && /ExamId/i.test(c.req) && looseExam(c.json), 'an exam detail') : fromRecipe(list, cfg.recipes?.requests?.exam);
+    const det = idsIn(list.json) ? await find((c) => c.status === 200 && c.req && /ExamId/i.test(c.req) && looseExam(c.json), 'an exam detail') : await current(fromRecipe(list, cfg.recipes?.requests?.exam));
     used.exams = list; if (det) used.exam = det;
     return { det, list };
   })());
@@ -160,12 +168,20 @@ const WEEK = 7 * 864e5, DAY = 864e5;
  * CATALOG_FORCE (to try one way alone): direct, browser, or page.
  */
 export async function openSite({ cfg, log, recipes: old = null, launch, now = Date.now() }) {
-  const force = process.env.CATALOG_FORCE, notes = [], short = (e) => e.message.split('\n')[0].slice(0, 200); let browser = null, opening = null, full = null, tried = old?.tried;
+  const force = process.env.CATALOG_FORCE, notes = [], short = (e) => e.message.split('\n')[0].slice(0, 200); let browser = null, opening = null, full = null, tried = old?.tried, failed = old?.failed ?? null, closed = false;
+  // A page whose script never yields would hold the run until it is stopped from outside, and the next run as well.
+  // All its work in one run shares one limit. do: a function, so that nothing more is asked of it once the time is up.
+  let until = null, stuck = false;
+  const inTime = (work) => {
+    until ??= Date.now() + (cfg.browserMs ?? 300000); const late = () => { stuck = true; return new ReadError('timeout', 'the browser did not finish in time'); }, left = until - Date.now(); let t;
+    return stuck || left <= 0 ? Promise.reject(late()) : Promise.race([work(), new Promise((_, no) => { t = setTimeout(() => no(late()), left); })]).finally(() => clearTimeout(t));
+  };
   const byBrowser = () => (opening ??= (async () => {
+    if (closed) throw new ReadError('unknown', 'the run is over');
     try { browser = await launch(); } catch (e) { throw Object.assign(new ReadError('unknown', `the browser could not be started: ${short(e)}`), { missing: true }); }
-    return (full = await openCatalog(browser, cfg, log));
+    return (full = await inTime(() => openCatalog(browser, cfg, log)));
   })());
-  const close = async () => { await opening?.catch(() => {}); await browser?.close().catch(() => {}); };
+  const close = async () => { closed = true; await opening?.catch(() => {}); let t; await Promise.race([browser?.close().catch(() => {}), new Promise((r) => { t = setTimeout(r, 10000); })]); clearTimeout(t); };
   // Plain requests are good when they can read a course list. Each list is asked for once.
   const direct = async (refresh) => {
     const d = await openDirect({ cfg, recipes: old, log, refresh }), ask = d.viaApi, asked = new Map();
@@ -184,20 +200,28 @@ export async function openSite({ cfg, log, recipes: old = null, launch, now = Da
         const d = await direct(true).catch((e) => { no = e; return null; }); if (d) { site = d; how = 'direct'; }
       }
       if (!site) throw bad.missing && no ? no : bad;
-      if (how === 'direct') { tried = new Date(now).toISOString(); notes.push(`The catalog was read with plain requests. Reading with a browser failed${bad ? `: ${short(bad)}` : ' to find the course list'}.`); }
+      if (how === 'direct') { tried = new Date(now).toISOString(); if (bad && ['moved', 'login', 'changed', 'empty'].includes(bad.cause)) failed = { cause: bad.cause, detail: short(bad), since: failed?.since ?? tried }; else if (bad?.missing) failed = null; notes.push(`The catalog was read with plain requests. Reading with a browser failed${bad ? `: ${short(bad)}` : ' to find the course list'}.`); }
       else if (no) notes.push(`The catalog was read with a browser. Plain requests failed: ${short(no)}.`);
     }
   } catch (e) { await close(); throw e; }
+  if (how === 'browser') failed = null;
   log('reading', how === 'direct' ? 'with plain requests' : 'with a browser');
-  const other = (f) => async (...a) => { const b = await byBrowser(); return b[f](...a); };
+  const other = (f) => async (...a) => { const b = await byBrowser(); return inTime(() => b[f](...a)); };
   // A plain request that fails is tried again in the browser.
-  const either = (f) => async (...a) => { try { return await site[f](...a); } catch (e) { log(`${f} without a browser:`, short(e)); const b = await byBrowser().catch(() => { throw e; }); const out = await b[f](...a); const n = `Plain requests failed (${short(e)}), so the browser was used.`; if (!e.unlearned && !notes.includes(n)) notes.push(n); return out; } };
+  const either = (f) => async (...a) => { try { return await site[f](...a); } catch (e) { log(`${f} without a browser:`, short(e)); const b = await byBrowser().catch(() => { throw e; }); const out = await inTime(() => b[f](...a)); const n = `Plain requests failed (${short(e)}), so the browser was used.`; if (!e.unlearned && !notes.includes(n)) notes.push(n); return out; } };
   const recipes = () => {
-    const r = full?.hasApi ? full.recipes(old, now) : how === 'direct' ? { ...site.recipes(), ...(tried ? { tried } : {}) } : null;
+    if (stuck) tried = new Date(now).toISOString(); // its next turn is tomorrow
+    const r = stuck ? (old ? { ...old, tried } : null) : full?.hasApi ? full.recipes(old, now) : how === 'direct' ? { ...site.recipes(), ...(tried ? { tried } : {}), failed: failed ?? undefined } : null;
     return worthSaving(old, r) ? r : null;
   };
-  if (how === 'browser') return { ...site, how, notes, recipes, close, ways: (t, stored, screen = () => site.viaPage(stored)) => (site.hasApi ? [() => site.viaApi(t), screen] : [screen]) };
-  return { ...site, how, notes, recipes, close, viaPage: other('viaPage'), exams: either('exams'), examOf: either('examOf'), changeLog: either('changeLog'), ways: (t, stored, screen = () => other('viaPage')(stored)) => [() => site.viaApi(t), () => other('viaApi')(t), screen] };
+  if (how === 'browser') {
+    // A browser that stops answering halfway: plain requests do the rest.
+    let plain = null; const instead = () => (plain ??= openDirect({ cfg, recipes: old, log, refresh: true })), slow = 'The browser stopped answering, so plain requests were used.';
+    const safe = (f) => async (...a) => { try { return await inTime(() => site[f](...a)); } catch (e) { if (!stuck || !can) throw e; if (!notes.includes(slow)) notes.push(slow); return (await instead())[f](...a); } };
+    const screen_ = (stored) => inTime(() => site.viaPage(stored));
+    return { ...site, how, notes, recipes, close, failed, viaPage: screen_, exams: safe('exams'), examOf: safe('examOf'), changeLog: safe('changeLog'), link: () => inTime(() => site.link()), ways: (t, stored, screen = () => screen_(stored)) => (site.hasApi ? [() => safe('viaApi')(t), screen] : [screen]) };
+  }
+  return { ...site, how, notes, recipes, close, failed, viaPage: other('viaPage'), exams: either('exams'), examOf: either('examOf'), changeLog: either('changeLog'), ways: (t, stored, screen = () => other('viaPage')(stored)) => [() => site.viaApi(t), () => other('viaApi')(t), screen] };
 }
 
 const DAYS = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/;

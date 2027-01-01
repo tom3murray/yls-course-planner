@@ -92,18 +92,19 @@ export function reader({ send, cfg, tries = cfg.attempts, cat, need, rows: seen 
     if (other.length) { log('WARNING:', term.label, other.length, 'records of another term left out'); rows = rows.filter((r) => !other.includes(r)); }
     seen(term, rows);
     const courses = rows.map((r) => readRow(r, { term: term.yale ?? term.code, known: cfg.known })).filter(Boolean), other_ = courses.filter((c) => c.shape).length;
-    return { courses, how: other_ > courses.length / 2 ? 'shape' : 'api', short };
+    return { courses, how: other_ > courses.length / 2 ? 'shape' : 'api', short, uncounted: total == null };
   }
   async function exams(term) {
     const { list, det } = await need.exams(), j = await post(list, forTerm(list.req, term, 0, 1000)), ids = idsIn(j) ?? [];
     const total = declared(j); if (total != null && ids.length < total) throw new ReadError('exams', `${ids.length} of ${total} exams`);
     if (ids.length && !det) throw new ReadError('exams', 'the page shows a term without exams, so other terms were not read');
-    const out = await pool(ids, 6, async (id) => {
+    let failed = null, fails = 0; const out = await pool(ids, 6, async (id) => {
+      if (fails > Math.max(3, ids.length * 0.1)) return null; // the requests do not arrive at all
       const b = JSON.parse(det.req);
       (function walk(o) { for (const [k, v] of Object.entries(o)) if (/^exam_?id$/i.test(k)) o[k] = typeof v === 'number' ? +id : String(id); else if (v && typeof v === 'object') walk(v); })(b);
-      return looseExam(await post(det, b));
+      try { return looseExam(await post(det, b)); } catch (e) { failed = e; fails++; return null; } // one record the catalog cannot give must not hold back the rest
     });
-    const odd = out.filter((e) => !e).length; if (odd > Math.max(1, out.length * 0.1)) throw new ReadError('exams', `${odd} of ${out.length} exam records changed shape`);
+    const odd = out.filter((e) => !e).length; if (odd > Math.max(1, out.length * 0.1)) throw new ReadError('exams', failed ? `exam records did not arrive: ${failed.message}` : `${odd} of ${out.length} exam records changed shape`);
     const ok = out.filter(Boolean); if (odd) ok.odd = odd; // one odd record must not hold back the rest
     if (ok.length > 3 && new Set(ok.map((e) => e.crn)).size === 1) throw new ReadError('exams', 'every exam record is about the same course');
     return ok;
@@ -149,6 +150,9 @@ export const usable = (r) => !!r && r.v === 1 && isRec(r.requests) && NEEDED.eve
 /** Is there anything in `b` worth saving over `a`? The date alone is saved about once a week, so that it does not make a change every day. */
 export const worthSaving = (a, b) => { const bare = (x) => JSON.stringify({ ...x, at: 0 }); return !!b && (!a || bare(a) !== bare(b) || Date.parse(b.at) - Date.parse(a.at) > 6 * 864e5); };
 
+/** The version of a request, as the catalog's own script names it. */
+export const versionIn = (src, path) => src.match(new RegExp(path.slice(path.indexOf('screenservices')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"\\s*,\\s*"([\\w+/=-]{10,40})"'))?.[1];
+
 /**
  * Opens the catalog with plain requests. Same answers as openCatalog() in page.mjs, without viaPage.
  * refresh: also use requests the catalog has changed since, with their new version. Only when there is no browser to ask.
@@ -183,7 +187,7 @@ async function attempt(url, { cfg, recipes, log, refresh }) {
   const script = (f) => { if (!scripts.has(f)) scripts.set(f, fetchText(`${root}scripts/${f}`, cfg.requestMs).then((r) => (r.status === 200 ? r.text : ''), () => '')); return scripts.get(f); };
   if (module !== recipes.module) await Promise.all(Object.entries(requests).map(async ([k, r]) => {
     const parts = r.path.split('/screenservices/')[1]?.split('/') ?? [], src = await script(parts.slice(0, -1).join('.') + '.mvc.js');
-    const now = src.match(new RegExp(r.path.slice(r.path.indexOf('screenservices')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"\\s*,\\s*"([\\w+/=-]{10,40})"'))?.[1];
+    const now = versionIn(src, r.path);
     if (now === r.api) return;
     log('the request', k, now ? 'has a new version' : 'is not in the catalog\'s scripts any more');
     if (now && refresh) requests[k] = { ...r, api: now }; else delete requests[k];

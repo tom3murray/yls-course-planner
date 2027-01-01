@@ -135,7 +135,7 @@ export function logEntry(x) {
 
 /** The term menu: the list that names the most different semesters. [{id, code, label, yale?}], with `unknown` and `notes` from placeTerms() on the array. */
 export function findTerms(json, now = Date.now()) {
-  let best = { terms: [], unknown: [], notes: [] }, rows = Infinity;
+  let best = { terms: [], unknown: [], notes: [], disputed: [] }, rows = Infinity;
   for (const a of arrays(json)) {
     if (!a.length || a.length > 200) continue;
     const l = a.filter(isRec).map(termRow).filter((r) => r && r.id !== '0'); if (!l.length || l.length < a.length / 2) continue;
@@ -143,7 +143,7 @@ export function findTerms(json, now = Date.now()) {
     const got = placeTerms(l, now);
     if (got.terms.length > best.terms.length || (got.terms.length && got.terms.length === best.terms.length && a.length < rows)) { best = got; rows = a.length; }
   }
-  return Object.defineProperties(best.terms, { unknown: { value: best.unknown }, notes: { value: best.notes } });
+  return Object.defineProperties(best.terms, { unknown: { value: best.unknown }, notes: { value: best.notes }, disputed: { value: best.disputed } });
 }
 /** {id, label, yale} of a record that names a semester, or null. */
 function termRow(r) {

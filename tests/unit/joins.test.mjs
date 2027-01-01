@@ -70,3 +70,10 @@ test('on the real terms: every join found without the hand-made list is in it', 
   } finally { Object.assign(ALIASES, hand); }
   assert.ok(Object.keys(DIVIDED).length && Object.keys(SPLITS).length && slug(baseTitle('The Art')) === 'art');
 });
+test('courses that differ by a number or a season stay apart, and a section name is not cut off', async () => {
+  const { numbered, alikeCourse } = await import('../../scripts/joins.mjs'), { baseTitle } = await import('../../scripts/titles.mjs');
+  assert.ok(numbered('legal-history-practicum-i', 'legal-history-practicum-ii')); assert.ok(numbered('moot-court-fall-competition', 'moot-court-spring-competition'));
+  assert.ok(!numbered('moot-court-2027', 'moot-court-2028')); assert.ok(!numbered('legal-practicum', 'legal-practicum-i')); assert.ok(!numbered('evidence', 'evidence'));
+  assert.equal(baseTitle('Civil Rights Litigation: Section 1983'), 'Civil Rights Litigation: Section 1983'); assert.equal(baseTitle('Contracts: Group 2'), 'Contracts'); assert.equal(baseTitle('Torts: Section B'), 'Torts');
+  assert.ok(!alikeCourse({ title: 'Capital Punishment', desc: 'a b c d e f g h i j k l m n o p' }, { title: 'Space Law', desc: 'q r s t u v w x y z a1 b1 c1 d1' }));
+});

@@ -22,8 +22,9 @@ const files = (await readdir(RAW)).filter((f) => /^\d{6}\.json$/.test(f)).sort()
 const allRaws = await Promise.all(files.map(async (f) => JSON.parse(await readFile(new URL(f, RAW), 'utf8'))));
 const status = JSON.parse(await readFile(new URL('_status.json', RAW), 'utf8'));
 // CI passes the live site's checkedAt after a failed or unchanged read, so it never moves backwards.
-const checkedAt = [status.checkedAt, process.env.LAST_CHECKED].filter((d) => Date.parse(d) <= Date.now() + 6e5).sort().at(-1);
-const examsCheckedAt = [status.parts?.exams?.at ?? status.checkedAt, process.env.LAST_EXAMS].filter((d) => Date.parse(d) <= Date.now() + 6e5).sort().at(-1);
+const past = (d) => Date.parse(d) <= Date.now() + 6e5;
+let checkedAt = [status.checkedAt, process.env.LAST_CHECKED].filter((d) => Date.parse(d) <= Date.now() + 6e5).sort().at(-1);
+let examsCheckedAt = [status.parts?.exams?.at ?? status.checkedAt, process.env.LAST_EXAMS].filter((d) => Date.parse(d) <= Date.now() + 6e5).sort().at(-1);
 setAutoAliases(await readFile(new URL('../aliases.json', RAW), 'utf8').then(JSON.parse, (e) => { if (e.code === 'ENOENT') return {}; throw e; }));
 const n = status.notice, now = Date.now();
 const notice = n?.text && !(Date.parse(n.from) > now) && !(Date.parse(n.to) < now) ? n.text : null;
@@ -34,7 +35,7 @@ const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 const ENROLL = { 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' };
 const unknownReqs = new Map();
 // Facts the reader could not read for the whole newest term, so that the stored ones are shown: {what, at}.
-const old = Object.entries(status.parts?.courses?.kept ?? {}).filter(([f]) => FIELDS[f]), kept = old.length ? { what: [...new Set(old.map(([f]) => FIELDS[f]))], at: old.map(([, d]) => d).sort()[0] } : null;
+const KEPT = { ...FIELDS, exams: 'exam dates' }, keptOf = (k) => { const old = Object.entries(k ?? {}).filter(([f, d]) => Object.hasOwn(KEPT, f) && past(d)); return old.length ? { what: [...new Set(old.map(([f]) => KEPT[f]))], at: old.map(([, d]) => d).sort()[0] } : null; };
 const reqTags = (l) => l.map((r) => { const t = tagOf(r); if (t) return t; const s = 'x-' + slug(r); unknownReqs.set(s, clean(r)); return s; }); // a label we do not know is shown in the catalog's words
 // The planner works in fall and spring terms that are fully posted. What is not yet is announced in `posting`: planning on it, or forecasting from it, would mislead.
 const size = (r) => r.courses.filter(listed).length, extra = (f) => readFile(new URL('../' + f, RAW), 'utf8').then(JSON.parse, () => ({})), calendar = await extra('calendar.json');
@@ -64,6 +65,10 @@ for (const r of raws) {
 for (const [part, whole] of Object.entries(DIVIDED)) if (groups.has(part) && groups.has(whole)) groups.get(part).was = whole;
 const byId = new Map(offerings.map((o) => [o.id, o]));
 const next = terms.at(-1).code;
+// What the reader knows of the term that is planned here. Another one may be held, or taken down again.
+const read = status.parts?.terms?.[next], kept = keptOf(read ? read.kept : status.parts?.courses?.kept);
+if (past(read?.at)) checkedAt = [read.at, process.env.LAST_CHECKED].filter(past).sort().at(-1);
+if (past(read?.exams)) examsCheckedAt = [read.exams, process.env.LAST_EXAMS].filter(past).sort().at(-1);
 forecastAll([...groups.values()], byId, terms);
 for (const g of groups.values()) { const old = autoAliasesOf(g.id).filter((a) => !groups.has(a)); if (old.length) g.aliases = [...new Set([...(g.aliases ?? []), ...old])]; }
 // Extras must never stop the course list from being published.

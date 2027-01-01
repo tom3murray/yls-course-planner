@@ -72,7 +72,8 @@ export function descDiff(before, after) {
 /** Compares two raw term files. `prev` is null for a term seen for the first time. */
 export function diffTerm(prev, next, at) {
   const t = next.term;
-  if (!prev) return [{ at, t, crn: null, g: null, title: `${next.label || termLabel(t)} courses are now listed`, kind: 'added', field: 'term', was: null, now: `${next.courses.length} sections` }];
+  const posted = next.courses.filter(listed).length;
+  if (!prev) return !posted ? [] : [{ at, t, crn: null, g: null, title: `${next.label || termLabel(t)} courses are now listed`, kind: 'added', field: 'term', was: null, now: `${posted} sections` }];
   const old = new Map(prev.courses.filter(listed).map((c) => [c.crn, c])), size = old.size, canceled = new Set(next.courses.filter((c) => c.status === 1).map((c) => c.crn));
   const exams = (r) => new Map((r.exams ?? []).map((e) => [e.crn, e]));
   const oldEx = exams(prev), newEx = exams(next), out = [];
