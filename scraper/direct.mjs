@@ -15,6 +15,9 @@ export async function pool(items, size, fn) {
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 export const onYale = (url, hosts) => { try { const h = new URL(url).hostname; return hosts.some((x) => h === x || h.endsWith('.' + x)); } catch { return false; } };
 export const loginAt = (url) => /(^|\.|\/\/)(secure\.its|cas|login|idp|auth|sso)\.|\/(cas|login|signin|saml|idp)(\/|\?|$)|login\.microsoftonline/i.test(url);
+/** Does Yale turn this machine away? Too many requests, a refusal, or the page of a robot check in place of the catalog. We never try to get past one: the reading stops at once. */
+export const refused = (status, text = '') => status === 429 || (!/OutSystems/i.test(text) && parse(text) === null && !/<input[^>]+type=["']?password/i.test(text) && (status === 403 || /<title>[^<]*(just a moment|attention required|access denied|request rejected|robot|captcha|pardon our interruption)|_Incapsula_Resource|cf_chl_opt/i.test(text)));
+const turnedAway = (cfg, what) => (cfg.blocked = new ReadError('blocked', what)); // remembered, so that no other way of reading asks again
 /** A list of plain numbers: how the catalog lists its exams. */
 export const idsIn = (j) => { for (const a of arrays(j)) if (a.length && a.every((x) => /^\d+$/.test(String(x)))) return a; return null; };
 
@@ -69,8 +72,10 @@ export function noticeIn(caps) {
 export function reader({ send, cfg, tries = cfg.attempts, cat, need, rows: seen = () => {}, log = () => {} }) {
   async function post(c, body) {
     for (let a = 0; ; a++) {
+      if (cfg.blocked) throw cfg.blocked;
       const out = await send(c, JSON.stringify(body)).catch((e) => ({ status: 0, text: e.message })), j = out.status === 200 ? parse(out.text) : null;
       if (j && !j.exception && !j.versionInfo?.hasApiVersionChanged) return j;
+      if (refused(out.status, out.text)) throw turnedAway(cfg, `a request to the catalog was refused with ${out.status === 200 ? 'a robot check' : `error ${out.status}`}`);
       if (a + 1 >= tries || j?.versionInfo?.hasApiVersionChanged) throw new ReadError(out.status === 0 ? 'timeout' : out.status >= 500 ? 'down' : 'changed', j?.exception ? JSON.stringify(j.exception).slice(0, 200) : j ? 'the catalog no longer takes this request' : `the course request answered ${out.status || 'nothing'}`);
       await pause(Math.min(2000, cfg.retryMs) * (a + 1));
     }
@@ -171,7 +176,7 @@ export async function openDirect({ cfg, recipes, log = () => {}, refresh = false
   for (const url of cfg.urls) for (let a = 0; a < Math.min(2, cfg.attempts); a++) {
     if (a) await pause(Math.min(5000, cfg.retryMs));
     try { return await attempt(url, { cfg, recipes, log, refresh }); }
-    catch (e) { last = e instanceof ReadError ? e : new ReadError('unknown', e.message); log('without a browser:', last.cause, last.message); if (['login', 'changed', 'moved'].includes(last.cause)) break; }
+    catch (e) { last = e instanceof ReadError ? e : new ReadError('unknown', e.message); log('without a browser:', last.cause, last.message); if (['login', 'blocked', 'changed', 'moved'].includes(last.cause)) break; }
   }
   throw last;
 }
@@ -181,7 +186,8 @@ const fetchText = async (url, ms, opts = {}) => {
 };
 async function attempt(url, { cfg, recipes, log, refresh }) {
   const home = await fetchText(url, cfg.openMs), at = home.url, login = loginAt(at) || /<input[^>]+type=["']?password/i.test(home.text);
-  if (home.status >= 500 || home.status === 429) throw new ReadError('down', `the catalog answered with error ${home.status}`);
+  if (!loginAt(at) && refused(home.status, home.text)) throw turnedAway(cfg, `the catalog answered with ${home.status === 200 ? 'a robot check' : `error ${home.status}`}`);
+  if (home.status >= 500) throw new ReadError('down', `the catalog answered with error ${home.status}`);
   if (home.status === 401 || home.status === 403) throw new ReadError(home.status === 401 || login ? 'login' : 'down', `the catalog answered with error ${home.status}`);
   if (login) throw new ReadError('login', `the catalog address leads to a sign-in page (${new URL(at).host})`);
   if (!onYale(at, cfg.allowedHosts)) throw new ReadError('moved', `the catalog address now leads outside Yale, to ${new URL(at).host}`);

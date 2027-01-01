@@ -37,6 +37,8 @@ export function bulletinYear(texts, rules, day) {
   return named.size === 1 && y <= +day.slice(0, 4) && Object.entries(RULES).every(([id, [page]]) => page !== 'bulletin' || rules[id]?.ok) ? y : null;
 }
 const flat = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+/** Is this text the page we mean? A sign-in page, an error page, an empty shell or a page that lost most of its rules at once says nothing about any rule. */
+export const isPage = (id, text) => { const t = flat(text), mine = Object.values(RULES).filter((r) => r[0] === id); return t.length > 1500 && { bulletin: /units of|credit hours/i, grades: /honors/i, registration: /waitlist/i }[id].test(t) && (mine.length < 4 || mine.filter((r) => new RegExp(r[2], 'i').test(t)).length >= mine.length / 2); };
 /** texts: {page: [plain text of each address that answered]}. prev: {id: {ok, since}}. -> the same for today. A page that did not answer changes nothing. */
 export function checkRules(texts, prev = {}, day) {
   const out = {}; for (const [id, [page, , re]] of Object.entries(RULES)) {

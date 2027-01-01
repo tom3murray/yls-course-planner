@@ -17,6 +17,8 @@ function add(el, kids) { for (const k of kids) { if (k == null || k === false ||
 export const frag = (...kids) => { const f = document.createDocumentFragment(); add(f, kids); return f; };
 /** A sentence with one of its words as a link, which opens beside the page. */
 export const linkIn = (text, word, href) => text.split(word).flatMap((t, i) => (i ? [h('a', { href, target: '_blank', rel: 'noopener' }, word), t] : [t]));
+/** Where to write to the people who run the site. index.html says it, once. */
+export const contact = () => document.querySelector('link[rel=help]')?.href;
 export const mountIn = (el, ...kids) => { el.replaceChildren(frag(...kids)); return el; };
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = { // 20x20 stroke paths

@@ -11,6 +11,7 @@ export default {
     const s = await t.open({ state: seeded(), width: 390, height: 844 }), p = s.page, at = async (when, route) => { await set(p, when); await s.goto(route); await p.reload(); await t.ready(p); await p.waitForTimeout(300); return (await top(p).count()) ? top(p).innerText() : ''; };
     assert.equal(await at(later(3), ''), ''); assert.match(await at(later(9), ''), /^This course list is from .* \d{4}\. See YLS:Courses/); assert.equal(await top(p).evaluate((e) => e.matches('.is-out')), false);
     for (const route of ['', 'next', 'courses', 'plan', 'about']) { const text = await at(over, route); assert.match(text, /^This site is out of date\./, route); assert.ok(text.includes(termLabel(next)), route); }
+    const tell = top(p).locator('a', { hasText: 'tell us' }); assert.match(await at(later(31), ''), /Please tell us that it stopped updating\.$/); assert.match(await tell.getAttribute('href'), /\/issues$/); await at(later(9), ''); assert.equal(await tell.count(), 0);
     await at(new Date(over.getTime() + 730 * day), ''); assert.doesNotMatch(await p.locator('main').innerText(), new RegExp(termLabel(nextTermCode(next)) + ' schedule'));
   },
   async 'a device whose clock is years wrong is put right by the server, and sees no false alarm'(t) {

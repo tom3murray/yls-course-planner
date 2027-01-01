@@ -28,7 +28,7 @@ export async function launch() {
     };
     const none = { count: async () => 0, first: () => none, filter: () => none, click: async () => { throw new Error('not there'); }, selectOption: async () => { throw new Error('not there'); }, isDisabled: async () => true };
     return {
-      on: (what, f) => { if (what === 'response') heard.push(f); }, off() {}, url: () => at, context: () => ({ browser: () => browser }), close: async () => {}, waitForTimeout: wait, waitForFunction: async () => {}, title: async () => 'Courses', locator: () => none,
+      on: (what, f) => { if (what === 'response') heard.push(f); }, off() {}, url: () => at, context: () => ({ browser: () => browser }), close: async () => {}, waitForTimeout: wait, waitForFunction: async () => {}, title: async () => 'Courses', content: async () => 'OutSystems', locator: () => none,
       async goto(url) {
         const r = await fetch(url, { signal: AbortSignal.timeout(1500) }), html = await r.text(); at = r.url;
         const crn = new URL(at).searchParams;

@@ -1,6 +1,6 @@
 // The dates and degree rules that the site reads for itself every year: each shape Yale's calendar has had, and what must never be believed.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { calendarLinks, keepFeed, keepWindows, plainText, readFeed, readYear, windowsIn } from '../../scraper/calendar.mjs'; import { bulletinYear, checkRules, PAGES, RULES } from '../../scraper/rules.mjs';
+import { calendarLinks, keepFeed, keepWindows, plainText, readFeed, readYear, windowsIn } from '../../scraper/calendar.mjs'; import { bulletinYear, checkRules, isPage, PAGES, RULES } from '../../scraper/rules.mjs';
 import { TERM_DATES, GRADING_DAYS, ruleNews, useDates } from '../../site/js/lib/dates.js'; import { datesFor, stageLine } from '../../site/js/lib/bids.js';
 const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`, PAGE = `<main><h2>Fall Term</h2><table>${[['18-25 Aug. Mon.-Mon.', 'Orientation'], ['26 Aug. Tues.', 'Fall term begins, 8:10 a.m.<br>Classes begin, 8:10 a.m.<br>Add/drop begins, 8:30 a.m.'], ['29 Aug. Fri.', 'Monday classes meet.'], ['1 Sept. Mon.', 'Labor Day. No classes.'], ['3 Sept. Wed.', 'Add/drop ends, 4:30 p.m.'], ['13 Oct. Mon.', 'Holiday; no classes will meet.'], ['4. Nov. Tues.', 'Election Day. No classes.'], ['26-28 Nov. Wed.-Fri.', 'Thanksgiving Break.'], ['1 Dec. Mon.', 'Classes resume, 8:10 a.m.'], ['2 Dec. Tues.', 'Only Friday classes will meet. Classes end, 9 p.m.'], ['3-9 Dec. Wed.-Tues.', 'Reading Period.'], ['10 Dec. Wed.', 'Examination period begins, 8:30 a.m.'], ['22 Dec. Mon.', 'Examination period ends<br>Fall term ends, 5 p.m.']].map((r) => row(...r)).join('')}</table>
   <h2>Spring Term</h2><table>${[['12 Jan. Mon.', 'Spring term begins, 8:10 a.m.<br>Classes, begin, 8:10 a.m.<br>Add/drop period begins'], ['19 Jan. Mon.', 'Holiday. No classes.'], ['21 Jan. Wed.', 'Add/drop period ends, 4:30 p.m.'], ['13 Mar. Fri.', 'Spring recess begins, 6:00 p.m.'], ['23 Mar. Mon.', 'Spring recess ends; classes resume, 8:10 a.m.'], ['20 Apr. Mon.', 'Classes end, 9 p.m.'], ['21-28 Apr. Tues.-Tues.', 'Reading period.'], ['29 Apr. Wed..', 'Examination period begins, 8:30 a.m.'], ['14 May Thurs.', 'Examination period ends']].map((r) => row(...r)).join('')}</table><h2>Holidays</h2></main>`;
@@ -33,9 +33,9 @@ test('the feed corrects a stored term, and never breaks one', () => {
   for (const junk of ['', '<html>Sign in</html>', ev('20270201', 'Classes end, 9 p.m.')]) { const [c, k] = read(junk); assert.deepEqual(c, []); assert.deepEqual(k.terms['202701'], t); }
 });
 test('a rule is settled while its words are on the page; a page that does not answer changes nothing', () => {
-  const text = 'A student must take at least 51 units of graded work. '.padEnd(2000, 'x '), now = (t, prev) => checkRules({ bulletin: t }, prev, '2030-09-01');
-  assert.deepEqual(now([text]).graded, { ok: 1 }); assert.deepEqual(now([text.replace('51', '48')], { graded: { ok: 1 } }).graded, { ok: 0, since: '2030-09-01' });
-  assert.deepEqual(now([text.replace('51', '48')], { graded: { ok: 0, since: '2030-08-01' } }).graded.since, '2030-08-01'); assert.deepEqual(now([], { graded: { ok: 1 } }).graded, { ok: 1 }); assert.deepEqual(now(['Sign in'], { graded: { ok: 1 } }).graded, { ok: 1 });
+  const n = RULES.graded[1].match(/\d+/)[0], text = `A student must take at least ${n} units of graded work. `.padEnd(2000, 'x '), now = (t, prev) => checkRules({ bulletin: t }, prev, '2030-09-01');
+  assert.deepEqual(now([text]).graded, { ok: 1 }); assert.deepEqual(now([text.replace(n, '7')], { graded: { ok: 1 } }).graded, { ok: 0, since: '2030-09-01' });
+  assert.deepEqual(now([text.replace(n, '7')], { graded: { ok: 0, since: '2030-08-01' } }).graded.since, '2030-08-01'); assert.deepEqual(now([], { graded: { ok: 1 } }).graded, { ok: 1 }); assert.deepEqual(now(['Sign in'], { graded: { ok: 1 } }).graded, { ok: 1 });
   for (const [page, what, re] of Object.values(RULES)) { assert.ok(PAGES[page] && what); new RegExp(re); }
 });
 test('a newer Bulletin is taken over only when its page names one year and every rule still stands', () => {
@@ -47,4 +47,7 @@ test('the site takes the dates from the data, and without them names no day', ()
   useDates({ dates: { 203103: { start: '2031-08-26', end: '2031-12-02', exams: ['2031-12-10', '2031-12-22'], noClass: [], swaps: [], source: 'x' } }, enroll: { 203103: { adddrop: ['2031-08-25', '2031-09-04'] } }, grading: { 203103: '2031-10-10' }, rules: { at: '2031-06-01', changed: [] } });
   assert.deepEqual(datesFor('203103').add, ['2031-08-25', '2031-09-04']); assert.equal(GRADING_DAYS['203103'], '2031-10-10'); assert.equal(ruleNews.at, '2031-06-01');
   useDates(); assert.equal(TERM_DATES['203103'].start, '2031-08-26'); assert.ok(datesFor('203103').add, 'nothing new takes nothing away');
+});
+test('a sign-in page, an empty shell and a page that lost most of its rules are not the page we mean', () => {
+  const pad = 'These are units of credit, Honors and the waitlist. '.repeat(40); assert.ok(!isPage('bulletin', pad)); assert.ok(isPage('grades', pad)); assert.ok(!isPage('grades', 'Sign in with your NetID. '.repeat(100))); assert.ok(!isPage('registration', 'waitlist'));
 });

@@ -2,7 +2,7 @@
 import test, { after } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { readDegree, NUMBERS } from '../../scripts/degree.mjs'; import { RULES, useDegree, useClass, degreeStamp, degreeNews } from '../../site/js/lib/degree.js';
 import { audit } from '../../site/js/lib/requirements.js'; import { indexCore } from '../../site/js/lib/data.js'; import { migrate } from '../../site/js/lib/store.js'; import { LOW, HIGH } from '../../site/js/lib/planops.js';
-const text = readFileSync(new URL('../../data/degree-rules.json', import.meta.url), 'utf8'), fresh = () => JSON.parse(text), now = readDegree(fresh()), D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
+const text = readFileSync(new URL('../fixtures/degree-rules.json', import.meta.url), 'utf8'), fresh = () => JSON.parse(text), now = readDegree(fresh()), D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
 after(() => useDegree(now)); const add = (f, k, is, from = 'Fall 2026') => f.numbers[k].is.push({ 'classes starting': from, is });
 const student = (start, plan = {}) => { const y = +start.slice(0, 4); return migrate({ profile: { start, grad: `${y + 3}01`, joint: false }, plan, sched: {}, bids: {}, prefs: {} }); };
 const taken = D.groups.find((g) => /^evidence$/i.test(g.title)).id, old = student('202503', { 202603: [{ g: taken }] }), young = student('202603', { 202703: [{ g: taken }] });
