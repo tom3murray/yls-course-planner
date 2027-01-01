@@ -180,7 +180,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function sideCell(g, s) {
     const half = inSeason(g, s), name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason(), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) return cell(cls + '.is-not', w(name + ': '), 'Not offered');
     const x = whoIn(g, s, D), l = x.people.map((y) => y.names), names = l.flat(), fitting = sizeAsked(g, s, x.off), link = (prof) => profLinks({ prof }, D); // the same answer as in My plan and on the course page
-    const who = x.kind === 'many' ? 'Several professors' : !names.length ? (x.listed ? 'Professor not posted' : 'Professor not known') : [x.word && x.word + ' ', x.kind === 'unclear' && l.every((y) => y.length === 1) ? l.map((y, i) => [i ? ' or ' : '', link(y)]) : [link(names.slice(0, 2)), names.length > 2 && ` and ${n(names.length - 2, 'other')}`]];
+    const who = x.kind === 'many' ? 'Several professors' : !names.length ? (x.listed ? 'Professor not posted' : 'Professor not known') : [x.word && x.word + ' ', l.length > 1 && l.every((y) => y.length === 1) ? l.map((y, i) => [i ? ' or ' : '', link(y)]) : [link(names.slice(0, 2)), names.length > 2 && ` and ${n(names.length - 2, 'other')}`]];
     return cell(cls, w(name + ': '), who, w(', '), h('small', x.size || 'enrollment not known', fitting && `, ${fitting}`));
   }
   function courseRow(r) {
