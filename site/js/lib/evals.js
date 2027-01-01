@@ -80,12 +80,12 @@ export function fromPage(html, parse = (t) => new DOMParser().parseFromString(t,
     const m = /[?&]crn=(\d+).*?[?&]termCode=(\d+)/i.exec(tr.querySelector('a[href*="crn=" i]')?.getAttribute('href') ?? ''), td = [...tr.children].map((c) => c.textContent.trim());
     return m && td.length >= 7 ? [{ crn: m[1], term: m[2], title: td[0], instr: td[1], value: td[4], rating: td[5], rec: td[6] }] : [];
   });
-  if (!raw.length) throw bad('This page has no list of classes that we can read. On Yale’s site, search first, and save the page that lists the classes.');
+  if (!raw.length) throw bad('This page has no list of classes that we can read. On Yale’s site, search first. Then save the page that lists the classes, and where your browser asks for a format, choose “Webpage, Complete”.');
   return finish(raw);
 }
-/** One file of any kind, or several saved pages. Pages add to what was loaded before; any other file takes the place of what is there. */
+/** Safari's .webarchive holds the page as plain text between other data, and the parser finds the table in it. One file of any kind, or several saved pages. Pages add to what was loaded before; any other file takes the place of what is there. */
 export async function importFiles(files) {
-  const texts = []; for (const f of files) { if (f.size > MAX_BYTES) throw bad('That file is too large to be a page from the evaluations site.'); texts.push(/\.html?$/i.test(f.name ?? '') || f.type === 'text/html' ? await f.text() : null); }
+  const texts = []; for (const f of files) { if (/\.mht(ml)?$/i.test(f.name ?? '')) throw bad('This browser saved the page as a single file, which we cannot read. Save it again and choose the format “Webpage, Complete”.'); if (f.size > MAX_BYTES) throw bad('That file is too large to be a page from the evaluations site.'); texts.push(/\.(html?|webarchive)$/i.test(f.name ?? '') || f.type === 'text/html' ? await f.text() : null); }
   if (texts.every((t) => t === null)) { if (files.length > 1) throw bad('Choose one file at a time.'); return importFile(files[0]); }
   if (texts.includes(null)) throw bad('Choose only the saved pages, or only the other file.');
   await loadEvals(); const rows = new Map((data?.rows ?? []).map((r) => [r.term + r.crn, r]));
