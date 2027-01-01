@@ -18,12 +18,13 @@ import { typicalSize } from '../lib/longfilters.js';
 import { KIND_LINE, ownMatches, UNDECIDED } from '../lib/own.js';
 import { teachers } from '../lib/profhist.js';
 import { gradeWords } from '../lib/grading.js';
+import { evenly } from '../lib/rules.js';
 import { historyGrid } from './history.js';
 import { cardLine } from './addplan.js';
 import { SAYS } from './term.js';
-import { reopened, nameOf, progress, reqsView, courseList, missing, oneClinic, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, lineOf, PAPER_IDS } from './reqs.js';
+import { ALSO, bothOf, countsFor, reopened, nameOf, progress, reqsView, courseList, missing, oneClinic, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, lineOf, PAPER_IDS } from './reqs.js';
 import { AGAIN, subscribe } from '../lib/store.js';
-export { FITS } from './reqs.js';
+export { bothOf, FITS } from './reqs.js';
 let seen = null; subscribe(() => { seen = null; }); // the checklist, worked out once after each change
 
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
@@ -36,9 +37,6 @@ const PAPER = { saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 const WHAT = { ...SAYS,
   saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees, and many want two terms for it.', sp: 'A second paper, of at least 2 units, graded or credit/fail. Ask first: it counts only if the professor agrees.',
   graded2: 'Everyone takes at least 9 graded units in the second term. Credit/fail classes do not count.' };
-const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency', crim: 'the criminal law requirement', torts: 'the Torts requirement' };
-// One course meets one of the four in ONE_OF, and cross-cultural competency or a required course besides.
-export const bothOf = (l) => { const one = l.filter((i) => ONE_OF[i.id]).map((i) => ALSO[i.id]), too = l.filter((i) => !ONE_OF[i.id]).map((i) => ALSO[i.id]); return [one.join(' or '), andList(too)].filter(Boolean).join(one.length > 1 ? ', and ' : ' and '); };
 const LONG = { pr: 'Professional responsibility (ethics)' }; // the name students use for it
 const last = (g) => g.off.at(-1), isAdv = (g) => /^advanced /i.test(g.title), isField = (g) => /fieldwork/i.test(g.title);
 const isClinic = (g) => last(g).en === 'clinic' || /\bclinic\b|fieldwork/i.test(g.title) || (last(g).en === 'permission' && last(g).req.includes('exp'));
@@ -178,7 +176,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     if (x.now && !w.taken && w.term !== D.next) return { text: `In ${termLabel(w.term)}` };
     return { text: w.taken ? `Taken in ${termLabel(w.term)}` : `In ${P.spanLabel(g.id, w.term, D)}`, done: toWant && !w.taken, here: toWant && !w.taken && mine.has(g.id), term: w.term, crn: w.term === D.next && list(D.next).find((e) => e.g === g.id)?.crn };
   };
-  const open0 = view().rows.filter((i) => i.status === 'short' && !i.missed && !covered(i)); // what was open when the window came up, so that a line keeps its words when it is added
+  const open0 = view().rows.filter((i) => i.status !== 'done' && !i.missed); // what is not done when the window comes up: a course keeps what it counts for when it is added, or when something else is planned for it
   const unmet = need && need !== 'graded2' ? [] : view().rows.filter((i) => ['crim', 'torts', 'pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed); // as it was when the window opened, so that no line loses it by being added
   function line(v) {
     const { g, halves, title, r, hist } = v, id = g.id + (v.sec?.crn ?? ''), cutAt = title.lastIndexOf(' ') + 1, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(id, li); name.focus({ preventScroll: true }); } }),
@@ -195,7 +193,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       return [or, open.length && `${open.every((i) => halves.some((k) => fitsFor(i)(facts(k.id)) && steady(k, i.id))) ? 'Also counts' : 'May also count'} for ${bothOf(open)}`].filter(Boolean).join('. '); };
     const group = !need && facts(g.id).kind === 'group';
     const spare = () => { const n = group ? Math.max(0, Math.min(...['groups', 'research'].map((id) => { const i = view().items.find((y) => y.id === id); return i.need - i.have - i.planned; }))) : 99; return us[0].lo <= n ? '' : n ? `Only ${count(n, 'more unit')} of reading groups can count` : 'No more reading groups can count'; };
-    const counts = () => { const l = unmet.filter((i) => halves.some((k) => fitsFor(i)(facts(k.id)))), sure = l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || halves.some((k) => steady(k, i.id))); return l.length ? `${sure ? 'Counts' : 'May count'} for ${bothOf(l)}` : ''; };
+    const counts = () => { return need && need !== 'graded2' ? '' : countsFor(halves.map((k) => facts(k.id)), open0, D); };
     // Without a requirement: how often it runs, in both semesters, so that a course that moved to the other one does not look extinct, units, exam or paper, and then the line that its card in the plan will have.
     const facts1 = (e) => { const who = cardLine(e ?? { g: g.id, season: r.season }, toWant ? 'room' : term, D, { bare: true }); return h('span.small', h('span', [g.yl?.from ? yearWords(g) : oftenWords(hist, D), units, workFor(g, D, toWant ? { season: (e ?? r).season, prof: e?.prof } : { term, prof: e?.prof, crn: e?.crn }).text].filter(Boolean).join(', ')), who && [h('span.pick-dot', '. '), h('span', who)]); };
     const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [g.yl?.from ? yearWords(g) : oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && lastWords(secs[0], D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', ''), gradeWords(g.id, D, { ...(only ? { term: D.next } : { season }), crn: v.sec?.crn })].filter(Boolean).join(', ');
@@ -226,7 +224,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   }
   // Electives the student has not chosen yet: one block of units in a term, so that the totals are right from the start. It is the same kind of entry as a class that is not in the list.
   function block() {
-    const l = list(term), e = l.find(isBlock), lo = P.totalUnits(l, term, D) - (e?.u ?? 0), room_ = Math.max(e?.u ?? 1, P.HIGH - lo), { units } = view(), open_ = ahead.filter((t) => t >= D.next && P.maxUnits(list(t), t, D) < P.LOW), share = Math.ceil((units.need - units.have - units.planned) / Math.max(1, open_.length));
+    const l = list(term), e = l.find(isBlock), lo = P.totalUnits(l, term, D) - (e?.u ?? 0), room_ = Math.max(e?.u ?? 1, P.HIGH - lo), { units } = view(), open_ = ahead.filter((t) => t >= D.next && P.maxUnits(list(t), t, D) < P.LOW), gap = units.need - units.have - units.planned, share = open_.includes(term) ? Math.ceil(evenly(open_.map((t) => ({ lo: P.totalUnits(list(t), t, D) })), gap)) - lo : open_.length ? 1 : gap;
     const sel = h('select.input', { 'aria-label': 'Units of electives not chosen yet', onChange: () => { if (e) set(+sel.value); } }, Array.from({ length: room_ }, (_, k) => h('option', { value: String(k + 1), selected: k + 1 === (e?.u ?? Math.min(room_, Math.max(1, P.LOW - lo, share))) }, count(k + 1, 'unit'))));
     const set = (u) => { pressed = performance.now(); store.update('plan', (s) => edit(s, term, D, (y) => { const i = y.findIndex(isBlock); if (!u) y.splice(i, 1); else if (i >= 0) y[i].u = u; else y.push({ g: null, custom: UNDECIDED, kind: 'class', u }); })); const li = body.querySelector('.pick-block'), next_ = block(); li.replaceWith(next_); refresh(); next_.querySelector(u && e ? 'select' : '.btn').focus(); announce(u ? `${count(u, 'unit')} of electives in ${termLabel(term)}.` : 'Removed.'); };
     return h('li.pick-block', h('div.grow', h('strong', UNDECIDED), e && [' ', h('span.tag.pick-in', icon('check'), 'Added')], h('span.small', 'Hold the units until you add classes here')), sel, e ? btn('', 'Remove', () => set(0), { 'aria-label': 'Remove electives not chosen yet' }) : btn('', 'Add', () => set(+sel.value), { 'aria-label': 'Add electives not chosen yet' }));

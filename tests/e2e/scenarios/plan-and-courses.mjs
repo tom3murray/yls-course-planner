@@ -52,7 +52,7 @@ export default {
     await nav(s.page, 'plan');
     assert.ok((await spring.innerText()).includes(a.title), 'the board shows what is on the schedule'); assert.ok(titles((await byTerm(s.page))[next]).includes(a.g));
     // there and back: to the classes, over to the week, and home to the same term
-    await spring.getByRole('link', { name: new RegExp(`^Add (a course|[\\d.]+ more units?) to ${data.nextTerm.label}`) }).click(); await s.page.waitForFunction(() => location.hash.startsWith('#/next')); await t.ready(s.page); const back = s.page.getByRole('link', { name: 'Back to My plan' }); await back.waitFor();
+    await spring.getByRole('link', { name: new RegExp(`^Add (a course|[\\d.]+ or more units) to ${data.nextTerm.label}`) }).click(); await s.page.waitForFunction(() => location.hash.startsWith('#/next')); await t.ready(s.page); const back = s.page.getByRole('link', { name: 'Back to My plan' }); await back.waitFor();
     await nav(s.page, ''); await back.click(); await spring.getByRole('link', { name: 'See my schedule' }).waitFor(); await s.page.waitForFunction(() => document.activeElement?.closest('.plan-term.next')); assert.equal(await s.page.locator('.plan-back').count(), 0);
     await nav(s.page, 'next'); assert.equal(await back.count(), 0, 'only after a trip from My plan');
   },

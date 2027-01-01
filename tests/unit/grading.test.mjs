@@ -31,9 +31,9 @@ test('a course that is graded in some years only is not counted as sure, and the
   const v = reqsView(s, D); assert.ok(v.rows.some((x) => x.id === 'graded'), 'in the open, not in the fold'); assert.equal(ruleOf(i).met, false); assert.match(v.sum, /not certain/);
   assert.match(i.courses.find((c) => c.title === 'Aggregate Litigation').why, /^Credit\/fail in some years, so it may not count$/); assert.equal(resolve({ g, tag: 'saw' }, S, D).gm, 1, 'a student who writes that paper in it gets a grade');
 });
-test('12 to 16 units a term: the terms that differ are named, and an empty one too', () => {
-  const load = (plan, p) => { const i = reqsView(state(plan, p), D).totals.find((x) => x.id === 'load'); return i && { ...ruleOf(i), list: i.list }; }, c = (u) => [{ g: null, custom: 'A', kind: 'outside', u }];
-  const a = load({ 202701: c(14), 202703: c(10), 202801: c(12), 202803: c(18) }); assert.equal(a.why, 'Fall 2027 has 10 and Fall 2028 has 18. Spring 2029 is empty'); assert.equal(a.met, false); assert.deepEqual(a.list.slice(1), ['Fall 2027: 10 units, 2 more needed', 'Spring 2028: 12 units', 'Fall 2028: 18 units, 2 too many', 'Spring 2029: needs at least 12']);
+test('12 to 16 units a term: a term that breaks the rule is named, and what is not planned yet is one sum', () => {
+  const load = (plan, p) => { const i = reqsView(state(plan, p), D).totals.find((x) => x.id === 'load'); return i && { ...ruleOf(i), list: i.list }; }, c = (u) => [{ g: null, custom: 'A', kind: 'class', u }];
+  const a = load({ 202701: c(14), 202703: c(10), 202801: c(12), 202803: c(18) }); assert.equal(a.why, 'Fall 2028 has 18. 12 units still to plan'); assert.equal(a.met, false); assert.deepEqual(a.list.slice(1), ['Fall 2027: 10 units, 2 more needed', 'Spring 2028: 12 units', 'Fall 2028: 18 units, 2 too many', 'Spring 2029: needs at least 12']);
   const ok = load({ 202701: c(14), 202703: c(12), 202801: c(12), 202803: c(13), 202901: c(16) }); assert.deepEqual([ok.met, ok.mine, ok.why, ok.text], [true, '12 to 16', '', 'Take 12 to 16 units in every term after the first.']);
 });
 test('near the end the headline names what is not certain', () => {

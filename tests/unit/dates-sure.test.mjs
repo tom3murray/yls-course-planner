@@ -19,7 +19,7 @@ test('a first paper that is not certain leaves the date of the second where it w
     assert.equal(v.papers.text, `Finish one of your two papers by August 1, 2028, the other by the end of Spring 2029. ${g} is not certain to be the first.`); assert.match(ruleOf(wd).text, /by August 1, 2028\.$/); assert.equal(ruleOf(wd).why, 'Not certain'); assert.equal(ruleOf(wd).met, false);
   }
   const ok = view({ [F2]: [e('Paper', 'saw')] }); assert.ok(inTime(row(ok, 'sp'), F3), 'a sure one frees the other'); assert.match(row(ok, 'sp').sub, /^Due by the end of Spring 2029, once your first paper is done by August 1, 2028$/); assert.match(ruleOf(item(ok, 'writingdeadline')).text, /by August 1, 2028\.$/); assert.ok(['', 'If the professor agrees'].includes(ruleOf(item(ok, 'writingdeadline')).why));
-  const second = view({ [F2]: [e('Asked Paper', 'saw')], [S2]: [e('Paper', 'sp')] }); assert.equal(item(second, 'writingdeadline').sure, true, 'either of the two can be the first'); assert.equal(second.papers, null);
+  const second = view({ [F2]: [e('Asked Paper', 'saw')], [S2]: [e('Paper', 'sp')] }); assert.equal(item(second, 'writingdeadline').sure, true, 'either of the two can be the first'); assert.equal(second.papers.text, 'Finish one of your two papers by August 1, 2028, the other by the end of Spring 2029.', 'the dates stay until one paper is done');
 });
 test('the first paper stays due next semester until it is sure, and a term away brings its date nearer', () => {
   const now = (plan, p = L2) => dueNow(mk({ ...done2, ...plan }, p), D).items.map((i) => i.id); assert.deepEqual(now({}), ['writingdeadline']); assert.deepEqual(now({ [X]: [e('Asked Paper', 'saw')] }), ['writingdeadline']); assert.deepEqual(now({ [X]: [e('Paper', 'saw')] }), []);

@@ -78,7 +78,7 @@ test('a past term without entries uses its schedule, and picks before the start 
   s.profile.start = '202703'; assert.equal(effectiveTerm(s, '202701', E).origin, 'before'); assert.equal(audit(s, E).items[0].have, 0); assert.equal(audit(s, E).items[0].planned, 17);
 });
 test('open slots ask to be kept graded instead of showing a shortfall', () => {
-  const open = (u) => ({ g: null, custom: 'Open slot: a class you choose later', u }), i = item(st({ 202601: [{ g: 'crim' }, open(9)] }), 'graded2'); assert.equal(i.status, 'ontrack'); assert.match(i.text, /Keep 6 of your 9 units without a chosen class graded/);
+  const open = (u) => ({ g: null, custom: 'Open slot: a class you choose later', u }), i = item(st({ 202601: [{ g: 'crim' }, open(9)] }), 'graded2'); assert.equal(i.status, 'ontrack'); assert.match(i.text, /At least 6 of your 9 units that are not in our list must have been graded\./);
 });
 test('variable units read as a range in the total', () => { const i = item(st({ 202703: [{ g: 'flex' }] }), 'units'); assert.deepEqual([i.planned, i.hi], [2, 21]); assert.match(i.text, /^19–21 of 83/); });
 test('unmet items say which courses fix them, and gaps fit the student', () => {

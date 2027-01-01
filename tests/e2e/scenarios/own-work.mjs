@@ -31,7 +31,7 @@ export default {
     const o = data.offerings.filter((x) => x.t === next && !x.hid && x.u && !x.u2 && !x.pair && !x.yl && !x.req.includes('first')), sum = (l) => l.reduce((n, x) => n + x.u, 0), c = []; for (const x of o) if (sum(c) + x.u <= 11 && sum(c) + x.u !== 10 && !c.some((z) => z.g === x.g)) c.push(x); assert.equal(sum(c), 11);
     const state = { v: 1, profile: { start: F(-2), grad: next, joint: false, credit: { units: 71 } }, plan: {}, sched: { [next]: { active: 0, list: [{ name: 'A', picks: c.map((x) => x.crn) }] } } };
     const s = await t.open({ state }), p = s.page; await s.goto('plan'); const col = p.locator(`[data-term="${next}"]`); assert.match(await col.innerText(), /11 units of at least 12/);
-    assert.equal(await col.getByRole('link', { name: /^Add 1 more unit/ }).getAttribute('href'), '#/next/units=1');
+    assert.equal(await col.getByRole('link', { name: /^Add 1 or more units/ }).getAttribute('href'), '#/next/units=1');
     await col.getByRole('button', { name: /^Add research or other work/ }).click(); await pane(p).getByRole('spinbutton', { name: 'Units' }).fill('1'); await pane(p).getByRole('button', { name: 'Add', exact: true }).click(); await col.getByText('Supervised research').waitFor();
     assert.match(await col.innerText(), /\n12 units/); await nav(p, ''); assert.match(await mainText(p), /12 units/); assert.doesNotMatch(await mainText(p), /of at least 12/);
   },

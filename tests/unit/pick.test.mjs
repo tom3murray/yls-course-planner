@@ -49,6 +49,7 @@ test('the summary counts every line once', () => {
   assert.equal(say({ have: 17, planned: 66 }, [], row('ontrack')), 'Everything you need is planned'); assert.equal(say({ have: 17, planned: 66 }, [], row('ontrack', { unsure: 'x' })), 'All planned, but 1 requirement is not certain');
   assert.equal(say({ have: 83, planned: 0 }, [], row('done'), row('over')), 'Everything is done, 1 over the limit');
   assert.equal(summary({ units: { need: 83, have: 17, planned: 66 }, open: [], rest: [row('ontrack')], low: '202901' }), 'All planned, but Spring 2029 is under 12 units');
+  assert.equal(summary({ units: { need: 83, have: 17, planned: 66 }, open: [], rest: [row('ontrack')], high: '202703', low: '202801' }), 'All planned, but Fall 2027 is over 16 units and Spring 2028 is under 12', 'both terms, not only one');
 });
 test('regular means a semester one can count on', () => {
   const of = (...ts) => regularity({ off: ts.map((t) => ({ t })) }, D).regular;

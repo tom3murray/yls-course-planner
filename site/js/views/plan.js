@@ -12,11 +12,11 @@ import { examsOf, sizeBrief, sizeIn } from '../lib/usual.js';
 import { keptLine } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
 import { missingPre, preText, sameWords } from '../lib/relations.js';
-import { audit, ONE_OF, paperRecord, repeats, tooFew } from '../lib/requirements.js';
+import { audit, ONE_OF, paperRecord, repeats, resolve, tooFew } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
 import { cameFor, cardLine, classNow, homeward, openPlan, recordLink, removedText, saidAfter, sayEnrolled, sheetFoot, skips, spanWords, standing, whenChoice, whoLine, whoTeaches, whoThen, withNext } from '../components/addplan.js';
 import { historyGrid } from '../components/history.js';
-import { dependsOn, lineOf, reopened, reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
+import { countsFor, dependsOn, lineOf, reopened, reqsPanel, reqsView, nameOf, courseList } from '../components/reqs.js';
 import { creditFail, loadsOf, offLoad, overfull } from '../lib/rules.js';
 import { askPaper, COUNTS_SHORT, metTogether, oneNote, rareWant, REPEATS } from '../lib/plannotes.js';
 import { reqsSheet } from '../components/reqssheet.js';
@@ -191,7 +191,7 @@ export function mount(el, { D, store }) {
         !e.g ? h('label', 'Units', h('input.input', { type: 'number', min: 0, max: 16, step: 0.5, value: String(u.v), 'data-k': 'u', onChange: (ev) => keep((x) => { x.u = Math.min(16, Math.max(0, +ev.target.value || 0)); }) }))
           : u.lo !== u.hi && h('label', 'Units', h('select.input', { 'data-k': 'u', onChange: (ev) => save((x) => { ev.target.value ? (x.u = +ev.target.value) : delete x.u; }) }, unitOptions(e, u, 'Not decided: '))),
         !room && h('label', 'Counts for', h('select.input', { 'data-k': 'tag', onChange: (ev) => { const v = ev.target.value; save((x) => { v ? (x.tag = v) : delete x.tag; }); } }, h('option', { value: '' }, 'Best fit for my degree'), Object.entries(COUNTS).map(([k, t]) => h('option', { value: k, selected: e.tag === k }, t)))));
-      const set = [!room && e.tag && COUNTS_SHORT[e.tag], e.u != null && u.lo !== u.hi && P.rangeText(u.v)].filter(Boolean).join(', '); // what the student has chosen shows while the options are closed
+      const half = g && P.halfWith(e, list(term), D), set = [!room && (e.tag ? COUNTS_SHORT[e.tag] : g && countsFor([e, half].filter(Boolean).map((x) => resolve(x, term, D)), reqsView(S(), D).items, D)), e.u != null && u.lo !== u.hi && P.rangeText(u.v)].filter(Boolean).join(', '); // what the student has chosen shows while the options are closed
       mountIn(body,
         !chooses && notices,
         g && secs.length > 1 && !next && h('fieldset.plan-secs', h('legend', 'Professor and section'), secs.map((s) => h('label', h('input', { type: 'radio', name: 'plan-sec', 'data-k': 's' + s.crn, checked: s.crn === e.crn, onChange: () => save((x) => { x.crn = s.crn; }) }), h('span', h('strong', s.prof.join(', ') || `Section ${s.sec}, professor not posted`), h('span.muted.small', [part(s), meets(s.m)].filter(Boolean).join(' · ')), evalBadge(s))))),
@@ -275,7 +275,7 @@ export function mount(el, { D, store }) {
     const need = !first && l.length > 0 && hi < P.LOW, over = ph !== 'taken' && !first && lo > P.HIGH, low = ph === 'taken' && need;
     const msgs = ph === 'next' ? [] : [...warns.map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w) && !(ph === 'taken' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats
     const ask = either(term); if (ph === 'taken' && (lo !== hi || (ask && l.length)) && !offered.has(term)) { offered.add(term); opened.add(term); } // a choice of units is waiting there
-    const adds = need ? `Add ${count(P.LOW - hi, 'more unit')}` : 'Add a course', props = (label) => ({ 'data-f': term + '|add', 'aria-label': `${label} ${name}` });
+    const adds = need ? `Add ${P.LOW - hi} or more units` : 'Add a course', props = (label) => ({ 'data-f': term + '|add', 'aria-label': `${label} ${name}` });
     return h('section.plan-term.' + ph + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'data-term': term, 'data-empty': !l.length, 'data-open': ph !== 'taken' || opened.has(term), 'aria-label': name },
       head(h('span.plan-sum' + (over ? '.is-over' : ''), !l.length && ph !== 'taken' && !first && `At least ${P.LOW} units`, l.length > 0 && [either(term) ? 'One class to confirm' : P.rangeText(lo, hi), need && ph !== 'taken' && ` of at least ${P.LOW}`, ph === 'next' && waitText(S(), D, { lo, hi }), over && `, over the maximum of ${P.HIGH}`, ph !== 'taken' && !first && examsOf(l, term, D).replace(/^./, ', $&')])),
       ph === 'taken' && l.length > 0 && btn('.link.plan-peek.no-print', opened.has(term) ? 'Hide courses' : `Show ${count(P.courseCount(l, D), 'course')}`, () => { opened.has(term) ? opened.delete(term) : opened.add(term); render(); }, { 'data-f': term + '|peek', 'aria-expanded': String(opened.has(term)) }),

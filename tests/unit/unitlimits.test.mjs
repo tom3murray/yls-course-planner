@@ -10,8 +10,8 @@ const five = (...u) => Object.fromEntries(['202701', '202703', '202801', '202803
 test('how much may be credit/fail is one line of its own, from an empty plan to a full one', () => {
   assert.equal(missing(graded(me({}))), '15 left. At least 51 units must be graded');
   const full = me(five([e(10, 'outside'), e(3)], [e(13)], [e(13)], [e(14)], [e(14)])), i = graded(full); assert.equal(i.free, 16, '67 units after the first term, 51 of them graded'); assert.match(missing(i), /^16 left/, 'it does not go away when the plan is full');
-  assert.match(creditFail(i).long, /^Of your 67 units after the first term, at least 51 must be graded\. That leaves room for 16 credit\/fail\. You have 57 units without a chosen class: keep 41 of them graded\.$/);
-  assert.match(sheetRows(full, D).rules.find((r) => r.id === 'graded').text, /16 credit\/fail left$/, 'on paper too');
+  assert.match(creditFail(i).long, /^Of your 67 units after the first term, at least 51 must be graded\. That leaves room for 16 credit\/fail\. Your 57 units without a chosen class are not counted as either yet\.$/);
+  assert.match(sheetRows(full, D).rules.find((r) => r.id === 'graded').text, /Met if no more than 16 units are credit\/fail$/, 'on paper too');
 });
 test('what is left and what is missing always agree: left is never claimed where the rule cannot be met', () => {
   const all = D.groups.filter((x) => x.off?.length && !x.yl && !x.off.at(-1).req.includes('first') && !x.off.at(-1).req.includes('rg') && resolve({ g: x.id }, '202703', D).gm === 3 && resolve({ g: x.id }, '202703', D).kind === 'class').map((x) => ({ g: x.id })); assert.ok(all.length > 14);

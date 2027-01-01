@@ -48,7 +48,7 @@ test('an open line says what is missing in a few words', () => {
   const paper = (t, u) => state({ [t]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'saw', u }] });
   assert.equal(of(reqsView(paper(at(1) + '03', 2), D), 'saw'), '1 more unit'); assert.match(of(reqsView(paper(at(3) + '01', 3), D), 'writingdeadline'), /^Spring \d+ is too late: due by August 1, /);
   const one = reqsView(paper(at(1) + '03', 3), D); assert.match(one.papers.text, /^Finish one of your two papers by August 1, \d+, the other by the end of Spring \d+\.$/, 'a paper that is only planned moves no date'); assert.equal(of(one, 'sp'), 'One more paper, 2 units');
-  const both = paper(at(1) + '03', 3); both.plan[at(3) + '01'] = [{ g: null, custom: 'Paper two', kind: 'research', tag: 'sp', u: 2 }]; assert.equal(reqsView(both, D).papers, null, 'both planned, and the first is in time');
+  const both = paper(at(1) + '03', 3); both.plan[at(3) + '01'] = [{ g: null, custom: 'Paper two', kind: 'research', tag: 'sp', u: 2 }]; assert.match(reqsView(both, D).papers.text, /^Finish one of your two papers by August 1, \d+, the other by the end of Spring \d+\.$/, 'both planned: the dates still hold');
   const done = reqsView(state({}, { credit: { saw: true } }), D); assert.equal(done.papers, null); assert.match(of(done, 'sp'), /^One more paper, 2 units, by the end of Spring \d+$/, 'the date of the second moves once the first is done');
 });
 test('only what can run in time meets a requirement', () => {
