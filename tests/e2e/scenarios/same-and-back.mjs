@@ -42,7 +42,7 @@ export default {
     const plan = { 202703: [{ g: 'evidence', prof: 'Dan Kahan' }, { g: 'antitrust' }], 202801: [{ g: 'administrative-law' }, { g: 'professional-responsibility' }, { g: 'criminal-law-and-administration', prof: 'Dan Kahan' }] }, s = await t.open({ state: student(plan, [law.crn]), width: 1440 }), p = s.page; await s.goto('plan');
     await p.locator('.plan-sub', { hasText: '34 enrolled' }).first().waitFor(); const numbers = (l) => l.map((x) => x.replace(/^.*?units? · /, '').replace(/ · .*/, '').match(/\d+/g)?.join()), cards = numbers(await p.locator('.plan-term:not(.taken) .plan-sub:not(.plan-print)').allInnerTexts()); assert.ok(cards.length === 6);
     const { encodeShare } = await import('../../../site/js/lib/share.js'); await t.nav(p, 's/' + await encodeShare({ kind: 'plan', start: '202603', grad: '202901', plan: { ...plan, [next]: [{ g: law.g, crn: law.crn }] } }));
-    await p.locator('.shared-board li', { hasText: '34 enrolled' }).first().waitFor(); assert.deepEqual(numbers(await p.locator('.shared-board li .small.muted').allInnerTexts()).sort(), cards.sort());
+    await p.locator('.shared-board li', { hasText: '34 enrolled' }).first().waitFor(); assert.deepEqual(numbers(await p.locator('.shared-board .panel:not(.is-past) .shared-says').allInnerTexts()).sort(), cards.sort());
   },
   async 'next semester on the course page, in the pane and in the window says how one gets in now'(t) {
     const s = await t.open({ state: student({}, [law.crn]), width: 1440, height: 900 }), p = s.page, said = /You can (still )?add (this class|classes)|Bidding (runs|is)|Add\/drop ended/; await s.goto('course/administrative-law'); await p.locator('.course-side').getByText(said).waitFor();

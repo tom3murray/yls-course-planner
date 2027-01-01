@@ -1,4 +1,3 @@
-main .page .printed-by{display:none;margin-top:var(--s4);font-size:9pt}@media print{main .page .printed-by{display:block}}
 /* Past offerings table (components/offered.js). Its own width decides between a table and cards, so it also fits a dialog. In em, so that larger letters count too. */
 .past{display:block;container:past/inline-size}
 .past table{font-size:15px;line-height:1.4}
@@ -32,5 +31,5 @@ main .page .printed-by{display:none;margin-top:var(--s4);font-size:9pt}@media pr
 .past.past tbody .past-class{order:0;flex:1 0 100%;color:var(--ink);font-size:16px}.past.past-by-class tbody .past-term{font-size:15px}.past-by-class tbody tr::before{content:"";order:4;flex:1 0 100%}
 }}
 @media screen{.past .is-rest.is-rest{display:none}}
-@media print{.past.past table{font-size:8pt}.past.past .past-with,.past.past .past-with *{font-size:7.5pt;line-height:1.3}.past.past :is(tbody th,.past-n strong){font-size:inherit}.past.past :is(th,td){padding:3.5px 8px 3.5px 0;line-height:1.3;white-space:normal!important;min-width:0}.past.past thead th{font-size:7.5pt;vertical-align:bottom}.past.past .past-n .past-quiet{white-space:nowrap!important}.past.past .past-class{width:30%}.past.past :is(.past-term,.past-meets span){white-space:nowrap!important}}
+@media print{.past.past table{font-size:8pt}.past.past .past-with,.past.past .past-with *{font-size:7.5pt;line-height:1.3}.past.past :is(tbody th,.past-n strong){font-size:inherit}.past.past :is(th,td){padding:3.5px 8px 3.5px 0;line-height:1.3;white-space:normal!important;min-width:0}.past.past thead th{font-size:7.5pt;vertical-align:bottom}.past.past .past-n .past-quiet{white-space:nowrap!important}.past.past .past-class{width:25%}.past.past .past-type{min-width:74pt}.past.past :is(.past-term,.past-meets span){white-space:nowrap!important}}
 @media(min-width:761px){.past-with a{padding-block:1px 5px;outline-offset:0}}

@@ -10,3 +10,4 @@
 @media(max-width:760px){.profs .prof-cols.prof-cols{display:none}.profs .prof-row,.prof-row ul{display:block}.prof-row li{grid-template-columns:minmax(0,1fr) auto;gap:0 var(--s3)}.prof-row p{display:block;font-size:14px;white-space:nowrap;text-overflow:ellipsis}.prof-also{position:static;width:auto;height:auto;clip-path:none}}
 /* About this site */
 @media(min-width:1000px){.about-parts{display:grid;grid-template-columns:repeat(2,minmax(0,68ch));gap:var(--s2) var(--s6);justify-content:space-between}}.about section{margin-top:var(--s4)}.about section p{font-size:15px;margin-bottom:var(--s2)}
+@media print{.prof-page .prof-next{margin:3mm 0 2mm}.prof-terms{gap:3mm 5mm}.prof-terms h2{font-size:10.5pt;margin:0 0 1mm}.prof-terms li{padding:1mm 0;font-size:9pt;line-height:1.3}.prof-terms p{font-size:8.5pt;line-height:1.3}.prof-page>h2{font-size:10.5pt;margin:3mm 0 1mm}.prof-page .evals-line{display:none}}

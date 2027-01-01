@@ -1,10 +1,13 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
 import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
-import { andList, brief, termLabel, seasonOf, timeRange, DAYS_LONG, meets } from '../lib/format.js';
+import { andList, brief, date, lastName, termLabel, timeRange, DAYS_LONG } from '../lib/format.js';
 import * as P from '../lib/planops.js';
-import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { cardLine } from '../components/addplan.js';
-import { ONE_OF } from '../lib/requirements.js';
+import { audit } from '../lib/requirements.js';
+import { COUNTS_SHORT, shownNotes } from '../lib/plannotes.js';
+import { reqsSheet } from '../components/reqssheet.js';
+import { loadDesc } from '../lib/data.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
 import { loadOld } from '../lib/old.js';
@@ -12,11 +15,10 @@ import { keepFriend } from '../lib/friend.js';
 import { blank } from '../lib/store.js';
 import { schoolYear, yearText } from '../components/history.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
-import { totals, conflicts, withUnits } from '../lib/schedule.js';
+import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, shortTitle } from '../components/week.js';
-import { openOffering, classTable, byExam, withCatches } from '../components/offer.js';
+import { openOffering, classTable, asLines, byExam, examPeriod, withCatches } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
-import { missingPre, preText, repeatOf } from '../lib/relations.js';
 
 // Weekday gaps of an hour or more, 8:30 AM to 6:30 PM, when neither list has class.
 function freeTime(list) {
@@ -52,11 +54,15 @@ function schedule(el, { D, store, data, link }) {
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
   const gone = crns.length - list.length;
   if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
-  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), clashes = conflicts(list), wide = matchMedia('(min-width:1000px)');
+  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [examPeriod(list), ...examDays(list).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
+  // What is wrong with it, in the words of the owner's own page: two classes that clash in class, in the exam or in both.
+  const pairs = new Map(), pair = (a, b) => { const k = [a.id, b.id].sort().join(), x = pairs.get(k) ?? { a, b }; pairs.set(k, x); return x; };
+  for (const [a, b] of conflicts(list)) if (a.g !== b.g) pair(a, b).meet = true; for (const { k, a, b } of examIssues(list)) if (k === 'overlap' && a.g !== b.g) pair(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });
+  const clashes = [...pairs.values()].map(({ a, b, meet, exam }) => `${brief(a.title)} and ${brief(b.title)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`);
   const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store }) });
   const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
   const table = h('div'), drawTable = () => mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, label: 'Classes' }));
-  const head = h('div.next-acts'), tells = copyWords(list.length, data.by);
+  const head = h('div.next-acts'), tells = copyWords(rows.length, data.by);
   const same = () => { const l = store.schedOf(term).list, key = (c) => [...c].sort().join(); return l.findIndex((x) => key(x.picks) === key(list.map((o) => o.crn))); };
   function drawActs() { // once it is among the student's own schedules, the way there takes the place of the copy
     const own = store.picksOf(term).length > 0, at = same(), had = head.contains(document.activeElement); tells.hidden = at >= 0;
@@ -89,12 +95,12 @@ function schedule(el, { D, store, data, link }) {
     dialog('Which schedule should it replace?', (close) => h('div.stack', h('p', 'All your schedules have classes. The one you choose is replaced, and you can undo that.'), l.map((x, k) => h('button.btn', { type: 'button', onClick: () => { close(); copy(k); } }, `${store.schedLabel(term, k)}, ${x.picks.length} ${x.picks.length === 1 ? 'class' : 'classes'}`))));
   }
   mountIn(el, h('div.page.shared.next',
-    h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), ` in ${list.length} ${list.length === 1 ? 'class' : 'classes'}`)),
+    h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', total), aside.replace(/\. Choose units.*/, ''))),
       head),
     isNew(store) && h('p.shared-what.no-print', SITE, !over && tells),
     over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
-    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${brief(a.title)} and ${brief(b.title)} meet at the same time.`)))),
-    wk.el, h('section.next-mine', h('h2', 'Classes'), table), isNew(store) && h('p.muted.no-print', YOURS)));
+    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map((c) => h('li', icon('warn'), h('p', c)))),
+    wk.el, h('section.next-mine', h('header', h('h2', 'Classes'), when && h('p.muted.small', when)), table), isNew(store) && h('p.muted.no-print', YOURS)));
   if (term === D.next && same() < 0) keepFriend({ term, by: data.by, link });
   drawTable(); withCatches().then(drawTable, () => {}); drawActs(); const off = store.subscribe(drawActs);
   fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
@@ -103,24 +109,12 @@ function schedule(el, { D, store, data, link }) {
 
 function plan(el, { D, store, data }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
-  // The same words and numbers as on the cards of My plan (cardLine). A finished class says how many it had.
-  const words = (e, t, half) => {
-    const o = P.offeringOf(e, t, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next && o ? [o.prof.join(', '), sizeOf(o, D)?.n && `${sizeOf(o, D).n} enrolled`].filter(Boolean).join(', ') : '';
-    return [P.rangeText(sum('v'), sum('max')), past || cardLine(e, t, D) || (e.g ? '' : P.KINDS[e.kind]), o && t === next && meets(o.m)].filter(Boolean).join(' · ');
-  };
-  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D, [], theirs) ?? P.unsureIn(e.g, t, D, theirs)); // as on the cards of My plan
-  const warn = (text, sr) => h('div.plan-clash', icon('warn'), h('span', sr && h('span.sr-only', sr), text));
-  const flag = (e, t) => { // what a later term still has to settle, as on the cards of My plan: the semester, a repeat, a course that must come first
-    const c = clash(e, t); if (c) return warn(c.short, 'Check the semester: '); if (!e.g || t === 'room' || t <= next || !D.group.has(e.g) || t === data.start) return null;
-    const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D); return rep && !D.group.get(e.g).yl ? warn(`Repeats ${termLabel(rep)}`) : pre.length ? warn(preText(as, pre, D)) : null;
-  };
-  const later = [], line = (e, t, more, half) => { const el = h('div.small.muted'), fill = () => { const w = words(e, t, half); el.classList.toggle('is-bare', !w.includes(' · ') && !more); mountIn(el, w, more); }; fill(); later.push(fill); return el; };
-  if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});
   // The same checklist the student sees, worked out from what the link holds. Read only.
-  const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan;
+  const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan; { const l = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean); if (l.length) theirs.sched[next] = { active: 0, list: [{ name: 'A', picks: l }] }; } // their classes of next semester, so that a clash is said here too
   const see = (id) => { const v = reqsView(theirs, D), i = [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); dialog(nameOf(i), h('div.stack', h('p', i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true }).el;
   const room = (data.room ?? []).filter((e) => !e.g || D.group.has(e.g)).map((e) => ({ ...e, season: e.season ?? (e.g ? P.seasonFor(e.g, D) : 'either') })); // a link from before the groups names no semester
+  for (const e of room) if (e.g) theirs.interest[e.g] = 'want'; Object.assign(theirs.prefs, { room, season: Object.fromEntries(room.filter((e) => e.g).map((e) => [e.g, e.season])) }); // the checklist says what is on the list, as the owner's does
+  const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true }).el;
   const canCopy = open.length > 0 || room.length > 0;
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
@@ -159,22 +153,29 @@ function plan(el, { D, store, data }) {
   const mine = canCopy && own(); drawActs(false);
   const years = P.yearsOf(every, data.profile?.transfer), sure = (t) => !(t === data.start && !data.profile?.transfer && P.asksEither(t, data.plan[t] ?? []));
   const unitsIn = (t) => P.rangeText(P.totalUnits(data.plan[t], t, D), P.maxUnits(data.plan[t], t, D));
-  const yearUnits = (y) => { const l = y.terms.filter((t) => data.plan[t]?.length); return l.length > 1 && l.every(sure) && P.rangeText(...[P.totalUnits, P.maxUnits].map((f) => l.reduce((n, t) => n + f(data.plan[t], t, D), 0))); };
-  // A clinic is one course, its seminar with its fieldwork.
-  const row = (e, t, l, more) => { if (P.isTucked(e, l, D)) return null; const half = P.halfWith(e, l, D); return h('li', h('strong', half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), line(e, t, more, half), flag(e, t)); };
+  // A course as on the card of My plan: its name and units, who and how many, and what speaks against the semester. A clinic is one course, its seminar with its fieldwork.
+  const row = (e, t, l) => { if (t === 'room' || t >= next ? P.isTucked(e, l, D) : false) return null; const half = (t === 'room' || t >= next) && P.halfWith(e, l, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next ? P.offeringOf(e, t, D)?.prof ?? [] : [], from = e.g && t !== 'room' && t >= next && P.startOf(theirs, e.g, t, D);
+    const says = from ? `Second term, from ${termLabel(from)}` : [cardLine(e, t, D), (!e.g || !cardLine(e, t, D)) && e.tag && !COUNTS_SHORT[e.tag].endsWith(e.custom) && COUNTS_SHORT[e.tag]].filter(Boolean).join('. '), [n, word] = P.rangeText(sum('v'), sum('max')).split(' ');
+    return h('li', h('div.shared-line', h('span', h('strong', half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), past.length > 0 && h('span.muted.small', ` ${past.map(lastName).join(', ')}`)), ' ', h('span.shared-u', n, h('span.sr-only', ` ${word}`))),
+      says && h('span.shared-says', says, ' '), shownNotes(e, t, theirs, D).map((x) => (x.clash ? h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', 'Check the semester: '), x.text)) : h('span.plan-flag', x.text)))); };
+  // What My plan says of a whole term: under 12 units, over 16, and a rule it breaks. A course that repeats says so itself.
+  const first = (t) => t === data.start && !data.profile?.transfer, thin = (t, l) => t >= next && !first(t) && P.maxUnits(l, t, D) < P.LOW, rules = () => new Map(data.start ? audit(theirs, D).terms.map((x) => [x.code, x.warnings]) : []); let warned = new Map();
+  const termSays = (t, l) => { const n = P.totalUnits(l, t, D); return [t >= next && !first(t) && n > P.HIGH && `${n} units is over the ${P.HIGH}-unit maximum.`, ...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
   const column = (t) => { const l = data.plan[t] ?? [], cls = '.is-' + ({ '02': 'summer', '03': 'fall' }[t.slice(4)] ?? 'spring');
     if (!l.length) return h('section.panel.is-none' + cls, h('header', h('h3', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
-    return h('section.panel' + cls, h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? unitsIn(t) : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}${t >= next && ['saw', 'sp'].includes(e.tag) ? ', if the professor agrees' : ''}`))));
+    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of at least ${P.LOW}` : ''}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
   };
+  const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
+      room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet. In each semester, the first choice is on top.'),
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
+  draw(); const again = () => el.contains(board) && draw(); if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what.no-print', SITE, canCopy && tells),
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
     terms[0] < next && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.'),
-    h('div.shared-plan', panel, h('div.shared-terms', h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0]))), h('span.small.muted', [data.start && yearText(schoolYear(y.terms[0])), yearUnits(y)].filter(Boolean).join(', '))), y.terms.map(column)))),
-      room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet, first choices on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))) ),
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS)));
+    h('div.shared-plan', panel, board), sheet,
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS)));
   return { space: 'long' };
 }

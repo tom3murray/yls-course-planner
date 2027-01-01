@@ -206,7 +206,6 @@ export function leaveRoom(state, g, D) {
 // What the student hopes for, in words. A paper or a reading has a supervisor.
 export const supervised = (e) => !e.g && (['research', 'reading'].includes(e.kind) || ['saw', 'sp'].includes(e.tag) || (!e.kind && /supervis|paper|writing/i.test(e.custom ?? '')));
 export const hopeText = (e) => (!e.prof ? '' : supervised(e) ? `Supervisor: ${e.prof}` : `Hoping for ${e.prof}`);
-export const likelyText = (e, term, D) => (e.g && term !== 'room' && term > D.next && !D.term.has(term) && D.group.has(e.g) ? `${chance(chanceIn(e.g, term, D))} in ${seasonOf(term)} (estimate)` : '');
 // Where a course is, for lists and filters: null, { term }, { term, taken: true }, or { want: true, season, rank } with rank 1 on top of its group (room: true, its older name, stays).
 let where = null; subscribe(() => { where = null; });
 export function whereIn(state, D) {

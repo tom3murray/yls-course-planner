@@ -418,7 +418,7 @@ export default {
   },
   async 'on a phone the folded requirements show no part of a list'(t) {
     const past = (u) => [{ g: null, custom: 'Classes', kind: 'class', u }], s = await t.open({ width: 390, height: 844, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202601: past(14), 202603: past(14) } } }); await s.goto('plan');
-    const rows = s.page.locator('.reqs-body .reqs-row:visible'); assert.equal(await rows.count(), 0); assert.equal(await s.page.locator('.reqs-now .reqs-row:visible').count(), 2, 'the paper that is due soon shows without a press'); await s.page.getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await s.page.locator('.reqs-sum').innerText()).match(/^\d+ units and (\d+) requirements still needed$/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-row[data-s=short]:visible').count(), n, 'the sentence counts every open line');
+    const rows = s.page.locator('.reqs-body .reqs-row:visible'); assert.equal(await rows.count(), 0); assert.equal(await s.page.locator('.reqs-now .reqs-row:visible').count(), 2, 'the paper that is due soon shows without a press'); await s.page.locator('.reqs').getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await s.page.locator('.reqs-sum').innerText()).match(/^\d+ units and (\d+) requirements still needed$/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-row[data-s=short]:visible').count(), n, 'the sentence counts every open line');
   },
   async 'in a picker a course unfolds its history in its row, a term says what does not fit it, and the search field stays where it is'(t) {
     for (const width of [1440, 390]) {
@@ -442,11 +442,11 @@ export default {
       await dlg.getByRole('searchbox').fill('torts'); await li('Torts and Regulation').getByText('You took Torts and Regulation I in Fall 2026').waitFor(); assert.deepEqual(s.problems, []); await s.close();
     }
   },
-  async 'a shared plan and a printed one carry the list, the hoped-for professor, the supervisor and how likely a course is'(t) {
+  async 'a shared plan and a printed one carry the list, the hoped-for professor, and the supervisor, and the paper says of a course what the page says'(t) {
     const st = { ...OLD, prefs: { room: [{ g: 'evidence', prof: 'Hoped Person' }] }, plan: { 202703: [{ g: 'antitrust', prof: 'Some Professor' }, { g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' }] } }; delete (st.interest = { ...OLD.interest }).antitrust;
     const s = await t.open({ state: st }); await s.goto('plan'); const dlg = s.page.getByRole('dialog'), fall = s.page.getByRole('region', { name: 'Fall 2027' });
     await fall.getByRole('button', { name: /^My paper/ }).click(); await dlg.getByLabel('Supervisor').fill('Paper Person'); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.match(await fall.innerText(), /Supervisor: Paper Person/); assert.doesNotMatch(await fall.innerText(), /estimate/, 'the card stays short');
-    await s.page.emulateMedia({ media: 'print' }); const paper = await mainText(s.page); for (const x of [/Hoping for Some Professor/, /Supervisor: Paper Person/, /Fall 2027[^]*(Likely|Possible|Unlikely) \(estimate\)/, /Want to take[^]*Evidence[^]*Hoping for Hoped Person[^]*Copyright Law/]) assert.match(paper, x); await s.page.emulateMedia({ media: 'screen' });
+    await s.page.emulateMedia({ media: 'print' }); const paper = await mainText(s.page); for (const x of [/Hoping for Some Professor/, /Supervisor: Paper Person/, /Want to take[^]*Evidence[^]*Hoping for Hoped Person[^]*Copyright Law/]) assert.match(paper, x); assert.doesNotMatch(paper, /\(estimate\)/, 'one wording on the page, on paper and in a shared plan'); await s.page.emulateMedia({ media: 'screen' });
     await s.page.getByRole('button', { name: 'Share plan' }).click(); const url = await dlg.locator('input[readonly]').inputValue(), b = await t.open(); await b.goto(url.split('#/')[1]); const text = await mainText(b.page);
     for (const x of [/Hoping for Some Professor/, /Supervisor: Paper Person/, /Want to take[^]*Evidence[^]*Hoping for Hoped Person[^]*Copyright Law[^]*Goodman, \d+/]) assert.match(text, x);
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click(); await b.page.getByText(/joined your list “Want to take”/).waitFor(); assert.deepEqual((await stateOf(b.page)).prefs.room.map((e) => e.g), ['evidence', 'copyright-law']);

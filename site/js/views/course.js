@@ -2,7 +2,7 @@
 // Beside it is what one can do, under it what the course is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { andList, meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
-import { backLink, printedBy } from '../components/back.js';
+import { backLink } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
 import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepane.js';
@@ -153,7 +153,7 @@ export async function mount(el, { D, store, params }) {
       h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
       !first && what,
-      h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'My note')), note))), printedBy(D)));
+      h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'My note')), note)))));
 
   paint();
   const off = store.subscribe(() => { paint(); if (!typed) note.value = store.get().notes[g.id] ?? ''; });

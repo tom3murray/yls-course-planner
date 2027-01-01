@@ -79,7 +79,7 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 - An icon never repeats the word beside it. On a wide screen the tabs, Menu and buttons are words; the bar at the bottom of a phone keeps its icons.
 - A class is a fill with a slim bar in its color, everywhere: the week, the exams, classes without a set time, the table.
 - In the dark, what floats is lighter than the page. The filled button and the chosen place are the only bright areas.
-- An empty page says what to do next. The schedule prints with its classes and exams, on one page for a usual load.
+- An empty page says what to do next. The schedule prints with its classes and exams, on one page for a usual load. Its list adds what the small week leaves out on paper: the times and the class numbers. A plan prints on one page, Letter or A4, and a very full one in smaller letters; only when it cannot be read there does it take a second, which begins between two years or with Want to take. Under the terms stands each requirement, whether it is met, and the course and term that meet it, then the rules by units, such as graded units: what an adviser asks. A shared plan or schedule says of every course and term what its owner's own page says, in the same words, on screen and on paper.
 
 ## On a phone
 `css/phone.css`, `css/sheet.css` and `lib/phone.js` load on small and touch screens only, so a change there cannot reach a computer.

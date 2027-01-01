@@ -1,29 +1,62 @@
 import { lineOf } from '../../../site/js/lib/filters.js';
 import { assert, data, next, nextOfferings, stateOf } from '../helpers.mjs';
+import { lastName } from '../../../site/js/lib/format.js';
+import { roomOf } from '../../../site/js/lib/planops.js';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
 const plan = { 202603: ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i'], 202703: ['evidence', 'administrative-law', 'antitrust', 'international-law'], 202801: ['professional-responsibility', 'federal-courts', 'trial-practice', 'federal-income-taxation'], 202803: ['securities-regulation', 'family-law', 'intellectual-property'], 202901: ['bankruptcy', 'constitutional-litigation-seminar'] };
 const range = nextOfferings.find((o) => o.u2 && o.u2 > o.u && o.m.length && !o.pair), other = nextOfferings.find((o) => !o.u2 && o.m.length && !o.pair && o.g !== range.g), mine = [range, other];
 const full = () => ({ v: 1, profile: { start: '202603', grad: '202901', joint: false }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: mine.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } },
   plan: { ...Object.fromEntries(Object.entries(plan).map(([t, l]) => [t, l.map((g) => ({ g }))])), [next]: [{ g: range.g, crn: range.crn, live: 1, u: range.u2 }] } });
-const pages = async (p) => (await p.pdf({ format: 'Letter' })).toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+const pages = async (p, format = 'Letter') => (await p.pdf({ format })).toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+const first = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
+const picks = ['worker-and-immigrant-rights-advocacy-clinic-seminar', 'worker-and-immigrant-rights-advocacy-fieldwork', 'evidence', 'criminal-law-and-administration'].map((g) => data.offerings.find((o) => o.t === next && o.g === g));
+/** Five or more courses in every term, a professor hoped for in each, papers, research, a list of wishes. more: two more in each term, and a long list. */
+const crowded = (more) => {
+  const hope = (g) => ({ g, prof: data.group.get(g).off.at(-1).prof[0] }), extra = ['immigration-law', 'copyright-law', 'environmental-law', 'employment-law', 'legal-assistance-immigrant-rights-clinic-seminar', 'international-business-transactions'].filter((g) => data.group.has(g));
+  const s = { v: 1, profile: { start: '202603', grad: '202901', joint: false }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: picks.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } }, interest: {}, prefs: { room: [] },
+    plan: { 202603: first.map((g) => ({ g })), [next]: picks.map((o) => ({ g: o.g, crn: o.crn, live: 1 })), 202703: ['administrative-law', 'business-organizations', 'federal-income-taxation', 'immigration-law', 'evidence'].map(hope), 202801: ['criminal-procedure-investigation', 'trial-practice', 'intellectual-property', 'worker-and-immigrant-rights-advocacy-clinic-seminar', 'worker-and-immigrant-rights-advocacy-fieldwork'].map(hope),
+      202803: ['federal-courts', 'antitrust', 'first-amendment', 'securities-regulation'].map(hope).concat({ ...hope('international-law'), tag: 'sp' }), 202901: ['professional-responsibility', 'family-law', 'bankruptcy', 'constitutional-litigation-seminar'].map(hope).concat({ custom: 'Supervised research: the law of the administrative state in wartime', kind: 'research', u: 3, tag: 'saw', prof: 'Nicholas Parrillo' }) } };
+  const wants = more ? [...data.groups].filter((g) => g.offered.length > 4 && !Object.values(s.plan).flat().some((e) => e.g === g.id)).slice(0, 12).map((g) => g.id) : ['copyright-law', 'environmental-law'];
+  if (more) for (const t of ['202703', '202801', '202803', '202901']) s.plan[t].push(...extra.slice(4).map((g) => ({ g })));
+  wants.forEach((g, i) => { s.interest[g] = 'want'; s.prefs.room.push({ g, season: ['fall', 'spring', 'either'][i % 3] }); }); return s;
+};
+const linkOf = (s) => encodeShare({ kind: 'plan', start: s.profile.start, grad: s.profile.grad, profile: s.profile, plan: s.plan, room: roomOf(s, data), by: 'Maya' });
 const top = (p, sel) => p.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top);
 
 export default {
   async 'My plan on paper: every term before the checklist, on one page, also from a phone'(t) {
     for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state: full() }), p = s.page; await s.goto('plan'); assert.equal(await pages(p), 1, `one page at ${width}`);
       await p.emulateMedia({ media: 'print' }); assert.equal(await p.locator('.plan-term:visible').count(), 6, 'finished terms too'); assert.ok(await p.getByText('Contracts I', { exact: true }).isVisible());
-      assert.ok(await top(p, '.reqs-units') < await top(p, '.plan-term')); assert.ok(await top(p, '.plan-term[data-term="202901"]') < await top(p, '.reqs-h')); assert.ok(await p.getByText('Supervised Analytic Writing').first().isVisible(), 'the checklist is there, folded or not');
+      assert.ok(await top(p, '.reqs-units') < await top(p, '.plan-term')); assert.ok(await top(p, '.plan-term[data-term="202901"]') < await top(p, '.sheet-reqs')); assert.ok(await p.locator('.sheet-reqs').getByText('Supervised Analytic Writing').isVisible(), 'the requirements are there, folded or not');
       assert.equal(await p.locator('select:visible').count(), 0, 'no control on paper'); }
   },
-  async 'with Other rules open the paper names every rule, and no page is blank'(t) {
-    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state: full() }), p = s.page; await s.goto('plan'); if (width < 500) await p.locator('.reqs-peek').click(); await p.locator('.reqs details summary').click();
-      assert.ok(await pages(p) <= 2); await p.emulateMedia({ media: 'print' }); const rules = await p.locator('.reqs-rules .reqs-name').evaluateAll((l) => l.map((e) => [e.firstChild.textContent, e.getBoundingClientRect().height > 0])); assert.ok(rules.length >= 4); assert.ok(rules.every(([name, on]) => name && on));
-      const text = await p.locator('.reqs-rules').innerText(); assert.match(text, /Met by your plan: \d+ units, \d+ needed/); assert.doesNotMatch(text, /(\d+) of (\d+)/); }
+  async 'a full plan is one page too, Letter and A4, and the fullest two, with page 1 in use'(t) {
+    for (const width of [1280, 390]) for (const [more, most] of [[false, 1], [true, 2]]) { const me = crowded(more), s = await t.open({ width, height: 844, state: me }), p = s.page;
+      for (const route of ['plan', 's/' + await linkOf(me)]) { await s.goto(route); await p.locator('li', { hasText: '121 enrolled' }).first().waitFor(); for (const format of ['Letter', 'A4']) assert.equal(await pages(p, format), most, `${route.slice(0, 4)} ${width} ${format}`); } } // three pages meant a heading alone on the first
+  },
+  async 'the requirements on paper name the course and its term, and the graded units'(t) {
+    const s = await t.open({ state: crowded() }), p = s.page; await s.goto('plan'); await p.emulateMedia({ media: 'print' }); const row = (id) => p.locator(`.sheet-reqs [data-id="${id}"]`).innerText();
+    assert.match(await p.locator('.reqs-units').innerText(), /units, 83 needed/); assert.match(await row('pr'), /Planned[^]*Professional Responsibility, Spring 2029/); assert.match(await row('exp'), /Worker and Immigrant Rights Advocacy Clinic, Spring 2027 and Spring 2028/, 'a clinic with its fieldwork once');
+    assert.match(await row('graded'), /\d+ units, 51 needed/); assert.match(await row('saw'), /if the professor agrees: Supervised research, Spring 2029/); const all = await p.locator('.sheet-reqs').innerText(); assert.doesNotMatch(all, /[Oo]pen it|choose it here/); const ids = await p.locator('.sheet-reqs [data-id]').evaluateAll((l) => l.map((e) => e.dataset.id)); assert.equal(new Set(ids).size, ids.length); assert.ok(ids.length >= 11);
+    assert.equal(await p.locator('button:visible, .reqs-row:visible').count(), 0, 'no button on paper');
+  },
+  async 'a shared plan says of every course and term what My plan says'(t) {
+    for (const more of [false, true]) { const me = crowded(more), s = await t.open({ state: me }), p = s.page, squash = (l) => l.map((x) => x.replace(/\s+/g, ' ').trim());
+      const read = (sel, drop = '') => p.locator(sel).evaluateAll((l, drop) => l.map((e) => { const c = e.cloneNode(true); if (drop) c.querySelectorAll(drop).forEach((x) => x.remove()); return c.textContent; }), drop).then(squash);
+      await s.goto('plan'); await p.locator('li', { hasText: '121 enrolled' }).first().waitFor(); await p.waitForTimeout(400); const cards = await read('.plan-board li, .plan-wants li', 'select,.plan-print:not(.plan-u),.plan-move,.plan-grip'), sums = await read('.plan-sum'), warns = await read('.plan-term > footer p'), reqs = await read('.sheet-reqs');
+      await s.goto('s/' + await linkOf(me)); await p.locator('li', { hasText: '121 enrolled' }).first().waitFor(); await p.waitForTimeout(400); const short = (x) => { for (const e of data.profs) if (x.includes(e.name)) x = x.replaceAll(e.name, lastName(e.name)); return x; }; // the reader gets whole names
+      assert.deepEqual((await read('.shared-board li, .shared-wants li')).map(short), cards.map(short)); assert.deepEqual(await read('.shared-board header .small'), sums); assert.deepEqual(await read('.shared-warn'), warns); assert.deepEqual(await read('.sheet-reqs'), reqs); }
+  },
+  async 'a shared schedule counts and warns like the owner’s own page, and its paper has every time'(t) {
+    const list = [{ name: 'A', picks: picks.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }], s = await t.open({ state: { v: 1, profile: {}, plan: {}, sched: { [next]: { active: 0, list } } } }), p = s.page; await s.goto(); await p.locator('.next-issues li').first().waitFor(); await p.waitForTimeout(400);
+    const facts = async () => [(await p.locator('.next-sum').innerText()).trim(), await p.locator('.next-issues p').evaluateAll((l) => l.map((e) => e.firstChild.textContent.trim()).filter((x) => /same time|clash/.test(x))), (await p.locator('.next-mine header p').innerText()).trim()], mine = await facts(); assert.equal(mine[1].length, 1); assert.match(mine[0], /^1\d units/);
+    const paper = async () => { await p.emulateMedia({ media: 'print' }); assert.equal(await p.locator('button:visible:not(.offer-title):not(.week-block), .top:visible, .foot:visible').count(), 0); assert.ok(await p.locator('.next-issues p').first().isVisible()); for (const x of await p.locator('.classes-crn').allInnerTexts()) assert.match(x, /\d (AM|PM)\. CRN \d+/); assert.equal(await pages(p), 1); await p.emulateMedia({ media: null }); }; await paper();
+    await s.goto('s/' + await encodeShare({ kind: 'schedule', term: next, crns: picks.map((o) => o.crn), by: 'Maya' })); await p.waitForTimeout(400); assert.deepEqual(await facts(), mine); await paper();
   },
   async 'a shared plan on paper is one page too, with the years under each other and the checklist last'(t) {
     const me = full(), s = await t.open(), p = s.page; await s.goto('s/' + await encodeShare({ kind: 'plan', start: me.profile.start, grad: me.profile.grad, plan: me.plan, by: 'Maya' })); assert.equal(await pages(p), 1);
-    await p.emulateMedia({ media: 'print' }); const tops = await p.locator('.shared-year').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top)); assert.equal(tops.length, 3); assert.ok(tops[0] < tops[1] && tops[1] < tops[2]); assert.ok(tops[2] < await top(p, '.reqs-h'));
+    await p.emulateMedia({ media: 'print' }); const tops = await p.locator('.shared-year').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top)); assert.equal(tops.length, 3); assert.ok(tops[0] < tops[1] && tops[1] < tops[2]); assert.ok(tops[2] < await top(p, '.sheet-reqs'));
   },
   async 'every printed page says what it is, its source and its date, and a long record is whole'(t) {
     const long = [...data.profs].sort((a, b) => b.off.length - a.off.length)[0], s = await t.open(), p = s.page;

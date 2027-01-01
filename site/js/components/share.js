@@ -4,7 +4,7 @@ import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
 import { markCopy } from '../lib/copied.js';
-import { withUnits } from '../lib/schedule.js';
+import { totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
 export const siteBase = () => location.origin + location.pathname;
@@ -81,7 +81,7 @@ export async function openShare({ D, store, kind, term }) {
   let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, value: lastName, autocomplete: 'given-name', onInput: async () => { document.documentElement.dataset.by = lastName = name.value; const n = ++turn, url = await make(name.value); if (n === turn) box.link(url); } });
   const mine = s.profile.transfer ? 'your units with those you transferred' : s.profile.credit?.units ? 'your units with those you finished earlier' : 'your units';
   const others = h('div.stack',
-    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${list.length === 1 ? 'one class' : list.length + ' classes'}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${kind === 'schedule' && which ? 'Your notes and other schedules are' : 'Your notes are'} left out.`),
+    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${((n) => (n === 1 ? 'one class' : `${n} classes`))(totals(list).count)}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${kind === 'schedule' && which ? 'Your notes and other schedules are' : 'Your notes are'} left out.`),
     h('label.share-by', h('span', 'Your name (optional) ', h('span.muted.small', 'Kept only in the link')), name),
     box, h('p', h('button.btn.link.share-print', { type: 'button', onClick: () => printPage(close) }, 'Print or save as PDF')));
   const own = h('div', { hidden: true }), tabs = [['Someone else', others], ['My other device', own]].map(([text, part], i) => h('button', { type: 'button', 'aria-pressed': String(!i), onClick: async (e) => {

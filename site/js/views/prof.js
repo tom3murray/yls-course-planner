@@ -5,7 +5,7 @@ import { fullName, halfOf } from '../lib/planops.js';
 import { lastWords, loadSizes } from '../lib/sizes.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeRange, whoIn } from '../lib/usual.js';
-import { backLink, printedBy } from '../components/back.js';
+import { backLink } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
 import { catchLine } from '../lib/catches.js';
@@ -47,6 +47,6 @@ export function mount(el, { D, params }) {
   }
   ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
   el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
-    box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D }), printedBy(D)));
+    box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D })));
   return { unmount: subscribe(again) };
 }
