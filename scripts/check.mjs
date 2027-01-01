@@ -61,7 +61,7 @@ const live = process.argv.includes('--live');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('-')); // node scripts/check.mjs rules size: () => only those
 const all = {
   syntax: () => syntax(), rules: () => rules(), size: () => size(),
-  unit: () => run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
+  unit: () => run(['--import', './tests/clock.mjs', '--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
   data: () => run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
   chaos: () => run(['tests/chaos/run.mjs']),
   offline: () => run(['tests/chaos/offline.mjs']),

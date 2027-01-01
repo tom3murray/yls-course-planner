@@ -2,6 +2,7 @@
 // waits in a fold. A line opens what counts for it (components/pick.js). How many credit/fail units are left is a line of its own. The limits on units are one fold, and one that is broken stands in the list.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { seatNeeds } from '../lib/needs.js';
+import { ruleNews } from '../lib/dates.js';
 import { confirmed } from '../lib/waiting.js';
 import { audit, dependsOn, dueNow, riskText, steady, resolve, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
@@ -219,6 +220,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
       (!near || reader) && h('p.reqs-sum', wait && !reader ? `${sum.replace(/\.$/, '')}. ${wait}` : sum),
       isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(28, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),
       blank.length > 0 && h('p.reqs-blank', reader ? `${andList(blank.map(termLabel))} ${blank.length > 1 ? 'are' : 'is'} not entered, so the units taken may be higher.` : headline.text),
+      ruleNews.changed.length > 0 && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `Yale no longer words ${ruleNews.changed.length === 1 ? 'this rule' : 'these rules'} the way we know ${ruleNews.changed.length === 1 ? 'it' : 'them'}: ${ruleNews.changed.map((x) => x.what).join('; ')}. Check `, h('a', { href: ruleNews.changed[0].see, target: '_blank', rel: 'noopener' }, ruleNews.changed[0].page), ' or ask the registrar.')),
       h('details.reqs-limits', { open: fold, onToggle: (e) => { const el_ = e.currentTarget; if (el_.open && !fold) el_.scrollIntoView({ block: 'nearest' }); fold = el_.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Unit limits'), icon('down')),
           h('ul.reqs-rules', limits.map(ruleRow), notes.map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text))))), // beside the total, where one looks for how much is allowed
       h('div.reqs-body', h('ul', list),

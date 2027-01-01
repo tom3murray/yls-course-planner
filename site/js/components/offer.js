@@ -167,7 +167,7 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
   wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
   return h('ul.classes' + (seat ? '.has-seats' : ''), { role: 'list', 'aria-label': label }, asLines(list, D).map((o) => {
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
-    const how = [...(C?.rowSays(o, store.get(), D, onRemove) ?? []), whole.gm === 3 && 'credit/fail', C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot be dropped'].filter(Boolean).join(', ');
+    const how = [...((o.t >= D.next && C?.rowSays(o, store.get(), D, onRemove)) || []), whole.gm === 3 && 'credit/fail', C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot be dropped'].filter(Boolean).join(', ');
     const walk = onRemove && C?.rowWalk(o, store.get(), D);
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),

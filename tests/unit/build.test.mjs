@@ -16,7 +16,7 @@ test('a new term becomes next, and the notice and changes are published', async 
   for (const [code, label] of [['202603', 'Fall 2026'], ['202701', 'Spring 2027'], ['202703', 'Fall 2027']]) await writeFile(join(raw, code + '.json'), JSON.stringify({ term: code, label, courses: [course(code, 'Evidence')], exams: [] }));
   await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: '2026-03-01T00:00:00Z', notice: { text: 'Waiting lists resume soon.', from: '2000-01-01T00:00:00Z', to: '2999-01-01T00:00:00Z' } }));
   await writeFile(join(root, 'changelog.json'), JSON.stringify(['202603', '202703'].map((c) => ({ at: '2027-03-01T00:00:00Z', t: c, crn: c, kind: 'added' }))));
-  const run = (env = {}) => execFileSync(process.execPath, [script], { env: { ...process.env, LAST_CHECKED: '', RAW_DIR: raw, OUT_DIR: out, ...env }, stdio: 'pipe' });
+  const run = (env = {}) => execFileSync(process.execPath, [script], { env: { ...process.env, LAST_CHECKED: '', BUILD_DAY: '2027-06-10', RAW_DIR: raw, OUT_DIR: out, ...env }, stdio: 'pipe' });
   const read = async (f) => JSON.parse(await readFile(join(out, f), 'utf8'));
   run();
   let core = await read('core.json');

@@ -143,7 +143,7 @@ async function main(browser) {
   // "Checked" moves only when the newest fall or spring term was really read. Held or refused reads do not count.
   const main = [...new Set([...terms, ...(status.terms ?? [])].map((t) => t.code))].sort().filter((c) => !c.endsWith('02') && existsSync(new URL(c + '.json', OUT))).at(-1);
   const top = results.find((r) => r.data.term === main), prevParts = status.parts ?? { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
-  const parts = { courses: top ? { at, how: top.how } : prevParts.courses, exams: top?.exams ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
+  const parts = { ...prevParts, courses: top ? { at, how: top.how } : prevParts.courses, exams: top?.exams ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
   const known = new Map([...(status.terms ?? []), ...terms].map((t) => [t.code, t.label]));
   const list = [...known].sort((a, b) => b[0].localeCompare(a[0])).filter(([c]) => existsSync(new URL(c + '.json', OUT))).map(([code, label]) => ({ code, label }));
   const n = site.notice(), notice = n === undefined ? status.notice : n;

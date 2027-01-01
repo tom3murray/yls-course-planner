@@ -21,7 +21,7 @@ const everything = await Promise.all(termFiles.map((f) => json('data/raw/' + f))
 for (const r of everything) r.courses = r.courses.filter((c) => c.status !== 1 && c.status !== 3 && c.status !== 4);
 const raws = everything.filter((r) => core.terms.some((t) => t.code === r.term));
 if (raws.length !== core.terms.length || raws.length < 3) fail('terms', `core lists ${core.terms.length} terms, raw has ${raws.length} of them`);
-for (const r of everything) if (!raws.includes(r) && r.courses.length > 100 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
+for (const r of everything) if (!raws.includes(r) && !core.posting?.some((p) => p.code === r.term) && r.courses.length > 100 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
 for (const t of core.terms) if (t.code.endsWith('02')) fail('terms', 'a summer term must not be a planning term');
 for (const k of ['checkedAt', 'examsCheckedAt', 'builtAt']) if (!(Date.parse(core[k]) <= Date.now() + 6e5)) fail('terms', `${k} is not a past time: ${core[k]}`);
 const sizes = raws.map((r) => r.courses.length).sort((a, b) => a - b);

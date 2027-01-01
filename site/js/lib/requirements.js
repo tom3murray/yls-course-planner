@@ -3,7 +3,8 @@ import { unsure } from './waiting.js';
 import { termsOf } from './store.js';
 import { repeatOf } from './relations.js';
 import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, JOINT, creditThere, conflict, unsureIn, startOf, clinicName } from './planops.js';
-import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
+import { date, termLabel, seasonOf, nextTermCode, surnames } from './format.js';
+import { TERM_DATES } from './dates.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
 import { expectedOff } from './usual.js';
@@ -20,7 +21,7 @@ export const PAPERS = { saw: 'A graded research paper of at least 3 units that o
 /** What the Bulletin says of units from another law school, one plain sentence each. */
 export const VISIT_RULE = 'You must ask the dean, who ordinarily agrees only for significant personal hardship. At most 24 units and one year count, and neither of your two papers can be written there.';
 export const RULES = { units: 83, afterFirst: 66, classroom: 64, terms: 6, min: 12, max: 16, first: 17, pr: 2, exp: 6, saw: 3, sp: 2, graded: 51, graded2: 9, student: 5, research: 10, researchTerm: 6, readingTerm: 3, oneProf: 3, intensive: 12, intensiveGraded: 3, groups: 4, outside: 12, oneOutside: 4, language: 6, visit: 24, visitTerms: 2, transfer: 28, transferTerms: 4 };
-const EXAMS_END = { 2026: 'December 22, 2026', 2027: 'December 22, 2027' }; // last day of fall exams, from the official calendars
+const examsEnd = (y) => { const d = TERM_DATES[y + '03']?.exams?.[1]; return d && date(d, { month: 'long', day: 'numeric', year: 'numeric' }); }; // last day of fall exams, from the official calendar
 const R = RULES;
 // The first term changed twice. `other` is the required course that a class takes later: Torts, whichever of the two it had not taken yet, or Criminal Law.
 export const cohort = (start) => (!start || start >= '202503' ? { first: R.first, after: R.afterFirst, other: 'crim', set: 'Constitutional Law, Contracts, Procedure, Torts and Regulation, and Introduction to Legal Analysis and Writing' }
@@ -331,7 +332,7 @@ export function audit(state, D) {
   write('sp', 'Substantial Paper', R.sp, sp, `${PAPERS.sp}${hint || mark}`, `${notSp.length ? ` ${names(notSp)} cannot count, because reading groups, journals, competitions, and work outside the Law School do not.` : ''}${parts(sp)}`, SOURCES.writing);
   const pen = start ? (joint ? res[3] : res.at(-2)) : null;
   if (pen) {
-    const y = +pen.slice(0, 4), due = seasonOf(pen) === 'fall' ? `August 1, ${y}` : EXAMS_END[y - 1] ?? `the last day of Fall ${y - 1} exams`;
+    const y = +pen.slice(0, 4), due = seasonOf(pen) === 'fall' ? `August 1, ${y}` : examsEnd(y - 1) ?? `the last day of Fall ${y - 1} exams`;
     // A date moves only when what moves it is sure: the other paper is free of this one only once a paper in time is in a class that surely runs, that one can enter, and that has a paper. What every paper still needs is a professor who agrees.
     const firm = (x) => !x.may && !risk(x), by = (ok) => ({ saw: credit.saw ? '0' : finish(saw.filter(ok), R.saw), sp: credit.sp ? '0' : finish(sp.filter(ok), R.sp) }), ends = by(() => true), firms = by(firm), low = (e) => Object.values(e).filter((t) => t && t !== '0').sort()[0], end = low(ends), sure = credit.saw || credit.sp || (low(firms) ?? '9') < pen;
     const s = credit.saw || credit.sp ? 'done' : end && end < pen ? (end < next ? 'done' : 'ontrack') : 'short', lead = end && (ends.saw === end ? saw : sp).findLast((x) => x.term === end); // lead: the course whose paper is finished first

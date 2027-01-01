@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js';
+import { nextTermCode } from '../../site/js/lib/format.js';
 import assert from 'node:assert/strict';
 export { assert };
 
@@ -72,11 +73,11 @@ export function seeded() {
   const long = [...nextOfferings].filter((o) => o.m.length).sort((x, y) => y.title.length - x.title.length).slice(0, 3);
   const { a, b, group } = sample();
   const groups = [...new Set([...long, a, b].map((o) => o.g))];
-  const plan = {};
-  ['202609', next, '202703', '202801'].forEach((t) => { if (t !== '202609') plan[t] = [...long.map((o) => ({ g: o.g })), { g: group }, { g: 'custom', custom: 'A very long custom course title that should wrap on a small phone screen', u: 3 }]; });
-  plan['202603'] = [{ g: a.g }];
+  const plan = {}, t1 = nextTermCode(next), t2 = nextTermCode(t1), before = data.terms.at(-2).code, start = +before.slice(4) === 3 ? before : data.terms.at(-3).code; // a student in the first year, whichever term comes next
+  [next, t1, t2].forEach((t) => { plan[t] = [...long.map((o) => ({ g: o.g })), { g: group }, { g: 'custom', custom: 'A very long custom course title that should wrap on a small phone screen', u: 3 }]; });
+  plan[before] = [{ g: a.g }];
   return {
-    v: 1, profile: { start: '202603', grad: '202901', joint: false },
+    v: 1, profile: { start, grad: `${+start.slice(0, 4) + 3}01`, joint: false },
     interest: Object.fromEntries(groups.map((g, i) => [g, ['must', 'want', 'maybe', 'no'][i % 4]])),
     notes: { [group]: 'Ask around about this one.' },
     sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn, b.crn, ...long.map((o) => o.crn)] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } },
