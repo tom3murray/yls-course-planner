@@ -96,7 +96,6 @@ export function mount(el, { D, store }) {
     if (!D.group.has(e.g)) return [{ text: 'No longer in the catalog', long: 'This course is no longer in our copy of the catalog.' }];
     const rep = repeatOf(as, all, D); if (rep) out.push({ text: `Repeats ${termLabel(rep)}. Ask the registrar`, long: `You already have this course in ${termLabel(rep)}. We count both, so ask the registrar whether the repeat earns units.` });
     if (term <= D.next) return out;
-    if (st.warn) out.push({ text: /usually been offered in (\w+)/.test(st.warn) ? `Usually offered in ${RegExp.$1}` : `May not be offered in ${seasonOf(term)}`, long: st.warn, to: st.to > D.next && !P.isAway(S(), st.to) ? st.to : null });
     const rare = !c && P.rareIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long });
     const pre = missingPre(as, all, D).map((g) => g.title); if (pre.length) out.push({ text: `Needs ${pre[0]} first`, long: `The catalog asks for ${pre.join(' and ')} in an earlier term.` });
     return out;
@@ -252,13 +251,13 @@ export function mount(el, { D, store }) {
     if (!matchMedia('(max-width:760px)').matches) return null; const to = [...targets(x.term, x.e), ...(x.term === ROOM ? [] : [ROOM])];
     const el = h('div.plan-bar', { 'aria-hidden': 'true' }, to.map((t) => h('span', { 'data-to': t }, t === ROOM ? P.ROOM : placeName(t).split(' ').map((x) => h('b', x)), t !== ROOM && clash(x.e, t) && icon('warn'))), [...new Set(to.map((t) => t !== ROOM && clash(x.e, t)?.short).filter(Boolean))].map((w) => h('p', icon('warn'), w))); page.append(el); return el;
   };
-  const mark = (x) => { // before the drop, each place where the course or its professor does not fit says why
+  const sayWhy = (x) => { // before the drop, each place where the course or its professor does not fit says why
     const hints = [], put = (el, c) => { if (!el || !c) return; const k = flagged(c); k.classList.add('plan-hint'); k.setAttribute('aria-hidden', 'true'); el.append(k); hints.push(k); };
     for (const t of targets(x.term, x.e)) put(page.querySelector(`[data-term="${t}"]`), clash(x.e, t));
     for (const el of page.querySelectorAll('.plan-want')) if (x.term !== ROOM || el.dataset.season !== x.e.season) put(el, clash(x.e, ROOM, el.dataset.season));
     return () => hints.forEach((k) => k.remove());
   };
-  const undrag = dragOn(page, { clear, bar, mark, pick: (el) => { const [term, i] = el.dataset.f.split('|'), e = list(term)[+i]; return e && !(term === D.next && firstTerm(term)) ? { term, i: +i, e } : null; },
+  const undrag = dragOn(page, { clear, bar, mark: sayWhy, pick: (el) => { const [term, i] = el.dataset.f.split('|'), e = list(term)[+i]; return e && !(term === D.next && firstTerm(term)) ? { term, i: +i, e } : null; },
     aim: (x, el, y) => {
       const own = x.term === ROOM, season = own ? x.e.season : null, cell = el?.closest('.plan-bar');
       if (cell) { const c = el.closest('[data-to]'), t = c?.dataset.to; return c ? { show: () => c.classList.add('over'), drop: still(own ? '.plan-room' : `[data-term="${x.term}"]`, () => moveTo(x.term, x.i, t)) } : null; }
