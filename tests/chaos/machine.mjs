@@ -83,6 +83,16 @@ Object.assign(scenarios, {
   'publish: a slip in the rules file': async (d) => { const r = await publish(d, { rules: [units(38)], outcome: { ok: false, cause: 'down' } }); assert.equal(r.code, 0, r.out); assert.equal(r.outcome.cause, 'down'); assert.equal(r.outcome.also[0].cause, 'rulesFile'); assert.match(r.outcome.also[0].detail, /from 60 to 120/); return 'the same, beside another problem'; },
 });
 
+// ---- which code may go live
+scenarios['code: the tag is moved, spoiled or gone'] = async (d) => {
+  const hub = join(d, 'hub'), put = async (good) => { await writeFile(join(hub, 'scripts/test.sh'), `echo TESTED; exit ${good ? 0 : 1}`); await writeFile(join(hub, 'code'), String(Math.random())); sh(hub, 'git add .; git commit -q -m x'); return sh(hub, 'git rev-parse HEAD').trim(); }, tag = (x) => sh(hub, `git tag -f tested ${x}`); let k = 0;
+  await mkdir(join(hub, 'scripts'), { recursive: true }); sh(hub, 'git init -q -b main; git config uploadpack.allowAnySHA1InWant true');
+  const pick = async (event = 'workflow_dispatch') => { const job = join(d, 'job' + k++), out = job + '.out'; sh(d, `git clone -q --depth 1 file://${hub} ${job}`); await writeFile(out, ''); const r = await run('bash', ['-e', '-c', await step('site.yml', 'Pick the code to publish')], { cwd: job, env: { GITHUB_OUTPUT: out, GITHUB_EVENT_NAME: event, GITHUB_REF_NAME: 'main' } }); return { red: r.code !== 0, tested: /TESTED/.test(r.out), ...Object.fromEntries((await text(out)).trim().split('\n').map((l) => l.split('='))) }; };
+  const a = await put(true); let r = await pick(); assert.ok(r.tested && r.code === a && r.passed); tag(a); r = await pick(); assert.ok(!r.tested && r.code === a);
+  const b = await put(false); r = await pick(); assert.ok(r.tested && !r.red && r.code === a && r.failed); assert.ok((await pick('push')).red, 'whoever pushed is told'); const c = await put(true); tag(a); r = await pick(); assert.ok(r.code === c && r.passed, 'a tag moved back: main is tested again');
+  tag(`${c}:code`); r = await pick(); assert.ok(r.code === c && r.passed, 'a tag on something that is no code'); sh(hub, 'git tag -d tested'); const e = await put(false); r = await pick(); assert.ok(r.red && !r.code && r.failed, 'nothing is known to work: the live site stays'); assert.ok(b && e); return 'main is tested again, and nothing untested is published';
+};
+
 // ---- the clock
 const MIN = 6e4, when = (m) => new Date(Date.now() - m * MIN).toISOString(), runs = (...l) => l.map(([id, status, conclusion, m]) => [id, status, conclusion, when(m)].join('\t')).join('\n');
 const clock = async (dir, list, { wait = 100, body = '', fail = '' } = {}) => {
