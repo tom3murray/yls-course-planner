@@ -21,6 +21,7 @@ import { lineOf, reqsPanel, reqsView, courseList, nameOf } from '../components/r
 import { creditFail } from '../lib/rules.js';
 import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
+import { workLine } from '../lib/exams.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
 
@@ -58,7 +59,7 @@ function schedule(el, { D, store, data, link }) {
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
   const gone = crns.length - list.length;
   if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
-  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [examPeriod(list), ...examDays(list).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
+  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true), examPeriod(list), ...examDays(list).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
   // What is wrong with it, in the words of the owner's own page: two classes that clash in class, in the exam or in both.
   const pairs = new Map(), pair = (a, b) => { const k = [a.id, b.id].sort().join(), x = pairs.get(k) ?? { a, b }; pairs.set(k, x); return x; };
   for (const [a, b] of conflicts(list)) if (a.g !== b.g) pair(a, b).meet = true; for (const { k, a, b } of examIssues(list)) if (k === 'overlap' && a.g !== b.g) pair(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });

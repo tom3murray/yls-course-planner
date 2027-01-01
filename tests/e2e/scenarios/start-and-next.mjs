@@ -1,6 +1,7 @@
 import { assert, seeded, sample, next, data, stateOf, mainText, nextOfferings, clashingPair } from '../helpers.mjs';
 import { encodeShare } from '../../../site/js/lib/share.js';
 import { datesFor } from '../../../site/js/lib/bids.js';
+import { clashesWith } from '../../../site/js/lib/schedule.js';
 
 // A student with these classes on schedules A, B and C.
 const on = (...l) => ({ v: 1, profile: {}, sched: { [next]: { active: 0, list: ['A', 'B', 'C'].map((name, i) => ({ name, picks: l[i] ?? [] })) } } });
@@ -180,7 +181,7 @@ export default {
     const s = await t.open({ state: { ...on([ev.crn, admin.crn, crim.crn]), profile: { start: '202603', grad: '202901' } } }), p = s.page, seat = p.getByLabel('Your seat in Evidence'), needs = p.locator('.next-needs');
     await p.clock.setFixedTime(day('bidding')); await s.goto(); await p.locator('.next-step a').waitFor(); assert.equal(await p.locator('.seat-pick').count(), 0, 'not while bidding is open');
     await p.clock.setFixedTime(day('adddrop')); await p.reload(); await t.ready(p); await seat.waitFor(); assert.equal(await p.locator('.seat-pick').count(), 3); await p.locator('.next-sum', { hasText: '12 units. Your classes meet the rules for this term.' }).waitFor(); assert.equal(await needs.isVisible(), false, 'said once, beside the units'); for (const [i, o] of [ev, admin, crim].entries()) { const [, a, b] = o.m[0], at = (m) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`; assert.match(await p.locator('.classes li', { hasText: o.title }).locator('.classes-name p').first().innerText(), new RegExp(`${at(a)}.*–${at(b)}`), `start and end in the list, ${i}`); }
-    await seat.focus(); await seat.selectOption({ label: 'Waitlisted' }); await needs.getByText(/^Without Evidence, you need 4 more units/).waitFor(); assert.match(await p.locator('.next-sum').innerText(), /^12 units, 4 of them waitlisted/); assert.equal(await seat.evaluate((e) => e === document.activeElement), true); assert.equal(await p.locator('.week-block.is-wait').count(), ev.m.length);
+    await seat.focus(); await seat.selectOption({ label: 'Waitlisted' }); await needs.getByText(/^Without Evidence, you need 4 more units/).waitFor(); assert.match(await p.locator('.next-sum').innerText(), /^12 units, 4 of them waitlisted/); assert.equal(await seat.evaluate((e) => e === document.activeElement), true); assert.equal(await p.locator('.week-block.is-wait[aria-label$=", waitlisted"]').count(), ev.m.length); assert.equal(await p.locator('.week-block.is-wait[aria-label$=", not confirmed"]').count(), admin.m.length + crim.m.length, 'without an answer a class does not look as sure as a seat');
     await t.nav(p, 'next'); assert.match(await mainText(p), /12 units, 4 of them waitlisted/); await t.nav(p, 'plan'); assert.match(await mainText(p), /12 units, 4 of them waitlisted/); assert.doesNotMatch(await mainText(p), /meet the rules for this term/);
     await t.nav(p, 'bid'); assert.match(await mainText(p), /You are waitlisted for 4 units/); await t.nav(p, ''); await p.reload(); await t.ready(p); await seat.waitFor(); assert.equal(await seat.inputValue(), 'wait', 'kept');
     await seat.selectOption({ label: 'Not in' }); await p.getByText('Evidence is off your schedule').first().waitFor(); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Find a replacement'); assert.ok(!(await picks(p)).includes(ev.crn));
@@ -267,6 +268,20 @@ export default {
     const how = row(l[3]).locator('.classes-how'); await how.getByText(/./).waitFor({ timeout: 8000 }); assert.equal((await row(l[3]).innerText()).match(/\bask\b/gi)?.length ?? 0, /\bask\b/i.test(await how.innerText()) ? 1 : 0, 'said once');
     const week = s.page.locator('.week-block'), marked = async (o) => (await week.evaluateAll((e, id) => e.filter((x) => x.dataset.key.startsWith(id + '/')).map((x) => x.getAttribute('aria-label')), o.id)); // the week marks what is not sure yet
     if (l[0].m.length) assert.ok((await marked(l[0])).every((x) => /not confirmed/.test(x))); if (l[2].m.length) assert.ok((await marked(l[2])).every((x) => !/not confirmed/.test(x)));
+  },
+  async 'dashed means no confirmed seat: the week says so, and from the first answer on only "In" is solid'(t) {
+    const of = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open' && o.m.length), ev = of(/^Evidence$/), crim = of(/^Criminal Law and Admin/), limited = nextOfferings.find((o) => o.en === 'limited' && o.m.length && !o.hid && !clashesWith(o, [ev, crim]).length);
+    for (const width of [1366, 390]) {
+      const s = await t.open({ width, height: 844, state: on([ev.crn, crim.crn]) }), p = s.page, key = p.locator('.week-key'), dashed = () => p.locator('.week-block.is-wait').evaluateAll((l) => [...new Set(l.map((e) => e.dataset.title))].sort()); await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto();
+      const seat = (o) => p.getByLabel(`Your seat in ${o.title}`), held = p.getByText('We cannot see who has a seat.'); await seat(ev).waitFor(); await p.waitForTimeout(300); assert.deepEqual(await dashed(), []); assert.equal(await key.count(), 0, 'nothing to explain'); assert.ok(await held.isVisible());
+      await seat(ev).selectOption({ label: 'In' }); assert.deepEqual(await dashed(), [crim.title]); assert.equal(await key.innerText(), 'Dashed: no confirmed seat yet');
+      await seat(crim).selectOption({ label: 'In' }); assert.deepEqual(await dashed(), []); assert.equal(await key.count(), 0); assert.equal(await held.count(), 0, 'every seat is known'); await s.close();
+    }
+    const s = await t.open({ state: on([ev.crn, limited.crn]) }); await s.goto(); await s.page.locator('.week-key').waitFor(); assert.ok((await s.page.locator('.week-block.is-wait').evaluateAll((l) => l.map((e) => e.dataset.title))).every((x) => x === limited.title)); await s.close();
+  },
+  async 'what a class usually needs first stands in its row, not among the problems, and the head counts the exams'(t) {
+    const o = nextOfferings.find((x) => /^Corporate Taxation/.test(x.title)) ?? nextOfferings.find((x) => x.en === 'open' && data.group.get(x.g).pre?.length), s = await t.open({ state: on([o.crn]) }), p = s.page; await s.goto();
+    await p.locator('.classes-how', { hasText: /Usually needs/ }).waitFor(); assert.equal(await p.locator('.next-issues li').count(), 0); assert.match(await p.locator('.next-mine header p').innerText(), /^(\d+|No) exam/);
   },
   async 'a class that clashes is added under Courses, and the choice opens right there'(t) {
     const [a, b] = clashingPair(); for (const width of [1280, 390]) {

@@ -128,7 +128,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   function render() {
     const all = state.offerings ?? []; color = tones(all); called = nicks(all);
     const byDay = [[], [], [], [], [], [], [], []];
-    let lo = 540, hi = 1080; const loose = all.filter((o) => !o.m?.length); // the fieldwork of a clinic, as a rule
+    let lo = 540, hi = 1080; const loose = all.filter((o) => !o.m?.length), key = all.some((o) => o.m?.length && (state.wait.has(o) || state.ask.has(o))); // the fieldwork of a clinic, as a rule
     for (const o of all) {
       for (const [day, start, end] of o.m ?? []) {
         byDay[day].push({ o, day, start, end });
@@ -138,7 +138,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const days = [1, 2, 3, 4, 5, 6, 7].filter((d) => d < 6 || byDay[d].length);
     zoom = letters(); el.toggleAttribute('data-big', zoom > 1);
     const hoursW = el.clientWidth <= 520 ? 38 : 54 * zoom;
-    const ppm = printing ? 370 / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : narrow() ? 0.56 : 0.7) * zoom, state.fill ? (state.fill - (loose.length && !narrow() && 32)) / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
+    const ppm = printing ? 370 / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : narrow() ? 0.56 : 0.7) * zoom, state.fill ? (state.fill - ((loose.length > 0 || key) && 32)) / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
     for (const d of days) layout(byDay[d]);
     const colW = printing ? 130 : (el.clientWidth - hoursW) / days.length;
     const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);
@@ -152,7 +152,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       h('div.week-hours', { 'aria-hidden': 'true', style: { height: height + 'px' } }, hours.slice(0, -1).map((m) => h('span', { style: { top: (m - lo) * ppm + 'px' } }, hourLabel(m)))),
       days.map((d) => h('div.week-col', { style: { height: height + 4 + 'px' } }, byDay[d].length > 0 && h('h3.week-sr', `${DAYS_LONG[d]}, ${byDay[d].length} ${byDay[d].length === 1 ? 'class' : 'classes'}`), lanes(byDay[d], lo, ppm, colW))));
 
-    if (loose.length) grid.append(h('p.week-loose', `No set time: ${loose.map((o) => o.title).join(', ')}`));
+    if (loose.length || key) grid.append(h('div.week-under', loose.length > 0 && h('p.week-loose', `No set time: ${loose.map((o) => o.title).join(', ')}`), key && h('p.week-key', { 'aria-hidden': 'true' }, 'Dashed: no confirmed seat yet'))); // each block says it aloud by itself
     if (state.empty && !all.length) grid.append(h('div.week-empty', state.empty));
     const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     el.replaceChildren(grid);
