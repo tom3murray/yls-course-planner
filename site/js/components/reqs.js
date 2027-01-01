@@ -5,7 +5,7 @@ import { seatNeeds } from '../lib/needs.js';
 import { confirmed } from '../lib/waiting.js';
 import { audit, dependsOn, dueNow, riskText, steady, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
-import { clinicName, effectiveTerm, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
+import { clinicName, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
 import { canAdd, coming, creditFail, LIMITS, limitOf, LOOK, lookOf, termLoad, tight, unitsLeft } from '../lib/rules.js';
 import { termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';

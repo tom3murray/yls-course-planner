@@ -1,6 +1,6 @@
 // Where the student stands with each class on the Schedule page: what it still needs, the one question "Got a seat?" once results are out, and the classes that are not on the schedule. Loaded after the first screen.
 import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
-import { date, yaleDay, catalogURL } from '../lib/format.js';
+import { yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
 import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
 import { setResult, forget, replace, backupOf, backupName, offText } from '../lib/results.js';

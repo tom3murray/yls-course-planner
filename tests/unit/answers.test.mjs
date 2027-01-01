@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { answerTo, asksAbout } from '../../site/js/lib/answers.js';
+import { answerTo, asksAbout, notNow } from '../../site/js/lib/answers.js';
 import { clinicSays, firstSpring, timeAsked, timeLine, yearCatch, yearIn } from '../../site/js/lib/clinics.js';
 import { catchesOf, wayOf } from '../../site/js/lib/catches.js';
 import { makeSearch } from '../../site/js/lib/search.js';
@@ -49,3 +49,7 @@ test('a search in Add a course hides no half of an advanced clinic', () => {
   assert.equal(new Set(all.map((v) => v.g.id)).size, all.length);
 });
 test('property finds its topic too', () => { const S = makeSearch(D), l = S.groups('property'); assert.equal(l[0].title, 'Property'); assert.ok(S.loose('property').size > 4); });
+test('a course by its name that next semester does not have is said to be one of other semesters', () => {
+  const x = notNow('property', D); assert.equal(x.title, 'Property'); assert.match(x.text, /^Not offered in Spring 2027\. Offered every fall/); assert.match(x.href, /#\/course\/property$/);
+  for (const q of ['', 'evidence', 'property and regulation', 'tax', 'clinic']) assert.equal(notNow(q, D), null, q);
+});

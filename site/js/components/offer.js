@@ -1,11 +1,11 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
-import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
+import { h, icon, toast, dialog, announce } from '../lib/dom.js';
 import { meets, units, time, date, DAYS, ENROLL, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
-import { clashesWith, examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
+import { examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
 import { missingPair } from '../lib/relations.js';
 import { lineOf, otherHalf, wholeOf, howIn } from '../lib/filters.js';
 export { howIn };

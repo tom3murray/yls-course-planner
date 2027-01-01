@@ -7,7 +7,7 @@ import { loadDesc } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
-import { offYear, regularWords, someYears, yearWords } from '../lib/regular.js';
+import { offYear, someYears, yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';

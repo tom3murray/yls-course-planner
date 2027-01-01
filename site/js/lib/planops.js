@@ -1,6 +1,6 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
-import { nextTermCode, seasonOf, termLabel, chance, lastName, surnames, andList } from './format.js';
+import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from './format.js';
 import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
 import { halfUnits, leftOut, offWords, offYear, recordOf, regularity, regularWords, seasonChance, someYears, startsIn, usualClass, yearSince } from './regular.js';
 import { teachers } from './profhist.js';
@@ -160,6 +160,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
     if (!term && open.length && ![D.next, ...open].some((t) => seasonOf(t) === o)) return null; // no such semester is left
     return term ? open.filter((t) => t !== term && t >= D.next && OTHER[seasonOf(t)] && fits(t)).sort((x, y) => far(x) - far(y) || (x < y ? 1 : -1))[0] ?? null : likely(r, o) >= WEAK && !conflict(gid, o, prof, D, [], state) ? o : null; } });
   const year = () => (!g.yl ? null : !startsIn(g, s) ? answer('year', yearSince(g) ? `Yearlong since ${yearSince(g).slice(-4)}, starts in ${o}` : `Starts in ${o}`, `This ${yearSince(g) ? `has been a yearlong course since ${yearSince(g)}` : 'is a yearlong course'}. It starts in ${o}, and those students go on with it in ${s}, so a start in ${L} may not be possible.`)
+    : term && !isHere(state, nextTermCode(term)) ? answer('year', `You are away in ${termLabel(nextTermCode(term))}`, `This course runs over two terms, and you plan to be at another school in ${termLabel(nextTermCode(term))}, its second term.`)
     : term && !hasTerm(state, nextTermCode(term)) ? answer('year', 'Takes two terms', `This is a yearlong course, and your plan has no ${termLabel(nextTermCode(term))} for its second term.`) : null);
   if (term && D.term.has(term)) {
     const l = sections(gid, term, D); if (!l.length) return answer('no', `Not listed in ${L}`, `The catalog does not list this course for ${L}.`);

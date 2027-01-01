@@ -1,7 +1,7 @@
 // The rules that go by units, in My plan and in a shared plan: what each asks, with the student's own number beside it. Pure, no DOM. The counting is done in lib/requirements.js.
 import { RULES as R } from './requirements.js';
 import { andList, termLabel } from './format.js';
-import { isAway, isTransfer, maxUnits, rangeText, totalUnits } from './planops.js';
+import { isTransfer, maxUnits, rangeText, totalUnits } from './planops.js';
 
 const SAYS = {
   load: (i) => `Take ${R.min} to ${R.max} units in every term${i.first ? ' after the first' : ''}.`,

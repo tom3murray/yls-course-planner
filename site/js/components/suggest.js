@@ -1,7 +1,7 @@
 // The schedule builder's dialog (openScheduleBuilder), and the small week it shares with Compare.
 import { explain } from './term.js';
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, lastName, meets, termLabel, time, yaleDay, units as unitText } from '../lib/format.js';
+import { DAYS, DAYS_LONG, lastName, meets, termLabel, time, yaleDay } from '../lib/format.js';
 import { markOf, buildSchedules, openWith, isFull, groupsOf, clock, leadOf, UNITS, LARGE, SMALL } from '../lib/suggest.js';
 import { makeSearch } from '../lib/search.js';
 import { wayOf } from '../lib/catches.js';

@@ -55,3 +55,8 @@ test('a change that breaks the credit/fail allowance or a limit says so, once, a
   assert.match(says(field(16), { ...field(16), [A]: [own(2, 'reading')] }), /3 credit\/fail units too many/); assert.doesNotMatch(says(field(17), field(16)), /credit\/fail/, 'better than before');
   assert.match(says({ [A]: [own(4, 'group')] }, { [A]: [own(5, 'group')] }), /Only 4 count toward the 83/); assert.doesNotMatch(says({ [A]: [own(5, 'group')] }, { [A]: [own(5, 'group'), { g: 'evidence' }] }), /Only 4 count/);
 });
+const START_STATE = { profile: { start: '202603', grad: '202901' }, plan: {}, sched: {}, interest: {}, bids: {}, prefs: {} };
+test('a course over two terms is not started right before a term away without a word', () => {
+  const g = D.groups.find((x) => x.yl && !x.yl.from && P.conflict(x.id, '202801', null, D, [], { ...START_STATE }) === null); assert.ok(g);
+  assert.match(P.conflict(g.id, '202801', null, D, [], { ...START_STATE, profile: { ...START_STATE.profile, away: ['202803'] } }).short, /^You are away in Fall 2028$/);
+});

@@ -3,6 +3,7 @@ import { date, termLabel } from './format.js';
 import { TERM_DATES } from './dates.js';
 import { stageLine } from './bids.js';
 import { MAY_BEGIN } from './clinics.js';
+import { regularWords } from './regular.js';
 
 const clean = (q) => String(q ?? '').slice(0, 200).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const HOW = '(?:when|how|where|can|may|do)\\b.*\\b', CLASS = '(?:a |my |your |the |some |more )?(?:class|classes|course|courses)';
@@ -20,4 +21,9 @@ export function answerTo(q, D, k = asksAbout(q)) {
   const now = stageLine(D.next), x = { bid: () => ['Bidding and add/drop', /\bwait/i.test(q) && !/^(Bidding (runs|is open)|Add\/drop ended)/.test(now) ? 'What to do if you are on a waitlist' : now, '#/bid'], clinic: () => [MAY_BEGIN, 'See how to get into one', '#/bid'], need: () => ['Degree requirements', 'My plan shows what you still need', '#/plan'],
     exam: () => ['Classes with an exam', `${exams(D)}Each class says if you choose the day. The catalog does not mark take-home exams.`, '#/next/work=exam'] }[k]?.();
   return x ? { k, title: x[0], text: /\. /.test(x[1]) ? x[1] : x[1].replace(/\.$/, ''), href: x[2] } : null;
+}
+/** A course by its whole name that the next term does not have: "property" in a spring, which finds only its neighbors. Like answerTo(). */
+export function notNow(q, D) {
+  const t = clean(q).replace(/ law$/, ''), g = [...D.group.values()].find((x) => clean(x.title).replace(/ law$/, '') === t); if (!t || !g?.off.length || g.off.some((o) => o.t === D.next)) return null;
+  const often = regularWords(g, D); return { k: 'not', title: g.title, text: `Not offered in ${termLabel(D.next)}${often ? `. ${often}` : ''}`, href: `#/course/${encodeURIComponent(g.id)}` };
 }
