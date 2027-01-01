@@ -17,6 +17,8 @@
   "examMs": 30000,
   "requestMs": 45000,
   "logMs": 90000,
+  "extrasMs": 360000,
+  "examOfMs": 90000,
   "limits": {
     "drop": 0.15,
     "refuseDrop": 0.5,

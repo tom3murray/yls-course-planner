@@ -180,6 +180,16 @@ Object.assign(scenarios, {
     fine(r); told(r); assert.equal(r.n(), N); return 'the browser was asked instead';
   },
   'plain: only the page is readable': async (w) => { await learn(w); const r = await w.read(news(), { cards: true }); assert.equal(r.outcome.cause, 'exams', JSON.stringify(r.outcome) + r.out); told(r); assert.equal(r.status.parts.courses.how, 'page'); return 'the browser read it from the page'; },
+  'plain: the page is gone, old requests answer': async (w) => {
+    await learn(w); const f = join(w.dir, 'data/requests.json'), due = async () => { const o = JSON.parse(await readFile(f, 'utf8')); delete o.tried; await writeFile(f, JSON.stringify({ ...o, at: OLD })); }, page = (u, send) => (u.pathname === '/' ? send(200, '<title>YLS</title><h1>Welcome to the new site</h1>', 'text/html') ?? null : undefined);
+    await due(); const a = await w.read(news(), { page }); assert.equal(a.outcome.cause, 'moved', JSON.stringify(a.outcome)); told(a); const b = await w.read(news(), { page }); assert.equal(b.outcome.cause, 'moved'); await due(); fine(await w.read(news())); fine(await w.read(news())); return 'read, with an alert until the page is back';
+  },
+  'plain: exams when the first term has none': async (w) => { await learn(w); const d = copy(); d['202703'] = term('202703', 'Fall 2027', 60); for (const v of ['1', '2', '2']) { const r = await w.read(d, { version: v }); assert.notEqual(r.outcome.cause, 'exams', r.out); } return 'the stored request gets its new version'; },
+  'exam pages that never answer': async (w) => {
+    await learn(w); const d = copy(); d['202703'] = term('202703', 'Fall 2027', 60); for (const c of d['202703'].courses) c.evalType = 'Exam Required'; const t = Date.now(), r = await w.read(d, { api: (u) => (/ExamsByCourseId/.test(u.pathname) ? null : undefined) }, { examMs: 700 });
+    assert.ok(Date.now() - t < 20000, `${Date.now() - t} ms`); assert.equal(r.n('202703'), 60); return 'two are tried, the rest is published';
+  },
+  'log: hangs without a browser': async (w) => { await learn(w, copy(), { log: [] }); const t = Date.now(), r = await w.read(copy(), { log: () => undefined }, { requestMs: 1000, logMs: 1950, retryMs: 100, attempts: 3, examMs: 1000 }); assert.ok(Date.now() - t < 20000, `${Date.now() - t} ms`); assert.equal(r.n(), N); return 'the run ends, and no browser is left open'; },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
 });
 

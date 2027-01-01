@@ -4,7 +4,7 @@ export const clean = (t) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\s+
 export function baseTitle(title) {
   return clean(title)
     .replace(/^\[The\]\s*/i, 'The ')
-    .replace(/:\s*(Group|Section)\s+\w+$/i, '')
+    .replace(/:\s*(Group|Section)\s+([A-Z]|\d{1,2}|[IVX]+)$/i, '')
     .replace(/^RdgGrp:\s*/i, 'Reading Group: ')
     .replace(/^The\s+(?=[A-Z])/, '');
 }
