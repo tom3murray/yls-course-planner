@@ -34,6 +34,8 @@ const SITE = 'YLS Course Planner is a free, unofficial site, run by students, fo
 const whose = (n) => `${n}’s`;
 const YOURS = 'Yours, from another device? This link has only this. To bring everything, press Share there and choose “My other device”.';
 const printBtn = () => h('button.btn.shared-print', { type: 'button', onClick: () => print() }, 'Print');
+// On a phone the schedule comes first, and this line stands under it.
+const low = () => matchMedia('(max-width:760px)').matches;
 const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 
 export async function mount(el, { D, store, params }) {
@@ -89,10 +91,10 @@ function schedule(el, { D, store, data }) {
   mountIn(el, h('div.page.shared.next',
     h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), ` in ${list.length} ${list.length === 1 ? 'class' : 'classes'}`)),
       head),
-    isNew(store) && h('p.shared-what', `${SITE}${over ? '' : ' You can change a copy as you like. Theirs will not change.'} ${YOURS}`),
+    isNew(store) && h('p.shared-what', `${SITE}${over ? '' : ' You can change a copy as you like. Theirs will not change.'}${low() ? '' : ' ' + YOURS}`),
     over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
     (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${a.title} and ${b.title} meet at the same time.`)))),
-    wk.el, h('section.next-mine', h('h2', 'Classes'), table)));
+    wk.el, h('section.next-mine', h('h2', 'Classes'), table), isNew(store) && low() && h('p.muted.no-print', YOURS)));
   drawTable(); drawActs(); const off = store.subscribe(drawActs);
   fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
@@ -157,12 +159,12 @@ function plan(el, { D, store, data }) {
   mountIn(el, h('div.page.shared',
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'A copy to read, as it was when it was shared.'),
-    fresh && h('p.shared-what.no-print', `${SITE}${canCopy ? ' You can change a copy as you like. Theirs will not change.' : ''} ${YOURS}`),
+    fresh && h('p.shared-what.no-print', `${SITE}${canCopy ? ' You can change a copy as you like. Theirs will not change.' : ''}${low() ? '' : ' ' + YOURS}`),
     h('div.row.shared-actions.no-print', printBtn(), mine && h('button.btn', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), canCopy && h('button.btn', { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
     (mine || terms[0] < next) && h('p.small.muted.no-print', mine && 'A new plan leaves yours as it is. Copying into your plan adds the courses you do not have yet, and removes nothing. ', mine && room.length > 0 && `Either way, their list “${P.ROOM}” is added to the end of yours. `, terms[0] < next && (canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.')),
     h('div.shared-plan', panel, h('div.shared-terms', h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0]))), h('span.small.muted', [data.start && yearText(schoolYear(y.terms[0])), yearUnits(y)].filter(Boolean).join(', '))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet, first choices on top.'),
       h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'), flag(e, 'room'))))))))) ),
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && low() && h('p.muted.no-print', YOURS)));
   return { space: 'long' };
 }

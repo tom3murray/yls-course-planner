@@ -60,7 +60,8 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 `css/phone.css`, `css/sheet.css` and `lib/phone.js` load on small and touch screens only, so a change there cannot reach a computer.
 - A dialog, and the filters, are a sheet from the bottom edge. Swipe its top down, tap outside or press Back to close it. It sits on top of the keyboard, and the keyboard opens only when a field is tapped.
 - The top row leaves while you scroll down and returns when you scroll up. The tabs stay. A tab returns to your place in its list; a tap on the tab you are on goes to the top.
-- No text under 12px, and fields use 16px, because iOS zooms into anything smaller.
+- No text under 12px, and only the week goes under 14px. Fields use 16px, because iOS zooms into anything smaller.
+- A search goes to the top of the screen when the keyboard opens, so that its results have the room. A message leaves when it is pushed down or once the reader has scrolled on, unless it asks something. A larger letter size set in the browser is followed.
 
 - In the long-term list a row is the title with its units, then a line each for fall and spring: who teaches it, and the numbers under the heading "Enrolled". How often it ran is said only of a course that is not regular. The names there are not links, because the whole row opens the record.
 
