@@ -1,6 +1,6 @@
 // Does a semester fit a course and the professor hoped for? Checked on every course in the real data against the offerings themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js';
+import { hopeable, lastTaught, teachesHere } from '../../site/js/lib/profhist.js'; import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), SIDES = ['fall', 'spring'], other = { fall: 'spring', spring: 'fall' };
 const season = (t) => (t.endsWith('3') ? 'fall' : 'spring'),
   rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; }, // a divided class also ran while it was whole
@@ -32,12 +32,18 @@ test('every course, both seasons: a warning whenever it ran in neither of the la
 test('every professor of every course: a plain fact when they taught it in none of the last four of that season, never else, and the better term fits them', () => {
   let n = 0;
   for (const g of D.groups) for (const who of new Set(rec(g).flatMap((o) => o.prof))) for (const s of SIDES) for (const t of [s, ...termsIn(s)]) {
-    const c = P.conflict(g.id, t, who, D, open), at = `${g.id}, ${who}, ${t}`, mine = rec(g).filter((o) => o.prof.includes(who)).map((o) => o.t).sort(), here = mine.some((x) => win(s).includes(x));
+    const c = P.conflict(g.id, t, who, D, open), at = `${g.id}, ${who}, ${t}`, mine = rec(g).filter((o) => o.prof.includes(who)).map((o) => o.t).sort(), left = !teachesHere(who, D), here = !left && mine.some((x) => win(s).includes(x));
     if (!['season', 'year'].includes(c?.level)) assert.equal(c?.level === 'prof', !here, at);
-    if (c?.level === 'prof') { n++; assert.match(c.short, new RegExp(` has not taught it in a ${s} lately$`), at); assert.ok(c.long.startsWith(who) && c.long.includes(mine.at(-1).slice(0, 4)), at); }
+    if (c?.level === 'prof') { n++; assert.match(c.short, left ? / has not taught at YLS lately$/ : new RegExp(` has not taught it in a ${s} lately$`), at); assert.ok(c.long.includes(who) && (left ? c.long.includes(lastTaught(who, D).slice(0, 4)) : c.long.startsWith(who) && c.long.includes(mine.at(-1).slice(0, 4))), at); }
     if (c?.better) assert.equal(P.conflict(g.id, c.better, who, D), null, at);
   }
   assert.ok(n > 300, String(n));
+});
+test('one test of who still teaches here: nobody else is named by a window, a warning or the field for a hoped professor, and no placeholder is a person', () => {
+  const gone = [], four = D.terms.map((t) => t.code).filter((t) => /0[13]$/.test(t)).slice(-4), taught = new Set(D.offerings.filter((o) => o.t >= four[0]).flatMap((o) => o.prof)); let left = 0; gone.push(...new Set(D.offerings.flatMap((o) => o.prof).filter((n) => !taught.has(n))));
+  for (const who of D.offerings.flatMap((o) => o.prof)) { assert.equal(teachesHere(who, D), taught.has(who), who); if (!taught.has(who)) left++; }
+  assert.ok(left > 50); for (const x of ['Staff', 'TBA', 'To be announced']) assert.equal(teachesHere(x, { ...D, lastTaught: null, offerings: [{ t: D.next, prof: [x] }] }), false, x);
+  for (const g of D.groups) { for (const x of hopeable(g, D)) assert.ok(taught.has(x.name), `${g.id}, ${x.name}`); for (const s of SIDES) for (const t of [s, ...termsIn(s)]) for (const who of g.off.flatMap((o) => o.prof)) { const c = P.conflict(g.id, t, who, D); const m = c?.level === 'prof' && / it was taught by (.*)\.$/.exec(c.long); if (m) for (const n of gone) assert.ok(!m[1].includes(n), c.long); } }
 });
 test('the sentences: whole, without a gap, a doubled word or a name cut from a list without saying so', () => {
   for (const g of D.groups) for (const who of [null, ...new Set(g.off.flatMap((o) => o.prof))]) for (const t of ['fall', 'spring', D.next, ...open]) {

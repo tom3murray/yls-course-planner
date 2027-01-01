@@ -1,8 +1,8 @@
 // Who taught a course in a fall or a spring, and how many enrolled: facts of the recent record (lib/record.js), each with its year. Every page takes its names and numbers from here.
 import { andList, lastName, seasonOf, termLabel, workWords } from './format.js';
-import { lastTaught } from './profhist.js';
+import { byThoseHere, teachesHere } from './profhist.js';
 import { eitherWay } from './exams.js';
-import { SIDES, OTHER, recordOf, since, windowOf } from './record.js';
+import { SIDES, OTHER, recordOf, windowOf } from './record.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), isFirst = (o) => !!o.req?.includes('first');
@@ -34,12 +34,12 @@ export function lastSizes(g, s, D) { const w = whoIn(g, s, D); return !w ? [] : 
 
 const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : andList(l.map(lastName)));
 /** THE ONE ANSWER to "who teaches it in this season?": who did in the last four falls or springs, newest first and of one term the largest class first, each named once: {people: [{names, text, brief, t, size}], many, t, size}, or null when it never ran in it.
- *  Nobody is named who taught nothing here in the last four terms. t: the last term each taught it. size: sizeIn() of them, or of whoever taught it the last time, whom it then names.
+ *  Nobody is named who taught nothing here in the last four terms (teachesHere in lib/profhist.js). t: the last term each taught it. size: sizeIn() of them, or of whoever taught it the last time, whom it then names.
  *  many: several at once the last time, each with a class of their own, as in the required first-year courses. Then no name says who will teach it, and t and size speak of them all. */
 export function whoIn(g, s, D) {
-  const off = recent(g, s, D); if (!off.length) return null; const from = since(D), named = new Set(), people = [], t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
+  const off = recent(g, s, D); if (!off.length) return null; const named = new Set(), people = [], t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
   for (const o of [...off].sort((a, b) => b.t.localeCompare(a.t))) {
-    const names = o.prof.filter((n) => !named.has(n) && lastTaught(n, D) >= from); if (!names.length) continue; names.forEach((n) => named.add(n));
+    const names = o.prof.filter((n) => !named.has(n) && teachesHere(n, D)); if (!names.length) continue; names.forEach((n) => named.add(n));
     const own = sizeIn(g, names, s, D), theirs = own || !all ? [] : [...new Set(recordOf(g, D).filter((x) => x.t === all.t && x.prof.length).map((x) => team(x.prof)))];
     people.push({ names, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size: own ?? (theirs.length ? { ...all, with: theirs.length > 1 ? 'other professors' : theirs[0] } : all) });
   }
@@ -55,7 +55,7 @@ export function lastSaid(g, s, D, label) {
 }
 
 /** The classes that a plan for a later fall or spring goes by: all those of the professors who taught it in that semester lately. Without a semester, or when it never ran in it, all its classes. */
-export function goBy(g, s, D) { const l = SIDES.includes(s) ? recent(g, s, D) : [], names = new Set(l.flatMap((o) => o.prof)), his = recordOf(g, D).filter((o) => o.prof.some((n) => names.has(n))); return his.length ? his : l.length ? l : g.off; }
+export function goBy(g, s, D) { const l = SIDES.includes(s) ? byThoseHere(recent(g, s, D), D) : [], names = new Set(l.flatMap((o) => o.prof)), his = recordOf(g, D).filter((o) => o.prof.some((n) => names.has(n))); return his.length ? his : l.length ? l : g.off; }
 /** THE ONE ANSWER to "exam or paper?" for a course in a plan: {text, lo, hi}. text: "exam", "exam or paper", "short papers", "paper with Katz" where only the professor decides, or ''. lo, hi: how many exams that may be, 0 or 1.
  *  A listed term answers for itself, later the latest classes of the professor hoped for, or of each one who taught it in that semester lately. where: {term or season, prof, crn}. */
 export function workFor(g, D, { term, season, prof, crn } = {}) {

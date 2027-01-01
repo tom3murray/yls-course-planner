@@ -10,7 +10,7 @@ import { preNote, sameWords } from '../lib/relations.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
-import { teachers } from '../lib/profhist.js';
+import { hopeable } from '../lib/profhist.js';
 import { gradeChoice, gradeRecord, gradeWords } from '../lib/grading.js';
 import { lastSaid, sizeIn, sizeSaid, whoIn, workFor } from '../lib/usual.js';
 import { historyWith, latelyRow, schoolYear, yearText } from './history.js';
@@ -102,7 +102,7 @@ export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], cr
 }
 /** Whom the student hopes for, with the semesters each professor has taught it. */
 function hopeFor(g, D, { name = '', pick }) {
-  const l = teachers(g, D), n = (k, s) => k > 0 && (k > 1 ? `${k} ${s}s` : `1 ${s}`), mixed = gradeRecord(g.id, D).v === 'some', said = (x) => [n(x.fall, 'fall'), n(x.spring, 'spring'), mixed && gradeWords(g.id, D, { season: 'either', prof: x.name })].filter(Boolean).join(', ');
+  const l = hopeable(g, D), n = (k, s) => k > 0 && (k > 1 ? `${k} ${s}s` : `1 ${s}`), mixed = gradeRecord(g.id, D).v === 'some', said = (x) => [n(x.fall, 'fall'), n(x.spring, 'spring'), mixed && gradeWords(g.id, D, { season: 'either', prof: x.name })].filter(Boolean).join(', ');
   return h('select.input', { 'aria-label': 'Professor you hope for', 'data-k': 'hope', onChange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'No preference'),
     name && !l.some((x) => x.name === name) && h('option', { value: name, selected: true }, name), l.map((x) => h('option', { value: x.name, selected: x.name === name }, `${x.name} (${said(x)})`)));
 }
@@ -164,7 +164,7 @@ export function openPlan(g, { D, store, extra }) {
   };
   const hoped = () => noted(S()).prof ?? S().prefs.room?.find((e) => e.g === g.id)?.prof;
   // The professor hoped for, wherever the sheet is opened.
-  const hopeIn = (at) => teachers(g, D).length > 0 && ({ name: hoped(), pick: (v) => {
+  const hopeIn = (at) => (hopeable(g, D).length > 0 || hoped()) && ({ name: hoped(), pick: (v) => {
     const set = (l) => { const e = l.find((x) => x.g === g.id); if (e) v ? (e.prof = v) : delete e.prof; }; undos.push(store.update('plan', (x) => (at.room ? P.editRoom(x, D, set) : N.edit(x, at.terms[0], D, set)))); draw(); } });
   function draw() {
     const key = document.activeElement?.dataset?.k, s = S(), at = planned(g.id, { D, store });
