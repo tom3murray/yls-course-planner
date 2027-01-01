@@ -57,7 +57,7 @@ export function stageLine(term, today = yaleDay()) {
     results: `You can add classes with free seats from ${spanOf(add)}. Bidding is over.`, adddrop: `You can add classes with free seats until ${dayOf(add, add.end)}. Bidding is over.`,
     done: `Add/drop ended ${dayOf(add, add.end)}.` }[id];
 }
-const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
+export const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
 const dues = new Map(); // read once for each description, as a list asks at every letter typed
 /** The last day to apply when a description names its own ("by 5:00 pm on Monday, January 11th"), or null. A few classes are added late and take students after bidding. */
 export const ownDeadline = (html, term) => { const k = term + html; if (!dues.has(k)) dues.set(k, readDeadline(html, term)); return dues.get(k); };
@@ -81,18 +81,11 @@ function nextChance(o, D) {
 }
 // What a description says about who gets in and when: first: chosen before bidding. only: for those who were in the clinic before. asks: someone chooses. applied: they wanted something in writing.
 const gates = new WeakMap(); // read once for each description
-function gate(o, html) {
+export function gate(o, html) {
   const had = gates.get(o); if (had && had.html === html) return had;
   const text = plain(html), clinic = o.en === 'clinic', r = { html, text, clinic, asks: clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission', applied: /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text), first: clinic && /before limited.enrollment course bidding/i.test(text),
     only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(text)) };
   gates.set(o, r); return r;
-}
-/** Who may take a clinic and how much time it takes, as far as its description says: "Open only to JD students. Not posted: any limit by year, hours a week". '' for one that goes on from another, whose way in says it, and for a class that is no clinic. */
-export function clinicSays(o, html) {
-  const text = plain(html); if (o.en !== 'clinic' || !text.trim() || gate(o, html).only || /^Advanced\b/.test(o.title) || /open only to (?:students|those)[^.]* (?:completed|were)/i.test(text)) return '';
-  const jd = text.replace(/J\.\s?D\.?/g, 'JD').replace(/LL\.?M\.?/g, 'LLM'), m = /open (only )?to (JD (?:and|or) LLM|JD) students/i.exec(jd), year = /\b(?:first|second|third)[- ]year\b|\b[123]Ls?\b/i.test(jd), hours = /at least (\d+) to (\d+) hours outside of class[^.]*each week/i.exec(jd), live = /clinic|fieldwork|practicum|externship/i.test(o.title);
-  const not = [!year && 'any limit by year', !hours && live && 'hours a week'].filter(Boolean);
-  return [m && `Open ${m[1] ?? ''}to ${m[2]} students`, hours && `At least ${hours[1]} to ${hours[2]} hours a week outside class`, not.length && `Not posted: ${not.join(', ')}`].filter(Boolean).join('. ');
 }
 /** Whom to ask for a place, by name. We hold no addresses. */
 export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the professor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };

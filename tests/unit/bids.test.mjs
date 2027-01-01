@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, lateChances, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, clinicSays, situations } from '../../site/js/lib/bids.js';
+import { clinicSays } from '../../site/js/lib/clinics.js';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, lateChances, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, situations } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -98,9 +99,9 @@ test('one asks a professor by name, and a waitlisted class never reads as if one
 });
 test('a clinic says who can take it and how much time it takes, only in the words of its description', () => {
   const o = (title) => ({ title, en: 'clinic', req: [], prof: [] }), at = (title, html) => clinicSays(o(title), html);
-  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), 'Open to JD and LLM students. Not posted: any limit by year, hours a week');
-  assert.equal(at('Housing Clinic: Seminar', 'Students are expected to devote at least 8 to 12 hours outside of class to their clients’ cases each week.'), 'At least 8 to 12 hours a week outside class. Not posted: any limit by year');
-  assert.equal(at('Reentry Clinic', 'Open only to J.D. students.'), 'Open only to JD students. Not posted: any limit by year, hours a week');
+  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), 'Open to JD and LLM students. Not posted: hours a week');
+  assert.equal(at('Housing Clinic: Seminar', 'Students are expected to devote at least 8 to 12 hours outside of class to their clients’ cases each week.'), 'At least 8 to 12 hours a week outside class');
+  assert.equal(at('Reentry Clinic', 'Open only to J.D. students.'), 'Open only to JD students. Not posted: hours a week');
   assert.doesNotMatch(at('Appellate Clinic', 'The course is open to second-year and third-year JD students.'), /limit by year/);
   for (const x of ['Advanced Housing Clinic']) assert.equal(at(x, 'Open only to JD students.'), ''); assert.equal(at('Housing Clinic', undefined), ''); assert.equal(clinicSays({ ...o('Evidence'), en: 'open' }, 'Open only to JD students.'), '');
 });

@@ -17,6 +17,7 @@ import { bothSay } from '../components/details.js';
 import { entryKind, notesOf } from '../lib/catches.js';
 import { loadOld } from '../lib/old.js';
 import { loadDesc } from '../lib/data.js';
+import { textsOf, timeLine } from '../lib/clinics.js';
 import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 import { honorsWords } from '../lib/honors.js';
@@ -112,7 +113,7 @@ export async function mount(el, { D, store, params }) {
       o.prof.forEach((n, i) => { const x = box.querySelectorAll('.hg-who>*')[i], id = profId(n, D); if (x && D.prof.has(id)) x.replaceWith(h('a' + (o.prof.length > 2 ? '.is-team' : ''), { href: '#/prof/' + encodeURIComponent(id), 'aria-label': n }, x.textContent)); });
     }
     if (!tracks.length) grid.tHead.after(estimate()); mountIn(record, grid); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
-    mountIn(usual, honorsTerm([most.text, !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn]))].filter(Boolean).join(' '))); // the rules of a listed class stand with its button
+    mountIn(usual, honorsTerm([most.text, !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn])), texts && timeLine(textsOf(latest, texts, D))].filter(Boolean).join(' '))); // the rules of a listed class stand with its button
   };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };

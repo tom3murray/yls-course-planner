@@ -10,6 +10,15 @@ export default {
       await field(p).fill('evidence'); await pick.waitFor({ state: 'hidden' }); await field(p).fill(''); await pick.waitFor(); assert.equal(await pick.locator('option:checked').innerText(), 'Any topic'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
     }
   },
+  async 'search: a question leads to the page that answers it, and a 1L reads that clinics are open to them'(t) {
+    for (const width of [1280, 390]) for (const view of ['courses', 'next']) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page, card = p.locator('.cpeople a'); await s.goto(view);
+      for (const [q, href] of [['when can i add classes', '#/bid'], ['waitlist', '#/bid'], ['take-home', '#/next/work=exam'], ['1L requirements', '#/plan']]) { await field(p).fill(q); await p.locator(`.cpeople a[href="${href}"]`).waitFor(); assert.equal(await card.count(), 1); }
+      await field(p).fill('study abroad'); await p.getByRole('button', { name: /^Add a term away/ }).waitFor(); await field(p).fill('evidence'); await p.locator('.cpeople').waitFor({ state: 'hidden' });
+      await field(p).fill('waitlist'); await card.click(); await p.getByRole('heading', { level: 1, name: 'Bidding and add/drop' }).waitFor(); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
+    }
+    const s = await t.open({ state: mine }), p = s.page; await s.goto('next/part=clinic'); if (/Spring/.test(await p.locator('h1').innerText())) await p.locator('.cpeople', { hasText: 'First-year students can begin clinics in spring' }).waitFor(); await s.close();
+  },
   async 'search: what is only close stands last, under Related, in both lists of courses and where a course is added'(t) {
     for (const view of ['courses', 'next']) { const s = await t.open({ state: mine, height: 3000 }), p = s.page; await s.goto(view); await field(p).fill('ip'); await p.waitForTimeout(600); const l = await all(p, 'article h2, .cpart'), at = l.findIndex((x) => /^Related to “ip”/.test(x)); assert.match(l[0], /^Intellectual Property/, view); if (view === 'courses') assert.ok(at > 0, l.join()); assert.deepEqual(s.problems, []); await s.close(); }
     const s = await t.open({ state: mine }), p = s.page; await s.goto('plan'); await p.getByRole('button', { name: /^Add a course to Fall 2027/ }).first().click(); const d = p.getByRole('dialog'); await d.getByLabel('Search courses').fill('criminal'); await d.getByRole('heading', { name: 'Related to “criminal”' }).waitFor(); assert.deepEqual(s.problems, []); await s.close();

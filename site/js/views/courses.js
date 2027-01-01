@@ -16,6 +16,8 @@ import { loadSizes, sizesLoaded, lastSize, sizeOf, sizeWords } from '../lib/size
 import { profId } from '../lib/profhist.js';
 import { standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
 import { wayTag, askNow } from '../lib/bids.js';
+import { answerTo, asksAbout } from '../lib/answers.js';
+import { firstSpring } from '../lib/clinics.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
 import { KIND_LINE, ownMatches, UNDECIDED } from '../lib/own.js';
@@ -304,12 +306,12 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const whys = new Map(); // row -> why a search found it, where its title does not show that: words of its description, or a few of ours
   // Is the count still growing? The descriptions are being read, or a class size was asked for before the enrollment arrived. Every number then ends in a plus, and nothing is said aloud.
   let noSizes = false; const waiting = () => found.also === 'reading' || (F.size.length > 0 && !sizesLoaded() && !noSizes);
-  const found = { who: [], q: '', also: null, rows: [] }, people = h('div.cpeople', { hidden: true }), S = () => (next ? search : index.search); let readT;
+  const found = { who: [], q: '', also: null, rows: [] }, people = h('div.cpeople', { hidden: true }), S = () => (next ? search : index.search); let readT, answered = '';
   function drawPeople(q) {
     const who = q.trim() ? S().people(q) : [], was = found.who.join(); found.who = who; if (was !== who.join() && !next) invalidateRows();
-    const l = who.map((p) => D.prof.get(profId(p, D))).filter(Boolean), own = l.length ? [] : ownMatches(q).filter((x) => !next || (x.title !== UNDECIDED && x.kind !== 'away')); // both are for later terms
-    people.hidden = !l.length && !own.length;
-    mountIn(people, own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = new Set(p.off.filter((o) => o.t === term).map((o) => o.g)).size; return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches ${n(k, 'class')} in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
+    const l = who.map((p) => D.prof.get(profId(p, D))).filter(Boolean), own = l.length ? [] : ownMatches(q).filter((x) => !next || x.title !== UNDECIDED), ask = l.length || own.length ? null : answerTo(q, D, asksAbout(q) || (next && F.part === 'clinic' && !q.trim() && firstSpring(store.get(), term) ? 'clinic' : '')); // electives not chosen yet are for later terms
+    people.hidden = !l.length && !own.length && !ask; if (ask && q.trim() && ask.k !== answered) announce(`${ask.title}. ${ask.text}`); answered = ask?.k ?? (own.some((x) => x.kind === 'away') ? 'away' : '');
+    mountIn(people, ask && h('a.cperson', { href: ask.href }, h('strong', ask.title), h('span', ask.text)), own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = new Set(p.off.filter((o) => o.t === term).map((o) => o.g)).size; return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches ${n(k, 'class')} in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
   }
   // Supervised research, a journal, a course elsewhere: no list has them, so the search offers the form that My plan uses.
   async function addOwn(x) {
@@ -322,7 +324,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const tell = (r, x) => { const q3 = x.quote(); whys.set(r, q3 ? [q3[0], h('strong', q3[1]), q3[2]] : ''); }; // the words of its description that it was found by
   function described(list, q) { // -> the rows to add under the ones found by title
     if (found.q !== q) { found.q = q; found.also = null; found.rows = []; if (whys.size && !next) invalidateRows(); whys.clear(); clearTimeout(readT);
-      if (q.trim() && S().wantsDesc(q, next && term) && !navigator.connection?.saveData) { found.also = 'reading'; readT = setTimeout(() => S().searchDesc(next ? [term] : D.terms.map((t) => t.code), q).catch(() => []).then((l) => { if (alive && found.q === q) { found.also = l; asked = true; paint(); } }), 300); } }
+      if (q.trim() && !['bid', 'need', 'clinic'].includes(answered) && S().wantsDesc(q, next && term) && !navigator.connection?.saveData) { found.also = 'reading'; readT = setTimeout(() => S().searchDesc(next ? [term] : D.terms.map((t) => t.code), q).catch(() => []).then((l) => { if (alive && found.q === q) { found.also = l; asked = true; paint(); } }), 300); } }
     if (!Array.isArray(found.also)) return [];
     const have = new Set(list.map((x) => (next ? x.id : x.key))), rowFor = (o) => (next ? lineOf(o, D) : index.byId.get(o.g)), from = new Map(); for (const x of found.also) { const r = rowFor(x.o); if (r && !from.has(r)) from.set(r, x); } found.rows = [...from.keys()];
     const close = S().loose(q, next && term); for (const x of found.also.all ?? []) { const r = rowFor(x.o); if (r && !whys.has(r) && close.has(next ? r : r.g)) tell(r, x); } // one mention says why it is close
@@ -350,7 +352,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
       const l = countFilters(F) && !F.at ? inPart(fits(hitsFor(q) ?? lines, F, null)).filter((o) => !list.includes(o) && !maybe.includes(o) && barred(o)) : [], took = l.filter((o) => wayOf(o, { D, state: store.get() })?.k !== 'only').length, only = l.length - took;
       left.hidden = !l.length; if (l.length) left.textContent = `Not shown: ${[only && `${n(only, 'class')} only for students who were in ${only === 1 ? 'it' : 'them'} before`, took && `${only ? took : n(took, 'class')} you took`].filter(Boolean).join(', and ')}.`;
     }
-    none.hidden = rows.length > 0 || !!thin && !thin.hidden; if (none.hidden) return;
+    none.hidden = rows.length > 0 || !!thin && !thin.hidden || !!q.trim() && !!answered && found.also !== 'reading' && !countFilters(F); if (none.hidden) return;
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q).yes).length : 0, quoted = `“${q.trim()}”`;
     if (found.also === 'reading') return mountIn(none, h('p.muted', 'No title matches. Reading the course descriptions.'));
     mountIn(none, h('p', next && !on && smallSays(q) || (q.trim() ? `Nothing${next ? ` in ${name}` : ''} matches ${quoted}${on ? ' with these filters' : ''}${Array.isArray(found.also) ? ' in a title or a description' : ''}.` : `No ${w1} passes every filter.`)),
