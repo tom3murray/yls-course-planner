@@ -1,13 +1,21 @@
 // The one quiet line on the Schedule page: what is due this term, and only then what the degree needs over the years. Pure, no DOM.
 import { audit, dueNow } from './requirements.js';
-import { classChoices } from './planops.js';
+import { classChoices, offeringOf, readNext, sections, titleOf, isAway } from './planops.js';
 import { counts } from './filters.js';
-import { seasonOf } from './format.js';
+import { seasonOf, andList } from './format.js';
 
 const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, NAME = { crim: 'Criminal Law', torts: 'Torts', pr: 'professional responsibility', ccc: 'cross-cultural competency', saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 /** The sentence in parts: [{before, text?, key?, href?}], where a part with a key or an href is a link (key: a list of its own on the Courses tab, #/next/key). [] when there is nothing to say.
  *  It counts with audit(), like My plan, its windows and a shared plan. A student who has not said their year, but has classes, is told what a 1L needs, and where to say it. */
-export function openNeeds(state, D) {
+export function openNeeds(state, D) { const a = loose(state, D), b = degree(state, D); return a.length && b.length ? [...a, { ...b[0], before: ` ${b[0].before}` }, ...b.slice(1)] : [...a, ...b]; }
+// What My plan holds for this term and the schedule cannot show, so that the two never disagree in silence: a course without a section, and one that is not listed after all.
+function loose(state, D) {
+  if (isAway(state, D.next)) return []; const l = readNext(state, D).filter((e) => e.g && D.group.has(e.g) && !offeringOf(e, D.next, D)), pick = l.filter((e) => sections(e.g, D.next, D).length), gone = l.filter((e) => !pick.includes(e)), it = (x) => (x.length > 1 ? 'them' : 'it');
+  const out = pick.map((e, i) => ({ before: i ? ' and of ' : 'Choose a section of ', text: titleOf(e, D), href: `#/course/${encodeURIComponent(e.g)}` })); if (pick.length) out.push({ before: `. My plan has ${it(pick)} this term.` });
+  if (gone.length) out.push({ before: `${pick.length ? ' ' : ''}${andList(gone.map((e) => titleOf(e, D)))} ${gone.length > 1 ? 'are' : 'is'} not offered this term. `, text: `Move ${it(gone)} in My plan`, href: '#/plan' }, { before: '.' });
+  return out;
+}
+function degree(state, D) {
   const known = !!state.profile?.start, has = (k) => D.byTerm.get(D.next).some((o) => !o.hid && !o.req.includes('first') && counts(o, k)), link = (k, text = NAME[k]) => ({ text, ...(has(k) && { key: k }) });
   if (!known) {
     if (seasonOf(D.next) !== 'spring' || !state.sched?.[D.next]?.list[state.sched[D.next].active]?.picks.length) return []; // in the fall a 1L chooses nothing

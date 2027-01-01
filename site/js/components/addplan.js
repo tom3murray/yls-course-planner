@@ -106,7 +106,7 @@ export function standing(g, { D, store }, open) {
 /** Said once, when the sheet has closed after a change. Undo takes back all that was done in it, and also the move to the better semester offered here. go(better) makes that move and adds its undo to undos. */
 export function saidAfter(g, ctx, open, undos, go) {
   const { text, c } = standing(g, ctx, open());
-  toast(text, { label: 'Undo', onClick: () => { for (const u of undos.splice(0).reverse()) u(); }, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { go(c.better); saidAfter(g, ctx, open, undos, go); } } }) });
+  toast(`${text} ${ctx.also?.() ?? ''}`.trim(), { label: 'Undo', onClick: () => { for (const u of undos.splice(0).reverse()) u(); }, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { go(c.better); saidAfter(g, ctx, open, undos, go); } } }) });
 }
 /** extra: { undos, low(redraw), closed() }, what My plan adds to the sheet. */
 export function openPlan(g, { D, store, extra }) {

@@ -60,3 +60,31 @@ test('only what can run in time meets a requirement', () => {
   assert.deepEqual([reach(here, [D.next], D), reach(gone, [D.next], D)], [2, 0]); const wants = (g) => covered(row({ ...last, interest: { [g.id]: 'want' } }, 'pr')); assert.deepEqual([wants(here), wants(gone)], [true, false], 'a course that is not listed in the last term meets nothing');
   const missed = row(state({ ...took, [start]: [{ g: null, custom: 'Externship', kind: 'field', u: 2 }] }, second), 'ccc'); assert.ok(missed.missed && !inTime(missed, D.next)); assert.equal(missing(missed), 'Was due by your first clinic'); assert.match(missed.help, /mark it as done/);
 });
+
+// ---- planned, and how sure it is (the real catalog of the fixture)
+import { dependsOn, progress, reopened } from '../../site/js/components/reqs.js';
+import { openNeeds } from '../../site/js/lib/needs.js';
+import { sections } from '../../site/js/lib/planops.js';
+const id = (ok) => D.groups.find((g) => g.off?.length && !/fieldwork|advanced/i.test(g.title) && ok(g, g.off.at(-1)))?.id, every = (g) => [1, 2].every((k) => g.off.some((o) => o.t === at(1 - k) + '03') && g.off.some((o) => o.t === at(1 - k) + '01'));
+const say = (plan, k, p) => progress(reqsView(state(plan, p), D).rows.find((i) => i.id === k));
+const clinic = id((g, o) => o.en === 'clinic' && o.req.includes('pr') && (o.u ?? 0) >= 2 && !o.pair?.length && every(g)), open = id((g, o) => o.en === 'open' && /^Evidence$/.test(g.title)), F2 = at(1) + '03';
+test('a requirement that rests on an application, or on a course that may not run, does not say Planned alone', () => {
+  assert.equal(dependsOn({ g: open }, F2, state(), D), null, 'a course everyone can take'); assert.equal(dependsOn({ g: clinic }, F2, state(), D).k, 'in');
+  assert.equal(say({ [F2]: [{ g: clinic }] }, 'pr'), 'Planned, if you get in'); assert.equal(say({ [F2]: [{ g: open, tag: 'saw', u: 4 }] }, 'saw'), 'Planned, if the professor agrees');
+  assert.equal(say({ [F2]: [{ g: 'criminal-law-and-administration' }] }, 'crim'), 'Planned'); const v = reqsView(state({ [F2]: [{ g: clinic }] }), D); assert.match(v.sum, /still needed$/);
+  const once = id((g, o) => new Set(g.off.map((x) => x.t)).size === 1 && o.t < D.next && /paper/i.test(o.ev) && o.gm !== 3 && (o.u2 ?? o.u) >= 2); assert.match(say({ [at(2) + o1(once)]: [{ g: once, tag: 'sp', u: 2 }] }, 'sp'), /^Planned, if the course runs and the professor agrees$/);
+});
+const o1 = (g) => D.group.get(g).off[0].t.slice(4);
+test('a course without a section is called the same on both pages, and nothing once it has one', () => {
+  const crim = 'criminal-law-and-administration', two = sections(crim, D.next, D); assert.ok(two.length > 1); const s = state({ [D.next]: [{ g: crim }] }), line = (x) => openNeeds(x, D).map((y) => y.before + (y.text ?? '')).join('');
+  assert.equal(say(s.plan, 'crim'), 'Choose a section'); assert.match(line(s), /^Choose a section of Criminal Law and Administration\. My plan has it this term\. You still need/);
+  const on = state({ [D.next]: [{ g: crim, crn: two[0].crn }] }); assert.doesNotMatch(line(on), /section/);
+});
+test('the message after a change names what it opened again, and says why a date appeared', () => {
+  const items = (plan) => reqsView(state(plan), D).items, full = { [F2]: [{ g: clinic }] }; assert.match(reopened(items(full), items({})), /^Open again: Professional responsibility\./); assert.equal(reopened(items(full), items(full)), '');
+  assert.match(reopened(items({}), items(full)), /^Cross-cultural competency is due by your first clinic in Fall \d{4}\.$/); assert.match(missing(reqsView(state(full), D).rows.find((i) => i.id === 'ccc')), /^One more course, by your first clinic in Fall/);
+});
+test('the sentence does not count what follows from the units as requirements of their own', () => {
+  const past = state({}, { start: at(-2) + '03', grad: D.next }), n = (v) => +v.sum.match(/(\d+) requirement/)[1], v = reqsView({ ...past, profile: { ...past.profile, credit: { units: 60, crim: true, ccc: true } } }, D);
+  assert.ok(v.left.some((i) => i.id === 'afterfirst' || i.id === 'graded')); assert.equal(n(v), v.left.filter((i) => !['afterfirst', 'graded', 'classroom'].includes(i.id)).length);
+});

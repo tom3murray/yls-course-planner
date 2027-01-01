@@ -59,7 +59,7 @@ export default {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
       const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' } } }); await s.goto('plan');
       const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
-      if (width < 700) await row(/\d still needed/).click();
+      if (width < 700) await row('Degree requirements').click();
       await row(/^Criminal Law Now or in a later term/).click(); await dlg.getByRole('heading', { name: `${data.nextTerm.label} classes` }).waitFor(); await dlg.getByRole('button', { name: 'Take it in a later term' }).click(); await dlg.getByRole('heading', { name: 'Offered regularly' }).waitFor();
       assert.doesNotMatch(await dlg.innerText(), /When will you/); assert.equal(await dlg.getByRole('button', { name: /^(Fall|Spring) 20/ }).count(), 0, 'no term to choose');
       await dlg.getByRole('button', { name: 'Add Criminal Law and Administration' }).click(); await dlg.getByText('This requirement is lined up').waitFor(); assert.deepEqual(await dlg.getByRole('group', { name: 'When to take Criminal Law and Administration' }).getByRole('button').allInnerTexts(), ['Fall or spring', 'Fall', 'Spring']); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
@@ -118,7 +118,7 @@ export default {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202403', grad: next }, plan } }); await s.goto('plan');
       const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
-      if (width < 700) await row(/\d still needed/).click();
+      if (width < 700) await row('Degree requirements').click();
       if (width > 700) assert.equal(await row(/^Experiential units Done/).count(), 0, 'what is done waits in a fold'); await row(/^Done/).click();
       await row(/^Experiential units Done/).click(); await dlg.getByRole('button', { name: /^Count Lowenstein .* for professional responsibility/ }).click(); await dlg.getByRole('button', { name: /^Count Lowenstein .* for experiential units/ }).waitFor(); await dlg.getByRole('button', { name: 'Close' }).click(); await closed(s.page);
       await row(/^Professional responsibility Done/).waitFor(); await row(/^Experiential units 4 more units/).waitFor();
@@ -402,7 +402,7 @@ export default {
   },
   async 'on a phone the folded requirements show no part of a list'(t) {
     const past = (u) => [{ g: null, custom: 'Classes', kind: 'class', u }], s = await t.open({ width: 390, height: 844, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202601: past(14), 202603: past(14) } } }); await s.goto('plan');
-    const rows = s.page.locator('.reqs-body .reqs-row:visible'); assert.equal(await rows.count(), 0); assert.equal(await s.page.locator('.reqs-now .reqs-row:visible').count(), 2, 'the paper that is due soon shows without a press'); await s.page.getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await peek.innerText()).match(/(\d+) still needed/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-body .reqs-row[data-s=short]:visible').count(), n);
+    const rows = s.page.locator('.reqs-body .reqs-row:visible'); assert.equal(await rows.count(), 0); assert.equal(await s.page.locator('.reqs-now .reqs-row:visible').count(), 2, 'the paper that is due soon shows without a press'); await s.page.getByText(/^Finish one of your two papers by/).waitFor(); const peek = s.page.locator('.reqs-peek'), n = +(await s.page.locator('.reqs-sum').innerText()).match(/^\d+ units and (\d+) requirements still needed$/)[1]; await peek.click(); assert.equal(await s.page.locator('.reqs-row[data-s=short]:visible').count(), n, 'the sentence counts every open line');
   },
   async 'in a picker a course unfolds its history in its row, a term says what does not fit it, and the search field stays where it is'(t) {
     for (const width of [1440, 390]) {
@@ -437,5 +437,16 @@ export default {
     const r = await t.open({ width: 1280, height: 760, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202801: [{ g: 'business-organizations' }] } } }), q = r.page;
     await r.goto('course/business-organizations'); await q.getByRole('button', { name: /Change my plan|In plan/ }).first().click(); await q.locator('[data-k=hope]').selectOption('Roberta Romano'); await q.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
     assert.equal(await q.evaluate(() => JSON.parse(localStorage['yls-planner.v1']).plan['202801'][0].prof), 'Roberta Romano');
+  },
+  async 'what rests on an application says so, a removal names what it opens again, and next semester is the schedule'(t) {
+    for (const width of [1440, 390]) {
+      const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { '202703': [{ g: 'media-freedom-and-information-access-clinic' }], '202803': [{ g: 'criminal-law-and-administration' }] } } }), p = s.page, dlg = p.locator('dialog[open]'), toast = p.locator('.toast'), row = (k) => p.locator(`[data-f="req|${k}"]`);
+      await s.goto('plan'); if (width < 700) await p.locator('.reqs-peek').click(); await row('pr').getByText('Planned, if you get in').waitFor(); await row('ccc').getByText('One more course, by your first clinic in Fall 2027').waitFor(); assert.match(await p.locator('.reqs-sum').innerText(), /units and \d requirements still needed$/); assert.equal(await p.getByText('May need an application').count(), 1);
+      await p.locator('.plan-card').filter({ hasText: 'Media Freedom' }).click(); await dlg.getByRole('button', { name: 'Remove' }).click(); await toast.getByText('Open again: Professional responsibility.').waitFor(); await toast.getByRole('button', { name: 'Undo' }).click(); await row('pr').getByText('Planned, if you get in').waitFor(); await closed(p);
+      await p.locator('.plan-room .plan-add').click(); await dlg.getByRole('searchbox').fill('professional responsibility'); await dlg.locator('[data-add]').first().click(); const two = dlg.locator('.pick-when button').filter({ hasText: /^Spring 2027, / }); if (!await two.count()) await dlg.locator('.pick-when button').filter({ hasText: /^Spring$/ }).click(); assert.ok(await two.count() > 1, 'each section is a choice'); await two.first().click();
+      assert.equal(await dlg.getByText('Choose a section').count(), 0); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(p); assert.equal((await stateOf(p)).sched[next].list[0].picks.length, 1, 'on the schedule at once'); await p.getByRole('link', { name: 'Keep a copy' }).waitFor();
+      const r = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { [next]: [{ g: 'criminal-law-and-administration' }] } } }); await r.goto(''); await r.page.getByText(/Choose a section of Criminal Law and Administration/).waitFor(); await r.goto('plan'); await r.page.locator('[data-f="req|crim"]').click(); await r.page.locator('dialog[open]').getByRole('button', { name: /^Spring 2027.*Kahan/ }).click();
+      await r.page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click(); await closed(r.page); assert.equal(await r.page.getByText('Choose a section').count(), 0);
+    }
   },
 };

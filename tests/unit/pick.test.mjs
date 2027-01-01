@@ -1,7 +1,7 @@
 // The requirement picker: one line per course, regular ones first, and what is chosen (site/js/components/pick.js, reqs.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
-import { lines, inOrder, oftenWords } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, tally, clinicKey } from '../../site/js/components/reqs.js';
+import { lines, inOrder, oftenWords } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, summary, clinicKey } from '../../site/js/components/reqs.js';
 import { audit, wantedFor } from '../../site/js/lib/requirements.js'; import { regularity } from '../../site/js/lib/regular.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'], falls = ['202303', '202403', '202503', '202603'], springs = ['202401', '202501', '202601', '202701'];
 const defs = { 'housing-seminar': ['Housing Clinic: Seminar', springs, { u: 2, en: 'clinic' }], 'housing-field': ['Housing Clinic: Fieldwork', springs, { u: 2, en: 'clinic' }], 'adv-housing': ['Advanced Housing Clinic: Seminar', springs, { u: 1, en: 'clinic' }],
@@ -41,7 +41,13 @@ test('a course that is only wanted counts for one requirement, so that the most 
 });
 test('the summary counts every line once', () => {
   const l = (n) => Array.from({ length: n }, () => ({ title: 'A', u: 2, hi: 2 })), row = (status, x) => ({ id: 'exp', need: 6, have: 0, planned: 0, status, ...x });
-  assert.equal(tally([row('done'), row('ontrack'), row('short', { lined: l(3) }), row('short', { lined: l(1) }), row('short')]), '1 done, 1 planned, 3 still needed');
+  const say = (units, open, ...rest) => summary({ units: { need: 83, ...units }, open: open.map((x) => x.id), rest });
+  assert.equal(say({ have: 17, planned: 42, hi: 59 }, [row('short', { lined: l(3) }), row('short')], row('ontrack')), '24 units and 2 requirements still needed', 'chosen without a term is still needed');
+  assert.equal(say({ have: 17, planned: 42, hi: 59 }, [], row('ontrack')), '24 units still needed', 'every requirement planned is not a finished plan');
+  assert.equal(say({ have: 17, planned: 23, hi: 41 }, []), '42–43 units still needed'); assert.equal(say({ have: 17, planned: 65, hi: 84 }, [row('short')]), 'Up to 1 unit and 1 requirement still needed');
+  assert.equal(say({ have: 17, planned: 66 }, [], row('ontrack')), 'Everything you need is planned'); assert.equal(say({ have: 17, planned: 66 }, [], row('ontrack', { unsure: 'x' })), 'All planned, but 1 requirement is not certain');
+  assert.equal(say({ have: 83, planned: 0 }, [], row('done'), row('over')), 'Everything is done, 1 over the limit');
+  assert.equal(summary({ units: { need: 83, have: 17, planned: 66 }, open: [], rest: [row('ontrack')], low: '202901' }), 'All planned, but Spring 2029 is under 12 units');
 });
 test('regular means a semester one can count on', () => {
   const of = (...ts) => regularity({ off: ts.map((t) => ({ t })) }, D).regular;
