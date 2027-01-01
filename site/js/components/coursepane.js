@@ -19,12 +19,15 @@ let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now()
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 
 export function openCourse(g, ctx) {
+  const row = () => document.querySelector(`.crow[data-gid="${CSS.escape(g.id)}"]`), top = () => row()?.getBoundingClientRect().top, y = top();
   const { D, store } = ctx, body = h('div.offer-full.course-pane'); opened = performance.now();
   const grid = h('div'), line = h('p'), says = h('p.course-planned'), btn = planButton(g, ctx, '.offer-main', 'Change my plan');
   const draw = () => { mountIn(grid, historyGrid(g, D)); line.textContent = usualLine(g, D) + '.'; };
   const paint = () => { btn.refresh(); btn.classList.toggle('primary', !planWords(g.id, ctx)); says.textContent = planWords(g.id, ctx); };
   body.append(grid, line, h('div.offer-foot', says, btn, h('a.btn.link', { href: '#/course/' + encodeURIComponent(g.id) }, 'Full record and description')));
   draw(); paint(); const close = dialog(g.title, body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already
+  // The list gets narrower and wide again, and its rows change height. Who did not scroll meanwhile finds the row exactly where it was.
+  let rest, seen; const look = () => { if (d.open) seen = scrollY; }; setTimeout(() => { if (!d.isConnected) return; rest = seen = scrollY; addEventListener('scroll', look, { passive: true }); }, 100); const back = () => { const now = top(); if (now != null && Math.abs(now - y) < 200) scrollBy(0, now - y); };
   const off = store.subscribe((_, what) => { if (what !== 'note') paint(); }); addEventListener('sizes-changed', draw); if (!sizesLoaded()) loadSizes();
-  d.addEventListener('close', () => { off(); removeEventListener('sizes-changed', draw); }); return close;
+  d.addEventListener('close', () => { off(); removeEventListener('scroll', look); removeEventListener('sizes-changed', draw); if (y != null && seen != null && Math.abs(seen - rest) < 2) requestAnimationFrame(() => { back(); requestAnimationFrame(back); }); }); return close;
 }

@@ -76,7 +76,7 @@ export default {
       await p.locator('.top').getByRole('link', { name: link, exact: true }).focus(); await press(p, 'Enter'); await p.waitForFunction((x) => document.activeElement.localName === 'h1' && document.activeElement.textContent === x, h1);
       assert.match(await p.title(), new RegExp('^' + (title ?? h1))); assert.equal(await p.locator('.tabs a[aria-current=page]:visible').count(), 1, 'one tab is current');
     }
-    await nav(p, 'courses'); const link = p.locator('.crow h2 a').nth(12), name = await link.textContent(); await link.focus(); await press(p, 'Enter'); await p.waitForFunction((x) => document.activeElement.textContent === x && document.activeElement.localName === 'h1', name);
+    await nav(p, 'courses'); const link = p.locator('.crow h2 a').nth(12), name = await link.textContent(); await link.focus(); await press(p, 'Enter'); await p.getByRole('link', { name: 'Full record and description' }).focus(); await press(p, 'Enter'); await p.waitForFunction((x) => document.activeElement.textContent === x && document.activeElement.localName === 'h1', name);
     await tabTo(p, /^a: Back/, 60, 'Shift+Tab'); await press(p, 'Enter'); await p.waitForFunction((x) => document.activeElement.localName === 'a' && document.activeElement.textContent === x, name);
   },
   async 'live areas speak after an action and only then'(t) {
