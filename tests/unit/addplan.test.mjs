@@ -13,7 +13,7 @@ test('who teaches it in a semester: separate classes keep their own size, a team
 });
 
 test('the first number on a line says what it counts', () => {
-  for (const [a, b] of [['Probably Parrillo, 82 to 109, 37 with others', 'Probably Parrillo, 82 to 109 enrolled, 37 with others'], ['10 to 91, depends on professor.', '10 to 91 enrolled, depends on professor.'], ['Romano, 10 to 26; Sanga, 73', 'Romano, 10 to 26 enrolled; Sanga, 73'], ['Fall: 16 to 44, depends on professor.', 'Fall: 16 to 44 enrolled, depends on professor.'], ['Offered 2 of the last 4 springs', 'Offered 2 of the last 4 springs'], ['Kahan, 34 enrolled', 'Kahan, 34 enrolled']]) assert.equal(sayEnrolled(a), b);
+  for (const [a, b] of [['Probably Parrillo, 82 to 109, or 37 with Emerson', 'Probably Parrillo, 82 to 109 enrolled, or 37 with Emerson'], ['10 with Romano, up to 91 with Myers.', '10 enrolled with Romano, up to 91 with Myers.'], ['Romano, 10 to 26; Sanga, 73', 'Romano, 10 to 26 enrolled; Sanga, 73'], ['Fall: 16 with Klevorick, up to 44 with Scott Morton.', 'Fall: 16 enrolled with Klevorick, up to 44 with Scott Morton.'], ['Offered 2 of the last 4 springs', 'Offered 2 of the last 4 springs'], ['Kahan, 34 enrolled', 'Kahan, 34 enrolled']]) assert.equal(sayEnrolled(a), b);
 });
 
 test('a move to the other semester names the professor and the size given up, and a move within one does not', () => {
