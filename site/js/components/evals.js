@@ -1,5 +1,5 @@
 import { h, mountIn, toast } from '../lib/dom.js';
-import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, importFile, removeEvals, average } from '../lib/evals.js';
+import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, importFiles, removeEvals, average } from '../lib/evals.js';
 
 loadEvals(); // fires `evals-changed` if this browser already holds evaluations
 
@@ -22,40 +22,34 @@ export function evalBadge(o) {
   return h('span.tag.evals-badge', { title: long }, h('span', { 'aria-hidden': 'true' }, (past ? 'Past average: ' : '') + short), h('span.evals-sr', long));
 }
 
-let text = null; // the script a signed-in student can run on Yale's evaluations page
-const script = () => (text ??= fetch(new URL('../../tools/evals-export.js', import.meta.url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((e) => { text = null; throw e; }));
+/** Where Yale shows them. The registrar's public page "Course Evaluations" links here. Nothing on this site ever reads it. */
+export const EVALS_URL = 'https://oce.law.yale.edu/';
+export const evalsLink = (text, cls = '') => h('a' + cls, { href: EVALS_URL, target: '_blank', rel: 'noopener' }, text);
 
 export function evalsPanel() {
   const what = h('p'), say = h('p.evals-say', { role: 'alert', hidden: true }), row = h('div.row');
   const tell = (msg, busy) => { say.textContent = msg; say.hidden = !msg; say.classList.toggle('is-busy', !!busy); };
-  const input = h('input', { type: 'file', accept: '.xlsx,.json,application/json', hidden: true, 'aria-label': 'Evaluations file', onChange: async () => {
-    const file = input.files[0]; input.value = ''; if (!file) return;
-    tell('Reading the file.', true); pick.disabled = true;
-    try { await importFile(file); tell(''); toast('Evaluations loaded.'); } catch (e) { tell(e.friendly ? e.message : 'That file could not be read. Try again.'); }
+  const input = h('input', { type: 'file', multiple: true, accept: '.html,.htm,text/html,.xlsx,.json,application/json', hidden: true, 'aria-label': 'Evaluations file', onChange: async () => {
+    const files = [...input.files]; input.value = ''; if (!files.length) return;
+    tell('Reading.', true); pick.disabled = true;
+    try { await importFiles(files); tell(''); toast('Evaluations loaded.'); } catch (e) { tell(e.friendly ? e.message : 'That file could not be read. Try again.'); }
     pick.disabled = false; render();
   } });
   const pick = h('button.btn', { type: 'button', onClick: () => input.click() });
   const remove = h('button.btn.link', { type: 'button', onClick: async () => { await removeEvals(); toast('Evaluations removed.'); render(); pick.focus(); } }, 'Remove');
   function render() {
-    const i = evalsInfo();
-    what.textContent = !i ? 'Yale keeps course evaluations private, so this site has none. Add your own copy from Yale to see ratings beside each class. Only you will see them: the file stays in this browser, and no backup or shared link includes it.'
-      : `Evaluations of ${i.total.toLocaleString('en-US')} classes are loaded, in this browser only.${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}`;
-    pick.textContent = i ? 'Choose another file' : 'Choose a file';
+    const i = evalsInfo(); what.hidden = !i;
+    what.textContent = i ? `Ratings of ${i.total.toLocaleString('en-US')} ${i.total === 1 ? 'class' : 'classes'} are loaded, in this browser only.${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}` : '';
+    pick.textContent = i ? 'Add another page' : 'Choose the saved page'; if (i) fold.open = true;
     if (!!i !== remove.isConnected || !pick.isConnected) mountIn(row, pick, i && remove);
   }
-  const box = h('textarea.input.evals-script', { readonly: true, rows: 5, hidden: true, 'aria-label': 'Evaluations script' }), problem = h('p.evals-say', { role: 'alert', hidden: true });
-  const fail = (msg) => { problem.textContent = msg; problem.hidden = false; };
-  const copy = h('button.btn', { type: 'button', onPointerenter: () => script().catch(() => {}), onClick: async () => { // fetched early, so that copying happens directly on the click
-    problem.hidden = true; let t; try { t = await script(); } catch { return fail('The script did not download. Check your connection and try again.'); }
-    try { await navigator.clipboard.writeText(t); toast('Script copied.'); } catch { box.value = t; box.hidden = false; box.focus(); box.select(); fail('Your browser did not allow copying. The script is selected below, so copy it yourself.'); }
-  } }, 'Copy script');
-  const el = h('section', h('h2', 'Course evaluations'), what, say, row, input,
-    h('details.evals-how', h('summary', 'How to get your copy from Yale'),
-      h('ol',
-        h('li', 'On a computer, open ', h('a', { href: 'https://oce.law.yale.edu/', target: '_blank', rel: 'noopener' }, 'oce.law.yale.edu'), ' in Chrome and sign in until you see the search page.'),
-        h('li', 'Copy this script, which collects the evaluations you can already see there.', copy, problem, box),
-        h('li', 'On the search page, open Chrome’s console: Command, Option and J on a Mac, or Control, Shift and J on Windows. Paste the script and press Enter. If Chrome blocks the paste, type “allow pasting” first.'),
-        h('li', 'Download the file it makes, then choose it above.'))));
+  const fold = h('details.evals-how', h('summary', 'Advanced, and optional: see ratings in this planner'),
+    h('p', 'You can show the ratings beside each class here, from a page you save yourself. The page is read in this browser and stays in it. No link or backup includes it.'),
+    h('ol', h('li', 'On a computer, search on Yale’s site until you see the list of classes you want.'),
+      h('li', 'Save that page: Command and S on a Mac, Control and S on Windows.'),
+      h('li', 'Choose the saved .html file here. A long list has several pages, and you can add each one.')),
+    h('p.muted', 'We have not been able to test this with a real page from Yale, because only signed-in people can see one. If it finds nothing, read the evaluations on Yale’s site instead.'),
+    what, say, row, input);
   render(); loadEvals().then(render);
-  return el;
+  return fold;
 }

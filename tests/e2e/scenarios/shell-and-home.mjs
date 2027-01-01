@@ -72,7 +72,7 @@ export default {
   async 'the front page is the week, with one invitation to add classes'(t) {
     const { a } = sample();
     for (const [width, height] of [[1280, 720], [390, 760]]) {
-      const s = await t.open({ width, height }), at = `at ${width}`, add = s.page.locator('main').getByRole('link', { name: 'Add classes' });
+      const s = await t.open({ width, height }), at = `at ${width}`, add = s.page.locator('main').getByRole('link', { name: 'Add classes', exact: true });
       await s.goto();
       assert.equal(await s.page.locator('h1').innerText(), `${data.nextTerm.label} schedule`);
       assert.equal(await s.page.locator('dialog[open]').count(), 0, 'nothing in the way ' + at);
@@ -82,7 +82,7 @@ export default {
       assert.equal(await add.count(), 1, 'one invitation ' + at); assert.equal(await s.page.locator('main input[type=search]').count(), 0, 'no class list here');
       await add.click(); await s.page.waitForFunction(() => location.hash === '#/next'); await t.ready(s.page);
       const full = await t.open({ width, height, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }] } } } }); await full.goto();
-      assert.equal(await full.page.locator('main').getByRole('link', { name: 'Add classes' }).count(), 1, 'still one way to add ' + at);
+      assert.equal(await full.page.locator('main').getByRole('link', { name: 'Add classes', exact: true }).count(), 1, 'still one way to add ' + at);
       assert.ok(await full.page.getByRole('list', { name: 'My classes' }).getByRole('button', { name: a.title, exact: true }).isVisible());
       assert.equal((await stateOf(full.page)).sched[next].list[0].picks[0], a.crn);
     }
@@ -107,7 +107,7 @@ export default {
       await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });
-      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Backup and course evaluations', 'About this site']);
+      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Course evaluations', 'New device or backup', 'About this site']);
       await menu.getByRole('link', { name: 'Professors' }).click();
       await s.page.waitForFunction(() => location.hash === '#/profs'); assert.ok(!(await menu.isVisible()), 'the menu closes');
     }
@@ -173,7 +173,7 @@ export default {
   },
   async 'every page has the same left edge and width'(t) {
     const s = await t.open({ width: 1680, state: seeded() }), { group, prof } = sample(), seen = {};
-    for (const r of ['', 'next', 'plan', 'courses', 'course/' + group, 'profs', 'prof/' + prof, 'bid', 'changes', 'data', 'about']) {
+    for (const r of ['', 'next', 'plan', 'courses', 'course/' + group, 'profs', 'prof/' + prof, 'bid', 'changes', 'data', 'evals', 'about']) {
       await s.goto(r); seen[r || 'home'] = await s.page.evaluate(() => { const b = document.querySelector('main .page').getBoundingClientRect(); return `${Math.round(b.left)} ${Math.round(b.width)}`; });
     }
     assert.equal(new Set(Object.values(seen)).size, 1, JSON.stringify(seen));

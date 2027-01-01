@@ -51,7 +51,7 @@ function row(r) {
   return o.rating ?? o.rec ?? o.value ?? o.work ? o : null;
 }
 const bad = (msg) => Object.assign(new Error(msg), { friendly: true });
-const AGAIN = 'Run the export script again and choose the file it downloads.';
+const AGAIN = 'Save the list of classes on Yale’s site again, and choose that file.';
 
 // Turns a parsed export file into clean rows. Keeps numbers, course title and instructors only; anything else (comments, enrollment) is dropped.
 export function fromExport(json) {
@@ -72,6 +72,27 @@ export function finish(raw, exportedAt = '') {
   return { rows, exportedAt };
 }
 
+// The list of classes on Yale's evaluations site, saved as a web page. Reads the columns that the list had when tools/evals-export.js was written:
+// title, instructors, semester, (one more), class time, professor rating, percent recommending; and a link that holds the class number and term.
+// The page is parsed without running or loading anything in it. Comments and every other text are left alone.
+export function fromPage(html, parse = (t) => new DOMParser().parseFromString(t, 'text/html')) {
+  const raw = [...parse(html).querySelectorAll('tr')].flatMap((tr) => {
+    const m = /[?&]crn=(\d+).*?[?&]termCode=(\d+)/i.exec(tr.querySelector('a[href*="crn=" i]')?.getAttribute('href') ?? ''), td = [...tr.children].map((c) => c.textContent.trim());
+    return m && td.length >= 7 ? [{ crn: m[1], term: m[2], title: td[0], instr: td[1], value: td[4], rating: td[5], rec: td[6] }] : [];
+  });
+  if (!raw.length) throw bad('This page has no list of classes that we can read. On Yale’s site, search first, and save the page that lists the classes.');
+  return finish(raw);
+}
+/** One file of any kind, or several saved pages. Pages add to what was loaded before; any other file takes the place of what is there. */
+export async function importFiles(files) {
+  const texts = []; for (const f of files) { if (f.size > MAX_BYTES) throw bad('That file is too large to be a page from the evaluations site.'); texts.push(/\.html?$/i.test(f.name ?? '') || f.type === 'text/html' ? await f.text() : null); }
+  if (texts.every((t) => t === null)) { if (files.length > 1) throw bad('Choose one file at a time.'); return importFile(files[0]); }
+  if (texts.includes(null)) throw bad('Choose only the saved pages, or only the other file.');
+  await loadEvals(); const rows = new Map((data?.rows ?? []).map((r) => [r.term + r.crn, r]));
+  for (const t of texts) for (const r of fromPage(t).rows) { const was = rows.get(r.term + r.crn); rows.set(r.term + r.crn, { ...r, work: r.work ?? was?.work ?? null, n: r.n || was?.n || 0 }); } // a page does not say these two
+  await setEvals({ rows: [...rows.values()], exportedAt: data?.exportedAt, source: data?.source || 'saved pages' }); return evalsInfo();
+}
+
 // file: a File or Blob with a name. Resolves to evalsInfo(); rejects with a message fit to show a student.
 export async function importFile(file) {
   if (!file || !file.size) throw bad('That file is empty. ' + AGAIN);
@@ -84,7 +105,7 @@ export async function importFile(file) {
       parsed = finish(await readPlanner(await file.arrayBuffer())); source = 'planner spreadsheet';
     } else {
       let json;
-      try { json = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); } catch { throw bad('This file could not be read. Choose the .json file from the export script, or the planner spreadsheet (.xlsx).'); }
+      try { json = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); } catch { throw bad('This file could not be read. Choose a page you saved from Yale’s evaluations site, as an .html file.'); }
       parsed = fromExport(json); source = 'export file';
     }
   } catch (e) {

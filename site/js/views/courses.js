@@ -97,7 +97,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // What the list shows at first: a link that asks for one thing (#/next/pr), else the filters in the address, else those of the last visit.
   const swapFor = (crn) => all.find((o) => o.crn === crn), swapping = () => { const o = F.at && swapFor(F.at); return o && picks().includes(o) ? o : null; }; // "Find another class at this time": what is chosen here takes the place of that class
   async function swapped(o, was) { // the week then shows what came of it
-    const { replace } = await import('../lib/results.js'), undo = store.update('schedule', (s) => replace(s, D, was, [o])); kept.next = { ...F, at: '' };
+    const { replace } = await import('../lib/results.js'), undo = store.update('schedule', (s) => replace(s, D, was, [o, otherHalf(o, D)].filter(Boolean))); kept.next = { ...F, at: '' };
     addEventListener('hashchange', () => toast(`${was.title} swapped for ${o.title}`, { label: 'Undo', onClick: undo }), { once: true }); go(''); // a message does not outlive the page it was sent from
   }
   const want = next ? askedFor(params[0]) : Object.hasOwn(NEEDS, params[0] ?? '') ? NEEDS[params[0]] : null;
@@ -159,7 +159,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // In the place of the button, for a course already taken. Taking it again starts from its details, where the button is.
   function tookIt() { const when = h('span'), el = h('span.ctaken', { hidden: true }, 'Taken', h('small', sr(' in '), when)); el.say = (btn, t) => { btn.hidden = !!t; el.hidden = !t; when.textContent = t ? termLabel(t) : ''; }; return el; }
   function classRow(o) {
-    const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) ? wholeToggle(o, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', wk ? wk.toLowerCase() : !f && 'no exam or paper'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
+    const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) && !swapping() ? wholeToggle(o, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', wk ? wk.toLowerCase() : !f && 'no exam or paper'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': name, onClick: opens(() => openOffering(o, ctx)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, line.title), onIt), h('p.c-prof', profLinks(o, D)), why, plan, note),
       cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time', h('small', what)),

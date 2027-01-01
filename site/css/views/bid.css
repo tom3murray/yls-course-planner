@@ -22,3 +22,4 @@
 .bid .is-off>.bid-body>.bid-title,.bid .is-off>.bid-body>p{color:var(--muted)}.bid .bid-body .bid-off{font-size:14px;margin-top:2px}.bid :is(.bid-off,.bid-warn) .btn.btn.link{display:inline;min-height:0!important;padding:0;font-size:inherit}.bid .bid-item{scroll-margin-top:calc(var(--s6)*3)}
 /* Large text on a small phone */
 html[data-big] .bid .seg button{padding-inline:6px}
+@media(max-width:760px){.bid .bid-warn .btn.btn.link{display:inline-flex;align-items:center;min-height:44px!important;margin-block:-11px}}
