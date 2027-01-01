@@ -74,3 +74,8 @@ test('a schedule link carries the units the sender chose, and a link without the
   assert.deepEqual(await decodeShare(made(['s', '202701', ['22242', '26179'], 'A'])), plain, 'a link made before units were in it');
   for (const bad of [{ 11111: 3 }, { 26179: 'x' }, { 26179: -1 }, [3], 'x', null]) assert.deepEqual(await decodeShare(made(['s', '202701', ['22242', '26179'], 'A', '', bad])), plain, 'units that are not those of a class in the link are ignored');
 });
+test('a copy carries the time of its last change, and one from before still opens', async () => {
+  const state = blank(), at = Date.now() - 1000; state.notes.evidence = 'hi';
+  assert.equal((await decodeShare(await encodeShare({ kind: 'backup', state, at }))).at, at); assert.equal((await decodeShare(await encodeShare({ kind: 'backup', state }))).at, undefined);
+  assert.equal(readBackup(makeBackup(state, new Date(), at)).at, at); const raw = '0' + Buffer.from(JSON.stringify(['b', state, 2, 'x'])).toString('base64url'); assert.deepEqual([(await decodeShare(raw)).kind, (await decodeShare(raw)).at], ['backup', undefined]);
+});

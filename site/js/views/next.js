@@ -100,7 +100,7 @@ export function mount(el, { D, store }) {
   function paintNeeds() {
     // The question stands there from the start. The rules, which most of a first visit does without, follow.
     const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]); needs.hidden = !l.length;
-    keepFocus(needs, () => mountIn(needs, l.map((x) => (x.ask ? askYear(x.ask) : [x.before, x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text]))), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
+    keepFocus(needs, () => mountIn(needs, l.map((x) => [x.before, x.ask ? askYear(x.ask) : x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
     return l.some((x) => !x.ask && !x.met);
   }
   let asked = false, at = null; // at: the schedule on screen

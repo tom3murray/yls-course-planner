@@ -1,7 +1,7 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { get, plansOf } from './store.js';
+import { AT, get, plansOf } from './store.js';
 import { date, dayIn } from './format.js';
 
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
@@ -16,6 +16,12 @@ export function sumOf(s) {
 }
 /** how: 'link' or 'file' made here, 'got' loaded here. */
 export function markCopy(how, at = new Date()) { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(get()) } })); } catch { /* storage is full or off: nothing to remind of */ } }
+/** When the student last changed something in this browser, as a number, or 0 when that is not known. It travels with a copy, so that two copies can say which is newer. */
+export const changedAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
+/** What is here now is a copy that came from elsewhere, last changed at that time. */
+export const setChanged = (at) => { try { at ? localStorage.setItem(AT, at) : localStorage.removeItem(AT); } catch { /* as above */ } };
+/** What is here is no longer what was loaded. */
+export const dropCopy = (how) => { try { const x = read(); delete x[how]; localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* as above */ } };
 /** The last copy of these kinds: {how, day: "December 31", same: nothing changed since}, or null. */
 export function lastCopy(...kinds) {
   const [x] = Object.entries(read()).filter(([k, v]) => (!kinds.length || kinds.includes(k)) && Date.parse(v?.at)).sort((a, b) => b[1].at.localeCompare(a[1].at)); if (!x) return null;

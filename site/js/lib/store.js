@@ -1,7 +1,7 @@
 // The student's own data, only in this browser. Every change goes through update().
 import { nextTermCode, seasonOf, termLabel } from './format.js';
 import { assignTones } from './tones.js';
-export const KEY = 'yls-planner.v1';
+export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
 // The shape: docs/ARCHITECTURE.md, "Saved data".
 export const blank = () => { const plan = {}; return {
   v: 1,
@@ -72,7 +72,7 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past) {
   }
   return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
 }
-/** What the student took in a finished term: the final schedule and their own items, or the record they made later. */
+/** What the student took in a finished term: the schedule and their own items, or a later record. */
 export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
   const x = s.sched[t], picks = picksOf(t, undefined, s); if (!x || x.done || (!plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn)))) return plan;
   const all = scheduled(s, t, D, plan, true), first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
@@ -133,7 +133,7 @@ const dump = (s) => { const n = norm(s), a = n.plans.active; return JSON.stringi
 let failed = false; // while a change could not be saved, app.js keeps a warning on every page
 const tell = (name) => { if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent(name)); };
 const save = () => { const text = dump(mem); try { localStorage.setItem(KEY, text); seen = text; if (failed) { failed = false; tell('store-ok'); } } catch { failed = true; tell('store-full'); } };
-const commit = (what) => { save(); emit(what); };
+const commit = (what) => { if (!/^(cat|ren|ch|ne|sh|su)/.test(what)) try { localStorage.setItem(AT, Date.now()); } catch {} save(); emit(what); };
 export const snap = () => JSON.stringify(norm(mem));
 
 // ---- undo: takes back only what one change did. Anything edited later stays.
@@ -169,7 +169,7 @@ function change(before, after, what) {
   const back = () => { if (used) return; used = true; const i = hist.indexOf(back); if (i >= 0) hist.splice(i, 1); putBack(before, after, what); };
   back.was = before; back.now = after; hist.push(back); if (hist.length > 50) hist.shift(); return back;
 }
-// update('what changed', (s) => { mutate s }) returns an undo function.
+// update('what', (s) => { mutate s }) returns undo.
 export function update(what, fn) {
   const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = parse(before); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
@@ -199,7 +199,6 @@ export const picksOf = (term, i, s = get()) => { const x = schedOf(term, s); ret
 export const togglePick = (term, crn, i) => { const undo = update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); if (k < 0) return l.push(crn); l.splice(k, 1); const m = s.bids[term]?.status; if (m?.[crn] === 'in' && !x.list.some((y) => y.picks.includes(crn))) delete m[crn]; });
   undo.from = get().plan[term]?.find((e) => e.crn === crn)?.from; return undo; };
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });
-export const setInterest = (g, v) => update('interest', (s) => { v ? (s.interest[g] = v) : delete s.interest[g]; });
 export const setNote = (g, t) => update('note', (s) => { t.trim() ? (s.notes[g] = t) : delete s.notes[g]; });
 // Without a graduation term: four terms for a transfer, six for others, and terms away on top.
 export const isTransfer = (s = get()) => (typeof s.profile.transfer === 'boolean' ? s.profile.transfer : !!s.prefs?.plan?.transfer);

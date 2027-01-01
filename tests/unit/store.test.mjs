@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-let raw = null, full = 0, broken = false; const on = {};
-Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { if (broken) throw new Error('quota'); raw = v; } } });
+let raw = null, at = 0, full = 0, broken = false; const on = {};
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { if (broken) throw new Error('quota'); if (k === 'yls-planner.v1') raw = v; else if (k === 'yls-planner.v1.at') at = v; } } });
 globalThis.dispatchEvent = (e) => { if (e.type === 'store-full') full++; return true; };
 const S = await import('../../site/js/lib/store.js'); const V = await import('../../site/js/lib/plans.js'); const { indexCore } = await import('../../site/js/lib/data.js');
 const reset = () => { broken = false; S.replaceAll(S.blank()); }, saved = () => S.migrate(JSON.parse(raw));
@@ -8,7 +8,7 @@ const A = '202701', B = '202703', e = (g) => ({ g });
 const add = (t, g) => S.update('plan', (s) => { (s.plan[t] ??= []).push(e(g)); });
 
 test('undo takes back only its own change', () => {
-  reset(); const u = add(A, 'x'); add(A, 'y'); add(B, 'z'); S.setInterest('x', 'must'); u();
+  reset(); const u = add(A, 'x'); add(A, 'y'); add(B, 'z'); S.update('interest', (s) => { s.interest.x = 'must'; }); u();
   assert.deepEqual(S.get().plan, { [A]: [e('y')], [B]: [e('z')] }); assert.equal(S.get().interest.x, 'must'); u(); assert.deepEqual(S.get().plan[A], [e('y')]);
 });
 test('undo of a removal puts the course back in its place, and a later edit stays', () => {
@@ -51,5 +51,8 @@ test('profile extras are cleaned, and transfers and terms away change the span',
 test('a later save that works says so', () => { reset(); const was = globalThis.dispatchEvent, seen = []; globalThis.dispatchEvent = (e) => { seen.push(e.type); return true; }; broken = true; add(A, 'x'); add(A, 'y'); broken = false; add(A, 'z'); add(A, 'w'); globalThis.dispatchEvent = was; assert.deepEqual(seen, ['store-full', 'store-full', 'store-ok']); });
 test('a change that fails halfway leaves nothing behind', () => {
   reset(); add(A, 'x'); const was = raw; assert.throws(() => S.update('plan', (s) => { s.plan[A].push(e('half')); s.plan[A][9].u = 1; })); assert.deepEqual(S.get().plan, { [A]: [e('x')] });
-  S.setInterest('q', 'want'); assert.deepEqual(saved().plan, JSON.parse(was).plan); assert.equal(S.get().plans.list[0].plan, S.get().plan);
+  S.update('interest', (s) => { s.interest.q = 'want'; }); assert.deepEqual(saved().plan, JSON.parse(was).plan); assert.equal(S.get().plans.list[0].plan, S.get().plan);
+});
+test('the time of the last change follows the student, not what the site tidies', () => {
+  reset(); at = 0; S.update('catalog', (s) => { s.prefs.x = 1; }); S.update('changes seen', (s) => { s.prefs.y = 1; }); assert.equal(at, 0); add(A, 'x'); assert.ok(at > 0); at = 0; S.togglePick(A, '11111'); assert.ok(at > 0);
 });

@@ -104,7 +104,7 @@ export function takenMap(state, D) {
   }
   return m;
 }
-export const titleOf = (e, D) => e.custom || (D.group.get(e.g) ?? D.old?.get(e.g))?.title || 'Course no longer in the catalog';
+export const titleOf = (e, D) => e.custom || ((t) => t && asHalf(t, e.g, D))((D.group.get(e.g) ?? D.old?.get(e.g))?.title) || 'Course no longer in the catalog';
 export const chanceIn = (g, term, D) => (D.term.has(term) ? (sections(g, term, D).length ? 1 : 0) : D.group.get(g)?.fc?.[seasonOf(term)] ?? 0);
 
 // ---- does the semester fit the course, and the professor hoped for?
@@ -235,8 +235,10 @@ export function halfOf(gid, D) {
 }
 /** The name of both halves together: "Housing Clinic". */
 export const clinicName = (title) => title.replace(/:? *\b(seminar|fieldwork)$/i, '').trim();
+/** The catalog names some fieldwork unlike its seminar ("Worker and Immigrant Rights Advocacy: Fieldwork" beside "... Advocacy Clinic: Seminar"). Both halves get the clinic's name, so that they are one clinic wherever names are counted. */
+export const asHalf = (title, gid, D) => { const o = gid && /fieldwork$/i.test(title) && halfOf(gid, D); return o ? `${clinicName(o.title)}: Fieldwork` : title; };
 /** What to call a course where its other half goes along with it. */
-export const fullName = (g, D) => (halfOf(g.id, D) ? clinicName(g.title) : g.title);
+export const fullName = (g, D) => (halfOf(g.id, D) ? clinicName(asHalf(g.title, g.id, D)) : g.title);
 /** Units of a course, with those of its other half. */
 export const fullUnits = (g, D) => { const l = [g, halfOf(g.id, D)].filter(Boolean).map((x) => x.off.at(-1)), lo = l.reduce((n, o) => n + (o.u ?? 0), 0), hi = l.reduce((n, o) => n + (o.u2 ?? o.u ?? 0), 0); return l.some((o) => o.u == null) ? '' : rangeText(lo, hi); };
 /** Units of a yearlong course, both terms in view: "4 units over two terms", "4 units in each of two terms". */

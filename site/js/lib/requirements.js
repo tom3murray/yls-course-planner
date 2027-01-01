@@ -1,6 +1,6 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf, AGAIN } from './store.js';
-import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn, startOf } from './planops.js';
+import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn, startOf } from './planops.js';
 import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
@@ -70,7 +70,7 @@ const SIMULATION = /trial practice|pretrial|negotiating|advocacy in|crisis manag
 export function resolve(entry, term, D, any) {
   const g = D.group.get(entry.g);
   const o = listingOf(entry, term, D), n = unitsOf(entry, term, D);
-  const title = entry.custom || o?.title || (g ?? D.old?.get(entry.g))?.title || 'Course';
+  const title = entry.custom || asHalf(o?.title || (g ?? D.old?.get(entry.g))?.title || 'Course', g?.id, D);
   const u = n.v, said = kindOf(entry, o, title), lang = said === 'language', kind = lang ? 'outside' : said, req = o?.req ?? []; // a language class is a course outside the Law School, with a limit of its own
   const grade = gradeRecord(entry.g, D, { term, prof: entry.prof, crn: entry.crn }); let gm = (o && grade.v ? grade.gm : o?.gm) ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'research' ? 2 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
   if ((gm === 3 || grade.v === 'some') && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it

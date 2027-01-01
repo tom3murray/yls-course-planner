@@ -20,19 +20,19 @@ export default {
     const b = await t.open();
     await b.page.goto(url); await t.ready(b.page);
     assert.match(await b.page.locator('h1').innerText(), /Shared Spring 2027 schedule/);
-    await b.page.getByRole('button', { name: 'Copy to my schedule' }).click();
+    await b.page.getByRole('button', { name: 'Copy all to my schedule' }).click();
     assert.deepEqual(activePicks(await stateOf(b.page)), activePicks(seeded()));
     assert.deepEqual((await stateOf(b.page)).notes, {});
   },
   async 'a shared schedule says what the site is to someone new, and never replaces your own classes without asking'(t) {
     const link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: nextOfferings.slice(0, 2).map((o) => o.crn), name: 'A' }), old = seeded(), lists = async (s) => (await stateOf(s.page)).sched[next].list.map((x) => x.picks);
-    const n = await t.open({ width: 390, height: 844 }); await n.goto(link); assert.match(await n.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await n.page.getByRole('button', { name: 'Compare' }).count(), 0, 'nothing to compare with yet');
-    await n.page.getByRole('button', { name: 'Copy to my schedule' }).click(); await n.page.locator('main').getByRole('link', { name: 'Open my schedule' }).click(); await n.page.waitForFunction(() => location.hash === '#/');
+    const n = await t.open({ width: 390, height: 844 }); await n.goto(link); assert.match(await n.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await n.page.getByRole('button', { name: 'Compare' }).count(), 0, 'nothing to compare with yet'); assert.match(await n.page.locator('main').innerText(), /add the classes you want to share, then your own\. Compare shows when you are both free/, 'and it says what to do first');
+    await n.page.getByRole('button', { name: 'Copy all to my schedule' }).click(); await n.page.locator('main').getByRole('link', { name: 'Open my schedule' }).click(); await n.page.waitForFunction(() => location.hash === '#/');
     const s = await t.open({ state: old }), copy = s.page.getByRole('button', { name: 'Copy as a new schedule' }), mine = old.sched[next].list[0].picks, theirs = nextOfferings.slice(0, 2).map((o) => o.crn);
     await s.goto(link); assert.doesNotMatch(await s.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await s.page.getByRole('button', { name: 'Compare' }).count(), 1);
     await copy.click(); assert.deepEqual(await lists(s), [mine, theirs, []], 'an empty schedule takes the copy'); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await lists(s), [mine, [], []]);
     const full = structuredClone(old); full.sched[next].list = full.sched[next].list.map((x, i) => ({ ...x, picks: [nextOfferings[5 + i].crn] })); const f = await t.open({ state: full }); await f.goto(link); const before = await lists(f);
-    await f.page.getByRole('button', { name: 'Copy to my schedule' }).click(); await f.page.getByRole('dialog', { name: 'Which schedule should it replace?' }).waitFor(); assert.deepEqual(await lists(f), before, 'nothing changes before the choice');
+    await f.page.getByRole('button', { name: 'Copy all to my schedule' }).click(); await f.page.getByRole('dialog', { name: 'Which schedule should it replace?' }).waitFor(); assert.deepEqual(await lists(f), before, 'nothing changes before the choice');
   },
   async 'plan share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
@@ -63,9 +63,29 @@ export default {
     await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my schedule' }).waitFor(); assert.deepEqual((await stateOf(p)).notes, seeded().notes); assert.equal(await p.getByRole('button', { name: 'Bring it back' }).count(), 0, 'there was nothing to keep');
     // A device with its own classes: they are named, kept, and come back after a reload.
     const own = { v: 1, profile: { start: null, grad: null }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [nextOfferings[3].crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } }, c = await t.open({ state: own }), q = c.page;
-    await q.goto(url); await t.ready(q); assert.match(await mainText(q), /On this device now\s+1 class for Spring 2027\./); await q.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); assert.deepEqual(activePicks(await stateOf(q)), activePicks(seeded()));
+    await q.goto(url); await t.ready(q); assert.match(await mainText(q), /On this device now\s+Only here: [^]*\(Spring 2027\)/, 'what would go is named'); assert.deepEqual(await q.locator('.data-confirm .btn.primary').allInnerTexts(), ['Leave this device as it is'], 'nobody knows which is newer, so the main button costs nothing'); await q.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); assert.deepEqual(activePicks(await stateOf(q)), activePicks(seeded()));
     await q.reload(); await t.ready(q); await q.getByRole('button', { name: 'Bring it back' }).click(); assert.deepEqual(activePicks(await stateOf(q)), [nextOfferings[3].crn]);
     await q.getByRole('button', { name: 'Bring it back' }).click(); assert.deepEqual(activePicks(await stateOf(q)), activePicks(seeded()), 'and the other way round'); assert.deepEqual([...a.problems, ...b.problems, ...c.problems], []);
+  },
+  async 'a friend adds one class of a shared schedule, sees a clash before the press, and can then compare'(t) {
+    const list = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.pair && !o.u2 && !o.yl), meet = (a, b) => a.m.some(([d, s, e]) => b.m.some(([d2, s2, e2]) => d === d2 && s < e2 && s2 < e));
+    const a = list[0], b = list.find((x) => x.g !== a.g && !meet(x, a)), mine = list.find((x) => ![a.g, b.g].includes(x.g) && meet(x, b) && !meet(x, a)), link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [a.crn, b.crn], by: 'Maya' });
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844 }), p = s.page; await s.goto(link); const add = (o) => p.locator(`[data-f="add${o.crn}"]`); await add(a).click(); await p.waitForFunction((c) => document.querySelector(`[data-f="add${c}"]`).textContent === 'Remove', a.crn);
+      assert.deepEqual(activePicks(await stateOf(p)), [a.crn], 'one class, not all'); assert.equal(await add(a).evaluate((e) => e === document.activeElement), true, 'the focus stays'); await p.getByRole('button', { name: 'Compare' }).waitFor(); assert.deepEqual(await p.locator('main .btn.primary').allInnerTexts(), ['Open my schedule']);
+      await add(a).click(); await p.getByRole('button', { name: 'Copy all to my schedule' }).waitFor(); assert.deepEqual(activePicks(await stateOf(p)), []); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
+    }
+    const s = await t.open({ state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [mine.crn] }] } } } }); await s.goto(link); const row = s.page.locator('.classes > li', { has: s.page.locator(`[data-f="add${b.crn}"]`) }); await row.getByText('Clashes with').waitFor(); assert.equal(await s.page.locator('.shared-note.is-clash').count(), 1);
+    await s.goto(); await s.page.getByText('Your year:').waitFor(); assert.doesNotMatch(await s.page.locator('.next-needs').textContent(), /\.Your year/, 'two sentences keep their space');
+  },
+  async 'a device link says which copy is newer and what would go, and never makes the loss the main button'(t) {
+    const at = Date.now() - 36e5, now = seeded(), old = seeded(); now.plan['202703'].push({ g: 'custom', custom: 'Newer seminar', u: 2 }); now.sched[next].list[1].picks = [nextOfferings[7].crn];
+    const link = async (state, x) => 'data/' + await encodeShare({ kind: 'backup', state, at: x }), open = async (state, changed) => { const s = await t.open({ state }); await s.goto(); await s.page.evaluate((x) => localStorage.setItem('yls-planner.v1.at', x), changed); return s; }, main = (s) => s.page.locator('.data-confirm .btn.primary').allInnerTexts();
+    const a = await open(now, at); await a.goto(await link(old, at - 36e5)); assert.match(await mainText(a.page), /The link is older than what is on this device\.[^]*Last changed [^]*Nothing that is missing here\.[^]*Only here: [^]*Newer seminar \(Fall 2027\)/); assert.deepEqual(await main(a), ['Leave this device as it is']);
+    await a.page.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await a.page.reload(); await t.ready(a.page); await a.page.getByRole('button', { name: 'Bring it back' }).click(); const back = await stateOf(a.page); assert.ok(back.plan['202703'].some((e) => e.custom === 'Newer seminar'), 'the way back outlasts a reload'); assert.equal(await a.page.evaluate(() => +localStorage.getItem('yls-planner.v1.at')), at, 'with the time it was last changed');
+    await a.goto(await link(old, at - 36e5)); assert.match(await mainText(a.page), /The link is older/, 'what was brought back is not taken for the copy');
+    const b = await open(old, at - 36e5); await b.goto(await link(now, at)); assert.match(await mainText(b.page), /The link is newer than what is on this device\./); assert.deepEqual(await main(b), ['Load it, and keep a copy of mine']); await b.page.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await b.page.getByRole('link', { name: 'Open my plan' }).waitFor();
+    await b.goto(await link(now, at)); assert.equal(await b.page.locator('h1').innerText(), 'This device is up to date'); assert.equal(await b.page.getByRole('button', { name: /^Load it/ }).count(), 0);
   },
   async 'a friend compares a shared schedule with their own in one press: both weeks, the classes both have, and when both are free'(t) {
     const [x, y, z] = [...new Map(nextOfferings.filter((o) => o.m.length).map((o) => [o.g, o])).values()], link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [x.crn, y.crn], by: 'Maya' });

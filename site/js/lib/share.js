@@ -4,6 +4,7 @@ import { blank, cleanCredit } from './store.js';
 
 const MAX_TEXT = 200000, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above any real schedule or term
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const moment = (x) => Number.isFinite(x) && x > 1.7e12 && x < Date.now() + 864e5; // when a copy was last changed. A link or file from before January 2027 does not say
 const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);
 const crn = (x) => typeof x === 'string' && /^\d{4,6}$/.test(x);
 const gid = (x) => typeof x === 'string' && /^[\w.&-]{1,160}$/.test(x) && !BAD.has(x);
@@ -53,7 +54,7 @@ function pack(o) {
   if (o.kind === 'schedule') { const u = chosen(o.units, o.crns); return ['s', o.term, o.crns, o.name ?? '', ...(by(o.by) || u ? [by(o.by)] : []), ...(u ? [u] : [])]; }
   if (o.kind === 'plan' && by(o.by)) { const a = pack({ ...o, by: '' }); for (const x of ['', 0, 0].slice(a.length - 4)) a.push(x); return [...a, by(o.by)]; }
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.slice(0, 60).map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
-  if (o.kind === 'backup') return ['b', o.state, FORMAT];
+  if (o.kind === 'backup') return ['b', o.state, FORMAT, ...(o.at ? [o.at] : [])];
   throw new Error('Unknown kind of link');
 }
 function unpack(a) {
@@ -68,7 +69,7 @@ function unpack(a) {
     const plan = cleanPlan(raw), room = (Array.isArray(a[6]) ? a[6] : []).slice(0, 60).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
     return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }) } : null;
   }
-  if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state }; }
+  if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
   return null;
 }
 
@@ -148,13 +149,13 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   return out;
 }
 export const BACKUP_APP = 'yls-course-planner', FORMAT = 2;
-export const makeBackup = (state, now = new Date()) => JSON.stringify({ app: BACKUP_APP, format: FORMAT, saved: now.toISOString(), state }, null, 1);
+export const makeBackup = (state, now = new Date(), at = 0) => JSON.stringify({ app: BACKUP_APP, format: FORMAT, saved: now.toISOString(), ...(at && { changed: at }), state }, null, 1);
 export function readBackup(text) {
   try {
     if (typeof text !== 'string' || text.length > 3e6) return null;
     const j = JSON.parse(text);
     if (j?.app !== BACKUP_APP) return null;
     const state = sanitizeState(j.state, !j.format);
-    return state && { saved: str(j.saved, 30), state };
+    return state && { saved: str(j.saved, 30), state, ...(moment(j.changed) && { at: j.changed }) };
   } catch { return null; }
 }
