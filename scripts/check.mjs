@@ -64,6 +64,7 @@ const jobs = {
   data: run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
   chaos: run(['tests/chaos/run.mjs']),
   offline: run(['tests/chaos/offline.mjs']),
+  smoke: run(['tests/smoke.mjs']),
   e2e: run(['tests/e2e/run.mjs']),
 };
 let failed = 0;

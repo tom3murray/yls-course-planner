@@ -22,7 +22,7 @@ Redirects inside yale.edu are followed. A sign-in page, a move outside Yale, an 
 Courses and exams have separate check times (`parts` in `data/raw/_status.json`). Same term, same CRN, new title: a rename, recorded in `data/aliases.json`, and students' picks follow. Canceled, inactive and unpublished courses are not listed. A summer term, or a new term with under 40% of the usual courses, is announced but not planned on.
 
 ## Publishing (.github/workflows/)
-`site.yml` reads and builds in a scratch folder, checks it with `tests/data-integrity.mjs`, and deploys exactly those files. If the check fails, the last committed data is published. Unit tests gate code pushes, never data. Saving (`scripts/save-data.sh`) starts from the newest main on each try and never merges.
+`site.yml` reads and builds in a scratch folder, checks it with `tests/data-integrity.mjs`, and deploys exactly those files. If the check fails, the last committed data is published. Unit, chaos and offline tests and a browser check that every page opens (`tests/smoke.mjs`) gate code pushes, never data. Saving (`scripts/save-data.sh`) starts from the newest main on each try and never merges.
 
 ## In the browser (site/sw.js)
 A course list saved within the last day opens the page at once while the newest is downloaded. If that says something else, or was checked later, it takes its place, or, once the student has touched the page, a note offers a reload when classes changed. The page always shows the check time of the list it is showing. An older saved list waits up to 2.5 seconds for the network first. A broken answer is never saved.

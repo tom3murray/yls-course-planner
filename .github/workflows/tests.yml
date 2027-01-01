@@ -20,3 +20,8 @@ jobs:
           npm test
       - name: What happens when the catalog breaks
         run: node tests/chaos/run.mjs && node tests/chaos/offline.mjs
+      - name: Every page opens, in a browser, on the site as it will be published
+        run: |
+          git checkout -- site/data/core.json
+          command -v google-chrome || npx playwright install --with-deps chromium
+          timeout 4m node tests/smoke.mjs

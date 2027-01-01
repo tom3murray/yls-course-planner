@@ -36,7 +36,7 @@ differently numbered securities markets course; secured transactions and its dra
 `g.fc.fall` and `g.fc.spring` estimate the chance of a listing in a future fall or spring. They are guesses, never listings.
 
 One rule: the share of that season's covered terms in which the course ran, and nothing else. `0.05 + 0.75 * share ^ 1.5`, where one past term alone
-counts as one of two. A student sees the same count beside the word ("Offered 3 of the last 4 falls"), so the two cannot contradict each other: more terms never
+counts as one of two. A class that was divided (`DIVIDED` in `scripts/titles.mjs`) also counts the terms in which it ran whole, before its own first term (`recordOf`): the history, the words and the number all use that one record. A student sees the same count beside the word ("Offered 3 of the last 4 falls"), so the two cannot contradict each other: more terms never
 give less, and the same record gives the same word in fall and spring. `scripts/forecast.mjs` stores the number at every build, and every page reads it there.
 
 | Of the last 4 falls | Number | Word |
@@ -50,26 +50,26 @@ give less, and the same record gives the same word in fall and spring. `scripts/
 The filter "When to expect it" passes a course for a season when it is at least Possible there.
 
 ### Backtest (`node scripts/backtest.mjs`, after `npm run build`)
-Each term from Spring 2025 to Spring 2027 is forecast from the terms before it only, one term ahead and two. Figures from December 2026:
+Each term from Spring 2025 to Spring 2027 is forecast from the terms before it only, one term ahead and two. Figures from January 2027:
 
 | | Next unlisted term (2,382) | The term after that (1,819) |
 |---|---|---|
-| Brier score (lower is better), this rule | 0.154 | 0.146 |
+| Brier score (lower is better), this rule | 0.149 | 0.142 |
 | The regression used until December 2026 | 0.127 | 0.129 |
 | Listed same season last year | 0.244 | 0.244 |
 | Base rate | 0.212 | 0.215 |
 
 | Wording | Next unlisted term: n, we said, listed | The term after that: n, we said, listed |
 |---|---|---|
-| Likely (0.5+) | 387, 80%, 78% | 387, 80%, 78% |
-| Possible (0.25 to 0.5) | 663, 35%, 39% | 456, 36%, 32% |
-| Unlikely (under 0.25) | 1332, 9%, 12% | 976, 10%, 13% |
+| Likely (0.5+) | 409, 80%, 78% | 402, 80%, 78% |
+| Possible (0.25 to 0.5) | 663, 35%, 39% | 455, 36%, 32% |
+| Unlikely (under 0.25) | 1310, 9%, 11% | 962, 10%, 11% |
 
-What it costs: the old regression was on the right side of one half in 83.5% of forecasts, this rule in 79.3%. It also used the other season, the
+What it costs: the old regression was on the right side of one half in 83.5% of forecasts, this rule in 80.0%. It also used the other season, the
 professor and the kind of course, which a student could not see, and so it called a course offered every fall only "Possible".
 
 Limits: no forecast in this test had four terms of one season behind it, so "3 of 4" and "4 of 4" are untested. The nearest tested records are
-2 of 3 (listed 47% of the time, n = 270) and 3 of 3 (79%, n = 336). "Likely" for 3 of 4 is therefore an interpolation, and the weakest claim here.
+2 of 3 (listed 47% of the time, n = 273) and 3 of 3 (80%, n = 362). "Likely" for 3 of 4 is therefore an interpolation, and the weakest claim here.
 A course that began recently is judged by the whole record, so it looks weaker than it may be. The curve was fitted on these same terms. Leave and visiting plans are not in the data.
 
 ### The professor (`site/js/lib/profhist.js`)
@@ -77,10 +77,23 @@ Three forms: "Probably Stephen Carter"; "Last with Stephen Carter", which only s
 
 | Estimate | On the site | n | We said | Right |
 |---|---|---|---|---|
-| 0.7 and up | "Probably Stephen Carter" | 823 | 87% | 94% |
-| 0.4 to 0.7 | "Not clear yet", with recent teachers | 137 | 59% | 63% |
+| 0.7 and up | "Probably Stephen Carter" | 847 | 87% | 94% |
+| 0.4 to 0.7 | "Not clear yet", with recent teachers | 114 | 58% | 57% |
 
 The list of all courses says "Usually" only of the people named this way in every season the course is expected in (`usualTeachers`).
+
+### Does this semester fit? (`conflict` in `site/js/lib/planops.js`)
+The one answer behind every warning: cards, the sheet's choices, drag hints, messages and shared plans. It reads the same record as the history, and says nothing where it cannot tell.
+
+| Level | When | Says |
+|---|---|---|
+| `no` | The coming term is posted, and does not list the course or the professor hoped for | "Not listed in Spring 2027" |
+| `unlikely` | At most 1 of 4 in this season, and more in the other | "Usually in fall", "Rarely in spring", "Only in fall so far", "Offered once, in fall" |
+| `prof` | The professor hoped for taught it only in the other season; or once in this one, not the last time it ran, and more often in the other | "Carter teaches it in spring", "Kahan mostly teaches it in spring" |
+
+It never speaks against the semester where the site itself puts a course, nor against a professor the pages name for that season. `better` is the nearest open term without a conflict of its own, or nothing: a course offered
+once has none. The caller passes the open terms, without leaves, the assigned first term and terms after graduation. `rareIn` covers the rest: thin in both seasons, so no other semester would help.
+`tests/unit/conflict.test.mjs` checks every course, season and professor against the offerings themselves.
 
 ## Class sizes (`site/js/lib/usual.js`)
 One rule, wherever a range of class sizes is shown (list of courses, course page, table of professors, My plan): **the smallest and the largest of all the
