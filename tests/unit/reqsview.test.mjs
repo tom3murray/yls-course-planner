@@ -27,7 +27,7 @@ test('every requirement is in exactly one place, and unused limits are nowhere',
   assert.equal(new Set(ids(all)).size, all.length); assert.deepEqual(ids(v.over), ['outside']); assert.ok(!ids(all).includes('student'));
 });
 test('the checklist keeps its order, and marks as urgent only what has little time left', () => {
-  const v = reqsView(state(), D); assert.deepEqual(ids(v.rows), ['crim', 'pr', 'exp', 'ccc', 'saw', 'sp']); assert.ok(v.rows.every((i) => !i.urgent)); assert.match(v.rows[4].sub, /other one is due by /); assert.match(v.papers.text, /^Finish either of these two papers by /);
+  const v = reqsView(state(), D); assert.deepEqual(ids(v.rows), ['crim', 'pr', 'exp', 'ccc', 'saw', 'sp']); assert.ok(v.rows.every((i) => !i.urgent)); assert.match(v.rows[4].sub, /other one is due by /); assert.match(v.papers.text, /^Finish one of your two papers by /);
   const y = +start.slice(0, 4), late = state({}, { start: y - 2 + '03', grad: D.next, credit: { units: 71 } }), w = reqsView(late, D);
   assert.ok(w.rows.find((i) => i.id === 'pr').urgent);
 });
@@ -44,7 +44,7 @@ test('a finished second term asks for a class of that term, and nothing wanted c
 });
 test('an open line says what is missing in a few words', () => {
   const v = reqsView(state(), D), of = (x, id) => missing(x.rows.find((i) => i.id === id));
-  assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units', 'One more course', 'One graded paper, 3 units', 'One more paper, 2 units']);
+  assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units of hands-on work', 'One more course', 'One graded paper, 3 units', 'One more paper, 2 units']);
   const paper = (t, u) => state({ [t]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'saw', u }] });
   assert.equal(of(reqsView(paper(at(1) + '03', 2), D), 'saw'), '1 more unit'); assert.match(of(reqsView(paper(at(3) + '01', 3), D), 'writingdeadline'), /^Planned for Spring \d+, due by August 1, /);
   assert.equal(reqsView(paper(at(1) + '03', 3), D).papers, null, 'a paper in time ends the reminder');
