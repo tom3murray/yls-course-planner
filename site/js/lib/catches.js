@@ -8,6 +8,7 @@ import { clinicRule } from './requirements.js';
 import { clinicPair, HIGH, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
 import { descNow } from './data.js';
+import { awayOf, walkTo } from './says.js';
 import { get, picksOf } from './store.js';
 
 // What stands between a student and a seat. Pages have a place of their own for it, so notesOf() leaves it out.
@@ -37,12 +38,14 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
   const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
   const two = clinicPair(D.group.get(o.g)?.id, o.t, rest.map((x) => x.g), state, D, !!o.yl && wasIn(o, D, state)) ?? (f && clinicPair(f.g, o.t, rest.map((x) => x.g), state, D, !!f.yl && wasIn(f, D, state)));
+  const far = walkTo(o, rest.filter((x) => !c.includes(x)), (x) => (x === o && html) || descNow(o.t)?.[x.crn]);
   return [
     twin && twin !== swap && { k: 'twin', text: 'Another section is on your schedule' },
     c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
     ...[way && way.k !== 'limited' && way],
     state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
     two && { k: 'two', soft: two.soft, text: two.short, other: two.other },
+    far && { k: 'far', soft: true, text: far },
     took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || `You took this in ${termLabel(took)}` },
     pre && { k: 'pre', soft: true, text: pre },
     sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units
@@ -62,13 +65,17 @@ export const NO_EXP = 'Does not count as experiential', noExp = (o) => o?.en ===
 export const notesOf = (o, { D, store, swap }, all) => catchesOf(o, { D, state: store.get(), swap }).filter((x) => !WAY.includes(x.k) && (all || !['yl', 'nodrop'].includes(x.k)));
 /** In one line, for a place with no room for more: "Only if you took it in fall. Clashes with Evidence". Limited seats and the like are left to the class itself. */
 export const catchLine = (o, ctx) => catchesOf(o, ctx).filter((x) => !['limited', 'yl', 'nodrop'].includes(x.k)).map((x) => x.text).join('. ');
+/** What the row of a class says under its name, in small letters: the way in, and on one's own schedule what it usually needs first. */
+export const rowSays = (o, state, D, own) => [wayOf(o, { D, state })?.text, own && catchesOf(o, { D, state }).find((x) => x.k === 'pre')?.text.replace(/^Usually/, 'usually')];
+/** The walk between two classes of a schedule, said once: in the row of the class that is away from the Law School. */
+export const rowWalk = (o, state, D) => awayOf(descNow(o.t)?.[o.crn]) && catchesOf(o, { D, state }).find((x) => x.k === 'far')?.text;
 /** What speaks against a course next semester, whichever of its classes one takes: only what is true of every one. */
 export function courseCatches(gid, ctx) {
   const [a, ...more] = sections(gid, ctx.D.next, ctx.D).map((o) => catchesOf(o, ctx)); return (a ?? []).filter((x) => more.every((l) => l.some((y) => y.k === x.k && y.text === x.text)));
 }
 /** What speaks against next semester for a course, for a place that offers it there: {short, long, closed}, or null. closed: nobody can simply apply any more, so it is no ordinary choice. crn: one class of it, else what is true of all. */
 export function nextCatch(gid, { D, state = get(), crn }) {
-  const l = (crn ? catchesOf(D.offering.get(`${D.next}-${crn}`), { D, state }) : courseCatches(gid, { D, state })).filter((x) => !['limited', 'yl', 'nodrop', 'noexp', 'pair', 'twin'].includes(x.k) && !x.full); if (!l.length) return null;
+  const l = (crn ? catchesOf(D.offering.get(`${D.next}-${crn}`), { D, state }) : courseCatches(gid, { D, state })).filter((x) => !['limited', 'yl', 'nodrop', 'noexp', 'pair', 'twin', 'far'].includes(x.k) && !x.full); if (!l.length) return null;
   const short = l.map((x) => x.text).join('. '); return { level: 'next', short, long: `${short}.`, closed: l.some((x) => ['closed', 'only'].includes(x.k)), better: null };
 }
 /** May this page say that the schedule keeps the rules of the term? No with too many units, classes at the same time, two sections of one course, or a class this student cannot take or has taken. 'if': yes, once they get in. */

@@ -1,11 +1,11 @@
 import { h, dialog, toast, icon } from '../lib/dom.js';
-import { termLabel, date, brief, yaleDay } from '../lib/format.js';
+import { termLabel, date, time, brief, andList, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
 import { changedAt, markCopy } from '../lib/copied.js';
 import { datesFor } from '../lib/bids.js';
-import { eitherWay } from '../lib/exams.js';
+import { eitherWay, mustWrite } from '../lib/exams.js';
 import { hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
@@ -61,14 +61,16 @@ function calendarBox(term, list, store, name) {
   const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
   const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = sat.filter((o) => o.ex?.s).sort((a, b) => a.ex.s.localeCompare(b.ex.s)), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
   const part = (title, l) => { const rows = l.filter(Boolean); return rows.length > 0 && h('div', h('h3', title), h('ul', rows.map((x) => h('li', x)))); };
+  const held = dated.filter((o) => !o.ex.e && o.ex.at >= 360 && !o.ex.h), guess = held.length > 0 && `The catalog does not say how long ${held.length === 1 ? 'the exam' : 'these exams'}${held.length < dated.length ? ` in ${andList(held.map(short))}` : ''} will take. The file holds three hours${held.length > 1 ? ' for each' : ''}, which is a guess.`;
   return h('section.share-cal',
     !known && h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
       h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
-      ...dated.map((o) => `Exam in ${short(o)}, ${o.ex.e ? `${span(o.ex.s, o.ex.e)}, you choose the day` : far(o.ex.s)}${eitherWay(o) ? ', or a paper' : ''}`),
+      ...dated.map((o) => `Exam in ${short(o)}, ${o.ex.e ? `${span(o.ex.s, o.ex.e)}, you choose the day` : `${far(o.ex.s)}${o.ex.at >= 360 ? `, ${time(o.ex.at)}` : ''}`}${eitherWay(o) ? ', or a paper' : ''}`),
       add && `First and last day of add/drop, ${span(add.start, add.end).replace(' to ', ' and ')}`]),
-    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`)]),
+    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
+    guess && h('p', guess),
     h('p', 'The file does not follow later changes. If a class changes, download it again.'),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
 }
@@ -89,8 +91,8 @@ export async function openShare({ D, store, kind, term }) {
     obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
   }
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
-  const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), see = h('a', { href: first, target: '_blank', rel: 'noopener' }, 'See what they see');
-  let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, value: lastName, autocomplete: 'given-name', onInput: async () => { document.documentElement.dataset.by = lastName = name.value; const n = ++turn, url = await make(name.value); if (n === turn) { box.link(url); see.href = url; } } });
+  const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), preview = (url) => url + '/preview', see = h('a', { href: preview(first), target: '_blank', rel: 'noopener' }, 'See what they see');
+  let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, value: lastName, autocomplete: 'given-name', onInput: async () => { document.documentElement.dataset.by = lastName = name.value; const n = ++turn, url = await make(name.value); if (n === turn) { box.link(url); see.href = preview(url); } } });
   const seats = picksOf(kind === 'schedule' ? term : D.next, undefined, s).some((c) => s.bids[term ?? D.next]?.status?.[c]); // the reader sees every class alike
   const mine = s.profile.transfer ? 'your units with those you transferred' : s.profile.credit?.units ? 'your units with those you finished earlier' : 'your units';
   const others = h('div.stack',
