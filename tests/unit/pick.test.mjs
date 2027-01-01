@@ -19,7 +19,7 @@ test('a clinic is one line with both halves, its advanced version waits, and adv
 test('titles of one clinic share a key', () => {
   for (const t of ['Worker Rights Clinic: Seminar', 'Worker Rights: Fieldwork', 'Advanced Worker Rights Clinic Fieldwork: Direct Representation']) assert.equal(clinicKey(t), 'worker rights');
 });
-test('the professor is told by semester', () => { assert.deepEqual(bySemester(D.group.get('trial'), D), ['Fall: Ann Bell']); });
+test('the professor is told by semester', () => { assert.deepEqual(bySemester(D.group.get('trial'), D), ['Fall: last with Ann Bell']); });
 const wanted = (...room) => { const s = want(...room); return wantedFor(s, D, audit(s, D).items); }, up = (i, ...room) => linedUp(wanted(...room), i);
 test('what is lined up is told in one line, with what is still needed', () => {
   assert.equal(linedText(exp, up(exp, { g: 'trial' })), 'Trial Practice lined up, 2 more units needed'); assert.equal(covered(exp, up(exp, { g: 'trial' })), false);

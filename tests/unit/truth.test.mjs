@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { whoIn, sizeIn, sizeText } from '../../site/js/lib/usual.js'; import { lastName } from '../../site/js/lib/format.js';
 import { whoTeaches, whoLine } from '../../site/js/components/addplan.js'; import { bySemester } from '../../site/js/components/pick.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms;
-const season = (o) => (o.t.endsWith('3') ? 'fall' : 'spring'), n = (o) => (o.t < D.next ? E[o.t]?.[o.crn]?.[0] ?? 0 : 0), first = (o) => o.req.includes('first'), nums = (t) => (t.replace(/(Fall|Spring) \d{4}/g, '').match(/\d+/g) ?? []).map(Number);
+const season = (o) => (o.t.endsWith('3') ? 'fall' : 'spring'), n = (o) => (o.t < D.next ? E[o.t]?.[o.crn]?.[0] ?? 0 : 0), first = (o) => o.req.includes('first'), nums = (t) => (t.replace(/(Fall|Spring) \d{4}|\d+ others/g, '').match(/\d+/g) ?? []).map(Number);
 const small = (o, g) => first(o) && n(o) > 0 && n(o) <= 22 && g.off.some((x) => first(x) && n(x) >= 40);
 const kind = (g, s) => { const l = g.off.filter((o) => season(o) === s), up = l.filter((o) => !first(o)), big = l.filter((o) => !small(o, g)); return up.length ? up : big.length ? big : l; };
 const span = (l) => { const ns = l.map(n).filter((x) => x > 0); return ns.length ? [...new Set([Math.min(...ns), Math.max(...ns)])] : []; };

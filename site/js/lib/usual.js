@@ -97,7 +97,8 @@ export function whoIn(g, s, D, later) {
   if (listed.length) { const l = teams(listed); return l.length > 3 ? answer('many', [], { listed: true }) : answer('listed', l.map((x) => one(x)), { listed: true }); }
   const like = { ...g, off: g.off.filter((o) => isFirst(o) === isFirst(pool[0])) }, rare = g.fc?.[s] != null && !expectedIn(g, s);
   if (taughtByMany({ off: like.off.filter((o) => seasonOf(o.t) === s) }, D)) return answer('many');
-  const l = !rare && likelyTeacher(like, s, D); if (l) return answer('likely', [one(l.names, l.name)], { word: likelyWord(l) });
+  const l = !rare && likelyTeacher(like, s, D), team = l && teams(pool); // the one team of this semester stays whole, whoever else taught in the other
+  if (l) return answer('likely', [team.length === 1 && l.names.every((n) => team[0].includes(n)) ? one(team[0]) : one(l.names, l.name)], { word: likelyWord(l) });
   const past = teams(rare ? pool.filter((o) => o.t === pool.filter((x) => x.prof.length).at(-1)?.t) : pool); if (!past.length) return answer('unclear');
   if (past.length === 1) return answer('likely', [one(past[0])], { word: 'Last with' });
   // Several: the two likeliest, where people who only ever taught it together are one.
