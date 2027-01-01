@@ -1,8 +1,10 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
-import { nextTermCode, seasonOf, termLabel, chance } from './format.js';
+import { nextTermCode, seasonOf, termLabel, chance, lastName } from './format.js';
 import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
-import { regularity } from './regular.js';
+import { regularity, regularWords, seasonChance } from './regular.js';
+import { teachers } from './profhist.js';
+import { whoIn } from './usual.js';
 import { sizeOf } from './sizes.js';
 export { isTransfer, isAway };
 
@@ -88,29 +90,35 @@ export function takenMap(state, D) {
 export const titleOf = (e, D) => e.custom || (D.group.get(e.g) ?? D.old?.get(e.g))?.title || 'Course no longer in the catalog';
 export const chanceIn = (g, term, D) => (D.term.has(term) ? (sections(g, term, D).length ? 1 : 0) : D.group.get(g)?.fc?.[seasonOf(term)] ?? 0);
 
-// The nearest other open term where this course has a clearly better chance. null when there is none.
-export function betterTerm(g, term, terms, D) {
-  const even = (p) => Math.min(p, 0.8); // a posted listing and a sure-looking estimate count the same here
-  const here = chanceIn(g, term, D), at = terms.indexOf(term);
-  const c = terms.filter((t) => t !== term && t >= D.next).map((t) => ({ t, p: even(chanceIn(g, t, D)), d: Math.abs(terms.indexOf(t) - at) })).filter((x) => x.p >= WEAK && x.p >= here + 0.25);
-  const top = Math.max(0, ...c.map((x) => x.p)); // near ties go to the closest term, later before earlier
-  return c.filter((x) => x.p >= top - 0.15).sort((a, b) => a.d - b.d || (a.t < b.t ? 1 : -1))[0]?.t ?? null;
-}
-// What we can say about a course in a term: a catalog fact when the term is posted, otherwise an estimate.
-export function status(e, term, terms, D) {
-  if (!e.g) return { k: 'custom', ok: true };
-  if (!D.group.has(e.g)) return { k: 'gone', ok: false, warn: 'This course is no longer in our copy of the catalog.', to: null };
-  if (D.term.has(term)) {
-    const n = sections(e.g, term, D).length, l = termLabel(term);
-    if (n) return { k: 'listed', ok: true, text: `Listed for ${l}`, n };
-    const past = term < D.next;
-    return { k: 'notlisted', ok: false, text: `Not listed for ${l}`, warn: past ? null : `The catalog does not list this course for ${l}.`, to: past ? null : betterTerm(e.g, term, terms, D) };
+// ---- does the semester fit the course, and the professor hoped for?
+const OTHER = { fall: 'spring', spring: 'fall' }, likely = (r, s) => seasonChance(r[s].ran, r[s].of);
+/** THE ONE ANSWER to "does this semester fit?". when: a term, or 'fall', 'spring', 'either'. prof: the professor hoped for. open: the terms it could move to.
+ *  null when it fits or we cannot tell, else {level, short, long, better}. level: 'no', a fact of the posted catalog; 'unlikely', never or rarely in this season while the other one is better;
+ *  'prof', the course runs but this professor has taught it only in the other season. better: the nearest open term (or the other season, for a season) that has no conflict, or null.
+ *  It counts the same classes the history shows (lib/regular.js, lib/usual.js), and never speaks against the semester that seasonFor() suggests. */
+export function conflict(gid, when, prof, D, open = []) {
+  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next)) return null;
+  const r = regularity(g, D), o = OTHER[s], L = term ? termLabel(term) : s, name = prof && lastName(prof);
+  const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : likely(r, seasonOf(t)) >= WEAK) && !conflict(gid, t, prof, D);
+  const at = (t) => +t.slice(0, 4) * 2 + (seasonOf(t) === 'fall'), far = (t) => Math.abs(at(t) - at(term));
+  const answer = (level, short, long) => ({ level, short, long, get better() { // near ties go to the later term
+    return term ? open.filter((t) => t !== term && t >= D.next && OTHER[seasonOf(t)] && fits(t)).sort((x, y) => far(x) - far(y) || (x < y ? 1 : -1))[0] ?? null : likely(r, o) >= WEAK && !conflict(gid, o, prof, D) ? o : null; } });
+  if (term && D.term.has(term)) {
+    const l = sections(gid, term, D); if (!l.length) return answer('no', `Not listed in ${L}`, `The catalog does not list this course for ${L}.`);
+    if (!prof || l.some((x) => !x.prof.length || x.prof.includes(prof))) return null;
+    return answer('no', `${name} is not listed in ${L}`, `The catalog lists this course for ${L} with ${[...new Set(l.flatMap((x) => x.prof))].slice(0, 3).join(', ')}, not with ${prof}.`);
   }
-  if (term < D.next) return { k: 'old', ok: true };
-  const season = seasonOf(term), p = chanceIn(e.g, term, D), other = season === 'fall' ? 'spring' : 'fall', q = D.group.get(e.g).fc?.[other] ?? 0;
-  const s = { k: 'estimate', p, text: `${chance(p)} in ${season}, estimate`, ok: p >= WEAK };
-  if (!s.ok) { s.warn = q >= p + 0.25 ? `This course has usually been offered in ${other}, not ${season}.` : `This course may not be offered in ${season}.`; s.to = betterTerm(e.g, term, terms, D); }
-  return s;
+  const here = r[s].ran, there = r[o].ran;
+  if (likely(r, s) < WEAK && likely(r, o) > likely(r, s)) return answer('unlikely', here ? (there > 2 ? `Usually in ${o}` : `Rarely in ${s}`) : there > 1 ? `Usually ${o} only` : `Offered once, in ${o}`, `${regularWords(g, D)}. It may not run in ${L}.`);
+  const all = prof ? teachers(g, D) : [], mine = all.find((x) => x.name === prof); if (!mine || mine[s] || !mine[o]) return null;
+  if (whoIn(g, s, D, term ?? D.next + 1)?.people.some((x) => x.names.includes(prof))) return null; // the pages name this person for the season all the same
+  const late = mine[o] > 1 || mine.last === D.next, others = all.filter((x) => x[s]).map((x) => lastName(x.name));
+  return answer('prof', `${name} ${late ? 'teaches' : 'taught'} it in ${o}`, `${mine[o] > 1 ? `${prof} has taught it only in ${o}, in ${mine[o]} of the last ${r[o].of} ${o}s` : mine.last === D.next ? `${prof} is listed for ${termLabel(D.next)} and for no other term` : `${prof} taught it once, in ${termLabel(mine.last)}`}.${others.length ? ` ${SEASON[s]} has been ${others.length > 2 ? `${others[0]}, ${others[1]} or others` : others.join(' or ')}.` : ''}`);
+}
+/** For a coming term when neither season is a good bet: {short, long}, else null. Not a conflict, since no other semester would be better. */
+export function rareIn(gid, term, D) {
+  const g = D.group.get(gid); if (!g || D.term.has(term) || term < D.next || !OTHER[seasonOf(term)] || conflict(gid, term, null, D)) return null;
+  const r = regularity(g, D), n = r.fall.ran + r.spring.ran; return likely(r, seasonOf(term)) >= WEAK ? null : { short: n > 1 ? 'Rarely offered' : 'Offered only once', long: `${regularWords(g, D)}. It may not run in ${termLabel(term)}.` };
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
 

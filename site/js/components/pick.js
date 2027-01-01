@@ -86,7 +86,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
         const entries = halves.filter((k) => !status(k).done).map((k) => ({ g: k.id, ...(asPaper && { tag: need }) }));
         const undo = toWant ? addToWant(entries, r.season) : store.update('plan', (s) => { for (const e of entries) dropIn(term, { ...P.makeEntry(e.g, term, D), ...e })(s); });
         again(); if (toWant) return announce(`Added ${title} to ${WANT}, ${SEASON[r.season]}.`); // the line says so itself, and has Remove
-        toast(`Added ${title} to ${termLabel(term)}.`, { label: 'Undo', onClick: () => { undo(); draw(); } });
+        const c = P.conflict(g.id, term, null, D); toast(`Added ${title} to ${termLabel(term)}.${c ? ` ${c.short}.` : ''}`, { label: 'Undo', onClick: () => { undo(); draw(); } });
       };
       const remove = () => {
         store.update('plan', (s) => { for (const k of halves) P.leaveRoom(s, k.id, D); }); again(); announce(`Removed ${title}.`);

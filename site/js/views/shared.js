@@ -93,6 +93,8 @@ function plan(el, { D, store, data }) {
   const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m), !o?.prof.length && hope(e) || likely(e, t)].filter(Boolean).join(' · '); };
   const hope = (e) => { const g = e.prof && D.group.get(e.g), n = g ? sizeWith(g, [e.prof], D).replace(/ enrolled.*/, '') : ''; return P.hopeText(e) + (n && `, ${n}`); };
   const likely = (e, t) => { const g = D.group.get(e.g); return !g ? '' : t === 'room' ? whoLine(g, e.season, D).join(' ') : t > next ? whoLine(g, seasonOf(t), D, t).join(' ') : ''; }; // who, and how many enroll, as on the cards of My plan
+  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D)); // as on the cards of My plan
+  const flag = (e, t) => { const c = clash(e, t); return c && h('div.plan-clash', icon('warn'), h('span', h('span.sr-only', 'Check the semester: '), c.short)); };
   const later = [], line = (e, t, more) => { const el = h('div.small.muted'), fill = () => mountIn(el, words(e, t), more); fill(); later.push(fill); return el; };
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});
   // The same checklist the student sees, worked out from what the link holds. Read only.
@@ -139,9 +141,9 @@ function plan(el, { D, store, data }) {
     (mine || terms[0] < next) && h('p.small.muted', mine && 'A new plan leaves yours as it is. Copying into your plan adds the courses you do not have yet, and removes nothing. ', mine && room.length > 0 && `Either way, their list “${P.ROOM}” is added to the end of yours. `, terms[0] < next && (canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.')),
     h('div.shared-plan', h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', t === data.start && !data.profile?.transfer && P.asksEither(t, l) ? 'One class to confirm' : P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
-        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, t, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`)))));
+        h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, t, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`), flag(e, t)))));
     }), room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Who likely teaches it, and how many enroll. First choices on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'))))))))), panel),
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'), flag(e, 'room'))))))))), panel),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
   return { space: 'long' };
 }

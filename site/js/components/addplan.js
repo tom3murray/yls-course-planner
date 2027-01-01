@@ -56,9 +56,9 @@ export function whenChoice(g, D, { on, terms, secs = [], crn, any, put, hope }) 
   const names = (o) => (o.prof.length ? (o.prof.length > 2 ? `${lastName(o.prof[0])} and others` : o.prof.map(lastName).join(' and ')) : `Section ${o.sec}`);
   const listed = () => (!secs.length ? [] : secs.length > 1 && secs.length <= 4 ? secs.map((o) => one(D.next + o.crn, next, on === D.next && crn === o.crn, () => put(D.next, o.crn), names(o))) : [one(D.next, next, on === D.next, () => put(D.next, secs.length === 1 ? secs[0].crn : undefined), secs.length > 1 && `${secs.length} sections`)]);
   const years = new Map(); // one row for each school year ahead
-  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t))] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
+  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t), P.conflict(g.id, t, hope?.name, D)?.short)] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
   const after = h('tbody.hg-pick', h('tr', h('th.hg-ask', { scope: 'rowgroup', colspan: 3 }, 'When do you want to take it?')),
-    h('tr', h('th', { scope: 'row' }, 'Any year'), ['fall', 'spring'].map((s) => h('td', one(s, `Any ${s}`, on === s, () => any(s))))),
+    h('tr', h('th', { scope: 'row' }, 'Any year'), ['fall', 'spring'].map((s) => h('td', one(s, `Any ${s}`, on === s, () => any(s), P.conflict(g.id, s, hope?.name, D)?.short)))),
     h('tr', h('td'), h('td', { colspan: 2 }, one('either', 'Fall or spring, decide later', on === 'either', () => any('either')))),
     [...years].map(([y, r]) => h('tr', h('th', { scope: 'row' }, yearText(y)), h('td', r.fall), h('td', r.spring))));
   return [hopeLine(hope), historyGrid(g, D, { hope, after }), recordLink(g)];
@@ -78,11 +78,11 @@ export function openPlan(g, { D, store, extra }) {
     for (const t of planned(g.id, { D, store: { get: () => s } }).terms) if (t !== keep) N.edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.g !== g.id)); });
     return was;
   };
-  const done = (text, fn) => { const undo = store.update('plan', fn); undos.length = 0; close(); toast(text, { label: 'Undo', onClick: undo }); };
+  const done = (text, fn, c) => { const undo = store.update('plan', fn); undos.length = 0; close(); toast(c ? `${text} ${c.short}.` : text, { label: 'Undo', onClick: undo, ...(c?.better && { more: { label: `Move to ${termLabel(c.better)}`, onClick: () => { undo(); put(c.better); } } }) }); };
   const noted = (s) => { const { crn, live, ...own } = Object.entries(s.plan).flatMap(([k, l]) => (k >= D.next ? l : [])).find((e) => e.g === g.id) ?? {}; return own; }; // what the student noted about it moves along
   const put = (t, crn) => done(t === D.next ? `${g.title} added to ${NOUN.schedule(D)}.` : `${g.title} added to ${termLabel(t)}.`, (s) => {
     const own = noted(s), was = without(s); if (was) Object.assign(own, was); N.edit(s, t, D, (l) => { l.push({ ...own, ...P.makeEntry(g.id, t, D), ...(crn && { crn }) }); });
-  });
+  }, P.conflict(g.id, t, (S().prefs.room?.find((e) => e.g === g.id) ?? noted(S())).prof, D, store.termsOf().filter((x) => x > D.next && !P.isAway(S(), x) && x !== S().profile.start)));
   const want = (season) => { // no year yet. Its place in the group stays when nothing changes
     const at = planned(g.id, { D, store }); if (at.room && at.season === season) return close();
     const undo = at.room ? P.addToWant(g.id, season) : store.update('plan', (s) => { const own = { ...noted(s), g: g.id }; without(s); P.editRoom(s, D, (l) => P.putIn(l, own, season, 0)); });
