@@ -3,6 +3,7 @@ import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, GRADE, lastName, meets, termLabel, time, yaleDay, units as unitText } from '../lib/format.js';
 import { buildSchedules, openWith, isFull, goalFor, aboutWords, groupsOf, askWords, clock, sizeClass, UNITS, LARGE, SMALL } from '../lib/suggest.js';
 import { makeSearch } from '../lib/search.js';
+import { wayOf } from '../lib/catches.js';
 import { phaseFor, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { halvesWith } from '../lib/relations.js';
@@ -100,7 +101,7 @@ export function openScheduleBuilder({ D, store }) {
       // Every class has its facts in the same places: units, exam or paper and grading on the right, the rest on the left.
       h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.map((o) => { const s = lastSize(o, D), own = mine.includes(o.crn); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', pair([title(o), ' ', h('span', who(o))], unitText(o).replace('–', ' to ')), pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper, by your choice' : day(o)),
         pair(s ? [h('span', sizeWords({ ...s, was: '', newer: null })), o.cap && h('span', `${n(o.cap, 'seat')} in ${termLabel(term)}`)] : sizeText(o, D) || 'Class size not known', now.includes(o.crn) ? 'Your class' : GRADE[o.gm]?.replace(' only', '') ?? 'Grading not stated'),
-        o.u2 && pair(`Counted as ${n(withUnits([o], chosen)[0].u, 'unit')}`), own && !now.includes(o.crn) && pair(`Another section than on your schedule${o.en === 'permission' ? '. Needs permission' : ''}`))); })),
+        o.u2 && pair(`Counted as ${n(withUnits([o], chosen)[0].u, 'unit')}`), own && !now.includes(o.crn) && pair(`Another section than on your schedule${((w) => (w ? `. ${w.text}` : ''))(wayOf(o, { D }))}`))); })),
       r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
       h('div.sg-use', saved != null ? h('p.sg-saved', { tabindex: '-1', 'data-f': 'use' + i }, icon('check'), `Saved as ${label(saved)}`) : h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${label(at)} with this` : at === x.active ? 'Use this schedule' : `Save as ${label(at)}`))));
   }
@@ -113,7 +114,7 @@ export function openScheduleBuilder({ D, store }) {
     const key = (o) => now.find((x) => real(x) === o.crn), without = (o) => { keep = keep.filter((x) => x !== key(o)); again(); toLead(); }, nick = (o) => (twin ? `the section with ${who(o)}` : shortTitle(o.title));
     return [h('p', { tabindex: '-1' }, h('strong', twin ? `You keep two sections of ${a.title}. Which one stays?` : `${a.title} and ${b.title} meet at the same time. Which one stays?`)),
       h('div.sg-pick', [[a, b], [b, a]].map(([o, other]) => h('div', h('button.btn', { type: 'button', onClick: () => without(other) }, `Keep ${nick(o)}`), h('p.small.muted', `${who(o)}. ${meets(o.m) || 'No set time'}`))),
-        both.map(({ from, to, ask }) => h('div', h('button.btn', { type: 'button', onClick: () => { swap.set(key(from), to.crn); again(); toLead(); } }, `Keep both, with ${shortTitle(to.title)} taught by ${who(to)}`), h('p.small.muted', `${meets(to.m) || 'No set time'}${ask ? `. This section ${askWords(to)}` : ''}`))))];
+        both.map(({ from, to, ask }) => h('div', h('button.btn', { type: 'button', onClick: () => { swap.set(key(from), to.crn); again(); toLead(); } }, `Keep both, with ${shortTitle(to.title)} taught by ${who(to)}`), h('p.small.muted', `${meets(to.m) || 'No set time'}${ask ? `. ${wayOf(to, { D })?.text ?? 'Limited enrollment'}` : ''}`))))];
   }
   const quoted = (l) => l.map((m) => `“${m.word}”`), cap = (t) => t[0].toUpperCase() + t.slice(1), inline = (o, text) => h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, look) }, text);
   function whys(topics) { // what keeps each class out: one line for a reason, with every class it is true of

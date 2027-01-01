@@ -1,7 +1,7 @@
 // What a course depends on: prerequisites, a first clinic, the other half of a clinic, and repeats. Pure functions, no DOM.
 // The fields come from scripts/relations.mjs (group pre, preAny, base; offering pair, yl). A missing field means none.
 import { picksOf, AGAIN, isTransfer } from './store.js';
-import { termLabel } from './format.js';
+import { andList, termLabel } from './format.js';
 
 export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
 
@@ -16,7 +16,8 @@ export function coursesIn(state, D) {
   for (const [t, x] of Object.entries(state.sched ?? {})) if (!x.done && !away(state, t)) for (const c of picksOf(t, undefined, state)) { const o = D.offering.get(`${t}-${c}`); if (o && !out.some((y) => y.t === t && y.g === o.g)) out.push({ g: o.g, t }); }
   return out;
 }
-const family = (g, D) => { // the course itself and, for a clinic, its other half
+const families = new WeakMap(), family = (g, D) => { const m = families.get(D) ?? families.set(D, new Map()).get(D); return m.get(g) ?? m.set(g, familyOf(g, D)).get(g); }; // a long list asks for it at every letter typed
+const familyOf = (g, D) => { // the course itself and, for a clinic, its other half
   const x = D.group.get(g); if (!x || !half.test(x.title)) return new Set([g]);
   const s = stem(x.title); return new Set([g, ...D.groups.filter((y) => stem(y.title) === s && !/^advanced/i.test(y.title)).map((y) => y.id)]);
 };
@@ -27,6 +28,8 @@ const met = (g, before, state, D, t) => {
   return !!start && start < t && !!D.group.get(g)?.off?.some((o) => o.req.includes('first'));
 };
 
+/** The one wording for a prerequisite. l: what missingPre() gave. */
+export const preText = (o, l, D) => `Usually needs ${D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title))} first`;
 /** Courses the catalog says must come in an EARLIER term and that the student has not placed before o.t. */
 export function missingPre(o, state, D) {
   const g = D.group.get(o.g); if (!g?.pre?.length && !g?.base) return [];

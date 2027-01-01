@@ -2,7 +2,8 @@
 import { clashesWith } from './schedule.js';
 import * as planops from './planops.js';
 import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
-import { picksOf } from './store.js';
+import { get, picksOf } from './store.js';
+import { coursesIn, missingPre } from './relations.js';
 
 export const CATS = [
   { id: 'limited', label: 'Limited enrollment', help: 'By default, filled by rank, then to final-year students first. A course description can set different rules.' },
@@ -58,8 +59,10 @@ export function stageLine(term, today = yaleDay()) {
     done: `Add/drop ended ${dayOf(add, add.end)}.` }[id];
 }
 const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
+const dues = new Map(); // read once for each description, as a list asks at every letter typed
 /** The last day to apply when a description names its own ("by 5:00 pm on Monday, January 11th"), or null. A few classes are added late and take students after bidding. */
-export function ownDeadline(html, term) {
+export const ownDeadline = (html, term) => { const k = term + html; if (!dues.has(k)) dues.set(k, readDeadline(html, term)); return dues.get(k); };
+function readDeadline(html, term) {
   for (const s of plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/)) {
     const m = /\b(submit|submitted|apply|add themselves to the wait(?:ing )?list)\b.*?\b(?:by|no later than)\b[^.]{0,40}?(?:\b[ap]\.m\.[^.]{0,20}?)?\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})(?:st|nd|rd|th)?\b/.exec(s); if (!m || !/interested|applica|statement|wait(ing )?list|students must apply/i.test(s)) continue;
     const month = new Date(`${m[2]} 1, 2000`).getMonth() + 1, year = +term.slice(0, 4) - (term.endsWith('01') && month > 6 ? 1 : 0);
@@ -76,27 +79,34 @@ function nextChance(o, D) {
   return [a, nextTermCode(a)].find((t) => (!g?.yl?.from || g.yl.from === seasonOf(t)) && [1, 2].some((k) => ran.includes(t.slice(0, 4) - k + t.slice(4)))) ?? null;
 }
 // What a description says about who gets in and when: first: chosen before bidding. only: for those who were in the clinic before. asks: someone chooses. applied: they wanted something in writing.
+const gates = new WeakMap(); // read once for each description
 function gate(o, html) {
-  const text = plain(html), clinic = o.en === 'clinic';
-  return { text, clinic, asks: clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission', applied: /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text), first: clinic && /before limited.enrollment course bidding/i.test(text),
+  const had = gates.get(o); if (had && had.html === html) return had;
+  const text = plain(html), clinic = o.en === 'clinic', r = { html, text, clinic, asks: clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission', applied: /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text), first: clinic && /before limited.enrollment course bidding/i.test(text),
     only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(text)) };
+  gates.set(o, r); return r;
 }
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
+/** Did the student take the first half of a yearlong course, or the clinic that an advanced one goes on from, in an earlier term? */
+export function wasIn(o, D, state = get()) {
+  const g = D?.group?.get(o.g), same = (x) => (D.group.get(x)?.id ?? x) === g.id; if (!g || !state) return false;
+  return coursesIn(state, D).some((x) => x.t < o.t && same(x.g)) || (!!g.base && !missingPre({ ...o, g: g.id }, state, D).some((x) => x.id === (D.group.get(g.base)?.id ?? g.base)));
+}
 /** wayIn in a few words, for a row of a list: "Applications closed, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
-export function wayTag(o, html, today = yaleDay()) {
+export function wayTag(o, html, today = yaleDay(), { D, state } = {}) {
   if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id, early } = stageOf(o.t, today);
-  if (open) return `Apply by ${date(open, FAR)}`; if (only) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
+  if (open) return `Apply by ${date(open, FAR)}`; if (only && !wasIn(o, D, state)) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
   if (early) return null; if (!asks) return ''; const own = ownDeadline(html, o.t);
   return `${applied || own ? 'Applications closed' : 'Bidding is over'}${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'instructor'}`}`;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
-export function wayIn(o, { D, html, today = yaleDay() } = {}) {
+export function wayIn(o, { D, html, state, today = yaleDay() } = {}) {
   const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = clinic ? 'the clinic' : 'the instructor';
-  const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return `Only for students who took the first half in ${from}.`; // the second term of a yearlong course
+  const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
   if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding. Ask the clinic when it ${early ? '' : 'next '}takes applications.`;
-  if (only) return `Only for students who were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ' Bidding is over, so ask the clinic if you can still join.'}`;
+  if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ' Bidding is over, so ask the clinic if you can still join.'}`;
   if (early) {
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';
     const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid, bid.end)}.`;

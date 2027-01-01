@@ -47,7 +47,9 @@ export function loadAll(again) {
     .catch((e) => { if (all === mine) all = null; throw e; });
   return (all = mine);
 }
-const descs = new Map();
+const descs = new Map(), got = new Map();
+/** The descriptions of a term that are here already, {crn: html}, or undefined. */
+export const descNow = (term) => got.get(term);
 // Mostly read ahead of need, and large: it lets everything else pass.
-export const loadDesc = (term) => { if (!descs.has(term)) descs.set(term, j(`desc-${term}.json`, { priority: 'low' }).catch((e) => { descs.delete(term); throw e; })); return descs.get(term); };
+export const loadDesc = (term) => { if (!descs.has(term)) descs.set(term, j(`desc-${term}.json`, { priority: 'low' }).then((m) => { got.set(term, m); return m; }).catch((e) => { descs.delete(term); throw e; })); return descs.get(term); };
 export const loadJSON = (f) => j(f);

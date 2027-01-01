@@ -2,12 +2,12 @@
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS_LONG, brief, termLabel, date, yaleDay, catalogURL } from '../lib/format.js';
 import { n, unitLine, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
-import { loadAll } from '../lib/data.js';
+import { loadAll, loadDesc } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
-import { missingPair, repeatOf, sameWords, halvesWith } from '../lib/relations.js';
+import { missingPair, halvesWith } from '../lib/relations.js';
 import { otherHalf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, enrollHow, textOf, examWhen, hasExam } from '../components/offer.js';
+import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, enrollHow, textOf, examWhen, hasExam, withCatches } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
@@ -36,7 +36,7 @@ function menu(label, items) { // a button with a short list of actions. items() 
 }
 export function mount(el, { D, store }) {
   const term = D.next, ctx = { D, store, term, left: () => left() }, wide = matchMedia('(min-width:1000px)');
-  let alive = true, gone = new Map(), seat = null; // seat: what a class still needs (lib/bids.js), once that is loaded
+  let C = null, alive = true, gone = new Map(), seat = null; // seat: what a class still needs (lib/bids.js), once that is loaded
   const picks = () => store.picksOf(term).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
@@ -100,7 +100,7 @@ export function mount(el, { D, store }) {
   const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
   let allBad = false;
   function problems(mine, lost) { // only what is wrong and can be fixed here
-    const s = store.get(), out = [], add = (text, label, fn, key, soft) => out.push(h('li' + (soft ? '.is-soft' : ''), icon('warn'), h('p', text, label && [' ', h('button.btn.link', { type: 'button', 'data-f': key, onClick: fn }, label)])));
+    const s = store.get(), rows = asLines(mine, D), out = [], add = (text, label, fn, key, soft) => out.push(h('li' + (soft ? '.is-soft' : ''), icon('warn'), h('p', text, label && [' ', h('button.btn.link', { type: 'button', 'data-f': key, onClick: fn }, label)])));
     for (const c of lost) add(`${goneTitle(c)} is no longer in the YLS catalog.`, 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c);
     // One sentence for two classes, whether they clash in class, in the exam or in both.
     const both = new Map(), pairOf = (a, b) => { const k = [a.id, b.id].sort().join(), x = both.get(k) ?? { a, b }; both.set(k, x); return x; };
@@ -109,8 +109,8 @@ export function mount(el, { D, store }) {
     for (const { a, b, meet, exam } of both.values()) add(`${brief(a.title)} and ${brief(b.title)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
     for (const o of mine) {
-      const was = repeatOf(o, s, D), pair = missingPair(o, mine, D);
-      if (was) add(sameWords(o.g, s, D) ? `${sameWords(o.g, s, D)}. ${o.title} is the same course.` : `You already took ${o.title} in ${termLabel(was)}.`, null, null, null, true);
+      const pair = missingPair(o, mine, D);
+      if (rows.includes(o)) for (const c of C?.catchesOf(o, { D, state: s }) ?? []) if (['only', 'taken', 'pre'].includes(c.k)) add(`${o.title}: ${c.text.replace(/^(Only|You|Usually)/, (w) => w.toLowerCase())}.`, null, null, null, c.k !== 'only'); // in the words of the page it was added from
       if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
     }
     return out;
@@ -120,10 +120,10 @@ export function mount(el, { D, store }) {
     wk.set({ fill: Math.min(wide.matches ? 1e4 : 640, innerHeight - bar - top - (wide.matches ? (picks().length ? 170 : 66) : 54)) });
   }
   function toUnits(o) { const e = mineBox.querySelector(`[data-f="u${o.crn}"]`); if (!e) return; e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); } // to the one open question
-  const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), loadAll()]).then(([a, b]) => { rules = { ...a, ...b }; if (alive) { count(); paint(); } }).catch(() => {});
+  const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), loadAll(), loadDesc(term).catch(() => {})]).then(([a, b]) => { rules = { ...a, ...b }; if (alive) { count(); paint(); } }).catch(() => {});
   function paintNeeds() {
     // The question stands there from the start. The rules, which most of a first visit does without, follow.
-    const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]).filter((x) => !x.met || !conflicts(picks()).length); needs.hidden = !l.length;
+    const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]); needs.hidden = !l.length;
     keepFocus(needs, () => mountIn(needs, l.map((x) => (x.ask ? askYear(x.ask) : [x.before, x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text]))), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
     return l.some((x) => !x.ask && !x.met);
   }
@@ -152,7 +152,7 @@ export function mount(el, { D, store }) {
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});
-  import('../lib/bids.js').then((m) => {
+  Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { C = c;
     const { id } = m.phaseFor(term, yaleDay()); mountIn(step, h('a', { href: '#/bid' }, m.stageLine(term)));
     const linked = (text, o) => (/^See/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text);
     seat = (o) => { const said = m.bidsOf(store.get(), term).status[o.crn], open = !said && m.stillOpen(o, textOf(o)); return open ? `Apply by ${date(open, { month: 'long', day: 'numeric' })}` : linked(m.seatStep(o, id, said, enrollHow(o)), o); };

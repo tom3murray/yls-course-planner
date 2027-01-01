@@ -4,6 +4,7 @@ import { h, icon, toast, dialog, mountIn, ignoreSecond, announce } from '../lib/
 import { catalog, get as read } from '../lib/store.js';
 import { chance, nextTermCode, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
 import { recordOf, regularWords, someYears } from '../lib/regular.js';
+import { catchLine } from '../lib/catches.js';
 import { YEARLONG, sameWords } from '../lib/relations.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
@@ -112,7 +113,7 @@ export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], cr
   const now_ = read(), fresh = g.yl ? { ...now_, plan: Object.fromEntries(Object.entries(now_.plan).filter(([t]) => t < D.next)) } : now_; // each choice is a start, so what the plan holds now does not count
   const no = (when) => doubt(g, when, hope?.name, D, undefined, fresh), one = (k, text, is, onClick, small, c = no(k)) => h('button.hg-opt', { type: 'button', 'aria-pressed': String(is), 'data-k': k, class: c ? 'is-conflict' : '', onClick }, h('i', { 'aria-hidden': 'true' }), h('span', text, small && h('span.small', small), c && (is ? h('span.small.hg-why', c.short) : h('span.sr-only', `. ${c.short}`))), c && icon('warn'));
   const names = (o) => (o.prof.length > 2 ? `With ${lastName(o.prof[0])} and others` : o.prof.length ? `With ${o.prof.map(lastName).join(' and ')}` : `Section ${o.sec}`), whose = (o) => names(o) + (o.prof.length && secs.some((x) => x !== o && names(x) === names(o)) ? `, section ${o.sec}` : ''), next = termLabel(D.next);
-  const listed = () => (!secs.length ? null : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), whose(o), no(D.next))) : one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections`));
+  const listed = () => (!secs.length ? null : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), [whose(o), on === D.next && (secs.length < 2 || crn === o.crn) ? '' : catchLine(o, { D, state: now_ })].filter(Boolean).join('. '), no(D.next))) : one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections`));
   const cls = (y) => P.yearsOf(span, transfer).find((x) => schoolYear(x.terms[0]) === y)?.label, years = new Map(); // one row for each school year ahead
   for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : one(t, termLabel(t), on === t, () => put(t), P.spanLabel(g.id, t, D) !== termLabel(t) && `and ${termLabel(nextTermCode(t))}`); if (b) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
   const expect = (s) => { const c = no(s), who = (whoLine(g, s, D, D.next + 1, true)[0] ?? '').replace(/\.$/, '').replace(OTHERS, ''), some = !c && (g.fc?.[s] ?? 0) < 0.5 && skips(g, s, D, D.next + 1); return h('td', c?.level !== 'prof' && !c ? [h('b', SAYS[chance(g.fc?.[s] ?? 0)]), some && h('span.hg-n', some)] : h('span.is-conflict', icon('warn'), c.short), who && who !== some && c?.level !== 'unlikely' && h('span.hg-n', sayEnrolled(who))); };

@@ -37,6 +37,11 @@ export function wholeOf(o, D) {
   const f = otherHalf(o, D); if (!f) return o; const hi = (o.u2 ?? o.u) + (f.u2 ?? f.u), u = o.u + f.u;
   return { ...o, title: o.title.replace(/:? *\bseminar$/i, ''), half: f, u, u2: hi > u ? hi : undefined, m: [...o.m, ...f.m.filter((x) => !o.m.some((y) => x.join() === y.join()))], req: [...new Set([...(o.req ?? []), ...(f.req ?? [])])] };
 }
+/** How one gets into a clinic, by its description. */
+export function howIn(html) {
+  const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
+  return perm ? `Needs the instructor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'See YLS:Courses for how to enroll';
+}
 /** The ways into a class: 'open', 'limited', 'permission', 'application'. how: what its row and details say of a clinic (enrollHow in components/offer.js). Null when they do not say. */
 export function waysIn(o, how = '') {
   if (o.en !== 'clinic') return [o.en];

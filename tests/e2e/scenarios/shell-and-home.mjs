@@ -120,7 +120,7 @@ export default {
       const open = p.getByRole('list', { name: 'Problems' }).getByRole('button', { name: 'Choose one' }); await open.focus(); await p.keyboard.press('Enter');
       const d = p.getByRole('dialog', { name: 'Which one do you keep?' }); await d.waitFor(); assert.equal(await d.getByRole('button', { name: /^Keep this one/ }).count(), 2);
       assert.equal(await d.getByRole('link', { name: 'See other classes that fit' }).getAttribute('href'), '#/next/fit=1');
-      await d.getByRole('button', { name: /^Keep this one/ }).first().press('Enter'); await p.waitForTimeout(200); assert.equal((await picks()).length, 1); assert.equal(await p.locator('.next-issues li').count(), 0);
+      await d.getByRole('button', { name: /^Keep this one/ }).first().press('Enter'); await p.waitForTimeout(200); assert.equal((await picks()).length, 1); assert.doesNotMatch((await p.locator('.next-issues li').allInnerTexts()).join(), /meet at the same time|clash|Choose one/i, 'the class that stays may still need another one first');
       assert.notEqual(await p.evaluate(() => document.activeElement.localName), 'body', 'the focus stays on the page');
       await p.getByRole('button', { name: 'Undo' }).click(); assert.equal((await picks()).length, 2);
       await p.locator('.week-clash').first().click(); await p.locator('dialog[open] .offer-notes').getByRole('button', { name: 'Choose one' }).click(); await d.waitFor(); await s.close();

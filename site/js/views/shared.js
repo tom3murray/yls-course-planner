@@ -14,9 +14,9 @@ import { schoolYear, yearText } from '../components/history.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { totals, conflicts, withUnits } from '../lib/schedule.js';
 import { week, tones, shortTitle } from '../components/week.js';
-import { openOffering, classTable, byExam } from '../components/offer.js';
+import { openOffering, classTable, byExam, withCatches } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
-import { missingPre, repeatOf } from '../lib/relations.js';
+import { missingPre, preText, repeatOf } from '../lib/relations.js';
 
 // Weekday gaps of an hour or more, 8:30 AM to 6:30 PM, when neither list has class.
 function freeTime(list) {
@@ -96,7 +96,7 @@ function schedule(el, { D, store, data, link }) {
     (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${brief(a.title)} and ${brief(b.title)} meet at the same time.`)))),
     wk.el, h('section.next-mine', h('h2', 'Classes'), table), isNew(store) && h('p.muted.no-print', YOURS)));
   if (term === D.next && same() < 0) keepFriend({ term, by: data.by, link });
-  drawTable(); drawActs(); const off = store.subscribe(drawActs);
+  drawTable(); withCatches().then(drawTable, () => {}); drawActs(); const off = store.subscribe(drawActs);
   fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
@@ -112,7 +112,7 @@ function plan(el, { D, store, data }) {
   const warn = (text, sr) => h('div.plan-clash', icon('warn'), h('span', sr && h('span.sr-only', sr), text));
   const flag = (e, t) => { // what a later term still has to settle, as on the cards of My plan: the semester, a repeat, a course that must come first
     const c = clash(e, t); if (c) return warn(c.short, 'Check the semester: '); if (!e.g || t === 'room' || t <= next || !D.group.has(e.g) || t === data.start) return null;
-    const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D)[0]; return rep && !D.group.get(e.g).yl ? warn(`Repeats ${termLabel(rep)}`) : pre ? warn(`Needs ${pre.title} first`) : null;
+    const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D); return rep && !D.group.get(e.g).yl ? warn(`Repeats ${termLabel(rep)}`) : pre.length ? warn(preText(as, pre, D)) : null;
   };
   const later = [], line = (e, t, more, half) => { const el = h('div.small.muted'), fill = () => { const w = words(e, t, half); el.classList.toggle('is-bare', !w.includes(' · ') && !more); mountIn(el, w, more); }; fill(); later.push(fill); return el; };
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});

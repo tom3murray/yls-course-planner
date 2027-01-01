@@ -9,6 +9,7 @@ import { descText } from '../lib/desc.js';
 import { conflicts, totals, withUnits } from '../lib/schedule.js';
 import { openOffering, openClash, wantSizes } from '../components/offer.js';
 import { setResult, forget, replace, replacements, halvesOf, standIn } from '../lib/results.js';
+import { wayOf } from '../lib/catches.js';
 import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, SEATS } from '../lib/bids.js';
 
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
@@ -104,7 +105,7 @@ export function mount(el, { D, store, params = [] }) {
           lost && !now && h('div.bid-alts', h('h3', 'Replacements that still fit'),
             !alts.length ? h('p.small.muted', 'No open class or open waitlist fits with the rest of your schedule.')
               : h('ul', alts.map(({ o: a, also, counts }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
-                h('p.small.muted', [meets(a.m) || 'No set time', units(a), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : a.en === 'clinic' ? 'ask the clinic if it has room' : a.en === 'permission' ? 'needs permission' : 'limited enrollment', counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
+                h('p.small.muted', [meets(a.m) || 'No set time', units(a), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : (wayOf(a, { D, state: s })?.text ?? 'Limited enrollment').replace(/^./, (x) => x.toLowerCase()), counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
                 h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))));
       })));
   }

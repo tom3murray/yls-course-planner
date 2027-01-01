@@ -7,11 +7,11 @@ import { curve } from '../lib/honors.js';
 import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { yearWords } from '../lib/regular.js';
 import { yearUnits } from '../lib/planops.js';
-import { missingPair } from '../lib/relations.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { wayIn, bidsOf } from '../lib/bids.js';
 import { clashesWith, examIssues } from '../lib/schedule.js';
-import { profLinks, picksIn, nameOf, wantSizes, pairWord, notesOf, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
+import { profLinks, picksIn, nameOf, wantSizes, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
+import { catchesOf, notesOf } from '../lib/catches.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && !o.ex?.e && 'you choose the day', /remote/i.test(o.ex?.d ?? '') && 'taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
@@ -50,8 +50,8 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
     const others = next && !look ? D.byTerm.get(o.t).filter((y) => y.g === o.g && y !== o && !y.hid && lineOf(y, D) === y) : []; // the other sections
     const paint = () => {
       if (add) paintAdd(add, target(), store, name, true, swapFor(target(), ctx));
-      const half = f && has(o) !== has(f), mine = next && !look && (has(o) || !!f && has(f)), pair = next && !f ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (whole.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
-      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...(o.yl && g?.yl ? [{ soft: true, text: `${yearWords(g)}. ${yearUnits(g, D)}` }] : []), ...[...(half && next && !look ? [{ k: 'half', text: `Only its ${has(o) ? 'seminar' : 'fieldwork'} is on your schedule` }] : []), ...notesOf(o, ctx, true), ...(f?.m.length ? notesOf(f, ctx).filter((n) => n.k === 'clash') : [])].filter((n) => !look || !['clash', 'twin'].includes(n.k)), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), timeOf = (x) => (x.m.length ? meets(x.m) : 'No set time'), at = timeOf(o);
+      const half = f && has(o) !== has(f), mine = next && !look && (has(o) || !!f && has(f)), size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (whole.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
+      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...(o.yl && g?.yl ? [{ soft: true, text: `${yearWords(g)}. ${yearUnits(g, D)}` }] : []), ...[...(half && next && !look ? [{ k: 'half', text: `Only its ${has(o) ? 'seminar' : 'fieldwork'} is on your schedule` }] : []), ...notesOf(o, ctx, true)].filter((n) => !look || !['clash', 'twin', 'units'].includes(n.k))], many = units(o).replace('–', ' to '), timeOf = (x) => (x.m.length ? meets(x.m) : 'No set time'), at = timeOf(o);
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
       const typing = when.contains(document.activeElement); mountIn(when, f ? [h('span', `${units(whole).replace('–', ' to ')}, seminar and fieldwork`), [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('span.offer-half', `${k}: ${timeOf(x).replace(/^No/, 'no')}, ${units(x).replace('–', ' to ')}`, x.u2 && mine && [' ', unitPick(x, ctx)]))] : [h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx)], mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time'), others.map((x) => h('button.btn.link.offer-other', { type: 'button', onClick: () => { save(); close(); openOffering(x, ctx); } }, `Also with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}`))); if (typing) when.querySelector('select,a')?.focus();
@@ -73,6 +73,8 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
   }, { side: true, key: o.id });
 }
 
+/** What else changes with another section of a course, before one takes it: ["3 units instead of 4", "Exam and paper instead of exam"]. */
+export const sectionDiffers = (o, x) => [[units(o), units(x)], [workWords(o), workWords(x)].map((w) => (w === 'None' ? 'No exam or paper' : w))].filter(([a, b]) => a !== b).map(([a, b], i) => `${b.replace('–', ' to ')} instead of ${i ? a[0].toLowerCase() + a.slice(1) : a.replace('–', ' to ').replace(/ units?$/, '')}`);
 // Two classes that clash, side by side with what decides between them. A press keeps one and takes the other off. Another section of either that fits is offered too.
 export function openClash(a, b, ctx) {
   const { D, store } = ctx, rest = picksIn(a, D, store).filter((x) => x !== a && x !== b), twins = a.g === b.g;
@@ -81,6 +83,6 @@ export function openClash(a, b, ctx) {
     const s = lastSize(o, D), now = [...rest, other], free = twins ? [] : D.byTerm.get(o.t).filter((x) => x.g === o.g && x !== o && !x.hid && !clashesWith(x, now).length && !examIssues([x, other]).some((e) => e.k === 'overlap'));
     return h('li', h('div', h('strong', o.title), [andList(o.prof) || 'Professor not posted', o.m.length ? meets(o.m).replace(/ (?=[AP]M)/g, '\u00a0').replace(/–/g, '–\u2060') : 'No set time', units(o).replace('–', ' to '), examLine(o), s && sizeWords({ ...s, was: '', newer: null })].map((x) => x && h('p', x))),
       h('button.btn', { type: 'button', 'aria-label': `Keep this one: ${nameOf(o, D)}`, onClick: () => { close(); if (picksIn(o, D, store).includes(other)) toggle(other, ctx); } }, 'Keep this one'),
-      free.slice(0, 2).map((x) => h('div.offer-also', h('p', `Keep both: take ${o.title} with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}.`), h('button.btn', { type: 'button', 'aria-label': `Keep both: ${nameOf(x, D)}`, onClick: () => { close(); swap(o, x); } }, 'Keep both'))));
+      free.map((x) => [x, catchesOf(x, { D, state: store.get(), swap: o }).filter((c) => !['yl', 'limited'].includes(c.k))]).sort((a, b) => a[1].length - b[1].length).slice(0, 2).map(([x, no]) => h('div.offer-also', h('p', `Keep both: take ${o.title} with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}.`), ((l) => l.length > 0 && h('p', l.join('. ') + '.'))([...sectionDiffers(o, x), ...no.map((c) => c.text)]), h('button.btn', { type: 'button', 'aria-label': `Keep both: ${nameOf(x, D)}`, onClick: () => { close(); swap(o, x); } }, 'Keep both'))));
   })), h('a.btn.link', { href: '#/next/fit=1', onClick: () => close() }, 'See other classes that fit')));
 }

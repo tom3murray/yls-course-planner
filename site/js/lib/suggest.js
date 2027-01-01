@@ -7,7 +7,8 @@ import { evalFor, evalForProfCourse } from './evals.js';
 import { profId } from './profhist.js';
 import { audit, gaps } from './requirements.js';
 import { effectiveTerm, takenMap, roomOf, totalUnits } from './planops.js';
-import { missingPre, missingPair, halvesWith, repeatOf, siblingOf, subjectOf } from './relations.js';
+import { catchesOf, wayOf } from './catches.js';
+import { missingPre, preText, missingPair, halvesWith, repeatOf, siblingOf, subjectOf } from './relations.js';
 import { sizeOf, lastSize } from './sizes.js';
 import { counts, lineOf } from './filters.js';
 import { norm } from './search.js';
@@ -23,6 +24,7 @@ export const LARGE = 31, SMALL = 15; // over SMALL the Honors cap begins
 const CRIM = 'criminal-law-and-administration', isCrim = (o) => o.g === CRIM || o.req.includes('crim');
 const list = (a) => (a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a.at(-1));
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
+const low = (t) => t[0].toLowerCase() + t.slice(1), onlyFor = (o, state, D) => (wayOf(o, { D, state })?.k !== 'only' ? '' : o.yl ? `is only for students who took it in ${D.group.get(o.g).yl.from}` : 'is only for students who were in the clinic before'); // never a class to suggest: they cannot get in
 const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), eitherWay = (o) => hasExam(o) && /paper option/i.test(o.ev ?? '');
 /** The classes whose exam counts. An exam that a paper can replace counts as it does on the schedule, until the student limits the exams: then they can write the paper. */
 const counted = (c) => (o) => hasExam(o) && (c.exams == null || !eitherWay(o)), examHit = (a, b, c) => examIssues([...a, ...b].filter(counted(c))).some((e) => e.k === 'overlap');
@@ -118,7 +120,7 @@ function problem(ctx) { // every class that may be used, as groups of sections: 
   if (need('crim') && !skip.includes(CRIM) && !keep.some(isCrim)) add(CRIM, 'need', 46);
   roomOf(state, D).forEach((e, i) => { if (e.g && !skip.includes(e.g)) add(e.g, 'want', 34 - Math.min(i, 8) * 1.5, e.prof); });
   for (const x of out) if (x.role === 'want') { // the list is for some time, so a course that cannot be taken yet waits
-    const o = x.all[0].o, pre = missingPre(o, state, D); x.no = pre.length ? `usually needs ${D.group.get(o.g).preAny ? pre.map((g) => g.title).join(' or ') : list(pre.map((g) => g.title))} first` : repeatOf(o, state, D) && !roomOf(state, D).find((e) => e.g === x.g)?.again ? 'already taken' : null; if (x.no) x.ok = [];
+    const o = x.all[0].o, pre = missingPre(o, state, D); x.no = onlyFor(o, state, D) || (pre.length ? low(preText(o, pre, D)) : repeatOf(o, state, D) && !roomOf(state, D).find((e) => e.g === x.g)?.again ? 'already taken' : null); if (x.no) x.ok = [];
   }
   // What we may add ourselves.
   const taken = takenMap(state, D), others = new Set([...taken.keys(), ...seen, ...skip, ...Object.entries(state.plan ?? {}).filter(([t]) => t !== term).flatMap(([, l]) => (l ?? []).map((e) => e.g).filter(Boolean))]);
@@ -130,7 +132,7 @@ function problem(ctx) { // every class that may be used, as groups of sections: 
   for (const [g, os] of byG) {
     if (seen.has(g) || state.interest?.[g] === 'no') continue;
     const ok = []; for (const o of os) {
-      const named = topicOf.get(o.crn), no = o.hid ? [] : breaks(o, c, D); if (named && c.noPerm && no.length === 1 && no[0].key === 'noPerm' && o.u >= 2 && !others.has(o.g) && !/fieldwork/i.test(o.title) && !(o.en === 'clinic' && /^advanced/i.test(o.title)) && !missingPre(o, state, D).length && !siblingOf(o.g, others, D)) ctx.closedOff.push({ o, rank: named.rank, bits: named.bits });
+      const named = topicOf.get(o.crn), no = o.hid ? [] : breaks(o, c, D); if (named && c.noPerm && no.length === 1 && no[0].key === 'noPerm' && o.u >= 2 && !others.has(o.g) && !/fieldwork/i.test(o.title) && !(o.en === 'clinic' && /^advanced/i.test(o.title)) && !missingPre(o, state, D).length && !onlyFor(o, state, D) && !siblingOf(o.g, others, D)) ctx.closedOff.push({ o, rank: named.rank, bits: named.bits });
       if (!o.m?.length || o.u < 2 || notAsFiller(o, state, D, others, !!named) || no.length) continue;
       const pr = need('pr') && o.req.includes('pr'), exp = need('exp') && o.req.includes('exp'), ccc = need('ccc') && o.req.includes('ccc'), core = isBlackLetter({ ...D.group.get(g), off: [o] }, state).v, word = wordsOf(o.title).map((w) => words.get(w)).find(Boolean);
       const base = (need('writing') && /Paper/.test(o.ev ?? '') && o.gm !== 3 ? 2 * late : 0) + (word ? 5 : 0) + (core ? [5, 6, 6, 3][who.year] : 0) - (c.size === 'large' && o.gm === 3 && sizeClass(o, D) !== 'large' ? 10 : 0) + Math.min(6, new Set(D.group.get(g).off.map((x) => x.t)).size) * 0.6 + (who.second ? Math.max(early(o, D), named ? 0 : -99) : 0) - (ctx.shown.includes(g) ? 25 : 0) + (named ? 12 - Math.min(named.rank, 12) : 0);
@@ -232,10 +234,9 @@ function report({ s, l }, ctx) {
   const notes = examIssues(sat).map((x) => ({ exam: true, text: x.text })), note = (text) => notes.push({ text }); if (write) note(`In ${list(either.map(short))}, choose the paper, not the exam.`);
   if (who.second && s.gr < 9) note(`Only ${n(s.gr, 'unit')} here can be graded, and your second term needs at least 9.`);
   for (const x of of(() => true)) for (const o of x.os) {
-    const pre = x.role === 'plan' ? missingPre(o, state, D) : []; if (pre.length) note(`${o.title} usually needs ${D.group.get(o.g).preAny ? pre.map((g) => g.title).join(' or ') : list(pre.map((g) => g.title))} first.`);
+    const against = catchesOf(o, { D, state }), only = against.some((y) => y.k === 'only'); for (const y of against) if (['only', 'taken', 'pre', 'noexp'].includes(y.k) || (y.k === 'nodrop' && o === x.o)) note(`${short(o)}: ${low(y.text)}.`); if (only) continue;
     if (o.en === 'limited') note(c.closed ? `${short(o)} has limited seats, and bidding is over. Look for a free seat.` : `${short(o)} has limited seats, given by bid rank, so keep a backup.`);
     else if (o.en === 'permission') note(`${short(o)} needs permission, so keep a backup.`); else if (o.en === 'clinic' && o === x.o) note(c.closed ? `${short(o)} fills by application. Ask the clinic if you can still join.` : `${short(o)} fills by application, so keep a backup.`);
-    if (o === x.o && x.os.some((y) => y.req.includes('nodrop'))) note(`${short(o)} cannot be dropped once you enroll.`);
   }
   return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, exams: write ? s.ex : all, papers: write ? either.map((o) => o.crn) : [], free: freeDays(os), covers: meets.length, meets, line: says.join(' '), sizes: sizes.length > 1 ? [sizes[0], sizes.at(-1)] : null, top: s.top, core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
 }
@@ -369,7 +370,7 @@ function withUse(use, held, made, before, nick, count = 3) {
 /** Everything that keeps one class off the schedules, in a few words each: {why, crim?}. What no answer changes comes first and alone. */
 function reasons(o, ctx, groups) {
   const { D, c, state, term, skip } = ctx, taken = takenMap(state, D).get(o.g), later = Object.entries(state.plan ?? {}).find(([t, l]) => t !== term && l?.some((e) => e.g === o.g))?.[0], pre = missingPre(o, state, D), others = [...takenMap(state, D).keys(), ...ctx.kept.map((k) => k.o.g)];
-  const twin = siblingOf(o.g, others, D), fixed = taken ? 'already taken' : skip.includes(o.g) ? 'you chose not to keep it' : later ? `is in your plan for ${termLabel(later)}` : state.bids?.[term]?.status?.[o.crn] === 'out' ? 'you did not get in' : state.interest?.[o.g] === 'no' ? 'you said no to it' : pre.length && o.en === 'clinic' && D.group.get(o.g).base ? 'is for students who took the first clinic' : pre.length ? `usually needs ${D.group.get(o.g).preAny ? pre.map((g) => g.title).join(' or ') : list(pre.map((g) => g.title))} first` : twin ? `covers the same subject as ${D.group.get(twin)?.title ?? 'a class you have'}` : null;
+  const twin = siblingOf(o.g, others, D), fixed = taken ? 'already taken' : skip.includes(o.g) ? 'you chose not to keep it' : later ? `is in your plan for ${termLabel(later)}` : state.bids?.[term]?.status?.[o.crn] === 'out' ? 'you did not get in' : state.interest?.[o.g] === 'no' ? 'you said no to it' : onlyFor(o, state, D) ? onlyFor(o, state, D) : pre.length ? low(preText(o, pre, D)) : twin ? `covers the same subject as ${D.group.get(twin)?.title ?? 'a class you have'}` : null;
   if (fixed) return { why: fixed };
   const broken = breaks(o, c, D).map((y) => (y.key === 'size' && lastSize(o, D)?.n ? `is not ${c.size}` : y.text)), kind = `${o.title} ${o.req.includes('rg') ? 'reading group' : ''}`, out = [...broken];
   if (o.en === 'clinic' && !broken.includes(askWords(o))) out.push(askWords(o)); else if (o.hid && !out.length) out.push('is not in the bidding');

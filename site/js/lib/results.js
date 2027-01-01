@@ -4,6 +4,7 @@ import { clashesWith, examIssues, withUnits } from './schedule.js';
 import { missingPre, missingPair, repeatOf, siblingOf, halvesWith } from './relations.js';
 import { COUNTS, counts, isClinic, partOfCourse, addOn } from './filters.js';
 import { isBlackLetter } from './blackletter.js';
+import { wayOf } from './catches.js';
 import { takenMap } from './planops.js';
 import { schedOf, picksOf } from './store.js';
 
@@ -58,7 +59,7 @@ export function replacements({ D, state, target, max = 3 }) {
   const part = (o) => partOfCourse(o.title, [o]), core = (o) => isBlackLetter(D.group.get(o.g) ?? { id: o.g, title: o.title, off: [o] }, state).v, clinic = lost.some(isClinic), kind = part(target), isCore = core(target), best = new Map();
   for (const o of D.byTerm.get(term) ?? []) {
     const same = o.g === target.g, way = o.en === 'open' || o.wl || same || (clinic && o.en === 'clinic');
-    if (!way || o.hid || lost.some((x) => x.crn === o.crn) || have.has(o.g) || b.status[o.crn] === 'out' || state.interest?.[o.g] === 'no' || !fits(o, kept)) continue;
+    if (!way || o.hid || lost.some((x) => x.crn === o.crn) || have.has(o.g) || b.status[o.crn] === 'out' || state.interest?.[o.g] === 'no' || !fits(o, kept) || wayOf(o, { D, state })?.k === 'only') continue;
     if (!same && ((addOn(o) && !addOn(target)) || o.yl || o.req.includes('first') || missingPre(o, state, D).length || repeatOf(o, state, D) || siblingOf(o.g, have, D))) continue;
     const halves = missingPair(o, [], D), half = halves.find((x) => fits(x, [...kept, o]) && !have.has(x.g)); if (halves.length && !half) continue;
     const add = half ? [o, half] : [o]; if (base + load(add) > MOST) continue;

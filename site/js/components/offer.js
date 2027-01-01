@@ -1,13 +1,14 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { meets, units, time, date, DAYS, ENROLL, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
-import { loadDesc, loadAll } from '../lib/data.js';
+import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, lastWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
 import { clashesWith, examIssues, totals, withUnits } from '../lib/schedule.js';
-import { missingPre, missingPair, repeatOf, sameWords, halvesWith, YEARLONG } from '../lib/relations.js';
-import { lineOf, otherHalf, wholeOf } from '../lib/filters.js';
+import { missingPair } from '../lib/relations.js';
+import { lineOf, otherHalf, wholeOf, howIn } from '../lib/filters.js';
+export { howIn };
 
 const slugs = new WeakMap(); // D -> Map(name -> prof id)
 const slugOf = (D, name) => { let m = slugs.get(D); if (!m) slugs.set(D, (m = new Map(D.profs.map((p) => [p.name, p.id])))); return m.get(name); };
@@ -35,31 +36,22 @@ export function sizeText(o, D, word = ' enrolled') { // "73 enrolled in Fall 202
   const s = lastSize(o, D); return s ? sizeWords(s, word) : seats(o);
 }
 // ---- how to get into a clinic or project. The catalog gives these no enrollment type, but the description often says.
-let texts = null, fetching = false;
+let fetching = false, C = null; // C: lib/catches.js, which the first screen does without
+/** Brings lib/catches.js. Once it is here, the lists of a schedule say how one gets into each class. */
+export const withCatches = () => import('../lib/catches.js').then((m) => (C = m));
 function wantTexts(D) {
   if (fetching || typeof window === 'undefined' || navigator.connection?.saveData) return; fetching = true;
-  const get = () => details().catch(() => {}) && loadDesc(D.next).then((m) => { texts = m; refreshAll(); }).catch(() => { fetching = false; });
+  const get = () => details().catch(() => {}) && loadDesc(D.next).then(() => { refreshAll(); dispatchEvent(new Event('sizes-changed')); }).catch(() => { fetching = false; });
   window.requestIdleCallback ? requestIdleCallback(get, { timeout: 4000 }) : setTimeout(get, 1500);
 }
 /** The description of one of next term's classes, once they are loaded. */
-export const textOf = (o) => texts?.[o.crn];
-export function howIn(html) {
-  const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
-  return perm ? `Needs the instructor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'See YLS:Courses for how to enroll';
-}
+export const textOf = (o) => descNow(o.t)?.[o.crn];
 /** How to enroll, short enough for a table: "Limited", "Permission and application". */
-export function enrollHow(o, html = texts?.[o.crn]) {
+export function enrollHow(o, html = textOf(o)) {
   if (o.en !== 'clinic') return ENROLL[o.en] ?? '';
-  if (html === undefined && !texts) return ENROLL.clinic;
+  if (html === undefined && !descNow(o.t)) return ENROLL.clinic;
   const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'See YLS:Courses';
 }
-/** What stands between a student and a seat, for the classes on a schedule. '' when the class is open to all, or while a clinic's description is still loading. */
-export function needWords(o, html = texts?.[o.crn]) {
-  if (o.en === 'permission') return 'Needs permission'; if (o.en === 'limited') return 'Limited enrollment'; if (o.en !== 'clinic' || (html === undefined && !texts)) return '';
-  const how = howIn(html); return /^See/.test(how) ? how : how.replace('the instructor’s ', '');
-}
-
-export const preText = (o, l, D) => `Usually needs ${(D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title)))} first`;
 /** The other half of a clinic, in one word. */
 export const pairWord = (l) => (/fieldwork/i.test(l[0].title) ? 'fieldwork' : 'seminar');
 export const pairAction = (l) => `${l.length === 1 ? 'Add' : 'Choose'} ${pairWord(l)}`;
@@ -76,24 +68,6 @@ export function addPair(o, pair, ctx) {
 const twinIn = (o, { D, store }) => { const l = picksIn(o, D, store); return l.some((x) => x.id === o.id) ? undefined : l.find((x) => x.g === o.g); };
 /** The class whose place o takes when it is added: the one the student wants to replace, or the other section. */
 export const swapFor = (o, ctx) => (o.t === ctx.D.next ? ctx.swap ?? twinIn(o, ctx) : undefined);
-/** The classes that leave the schedule then: that class and its other half. */
-const leaving = (o, ctx) => { const was = swapFor(o, ctx); return was && was.id !== o.id ? [was, ...halvesWith(was, picksIn(o, ctx.D, ctx.store))] : []; };
-export function notesOf(o, ctx, all) { // all: also what matters only once a student looks closely
-  const { D, store } = ctx;
-  if (o.t !== D.next) return [];
-  const s = store.get(), gone = leaving(o, ctx), others = picksIn(o, D, store).filter((x) => x.id !== o.id && x !== ctx.swap), mine = others.filter((x) => !gone.includes(x)), twin = others.some((x) => x.g === o.g), c = clashesWith(o, mine.filter((x) => x.g !== o.g)), was = repeatOf(o, s, D), exam = mine.find((x) => x.g !== o.g && examIssues([o, x]).some((e) => e.k === 'overlap')), pre = was || !all ? [] : missingPre(o, s, D);
-  return [
-    twin && { k: 'twin', text: 'Another section is on your schedule' },
-    c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
-    exam && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${exam.title}` },
-    s.bids[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
-    was && { k: 'taken', text: sameWords(o.g, s, D) || `You took this in ${termLabel(was)}` },
-    pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
-    all && o.yl && !D.group.get(o.g)?.yl && { k: 'yl', soft: true, text: YEARLONG },
-    all && o.req.includes('nodrop') && { k: 'nodrop', soft: true, text: 'You cannot drop this class once you enroll' },
-  ].filter(Boolean);
-}
-
 // Rows keep themselves current: one store subscription refreshes every row still in memory.
 const live = new Set(); let subscribed = false;
 const refreshAll = () => { for (const r of live) { const el = r.deref(); el ? el.refresh() : live.delete(r); } };
@@ -122,9 +96,11 @@ function askUnits(o, ctx, more, then) {
   dialog('How many units?', (close) => { const done = (n) => { close(); if (n) { setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } then?.(); };
     return h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units.`), h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => done(n) }, unitWord(n))), h('button.btn.link', { type: 'button', onClick: () => done() }, 'Decide later')), more && h('p.muted', more)); });
 }
+/** What a class needs next, for the message after it was added. */
+const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'instructor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
 /** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. */
 async function sayNext(o, ctx, undo) {
-  const { store } = ctx, at = location.hash, text = await import('../lib/bids.js').then((m) => { return nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, texts?.[o.crn])); }, () => '');
+  const { store } = ctx, at = location.hash, text = await nextText(o, ctx);
   if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; // the student moved on
   if (o.u2 && o.t === ctx.D.next && !chosenUnits(o, store)) return askUnits(o, ctx, text);
   if (text || undo) toast(text ? `Added. ${text}` : `Added to ${store.schedLabel(o.t)}`, undo && { label: 'Undo', onClick: undo });
@@ -135,14 +111,14 @@ export function wholeToggle(x, ctx, add) {
   const { D, store, onChange } = ctx, t = x.t, o = lineOf(x, D), at = location.hash, both = [o, otherHalf(o, D)].map((y) => y.crn), have = store.picksOf(t), on = both.every((c) => have.includes(c)), out = on || !add, name = wholeOf(o, D).title;
   const undo = store.update('schedule', (s) => { const y = (s.sched[t] ??= store.schedOf(t, s)), l = y.list[y.active]; l.picks = out ? l.picks.filter((c) => !both.includes(c)) : [...new Set([...l.picks, ...both])]; });
   if (out) toast(`${name} removed, seminar and fieldwork${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
-  else import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(t, yaleDay()), undefined, m.stillOpen(o, texts?.[o.crn]))).catch(() => '').then((text) => { if (location.hash === at && store.picksOf(t).includes(o.crn)) toast(`Added, seminar and fieldwork.${text ? ` ${text}` : ''}`, { label: 'Undo', onClick: undo }); });
+  else nextText(o, ctx).then((text) => { if (location.hash === at && store.picksOf(t).includes(o.crn)) toast(`Added, seminar and fieldwork.${text ? ` ${text}` : ''}`, { label: 'Undo', onClick: undo }); });
   onChange?.(o, !out);
 }
 
 /** Another section takes the place of the one on the schedule, in one step. */
 async function swapSection(o, was, ctx) {
-  const { D, store } = ctx, at = location.hash, [{ replace }, m] = await Promise.all([import('../lib/results.js'), import('../lib/bids.js')]); if (location.hash !== at || !picksIn(o, D, store).includes(was)) return;
-  const undo = store.update('schedule', (s) => replace(s, D, was, [o, otherHalf(o, D)].filter(Boolean))), next = nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, texts?.[o.crn])), who = surnames(o.prof) || `section ${o.sec}`;
+  const { D, store } = ctx, at = location.hash, [{ replace }, next] = await Promise.all([import('../lib/results.js'), nextText(o, ctx)]); if (location.hash !== at || !picksIn(o, D, store).includes(was)) return;
+  const undo = store.update('schedule', (s) => replace(s, D, was, [o, otherHalf(o, D)].filter(Boolean))), who = surnames(o.prof) || `section ${o.sec}`;
   toast(`${o.title} is now with ${who}.${next ? ` ${next}` : ''}`, { label: 'Undo', onClick: undo }); ctx.onChange?.(o, true); if (o.u2 && !chosenUnits(o, store)) askUnits(o, ctx);
 }
 
@@ -151,14 +127,14 @@ export function toggle(o, ctx) {
   const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
   const twin = !had && swapFor(o, ctx); if (twin) return swapSection(o, twin, ctx);
   if (otherHalf(o, D)) return wholeToggle(o, ctx, !had);
-  const name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
+  const name = store.schedLabel(o.t), before = had ? null : withCatches().then((m) => m.notesOf(o, ctx, true).filter((x) => x.k !== 'pair'), () => []);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
   const undo = store.togglePick(o.t, o.crn);
   if (had) toast(`${o.title} removed${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.
     const { lo, hi } = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t]));
-    announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units.`, ...before.map((n) => n.text + '.')].join(' '));
+    before.then((l) => announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units.`, ...l.map((n) => n.text + '.')].join(' ')));
     const half = () => toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
     if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
     else { if (undo.from) toast(`Moved here from ${termLabel(undo.from)} in your plan.`, { label: 'Undo', onClick: undo }); sayNext(o, ctx, said && !undo.from && undo); }
@@ -190,7 +166,7 @@ export function classTable(list, { D, store, tones, onRemove, step, chosen, labe
   wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
   return h('ul.classes', { role: 'list', 'aria-label': label }, asLines(list, D).map((o) => {
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
-    const how = [two && 'Seminar and fieldwork', ['permission', 'limited'].includes(o.en) && needWords(o), whole.req.includes('nodrop') && 'cannot drop once enrolled'].filter(Boolean).join(', ');
+    const how = [two && 'seminar and fieldwork', C?.wayOf(o, { D, state: store.get() })?.text, C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot drop once enrolled'].filter(Boolean).join(', ');
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
       h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '' : ', no set time'), h('span.classes-crn', `. CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), how && h('p.classes-how', how[0].toUpperCase() + how.slice(1))),

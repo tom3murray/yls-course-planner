@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js';
-import { unitNote, compareRows } from '../../site/js/components/compare.js'; import { examDays } from '../../site/js/lib/schedule.js'; import { needWords } from '../../site/js/components/offer.js';
+import { unitNote, compareRows } from '../../site/js/components/compare.js'; import { examDays } from '../../site/js/lib/schedule.js'; import { wayOf } from '../../site/js/lib/catches.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), term = D.next, now = D.byTerm.get(term);
 test('a shortfall or an excess of units, in words', () => {
   const w = (lo, hi = lo) => unitNote({ lo, hi, count: 3 });
@@ -22,11 +22,12 @@ test('rows that are equal are marked, and shared classes come last', () => {
   const before = JSON.stringify(state), rows = (l) => new Map(compareRows(l.map((os, i) => ({ i, os, lost: 0 })), { D, state, term }).map((r) => [r.id, r])), r = rows(lists), text = (id, i) => JSON.stringify(r.get(id).cells[i]);
   assert.deepEqual(r.get('classes').cells[1].items.map((x) => [x.text, x.same]).at(-1), [a.title, true]); assert.equal(r.get('classes').same, false);
   if (prev) { assert.match(text('sizes', 0), /121 enrolled in (Spring|Fall) 20\d\d.*150 seats in Spring 2027/, 'what was and what is now, each with its term'); assert.match(text('honors', 0), /at most 40% get Honors/i); }
-  assert.equal(r.get('enroll').cells[0].lead, 'None'); assert.match(text('enroll', 1), /Needs permission/); assert.equal(r.get('papers').cells[0].lead, 'None');
+  assert.equal(r.get('enroll').cells[0].lead, 'None'); assert.ok(text('enroll', 1).includes(wayOf(p, { D, state: blank() }).text), 'in the words of every page'); assert.equal(r.get('papers').cells[0].lead, 'None');
   assert.doesNotMatch(text('degree', 0), /Criminal Law/); assert.match(text('degree', 1), /Criminal Law/); assert.match(text('degree', 0), /Graded units in your second term/);
   assert.equal(JSON.stringify(state), before, 'comparing changes nothing'); state.sched[term].list[1].picks = [b.crn, a.crn]; assert.ok([...rows([[a, b], [b, a]]).values()].every((x) => x.same), 'the order of the picks does not matter');
 });
 test('what stands before a seat', () => {
-  assert.deepEqual([needWords({ en: 'open' }), needWords({ en: 'limited' }), needWords({ en: 'permission' }), needWords({ en: 'clinic', crn: '1' }), needWords({ en: 'clinic' }, 'Permission of the instructor required. Submit a statement.'), needWords({ en: 'clinic' }, 'About law.')],
-    ['', 'Limited enrollment', 'Needs permission', '', 'Needs permission and an application', 'See YLS:Courses for how to enroll']);
+  const way = (en, html) => wayOf({ t: term, crn: '1', g: 'x', title: 'X', req: [], en }, { D, state: blank(), html, today: '2026-10-25' })?.text ?? ''; // while bidding is open
+  assert.deepEqual([way('open'), way('limited'), way('permission'), way('clinic'), way('clinic', 'Permission of the instructor required. Submit a statement.'), way('clinic', 'About law.')],
+    ['', 'Limited enrollment', 'Needs permission', 'May need an application', 'Needs permission and an application', 'See YLS:Courses for how to enroll']);
 });

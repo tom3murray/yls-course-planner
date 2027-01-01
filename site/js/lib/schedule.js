@@ -92,5 +92,5 @@ export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es
 export function unitLine({ lo, hi, count, open }) {
   if (!count) return ['No classes yet', ''];
   const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
-  return [total, (hi < 12 ? ' of at least 12' : lo > 16 ? ', over the maximum of 16' : hi > 16 ? ', maximum 16' : ` in ${n(count, 'class')}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
+  return [total, (hi < 12 ? ' of at least 12' : lo > 16 ? ', over the maximum of 16' : lo === 16 ? ', the maximum' : hi > 16 ? ', maximum 16' : ` in ${n(count, 'class')}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
 }

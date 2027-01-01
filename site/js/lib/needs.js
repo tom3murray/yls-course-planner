@@ -1,20 +1,22 @@
 // The one quiet line on the Schedule page: the year while it is not known, then what is due this term, and only then what the degree needs over the years. Pure, no DOM.
 import { audit, dueNow } from './requirements.js';
-import { classChoices, offeringOf, readNext, sections, titleOf, isAway, totalUnits, maxUnits } from './planops.js';
+import { classChoices, offeringOf, readNext, sections, titleOf, isAway, totalUnits, maxUnits, HIGH } from './planops.js';
 import { termsOf } from './store.js';
+import { sound } from './catches.js';
 import { counts } from './filters.js';
 import { seasonOf, andList } from './format.js';
 
 const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, NAME = { crim: 'Criminal Law', torts: 'Torts', pr: 'professional responsibility', ccc: 'cross-cultural competency', saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 const PLAN = { before: '', text: 'See My plan', href: '#/plan' };
 /** The line in parts: [{before, text?, key?, href?}], where a part with a key or an href is a link (key: a list of its own on the Courses tab, #/next/key). [] when there is nothing to say.
- *  A part {ask} is the question for the year, which the page shows as buttons. met: good news, which a clash on the schedule silences.
+ *  A part {ask} is the question for the year, which the page shows as buttons. met: good news, which stands only while nothing speaks against the schedule.
  *  It counts with audit(), like My plan, its windows and a shared plan. A student who has not said their year, but has classes, is also told what a 1L needs. */
 export function openNeeds(state, D) { const a = loose(state, D), b = degree(state, D); return a.length && b[0]?.before ? [...a, { ...b[0], before: ` ${b[0].before}` }, ...b.slice(1)] : [...a, ...b]; }
 // What My plan holds for this term and the schedule cannot show, so that the two never disagree in silence: a course without a section, and one that is not listed after all.
 function loose(state, D) {
   if (isAway(state, D.next)) return []; const l = readNext(state, D).filter((e) => e.g && D.group.has(e.g) && !offeringOf(e, D.next, D)), pick = l.filter((e) => sections(e.g, D.next, D).length), gone = l.filter((e) => !pick.includes(e)), it = (x) => (x.length > 1 ? 'them' : 'it');
-  const lo = totalUnits(pick, D.next, D), hi = maxUnits(pick, D.next, D), out = pick.map((e, i) => ({ before: i ? ' and of ' : 'Choose a section of ', text: titleOf(e, D), href: `#/course/${encodeURIComponent(e.g)}` })); if (pick.length) out.push({ before: `. My plan already counts ${pick.length > 1 ? 'their' : 'its'} ${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}.` });
+  const own = readNext(state, D).filter((e) => !e.g), extra = totalUnits(own, D.next, D), lo = totalUnits(pick, D.next, D), hi = maxUnits(pick, D.next, D), out = pick.map((e, i) => ({ before: i ? ' and of ' : 'Choose a section of ', text: titleOf(e, D), href: `#/course/${encodeURIComponent(e.g)}` })); if (pick.length) out.push({ before: `. My plan already counts ${pick.length > 1 ? 'their' : 'its'} ${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}.` });
+  if (extra && totalUnits(readNext(state, D), D.next, D) > HIGH) out.push({ before: `${pick.length ? ' ' : ''}My plan also counts ${n(extra, 'unit')} of ${andList(own.map((e) => titleOf(e, D)))}.` });
   if (gone.length) out.push({ before: `${pick.length ? ' ' : ''}${andList(gone.map((e) => titleOf(e, D)))} ${gone.length > 1 ? 'are' : 'is'} not offered this term. `, text: `Move ${it(gone)} in My plan`, href: '#/plan' }, { before: '.' });
   return out;
 }
@@ -34,7 +36,7 @@ function degree(state, D) {
   const open = new Map(a.items.filter((i) => i.status === 'short').map((i) => [i.id, i])), gap = (id) => { const i = open.get(id); return i ? i.need - i.have - i.planned : 0; }, exp = open.has('exp') && link('exp', n(gap('exp'), 'experiential unit')), papers = ['saw', 'sp'].filter((k) => open.has(k)), paper = papers.length > 0 && { key: 'writing', text: papers.length > 1 ? 'two papers' : NAME[papers[0]] }, req = ['crim', 'torts', 'pr'].filter((k) => open.has(k)).map((k) => link(k));
   if (a.headline && span.filter((t) => !isAway(state, t)).at(-1) === D.next) { // the last semester: everything that is missing, the units too, and whether it still fits
     const l = [gap('units') > 0 && { text: n(gap('units'), 'more unit') }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in scheduled classes` }, gap('graded') > 0 && { text: n(gap('graded'), 'more graded unit') }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
-    return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? '. That is more than fits under the 16-unit limit. ' : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
+    return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? '. That is more than fits under the 16-unit limit. ' : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
   }
   const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && !i.end && i.pen > D.next), ccc = now.find((i) => i.id === 'ccc');
   const out = [...(ccc ? [{ before: 'You still need ', ...link('ccc') }, { before: `${withClinic(ccc)}.` }] : []), ...(due ? [{ before: `${ccc ? ' ' : ''}Finish `, key: 'writing', text: 'one of your two papers' }, { before: ` by ${due.due}.` }] : [])];
@@ -42,7 +44,7 @@ function degree(state, D) {
 }
 // For a student whose second term is next: its own rules, and once they are met that it is so. null for anyone else.
 function term(state, D, lead, link, a = audit(state, D)) {
-  const { second, items, met } = dueNow(state, D, a); if (!second) return null; if (met) return [{ ...PLAN, before: 'Your classes meet the rules for this term. ', met: true }];
+  const { second, items, met, text } = dueNow(state, D, a); if (!second) return null; if (met) return [{ ...PLAN, before: `${text} `, met: true }];
   const open = items.filter((i) => i.status === 'short'), g = open.find((i) => i.id === 'graded2'), ccc = open.find((i) => i.id === 'ccc'), later = open.find((i) => ['crim', 'torts'].includes(i.id));
   const l = [g && { text: n(g.need - g.have - g.planned, g.have + g.planned ? 'more graded unit' : 'graded unit') }, ccc && link('ccc')].filter(Boolean);
   if (!l.length) return later ? [{ before: lead, ...link(later.id) }, { before: ', now or in a later term.' }] : [];

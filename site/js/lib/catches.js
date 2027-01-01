@@ -1,0 +1,66 @@
+// THE ONE PLACE that says what speaks against a class of the coming term for this student. Every page asks here, so that no page is silent about what another one says,
+// and nothing comes up only after a class was added. Each catch has one short wording. Pure, no DOM. It is loaded after the first screen.
+import { andList, seasonOf, termLabel, yaleDay } from './format.js';
+import { clashesWith, conflicts, examIssues } from './schedule.js';
+import { YEARLONG, halvesWith, missingPair, missingPre, preText, repeatOf, sameWords } from './relations.js';
+import { howIn, otherHalf } from './filters.js';
+import { HIGH, readNext, sections, unitsOf } from './planops.js';
+import { wasIn, wayTag } from './bids.js';
+import { descNow } from './data.js';
+import { get, picksOf } from './store.js';
+
+// What stands between a student and a seat. Pages have a place of their own for it, so notesOf() leaves it out.
+const WAY = ['only', 'closed', 'permission', 'limited'];
+const on = (t, D, state) => picksOf(t, undefined, state).map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean);
+
+/** How a class can be entered, when not simply by adding it: {k: 'only' | 'closed' | 'permission' | 'limited', text}, or null. Nothing once the student said that they are in. html: its description, when it is not the loaded one. */
+export function wayOf(o, { D, state = get(), html = descNow(o.t)?.[o.crn], today = yaleDay() }) {
+  if (o.en === 'open' && !o.yl || state.bids?.[o.t]?.status?.[o.crn] === 'in') return null;
+  const from = o.yl && D.group.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t) && !wasIn(o, D, state)) return { k: 'only', text: `Only if you took it in ${from}` }; if (from && from !== seasonOf(o.t)) return null; // it goes on for those who began
+  if (o.en === 'limited') return { k: 'limited', soft: true, text: 'Limited enrollment' };
+  const tag = wayTag(o, html, today, { D, state }); if (tag) return { k: /^Only/.test(tag) ? 'only' : /^Apply/.test(tag) ? 'permission' : 'closed', text: tag };
+  if (tag === '') return null; const how = o.en === 'permission' ? 'Needs permission' : html === undefined ? 'May need an application' : howIn(html).replace('the instructor’s ', ''); // bidding is still ahead
+  return { k: 'permission', text: how };
+}
+/** Everything that speaks against a class, the weightiest first: [{k, text, soft?}]. swap: the class whose place it would take. Another section of the same course always makes room by itself, and a clinic is judged with its other half.
+ *  For a class that is on the schedule: what speaks against it there. */
+export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
+  if (o.t !== D.next) return [];
+  const list = on(o.t, D, state), has = list.includes(o), f = otherHalf(o, D), all = [o, f].filter(Boolean), twin = list.find((x) => x.g === o.g && x !== o), was = has ? null : swap ?? twin, gone = was && was !== o ? [was, ...halvesWith(was, list)] : [];
+  const rest = list.filter((x) => !all.includes(x) && !gone.includes(x)), c = [...new Set(all.flatMap((x) => clashesWith(x, rest.filter((y) => y.g !== o.g))))], exam = rest.filter((x) => x.g !== o.g && !c.includes(x) && examIssues([o, x]).some((e) => e.k === 'overlap'));
+  const way = wayOf(o, { D, state, html, today }), took = repeatOf(o, state, D) || (f && repeatOf(f, state, D)), pre = took || way?.k === 'only' ? [] : missingPre(o, state, D), pair = f ? [] : missingPair(o, [...rest, o], D);
+  // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
+  const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
+  return [
+    twin && twin !== swap && { k: 'twin', text: 'Another section is on your schedule' },
+    c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
+    ...[way && way.k !== 'limited' && way],
+    state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
+    took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || `You took this in ${termLabel(took)}` },
+    pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
+    sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units
+      text: `Makes ${sum} units, over the maximum of ${HIGH}` },
+    exam.length > 0 && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${andList(exam.map((x) => x.title))}` },
+    pair.length > 0 && { k: 'pair', soft: true, text: `Taken together with its ${/fieldwork/i.test(pair[0].title) ? 'fieldwork' : 'seminar'}${pair.length === 1 ? `, ${pair[0].title}` : ''}` },
+    noExp(o) && { k: 'noexp', soft: true, text: NO_EXP },
+    way?.k === 'limited' && way,
+    o.yl && !D.group.get(o.g)?.yl && { k: 'yl', soft: true, text: YEARLONG },
+    all.some((x) => x.req.includes('nodrop')) && { k: 'nodrop', soft: true, text: 'You cannot drop this class once you enroll' },
+  ].filter(Boolean);
+}
+/** Clinic work that one would take for experiential, and that the catalog does not list as such: most fieldwork of advanced clinics. */
+export const NO_EXP = 'Does not count as experiential', noExp = (o) => o?.en === 'clinic' && !o.req.includes('exp');
+/** The same for a place that shows how to enroll elsewhere. all: also what matters only once a student looks closely. ctx: {D, store, swap}. */
+export const notesOf = (o, { D, store, swap }, all) => catchesOf(o, { D, state: store.get(), swap }).filter((x) => !WAY.includes(x.k) && (all || !['yl', 'nodrop'].includes(x.k)));
+/** In one line, for a place with no room for more: "Only if you took it in fall. Clashes with Evidence". Limited seats and the like are left to the class itself. */
+export const catchLine = (o, ctx) => catchesOf(o, ctx).filter((x) => !['limited', 'yl', 'nodrop'].includes(x.k)).map((x) => x.text).join('. ');
+/** What speaks against a course next semester, whichever of its classes one takes: only what is true of every one. */
+export function courseCatches(gid, ctx) {
+  const [a, ...more] = sections(gid, ctx.D.next, ctx.D).map((o) => catchesOf(o, ctx)); return (a ?? []).filter((x) => more.every((l) => l.some((y) => y.k === x.k && y.text === x.text)));
+}
+/** May this page say that the schedule keeps the rules of the term? No with too many units, classes at the same time, two sections of one course, or a class this student cannot take or has taken. 'if': yes, once they get in. */
+export function sound(state, D) {
+  const list = on(D.next, D, state), all = list.flatMap((o) => catchesOf(o, { D, state }));
+  if (readNext(state, D).reduce((n, e) => n + unitsOf(e, D.next, D).v, 0) > HIGH || conflicts(list).length || all.some((x) => ['twin', 'only', 'taken', 'exam'].includes(x.k))) return false;
+  return all.some((x) => ['closed', 'permission'].includes(x.k)) ? 'if' : true;
+}

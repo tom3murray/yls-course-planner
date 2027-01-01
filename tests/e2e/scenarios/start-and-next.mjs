@@ -98,7 +98,7 @@ export default {
   async 'an interest names every class and why it is left out, and exam or paper counts as no exam'(t) {
     const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { about: 'history' } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await d.locator('.sg-card').first().waitFor();
     const all = nextOfferings.filter((o) => /history/i.test(o.title)), text = await d.locator('.sg-right').innerText(); for (const o of all) assert.ok(text.includes(o.title), o.title);
-    await d.getByText('Units, exams, class size').click(); await d.getByRole('group', { name: 'Most exams' }).getByRole('button', { name: '0', exact: true }).click(); await d.getByText(/with no exams/).waitFor();
+    await d.getByText('Units, exams, class size').click(); await d.getByRole('group', { name: 'Most exams' }).getByRole('button', { name: '0', exact: true }).click(); await d.getByText(/with no exams/).first().waitFor();
     for (const x of await d.locator('.sg-picks li').allInnerTexts()) assert.doesNotMatch(x, /Exam [A-Z]/, x);
   },
   async 'classes that are not open to everyone are named, used at a press, and the first schedules come back'(t) {
@@ -111,7 +111,7 @@ export default {
     const [a, b] = [nextOfferings.find((o) => o.g === 'first-amendment'), nextOfferings.find((o) => o.g === 'criminal-law-and-administration' && o.en === 'open')]; if (!a || !b || !a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2]))) return;
     const s = await t.open({ state: { ...on([a.crn, b.crn]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'); await s.goto(); await more(s.page, 'Build a schedule for me');
     assert.match(await d.locator('.sg-out p').first().innerText(), /First Amendment and Criminal Law and Administration meet at the same time\. Which one stays\?/); assert.equal(await d.locator('.sg-card').count(), 0);
-    assert.match(await d.locator('.sg-pick').innerText(), /Keep both, with Crim Law taught by \w+\n+.*needs permission/); await d.locator('.sg-pick button').first().click();
+    assert.match(await d.locator('.sg-pick').innerText(), /Keep both, with Crim Law taught by \w+\n+.*(Needs permission|ask the instructor)/); await d.locator('.sg-pick button').first().click();
     assert.match(await d.locator('.sg-warn').innerText(), /Criminal Law, which you need to graduate/); for (const c of await d.locator('.sg-card').allInnerTexts()) assert.match(c, /First Amendment/);
   },
   async 'bid page ranks the schedule until bidding closes, then asks for results'(t) {
@@ -193,7 +193,7 @@ export default {
   async 'my classes say what needs permission or has limited enrollment'(t) {
     const of = (en) => nextOfferings.find((o) => o.en === en && !o.req.includes('first')), l = ['permission', 'limited', 'open', 'clinic'].map(of), s = await t.open({ state: on(l.map((o) => o.crn)) }); await s.goto();
     const row = (o) => s.page.locator('.classes > li').filter({ has: s.page.locator(`[data-f="o${o.crn}"]`) });
-    assert.match(await row(l[0]).innerText(), /Needs permission/); assert.match(await row(l[1]).innerText(), /Limited enrollment/); assert.doesNotMatch(await row(l[2]).innerText(), /permission|limited/i);
+    assert.match(await row(l[0]).innerText(), /Needs permission|ask the instructor/); assert.match(await row(l[1]).innerText(), /Limited enrollment/); assert.doesNotMatch(await row(l[2]).innerText(), /permission|limited/i);
     await row(l[3]).locator('.classes-do').getByText(/./).waitFor({ timeout: 8000 });
   },
   async 'a full schedule gets alternatives, another version starts from a copy, and a new page leaves nothing behind'(t) {
@@ -237,5 +237,18 @@ export default {
     await p.locator('.next-sum button').click(); const pick = p.locator(`[data-f="u${o.crn}"]`); assert.ok(await pick.evaluate((e) => e === document.activeElement)); await pick.selectOption(String(o.u2)); await p.locator('.next-sum button').waitFor({ state: 'detached' });
     await t.nav(p, 'next'); const left = () => p.locator('.crow h2').first().evaluate((e) => e.getBoundingClientRect().left), was = await left(), top = await p.evaluate(() => scrollY); await p.locator('.crow .offer-title').nth(1).click(); await p.locator('dialog.side').waitFor(); assert.equal(await left(), was); assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) <= 1, 'the page does not move');
     assert.match(await p.locator('.offer-facts li').first().innerText(), /enrolled|No past enrollment/);
+  },
+  async 'what speaks against a class is said on every page: fall starters only, too many units, another section'(t) {
+    const all = data.offerings.filter((o) => o.t === next), second = all.find((o) => o.yl && o.en === 'limited' && data.group.get(o.g).yl?.from === 'fall'), crim = all.filter((o) => o.g === 'criminal-law-and-administration'), a = crim.find((o) => o.en === 'open'), b = crim.find((o) => o.en === 'permission');
+    if (second) {
+      const s = await t.open({ state: on([second.crn]) }), p = s.page, says = /Only if you took it in fall/i; await s.goto(''); await p.locator('.next-issues').getByText(says).waitFor();
+      await s.goto('prof/' + data.profs.find((x) => x.name === second.prof[0]).id); await p.getByText(says).first().waitFor(); await p.emulateMedia({ media: 'print' }); assert.ok(await p.getByText(says).first().isVisible(), 'on paper, too'); await p.emulateMedia({ media: 'screen' });
+      await s.goto('course/' + second.g); await p.getByText(says).first().waitFor(); await s.goto('courses/next'); await p.locator('.crow').first().waitFor();
+    }
+    if (a && b) {
+      const s = await t.open({ state: on([a.crn]) }), p = s.page; await s.goto('course/' + a.g); await p.getByRole('button', { name: /^Swap/ }).click(); await p.waitForFunction((c) => { const x = JSON.parse(localStorage.getItem('yls-planner.v1')).sched; return Object.values(x)[0].list[0].picks.join() === c; }, b.crn);
+    }
+    const full = []; for (const o of all) if (o.en === 'open' && o.m.length && !o.u2 && o.u > 3 && !o.req.length && full.reduce((n, x) => n + x.u, 0) < 17 && !full.some((x) => x.g === o.g || x.m.some((m) => o.m.some((n) => m[0] === n[0] && m[1] < n[2] && n[1] < m[2])))) full.push(o);
+    const s = await t.open({ state: { ...on(full.map((o) => o.crn)), profile: { start: '202603', grad: '202901' } } }); await s.goto(''); await s.page.getByText(/over the maximum of 16/).first().waitFor(); await s.page.waitForTimeout(600); assert.doesNotMatch(await s.page.locator('main').innerText(), /meet the rules/);
   },
 };

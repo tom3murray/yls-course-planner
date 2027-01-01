@@ -5,10 +5,12 @@ import { termLabel, seasonOf, meets, lastName } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
 import { teachers } from '../lib/profhist.js';
+import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { sizeBrief, sizeIn } from '../lib/usual.js';
 import { keptLine } from '../lib/copied.js';
-import { missingPre, repeatOf, sameWords } from '../lib/relations.js';
+import { catchesOf } from '../lib/catches.js';
+import { missingPre, preText, repeatOf, sameWords } from '../lib/relations.js';
 import { audit, ONE_OF, paperRecord } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
 import { cardLine, classNow, homeward, openPlan, recordLink, saidAfter, sayEnrolled, sheetFoot, skips, standing, whenChoice, whoLine, whoTeaches, whoThen } from '../components/addplan.js';
@@ -99,7 +101,8 @@ export function mount(el, { D, store }) {
   // ---- what to say about a course: only what the student can act on, most pressing first. [{text, long, to}]
   function notes(e, term, all) {
     if (!e.g || (term !== ROOM && firstTerm(term))) return [];
-    const c = clash(e, term), fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM || c?.level === 'no') return fit;
+    const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state: S() }).map((x) => ({ ...x, long: `${x.text}.` })) : [], only = o?.yl && says.find((x) => x.k === 'only'); let c = clash(e, term); if (c && only) c = { ...c, short: only.text }; // a class of next semester is said as on every other page
+    const fit = c ? [{ text: c.short, long: c.long, to: c.better, clash: c }] : []; if (term === ROOM || c?.level === 'no') return fit;
     const half = P.isFieldwork(e, term, D) && P.partners(e, term, D, list(term))[0]; // counts only with its seminar
     if (half) return [{ text: 'Needs its seminar', long: `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.`, add: half }, ...fit];
     if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
@@ -108,9 +111,9 @@ export function mount(el, { D, store }) {
     const more = P.lacksTerm(S(), e.g, term, D); if (more) out.push({ text: `Yearlong. Add ${termLabel(more)}`, long: `This is a yearlong course, and ${termLabel(more)} is its second term.`, add: D.group.get(e.g), at: more });
     let said; if (e.tag && term >= D.next) { const w = paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }); if (['saw', 'sp'].includes(e.tag) && ['no', 'some'].includes(w.v)) out.push((said = { text: w.short, long: w.long })); }
     const rep = repeatOf(as, all, D); if (rep && !D.group.get(e.g).yl) out.push({ text: `Repeats ${termLabel(rep)}`, long: `${sameWords(e.g, all, D) || `You already have this course in ${termLabel(rep)}`}. We count both, so ask the registrar whether the repeat earns units.` });
-    const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? { text: on.text, long: '' } : !said && ['saw', 'sp'].includes(e.tag) ? { text: 'Paper, if the professor agrees', long: '' } : null; if (term <= D.next) return [...out, asks].filter(Boolean);
+    const on = dependsOn(e, term, S(), D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list(term)).length) ? { text: on.text, long: '' } : !said && ['saw', 'sp'].includes(e.tag) ? { text: 'Paper, if the professor agrees', long: '' } : null; if (term <= D.next) return [...out, ...says.filter((x) => x.k === 'clash'), c && only ? null : asks, ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].filter(Boolean);
     const rare = !c && P.unsureIn(e.g, term, D); if (rare) out.push({ text: rare.short, long: rare.long, rare });
-    const pre = missingPre(as, all, D).map((g) => g.title); if (pre.length) out.push({ text: `Needs ${pre[0]} first`, long: `The catalog asks for ${pre.join(' and ')} in an earlier term.` });
+    const pre = missingPre(as, all, D); if (pre.length) out.push({ text: preText(as, pre, D), long: `${preText(as, pre, D)}.` });
     return [...out, asks].filter(Boolean);
   }
   function who(e, term) { // the professor of a real class
@@ -333,6 +336,7 @@ export function mount(el, { D, store }) {
   { const { start } = S().profile, boards = (s) => [s.plan, ...s.plans.list.map((x) => x.plan)].filter((p) => P.wrongFirst(start, p?.[start])); // fills in the first term, and puts right what an older version filled in
     if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start]) || boards(S()).length)) store.update('plan', (s) => { s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && page.isConnected && page.querySelector('[data-drag]')) render(); }).catch(() => {});
+  loadDesc(D.next).then(() => page.isConnected && render(), () => {}); // how one gets into a clinic is in its description
   tidy(); render(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left
   if (cameBack()) setTimeout(() => { if (page.isConnected) { const x = named(D.next + '|add'); x?.focus({ preventScroll: true }); x?.closest('.plan-term').scrollIntoView({ block: 'nearest' }); } }, 80); // from the schedule, back to the term one left
   return { unmount() { off(); removeEventListener('undo-noted', offerUndo); undrag(); closeDlg?.(); }, refresh: render };

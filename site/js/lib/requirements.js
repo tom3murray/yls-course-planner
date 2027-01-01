@@ -2,6 +2,7 @@
 import { termsOf, AGAIN } from './store.js';
 import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn } from './planops.js';
 import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
+import { NO_EXP, sound, wayOf } from './catches.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
 export const SOURCES = {
@@ -82,8 +83,9 @@ export function resolve(entry, term, D) {
 export function dependsOn(e, term, state, D) {
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
   if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: `Not listed in ${termLabel(term)}` };
-  const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
+  if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text } : null; } // as every other page says it
+  const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
   return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs permission' } }[o?.en] ?? null;
 }
 const RISK = { no: 3, run: 2, in: 1 };
@@ -284,7 +286,7 @@ export function audit(state, D) {
   const is = (k) => (x) => x.req.includes(k), cccOf = items.find((i) => i.id === 'ccc');
   show(cid, marked ? [] : crim.slice(0, 1), [], (x) => k1 !== 'either' && x[k1]);
   show('pr', pr && !credit.pr ? [pr] : [], all.filter((x) => (is('pr')(x) || x.tag === 'pr') && (x !== pr || credit.pr)).map((x) => [x, x.u < R.pr ? (x.hi >= R.pr ? `Choose at least ${R.pr} units for it to count` : `Only ${un(x.u)}, and this needs ${R.pr}`) : jobs.get(x) !== 'pr' ? other(x) : credit.pr ? 'You marked this as done' : !okPr(x) && pr && okPr(pr) ? stays('course') : 'One course is enough']), is('pr'));
-  show('exp', job('exp'), all.filter((x) => (is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp')).map((x) => [x, x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]), is('exp'));
+  show('exp', job('exp'), all.filter((x) => (is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp')).map((x) => [x, x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]).concat(all.filter((x) => x.g && x.clinic && !x.req.includes('exp') && x.tag !== 'exp').map((x) => [x, NO_EXP + ', by the catalog'])), is('exp'));
   if (cccOf) { const u = cccOf.uses; delete cccOf.uses; show('ccc', u && !credit.ccc && (cccOf.status !== 'short') ? [u] : [], u && cccOf.status === 'short' ? [[u, 'After your first clinic or placement']] : u && !credit.ccc ? all.filter((x) => x !== u && x.req.includes('ccc') && !u.set?.has(x)).map((x) => [x, !certain(x, 'ccc', D) && certain(u, 'ccc', D) ? stays('course') : 'One course is enough']) : []); }
   const cannot = (id) => all.filter((x) => x.no === id).map((x) => [x, x.write[id].short]);
   show('saw', saw, [...cannot('saw'), ...sawAll.filter((x) => !saw.includes(x)).map((x) => [x, x.kind === 'outside' ? NO_PAPER.outside : x.gm === 3 ? 'Ungraded work cannot count' : credit.saw ? 'You marked this as done, and only one counts' : x.may && !saw[0]?.may ? stays('paper') : 'Only one can count'])]);
@@ -364,16 +366,17 @@ function finalWord({ items, all, res, next, byTerm, blank, start, transfer, seco
   return { tone: 'warn', over: lack > room, text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${g2}${slow}${late}`, lead, more: more_ };
 }
 
-/** What is due now, apart from what the degree needs by graduation: { second, items, met } from an audit. met: the classes of the second term keep all its rules. second: next semester is the student's second term, which has a rule of its own, so the items are
+/** What is due now, apart from what the degree needs by graduation: { second, items, met } from an audit. met: the classes of the second term keep all its rules, and nothing else speaks against them (sound() in lib/catches.js). text: that, or that they are too many units, in the words of every page. second: next semester is the student's second term, which has a rule of its own, so the items are
  *  its graded units and the required course that is left (any later term will do for that one). Otherwise the first paper, once its date comes before the term after next, or has passed;
  *  and the second cross-cultural experience when a first clinic is next semester. Nothing while a finished term is empty, and nothing apart in the last term, when everything is due. */
 export function dueNow(state, D, { items, blank, terms = [] } = audit(state, D)) {
-  const next = D.next, last = termsOf(state).filter((t) => !isAway(state, t)).at(-1), it = (id) => items.find((i) => i.id === id), none = { second: false, items: [], met: false };
+  const next = D.next, last = termsOf(state).filter((t) => !isAway(state, t)).at(-1), it = (id) => items.find((i) => i.id === id), none = { second: false, items: [], met: false, text: '' };
   if (blank.length || !last || last <= next || isAway(state, next)) return none;
   const g2 = it('graded2'), second = g2?.term === next, ccc = it('ccc'), wd = it('writingdeadline'), out = second ? [g2, it('crim') ?? it('torts')] : [];
   if (ccc?.status === 'short' && ccc.by === next) out.push(ccc);
   if (!second && wd?.status === 'short' && wd.pen <= nextTermCode(next)) out.push(wd);
-  return { second, items: out, met: second && out.every((i) => i.status !== 'short') && (terms.find((t) => t.code === next)?.hi ?? 0) >= R.min };
+  const { lo = 0, hi = 0 } = terms.find((t) => t.code === next) ?? {}, ok = second && out.every((i) => i.status !== 'short') && hi >= R.min && sound(state, D); // never beside a page that says what is wrong with them
+  return { second, items: out, met: !!ok, text: ok ? `${ok === 'if' ? 'If you get in, your' : 'Your'} classes meet the rules for this term.` : second && lo > R.max ? `${un(lo)}, over the maximum of ${R.max}.` : '' };
 }
 
 // What to look for when choosing courses for D.next: [{key, title, text}], most pressing first. Empty before the student's second term.

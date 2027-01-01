@@ -3,6 +3,7 @@
 // A custom element, so it listens for enrollment and evaluations only while it is on screen.
 import { honorsWords } from '../lib/honors.js';
 import { h, mountIn } from '../lib/dom.js';
+import { wayOf } from '../lib/catches.js';
 import { meets, units, termLabel, ENROLL, workWords } from '../lib/format.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
@@ -27,7 +28,7 @@ function row(x, { D, multi, rated, slugs, loading, prof }) {
     cell('past-units', units(o).replace(/ units?$/, ''), extra(o.u === 1 && !o.u2 ? ' unit' : ' units')),
     cell('past-meets', o.m.length ? meets(o.m).split('; ').map((p, i, l) => [i ? ' ' : '', h('span', p + (i < l.length - 1 ? ';' : ''))]) : quiet('No set time')),
     cell('past-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None')] : workWords(o)),
-    cell('past-type', ENROLL[o.en] ?? o.en, o.en !== 'clinic' && extra(' enrollment')),
+    cell('past-type', (coming && wayOf(o, { D })?.text.replace(/^Limited enrollment$/, 'Limited')) || [ENROLL[o.en] ?? o.en, o.en !== 'clinic' && extra(' enrollment')]),
     cell('past-limit', extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
     n != null || wait ? h('td.past-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('past-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
     cell('past-cap' + (cap || (n == null && !wait) ? '' : '.is-none'), wait && !cap ? '' : cap ? [String(cap), extra(cap === 1 ? ' seat' : ' seats')] : [extra('Seats: '), quiet('Not posted')]),

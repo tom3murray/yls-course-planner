@@ -8,6 +8,9 @@ import { sizeRange, whoIn } from '../lib/usual.js';
 import { backLink, printedBy } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
+import { catchLine } from '../lib/catches.js';
+import { loadDesc } from '../lib/data.js';
+import { get, subscribe } from '../lib/store.js';
 
 /** A clinic has one page and one name, its seminar's. */
 export const whole = (g, D) => (/fieldwork/i.test(g.title) ? halfOf(g.id, D) : null) ?? g;
@@ -22,7 +25,7 @@ export function teachesNext(p, t, D) {
     const mine = w.kind === 'many' ? last.some((o) => o.prof.includes(p.name)) : w.people.some((x) => x.names.includes(p.name)); if (!mine) continue;
     const one = whole(g, D), title = fullName(one, D); if (out.has(one.id)) continue; const own = ran.filter((o) => o.prof.includes(p.name)), others = w.people.length === 1 ? w.people[0].names.filter((n) => n !== p.name) : [];
     const who = w.kind === 'many' ? 'One of several professors' : w.each ? '' : w.people.length > 1 ? w.people.map((x) => x.text).join(' or ') : others.length ? `With ${others.length > 2 ? `${others[0]} and others` : others.join(' and ')}` : w.word === 'Probably' || w.word === 'Usually' ? '' : `${w.word} ${w.people[0].text}`;
-    out.set(one.id, { g: id, title, odds, chance: chance(odds), who, size: (w.kind === 'many' && sizeRange(own, D).replace(/^[\d to]+$/, '$& enrolled')) || w.size, first: last.every((o) => o.req?.includes('first')) });
+    out.set(one.id, { g: id, title, odds, chance: chance(odds), who, size: (w.kind === 'many' && sizeRange(own, D).replace(/^[\d to]+$/, '$& enrolled')) || w.size, first: last.every((o) => o.req?.includes('first')), from: g.yl?.from && g.yl.from !== s ? g.yl.from : '' });
   }
   return [...out.values()].sort((a, b) => a.first - b.first || b.odds - a.odds || a.title.localeCompare(b.title));
 }
@@ -34,15 +37,16 @@ export function mount(el, { D, params }) {
   const last = p.off.filter((o) => o.t < D.next).map((o) => o.t).sort().at(-1), now = [...new Set(p.off.filter((o) => o.t === D.next).map((o) => lineOf(o, D)))]; // a clinic's seminar and fieldwork are one
   const later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))], box = h('section.prof-next', { 'aria-label': 'What to expect' });
   // Next semester is a fact, with the time and the size of the last time. The two terms after it are our estimate.
-  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D); return h('li', link(one?.id ?? o.g, one ? fullName(one, D) : o.title), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', '))); });
-  const guessed = (t) => teachesNext(p, t, D).map((c) => h('li', link(c.g, c.title), h('p', h('strong', c.chance), `. ${c.first ? 'First-year course. ' : ''}${[c.who, c.size].filter(Boolean).join(', ')}`)));
+  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D); return h('li', link(one?.id ?? o.g, one ? fullName(one, D) : o.title), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() }))); });
+  const guessed = (t) => teachesNext(p, t, D).map((c) => h('li', link(c.g, c.title), h('p', h('strong', c.chance), `. ${c.first ? 'First-year course. ' : ''}${c.from ? `Only if you took it in ${c.from}. ` : ''}${[c.who, c.size].filter(Boolean).join(', ')}`)));
   function ahead() {
     const held = box.contains(document.activeElement) && document.activeElement.getAttribute('href'), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
     mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `Not teaching.${last ? ` Last taught in ${termLabel(last)}.` : ''}`)),
       later.map((t) => h('div', h('h2', termLabel(t), ' ', h('span.tag.guess', 'Our estimate')), list(guessed(t), `Past ${seasonOf(t)}s show no pattern.`)))));
     if (held) [...box.querySelectorAll('a')].find((a) => a.getAttribute('href') === held)?.focus({ preventScroll: true });
   }
-  ahead(); loadSizes().then((ok) => { if (ok && box.isConnected) ahead(); }).catch(() => {});
+  ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
   el.append(h('div.page.prof-page', back, h('h1', p.name),
     box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D }), printedBy(D)));
+  return { unmount: subscribe(again) };
 }

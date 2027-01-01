@@ -61,7 +61,7 @@ test('the way into one class follows the stage, how it enrolls and its descripti
   assert.match(way({ en: 'permission' }, cv), /^Applications closed with bidding, on October 29\. Ask the instructor/);
   assert.match(way({ en: 'clinic' }, cv, undefined, ran('202603', '202701')), /The next chance is normally bidding for Fall 2027, about June 25 to July 9\.$/);
   assert.match(way({ en: 'clinic' }, cv, undefined, ran('202601', '202701')), /bidding for Spring 2028, about October 22 to 29\.$/); assert.match(way({ en: 'clinic' }, cv, undefined, ran('202301')), /Ask the clinic when it next takes students\.$/);
-  assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'Open only to students who have completed the Aid Clinic.'), /^Only for students who were in the clinic before\./);
+  assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'Open only to students who have completed the Aid Clinic.'), /^Only if you were in the clinic before\./);
   assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'The Fall term section is open to new students. Continuing students rank it last.'), /^Bidding is over/);
   assert.match(way({ en: 'clinic' }, 'Permission of the instructors is not required for this course.'), /You can add this class from/); assert.equal(way({ en: 'limited' }, '', '2027-02-10'), 'Add/drop ended January 26.');
 });
@@ -72,7 +72,7 @@ test('a class with its own last day to apply stays open until then', () => {
 });
 test('the second term of a yearlong class is for those who began, and the next chance is the season it starts in', () => {
   const D = (from) => ({ group: new Map([['x', { id: 'x', yl: { from }, off: ['202503', '202601', '202603', '202701'].map((t) => ({ t })) }]]) }), o = { t: '202701', g: 'x', title: 'X', en: 'clinic', yl: 1, req: [] }, today = '2027-01-01';
-  assert.equal(wayIn(o, { D: D('fall'), html: '', today }), 'Only for students who took the first half in fall.');
+  assert.equal(wayIn(o, { D: D('fall'), html: '', today }), 'Only if you took it in fall. This is its second half.');
   assert.match(wayIn(o, { D: D('spring'), html: 'Permission of the instructor required.', today }), /normally bidding for Spring 2028/);
 });
 test('a row says in a few words how a clinic stands, and never more than its details', () => {
@@ -80,6 +80,6 @@ test('a row says in a few words how a clinic stands, and never more than its det
   assert.equal(tag({}, cv), 'Applications closed, ask the clinic'); assert.equal(tag({ en: 'permission' }, cv), 'Applications closed, ask the instructor'); assert.equal(tag({}, 'About law.'), 'Bidding is over, ask the clinic'); assert.equal(tag({}, undefined), 'Bidding is over, ask the clinic', 'before the descriptions arrive');
   assert.equal(tag({}, cv, '2027-03-01'), 'Applications closed'); assert.equal(tag({}, cv, '2026-10-25'), null, 'while bidding is open the kind of class says how'); assert.equal(tag({ en: 'open' }, cv), ''); assert.equal(tag({ en: 'limited' }, cv), ''); assert.equal(tag({}, 'Permission of the instructors is not required.'), '');
   const own = 'Interested students must submit an application by 5:00 p.m. on Monday, January 11th.'; assert.equal(tag({ en: 'permission' }, own), 'Apply by January 11'); assert.match(tag({ en: 'permission' }, own, '2027-01-12'), /^Applications closed, ask/);
-  const first = 'Open only to students who were enrolled in Rule of Law Clinic in the previous fall term.'; assert.equal(tag({}, first), 'Only if you were in the clinic before'); assert.match(wayIn(o('9', { en: 'clinic' }), { html: first, today: '2027-01-01' }), /^Only for students who were in the clinic before/);
+  const first = 'Open only to students who were enrolled in Rule of Law Clinic in the previous fall term.'; assert.equal(tag({}, first), 'Only if you were in the clinic before'); assert.match(wayIn(o('9', { en: 'clinic' }), { html: first, today: '2027-01-01' }), /^Only if you were in the clinic before/);
   assert.equal(askNow('202701', '2026-10-25'), false); assert.equal(askNow('202701', '2026-11-05'), true);
 });
