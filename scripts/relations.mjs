@@ -8,7 +8,10 @@
 //   offering.yl 1     yearlong: it goes on for a second term
 //   group.yl {from?: 'fall'|'spring', u?}  yearlong when it last ran. from: new students start only in this season. u: the units of both terms together, where the student divides them
 //   offering.saw, offering.sp 1|0  the description says that this paper can, or cannot, be written in the class
+//   offering.evc      the catalog's own field for exam or paper, where the description says more and `ev` therefore has the whole answer (scripts/graded.mjs)
+//   offering.wk 1     graded work that is neither exam nor paper, named only by the description
 import { pathToFileURL } from 'node:url';
+import { gradedBy } from './graded.mjs';
 
 const plain = (html) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&mdash;|[–—]/g, '-').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
 const sentences = (t) => t.split(/(?<=[.;!?])\s+(?=[A-Z(])/);
@@ -27,9 +30,9 @@ const YEAR = /\b(?:yearlong|year-long|full-year|all-year)\b[^.]{0,60}\b(?:course
 const FROM = { fall: /new students will not be (?:permitted|accepted|able)[^.]*\bspring|no new students[^.]*\bspring|continuation of the fall|in the previous fall term|(?:first \w+ weeks|start|beginning) of the fall|fall term section is open to new students|begins in the fall|enrolled in the fall (?:term )?will be added/i, spring: /new students will not be (?:permitted|accepted|able)[^.]*\bfall|no new students[^.]*\bfall|beginning in the spring/i };
 const TOTAL = /earn a total of (\d+) units/i;
 // Whether a paper of each kind can be written in a class. A "no" in the sentence is about every paper it names.
-const SAW = /supervised analytic|\bSAW\b/i, SP = /substantial (?:paper|writing credit|or (?:supervised|SAW))/i, NO_CREDIT = /\bneither\b|credit will not be available/i, CREDIT = /credit (?:is |will be )?available|satisf(?:y|action)|fulfill the|qualify for|eligible for|for substantial|as either|substantial paper or saw|papers and saws will earn|for a substantial paper|writing a substantial paper/i, APART = /supervised research|associated directed research|applicants should indicate|already completed|into their/i;
+const SAW = /supervised analytic|\bSAW\b/i, SP = /substantial (?:paper|writing credit|or (?:supervised|SAW))/i, NO_CREDIT = /\bneither\b|credit will not be available/i, CREDIT = /credit (?:is |will be )?available|satisf(?:y|action)|fulfill the|qualify for|eligible for|for substantial|as either|substantial paper or saw|papers and saws will earn|for a substantial paper|writing a substantial paper|including SAW/i, APART = /supervised research|associated directed research|applicants should indicate|already completed|into their/i;
 export function papersIn(all) { // {saw?: 1|0, sp?: 1|0} from the sentences of a description
-  const out = {}; for (const s of all) { const no = NO_CREDIT.test(s), yes = CREDIT.test(s) && !APART.test(s); if (no || yes) for (const [k, re] of [['saw', SAW], ['sp', SP]]) if (re.test(s) && out[k] !== 0) out[k] = no ? 0 : 1; } return out;
+  const out = {}; for (const s of all) { const no = NO_CREDIT.test(s), yes = CREDIT.test(s) && !APART.test(s); if (no || yes) for (const [k, re] of [['saw', SAW], ['sp', SP]]) if ((re.test(s) || /\bpaper\b.*including SAW/i.test(s)) && out[k] !== 0) out[k] = no ? 0 : 1; } return out;
 }
 const TOGETHER = /must be taken (?:simultaneously|together|in conjunction|concurrently)|must (?:also )?enroll (?:simultaneously )?in (?:both )?the (?:advanced )?seminar and|must (?:also )?be enrolled in (?:both )?(?:the )?|must also enroll in (?:a|the) fieldwork|is a co-?requisite|accepted[^.]*will be enrolled in both the seminar and|will (?:automatically be enrolled|be enrolled automatically) in the fieldwork|returning students who are also enrolled in/i;
 
@@ -96,11 +99,12 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     const r = [...rec].filter((x) => !pre.has(x) && x !== g.base); if (r.length) g.rec = r;
   }
 
-  const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; delete o.saw; delete o.sp; byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
+  const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; delete o.saw; delete o.sp; delete o.wk; if ('evc' in o) { o.ev = o.evc; delete o.evc; } byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
   const link = (o, l, s) => { const c = l.map((x) => x.crn).filter((x) => x !== o.crn && !o.pair?.includes(x)); if (c.length) { (o.pair ??= []).push(...c); log('pair', `${o.t} ${o.g}`, l.map((x) => x.g).join(' | '), s); } };
   for (const o of offerings) {
     const all = sentences(text(o)), y = all.find((s) => YEAR.test(s)); if (y) { o.yl = 1; log('yl', `${o.t} ${o.g}`, '', y); }
     const w = papersIn(all); if (Object.keys(w).length) { Object.assign(o, w); log('paper', `${o.t} ${o.g}`, JSON.stringify(w), all.filter((x) => SAW.test(x) || SP.test(x)).join(' ')); }
+    const a = gradedBy(get(descById, idOf(o)), o.ev); if (a.ev) { o.evc = o.ev ?? ''; o.ev = a.ev; } else if (a.other) o.wk = 1; if (a.why) log('graded', `${o.t} ${o.g}`, `${o.evc ?? o.ev ?? ''} => ${a.ev ?? 'other graded work'}`, a.why);
     const s = all.find((x) => TOGETHER.test(x) && !/experiential credit/i.test(x)); if (!s) continue;
     const adv = /^advanced/i.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) continue;
     const mates = byTerm.get(o.t).filter((x) => x.g !== o.g && !/evidence law/i.test(x.title + o.title) && stem(x.title) === st && /^advanced/i.test(x.title) === adv && /seminar|fieldwork|clinic/i.test(x.title) && half(x.title) !== h);

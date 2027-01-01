@@ -334,9 +334,9 @@ function loosen(ctx) {
   return out;
 }
 const FITS_NOT = 'does not fit beside the others';
-// Why no schedule has this course, in a few words, and what it clashes with.
-function whyNot(x, ctx) {
-  const { c, D } = ctx; if (x.no) return { why: x.no };
+// Why no schedule has this course, in a few words, and what it clashes with. It is never said to clash with itself, its other half or another section of it, though a class that was asked for stands among the kept ones.
+function whyNot(x, all) {
+  const own = new Set(x.all.flatMap((y) => y.os.map((o) => o.g))), ctx = { ...all, kept: all.kept.filter((k) => !k.os.some((o) => own.has(o.g))) }, { c, D } = ctx; if (x.no) return { why: x.no };
   const first = [...x.all].sort((a, b) => a.os.some((o) => shut(o, c)) - b.os.some((o) => shut(o, c)))[0], no = first.os.flatMap((o) => breaks(o, c, D)); if (!x.ok.length) return { why: no[0].text, keys: no.map((y) => y.key) };
   const hit = ctx.kept.filter((k) => x.ok.every((y) => clashing(k, y))); if (hit.length) return { why: `clashes with ${list(hit.map((k) => k.o.title))}`, drop: hit.map((k) => k.o) };
   const exam = ctx.kept.find((k) => x.ok.every((y) => examHit(k.os, y.os, c))); if (exam) return { why: `has its exam at the same time as ${exam.o.title}`, drop: [exam.o] };
@@ -440,8 +440,8 @@ function withUse(use, held, made, before, nick, count = 3) {
   const crims = D.byTerm.get(D.next).filter((o) => isCrim(o) && !o.hid), open = crims.filter((o) => !needsAsking(o));
   for (let turn = 0; res.length < count && left.length && turn < 9; turn++) {
     const o = left.shift(), os = [o, ...missingPair(o, held, D).slice(0, 1)], more = open.every((x) => os.some((y) => overlap(x, y))) ? crims : []; // no open section of Criminal Law beside it: then one that asks for permission
-    const ctx = made({ keep: held.filter((x) => x.g !== o.g), use: os, allow: new Set([...use, ...os, ...more].map((x) => x.crn)) }), [y] = held.some((x) => os.some((z) => overlap(x, z))) ? [] : find(ctx, { count: 1, before: [...before, ...res.map((r) => ({ chosen: r.chosen.filter((g) => !mains.has(g)), free: r.open }))] });
-    if (!y) { if (!res.some((r) => r.use === o)) res.unused.push({ o, why: whyNot({ all: [{ os }], ok: [{ os, exam: os.filter(counted(ctx.c)).length }] }, ctx).why }); continue; }
+    const ctx = made({ keep: held.filter((x) => x.g !== o.g), use: os, allow: new Set([...use, ...os, ...more].map((x) => x.crn)) }), [y] = held.some((x) => x.g !== o.g && os.some((z) => overlap(x, z))) ? ((ctx.groups = problem(ctx)), []) : find(ctx, { count: 1, before: [...before, ...res.map((r) => ({ chosen: r.chosen.filter((g) => !mains.has(g)), free: r.open }))] });
+    if (!y) { if (!res.some((r) => r.use === o)) res.unused.push({ o, why: os.flatMap((z) => breaks(z, ctx.c, D, false))[0]?.text ?? whyNot({ g: o.g, all: [{ os }], ok: [{ os, exam: os.filter(counted(ctx.c)).length }] }, ctx).why }); continue; }
     const r = report(y, ctx); r.use = o; leftOut(r, ctx, held); r.label = `With ${short(o)}${crims.includes(o) ? `, ${list(o.prof.map(lastName))}` : ''}`; res.push(r); res.ctx = ctx; left.push(o);
   }
   const once = (r) => res.filter((x) => x.use === r.use).length < 2; for (const r of res) if (!once(r)) { const own = r.chosen.map((g) => r.crns.map((x) => D.offering.get(`${D.next}-${x}`)).find((o) => o.g === g)).find((o) => o && res.every((x) => x === r || !x.chosen.includes(o.g))); if (own) r.label += ` and ${short(own)}`; }

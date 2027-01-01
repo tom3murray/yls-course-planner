@@ -13,6 +13,7 @@ import { otherHalf, wholeOf } from '../lib/filters.js';
 import { fullName, halfOf, yearUnits } from '../lib/planops.js';
 import { clinicRule } from '../lib/requirements.js';
 import { limitOf, paintAdd, swapFor, toggle, wholeToggle, howIn } from '../components/offer.js';
+import { bothSay } from '../components/details.js';
 import { entryKind, notesOf } from '../lib/catches.js';
 import { loadOld } from '../lib/old.js';
 import { loadDesc } from '../lib/data.js';
@@ -70,7 +71,7 @@ export async function mount(el, { D, store, params }) {
   const profLink = (n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; };
   const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.gm !== 3 && gradeChoice(g.id, D, { term: o.t, crn: o.crn }), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : ['open', 'limited'].includes(o.en) && ENROLL[o.en].toLowerCase()].filter(Boolean).join(', ');
   // What a class asks of a student beyond its own hours: a second term, or staying in it.
-  const fixed = (o) => [g.yl && `${yearWords(g)}. ${yearUnits(g, D)}.`, rulesLine({ ...o, en: '' }, g, D)].filter(Boolean);
+  const fixed = (o) => [g.yl && `${yearWords(g)}. ${yearUnits(g, D)}.`, rulesLine({ ...o, en: '' }, g, D), bothSay(o) && `${bothSay(o)}.`].filter(Boolean);
   let texts = null;
 
   // ---- next semester: each class with its own button

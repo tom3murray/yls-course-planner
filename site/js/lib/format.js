@@ -23,7 +23,7 @@ export const date = (iso, opt = { weekday: 'short', month: 'short', day: 'numeri
 /** Exam or paper, in as few words as possible, everywhere. The catalog shows an empty field as "Not Applicable", which is "None". */
 export function workWords({ ev: e, ex, exu }) {
   if (!e || /not applicable/i.test(e)) return ex || exu ? 'Exam' : 'None';
-  return /and paper/i.test(e) ? 'Exam and paper' : /paper option/i.test(e) ? 'Exam or paper' : /response/i.test(e) ? 'Short papers' : /exam/i.test(e) ? 'Exam' : /paper/i.test(e) ? 'Paper' : e;
+  return /and paper/i.test(e) ? 'Exam and paper' : /and short/i.test(e) ? 'Exam and short papers' : /paper option/i.test(e) ? 'Exam or paper' : /response/i.test(e) ? 'Short papers' : /exam/i.test(e) ? 'Exam' : /paper/i.test(e) ? 'Paper' : e;
 }
 /** "Fiona Scott Morton" -> "Scott Morton". The names listed here are first halves of surnames, as the catalog files them. */
 export const lastName = (n) => { const s = n.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|IV)$/, ''); return / ((?:(?:D[aeiu]|La|Le|Van|Von|Der|Ghinaglia|Lima|Munguia|Safdar|Scott|Updike) )*\S+)$/i.exec(s)?.[1] ?? s; };

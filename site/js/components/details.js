@@ -22,12 +22,14 @@ const examRest = (o, text) => { const t = String(text ?? '').replace(/<[^>]+>/g,
 /** Who can enroll, how many seats there are in all, and what one sends along. seats: a number, or nothing. html: the description, while one can still ask. When and whom to ask stands above (wayIn in lib/bids.js). */
 const enrollLine = (o, seats, next, html) => { const how = next && o.en === 'clinic' ? '' : o.en === 'permission' ? 'Needs the professor’s permission' : entryWord(o), asks = html && asksFor(html);
   return [[how, seats && `${seats}${o.en === 'limited' ? '' : seats === 1 ? ' seat' : ' seats'} in all`].filter(Boolean).join(', '), asks && `Asks for ${asks}`].filter(Boolean).join('. '); };
-const TASKS = { Exam: 'an exam', Paper: 'a paper', 'Exam and paper': 'an exam and a paper', 'Exam or paper': 'an exam or a paper', 'Short papers': 'short papers' };
+const TASKS = { Exam: 'an exam', Paper: 'a paper', 'Exam and paper': 'an exam and a paper', 'Exam or paper': 'an exam or a paper', 'Exam and short papers': 'an exam and short papers', 'Short papers': 'short papers' };
 /** The latest class of the same professor, when it asked for something else: exam or paper. null otherwise. */
 const wasOther = (o, last, D) => (last && D.byTerm.get(last.term)?.find((x) => x.g === o.g && x.prof.some((n) => o.prof.includes(n)) && ![workWords(o), 'None'].includes(workWords(x)))) || null;
 const PAPERS = /\b(?:write|submit|complete)\b[^.]{0,200}\bpapers?\b|\breflection papers?\b/i; // work that only the description names
+/** Where the description says more than the catalog's own field for exam or paper, both. '' otherwise. */
+export const bothSay = (o) => { const was = TASKS[workWords({ ev: o.evc })], now = TASKS[workWords(o)]; return !('evc' in o) ? '' : was ? `The catalog lists ${was}, its description ${now}` : `Only its description names ${now}`; };
 /** Exam or paper in one line, with what the catalog leaves open and what changed. */
-export const workLine = (o, was, text) => [`${examLine(o)}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' && PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : ''}`, was && `In ${termLabel(was.t)} it had ${TASKS[workWords(was)] ?? workWords(was).toLowerCase()}`, text !== null && hasExam(o) && examRest(o, text)].filter(Boolean).join('. ');
+export const workLine = (o, was, text) => [`${examLine(o)}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${TASKS[workWords(was)] ?? workWords(was).toLowerCase()}`, text !== null && hasExam(o) && examRest(o, text)].filter(Boolean).join('. ');
 /** How often it runs: whether it can wait. */
 const again = (g, o, D) => { const t = o.yl || !g ? '' : regularWords(g, D); return /^Offered once/.test(t) ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
 

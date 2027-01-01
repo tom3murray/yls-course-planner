@@ -9,7 +9,7 @@ const overlaps = (a, b) => a[0] === b[0] && a[1] < b[2] && b[1] < a[2];
 export const clashesWith = (o, list) => list.filter((x) => x.id !== o.id && sameTerm(o, x) && meetings(x).some((a) => meetings(o).some((b) => overlaps(a, b))));
 export const conflicts = (list) => list.flatMap((a, i) => clashesWith(a, list.slice(i + 1)).map((b) => [a, b]));
 
-export const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')); // what a schedule is finished with is counted in lib/exams.js
+export const hasExam = (o) => !!(o.ex || o.exu || /exam/i.test(o.ev ?? '')); // what a schedule is finished with is counted in lib/exams.js
 // Exam kinds in the catalog. Scheduled: SE, BS (EBB blocked), US (EBB unblocked), SR (remote).
 // Self-scheduled windows: SS, RS, SB, SU (the student picks when, so they never clash).
 // SD is a one-day exam and OR an oral exam: a known day but no fixed hour.

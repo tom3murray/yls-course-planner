@@ -64,7 +64,7 @@ for (const r of raws) {
     const want = c.meets.filter((m) => DAYS.includes(m.day) && min(m.end) > min(m.start)).map((m) => [DAYS.indexOf(m.day) + 1, min(m.start), min(m.end)]);
     if (JSON.stringify(o.m) !== JSON.stringify(want)) fail('times', `${id}: ${JSON.stringify(o.m)} vs ${JSON.stringify(c.meets)}`);
     if (want.length !== c.meets.length) warns.push(['times', `${id}: ${c.meets.length - want.length} meeting(s) dropped: ${JSON.stringify(c.meets)}`]);
-    if (o.ev !== squash(c.evalType)) fail('evaltype', id);
+    if ((o.evc ?? o.ev) !== squash(c.evalType)) fail('evaltype', id);
     if (o.hl !== c.honors) fail('honors', id);
     if (!(id.slice(0, 6) === o.t && o.crn === c.crn && o.sec === c.sec && o.num === c.num)) fail('ids', id);
     if (!(c.crn in desc)) fail('desc', 'no description entry for ' + id);
@@ -177,7 +177,7 @@ if (live) {
       const onPage = (text.match(/\d{1,2}:\d{2} [AP]M\s*-\s*\d{1,2}:\d{2} [AP]M/g) ?? []).length;
       if (onPage !== o.m.length) fail('live', `${o.id}: page lists ${onPage} meeting times, core has ${o.m.length} ${url}`);
       if (!new RegExp(`Units?: ${o.u}(\\D|$)`).test(text)) fail('live', `${o.id}: units ${o.u} not on page: ${text.match(/Units?:.{0,20}/)?.[0]} ${url}`);
-      if (o.ev && !text.includes(o.ev)) fail('live', `${o.id}: exam/paper type ${o.ev} not on page ${url}`);
+      const field = o.evc ?? o.ev; if (field && !text.includes(field)) fail('live', `${o.id}: exam/paper type ${field} not on page ${url}`);
     } catch (e) { fail('live', `${o.id}: ${e.message.split('\n')[0]}`); }
   }
   await browser.close();
