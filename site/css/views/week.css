@@ -14,6 +14,8 @@
 .week-meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .week-flag{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}.week-flag .icon{width:12px;height:12px}
 @container (min-width:145px){.week-block>span{padding:0 8px 0 13px}.week-block .week-title{font-size:14px;line-height:17px}.week-block .week-meta{line-height:16px}}
+/* A wide column, as on a laptop: letters one step larger (week.js measures the title with them). */
+@container (min-width:220px){.week-block .week-title{font-size:15px}.week-block .week-meta{font-size:14px;color:color-mix(in srgb,var(--text),var(--fill) 14%)}}
 .week-empty{position:absolute;inset:36px 0 0;display:grid;place-content:center;justify-items:center;padding:var(--s4);border-radius:0 0 12px 12px;background:color-mix(in srgb,var(--bg),transparent 25%);text-align:center;text-wrap:balance}.week-empty p{margin:0;color:var(--muted)}.week-empty .btn{margin-top:var(--s4)}.week-empty .btn.link{margin-top:var(--s1);font-size:15px}
 .week:has(.week-empty) .week-hours{visibility:hidden}
 .week-start{display:none}

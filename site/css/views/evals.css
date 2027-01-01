@@ -7,6 +7,7 @@
 /* Links to Yale's page of one class */
 .evals-line{color:var(--muted);margin:0}.course .evals-line{font-size:15px;margin:var(--s4) 0 0;max-width:none}.offer-facts .evals-line{max-width:none}
 .evals>.input{max-width:520px;margin:var(--s2) 0 var(--s3)}.evals-found h2{font-size:16px;margin:var(--s4) 0 var(--s1)}.evals-row{padding:var(--s3) 0;border-top:1px solid var(--line)}.evals-row h3{font-size:16px;margin:0}
+.evals-found{max-width:960px}.data section:first-of-type{margin-top:var(--s4)}
 .evals-row ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:0 var(--s5)}.evals-row li{font-size:15px;padding:5px 0}.evals-row small{display:block;font-size:14px;color:var(--muted)}
 @media(min-width:761px){.evals-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:var(--s5)}.evals-row h3{padding-top:4px}}
 @media(max-width:760px),(pointer:coarse){.evals-row ul{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.evals-row li{padding:0}.evals .evals-row.evals-row li a{margin-block:0}.evals-row small{margin:-10px 0 8px}}

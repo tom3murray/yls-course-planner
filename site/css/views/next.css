@@ -22,6 +22,7 @@
 .classes>li{position:relative;display:grid;grid-template-columns:minmax(0,1.6fr) 112px minmax(0,1.2fr) minmax(0,1.2fr) 40px;gap:0 var(--s5);align-items:start;padding:var(--s3) 0 var(--s3) 14px}.classes>li+li{border-top:1px solid var(--line)}.classes:not(:has(.classes-x))>li{grid-template-columns:minmax(0,1.6fr) 112px minmax(0,1.2fr) minmax(0,1.2fr)}.classes:not(:has(.classes-x)) .classes-do{display:none}
 .classes-dot{display:block;background:var(--edge);border-radius:2px}.classes .classes-dot{position:absolute;left:0;top:14px;bottom:14px;width:3px}.classes .is-clash{color:var(--accent);font-weight:550}.classes .classes-do{color:var(--ink);font-weight:550}
 .unit-pick.input{width:auto;min-height:36px;padding:0 6px;font-size:15px}.classes-u .unit-pick{max-width:100%;margin:-7px 0 -7px -7px}.classes-x{margin-block:-9px}
+.unit-pick.input.input{padding-right:26px;background-position:right 6px center}@media(min-width:761px){.classes-x.classes-x{margin-inline:11px -11px}}/* the cross ends where the lines end */
 /* The schedule page */
 .next p{margin:0}
 .next-head{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-bottom:var(--s4)}.next-title,.next-head h1{flex:1}
@@ -29,6 +30,9 @@
 .next-tabs{display:flex;padding:3px;border-radius:10px;background:var(--panel)}.next-tabs button{min-width:38px;min-height:34px;max-width:160px;padding:0 var(--s3);border:0;border-radius:7px;background:none;color:var(--muted);font-weight:550;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .next-tabs button:hover{color:var(--ink)}.next-tabs button:active{background:var(--press)}.next-tabs button[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:0 0 0 1px var(--edge)}
 .next-acts{display:flex;gap:var(--s2)}.next-more .icon{width:14px;height:14px;margin-right:-4px}
+/* A schedule with a name of its own ("If I get Evidence and Tax") shows all of it, on two lines. With little room the schedules get a row to themselves. */
+.next-tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--bg),var(--link) 12%);color:var(--link);box-shadow:0 0 0 1px var(--link)}.next-tabs:has(.is-named) button{max-width:200px;font-size:15px;line-height:17px;white-space:normal;text-wrap:balance}
+@media(max-width:1199px){.next-head:has(.is-named)>.next-tabs{order:3;margin:12px auto 0 0}.next-head:has(.is-named)>.next-line{order:2}}@media(max-width:1650px){html.beside .next-head:has(.is-named)>.next-tabs{order:3;margin:12px auto 0 0}html.beside .next-head:has(.is-named)>.next-line{order:2}}
 .next-mine header{display:flex;flex-wrap:wrap;gap:0 var(--s4);align-items:baseline;justify-content:space-between}.next-more{position:relative}.next-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:240px;padding:var(--s2);border-radius:12px;background:var(--pop);box-shadow:var(--shadow)}.next-menu[hidden]{display:none}
 .next-menu button{display:flex;align-items:center;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}.next-menu button:enabled:hover{background:var(--hover)}.next-menu button:enabled:active{background:var(--press)}.next-menu button:disabled{color:var(--muted);opacity:.65;cursor:default}.next-menu .next-clear{margin-top:17px;position:relative}.next-clear::before{content:"";position:absolute;inset:-9px 12px auto;border-top:1px solid var(--line)}
 .next-head [hidden]{display:none!important}
@@ -40,7 +44,7 @@
 .next-step{font-size:14px;line-height:22px}.next-step a{color:var(--muted);text-underline-offset:3px;text-decoration-color:var(--line)}.next-step a:hover{color:var(--link)}
 
 @media screen and (max-width:999px){
-.classes>li{grid-template-columns:minmax(0,1.2fr) 76px minmax(0,1.2fr) minmax(0,1fr) 40px;gap:0 var(--s4)}
+.classes>li{grid-template-columns:minmax(0,1.2fr) 76px minmax(0,1.2fr) minmax(0,1fr) 40px;gap:0 var(--s4)}.classes:has(.classes-x):has(.unit-pick)>li{grid-template-columns:minmax(0,1.2fr) 96px minmax(0,1.2fr) minmax(0,1fr) 40px;gap:0 var(--s3)}.classes-u .unit-pick.input{max-width:none;font-size:14px}
 .next .next-title{flex:1 1 calc(100% - 110px)}.next-tabs{order:3;margin:12px auto 0 0}.shared .next-acts{margin-top:12px}
 }
 @media screen and (max-width:760px){
@@ -50,7 +54,7 @@
 :is(.offer-notes,.next-issues) .btn.btn.btn.link{display:inline-block;padding-block:11px;margin-block:-11px;position:relative}
 .offer-foot{gap:0 20px}.offer-foot .offer-main{flex:1 0 100%}
 .shared .next-acts{flex:1 0 100%}.shared .next-acts .btn{flex:1}
-.classes.classes.classes>li{grid-template-columns:auto minmax(0,1fr);gap:1px var(--s3);padding-right:44px}.classes-name,.classes-size{grid-column:1/-1}.classes-x{position:absolute;right:0;top:14px}.classes li:has(.unit-pick) .classes-u{grid-column:1/-1}.classes li:has(.unit-pick) .classes-exam{grid-column:1/-1}.classes-u .unit-pick.input{margin:4px 0;min-height:44px}
+.classes.classes.classes>li{grid-template-columns:auto minmax(0,1fr);gap:1px var(--s3);padding-right:44px}.classes-name,.classes-size{grid-column:1/-1}.classes-x{position:absolute;right:-13px;top:14px}.classes li:has(.unit-pick) .classes-u{grid-column:1/-1}.classes li:has(.unit-pick) .classes-exam{grid-column:1/-1}.classes-u .unit-pick.input{margin:4px 0;min-height:44px}
 
 .next-missed li{position:relative;padding:var(--s2) 44px var(--s2) 0}.next-missed p{flex:1 0 100%}.next-missed a{padding-block:12px}.next-missed .icon-btn{position:absolute;right:0;top:0}
 }
