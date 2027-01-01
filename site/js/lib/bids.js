@@ -1,7 +1,7 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
 import { clashesWith } from './schedule.js';
 import * as planops from './planops.js';
-import { yaleDay, date, termLabel, nextTermCode } from './format.js';
+import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
 import { picksOf } from './store.js';
 
 export const CATS = [
@@ -70,15 +70,16 @@ export function ownDeadline(html, term) {
 /** That day, while it is still ahead. */
 export const stillOpen = (o, html, today = yaleDay()) => { const d = ownDeadline(html, o.t); return d && d >= today ? d : null; };
 const ONLY_BEFORE = /\b(?:have (?:already )?completed|who completed|continuing|returning|prerequisite)\b/i, FOR_NEW = /\bnew (?:students|applicants)\b/i;
-/** When a clinic that is closed now normally takes new students again: the next term whose season it ran in lately. null when our record shows none. */
+/** When a clinic that is closed now normally takes new students again: the next term whose season it ran in lately, and for a yearlong clinic the season it starts in. null when our record shows none. */
 function nextChance(o, D) {
   const g = D?.group?.get(o.g), ran = [...(D?.group?.get(g?.was)?.off ?? []), ...(g?.off ?? [])].map((x) => x.t), a = nextTermCode(o.t);
-  return [a, nextTermCode(a)].find((t) => [1, 2].some((k) => ran.includes(t.slice(0, 4) - k + t.slice(4)))) ?? null;
+  return [a, nextTermCode(a)].find((t) => (!g?.yl?.from || g.yl.from === seasonOf(t)) && [1, 2].some((k) => ran.includes(t.slice(0, 4) - k + t.slice(4)))) ?? null;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, today = yaleDay() } = {}) {
   const { id, bid, add, results, early } = stageOf(o.t, today), text = plain(html), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), clinic = o.en === 'clinic', asks = clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission';
   const who = clinic ? 'the clinic' : 'the instructor', applied = /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text);
+  const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return `Only for students who took the first half in ${from}.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
   const only = clinic && /^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text), first = clinic && /before limited.enrollment course bidding/i.test(text);
   if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding. Ask the clinic when it ${early ? '' : 'next '}takes applications.`;

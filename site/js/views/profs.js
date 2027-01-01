@@ -8,6 +8,8 @@ import { makeSearch } from '../lib/search.js';
 const view = { q: '' };
 
 export function mount(el, { D }) {
+  // Back from a professor the search is still there, marked, so that the next name replaces it. From anywhere else the page starts empty.
+  if (!view.kept) view.q = ''; view.kept = false; let idle = false;
   const search = makeSearch(D), last = (p) => lastName(p.name);
   // The latest term and what they taught in it. Two titles are enough to recognize someone.
   const taught = new Map(D.profs.map((p) => { const t = p.off.map((o) => o.t).sort().at(-1); return [p.id, `${termLabel(t)}: ${[...new Set(p.off.filter((o) => o.t === t).map((o) => { const g = D.group.get(o.g); return g ? fullName(g, D) : o.title; }))].slice(0, 2).join('; ')}`]; }));
@@ -19,7 +21,8 @@ export function mount(el, { D }) {
   const said = h('p.sr-only', { role: 'status' });
   const refresh = () => { const found = search.profs(view.q); list.set(found ?? sorted); said.textContent = found ? `${found.length} ${found.length === 1 ? 'professor' : 'professors'}` : ''; };
   el.append(h('div.page.profs', h('h1', 'Professors'),
-    h('input.input', { type: 'search', 'aria-label': 'Search professors', placeholder: 'Search by name', autocomplete: 'off', value: view.q, onInput: (e) => { view.q = e.target.value; refresh(); } }),
+    h('input.input', { type: 'search', 'aria-label': 'Search professors', placeholder: 'Search by name', autocomplete: 'off', value: view.q, onPointerdown: (e) => { idle = document.activeElement !== e.currentTarget; }, onClick: (e) => { if (idle) e.currentTarget.select(); idle = false; }, onInput: (e) => { view.q = e.target.value; refresh(); } }),
     said, list.el));
   refresh();
+  return { unmount() { view.kept = location.hash.startsWith('#/prof/'); } };
 }

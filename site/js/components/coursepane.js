@@ -22,6 +22,9 @@ export function usualLine(g, D) {
   return [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
 }
 
+/** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the instructor’s permission. You cannot drop it once you enroll." '' when nothing is special.
+ *  how: what a clinic's description says of it (howIn in components/offer.js). */
+export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permission' ? 'Needs the instructor’s permission' : o.en === 'clinic' && how, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !g.yl && YEARLONG, sameNeed(g, D)].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
 /** Torts and Regulation beside Torts and Regulation I: the catalog says that the first also satisfies the "Torts and Regulation graduation requirement", which the second is the first-term class for. '' for any other course. */
 export function sameNeed(g, D) {
   const need = (x) => /^torts and regulation/i.test(x.title), first = (x) => x.off.at(-1)?.req?.includes('first'); if (!need(g) || first(g)) return '';
@@ -32,9 +35,9 @@ export function aheadLine(g, D) {
   if (D.groups.some((x) => x.was === g.id)) return ''; const a = nextTermCode(D.next), both = [a, nextTermCode(a)]; let said = '';
   const parts = both.filter((t) => (g.fc?.[seasonOf(t)] ?? 0) >= 0.25).map((t) => {
     const s = seasonOf(t), w = whoIn(g, s, D, t), how = chance(g.fc[s]).toLowerCase(), who = w && ['likely', 'unclear'].includes(w.kind) && w.word !== 'Last taught by' ? w.people.map((x) => surnames(x.names)).join(' or ') : '';
-    const text = `${how === said ? '' : how + ' '}in ${termLabel(t)}${who && ` with ${who}`}`; said = how; return text;
+    const text = `${how === said ? '' : how + ' '}in ${termLabel(t)}`; said = how; return { text, who: who && ` with ${who}` };
   });
-  return `Our estimate: ${parts.length ? parts.join(', and ') : `probably not offered in ${both.map(termLabel).join(' or ')}`}.`;
+  return `Our estimate: ${parts.length > 1 && parts[0].who === parts[1].who ? `${parts[0].text} and ${parts[1].text}${parts[0].who}` : parts.length ? parts.map((x) => x.text + x.who).join(', and ') : `probably not offered in ${both.map(termLabel).join(' or ')}`}.`;
 }
 // A double click: its second half lands on whatever stands there once the pane has opened, be it a button. It does nothing, and selects no text.
 let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now() - opened < 600) { e.preventDefault(); e.stopImmediatePropagation(); } };
@@ -74,8 +77,8 @@ export function openCourse(g, ctx, stay) {
   if (pane) { if (pane.id !== g.id) pane.show(g); if (!stay) pane.focus(); return pane.close; }
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
   let now = g, foot, grid, line;
-  // How to get in, and whether one can get out: for a clinic that decides more than who teaches it. Its description says how, and is read once the pane is open.
-  const rulesOf = (x) => { const o = x.off.at(-1), way = o.en === 'clinic' ? (texts.get(o.t) ? howIn(texts.get(o.t)[o.crn]) : '') : o.en === 'permission' ? 'Needs the instructor’s permission' : '', l = [way, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !x.yl && YEARLONG, sameNeed(x, D)].filter(Boolean); return l.length > 0 && h('p', l.join('. ') + '.'); };
+  // For a clinic, how to get in decides more than who teaches it. Its description says how, and is read once the pane is open.
+  const rulesOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t), text = rulesLine(o, x, D, m && howIn(m[o.crn])); return text && h('p', text); };
   const learn = (x) => { const o = x.off.at(-1); if (o.en === 'clinic' && !texts.has(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); if (body.isConnected) draw(); }).catch(() => {}); };
   const draw = () => { mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
   // Listed for next semester: whether one can still get in, before the years after it.

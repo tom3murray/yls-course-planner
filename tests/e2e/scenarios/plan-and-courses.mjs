@@ -1,4 +1,4 @@
-import { lineOf } from '../../../site/js/lib/filters.js';
+import { lineOf, otherHalf } from '../../../site/js/lib/filters.js';
 import { readFile } from 'node:fs/promises';
 import { assert, seeded, sample, next, data, stateOf, mainText, nav } from '../helpers.mjs';
 import { fullName } from '../../../site/js/lib/planops.js';
@@ -241,7 +241,7 @@ export default {
       assert.equal(await root.getByRole('table').count(), 1, 'the history is told once, ' + label);
       assert.equal(await record.locator('.hg-class').count(), g.off.length, 'every offering is there, ' + label);
       for (const o of g.off) {
-        const box = record.locator(`[data-id="${o.id}"]`), text = (await box.innerText()).replace(/\s+/g, ' '), [n, cap] = sizes[o.t]?.[o.crn] ?? [], seats = o.cap ?? cap, at = `${o.id}, ${label}: ${text}`, has = (re, what) => assert.match(text, re, `${what} ${at}`);
+        const box = record.locator(`[data-id="${o.id}"]`), text = ((await box.innerText()) + (o.t === next ? ' ' + await root.locator('.course-secs').innerText() : '')).replace(/\s+/g, ' '), [n, cap] = sizes[o.t]?.[o.crn] ?? [], seats = o.cap ?? cap, at = `${o.id}, ${label}: ${text}`, has = (re, what) => assert.match(text, re, `${what} ${at}`);
         for (const p of o.prof) assert.ok(text.includes(o.prof.length > 2 ? p.split(' ').at(-1) : p), 'professor ' + at);
         assert.ok(text.includes(units(o).replace('–', ' to ')), 'units ' + at); assert.ok(text.includes(o.m.length ? meets(o.m) : 'No set time'), 'meets ' + at);
         has(!o.ev ? /exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, 'work'); has(new RegExp(o.en === 'clinic' ? 'clinic' : `${ENROLL[o.en]} enrollment`, 'i'), 'type');
@@ -282,7 +282,7 @@ export default {
     await s.page.waitForFunction((n) => document.querySelector('h1')?.textContent === n, name);
     const table = s.page.getByRole('table', { name: `Classes taught by ${name}` }); await table.waitFor();
     const all = s.page.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
-    assert.equal(await table.locator('tbody tr').count(), data.prof.get(prof).off.length, 'every class they taught');
+    assert.equal(await table.locator('tbody tr').count(), data.prof.get(prof).off.filter((o, _, l) => !(/fieldwork/i.test(o.title) && l.includes(otherHalf(o, data)))).length, 'every class they taught, a clinic and its fieldwork as one');
     assert.deepEqual((await table.locator('thead th').allTextContents()), ['Class', 'Term', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats']);
     assert.ok((await table.locator('tbody .past-term').allTextContents()).every((x) => /\d{4}/.test(x)), 'the term is on every row');
     await table.locator('tbody th > a').first().click(); await s.page.locator('.course-record .hg-who a').first().waitFor();

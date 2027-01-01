@@ -70,3 +70,8 @@ test('a class with its own last day to apply stays open until then', () => {
   assert.equal(ownDeadline(html, '202701'), '2027-01-11'); assert.equal(ownDeadline('Statements should be submitted by November 1.', '202701'), '2026-11-01'); assert.equal(ownDeadline('Papers must be submitted by May 6.', '202701'), null);
   assert.equal(way('2027-01-11'), 'You can still apply, until January 11. The description says how.'); assert.match(way('2027-01-12'), /^Applications closed January 11\. Ask the instructor/);
 });
+test('the second term of a yearlong class is for those who began, and the next chance is the season it starts in', () => {
+  const D = (from) => ({ group: new Map([['x', { id: 'x', yl: { from }, off: ['202503', '202601', '202603', '202701'].map((t) => ({ t })) }]]) }), o = { t: '202701', g: 'x', title: 'X', en: 'clinic', yl: 1, req: [] }, today = '2027-01-01';
+  assert.equal(wayIn(o, { D: D('fall'), html: '', today }), 'Only for students who took the first half in fall.');
+  assert.match(wayIn(o, { D: D('spring'), html: 'Permission of the instructor required.', today }), /normally bidding for Spring 2028/);
+});

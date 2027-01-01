@@ -13,6 +13,7 @@ test('a later fall or spring: plan card, shared plan, window of the course, cour
       const at = `${g.id}, ${s}`, e = { g: g.id }, want = ends(card(e, t)); assert.deepEqual(ends(copy(e, t)), want, at);
       assert.deepEqual(ends(whoLine(g, s, D, D.next + 1, true)[0] ?? ''), want, at + ', window');
       const page = laterWords(g, t, D); if (page.size) { assert.deepEqual(ends(page.size), want, at + ', course page'); seen++; }
+      for (const x of page.each ?? []) { const p = whoIn(g, s, D, t).people.find((y) => y.text === x.text); assert.deepEqual(ends(x.size), ends(sizeIn(g, p.names, s, D).size), `${at}, ${x.text} on the course page`); }
       const w = whoIn(g, s, D, t); for (const p of w?.people.flatMap((x) => x.names) ?? []) { const x = teachesNext(D.profs.find((y) => y.name === p), t, D).find((y) => y.g === g.id); if (x) { assert.deepEqual(ends(x.size), want, `${at}, page of ${p}`); named++; } }
       for (const prof of new Set(g.off.flatMap((o) => o.prof))) { const own = ends(sizeIn(g, [prof], s, D).size), hope = { g: g.id, prof }; assert.deepEqual([ends(card(hope, t)), ends(copy(hope, t))], [own, own], `${at}, hoping for ${prof}`); }
     }
