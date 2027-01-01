@@ -60,7 +60,7 @@ export default {
   async 'Back returns to the same row of a long list'(t) {
     for (const width of [1280, 390]) {
       const s = await t.open({ width });
-      await s.goto('profs');
+      await s.goto('profs/all');
       for (let i = 0; i < 12; i++) { await s.page.evaluate(() => scrollBy(0, 700)); await s.page.waitForTimeout(40); }
       const before = await topRow(s.page);
       await s.page.evaluate(() => [...document.querySelectorAll('.vlist-row')].find((x) => x.getBoundingClientRect().top > 200 && x.querySelector('a')).querySelector('a').click());
@@ -98,7 +98,7 @@ export default {
       await s.goto(); const home = await seen();
       assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'What changed']]);
       const far = await to(sw.getByRole('link', { name: 'Long term' }), '#/courses');
-      assert.deepEqual([far.space, far.on, far.tab, far.tabs], ['long', ['Long term'], 'Courses', ['Courses', 'My plan', 'Professors']]); assert.notEqual(far.band, home.band, 'the colours change');
+      assert.deepEqual([far.space, far.on, far.tab, far.tabs], ['long', ['Long term'], 'Courses', ['Courses', 'My plan']]); assert.notEqual(far.band, home.band, 'the colours change');
       assert.equal((await to(tab('My plan'), '#/plan')).tab, 'My plan'); assert.equal(await s.page.locator('h1').innerText(), 'My plan');
       await to(sw.getByRole('link', { name: 'Next semester' }), '#/'); assert.equal((await to(tab('What changed'), '#/changes')).space, 'next');
       assert.equal((await to(sw.getByRole('link', { name: 'Long term' }), '#/plan')).tab, 'My plan', 'back on the last tab');
@@ -108,10 +108,10 @@ export default {
       await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });
-      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Course evaluations', 'New device or backup', 'About this site']);
+      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Course evaluations', 'New device or backup', 'About this site']);
       await menu.getByRole('link', { name: 'About this site' }).click();
       await s.page.waitForFunction(() => location.hash === '#/about'); assert.ok(!(await menu.isVisible()), 'the menu closes');
-      await t.nav(s.page, 'courses'); assert.deepEqual(await (async () => { const x = await to(tab('Professors'), '#/profs'); return [x.space, x.tab]; })(), ['long', 'Professors']); await t.nav(s.page, 'profs/criminal-law'); assert.equal((await seen()).tab, 'Professors', 'a subject belongs to its tab');
+      await t.nav(s.page, 'courses'); assert.deepEqual(await (async () => { const x = await to(s.page.getByRole('main').getByRole('link', { name: 'Professors', exact: true }), '#/profs'); return [x.space, x.tab]; })(), ['long', '']);
     }
   },
   async 'two classes that clash: one press keeps one, and it can be undone'(t) {

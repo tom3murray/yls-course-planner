@@ -125,7 +125,7 @@ export default {
   async 'in the last term a requirement leads to the classes listed for it'(t) {
     const s = await t.open({ state: { v: 1, profile: { start: `${+next.slice(0, 4) - 3}03`, grad: next } } }), p = s.page; await s.goto('plan');
     await p.getByRole('button', { name: /^Cross-cultural competency/ }).click(); await p.waitForFunction(() => location.hash === '#/next/req=ccc'); await p.locator('article[data-crn], .crow').first().waitFor();
-    const want = new Set(data.byTerm.get(next).filter((o) => o.req.includes('ccc')).map((o) => lineOf(o, data))).size; /* a clinic and its fieldwork are one line */ assert.ok(want > 5); assert.match(await p.getByRole('button', { name: /^All \d+/ }).innerText(), new RegExp(`\\b${want}\\b`));
+    const want = new Set(data.byTerm.get(next).filter((o) => o.req.includes('ccc')).map((o) => lineOf(o, data))).size; /* a clinic and its fieldwork are one line */ assert.ok(want > 5); const shown = +(await p.getByRole('button', { name: /^All \d+/ }).innerText()).match(/\d+/)[0], left = +((await p.locator('.cleft').innerText().catch(() => '')).match(/\d+/)?.[0] ?? 0); assert.equal(shown + left, want, 'those one cannot take are left out, and counted');
     await p.goBack(); await p.getByRole('button', { name: /^Cross-cultural competency/ }).waitFor();
   },
   async 'a third-year student moves a clinic, marks a requirement as done and chooses units on the term'(t) {

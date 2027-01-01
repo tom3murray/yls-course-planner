@@ -16,10 +16,10 @@ let last = {}; try { last = JSON.parse(sessionStorage.getItem('tabs')) ?? {}; } 
 function enter(name, space = SPACE[name] ?? (Object.hasOwn(BAND, history.state?.space ?? '') ? history.state.space : root.dataset.space)) { // -> has the place changed?
   const turned = root.dataset.space !== space; root.dataset.space = space;
   if (history.state?.space !== space) history.replaceState({ ...history.state, space }, '');
-  const of = /^(course|prof)$/.test(name) && (space === 'next' ? 'next' : name + 's'); // a course or a professor belongs to the list of its place
+  const of = /^(course|profs?)$/.test(name) && (space === 'next' ? 'next' : 'courses'); // a course or a professor belongs to the Courses tab of its place
   const mark = (a, on, how) => (on ? a.setAttribute('aria-current', how) : a.removeAttribute('aria-current'));
   for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav === name; mark(a, on || (a.dataset.nav === of), on ? 'page' : 'true'); if (on && a.closest('.tabs')) last[space] = a.getAttribute('href'); }
-  for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan|profs)?$/.test(last[k])) a.href = last[k]; }
+  for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan)?$/.test(last[k])) a.href = last[k]; }
   try { sessionStorage.setItem('tabs', JSON.stringify(last)); } catch { /* as above */ }
   document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => { m.content = BAND[space][i]; });
   return turned;

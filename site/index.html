@@ -82,11 +82,10 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <nav class="tabs" data-for="long" aria-label="Long term"><div>
 <a href="#/courses" data-nav="courses"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.500C8 4 5.500 3.800 3 4v11.500c2.500-.2 5 0 7 1.500 2-1.500 4.500-1.700 7-1.500V4c-2.500-.2-5 0-7 1.500zM10 5.500V17"/></svg>Courses</a>
 <a href="#/plan" data-nav="plan"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg>My plan</a>
-<a href="#/profs" data-nav="profs"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6M4 17c0-7 12-7 12 0"/></svg>Professors</a>
 </div></nav></header>
 <main id="main" tabindex="-1"><div class="page"><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">About this site</a></div></footer>
-<nav class="more" id="more" popover aria-label="Menu"><a href="#/bid" data-nav="bid">Bidding and add/drop</a><a href="#/evals" data-nav="evals">Course evaluations</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
+<nav class="more" id="more" popover aria-label="Menu"><a href="#/bid" data-nav="bid">Bidding and add/drop</a><a href="#/profs" data-nav="profs">Professors</a><a href="#/evals" data-nav="evals">Course evaluations</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
 <script>
 // The skip link must not touch the address, which the page router reads. The menu closes once a page is chosen.
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('main').focus(); });
