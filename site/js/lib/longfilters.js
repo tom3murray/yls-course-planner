@@ -60,7 +60,7 @@ const BY_CLASS = {
 const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; };
 /** All the ways it is finished, as said: ['Exam', 'Paper']. */
 export const worksOf = (g) => [...new Set(said(g).map(workWords))];
-export const workNow = (g) => { const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
+export const workNow = (g) => { const last = g.off.at(-1); if (last && g.off.filter((o) => o.t === last.t).every((o) => workWords(o) === 'None')) return ''; /* the latest class lists neither: an older word would contradict its page */ const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
 const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
 // Two choices stand in a group with others and narrow it all the same: "Not offered regularly" under "When to expect it", and "Credit/fail" beside Exam and Paper. Each is a filter of its own here.
 const asked = (f, k) => (k === 'reg' ? [f.reg && 'yes', f.when.includes('rare') && 'rare'].filter(Boolean) : k === 'cf' ? f.work.filter((v) => v === 'cf') : k === 'work' ? f.work.filter((v) => v !== 'cf') : f[k]);

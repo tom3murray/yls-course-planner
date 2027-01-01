@@ -23,7 +23,7 @@ export function seats(ctx, { heading, says }) {
   return {
     stage: () => stageLine(term),
     step(o) { // a backup built on writing the paper keeps that advice
-      const x = store.schedOf(term), paper = x.list[x.active].paper?.includes(o.crn) && 'Choose the paper, not the exam', first = ask(o); return paper && first ? [first, '. ', paper] : first || paper || '';
+      const x = store.schedOf(term), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), first = ask(o); return paper && first ? [first, '. ', paper] : first || paper || '';
     },
     pick: late && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }),
     /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */

@@ -506,9 +506,9 @@ function besides(out, D, nick) {
 }
 /** What stands above the schedules: {lead, then: [sentences]}. tests/unit/buildtruth.test.mjs checks each against the catalog, so a new sentence needs its check there.
  *  held: the kept classes. fresh, full: the schedule opened without all of its classes, and because it makes a full term. others: these follow "Show others". beyond: openWith() loosened the wishes. alone: there is only one class to lose, so nothing else to keep. */
-export function leadOf(out, { D, state, c, held = [], use = false, fresh = false, full = false, others = false, beyond = false, alone = false, nick = short }) {
+export function leadOf(out, { D, state, c, held = [], use = false, fresh = false, full = false, own = [], others = false, beyond = false, alone = false, nick = short }) {
   const k = out.length, wish = wishWords(c), names = (l) => list([...new Set(l.map(nick))]), load = withUnits(held, state.plan?.[D.next]).reduce((n, o) => n + o.u, 0), keeps = new Set(held.map(nick)).size;
-  const around = keeps ? ` around ${keeps > 3 ? `the ${keeps} classes you keep` : names(held)}` : '', stay = keeps === 1 ? 'stays' : 'stay', press = 'press its name';
+  const around = keeps ? ` around ${keeps > 3 ? `the ${keeps} classes you keep` : names(held)}` : '', stay = keeps === 1 ? 'stays' : 'stay', press = 'choose it under “Keep in every schedule”', drop = 'press its name under “Keep in every schedule”';
   if (!k) return { lead: use ? 'None of these classes fits.' : others ? 'These were all the schedules that differ clearly.' : load >= c.units[1] ? `Your classes already make ${load} units, so nothing fits beside them.` : once(`${full ? 'No other schedule' : 'Nothing'} fits${around}${wish && ` with ${wish}`}.`),
     then: [out.kept.map((x) => `${x.title} ${x.why}.`).join(' '), out.fixes.length > 0 && `${out.fixes.length > 1 ? 'Any one of these changes is' : 'This change is'} enough:`].filter(Boolean) };
   const sure = held.length > 0 && held.every((o) => markOf(o, state) === 'in'), past = beyond && 'Nothing fits all your earlier answers, so we loosened them here.';
@@ -517,7 +517,7 @@ export function leadOf(out, { D, state, c, held = [], use = false, fresh = false
   const many = k === 1 ? 'One schedule' : use ? `${k} schedules` : `${k} different schedules`, withWish = wish && ` with ${wish}`;
   return { lead: plans ? `${k === 1 ? 'One backup' : `${k} backups`}${withWish}, in case a class you want is full.` : use ? `${many}${withWish}, each with ${new Set(out.map((r) => r.use)).size === 1 && out[0].use ? nick(out[0].use) : 'one of the classes you asked for'}.` : once(`${many}${around}${withWish}.`),
     then: [past, plans ? (keeps ? `${names(held)} ${stay} in ${k === 1 ? 'it' : 'each'}${sure ? ', because you are in' : needed ? ', because you need it to graduate' : ''}.${alone ? '' : ` To keep another class, ${press}.`}` : alone ? '' : `To keep one of your classes, ${press}.`)
-      : fresh ? `${full ? 'Your schedule is full' : 'Nothing fits beside all of your classes'}, so ${k === 1 ? 'this is another way' : 'these are other ways'} to build it. To keep a class, ${press}.` : load >= 12 && `Your classes already make ${load} units. To build without one, ${press}.`,
+      : fresh ? `${full ? `You already have ${withUnits(own, state.plan?.[D.next]).reduce((n, o) => n + o.u, 0)} units` : 'Nothing fits beside all of your classes'}, so ${k === 1 ? 'this is another way' : 'these are other ways'} to build it. To keep a class, ${press}.` : load >= 12 && `Your classes already make ${load} units. To build without one, ${drop}.`,
     crim && `${has < k ? (has === 1 ? 'One has' : `${has} of them have`) : k === 1 ? 'It has' : 'Each has'} Criminal Law. You need it to graduate${out.who.ahead > 1 ? ', now or in a later term' : ''}.${besides(out, D, nick)}`,
     off.length > 0 && `${names(off)}, which you keep, ${off.length > 1 ? 'are' : 'is'} not ${c.size}.`, blank.length > 0 && `We have no class size for ${names(blank)}, which you keep.`].filter(Boolean) };
 }
