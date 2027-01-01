@@ -300,7 +300,7 @@ export const together = (D, fn, editTerm) => bothTerms(D, (s, settle) => {
     if (to === D.next && !sections(o.id, to, D).length) continue;
     const own = term(from) ? { ...effectiveTerm(s, from, D).entries.find((e) => e.g === o.id) } : roomOf(s, D).find((e) => e.g === o.id) ?? {}, { crn, live, again, season, ...kept } = own;
     if (term(from)) editTerm(s, from, D, (l) => { const i = l.findIndex((e) => e.g === o.id); if (i >= 0) l.splice(i, 1); }); else leaveRoom(s, o.id, D);
-    if (term(to)) editTerm(s, to, D, (l) => { const i = l.findIndex((e) => e.g === g.id); l.splice(i + 1, 0, { ...kept, ...makeEntry(o.id, to, D) }); });
+    if (term(to)) editTerm(s, to, D, (l) => { if (l.some((e) => e.g === o.id)) return; const i = l.findIndex((e) => e.g === g.id); l.splice(i + 1, 0, { ...kept, ...makeEntry(o.id, to, D) }); });
     else if (to) editRoom(s, D, (l) => { const n = l.filter((e) => e.season === to).findIndex((e) => e.g === g.id); putIn(l, { ...kept, g: o.id }, to, n + 1); });
   }
 }, editTerm);
@@ -319,7 +319,7 @@ export const bothTerms = (D, fn, editTerm) => (s) => {
       const split = (first, second, u, lead = first) => { const T = g.yl.u, other = lead === first ? second : first, n = unitsOf({ g: g.id }, lead, D); if (!T || n.lo === n.hi) return; const k = Math.min(n.hi, Math.max(n.lo, u ?? halfUnits(g, lead))); set(lead, { ...at().get(g.id).get(lead), u: k }); set(other, { ...at().get(g.id).get(other), u: T - k }); };
       if (!added.length && !gone.length && !told) { // only what is noted about it may have changed
         for (const { start, end } of all) {
-          if (!end || !here(start)) continue; const lead = [start, end].find((t) => JSON.stringify(a.get(t)) !== JSON.stringify(b.get(t))); if (!lead) continue; const other = lead === start ? end : start, x = b.get(lead), y = { ...b.get(other) };
+          if (!end || !here(start)) continue; const lead = [start, end].find((t) => ['prof', 'tag', 'u'].some((k) => a.get(t)[k] !== b.get(t)[k])); if (!lead) continue; const other = lead === start ? end : start, x = b.get(lead), y = { ...b.get(other) };
           for (const k of ['prof', 'tag']) if (x[k] !== a.get(lead)[k] && (k === 'prof' || [x.tag, a.get(lead).tag].some((v) => ['saw', 'sp'].includes(v)))) { if (x[k]) y[k] = x[k]; else delete y[k]; }
           set(other, y); if (x.u !== a.get(lead).u) split(start, end, x.u, lead); done.add(g.id);
         }
