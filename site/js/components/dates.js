@@ -4,7 +4,7 @@ import { andList, termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit } from '../lib/nextterm.js';
 import { UNDECIDED } from '../lib/store.js';
-import { RULES } from '../lib/requirements.js';
+import { RULES, SOURCES, VISIT_RULE } from '../lib/requirements.js';
 
 export function classCards(D, transfer) { // [{label, text, start, grad, off: not possible}]
   const c = P.classChoices(D.next), soon = P.addTerms(c[0].start, 2), all = [...c, { label: 'Starting next fall', start: soon, grad: P.addTerms(soon, 5) }];
@@ -13,10 +13,13 @@ export function classCards(D, transfer) { // [{label, text, start, grad, off: no
 }
 const REQ_KEYS = [['crim', 'Criminal Law and Administration'], ['pr', 'Professional responsibility'], ['saw', 'Supervised Analytic Writing'], ['sp', 'Substantial Paper'], ['ccc', 'Second cross-cultural experience']];
 
-// p: {start, grad, joint, transfer, away, credit}. Fills in the required first-term courses. Returns undo.
-export function saveDates({ D, store }, p) {
-  const gone = (p.away ?? []).filter((t) => t > D.next && !store.isAway(store.get(), t)), change = (s) => {
+// p: {start, grad, joint, transfer, away, credit, visits}. visits: the terms at another law school, each with one entry for its units; without it they stay as they are. Fills in the required first-term courses. Returns undo.
+export function saveDates({ D, store }, { visits, ...p }) {
+  const new_ = (visits ?? []).filter((t) => !P.isVisit(store.get(), t)), over = visits ? Object.keys(store.get().plan).filter((t) => P.isVisit(store.get(), t) && !visits.includes(t)) : [];
+  const gone = [...(p.away ?? []).filter((t) => !store.isAway(store.get(), t)), ...new_].filter((t) => t > D.next), change = (s) => {
+    for (const t of over) edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.kind !== 'visit')); });
     for (const t of gone) for (const e of [...(s.plan[t] ?? [])]) { edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
+    for (const t of new_) edit(s, t, D, (l) => { l.push({ g: null, custom: P.KINDS.visit, u: RULES.min, kind: 'visit' }); });
     const was = P.isTransfer(s), old = s.profile.start, had = s.plan[old];
     if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.EITHER].includes(e.g))))) delete s.plan[old]; // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
     s.profile = { ...s.profile, joint: false, transfer: false, away: [], ...p };
@@ -31,7 +34,7 @@ const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4
 let uid = 0;
 export function openDates({ D, store, onDone, preset }) { // preset: {transfer, joint, start, grad}, what the student said before opening it. leave: a term away is why it opens, with the term when one is known
   const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, before = lastTerm(D.next), first = !store.get().profile.start, c0 = pr.credit ?? {};
-  let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, away = new Set([...(pr.away ?? []), ...(pr.leave > (pr.start ?? '') && /^\d/.test(pr.leave) ? [pr.leave] : [])]), start = pr.start, grad = pr.grad;
+  let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, there = new Set(Object.keys(store.get().plan).filter((t) => t > (pr.start ?? '') && P.isVisit(store.get(), t))), away = new Set([...(pr.away ?? []), ...(pr.leave > (pr.start ?? '') && /^\d/.test(pr.leave) ? [pr.leave] : [])]), start = pr.start, grad = pr.grad;
   const late = (n) => { if (joint || !start) return; for (let k = n; k > 0; k--) grad = P.addTerms(grad, 1); for (let k = n; k < 0; k++) grad = lastTerm(grad); };
   if (start && !grad) grad = P.addTerms(start, transfer ? 3 : joint ? 7 : 5); if (away.size > (pr.away ?? []).length) late(1);
   const usual = () => start && P.addTerms(start, (transfer ? 3 : 5) + (joint ? 2 : away.size)); // a leave puts the graduation off, and a joint degree takes a year more
@@ -55,13 +58,22 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
   function drawAway() {
     awayBox.hidden = !start; (joint ? rest : more)[joint ? 'prepend' : 'append'](awayBox); if (awayBox.hidden) return;
     const ts = []; for (let t = P.addTerms(start, 1); t <= grad; t = P.addTerms(t, 1)) ts.push(t);
-    mountIn(awayBox, h('legend', joint ? 'Which terms will you spend at your other school?' : 'Will you be away for a term?'), h('div', ts.map((t) => check(termLabel(t), away.has(t), (on) => { if (on === away.has(t)) return; on ? away.add(t) : away.delete(t); if (joint) return; late(on ? 1 : -1); draw(); [...awayBox.querySelectorAll('input')].find((x) => x.value === t)?.focus(); }, { value: t }))), h('p.muted.small', !joint ? `A term away stays empty. You need six terms at the Law School, so ${away.size ? `you would graduate in ${termLabel(grad)}` : 'each one puts off graduation by a term'}. Hoping to earn units elsewhere, such as in an externship? Ask the registrar first. If it counts, add it to that term instead.` : 'Your plan leaves these terms empty. A joint degree can supply one of the six terms you need, so plan at least five at the Law School.'));
+    const again = (t, sel) => { draw(); [...awayBox.querySelectorAll('input')].find((x) => x.value === t && (!sel || x.checked && x.type === 'radio'))?.focus({ preventScroll: true }); (awayBox.querySelector('.dates-which ~ p:last-child') ?? awayBox).scrollIntoView({ block: 'nearest' }); };
+    const tick = (t, on) => { if (on === (away.has(t) || there.has(t))) return; if (!on && there.delete(t)) return again(t); on ? away.add(t) : away.delete(t); if (joint) return; late(on ? 1 : -1); again(t); };
+    const units = (t, on) => { if (on) { away.delete(t); there.add(t); } else { there.delete(t); away.add(t); } late(on ? -1 : 1); again(t, true); };
+    const gone = joint ? [] : ts.filter((t) => away.has(t) || there.has(t)), leaves = gone.some((t) => away.has(t)), which = (t, on, text) => h('label.dates-check', h('input', { type: 'radio', name: `${id}-${t}`, value: t, checked: there.has(t) === on, onChange: () => units(t, on) }), h('span', text)), note = (...x) => h('p.muted.small', x);
+    mountIn(awayBox, h('legend', joint ? 'Which terms will you spend at your other school?' : 'Will you be away for a term?'), h('div', ts.map((t) => check(termLabel(t), away.has(t) || there.has(t), (on) => tick(t, on), { value: t }))),
+      gone.map((t) => h('fieldset.dates-which', h('legend', `${termLabel(t)}: with or without units?`), which(t, false, 'Without, on leave'), which(t, true, 'With, at another law school'))),
+      joint ? note('Your plan leaves these terms empty. A joint degree can supply one of the six terms you need, so plan at least five at the Law School.')
+        : !gone.length ? note('Without units, you graduate a term later. With units from another law school you do not, but the dean must agree.')
+          : [leaves && note(`A leave needs the dean’s permission and earns nothing. You still need six terms, so you would graduate in ${termLabel(grad)}.`),
+            gone.some((t) => there.has(t)) && note(`${leaves ? 'Units from another law school:' : `You would still graduate in ${termLabel(grad)}.`} ${VISIT_RULE} The `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'Bulletin'), ' does not say whether a law school abroad counts, so ask that too.')]);
   }
   const creditNote = h('p.muted.small'), jointBox = check('I am in a joint degree program', joint, (on) => { joint = on; grad = usual(); draw(); });
   mountIn(credit, h('summary', 'Count courses I already finished'), creditNote,
     h('div.dates-nums', num('units', 'Total units', 83, RULES.units), num('graded', 'Graded', 83, RULES.graded), num('exp', 'Experiential', 30, RULES.exp)),
     h('fieldset', h('legend', 'Requirements you have already met'), REQ_KEYS.map(([k, t]) => check(t, !!c0[k], null, { name: k }))));
-  const odd = !!start && !classCards(D, transfer).some((x) => !x.off && x.start === start && P.addTerms(x.grad, joint ? 2 : away.size) === grad) || (!joint && away.size > 0);
+  const odd = !!start && !classCards(D, transfer).some((x) => !x.off && x.start === start && P.addTerms(x.grad, joint ? 2 : away.size) === grad) || (!joint && away.size + there.size > 0);
   const more = h('details.dates-more', { open: odd || pr.leave != null }, h('summary', 'I start or graduate in a different term, or will be away'), h('div.dates-nums', h('label.dates-num', h('span', 'First term at YLS'), other), h('label.dates-num', h('span', 'Last term'), end)));
   mountIn(rest, credit, more);
 
@@ -71,8 +83,9 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
     if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : D.next; }
     const left = [...away].filter((t) => t > start && t <= grad).sort(), fresh = left.filter((t) => !store.isAway(store.get(), t)), held = () => P.roomOf(store.get(), D).length, before_ = held();
-    close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: left, credit: c });
-    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.` : fresh.length && !joint ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${held() > before_ ? ` What you had there is in ${P.ROOM}.` : ''}` : 'Dates saved.', { label: 'Undo', onClick: undo }); onDone?.();
+    const visits = joint ? undefined : [...there].filter((t) => t > start && t <= grad).sort(), anew = (visits ?? []).filter((t) => !P.isVisit(store.get(), t));
+    close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: left, credit: c, visits }), kept = held() > before_ ? ` What you had there is in ${P.ROOM}.` : '';
+    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.` : fresh.length && !joint ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${kept}` : anew.length ? `${andList(anew.map(termLabel))} ${anew.length > 1 ? 'are' : 'is'} at another law school, if the dean agrees.${kept}` : 'Dates saved.', { label: 'Undo', onClick: undo }); onDone?.();
   } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(D, !on).findIndex((x) => x.start === start); transfer = on; if (on) credit.open = true;
     if (start) { const x = classCards(D, on)[i < 0 ? 1 : i]; start = x.off ? null : x.start; if (start) grad = usual(); } draw();

@@ -3,13 +3,15 @@
 import { meets, seasonOf, termLabel } from './format.js';
 import * as P from './planops.js';
 import { catchesOf, nextCatch } from './catches.js';
-import { dependsOn, paperRecord, repeats, tooFew } from './requirements.js';
+import { dependsOn, paperRecord, repeats, tagFor, tooFew, VISIT_IF } from './requirements.js';
 import { preNote } from './relations.js';
 import { clashesWith } from './schedule.js';
 import { whoIn } from './usual.js';
 
 /** Said of work that has no professor or size to show. */
 export const COUNTS_SHORT = { saw: 'Counts as Supervised Analytic Writing', sp: 'Counts as Substantial Paper', pr: 'Counts as professional responsibility', exp: 'Counts as experiential' };
+/** What the student counts it for, for its card: '' where the rules do not let it (tagFor), or where its title says so. */
+export const countsAs = (e) => { const t = COUNTS_SHORT[tagFor(e)]; return t && !t.endsWith(e.custom) ? t : ''; };
 /** Two courses planned for one later term that met at the same time the last time that fall or spring was held, with the professors expected now: {short, long}, or null. Of such pairs half met at the same time again the year after, and of any two
  *  courses 1 in 13 (docs/FORECAST.md), so it is worth a warning and is no fact about the term. It speaks only when every class the student could expect of one overlaps every one of the other, and on the later of the two cards. */
 export function metTogether(e, term, list, D) {
@@ -23,7 +25,7 @@ export function metTogether(e, term, list, D) {
 export const REPEATS = (t) => `Repeats ${termLabel(t)}, so its units may not count`;
 /** [{text, clash?}]: everything there is to say, the weightiest first. state: the plan that is read. */
 export function cardNotes(e, term, state, D) {
-  const room = term === 'room', first = term === state.profile.start && !state.profile.transfer, list = state.plan[term] ?? [], few = !room && !first && tooFew(e, term, state, D), less = few ? [{ text: few, clash: true, units: true }] : []; if (!e.g || first) return less;
+  const room = term === 'room', first = term === state.profile.start && !state.profile.transfer, list = state.plan[term] ?? [], few = !room && !first && tooFew(e, term, state, D), less = few ? [{ text: few, clash: true, units: true }] : []; if (e.kind === 'visit' && term >= D.next) return [{ text: VISIT_IF }]; if (!e.g || first) return less;
   const o = term === D.next && P.offeringOf(e, term, D), says = o ? catchesOf(o, { D, state }) : [], only = o?.yl && says.find((x) => x.k === 'only');
   const last = room && !!state.profile.start && !P.termCodes(state, D).some((t) => t > D.next && !P.isAway(state, t)), c = P.conflict(e.g, room ? (last ? D.next : e.season) : term, e.prof, D, [], state), fit = c ? [{ text: only ? only.text : c.short, clash: true }] : [];
   if (room && last && P.sections(e.g, D.next, D).length) { const n = nextCatch(e.g, { D, state }); if (n) return [{ text: !c || (c.level === 'year' && n.closed) ? n.short : `${c.short}. ${n.short}`, clash: true }]; }

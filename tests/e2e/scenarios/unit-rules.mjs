@@ -42,6 +42,24 @@ export default {
       await p.getByRole('button', { name: 'Change Fall 2028, a term away' }).click(); await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).click(); await dlg(p).getByRole('button', { name: 'Save' }).click(); assert.deepEqual((({ grad, away }) => ({ grad, away }))((await stateOf(p)).profile), { grad: '202901', away: [] }); assert.deepEqual(s.problems, []); await s.close();
     }
   },
+  async 'unit rules: a term away with units at another law school keeps graduation, asks the dean, and holds its limits'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ state: me({ 202803: [{ g: 'evidence' }] }), width, height: 844 }), p = s.page; await s.goto('plan'); await p.locator('[data-f="202803|add"]').click(); await dlg(p).getByRole('searchbox').fill('study abroad'); await dlg(p).getByRole('button', { name: 'Choose a term away' }).click();
+      const q = dlg(p).getByRole('group', { name: 'Fall 2028: with or without units?' }); await q.getByRole('radio', { name: 'With, at another law school' }).click(); const note = dlg(p).getByText(/You would still graduate in Spring 2029\. You must ask the dean/); await note.waitFor(); assert.equal(await q.getByRole('radio', { name: /^With,/ }).evaluate((x) => x === document.activeElement && x.checked), true, 'the focus stays'); assert.match(await note.innerText(), /does not say whether a law school abroad counts/);
+      await dlg(p).getByRole('button', { name: 'Save' }).click(); await p.locator('.toast', { hasText: 'Fall 2028 is at another law school, if the dean agrees. What you had there is in Want to take.' }).waitFor();
+      const term = p.getByRole('region', { name: 'Fall 2028' }); assert.match(await term.innerText(), /Counts only if the dean agrees[\s\S]*To register for this term, finish one of your two papers by August 1, 2028\./); assert.equal(await term.getByText('Add a course').count(), 0); assert.equal((await stateOf(p)).profile.grad, '202901');
+      await p.getByRole('button', { name: 'Change Fall 2028, a term at another law school' }).click(); assert.ok(await dlg(p).getByRole('radio', { name: /^With,/ }).isChecked()); await dlg(p).getByRole('checkbox', { name: 'Fall 2028' }).click(); await dlg(p).getByRole('button', { name: 'Save' }).click(); const x = await stateOf(p); assert.equal(x.plan[202803]?.length ?? 0, 0); assert.equal(x.profile.grad, '202901'); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'unit rules: the limits open in sight, and work outside the Law School offers no paper'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ state: me({ 202803: [{ g: null, custom: 'Economics', kind: 'outside', u: 12, tag: 'saw' }] }), width, height: 844 }), p = s.page; await s.goto('plan'); const peek = p.locator('.reqs-peek'); if (width < 760 && (await peek.getAttribute('aria-expanded')) === 'false') await peek.click();
+      await p.locator('[data-f="req|more"]').click(); await p.waitForTimeout(500); const seen = await p.locator('.reqs-rules li').last().evaluate((x) => { const r = x.getBoundingClientRect(), y = document.elementFromPoint(r.left + 20, r.top + r.height / 2); return r.bottom <= innerHeight && x.contains(y); }); assert.ok(seen, `${width}: the last limit is in sight`);
+      const term = p.getByRole('region', { name: 'Fall 2028' }), text = await term.innerText(); assert.match(text, /12 units are more than one course/); assert.doesNotMatch(text, /Counts as/); await term.locator('.plan-card').click(); const use = await dlg(p).getByLabel('Counts for').innerText(); assert.doesNotMatch(use, /Supervised Analytic Writing|Substantial Paper/); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
   async 'unit rules: a class that uses up the credit/fail units says so at once, on every page'(t) {
     if (data.nextTerm.code !== '202701') return; const state = me({ 202803: [{ g: null, custom: 'Externship', kind: 'field', u: 15 }] }), too = { hasText: /credit\/fail units? too many\. At least 51 units must be graded/ };
     const s = await t.open({ state }), p = s.page; await s.goto('next/work=cf'); await p.getByRole('button', { name: /^Add .* to my schedule/ }).first().click(); await p.locator('.toast', too).waitFor(); await s.close();

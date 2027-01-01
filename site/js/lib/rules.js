@@ -17,6 +17,7 @@ const SAYS = {
   student: (i) => `At most ${i.need} units of journals, moot court and similar work count.`,
   outside: (i) => `At most ${i.need} units from outside the Law School count.`,
   language: (i) => `At most ${i.need} units of language classes count.`,
+  visit: (i) => `At most ${i.need} units from another law school count.`,
 };
 /** THE ONE ANSWER to "done, planned or open?", for the sign of every line and the word a screen reader says: done is finished, planned is not. A limit has no sign, because it is nothing to reach. */
 export const LOOK = { done: 'Done', ontrack: 'Planned', short: 'Still needed', info: 'Within the limit', over: 'Over the limit', check: 'Ask the registrar' };
@@ -30,8 +31,8 @@ export function ruleOf(i) {
   return { text, mine: `${n} ${i.status === 'done' ? 'taken' : i.status === 'ontrack' && !open ? 'planned' : 'so far'}`, why: i.unsure ?? (i.status === 'over' ? `${n - i.need} over the limit` : i.free != null && !met ? `Room for ${i.free} more credit/fail ${i.free === 1 ? 'unit' : 'units'}` : ''), met };
 }
 /** "Unit limits": always the same few, in this order, so that none comes as a surprise. A limit that is broken stands among the requirements instead. */
-export const LIMITS = ['load', 'classroom', 'research', 'groups', 'student', 'outside', 'language'];
-const SHORT = { load: (i) => `${R.min} to ${R.max} units in each term${i.first ? ' after the first' : ''}`, classroom: (i) => `At least ${i.need} units in regular classes and clinics`, research: (i) => `At most ${i.need} units of supervised work and reading groups`, groups: (i) => `At most ${i.need} units of reading groups`, student: (i) => `At most ${i.need} units of journals and moot court`, outside: (i) => `At most ${i.need} units outside the Law School`, language: (i) => `At most ${i.need} units of language classes` };
+export const LIMITS = ['load', 'classroom', 'research', 'groups', 'student', 'outside', 'language', 'visit'];
+const SHORT = { load: (i) => `${R.min} to ${R.max} units in each term${i.first ? ' after the first' : ''}`, classroom: (i) => `At least ${i.need} units in regular classes and clinics`, research: (i) => `At most ${i.need} units of supervised work and reading groups`, groups: (i) => `At most ${i.need} units of reading groups`, student: (i) => `At most ${i.need} units of journals and moot court`, outside: (i) => `At most ${i.need} units outside the Law School`, language: (i) => `At most ${i.need} units of language classes`, visit: (i) => `At most ${i.need} units at another law school` };
 /** A line of that list: {text, mine}. */
 export const limitOf = (i) => ({ text: SHORT[i.id](i), mine: i.id === 'load' ? i.mine : `${i.have + i.planned}`, why: i.id === 'load' ? i.why : i.unsure ?? '' });
 /** THE ONE ANSWER to "how much can I still take credit/fail?": {line, long}. i: the graded units of audit(). '' when they are all taken: then it does not matter any more. */
@@ -39,7 +40,7 @@ export function creditFail(i) {
   const n = i.have + i.planned, u = (k) => `${k} ${k === 1 ? 'unit' : 'units'}`; if (i.status === 'done') return { line: '', long: `You have taken ${u(n)} graded, and ${i.need} are needed. The rest may be credit/fail.` };
   if (i.unknown) return { line: 'Say how many of your finished units were graded', long: `At least ${i.need} units must be graded. We cannot tell how many you have until you add how many of your finished units were graded.` };
   const rule = `Of your ${i.of} units${/after the first/.test(i.title) ? ' after the first term' : ''}, at least ${i.need} must be graded. That leaves room for ${i.of - i.need} credit/fail.`, used = i.cf ? ` Your plan uses ${i.cf}, so ${i.free < 0 ? `${-i.free} too many` : i.free ? `${i.old ? 'up to ' : ''}${i.free} ${i.free === 1 ? 'is' : 'are'} left` : 'none is left'}.` : '';
-  const held = i.blank - i.old, more = `${held ? ` Your ${u(held)} without a chosen class ${held === 1 ? 'is' : 'are'} not counted as either yet.` : ''}${i.old ? ` We do not know whether ${u(i.old)} you took ${i.old === 1 ? 'was' : 'were'} graded. Add those classes from the list of their term, and we do.` : ''}${i.opt ? ` ${u(i.opt)} ${i.opt === 1 ? 'is' : 'are'} in classes where you may choose, and we count them as graded.` : ''}`;
+  const held = i.blank - i.old, more = `${held ? ` Your ${u(held)} without a chosen class ${held === 1 ? 'is' : 'are'} not counted as either yet.` : ''}${i.old ? ` We do not know whether ${u(i.old)} you took ${i.old === 1 ? 'was' : 'were'} graded. Add those classes from the list of their term, and we do.` : ''}${i.opt ? ` ${u(i.opt)} ${i.opt === 1 ? 'is' : 'are'} in classes where you may choose (${andList(i.optIn)}), and we count them as graded.` : ''}${i.guess?.length ? ` We do not know how ${andList(i.guess)} will be graded, so we count ${i.guess.length > 1 ? 'them' : 'it'} as credit/fail.` : ''}`;
   return { line: i.free < 0 ? i.unsure ?? `${-i.free} too many. At least ${i.need} units must be graded` : i.free ? `${i.old ? 'Up to ' : ''}${i.free} left. At least ${i.need} units must be graded` : 'None left. Every other class must be graded', long: rule + used + more };
 }
 /** What a change did to the units of a term: "Fall 2028 now has 10 units, under the minimum of 12." Only what it broke or made worse. was, now: from loadsOf(). */

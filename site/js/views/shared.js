@@ -6,7 +6,7 @@ import { examsOf } from '../lib/usual.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { cardLine } from '../components/addplan.js';
 import { audit } from '../lib/requirements.js';
-import { COUNTS_SHORT, shownNotes } from '../lib/plannotes.js';
+import { countsAs, shownNotes } from '../lib/plannotes.js';
 import { reqsSheet } from '../components/reqssheet.js';
 import { loadDesc } from '../lib/data.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
@@ -185,7 +185,7 @@ function plan(el, { D, store, data }) {
   const unitsIn = (t) => P.rangeText(P.totalUnits(data.plan[t], t, D), P.maxUnits(data.plan[t], t, D));
   // A course as on the card of My plan: its name and units, who and how many, and what speaks against the semester. A clinic is one course, its seminar with its fieldwork.
   const row = (e, t, l) => { if (t === 'room' || t >= next ? P.isTucked(e, l, D) : false) return null; const half = (t === 'room' || t >= next) && P.halfWith(e, l, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next ? P.offeringOf(e, t, D)?.prof ?? [] : [], from = e.g && t !== 'room' && t >= next && P.startOf(theirs, e.g, t, D);
-    const says = from ? `Second term, from ${termLabel(from)}` : [cardLine(e, t, D), (!e.g || !cardLine(e, t, D)) && e.tag && !COUNTS_SHORT[e.tag].endsWith(e.custom) && COUNTS_SHORT[e.tag]].filter(Boolean).join('. '), [n, word] = P.rangeText(sum('v'), sum('max')).split(' ');
+    const says = from ? `Second term, from ${termLabel(from)}` : [cardLine(e, t, D), (!e.g || !cardLine(e, t, D)) && countsAs(e)].filter(Boolean).join('. '), [n, word] = P.rangeText(sum('v'), sum('max')).split(' ');
     return h('li', h('div.shared-line', h('span', h('strong', half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), past.length > 0 && h('span.muted.small', ` ${past.map(lastName).join(', ')}`)), ' ', h('span.shared-u', n, h('span.sr-only', ` ${word}`))),
       says && h('span.shared-says', says, ' '), shownNotes(e, t, theirs, D).map((x) => (x.clash ? h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', `Check the ${x.units ? 'units' : 'semester'}: `), x.text)) : h('span.plan-flag', x.text)))); };
   // What My plan says of a whole term: under 12 units, over 16, and a rule it breaks. A course that repeats says so itself.

@@ -1,7 +1,7 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf } from './store.js';
 import { repeatOf } from './relations.js';
-import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn, startOf, clinicName } from './planops.js';
+import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, isVisit, partners, isFieldwork, roomOf, conflict, unsureIn, startOf, clinicName } from './planops.js';
 import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
@@ -16,7 +16,9 @@ export const SOURCES = {
 };
 // The two papers, one plain sentence each. Used wherever they are explained.
 export const PAPERS = { saw: 'A graded research paper of at least 3 units that one professor supervises closely and approves with a grade of Pass or higher.', sp: 'A second paper of at least 2 units, graded or credit/fail, that a professor accepts for this requirement.' };
-export const RULES = { units: 83, afterFirst: 66, classroom: 64, terms: 6, min: 12, max: 16, first: 17, pr: 2, exp: 6, saw: 3, sp: 2, graded: 51, graded2: 9, student: 5, research: 10, researchTerm: 6, readingTerm: 3, oneProf: 3, intensive: 12, intensiveGraded: 3, groups: 4, outside: 12, language: 6, transfer: 28, transferTerms: 4 };
+/** What the Bulletin says of units from another law school, one plain sentence each. */
+export const VISIT_RULE = 'You must ask the dean, who ordinarily agrees only for significant personal hardship. At most 24 units and one year count, and neither of your two papers can be written there.';
+export const RULES = { units: 83, afterFirst: 66, classroom: 64, terms: 6, min: 12, max: 16, first: 17, pr: 2, exp: 6, saw: 3, sp: 2, graded: 51, graded2: 9, student: 5, research: 10, researchTerm: 6, readingTerm: 3, oneProf: 3, intensive: 12, intensiveGraded: 3, groups: 4, outside: 12, oneOutside: 4, language: 6, visit: 24, visitTerms: 2, transfer: 28, transferTerms: 4 };
 const EXAMS_END = { 2026: 'December 22, 2026', 2027: 'December 22, 2027' }; // last day of fall exams, from the official calendars
 const R = RULES;
 // The first term changed twice. `other` is the required course that a class takes later: Torts, whichever of the two it had not taken yet, or Criminal Law.
@@ -78,11 +80,12 @@ export function resolve(entry, term, D, any) {
   const u = n.v, said = kindOf(entry, o, title), lang = said === 'language', kind = lang ? 'outside' : said, req = o?.req ?? []; // a language class is a course outside the Law School, with a limit of its own
   const grade = gradeRecord(entry.g, D, { term, prof: entry.prof, crn: entry.crn }); let gm = (o && grade.v ? grade.gm : o?.gm) ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'research' ? 2 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
   if ((gm === 3 || grade.v === 'some') && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it
+  if (gm === 2 && entry.tag === 'saw') gm = 1; // this paper is always graded, so there is nothing to choose
   const write = Object.fromEntries(['saw', 'sp'].map((id) => [id, entry.g && kind !== 'group' ? paperRecord(entry.g, id, D, { term, prof: entry.prof, crn: entry.crn, any }) : { v: '', short: '', long: '' }])), mark = write[entry.tag], ahead = !D.term.has(term) || term >= D.next;
   return { term, entry, g: entry.g ? canonical(entry.g, D) : null, title, o, u, hi: n.max, kind, ...(lang && { lang }),
     // mix: graded with some professors or in some years only, so its units are not sure to be graded
     open: !entry.g && kind === 'class' && !gm, // an own entry that names no listed class, so its grading is not known yet
-    req, gm, ...(grade.v === 'some' && !gm && { mix: grade.short }), tag: entry.tag, settled: !!o && o.t === term && !!offeringOf(entry, term, D), intensive: kind === 'research' && /intensive semester/i.test(title),
+    req, gm, ...(grade.v === 'some' && !gm ? { mix: grade.short } : kind === 'visit' && { mix: 'Not known to be graded' }), tag: entry.tag, settled: !!o && o.t === term && !!offeringOf(entry, term, D), intensive: kind === 'research' && /intensive semester/i.test(title),
     torts: req.includes('torts') || /^torts and regulation/i.test(title),
     crim: req.includes('crim') || /^criminal law and administration/i.test(title), clinic: kind === 'field' || /clinic|externship/i.test(title) || (o?.en === 'clinic' && !SIMULATION.test(title)), write, paper: ['saw', 'sp'].some((id) => ['yes', 'some'].includes(write[id].v)),
     no: mark?.v === 'no' && ahead ? entry.tag : null, may: mark?.v === 'some' && ahead, // the student marked it for a paper that cannot, or may not, be written in it
@@ -91,8 +94,11 @@ export function resolve(entry, term, D, any) {
 // ---- planned, but can one count on it? Every page that says "Planned" asks here.
 /** Said of the one clinic that chooses its students months ahead (group.early). */
 export const EARLY = 'Students are chosen before bidding';
+/** A term at another law school: who decides (Bulletin, Credit for Work Done at Another Law School). */
+export const VISIT_IF = 'Counts only if the dean agrees';
 /** What a planned course still depends on: {k, text} or null. k 'no': the catalog does not list it. 'section': it is not on next semester's schedule yet. 'run': it may not be offered then. 'in': a place is not free to take. text is for its card. late: a place next semester that nobody can apply for any more. */
 export function dependsOn(e, term, state, D) {
+  if (e?.kind === 'visit' && term >= D.next) return { k: 'in', text: VISIT_IF };
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
   if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: `Not listed in ${termLabel(term)}` };
   if (state.bids?.[term]?.status?.[e.crn] === 'wait') return { k: 'in', text: 'Waitlisted' };
@@ -104,7 +110,7 @@ export function dependsOn(e, term, state, D) {
 }
 /** A course marked for a paper, or that could be the ethics course, with too few units chosen for it: what it needs, beside the units on its card. '' when it has enough, or when other parts of the same paper make it up. */
 export function tooFew(e, term, state, D) {
-  const u = unitsOf(e, term, D), id = ['saw', 'sp'].includes(e.tag) ? e.tag : (!e.tag || e.tag === 'pr') && e.g && u.hi >= R.pr && listingOf(e, term, D)?.req.includes('pr') ? 'pr' : ''; if (!id || u.max >= R[id]) return '';
+  const u = unitsOf(e, term, D), id = ['saw', 'sp'].includes(tagFor(e)) ? e.tag : (!e.tag || e.tag === 'pr') && e.g && u.hi >= R.pr && listingOf(e, term, D)?.req.includes('pr') ? 'pr' : ''; if (!id || u.max >= R[id]) return '';
   if (id !== 'pr' && termCodes(state, D).flatMap((t) => effectiveTerm(state, t, D).entries.filter((x) => x.tag === id).map((x) => unitsOf(x, t, D).v)).reduce((a, b) => a + b, 0) >= R[id]) return '';
   return `Needs ${R[id]} units to count for ${ONE_OF[id]}`;
 }
@@ -185,7 +191,9 @@ export const repeats = (o, state, D) => (/clinic|externship|fieldwork/i.test(o.t
 const markRepeats = (list, state, D) => { const seen = new Set(); for (const x of list) { if (!x.g || x.o?.yl || x.year || x.kind !== 'class') continue; const k = x.g + x.term, t = seen.has(k) || x.clinic ? null : repeats({ g: x.g, t: x.term, title: x.title }, state, D); if (seen.has(k)) x.again = x.term; else if (t && list.some((y) => y.term === t)) x.rep = t; seen.add(k); } };
 /** Why a clinic or an externship adds no experiential units. g: it is in the catalog. */
 // Work that is not a paper supervised at the Law School.
-const NO_PAPER = { outside: 'Work outside the Law School cannot count', group: 'A reading group cannot count', student: 'Journal and competition work cannot count' };
+const NO_PAPER = { language: 'Work outside the Law School cannot count', visit: 'Work at another law school cannot count', outside: 'Work outside the Law School cannot count', group: 'A reading group cannot count', student: 'Journal and competition work cannot count' };
+/** What the student said a course counts for, unless the rules rule it out: a paper written outside the Law School, in a reading group or for a journal. */
+export const tagFor = (e) => (e.kind === 'visit' || !e.g && ['saw', 'sp'].includes(e.tag) && NO_PAPER[kindOf(e, null, e.custom)] ? undefined : e.tag);
 
 /** "4 of your next 5 units must be graded" in the words of a rule that little room is left for. */
 export const riskText = (gap, rest) => (gap > rest ? `${more(gap)}, which is ${gap - rest} beyond your ${R.units}` : gap === rest ? `All of your next ${un(rest)} must count` : `${gap} of your next ${un(rest)} must count`);
@@ -243,8 +251,8 @@ export function audit(state, D) {
     put(id, title, max, a, b, t > max ? `You have ${un(t)} of ${what}. Only ${max} count toward the 83, so ${un(t - max)} ${t - max === 1 ? 'does' : 'do'} not.` : `${t} of up to ${max} units of ${what} used.${extra ? ' ' + extra : ''}`, SOURCES.bulletin, t > max ? 'over' : 'info');
   };
   // Units over a cap do not count toward the 83.
-  const groups = all.filter((x) => x.kind === 'group'), intensive = all.filter((x) => x.intensive), super_ = all.filter((x) => (x.kind === 'research' && !x.intensive) || x.kind === 'reading'), student = all.filter((x) => x.kind === 'student'), outside = all.filter((x) => x.kind === 'outside'), lang = outside.filter((x) => x.lang);
-  const capped = (f) => { const u = (l) => sum(l.filter(f), safe); return u(all) - (u(groups) + u(super_) - Math.min(R.research, Math.min(R.groups, u(groups)) + u(super_))) - Math.max(0, u(student) - R.student) - Math.max(0, u(outside) - Math.min(R.outside, u(outside) - u(lang) + Math.min(R.language, u(lang)))) - Math.max(0, u(intensive) - R.intensive); };
+  const groups = all.filter((x) => x.kind === 'group'), intensive = all.filter((x) => x.intensive), super_ = all.filter((x) => (x.kind === 'research' && !x.intensive) || x.kind === 'reading'), student = all.filter((x) => x.kind === 'student'), outside = all.filter((x) => x.kind === 'outside'), lang = outside.filter((x) => x.lang), visits = all.filter((x) => x.kind === 'visit'), there = [...new Set(visits.map((x) => x.term))], most = transfer ? 0 : R.visitTerms, extraTerms = Math.max(0, there.length - most);
+  const capped = (f) => { const u = (l) => sum(l.filter(f), safe); return u(all) - (u(groups) + u(super_) - Math.min(R.research, Math.min(R.groups, u(groups)) + u(super_))) - Math.max(0, u(student) - R.student) - Math.max(0, u(outside) - Math.min(R.outside, u(outside) - u(lang) + Math.min(R.language, u(lang)))) - Math.max(0, u(visits) - R.visit) - Math.max(0, u(intensive) - R.intensive); };
   const before = early(credit.units, all), had = capped(past) + before, total = capped(() => true) + before, hi = total + sum(all, (x) => x.hi - safe(x)), rest = R.units - total;
   put('units', 'Total units', R.units, had, total - had, `${hi > total ? `${total}–${hi}` : total} of ${R.units} units taken or planned.${rest > 0 ? ` Add ${rest} more.` : ''}${assumed ? ` This counts the ${C.first} first-term units for you.` : ''}${before ? ' This counts your earlier credit.' : transfer && !credit.units ? ` Enter the units Yale accepted from your first school, at most ${R.transfer}, to complete this total.` : ''}${joint ? ' Up to 12 units from your other degree can count. Once they are awarded, include them in your finished units.' : ''}`);
   items[0].hi = hi; items[0].twice = sum(all, (x) => x.u - safe(x)); items[0].lost = sum(all, safe) + before - total; // units over a limit: a term shows them, and the degree does not count them
@@ -253,9 +261,9 @@ export function audit(state, D) {
   goal('classroom', 'Units in regular classes', R.classroom, all.filter((x) => x.kind === 'class'), 'units in regular classes', `Clinics count. Externship fieldwork, journals, and courses outside the Law School do not. The Bulletin does not say whether supervised research and reading groups count, so we leave them out.${other_ ? ` We also left out ${un(other_)} of your earlier credit, in case they come from your other degree, which cannot count here.` : before ? ' We count all of your earlier credit here.' : ''}`, { plus: before - other_ });
   if (start) {
     if (!transfer) goal('afterfirst', 'Units after the first term', C.after, later, 'units after the first term', `Of your 83 units, ${C.after} must come after your first term.`, { plus: early(Math.max(0, (Number(credit.units) || 0) - C.first), later) });
-    const gone = joint ? span.filter((t) => isAway(state, t)) : [], prior = transfer ? 2 : +(gone.length > 0), n = res.length + prior, took = res.filter((c) => c < next).length + (transfer ? 2 : +gone.some((t) => t < next)); // an approved joint degree supplies one of the six terms
+    const gone = joint ? span.filter((t) => isAway(state, t)) : [], prior = transfer ? 2 : +(gone.length > 0), n = res.length + prior - extraTerms, took = res.filter((c) => c < next).length - Math.max(0, there.filter((c) => c < next).length - most) + (transfer ? 2 : +gone.some((t) => t < next)); // an approved joint degree supplies one of the six terms
     const also = joint ? (prior ? ' One of them is your joint-degree term.' : ' An approved joint degree can supply one of the six.') : '';
-    put('terms', 'Six terms in residence', R.terms, took, n - took, transfer ? `We count two terms at your first school and ${res.length} at Yale. You must spend at least ${R.transferTerms} here.` : n >= R.terms ? `Your plan covers ${n} terms.${span.length > res.length ? ' Terms away do not count.' : ''}${also}` : `Your plan covers ${n} of 6 terms.${span.length > res.length ? ' Terms away do not count.' : ''}${also || ' Check your graduation term.'}`);
+    put('terms', 'Six terms in residence', R.terms, took, n - took, transfer ? `We count two terms at your first school and ${res.length - extraTerms} at Yale. You must spend at least ${R.transferTerms} here.` : n >= R.terms ? `Your plan covers ${n} terms.${span.length > res.length ? ' Terms away do not count.' : ''}${also}` : `Your plan covers ${n} of 6 terms.${span.length > res.length ? ' Terms away do not count.' : ''}${also || ' Check your graduation term.'}`);
     const f = byTerm.get(start), fu = sum(f);
     if (!transfer && f.length) put('first', 'First-term courses', C.first, past(f[0]) ? fu : 0, past(f[0]) ? 0 : fu, `${C.set}, all credit/fail.${assumed ? ` We count these ${C.first} units for you.` : fu < C.first ? ` Your plan lists ${fu} of ${C.first} units for that term.` : ''}`);
   }
@@ -310,7 +318,7 @@ export function audit(state, D) {
   };
   const parts = (l) => (new Set(l.map((x) => x.title)).size > 1 ? ' You marked more than one course, which works only if they are parts of the same paper.' : '');
   const twin = extraSaw.filter((x) => !x.may || saw[0]?.may); // as sure as the one that counts, so the student should know
-  write('saw', 'Supervised Analytic Writing', R.saw, saw, `${PAPERS.saw} A course with a paper does not meet this by itself: a professor must agree to supervise and approve yours.${mark}`, `${twin.length ? ` Only one paper counts, so ${names(twin)} does not count here.` : ''}${sawAll.length > sawOK.length ? ' Work that is ungraded or outside the Law School cannot count.' : ''}${parts(saw)}`, SOURCES.writing);
+  write('saw', 'Supervised Analytic Writing', R.saw, saw, `${PAPERS.saw} A course with a paper does not meet this by itself: a professor must agree to supervise and approve yours.${mark}`, `${twin.length ? ` Only one paper counts, so ${names(twin)} does not count here.` : ''}${sawAll.length > sawOK.length ? ' Work that is ungraded, outside the Law School or at another one cannot count.' : ''}${parts(saw)}`, SOURCES.writing);
   const could = papers.filter((x) => !past(x) && ['saw', 'sp'].some((id) => x.write[id].v === 'yes')).length;
   write('sp', 'Substantial Paper', R.sp, sp, `${PAPERS.sp}${hint || mark}`, `${notSp.length ? ` ${names(notSp)} cannot count, because reading groups, journals, competitions, and work outside the Law School do not.` : ''}${parts(sp)}`, SOURCES.writing);
   const pen = start ? (joint ? res[3] : res.at(-2)) : null;
@@ -328,7 +336,7 @@ export function audit(state, D) {
   const openU = (l) => sum(l.filter((x) => x.open)), mixIn = (l) => l.filter((x) => x.mix);
   goal('graded', transfer ? 'Graded units' : 'Graded units after the first term', R.graded, graded, 'graded units', transfer && !credit.graded ? 'Ask the registrar how many graded units carry over from your first school.' : `${transfer ? '' : 'Of the units after your first term, 51 must be graded, not credit/fail.'}${opt ? ` ${un(opt)} may be taken graded or credit/fail. We count them as graded.` : ''}`.trim(), { plus: early(credit.graded, graded), open: openU(later), mix: mixIn(later) });
   // How many more units may be credit/fail: of the units the rule looks at, with those still to come, all but 51. Units without a chosen class are still free, and what may turn out credit/fail is counted as such. Nobody can say while earlier units are entered without their graded part.
-  { const i = items.at(-1), a = items.find((x) => x.id === (transfer ? 'units' : 'afterfirst')); if (a && (!credit.units || credit.graded) && (!transfer || credit.units)) { const all_ = a.have + a.planned, of = all_ + Math.max(0, rest), blank_ = openU(later), cf = all_ - i.have - i.planned - blank_; Object.assign(i, { of, cf, blank: blank_, old: openU(later.filter(past)), opt, free: of - R.graded - cf }); if (i.status === 'ontrack' && blank_ && /without a chosen class|not in our list/.test(i.unsure)) { i.unsure = `Met if no more than ${un(i.free)} ${i.free === 1 ? 'is' : 'are'} credit/fail`; i.text = `${i.have + i.planned} graded units so far, and ${i.need} are needed. ${i.unsure}.`; } } else if (a) i.unknown = true; }
+  { const i = items.at(-1), a = items.find((x) => x.id === (transfer ? 'units' : 'afterfirst')); if (a && (!credit.units || credit.graded) && (!transfer || credit.units)) { const all_ = a.have + a.planned, of = all_ + Math.max(0, rest), blank_ = openU(later), cf = all_ - i.have - i.planned - blank_; Object.assign(i, { of, cf, blank: blank_, old: openU(later.filter(past)), opt, optIn: [...new Set(graded.filter((x) => x.gm === 2).map(nm))], guess: [...new Set(later.filter((x) => !x.g && (x.kind === 'visit' || x.kind === 'field')).map(nm))], free: of - R.graded - cf }); if (i.status === 'ontrack' && blank_ && /without a chosen class|not in our list/.test(i.unsure)) { i.unsure = `Met if no more than ${un(i.free)} ${i.free === 1 ? 'is' : 'are'} credit/fail`; i.text = `${i.have + i.planned} graded units so far, and ${i.need} are needed. ${i.unsure}.`; } } else if (a) i.unknown = true; }
   const second = start && !transfer ? res[1] : null, g2 = second ? graded.filter((x) => x.term === second) : [];
   const covered = (c) => !!credit.units && c < next; // that term is inside the student's running total, so its own list may be partial
   if (second && !(covered(second) && !byTerm.get(second)?.length)) goal('graded2', 'Graded units in the second term', R.graded2, g2, `graded units for ${termLabel(second)}`, '', { open: openU(byTerm.get(second) ?? []), mix: mixIn(byTerm.get(second) ?? []), over: second < next }); if (items.at(-1).id === 'graded2') Object.assign(items.at(-1), { term: second, over: second < next, name: `Graded units in ${termLabel(second)}` }); // over: only what was taken then can count
@@ -339,6 +347,7 @@ export function audit(state, D) {
   cap('student', 'Ungraded student-directed work', R.student, student, 'ungraded student-directed programs, such as journals and moot court');
   cap('outside', 'Courses outside the Law School', R.outside, outside, 'courses outside the Law School', `${joint ? 'With 12 units of joint-degree credit, no other outside courses count. ' : ''}No more than ${R.language} of the 12 may be foreign language study.`);
   if (lang.length) cap('language', 'Foreign language study', R.language, lang, 'foreign language study');
+  if (visits.length) cap('visit', 'Units from another law school', R.visit, visits, 'work at another law school', VISIT_RULE);
 
   // Which courses count for what, and why the others do not.
   const twice = every.filter((x) => x.again), lateOnes = twice.filter((x) => later.some((y) => y.term === x.term) || x.term > (start ?? ''));
@@ -354,12 +363,12 @@ export function audit(state, D) {
   show('exp', job('exp'), all.filter((x) => unlisted(x) || ((is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp'))).map((x) => [x, unlisted(x) ? (x.g ? NO_EXP + ', by the catalog' : 'Open it in your plan and set “Counts for”') : x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]), is('exp'));
   if (cccOf) { const u = cccOf.uses; delete cccOf.uses; show('ccc', u && !credit.ccc && (cccOf.status !== 'short') ? [u] : [], u && cccOf.status === 'short' ? [[u, 'After your first clinic or placement']] : u && !credit.ccc ? all.filter((x) => x !== u && x.req.includes('ccc') && !u.set?.has(x)).map((x) => [x, clinicLate(x) ? 'After your first clinic or placement' : instead(x, u, 'ccc')]) : []); }
   const cannot = (id) => all.filter((x) => x.no === id).map((x) => [x, x.write[id].short]);
-  show('saw', saw, [...cannot('saw'), ...sawAll.filter((x) => !saw.includes(x)).map((x) => [x, x.kind === 'outside' ? NO_PAPER.outside : x.gm === 3 ? 'Ungraded work cannot count' : credit.saw ? 'You marked this as done, and only one counts' : x.may && !saw[0]?.may ? stays('paper') : 'Only one can count'])]);
+  show('saw', saw, [...cannot('saw'), ...sawAll.filter((x) => !saw.includes(x)).map((x) => [x, ['outside', 'visit'].includes(x.kind) ? NO_PAPER[x.kind] : x.gm === 3 ? 'Ungraded work cannot count' : credit.saw ? 'You marked this as done, and only one counts' : x.may && !saw[0]?.may ? stays('paper') : 'Only one can count'])]);
   show('sp', credit.sp ? [] : sp, [...cannot('sp'), ...job('sp').filter((x) => credit.sp || !sp.includes(x)).map((x) => [x, credit.sp ? 'You marked this as done' : NO_PAPER[x.kind] ?? (x.may && !sp[0].may ? stays('paper') : 'One paper is enough')])]);
   const ungraded = (l) => l.filter((x) => !(x.gm === 1 || x.gm === 2)).map((x) => [x, x.open ? (past(x) ? 'Not in our list, so we do not know whether it was graded' : 'Not known until you choose a class') : x.gm === 3 ? 'Credit/fail' : x.mix ? `${x.mix}, so it may not count` : 'We do not know how it is graded, so we count it as credit/fail']);
   show('graded', graded, ungraded(later), (x) => lateOnes.includes(x)); if (second) show('graded2', g2, ungraded(later.filter((x) => x.term === second)), (x) => x.term === second);
   show('classroom', all.filter((x) => x.kind === 'class'), all.filter((x) => x.kind !== 'class').map((x) => [x, ['research', 'reading', 'group'].includes(x.kind) ? 'The Bulletin does not say whether this counts, so we leave it out' : `${KINDS[x.kind]} does not count here`]), () => true); show('afterfirst', later, [], (x) => lateOnes.includes(x));
-  show('research', rr); show('groups', groups); show('student', student); show('outside', outside); if (lang.length) show('language', lang);
+  show('research', rr); show('groups', groups); show('student', student); show('outside', outside); if (lang.length) show('language', lang); if (visits.length) show('visit', visits);
   // Near enough to be missed: of the units still to come, all but one or two must count for it. Nobody else has to think about these two rules.
   for (const [id, open] of [['graded', openU(later) + sum(mixIn(later))], ['classroom', 0]]) { const i = items.find((x) => x.id === id), gap = i.need - i.have - i.planned - open; const known = id === 'graded' ? !(credit.units || transfer) || credit.graded : !transfer || credit.units; /* earlier credit that was entered without its graded part says nothing */ if (known && start && gap > 0 && rest > 0 && rest - gap < 3) Object.assign(i, { risk: rest - gap, step: `${riskText(gap, rest)}. ${i.step}` }); }
 
@@ -379,7 +388,12 @@ export function audit(state, D) {
     if (isrp > R.intensive) w.push(`An Intensive Semester earns at most ${R.intensive} units.`);
     if (isrp && intensive.some((x) => x.term < code)) w.push('Only one Intensive Semester is allowed.');
     if (k('reading') > R.readingTerm) w.push('At most 3 units of supervised reading are allowed in a term.');
-    if (l.filter((x) => x.kind === 'outside').length > 1) w.push('Ordinarily only one course outside the Law School is allowed in a term. Ask the registrar about a second.');
+    const out = l.filter((x) => x.kind === 'outside'); if (out.length > 1) w.push('Ordinarily only one course outside the Law School is allowed in a term. Ask the registrar about a second.');
+    else if (out[0]?.u > R.oneOutside) w.push(`${un(out[0].u)} are more than one course, and ordinarily only one course outside the Law School is allowed in a term.`);
+    if (there.includes(code)) {
+      if (l.some((x) => x.kind !== 'visit')) w.push('You cannot be enrolled here and at another school in the same term. Move your other courses.');
+      if (there.indexOf(code) >= most) w.push(transfer ? `A transfer needs ${R.transferTerms} terms at Yale, so this one does not count as one.` : 'Only one year at another law school counts, so this term does not.');
+    }
     if (code === second && sum(g2) + openU(l) + sum(mixIn(l)) < R.graded2) w.push(`The second term needs at least 9 graded units. You have ${sum(g2)}.`);
     if (res.length > 1 && code === res.at(-1) && saw.length && saw.every((x) => x.term === code)) w.push('Many professors will not supervise a Supervised Analytic Writing paper that starts in the last term. Start earlier.');
     return { code, lo, hi, warnings: w };
@@ -419,7 +433,7 @@ function finalWord({ items, all, res, next, byTerm, blank, start, transfer, seco
   const late = wd?.status !== 'short' ? '' : wd.pen <= next ? ` The first of your two papers was due by ${wd.due}, so ask the registrar about it.` : ` The first of your two papers is due by ${wd.due}, and nothing in your plan meets that yet.`;
   const reps = names(all.filter((x) => x.rep)), tied = reps && ['units', 'classroom', 'graded', 'exp', 'afterfirst'].some(gap) ? ` We left out units that may not count twice (${reps}), so ask the registrar about them.` : '';
   const ask = `${it('ccc')?.check ? ' Also ask the registrar about the timing of your second cross-cultural experience.' : ''}${it('pr')?.word ? ' Check that your professional responsibility course counts.' : ''}`;
-  const weak = items.filter((i) => i.id !== 'writingdeadline' && i.status === 'ontrack' && !i.check && (i.unsure || i.word)).map((i) => i.name ?? i.title), shaky = weak.length ? ` Not certain yet: ${and(weak)}.` : ''; // planned, but it rests on a seat, a professor or a course that may not run
+  const visit = all.find((x) => x.kind === 'visit' && x.term >= next), weak = items.filter((i) => i.id !== 'writingdeadline' && i.status === 'ontrack' && !i.check && (i.unsure || i.word)).map((i) => i.name ?? i.title).concat(visit ? [`${termLabel(visit.term)} at another law school, which needs the dean’s permission`] : []), shaky = weak.length ? ` Not certain yet: ${and(weak)}.` : ''; // planned, but it rests on a seat, a professor or a course that may not run
   const thin = left.filter((t) => t !== start && units(t) < R.min), says = (t) => `${termLabel(t)} has ${units(t) < most(t) ? `${units(t)} to ${un(most(t))}` : un(units(t))}`; // every term needs 12, also the last
   if (!miss.length) return late || ask || g2 || thin.length || shaky ? { tone: 'warn', text: `Your courses cover the degree by ${last}${thin.length ? `, but ${and(thin.map(says))}. Every term needs at least ${R.min}, including the last` : ''}.${g2}${late}${ask}${shaky}` } : { tone: 'ok', text: `Nothing blocks graduation in ${last}, as long as you finish what is planned and leave no work incomplete.` };
   if (!left.length) return { tone: 'warn', text: `Your last term, ${last}, is over, but this still shows ${and(miss)} missing. Check your graduation term, or add what you took.${tied}` };

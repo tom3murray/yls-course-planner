@@ -33,6 +33,9 @@ Sources, all public, read December 31, 2026:
 | Up to 5 ungraded units in student-directed programs | B |
 | Supervised research, supervised reading, and reading groups: 10 units in total, 6 of research and reading a term, 3 of reading a term, 4 of reading groups in total. More than 3 of research and reading with one supervisor in a term needs the registrar's permission | B 66 (the 3-unit reading limit is also in the 2025-26 text) |
 | Outside courses: up to 12 units, ordinarily one a term, never for a writing requirement; no more than 6 units of foreign language study. They are graded on the Law School scale | B 68, C |
+| Work at another law school: only if the dean permits it, "ordinarily ... only in cases of significant personal hardship". At most 24 units and one year of residence, earned in residence there, never for a writing requirement. These units are not part of the 64 | B 74, B 61 footnote |
+| Leave of absence: only with the permission of the dean or the dean's delegate, and for a fixed time. It earns no units and no term in residence | B 70, B 59 |
+| No enrollment in another school during a term in residence | B 59 |
 | Joint degrees: up to 12 units and one of the six terms come from the other program. The credit counts toward the graded units. Transfer students are not eligible | J, B 68, G |
 | Transfers: at most 28 units, and at least four terms at Yale. Graded transfer credit counts toward the graded units | B (Advanced Standing), G |
 | Intensive Semester: up to 12 units, at least 3 graded, only once, in the fourth or fifth term and never the last | B 66-67 |
@@ -42,6 +45,7 @@ Sources, all public, read December 31, 2026:
 ## Our interpretations
 - **64 units.** The Bulletin's footnote lists what counts and excludes field placements, co-curricular credit, and other schools. It does not name supervised research or reading groups, so we leave them out to be safe, and say that the Bulletin does not settle it. When a joint-degree student's running total covers a term at the other school, up to 12 units of it are left out here, in case they come from there. An externship listing with no separate seminar is left out whole.
 - **Graded units.** "Graded or credit/fail" courses count as graded. Courses outside the Law School count as graded, because the registrar says they are graded on the Law School scale (C, G). One taken credit/fail would not count. A planned course follows the last two terms of the professor it is planned with (`lib/grading.js`); when those differ, or professors differ, its units are not counted as graded and the rule says so.
+- **A term at another law school** (`kind: 'visit'`) is one entry of 12 units that fills its term. The term counts toward the six, for at most two terms, and the units toward the 83, for at most 24, always with the words that it counts only if the dean agrees. For a transfer student it is no term of the four at Yale. Whether its units are graded is not known in advance (the registrar lists both graded and ungraded transfer credit, G), so they are not counted as graded and the rule says so. An outside course of more than 4 units reads as more than one course: that number is ours.
 - **Student-directed programs** are not defined in that sentence. We count journals, moot court, and similar entries, not reading groups.
 - **SAW and Substantial Paper** count only when the student sets `tag`. A listing cannot show which paper a supervisor accepted.
 - **Criminal law** accepts any listing YLS:Courses flags as criminal law, though the Bulletin names only Criminal Law and Administration.
@@ -67,13 +71,15 @@ Sources, all public, read December 31, 2026:
 - **"Can it fit"** near the end is a rough count: up to 16 units a term, plus slots with no class chosen.
 
 ## Not confirmed
+- Whether study at a law school abroad, or a program abroad, counts. The Bulletin speaks only of "another law school". The planner says so and leads to the dean.
+- Whether a term at another law school can be the penultimate term, and then moves the date of the first paper. We keep the date.
 - Which appointments may supervise a SAW or Substantial Paper. W says only instructors with particular appointments may, and the list is on a page that needs a Yale sign-in.
 - Any cap on field placements or on the number of clinics. None is printed in the public sources.
 - Whether the 5-unit limit on ungraded student-directed programs also covers reading groups.
 - How the Intensive Semester relates to the 10-unit limit on supervised research. The planner tells the student to ask.
 
 ## Plan entries without a listing
-`{custom: title, u, kind?}`. `kind` is `research`, `reading`, `group`, `student`, `outside`, `language`, `field`, or `class`. `language` is a course outside the Law School that also has the limit of 6 units. Without it, the kind is guessed from the title.
+`{custom: title, u, kind?}`. `kind` is `research`, `reading`, `group`, `student`, `outside`, `language`, `field`, `visit`, or `class`. `language` is a course outside the Law School that also has the limit of 6 units. Without it, the kind is guessed from the title.
 
 ## When does a course count in a later term?
 Designations change from year to year, and cross-cultural competency was first designated in Spring 2024. A planned course counts as "Planned" when every class of the last two terms in which it ran was designated (`steady()` in `lib/requirements.js`). Otherwise the checklist says that it "may count", and the picker says in how many of its classes it did.
