@@ -24,9 +24,9 @@ test('who stands under "Teaching" on a subject teaches a class on it next semest
   const S = makeSearch(D); let n = 0;
   for (const s of SUBJECTS) {
     const topic = about(s, D, S), { now, near, before } = whoTeaches(topic, D), all = [...now, ...near, ...before]; assert.equal(new Set(all.map((x) => x.p.id)).size, all.length); n += now.length;
-    for (const x of now) assert.ok(x.main.every((m) => m.t === D.next && m.ids.some((i) => topic.ids.has(i))) && x.main[0].ids.some((i) => topic.ids.has(i) && !topic.near.has(i)), `${s}: ${x.p.name}`);
+    for (const x of now) assert.ok(x.main.every((m) => m.now.some((i) => topic.ids.has(i))) && x.main[0].now.some((i) => topic.ids.has(i) && !topic.near.has(i)), `${s}: ${x.p.name}`);
     for (const x of near) assert.ok(x.main[0].t === D.next, `${s}: ${x.p.name}`);
-    for (const x of before) assert.ok(x.main.every((m) => m.t < D.next) && !x.rest.some((m) => m.t === D.next && m.ids.some((i) => topic.ids.has(i))), `${s}: ${x.p.name}`);
+    for (const x of before) assert.ok(x.main.every((m) => m.t < D.next) && !x.rest.some((m) => m.now.some((i) => topic.ids.has(i))), `${s}: ${x.p.name}`);
   }
   assert.ok(n > 20, String(n)); const every = whoTeaches(null, D); assert.equal(every.now.length + every.before.length, D.profs.length);
 });

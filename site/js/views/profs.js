@@ -11,12 +11,12 @@ import { teachesNext, whole } from './prof.js';
 
 const view = { q: '', sort: 'big' };
 /** What a professor teaches, each course once: [{ids, title, part, t, n, at}], ordinary classes first, then the latest. A clinic is one line with its seminar, its fieldwork and the advanced clinic after it.
- *  t: the last term they taught it. n, at: how many enrolled in their own latest class of it (of a clinic, the first one), and when. says: the same in words where the class was someone else's. */
+ *  t: the last term they taught it. n, at: how many enrolled in their own latest class of it (of a clinic, the first one), and when. now: those of the ids that they teach next semester. says: the same in words where the class was someone else's. */
 export function coursesOf(p, D) {
   const by = new Map();
   for (const o of p.off) {
     const g = D.group.get(o.g), one = (g && whole(g, D)) ?? { id: o.g, title: o.title }, part = partOfCourse(one.title, [o]), full = g ? fullName(one, D) : o.title, title = part === 1 ? full.replace(/:? *\b(seminar|fieldwork)\b.*$/i, '') : full, more = part === 1 && /^advanced /i.test(title), key = part === 1 ? title.replace(/^advanced /i, '').toLowerCase() : one.id;
-    const x = by.get(key) ?? { ids: [], title, part, more, t: '', n: 0, at: '' }; by.set(key, x); x.ids.push(one.id); if (o.t > x.t) x.t = o.t;
+    const x = by.get(key) ?? { ids: [], now: [], title, part, more, t: '', n: 0, at: '' }; by.set(key, x); x.ids.push(one.id); if (o.t === D.next) x.now.push(one.id); if (o.t > x.t) x.t = o.t;
     if (x.more && !more) Object.assign(x, { title, more, n: 0, at: '' }); // the first clinic speaks for the advanced one
     const n = more === x.more && sizeOf(o, D)?.n; if (n > 0 && (o.t > x.at || (o.t === x.at && n > x.n))) { x.n = n; x.at = o.t; }
   }
@@ -30,9 +30,9 @@ export function about(q, D, S) {
   const id = (g) => whole(g, D).id, close = S.loose(q), all = S.groups(q) ?? [], sure = new Set(all.filter((g) => !close.has(g)).map(id)), ids = new Set(all.map(id));
   return { ids, near: new Set(sure.size ? [...ids].filter((x) => !sure.has(x)) : []) };
 }
-/** Who teaches these courses, and when: {now, near, before}, each [{p, main, rest}]. now: in next semester. near: then too, but only what is close to it. before: only earlier. main: what they teach of it, rest: everything else. Without a topic every course counts. */
+/** Who teaches these courses, and when: {now, near, before}, each [{p, main, rest}]. now: in next semester. near: then too, but only what is close to it. before: only earlier. main: what they teach of it, rest: everything else. Without a topic every course counts. What runs next semester is judged by what it is then: an advanced clinic on lawsuits in some past year does not make this year's clinic one. */
 export function whoTeaches(topic, D, profs = D.profs) {
-  const out = { now: [], near: [], before: [] }, has = (x, l) => x.ids.some((i) => l.has(i)), sure = (x) => !topic || (has(x, topic.ids) && !x.ids.every((i) => topic.near.has(i) || !topic.ids.has(i)));
+  const out = { now: [], near: [], before: [] }, idsOf = (x) => (x.now.length ? x.now : x.ids), has = (x, l) => idsOf(x).some((i) => l.has(i)), sure = (x) => !topic || idsOf(x).some((i) => topic.ids.has(i) && !topic.near.has(i));
   for (const p of profs) {
     const all = coursesOf(p, D), of = all.filter((x) => !topic || has(x, topic.ids)).sort((a, b) => sure(b) - sure(a)), on = of.filter((x) => x.t === D.next), main = on.length ? on : of;
     if (main.length) out[!on.length ? 'before' : sure(on[0]) ? 'now' : 'near'].push({ p, main, rest: all.filter((x) => !main.includes(x)) });
