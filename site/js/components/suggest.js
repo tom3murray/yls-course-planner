@@ -130,7 +130,7 @@ export function openScheduleBuilder({ D, store }) {
   function whys(topics) { // what keeps each class out: one line for a reason, with every class it is true of
     const by = new Map(), all = new Map(topics.flatMap((t) => t.left).map((y) => [y.o, y])); for (const { o, why } of all.values()) { const l = by.get(why) ?? by.set(why, []).get(why); l.push(o); }
     const name = (o) => { const t = nameOf(wholeOf(o, D), D); return [...all.keys()].some((x) => x !== o && nameOf(wholeOf(x, D), D) === t && all.get(x).why !== all.get(o).why) ? `${t} (${who(o)})` : t; };
-    return all.size > 0 && h('ul.sg-whys', { role: 'list' }, [...by].map(([why, l]) => h('li', h('span.muted', `${cap(why.replace(/^is /, ''))}: `), [...new Map(l.map((o) => [name(o), o]))].map(([t, o], i) => [i > 0 && '; ', inline(o, t)]), why === 'would fit too' && [' ', builder(l.slice(0, 3))])));
+    return all.size > 0 && h('ul.sg-whys', { role: 'list' }, [...by].map(([why, l]) => h('li', h('span.muted', `${cap(why.replace(/^is /, ''))}: `), [...new Map(l.map((o) => [name(o), o]))].map(([t, o], i) => [i > 0 && '; ', inline(o, t)]), why === 'fits a schedule with your answers' && [' ', builder(l.slice(0, 3))])));
   }
   /** The first class an interest stands for, when it runs this term and My plan has it later. We never move it by ourselves, and say so. */
   const waits = (list) => list.flatMap((t) => { const first = t.crns[0], y = [...out.missed, ...(out.more ?? [])].find((x) => x.word === t.word)?.left?.find((x) => x.o.crn === first && /^is in your plan/.test(x.why)); return y ? [y] : []; });

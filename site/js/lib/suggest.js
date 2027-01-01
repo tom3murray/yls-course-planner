@@ -465,7 +465,7 @@ function reasons(o, ctx, groups) {
   if (o.yl) out.push('runs for two terms'); if (o.req.includes('first')) out.push('is for first-term students');
   if (/reading group|rdggrp/i.test(kind)) out.push('is a reading group'); else if (/directed (research|reading)|supervised|independent/i.test(kind)) out.push('is research, not a class'); else if (o.u < 2 && o.en !== 'clinic') out.push(`has only ${o.u2 ? `${o.u} to ${n(o.u2, 'unit')}` : n(o.u, 'unit')}`);
   if (!o.m?.length && o.en !== 'clinic') out.push('has no set time');
-  const y = { os: [o], exam: [o].filter(counted(c)).length }, no = whyNot({ g: o.g, all: [y], ok: [y] }, { ...ctx, groups }), only = !out.length; if (no.why !== FITS_NOT) out.push(no.why); else if (only) out.push(tries(ctx)({}, null, (x) => x === o) ? 'would fit too' : 'fits no schedule that follows your answers');
+  const y = { os: [o], exam: [o].filter(counted(c)).length }, no = whyNot({ g: o.g, all: [y], ok: [y] }, { ...ctx, groups }), only = !out.length; if (no.why !== FITS_NOT) out.push(no.why); else if (only) out.push(tries(ctx)({}, null, (x) => x === o) ? 'fits a schedule with your answers' : 'fits no schedule that follows your answers');
   const ask = askWords(o); return { why: [...out.filter((x) => x !== ask), ...out.filter((x) => x === ask)].join(', '), crim: only && !!no.crim }; // "and bidding is over" ends a list
 }
 /** How a class stands to the schedules shown, before anything is built with it: which ones have room for it, or what it clashes with. */
@@ -474,7 +474,7 @@ function whereFits(o, res, { D, c, term }, held) {
   const hits = res.map((r) => of(r).filter((x) => x.g !== o.g && os.some((y) => overlap(x, y) || examHit([x], [y], c)))), twin = (r) => of(r).find((x) => x.g === o.g), free = res.filter((r, i) => !hits[i].length), room = free.filter((r) => twin(r) || (r.units + u <= Math.max(c.units[1], 16) && (c.exams == null || !counted(c)(o) || r.exams < c.exams)));
   const names = (l) => list([...new Set(l.map(short))]), all = res.length > 1 ? 'each of these' : 'this one';
   if (room.length) { const t = twin(room[0]); return `${t ? `Fits in place of ${lastName(t.prof[0] ?? '')}’s section` : 'Fits'}${t && room.length === res.length ? '' : ` in ${room.length === res.length ? all : list(room.map((r) => `“${r.label}”`))}`}`; }
-  if (free.length) return 'Fits the hours, but makes too many units or exams';
+  if (free.length) return 'No clash, but the schedules here are full without it';
   const common = hits[0].filter((x) => hits.every((l) => l.some((y) => y.g === x.g))); return `Clashes with ${names(common.length ? common : hits.flat())}${common.length || res.length < 2 ? '' : ' here'}`;
 }
 // What the page says beside the schedules.
