@@ -19,7 +19,7 @@ const core = await json('site/data/core.json');
 const termFiles = (await readdir(place('data/raw'))).filter((f) => /^\d{6}\.json$/.test(f)).sort();
 const everything = await Promise.all(termFiles.map((f) => json('data/raw/' + f)));
 // Only published courses in the terms the site plans with. Any other term must be announced as being posted, or be old and small.
-for (const r of everything) r.courses = r.courses.filter((c) => c.status !== 1 && c.status !== 3 && c.status !== 4);
+for (const r of everything) r.courses = r.courses.filter((c) => c.status === 2);
 const raws = everything.filter((r) => core.terms.some((t) => t.code === r.term));
 if (raws.length !== core.terms.length || raws.length < 3) fail('terms', `core lists ${core.terms.length} terms, raw has ${raws.length} of them`);
 for (const r of everything) if (!raws.includes(r) && !core.posting?.some((p) => p.code === r.term) && r.courses.length > 100 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
@@ -32,6 +32,12 @@ if (core.offerings.filter((o) => o.t === core.next).length < sizes[sizes.length 
   const first = await json('site/data/next.json'), { offerings, groups, profs, ...rest } = core, coming = offerings.filter((o) => o.t === core.next), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const want = { ...rest, offerings: coming, groups: groups.filter((g) => coming.some((o) => o.g === g.id)), profs: profs.filter((p) => coming.some((o) => o.prof.includes(p.name))) };
   for (const k of new Set([...Object.keys(want), ...Object.keys(first)])) if (!['rules', 'degree'].includes(k) && !same(first[k], want[k])) fail('next', `next.json and core.json differ in ${k}`);
+}
+// Students follow these links to Yale: a secure address there, with a place for the term and the class, and codes only for terms we list.
+if (core.catalog) { // left out while it is the address the site knows by itself
+  const { link = '', codes = {}, ...more } = core.catalog, host = link.match(/^https:\/\/([a-z0-9.-]+)\//)?.[1] ?? '';
+  if (!/(^|\.)yale\.edu$/.test(host) || !link.includes('{term}') || !link.includes('{crn}') || Object.keys(more).length) fail('links', 'the address for classes is not usable: ' + JSON.stringify(core.catalog));
+  for (const [t, y] of Object.entries(codes)) if (!/^20\d\d0[1-3]$/.test(t) || typeof y !== 'string' || !y || y === t) fail('links', `odd term code: ${t} ${JSON.stringify(y)}`);
 }
 // core.json leaves out ids and course/professor lists; rebuild them here independently.
 const sorted = (f) => core.offerings.filter(f).map((o) => o.id).sort();
@@ -50,6 +56,7 @@ for (const e of changes.entries) {
   if (e.field === 'room' && (e.now || e.was)) fail('changes', 'a room is published: ' + e.crn);
 }
 
+// An unusual name ("Staff") is worth a look but must never stop an update.
 let rawCount = 0;
 for (const r of raws) {
   const desc = await json(`site/data/desc-${r.term}.json`);
@@ -161,7 +168,7 @@ if (live) {
   const browser = await launch();
   const page = await (await browser.newContext({ ignoreHTTPSErrors: false })).newPage();
   for (const o of picks) {
-    const url = `https://courses.law.yale.edu/CourseDetailPage?TermCode=${o.t}&CRN=${o.crn}`;
+    const url = (core.catalog?.link ?? 'https://courses.law.yale.edu/CourseDetailPage?TermCode={term}&CRN={crn}').replace('{term}', encodeURIComponent(core.catalog?.codes?.[o.t] ?? o.t)).replace('{crn}', o.crn);
     try {
       await page.goto(url, { timeout: 30000, waitUntil: 'networkidle' }).catch(() => {});
       await page.waitForFunction((t) => document.body.innerText.includes(t), o.title.slice(0, 20), { timeout: 10000 }).catch(() => {});

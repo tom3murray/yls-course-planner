@@ -10,11 +10,11 @@ export function ago(iso, now = Date.now()) {
 }
 const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
 /** How current the listings are, for any view: {at, examsAt, stale, examsStale, text, note, examsNote}. `note` and `examsNote` are null when all is well. */
-export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at }, now = Date.now()) {
+export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept }, now = Date.now()) {
   const old = (iso) => !(now - Date.parse(iso) < 24 * HOUR), known = !Number.isNaN(Date.parse(at)), stale = old(at), examsStale = !stale && old(examsAt);
   return {
     at, examsAt, stale, examsStale, text: known ? `Course list checked ${ago(at, now)}` : 'Course list check time not known',
-    note: stale ? `The course list could not be checked lately, so this site shows the last good copy${known ? `, from ${longDate(at)}` : ''}.` : null,
+    note: stale ? `The course list could not be checked lately, so this site shows the last good copy${known ? `, from ${longDate(at)}` : ''}.` : kept ? `Last read on ${longDate(kept.at)}: ${kept.what.join(', ')}.` : null,
     examsNote: examsStale && !Number.isNaN(Date.parse(examsAt)) ? `Exam dates were last checked on ${longDate(examsAt)}.` : null,
   };
 }

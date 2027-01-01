@@ -32,6 +32,27 @@ split into separate tracks (housing, veterans, worker and immigrant rights, rule
 federal criminal justice clinic and the older criminal justice advocacy clinic; securities regulation and the
 differently numbered securities markets course; secured transactions and its drafting add-ons.
 
+### Renames between terms, found by rule (`scripts/joins.mjs`)
+After each read the scraper looks at every stored term, oldest first. A course new to the record takes over the history of an older one
+that the term no longer lists, when one of these holds:
+
+| Course number | Professor | What else |
+|---|---|---|
+| same | any | half of one description is in the other, and at least 15% the other way |
+| same | same | 30% of each description is in the other |
+| different | same | 90% of each description is in the other |
+| one of the two is the same | | the title has the same words in another order |
+
+Only runs of four words that at most three courses of a term use are compared, because clinics share whole paragraphs.
+Never joined: one course that became two, or two that became one; a seminar and a fieldwork; directed research or a reading group and
+anything else; a track ("Fieldwork: X"); names in `SPLITS` or `DIVIDED`; two names that any term lists side by side.
+A join is recorded in `data/aliases.json` and stays, whatever happens to the descriptions. It is dropped only when a term lists both
+names side by side: then they were two courses. A line in `ALIASES` always wins.
+
+Tested on Fall 2023 to Spring 2027 without the hand-made list: 26 joins, all 26 on the list, which has 51 old names for these terms. Also none wrong with any one term
+missing, with the terms in reverse, or in 12 random orders (310 joins). What it cannot see: a rename with a rewritten description, and reading groups,
+which have no description. Those start a new record, which fills up again in two or three years. Add a line to `ALIASES` to join them sooner.
+
 ## Recurrence estimates (`seasonChance` in `site/js/lib/regular.js`)
 `g.fc.fall` and `g.fc.spring` estimate the chance of a listing in a future fall or spring. They are guesses, never listings.
 
