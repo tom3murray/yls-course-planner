@@ -8,7 +8,7 @@ export function meets(m) { // [[1,815,960],[3,815,960]] -> "Mon, Wed 1:35–4:00
   for (const [d, a, b] of m) { if (!d) { by.set('Time not clear, see YLS:Courses', []); continue; } /* day 0: the build could not read it */ const k = timeRange(a, b); by.has(k) ? by.get(k).push(d) : by.set(k, [d]); }
   return [...by].map(([k, ds]) => ([...new Set(ds)].map((d) => DAYS[d]).join(', ') + ' ' + k).trim()).join('; ');
 }
-export const units = (o) => (o.u == null ? 'Units not stated' : (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units'));
+export const units = (o) => (o.u == null ? 'units not stated' : (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units'));
 export const ENROLL = { open: 'Open to anyone', limited: 'Limited seats', permission: 'Professor’s permission', clinic: 'Clinic' };
 export const REQ = { exp: 'Experiential units', pr: 'Professional responsibility', ccc: 'Cross-cultural competency', crim: 'Criminal Law', torts: 'Torts', nybar: 'New York bar ethics', nodrop: 'No-drop policy', first: 'First term', rg: 'Reading group', remote: 'Taught remotely' };
 export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail only' };
