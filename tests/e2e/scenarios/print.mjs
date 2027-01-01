@@ -50,6 +50,6 @@ export default {
     const own = { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }] } }, s = await t.open({ state: own }), p = s.page; await s.goto('s/' + link); await p.getByRole('button', { name: 'Copy into my plan' }).click();
     const d = p.getByRole('dialog', { name: 'Copy into my plan' }); assert.match(await d.innerText(), /2 courses you do not have yet will be added, 1 of them to your Spring 2027 schedule\. Nothing of yours is removed\./);
     await d.getByRole('button', { name: 'Add to my plan' }).click(); await p.getByText('Added 2 courses to your plan.').waitFor(); assert.equal(await p.getByRole('button', { name: 'Copy into my plan' }).count(), 0); assert.equal(await p.locator('main .btn.primary:visible').innerText(), 'Open my plan');
-    await p.getByRole('button', { name: 'Undo' }).click(); assert.equal(await p.getByRole('button', { name: 'Copy into my plan' }).count(), 1);
+    await p.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.equal(await p.getByRole('button', { name: 'Copy into my plan' }).count(), 1);
   },
 };

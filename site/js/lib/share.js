@@ -135,7 +135,7 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 12);
   if (isObj(p.credit)) out.profile.credit = plain(p.credit);
   if (Array.isArray(s.plans?.list) && s.plans.list.length) {
-    const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, plan: cleanPlan(x?.plan, true) }));
+    const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, ...(str(x?.id, 40) && { id: str(x.id, 40) }), plan: cleanPlan(x?.plan, true), ...Object.fromEntries(['want', 'seen'].filter((k) => isObj(x?.[k])).map((k) => [k, plain(x[k])])) }));
     const active = Number.isInteger(s.plans.active) && list[s.plans.active] ? s.plans.active : 0;
     list[active].plan = out.plan;
     out.plans = { active, list };

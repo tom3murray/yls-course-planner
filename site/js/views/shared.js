@@ -9,7 +9,8 @@ import { edit, entriesOf } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
 import { loadOld } from '../lib/old.js';
 import { keepFriend } from '../lib/friend.js';
-import { blank } from '../lib/store.js';
+import { AGAIN, blank } from '../lib/store.js';
+import { addPlan } from '../lib/plans.js';
 import { schoolYear, yearText } from '../components/history.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { totals, conflicts, withUnits } from '../lib/schedule.js';
@@ -124,6 +125,7 @@ function plan(el, { D, store, data }) {
   const canCopy = open.length > 0 || room.length > 0;
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
+  const placed = (s) => { const at = P.whereIn(s, D); return (e) => !!e.g && !AGAIN.test(D.group.get(e.g)?.title ?? '') && !!at(e.g)?.term; }; // it stands in some term of the student's own plan
   const copyRoom = (s) => { let n = 0; if (room.length) P.editRoom(s, D, (l) => { const at = P.whereIn(s, D); for (const e of room) if (!has(l, e) && !(e.g && at(e.g))) { l.push({ ...e }); n++; } }); return n; };
   const listed = (n) => (n ? ` ${n} ${n === 1 ? 'course' : 'courses'} joined your list “${P.ROOM}”.` : '');
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
@@ -131,26 +133,25 @@ function plan(el, { D, store, data }) {
   const intoMine = () => {
     let added = 0, listed_ = 0;
     const undo = store.update('plan', (s) => {
-      for (const t of open) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
+      const at = placed(s); for (const t of open) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e) && !at(e)) { mine.push({ ...e }); added++; } });
       listed_ = copyRoom(s);
     });
     toast(added || listed_ ? `${added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : ''}${listed(listed_)}`.trim() : 'Your plan already has all of these.', added || listed_ ? { label: 'Undo', onClick: () => { undo(); back(); } } : undefined); show();
   };
-  // A separate plan gets their later terms. Finished terms and next semester belong to the student and are the same in every plan.
+  // A version of its own gets their later terms and their "Want to take". Finished terms and next semester belong to the student and are the same in every version.
   const intoNew = () => {
-    const before = store.plansOf().list.length, undo = store.addPlan(data.name || (data.by ? `${whose(data.by)} plan` : 'Shared plan'), true);
-    if (store.plansOf().list.length === before) return toast('No room for another plan. Delete one first.');
-    const name = store.plansOf().list.at(-1).name, crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slot = store.schedOf(next).list.findIndex((x, i, l) => !x.picks.length && i !== store.schedOf(next).active);
-    let n = 0; const undo2 = store.update('plan', (s) => {
+    const crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slot = store.schedOf(next).list.findIndex((x, i, l) => !x.picks.length && i !== store.schedOf(next).active);
+    const undo = addPlan(data.name || (data.by ? `${whose(data.by)} plan` : 'Shared plan'), (s, setWant) => {
       for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
       for (const t of terms) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
       if (crns.length && slot >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[slot].picks = crns;
-      n = copyRoom(s);
+      setWant(); copyRoom(s);
     });
-    toast(`Saved as ${name}.${crns.length && slot >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); back(); } }); show();
+    if (!undo) return toast('No room for another plan. Delete one first.'); const { name } = store.plansOf().list.at(-1);
+    toast(`Saved as ${name}.${crns.length && slot >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, slot)}.` : ''}`, { label: 'Undo', onClick: () => { undo(); back(); } }); show();
   };
   const where = () => { // asked only of someone who has courses already: how many arrive, and what becomes of their own
-    const s = store.get(), at = P.whereIn(s, D), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !P.isTucked(e, all, D)).length; }, all = open.reduce((n, t) => n + count(t), 0), soon = data.plan[next] ? count(next) : 0, listed = room.filter((e) => !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, many = (n) => `${n} ${n === 1 ? 'course' : 'courses'}`;
+    const s = store.get(), at = P.whereIn(s, D), there = placed(s), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !there(e) && !P.isTucked(e, all, D)).length; }, all = open.reduce((n, t) => n + count(t), 0), soon = data.plan[next] ? count(next) : 0, listed = room.filter((e) => !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, many = (n) => `${n} ${n === 1 ? 'course' : 'courses'}`;
     if (!all && !listed) return intoMine();
     dialog('Copy into my plan', (close) => h('div.stack',
     h('p', [all && `${many(all)} you do not have yet will be added${soon ? `, ${soon === all ? '' : `${soon} of them `}to your ${termLabel(next)} schedule` : ''}.`, listed && `${many(listed)} will join your list “${P.ROOM}”.`, 'Nothing of yours is removed.'].filter(Boolean).join(' ')),

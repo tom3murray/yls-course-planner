@@ -125,7 +125,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     onKeydown: (e) => { if (e.key === 'Escape' && added === q.value) q.value = ''; if (e.key !== 'Enter') return; if (need) { e.preventDefault(); return q.value.trim() && body.querySelector('.pick-name')?.focus(); } // here Enter only leads to what was found. Nothing is added without its button // the search that led to a course is over, so Escape closes the window
        e.preventDefault(); if (q.value.trim()) { body.querySelector('li')?.querySelector('[data-add]')?.click(); added = q.value; q.focus(); q.select(); } } });
 
-  const box = h('div.pick-q', q), elsewhere = h('p.pick-other', btn('.link', 'Add research, a journal or other work', () => { close(); openCustom(term); }));
+  const box = h('div.pick-q', q), elsewhere = h('p.pick-other', btn('.link', 'Add research or other work', () => { close(); openCustom(term); }), !toWant && term > D.next && btn('.link', 'No year yet?', () => { close(); reopen({ term: ROOM, text: q.value }); }));
   function hold(fn) { // new results start right under the search field, which stays where it is however few they are
     const d = q.closest('dialog'); body.style.minHeight = d?.scrollTop > 0 ? d.clientHeight + 'px' : ''; fn(); const over = box.getBoundingClientRect().bottom - body.getBoundingClientRect().top; if (d && over > 0) d.scrollTop -= over;
   }
@@ -269,7 +269,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     mountIn(have, h('h3', mine.length ? 'Choose one of your classes, or write it on its own' : 'Write it on its own, or in one of the courses below'), h('ul.plan-pick.plan-have', mine.map(({ t, i, e, r, late }) => { const to = taken(t, i, e), paper = PAPER_IDS.includes(to); return h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${t === ROOM ? WANT : termLabel(t)}, ${r.year ? P.yearUnits(D.group.get(r.g), D) : P.rangeText(r.u, r.hi)}, ${r.write[need].short ? r.write[need].short.replace(/^./, (c) => c.toLowerCase()) : 'has a paper'}${to ? `. Counts for ${ONE_OF[to]}${paper ? ', and one paper meets one requirement' : ' now, and can meet only one'}` : ''}`), late && !paper && h('span.small.pick-misfit', lateText(fit()))), !paper && btn('', 'Count it', () => {
       const undo = change(t, i, (e) => { e.tag = need; if (e.u == null) Object.assign(e, enough(e.g)); }); finish(`${r.title} counts as your ${PAPER[need]}${t === ROOM || t >= D.next ? ', if the professor agrees' : ''}.`, undo); }, { 'aria-label': `Count ${r.title}` })); }), alone));
   }
-  draw(); ready();
+  if (x.text) q.value = x.text; draw(); ready();
   close = open(need ? LONG[need] ?? nameOf(item) : `Add to ${toWant ? P.ROOM : termLabel(term)}`, h('div.stack', need && intro, have, box, !need && elsewhere, body,
     h('div.plan-pickfoot', total, btn('.primary', 'Done', () => close()))), { wide: true });
 }

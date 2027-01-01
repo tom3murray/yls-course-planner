@@ -33,7 +33,7 @@ function canSave() { try { localStorage.setItem('yls-planner.probe', 'x'.repeat(
 async function wipe(store) {
   try { await removeEvals(); } catch {}
   try { for (const db of (await indexedDB.databases?.()) ?? []) if (/^yls/i.test(db.name)) indexedDB.deleteDatabase(db.name); } catch {}
-  store.replaceAll(store.blank());
+  store.replaceAll(store.blank()); try { sessionStorage.removeItem('yls-planner.undo'); } catch {}
   try { for (const k of Object.keys(localStorage)) if (/^yls/i.test(k)) localStorage.removeItem(k); } catch {}
   // A reload drops the in-memory undo history too.
   location.hash = '#/data'; location.reload();
