@@ -46,6 +46,8 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <link rel="modulepreload" href="js/lib/tones.js">
 <link rel="modulepreload" href="js/lib/honors.js">
 <!-- /modules -->
+<!-- With no script at work, this line in <main> shows itself. app.js replaces it. -->
+<style>.slow{visibility:hidden;margin:0;font-size:0;animation:late 0s 12s forwards}@keyframes late{to{visibility:visible;margin:0 0 16px;font-size:16px}}</style>
 <!-- data-later: not for the Schedule tab, so the first screen does not wait for it. js/app.js turns it on. Each keeps its place in the order here. -->
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/views/next.css">
@@ -82,7 +84,7 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <a href="#/courses" data-nav="courses"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.500C8 4 5.500 3.800 3 4v11.500c2.500-.2 5 0 7 1.500 2-1.500 4.500-1.700 7-1.500V4c-2.500-.2-5 0-7 1.500zM10 5.500V17"/></svg>Courses</a>
 <a href="#/plan" data-nav="plan"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg>My plan</a>
 </div></nav></header>
-<main id="main" tabindex="-1"><div class="page"><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
+<main id="main" tabindex="-1"><div class="page"><p class="slow">This is taking longer than it should. Reload the page, or try another browser. All classes are also on <a href="https://courses.law.yale.edu/">YLS:Courses</a>.</p><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel,.slow{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">About this site</a></div></footer>
 <nav class="more" id="more" popover aria-label="Menu"><a href="#/profs" data-nav="profs">Professors</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
 <script>

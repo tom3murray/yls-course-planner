@@ -24,7 +24,7 @@ import { descNode, descText } from '../lib/desc.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 import { honorsWords, noLimit } from '../lib/honors.js';
 import { gradeChoice } from '../lib/grading.js';
-import { loadSizes, sizesLoaded, sizesNote, sizeOf, smallGroup } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded, sizesNote, sizesOld, sizeOf, smallGroup } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { OTHERS, sizeRange, whoIn } from '../lib/usual.js';
 import { offYear, someYears, yearWords } from '../lib/regular.js';
@@ -109,7 +109,7 @@ export async function mount(el, { D, store, params }) {
   const ahead = [nextTermCode(next), nextTermCode(nextTermCode(next))];
   const guess = (t) => {
     if (!t) return h('td'); const { chance, who, size, each, small, some, grade } = laterWords(g, t, D), half = who && g.yl?.from && g.yl.from !== seasonOf(t), says = (name, n) => [name, ', ', h('b', sayEnrolled(n.replace(OTHERS, '')))]; // the classes of the others stand right below
-    return h('td', h('strong', chance), each ? each.map((x, i) => [i > 0 && h('br'), h('span', i > 0 && 'or ', says(x.text, x.size))]) : who && h('span', size ? [says(who, size), small && `, or ${small} in a small group`] : [who, sizesLoaded() && !/^Professor/.test(who) && ', enrollment not known yet']), grade && h('span', `, ${grade}`), (half || some) && [who && h('br'), h('span', half ? `For students who start in ${g.yl.from}` : some)]);
+    return h('td', h('strong', chance), each ? each.map((x, i) => [i > 0 && h('br'), h('span', i > 0 && 'or ', says(x.text, x.size))]) : who && h('span', size ? [says(who, size), small && `, or ${small} in a small group`] : [who, sizesLoaded() && !sizesOld(D) && !/^Professor/.test(who) && ', enrollment not known yet']), grade && h('span', `, ${grade}`), (half || some) && [who && h('br'), h('span', half ? `For students who start in ${g.yl.from}` : some)]);
   };
   // It stands on top of the record as one more school year, so that one reads down a column from what to expect to what was.
   const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));

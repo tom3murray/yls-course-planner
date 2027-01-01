@@ -7,6 +7,7 @@ const DAY = 864e5, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
 /** "3 hours ago". */
 export function ago(iso, now = clock()) {
   const m = Math.max(0, Math.floor((now - Date.parse(iso)) / 60000));
+  if (m >= 14 * 1440) return `on ${longDate(iso)}`; // nobody counts in hundreds of days
   return m < 2 ? 'just now' : m < 60 ? plural(m, 'minute') : m < 48 * 60 ? plural(Math.floor(m / 60), 'hour') : plural(Math.floor(m / 1440), 'day');
 }
 const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });

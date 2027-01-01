@@ -29,7 +29,7 @@ const met = (g, before, state, D, t) => {
 /** Courses the catalog says must come in an EARLIER term (or the same one, where it says that this is enough) and that the student has not placed by then. What is no course of ours, such as introductory economics, we cannot see, so it is always among them. */
 export function missingPre(o, state, D) {
   const g = D.group.get(o.g); if (!g?.pre?.length && !g?.base && !g?.know) return [];
-  const before = placed(o, state, D, g.near), need = [...(g.base ? [g.base] : []), ...(g.pre ?? [])], miss = need.filter((x) => D.group.has(x) && !met(x, before, state, D, o.t));
+  const before = placed(o, state, D, g.near), need = [...(g.base ? [g.base] : []), ...(g.pre ?? [])].filter((x) => D.group.has(x)), miss = need.filter((x) => !met(x, before, state, D, o.t)); // one that was last taught before core.json begins is asked of nobody
   return [...(g.preAny && miss.length < need.length ? [] : miss).map((x) => D.group.get(x)), ...(g.know ? [{ title: g.know }] : [])];
 }
 const placed = (o, state, D, near) => new Set(coursesIn(state, D).filter((x) => x.t < o.t || (near && x.t === o.t && x.g !== o.g)).map((x) => x.g));
@@ -43,7 +43,7 @@ export function preNote(o, state, D) {
 }
 // [course, one the student has, what a description says of the two].
 const PR = 'property-and-regulation', SAME = 'Covers much the same as', FIT = 'federal-income-taxation', OVER = [['property', PR, SAME], [PR, 'property', SAME], [FIT + '-business-and-finance-basics', FIT, 'Not open to those who have taken']];
-const overlap = (o, state, D) => OVER.filter((x) => x[0] === o.g).map(([g, other, words]) => { const at = (k) => coursesIn(state, D).find((x) => x.g === k)?.t, t = at(other); return t && t <= (at(g) ?? t) ? `${words} ${D.group.get(other).title}` : ''; })[0] ?? '';
+const overlap = (o, state, D) => OVER.filter((x) => x[0] === o.g && D.group.has(x[1])).map(([g, other, words]) => { const at = (k) => coursesIn(state, D).find((x) => x.g === k)?.t, t = at(other); return t && t <= (at(g) ?? t) ? `${words} ${D.group.get(other).title}` : ''; })[0] ?? '';
 /** The other half that must be taken in the same term. Several results are alternatives: any one is enough. picks: crns or offerings. */
 export function missingPair(o, picks, D) {
   if (!o.pair?.length) return []; const have = new Set((picks ?? []).map((x) => x?.crn ?? x));

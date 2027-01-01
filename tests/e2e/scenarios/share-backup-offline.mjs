@@ -188,7 +188,7 @@ export default {
     for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
   },
   async 'second visit works with the server gone'(t) {
-    const own = await t.startServer();
+    const own = await t.startServer(0, { SEND_DATE: '1' });
     try {
       const s = await t.open({ base: own.base, state: seeded() });
       await s.page.goto(own.base + '?sw'); await t.ready(s.page);
