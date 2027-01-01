@@ -144,3 +144,27 @@ test('a replacement and a backup know what the lost class was for', { skip: N !=
   const pr = one(/^Professional Responsibility/), evidence = one(/^Federal Income Tax/), state = student(2, { [`${y0 - 1}03`]: [{ g: crimG }] }), mine = [pr, admin, evidence, one(/^International Law$/)].filter(Boolean); state.sched[N] = { active: 0, list: [{ name: 'A', picks: mine.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] };
   const r = buildSchedules({ D, state, choices: { closed: true }, keep: mine.filter((o) => o !== pr).map((o) => o.crn), backup: [pr.crn] }), open = all.some((o) => o !== pr && o.en === 'open' && o.req.includes('pr') && !mine.some((x) => x !== pr && hit(x, o))); assert.ok(r.length); if (open) assert.ok(r[0].crns.map(of).some((o) => o.req.includes('pr')), 'the requirement that was lost is met again');
 });
+test('the first schedule is one a sensible adviser would show a 1L: 12 to 15 units, Criminal Law, at most three exams', { skip: N !== '202701' }, () => {
+  for (const sizes of [E, null]) { useSizes(sizes); for (const closed of [true, false]) for (const wish of [{}, { off: [5] }, { from: 600 }, ...(sizes ? [{ size: 'large' }] : []), { papers: true }, { units: [15, 16] }]) for (const words of [[], ['Parrillo'], ['corporate'], ['history']]) {
+    const [r, ...rest] = buildSchedules({ D, state: student(1), choices: { closed, ...wish }, topics: words.map(topic) }), at = JSON.stringify({ closed, wish, words }); assert.ok(r, at);
+    assert.ok(r.units >= 12 && r.units <= 15 && r.exams + r.either <= 3 + (wish.papers ? r.either : 0), `${r.units} units, ${r.exams} exams: ${at}`); assert.ok(r.crns.some((k) => isCrim(of(k))), at); assert.notEqual(r.label, 'Most units', at); assert.ok(rest.length, at);
+  } }
+  useSizes(E);
+});
+test('a wish for credit/fail, papers or no exam is followed in every schedule, and its opposite is not', { skip: N !== '202701' }, () => {
+  useSizes(E); const go = (word) => buildSchedules({ D, state: student(1), choices: { closed: true }, topics: [{ word, work: true, crns: S.well(N, word).map((o) => o.crn) }] }).map((r) => r.crns.map(of)), cf = (l) => l.filter((o) => o.gm === 3).length;
+  for (const word of ['credit/fail', 'pass/fail']) { const r = go(word); assert.equal(r.length, 3); for (const l of r) { assert.ok(cf(l) >= 2, l.map((o) => o.title).join()); assert.ok(l.reduce((k, o) => k + (o.gm === 3 ? 0 : o.u), 0) >= 9, 'the second term needs 9 graded units'); } }
+  for (const l of go('no exam')) assert.ok(l.filter(exam).length <= 2); for (const l of go('not credit/fail')) assert.equal(cf(l), 0); assert.ok(!(S.well(N, 'no papers') ?? []).some((o) => /Paper Required/.test(o.ev)), 'not the opposite');
+});
+test('each backup follows the interest, or says that it does not', { skip: N !== '202701' }, () => {
+  useSizes(E); const one = (re, p = /./) => all.find((o) => re.test(o.title) && p.test(o.prof.join())), crim = one(/^Criminal Law and/, /Kahan/), go = (picks, word) => { const state = student(1); state.sched[N] = { active: 0, list: [{ name: 'A', picks: picks.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; return buildSchedules({ D, state, choices: { closed: true }, keep: [crim.crn], backup: picks.filter((o) => o !== crim).map((o) => o.crn), topics: [topic(word)] }); };
+  const dot = go([crim, one(/^International Law$/), one(/^Property and/)], 'Parrillo'); assert.equal(dot.length, 3); for (const r of dot) assert.ok(r.crns.some((k) => /Parrillo/.test(of(k).prof.join())), r.label);
+  const con = go([crim, one(/^Property and/), one(/^Advanced Constitutional Law: F/), one(/^Advanced Constitutional Law: A/)], 'constitutional'), t = topic('constitutional'); assert.ok(con.some((r) => /^Nothing for “constitutional” that is open to anyone fits here\./.test(r.line)));
+  for (const r of con) assert.equal(/Nothing for|Goes without/.test(r.line), !r.crns.some((k) => t.crns.includes(k)), r.line); assert.ok(con.some((r) => / or Advanced Constitutional Law: Federalism and Separation of Powers$/.test(r.label)), 'a name with “and” in it stays whole');
+});
+test('a replacement follows the answers in the builder, or says which one it breaks', { skip: N !== '202701' }, () => {
+  useSizes(E); const one = (re, p = /./) => all.find((o) => re.test(o.title) && p.test(o.prof.join())), elect = one(/^Election Law/), crim = one(/^Criminal Law and/, /Kahan/), state = student(1); state.sched[N] = { active: 0, list: [{ name: 'A', picks: [crim, one(/^Negotiating Prof/), elect].map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; setResult(state, D, elect, 'out');
+  const ask = { D, state, target: elect, near: S.alike([elect.g]) }, wishes = { exams: 1, papers: true, off: [5] }; assert.ok(replacements(ask).some((x) => exam(x.o) && !choice(x.o)), 'without the wish there is an exam');
+  for (const x of replacements({ ...ask, wishes })) { assert.ok(!exam(x.o) || choice(x.o), x.o.title); assert.ok(x.o.m.every((m) => m[0] !== 5)); assert.deepEqual(x.against, []); }
+  for (const x of replacements({ ...ask, wishes, max: 99 })) assert.equal(x.against.length > 0, (exam(x.o) && !choice(x.o)) || x.o.m.some((m) => m[0] === 5), x.o.title);
+});

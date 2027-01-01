@@ -1,5 +1,5 @@
 // What only a phone does: css/phone.css and lib/phone.js.
-import { assert, nav, stateOf, next, seeded } from '../helpers.mjs';
+import { assert, nav, stateOf, next, nextOfferings, seeded } from '../helpers.mjs';
 
 const touch = async (page) => { const c = await page.context().newCDPSession(page); return (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); };
 const tests = {
@@ -45,6 +45,11 @@ const tests = {
       for (const r of ['next', 'courses', 'plan', 'bid', 'data']) { await nav(p, r); assert.deepEqual(await small('input,select,textarea', 16), [], r); }
       await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course/ }).first().tap(); await p.getByRole('dialog').getByRole('searchbox').waitFor(); assert.notEqual(await p.evaluate(() => document.activeElement.localName), 'input');
     }
+  },
+  async 'a class in the week says when it ends, on a phone too'(t) {
+    const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), l = [pick(/^Evidence$/), pick(/^Criminal Law and Admin/), pick(/^Property and Reg/)], state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: l.map((o) => o.crn) }] } } };
+    for (const width of [390, 340]) { const s = await t.open({ width, height: 844, state }); await s.goto(''); await s.page.locator('.week-start').first().waitFor();
+      for (const b of await s.page.locator('.week-start').all()) { assert.match((await b.innerText()).replace(/\n/g, ''), /^\d+:\d\d–\d+:\d\d$/, String(width)); assert.ok(await b.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'nothing is cut off'); } await s.close(); }
   },
   async 'no sheet can be pushed sideways'(t) {
     const state = seeded(); const s = await t.open({ width: 390, height: 844, state }), p = s.page, d = p.locator('dialog[open]'), still = async (what) => { await d.waitFor(); await p.waitForTimeout(250); assert.deepEqual(await d.evaluate((e) => { e.scrollLeft = 50; return [e.scrollLeft, e.scrollWidth - e.clientWidth]; }), [0, 0], what); await p.keyboard.press('Escape'); await p.waitForFunction(() => !history.state?.dlg); };
