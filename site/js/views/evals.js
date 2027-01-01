@@ -2,50 +2,59 @@
 // #/evals/<words> opens with a search, for the links on course and professor pages.
 import { h, mountIn } from '../lib/dom.js';
 import { andList, surnames, termLabel } from '../lib/format.js';
-import { lineOf } from '../lib/filters.js';
-import { loadEvals } from '../lib/evals.js';
-import { findPages, pageFor, pagesOfCourse, posted } from '../lib/evalpages.js';
+import { lineOf, wholeOf } from '../lib/filters.js';
+import { evalsLoaded, loadEvals } from '../lib/evals.js';
+import { findPages, gapOf, pagesFor, posted } from '../lib/evalpages.js';
 import { makeSearch } from '../lib/search.js';
-import { roomOf } from '../lib/planops.js';
-import { lastSize, loadSizes, sizesLoaded } from '../lib/sizes.js';
-import { picksOf } from '../lib/store.js';
+import { ROOM, fullName, roomOf } from '../lib/planops.js';
+import { lastSize, loadSizes, sizeOf, sizesLoaded } from '../lib/sizes.js';
+import { picksOf, schedOf } from '../lib/store.js';
 import { evalsKept, evalsLink, pageLink, ratingWords } from '../components/evals.js';
 
-const SHOWN = 8, view = { q: '' };
+const SHOWN = 8, EACH = 3, view = { q: '' };
 
 export function mount(el, { D, store, params }) {
   view.q = params[0] ?? '';
-  const search = makeSearch(D), box = h('div.evals-found'), said = h('p.sr-only', { role: 'status' }); let all = false;
-  const named = (o, list) => `${surnames(o.prof) || 'Professor not posted'}, ${termLabel(o.t)}`.concat(list.some((x) => x !== o && x.t === o.t && String(x.prof) === String(o.prof)) ? `, section ${o.sec}` : '');
-  const link = (o, _, list) => h('li', pageLink(o, named(o, list)), !posted(o.t) ? h('small', 'May not be posted yet') : ratingWords(o) && h('small', ratingWords(o)));
-  const row = (title, list) => h('div.evals-row', h('h3', title), h('ul', { role: 'list' }, list.map(link)));
-  // Before a search: the student's own classes of next semester, each with what comes closest to it.
-  const mine = () => [...new Set(picksOf(D.next).map((c) => D.offering.get(`${D.next}-${c}`)).filter(Boolean).map((o) => lineOf(o, D)))].map((o) => [o, pageFor(o, D)]);
-  // Without any: the courses of their plan, and for a new visitor the largest classes of next semester, so that the page shows at once what it is for.
-  function others() {
-    const s = store.get(), plan = [...new Set([...Object.entries(s.plan).flatMap(([t, l]) => (t > D.next ? l : [])), ...roomOf(s, D)].map((e) => e.g))].map((g) => D.group.get(g)).filter(Boolean).map((g) => [g.title, pagesOfCourse(g, D).slice(0, 2)]).filter(([, l]) => l.length);
-    if (plan.length) return ['For the courses in your plan', plan];
-    const size = (o) => lastSize(o, D)?.n ?? 0, seen = new Set(), large = (D.byTerm.get(D.next) ?? []).filter((o) => !o.hid && !o.req.includes('first')).sort((a, b) => size(b) - size(a)).filter((o) => !seen.has(o.g) && seen.add(o.g)).slice(0, 6); // a course by its largest class
-    return sizesLoaded() ? [`For the largest ${termLabel(D.next)} classes`, null, large.map((o) => [o, pageFor(o, D)])] : ['', []];
+  const search = makeSearch(D), next = termLabel(D.next), box = h('div.evals-found'), said = h('p.sr-only', { role: 'status' }), none = h('span', 'No ratings are shown here. '); let all = false;
+  // One link: who and when, and under it how large the class was.
+  const link = (x, text, where, now) => { const n = sizeOf(x, D)?.n, l = [where, n > 0 && `${n} enrolled`, now, !posted(x.t) && 'may not be posted yet'].filter(Boolean).join(', '), r = ratingWords(x); return h('li', pageLink(x, text), l && h('small', l.replace(/^./, (c) => c.toUpperCase())), r && h('small', r)); };
+  const row = (title, who, links) => h('div.evals-row', h('div', h('h3', title), who && h('p.muted', who)), h('ul', { role: 'list' }, links));
+
+  // Before a search: what the student is deciding about, each course once. o: a class of next semester, or {g, title, prof} of a course in the plan, with the professor hoped for.
+  function lists() {
+    const s = store.get(), seen = new Set(), once = (l) => l.filter((o) => o && !seen.has(o.g) && seen.add(o.g));
+    const classes = (crns) => once(crns.map((c) => D.offering.get(`${D.next}-${c}`)).filter(Boolean).map((o) => { const l = lineOf(o, D), w = wholeOf(l, D); return { ...l, name: w.half ? w.title : l.title }; }));
+    const courses = (l) => once(l.filter((e) => D.group.has(e.g)).map((e) => ({ g: e.g, title: D.group.get(e.g).title, name: fullName(D.group.get(e.g), D), prof: [e.prof ?? []].flat() })));
+    const mine = [[`For your ${next} classes`, classes(picksOf(D.next))], ['For your other versions', classes(schedOf(D.next).list.flatMap((v) => v.picks))],
+      ['For the courses in your plan', courses(Object.keys(s.plan).filter((t) => t > D.next).sort().flatMap((t) => s.plan[t]))], [`For your list “${ROOM}”`, courses(roomOf(s, D))]].filter(([, l]) => l.length);
+    if (mine.length || !sizesLoaded()) return mine;
+    const size = (o) => lastSize(o, D)?.n ?? 0; // a new visitor sees at once what the page is for
+    return [[`For the largest ${next} classes`, once((D.byTerm.get(D.next) ?? []).filter((o) => !o.hid && !o.req.includes('first')).sort((a, b) => size(b) - size(a))).slice(0, 6)]];
   }
-  // The closest page for each class: of its professor, if need be in another course, else of whoever taught it before. A class without any is named.
-  const near = (title, all) => { const own = all.map(([o, x]) => [o, x ?? pagesOfCourse(D.group.get(o.g) ?? { off: [] }, D)[0]]), l = own.filter(([, x]) => x), none = own.filter(([, x]) => !x).map(([o]) => o.title); return [h('h2', title), l.map(([o, x]) => h('div.evals-row', h('h3', o.title), h('ul', { role: 'list' }, h('li', pageLink(x), x.g !== o.g ? h('small', `In ${x.title}`) : !x.prof.some((n) => o.prof.includes(n)) && h('small', 'Another professor'))))), none.length > 0 && h('p.muted.small', `None that we know of: ${andList(none)}.`)]; };
+  // Who teaches it, and that a name among the links is not theirs because they have none in this course.
+  const who = (o) => { const gap = gapOf(o, D), names = o.prof.length > 3 ? surnames(o.prof) : andList(o.prof); return gap === 'none' ? `${names}: none for this course since ${D.terms[0].label}` : gap ? `${names}: ${termLabel(gap)} may not be posted yet` : names; };
+  function group([title, l]) {
+    const found = l.map((o) => [o, pagesFor(o, D)]), without = found.filter(([, p]) => !p.length).map(([o]) => o.name ?? o.title);
+    const now = (x) => x.prof.some((n) => D.group.get(x.g).off.some((y) => y.t === D.next && !y.hid && y.prof.includes(n)));
+    return [h('h2', title), found.filter(([, p]) => p.length).map(([o, p]) => row(o.title, who(o), [
+      p.slice(0, EACH).map(({ x, other, elsewhere }) => link(x, undefined, elsewhere && `In ${x.title}`, other && now(x) && `also teaches it in ${next}`)),
+      p.length > EACH && h('li', h('a', { href: '#/evals/' + encodeURIComponent(o.title), 'aria-label': `More classes: evaluations of ${o.title}` }, 'More classes'))])),
+      without.length > 0 && h('p.muted.small', `None that we know of: ${andList(without)}.`)];
+  }
   function draw() {
-    const q = view.q.trim();
-    if (!q && !picksOf(D.next).length) { const [title, l, large] = others(); said.textContent = ''; return mountIn(box, large ? near(title, large) : l.length > 0 && [h('h2', title), l.map(([name, list]) => row(name, list))]); }
-    if (!q) {
-      const own = mine(); said.textContent = ''; return mountIn(box, own.length > 0 && near(`For your ${termLabel(D.next)} classes`, own));
-    }
+    const q = view.q.trim(); none.hidden = evalsLoaded();
+    if (!q) { said.textContent = ''; return mountIn(box, lists().map(group)); }
     const found = findPages(search, q, D), more = found.length - SHOWN;
+    const named = (o, list) => `${surnames(o.prof) || 'Professor not posted'}, ${termLabel(o.t)}`.concat(list.some((x) => x !== o && x.t === o.t && String(x.prof) === String(o.prof)) ? `, section ${o.sec}` : '');
     said.textContent = found.length ? `${found.length} ${found.length === 1 ? 'course' : 'courses'}` : '';
-    mountIn(box, found.length ? (all ? found : found.slice(0, SHOWN)).map((x) => row(x.title, x.list)) : h('p', { role: 'status' }, `No finished class since ${D.terms[0].label} matches.`),
-      !all && more > 0 && h('button.btn', { type: 'button', onClick: () => { all = true; draw(); const next = box.querySelectorAll('.evals-row')[SHOWN]; next?.querySelector('a')?.focus(); } }, `Show ${more} more`));
+    mountIn(box, found.length ? (all ? found : found.slice(0, SHOWN)).map((x) => row(x.title, '', x.list.map((o) => link(o, named(o, x.list))))) : h('p', { role: 'status' }, `No finished class since ${D.terms[0].label} matches.`),
+      !all && more > 0 && h('button.btn', { type: 'button', onClick: () => { all = true; draw(); const first = box.querySelectorAll('.evals-row')[SHOWN]; first?.querySelector('a')?.focus(); } }, `Show ${more} more`));
   }
   const input = h('input.input', { type: 'search', 'aria-label': 'Course or professor', placeholder: 'Course or professor', autocomplete: 'off', value: view.q, onInput: () => { view.q = input.value; all = false; draw(); } });
   el.append(h('div.page.evals', h('h1', { tabindex: '-1' }, 'Course evaluations'),
-    h('p', 'Each link opens a class’s evaluations on Yale’s site, after you sign in. Clinics and reading groups rarely have any.'),
+    h('p', none, 'Each link opens what students said about that class, on Yale’s site, after you sign in.'),
     input, said, box,
-    h('p.muted.small.evals-after', 'If signing in leads elsewhere, press the link again, or ', evalsLink('search Yale’s site'), '.'),
+    h('p.muted.small.evals-after', 'Clinics and reading groups rarely have any. If signing in leads elsewhere, press the link again, or ', evalsLink('search Yale’s site'), '.'),
     evalsKept()));
   draw(); if (!sizesLoaded()) loadSizes().then(draw, () => {}); loadEvals().then((ok) => ok && draw()); addEventListener('evals-changed', draw);
   return { unmount() { removeEventListener('evals-changed', draw); } };

@@ -1,5 +1,5 @@
 // What the plan takes from the record: yearlong courses hold two terms, a paper depends on the professor, units follow the professor.
-import { assert, stateOf } from '../helpers.mjs';
+import { data, assert, stateOf } from '../helpers.mjs';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
 const ELL = 'employment-and-labor-law', plan = { 202703: [{ g: 'antitrust', tag: 'saw', prof: 'Alvin Klevorick' }], 202801: [{ g: 'history-of-the-common-law', tag: 'sp' }, { g: ELL }], 202803: [{ g: 'business-organizations', prof: 'Roberta Romano' }] };
@@ -37,8 +37,20 @@ export default {
       await s.goto('course/federal-courts'); await p.locator('.course-secs').waitFor(); assert.match(await p.locator('.course-side').innerText(), /graded/); assert.deepEqual(s.problems, []); await s.close();
     }
   },
+  async 'Course evaluations has the schedule, the other versions, the plan and the list, each course once, and says the same as the class details'(t) {
+    const offs = data.offerings.filter((o) => o.t === data.next && !o.hid), one = (title, prof) => offs.find((o) => o.title === title && (!prof || o.prof.includes(prof))), gid = (title) => data.groups.find((g) => g.title === title).id;
+    const a = one('Remedies', 'Garrett West'), b = one('Environmental Law and Policy'), state = { v: 1, profile: { start: '202503', grad: '202801' }, interest: { [gid('Antitrust')]: 'want' }, plan: { 202703: [{ g: gid('Evidence') }], 202801: [{ g: gid('Evidence') }] }, sched: { [data.next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }, { name: 'B', picks: [a.crn, b.crn] }, { name: 'C', picks: [] }] } } };
+    for (const width of [1366, 390]) {
+      const s = await t.open({ width, height: 860, state }), p = s.page; await s.goto('evals'); await p.locator('.evals-row').first().waitFor();
+      assert.deepEqual(await p.locator('.evals-found h2').allInnerTexts(), ['For your Spring 2027 classes', 'For your other versions', 'For the courses in your plan', 'For your list “Want to take”']);
+      assert.deepEqual(await p.locator('.evals-found h3').allInnerTexts(), ['Remedies', 'Environmental Law and Policy', 'Evidence', 'Antitrust']);
+      const links = (sel) => p.locator(sel).evaluateAll((l) => l.map((x) => x.href)), here = await links('.evals-row:first-of-type a[target=_blank]');
+      await s.goto('next'); await p.getByRole('button', { name: /^Remedies/ }).first().click(); await p.locator('.evals-line a').first().waitFor(); assert.deepEqual(await links('.evals-line a[target=_blank]'), here.slice(0, 2), 'the other professor is named there too');
+      assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
   async 'without a schedule, Course evaluations names the largest classes, each by its largest section'(t) {
     const s = await t.open({ width: 1440, height: 900 }), p = s.page; await s.goto('evals'); await p.getByRole('heading', { name: /^For the largest/ }).waitFor(); const rows = await p.locator('.evals-row').allInnerTexts();
-    assert.equal(rows.length, 6); assert.ok(rows.some((x) => /^Business Organizations\s+Sanga/.test(x)), rows.join()); assert.ok(rows.some((x) => /Another professor/.test(x))); await s.close();
+    assert.equal(rows.length, 6); assert.ok(rows.some((x) => /^Business Organizations\s+Sarath Sanga\s+Sanga, \w+ \d+\s+\d+ enrolled/.test(x)), rows.join()); assert.ok(rows.some((x) => /: none for this course since Fall 2023/.test(x)), 'a professor without any is not mistaken for the one who has'); assert.match(await p.locator('main').innerText(), /No ratings are shown here\./); await s.close();
   },
 };

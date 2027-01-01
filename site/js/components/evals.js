@@ -1,6 +1,6 @@
 import { h, toast } from '../lib/dom.js';
 import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, removeEvals, average } from '../lib/evals.js';
-import { EVALS_URL, evalPage, hasPage, pagesOfCourse, pagesOfProf, pageFor } from '../lib/evalpages.js';
+import { EVALS_URL, evalPage, hasPage, pagesOfCourse, pagesOfProf, pagesFor } from '../lib/evalpages.js';
 import { surnames, termLabel } from '../lib/format.js';
 
 loadEvals(); // fires `evals-changed` if this browser already holds evaluations
@@ -34,11 +34,10 @@ const SHOWN = 3;
 const line = (list, text, q, more) => list.length > 0 && h('p.evals-line.no-print', 'Student evaluations (Yale sign-in): ', list.slice(0, SHOWN).map((o, i) => [i ? '; ' : '', pageLink(o, text(o))]), list.length > SHOWN && ['; ', h('a', { href: '#/evals/' + encodeURIComponent(q), 'aria-label': `More classes: evaluations of ${q}` }, 'more classes')], more);
 export const courseEvals = (g, D) => line(pagesOfCourse(g, D), (o) => `${surnames(o.prof)}, ${termLabel(o.t)}`, g.title);
 export const profEvals = (p, D) => line(pagesOfProf(p, D), (o) => `${o.title}, ${termLabel(o.t)}`, p.name, p.off.some((o) => o.t < D.next && o.prof.length && !hasPage(o, D)) && '. Clinics and reading groups rarely have any.');
-/** For one class of next semester or the past: its professor's latest evaluations, in this course if there are any. */
+/** For one class of next semester or the past: its professor's latest evaluations. Where they have none in this course, whoever taught it last is named too. */
 export function classEvals(o, D) {
-  const x = pageFor(o, D); if (!x) return null;
-  const who = surnames(x.prof.filter((n) => o.prof.includes(n)));
-  return line([x], () => `${who}${x.g === o.g ? '' : ` in ${x.title}`}, ${termLabel(x.t)}`);
+  const all = pagesFor(o, D), l = all.slice(0, all[0]?.elsewhere ? 2 : 1), who = ({ x, other }) => surnames(other ? x.prof : x.prof.filter((n) => !o.prof.length || o.prof.includes(n)));
+  return line(l.map((p) => p.x), (x) => { const p = l.find((y) => y.x === x); return `${who(p)}${p.elsewhere ? ` in ${x.title}` : ''}, ${termLabel(x.t)}`; });
 }
 
 /** Ratings that a student loaded before 2027, when this site still took them: how many, and the way to delete them. Empty for everyone else. */

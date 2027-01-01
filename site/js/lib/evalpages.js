@@ -27,6 +27,19 @@ export function pageFor(o, D, today) {
   return mine.find((x) => x.id === o.id) ?? mine.find((x) => x.g === o.g) ?? mine[0] ?? null;
 }
 
+/** What to read before one decides on a class, for the evaluations page and the class details alike: the page of its own professor first, then the latest of each other professor of the course.
+ *  o: a class, or {g, prof} for a course in the plan. other: someone else taught it. elsewhere: its professor, in another course. */
+export function pagesFor(o, D, today) {
+  const own = pageFor(o, D, today), g = D.group.get(o.g), theirs = (x) => x.prof.some((n) => o.prof.includes(n));
+  return [...(own ? [{ x: own, other: false, elsewhere: own.g !== o.g }] : []), ...(g ? pagesOfCourse(g, D, today) : []).filter((x) => !theirs(x)).map((x) => ({ x, other: o.prof.length > 0, elsewhere: false }))];
+}
+
+/** Whether the professors of o have no page for this very course: '' when they do, else the term they taught it that is not posted yet, else 'none'. */
+export function gapOf(o, D, today) {
+  const l = (D.group.get(o.g)?.off ?? []).filter((x) => hasPage(x, D) && x.prof.some((n) => o.prof.includes(n)));
+  return !o.prof.length || l.some((x) => posted(x.t, today)) ? '' : l.sort(newest)[0]?.t ?? 'none';
+}
+
 const starts = (text, w) => norm(text).split(' ').some((x) => x.startsWith(w));
 /** What a search finds: [{title, list}], one for each course, its classes newest first and those not posted yet last. A professor's name leaves only their classes. */
 export function findPages(search, q, D, today) {

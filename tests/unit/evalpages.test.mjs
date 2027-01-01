@@ -31,3 +31,11 @@ test('a search by professor leaves only their classes, with a course name too', 
   for (const q of [name, 'business organizations ' + name]) { const l = all(q); assert.ok(l.length); assert.ok(l.every((x) => x.prof.some((n) => n.toLowerCase().includes(name))), q); }
   assert.ok(new Set(all('business organizations').map((x) => x.prof[0])).size > 1); assert.deepEqual(all('zzzzqq'), []);
 });
+test('a class has a page whenever anyone taught the course, its own professor first, and a gap is said only when there is one', () => {
+  for (const o of D.offerings.filter((x) => x.t === D.next)) {
+    const l = ep.pagesFor(o, D, late), same = (x) => x.g === o.g && x.prof.some((n) => o.prof.includes(n)), g = D.group.get(o.g);
+    if (ep.pagesOfCourse(g, D, late).length) assert.ok(l.length, o.title);
+    assert.ok(l.slice(1).every((p) => !same(p.x)), o.title); assert.equal(new Set(l.map((p) => p.x.id)).size, l.length);
+    if (o.prof.length) assert.equal(ep.gapOf(o, D, late) === '', l.some((p) => same(p.x)), o.title);
+  }
+});
