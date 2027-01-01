@@ -5,6 +5,7 @@ import { andList, meets, units, chance, termLabel, nextTermCode, seasonOf, workW
 import { backLink } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
+import { honorsTerm } from '../components/term.js';
 import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepane.js';
 import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
@@ -36,7 +37,7 @@ const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a 
 function classFacts(o, D, usual) {
   const all = wholeOf(o, D), u = units(all).replace('–', ' to '), seats = seatsOf(o, D), rating = evalsLoaded() && evalFor(o)?.rating, w = honorsWords(o, sizeOf(o)), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
   const honors = w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? `graded${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && limited && 'no limit on Honors';
-  const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper' : workWords(o).toLowerCase()), o.en !== usual.en && (enrollWords(o.en) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
+  const other = [!usual.units?.startsWith(u) && u, workWords(o) !== usual.work && (workWords(o) === 'None' ? 'no exam or paper listed' : workWords(o).toLowerCase()), o.en !== usual.en && (enrollWords(o.en) || 'clinic'), honors, seats && seats !== usual.seats && `${seats} ${seats === 1 ? 'seat' : 'seats'}`, rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean).join(', ');
   return h('div.course-facts', h('p', all.m.length ? meets(all.m).split('; ').map((x, i) => [i > 0 && '; ', x.split(/ (?=\d)/).map((y, k) => [k > 0 && ' ', h('span', y)])]) : 'No set time'), other && h('p', other[0].toUpperCase() + other.slice(1)));
 }
 /** What to expect of a course in a term after the catalog's last: {chance, who: 'Probably Dan Kahan', size: '16 to 34 enrolled', each, small: '15 to 18', some: 'Offered 3 of the last 4 springs'}. Each name has the size of that professor's own
@@ -83,7 +84,7 @@ export async function mount(el, { D, store, params }) {
     const box = h('li'), names = o.prof.length > 4 ? [...o.prof.slice(0, 3).map(profLink), `${o.prof.length - 3} others`] : o.prof.map(profLink);
     box.paint = () => {
       const on = isOn(o), f = otherHalf(o, D), had = box.contains(document.activeElement), notes = on ? [] : notesOf(o, ctx), swap = !on && swapFor(o, ctx), any = listed.some(isOn);
-      mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), f ? [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('p', `${k}: ${x.m.length ? meets(x.m) : 'no set time'}`)) : h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')), fixed(o).map((x) => h('p', x)), !sameWay() && way(o) && h('p', way(o)),
+      mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), f ? [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('p', `${k}: ${x.m.length ? meets(x.m) : 'no set time'}`)) : h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o, D)].filter(Boolean).join('. ')), fixed(o).map((x) => h('p', x)), !sameWay() && way(o) && h('p', way(o)),
         notes.filter((n) => n.k !== 'twin').map((n) => h('p' + (n.soft ? '' : '.course-note'), n.text)), // the button names the section it replaces
         on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn', { type: 'button', onClick: () => { if (f) return wholeToggle(o, ctx, false); const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
           : h('button.btn' + (any || listed.length > 1 || (g.yl?.from && g.yl.from !== seasonOf(next)) ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => addToSchedule(o) }, 'Add to schedule'));
@@ -109,7 +110,7 @@ export async function mount(el, { D, store, params }) {
       o.prof.forEach((n, i) => { const x = box.querySelectorAll('.hg-who>*')[i], id = profId(n, D); if (x && D.prof.has(id)) x.replaceWith(h('a' + (o.prof.length > 2 ? '.is-team' : ''), { href: '#/prof/' + encodeURIComponent(id), 'aria-label': n }, x.textContent)); });
     }
     if (!tracks.length) grid.tHead.after(estimate()); mountIn(record, grid); if (key) [...record.querySelectorAll('a')].find((a) => a.getAttribute('href') === key)?.focus({ preventScroll: true });
-    usual.textContent = [most.text, !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn]))].filter(Boolean).join(' '); // the rules of a listed class stand with its button
+    mountIn(usual, honorsTerm([most.text, !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn]))].filter(Boolean).join(' '))); // the rules of a listed class stand with its button
   };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };
@@ -152,7 +153,7 @@ export async function mount(el, { D, store, params }) {
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
     h('div.course-cols', first && what,
       h('section', record, h('div.course-lede', usual, facts), courseEvals(g, D)),
-      h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
+      h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not offered'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
       !first && what,
       h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'My note')), note)))));

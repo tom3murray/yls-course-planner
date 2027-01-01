@@ -5,30 +5,39 @@ import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
 import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
-import { yearWords } from '../lib/regular.js';
+import { regularWords, yearWords } from '../lib/regular.js';
 import { yearUnits } from '../lib/planops.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
-import { wayIn, bidsOf } from '../lib/bids.js';
+import { asksFor, wayIn, bidsOf } from '../lib/bids.js';
 import { clashesWith, examIssues } from '../lib/schedule.js';
-import { SAYS, term } from './term.js';
+import { SAYS, honorsTerm, term } from './term.js';
 import { profLinks, picksIn, nameOf, wantSizes, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
-import { catchesOf, notesOf } from '../lib/catches.js';
+import { catchesOf, notesOf, wayOf } from '../lib/catches.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && !o.ex?.e && 'you choose the day', /remote/i.test(o.ex?.d ?? '') && 'taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
 /** What the catalog leaves open about an exam, said here once. text: the description, which now and then says it. */
 const examRest = (o, text) => { const t = String(text ?? '').replace(/<[^>]+>/g, ' '), hours = o.ex?.h > 0 && o.ex.h <= 12 && String(o.ex.h).replace('.5', '½'); // some entries give the whole window as the length
   return /\b(hours?|take-?home|open[- ]book|closed[- ]book|in-class)[^.]{0,60}\bexam|\bexam(ination)?\b[^.]{0,60}\b(hours?|take-?home|open[- ]book|closed[- ]book|in class)\b/i.test(t) ? 'The description says more about it' : hours ? `${hours} hours. Not posted: open book or not` : 'Not posted: its length, open book or not'; };
-/** Who can enroll and how many seats there are in all. For the coming term the way in stands above (wayIn in lib/bids.js). seats: "40 seats", or ''. */
-const enrollLine = (o, seats, next) => (next && o.en === 'clinic' ? seats : o.en === 'limited' ? `${seats || 'Limited seats'}, given mostly by rank in bidding` : [o.en === 'permission' ? 'The professor chooses who gets in' : ENROLL[o.en] ?? o.en, seats].filter(Boolean).join(', ')) + (next && seats && o.en !== 'limited' ? ' in all' : '');
+/** Who can enroll, how many seats there are in all, and what one sends along. seats: a number, or nothing. html: the description, while one can still ask. When and whom to ask stands above (wayIn in lib/bids.js). */
+const enrollLine = (o, seats, next, html) => { const how = next && o.en === 'clinic' ? '' : o.en === 'permission' ? 'Needs the professor’s permission' : ENROLL[o.en] ?? o.en, asks = html && asksFor(html);
+  return [[how, seats && `${seats}${o.en === 'limited' ? '' : seats === 1 ? ' seat' : ' seats'} in all`].filter(Boolean).join(', '), asks && `Asks for ${asks}`].filter(Boolean).join('. '); };
+const TASKS = { Exam: 'an exam', Paper: 'a paper', 'Exam and paper': 'an exam and a paper', 'Exam or paper': 'an exam or a paper', 'Short papers': 'short papers' };
+/** The latest class of the same professor, when it asked for something else: exam or paper. null otherwise. */
+const wasOther = (o, last, D) => (last && D.byTerm.get(last.term)?.find((x) => x.g === o.g && x.prof.some((n) => o.prof.includes(n)) && ![workWords(o), 'None'].includes(workWords(x)))) || null;
+const PAPERS = /\b(?:write|submit|complete)\b[^.]{0,200}\bpapers?\b|\breflection papers?\b/i; // work that only the description names
+/** Exam or paper in one line, with what the catalog leaves open and what changed. */
+export const workLine = (o, was, text) => [`${examLine(o)}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' && PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : ''}`, was && `In ${termLabel(was.t)} it had ${TASKS[workWords(was)] ?? workWords(was).toLowerCase()}`, text !== null && hasExam(o) && examRest(o, text)].filter(Boolean).join('. ');
+/** How often it runs: whether it can wait. */
+const again = (g, o, D) => { const t = o.yl || !g ? '' : regularWords(g, D); return /^Offered once/.test(t) ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
 
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.
-function pastTerms(o, D) {
+function pastTerms(o, D, was) { // was: the class whose exam or paper is named above already
   const unitsOf = (x) => units(wholeOf(x, D)).replace('–', ' to '), g = D.group.get(o.g), off = g?.off ?? [], old = D.group.get(g?.was)?.off.filter((x) => x.t < off[0]?.t) ?? [];
   const list = [...old, ...off].filter((x) => x.id !== o.id && x.t < D.next).sort((a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(String(b.sec))); if (!list.length) return null;
   return [h('ul.offer-past', { role: 'list' }, list.slice(0, SHOWN).map((x) => {
-    const s = sizeOf(x, D), other = [unitsOf(x) !== unitsOf(o) && unitsOf(x), workWords(x) !== workWords(o) && (workWords(x) === 'None' ? 'no exam or paper' : workWords(x).toLowerCase()), x.en !== o.en && (ENROLL[x.en] ?? x.en).toLowerCase()].filter(Boolean).join(', ');
+    const s = sizeOf(x, D), other = [unitsOf(x) !== unitsOf(o) && unitsOf(x), x !== was && workWords(x) !== workWords(o) && (workWords(x) === 'None' ? 'no exam or paper listed' : workWords(x).toLowerCase()), x.en !== o.en && (ENROLL[x.en] ?? x.en).toLowerCase()].filter(Boolean).join(', ');
     return h('li', h('span', termLabel(x.t)), h('span', surnames(x.prof) || 'Professor not posted'), h('span', s?.n != null ? `${s.n} enrolled${s.cap && s.n > s.cap ? `, ${s.cap} seats` : ''}` : s?.cap ? `${s.cap} seats` : ''), other && h('small', other[0].toUpperCase() + other.slice(1)));
   })), list.length > SHOWN && h('p.muted.small', `${list.length - SHOWN} earlier on the course page`)];
 }
@@ -51,14 +60,14 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
     const others = next && !look ? D.byTerm.get(o.t).filter((y) => y.g === o.g && y !== o && !y.hid && lineOf(y, D) === y) : []; // the other sections
     const paint = () => {
       if (add) paintAdd(add, target(), store, name, true, swapFor(target(), ctx));
-      const half = f && has(o) !== has(f), mine = next && !look && (has(o) || !!f && has(f)), size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (whole.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r, i) => [i > 0 && ', ', SAYS[r] && !['crim', 'torts'].includes(r) ? term(r, REQ[r]) : REQ[r]]);
+      const half = f && has(o) !== has(f), mine = next && !look && (has(o) || !!f && has(f)), size = sizeOf(o, D), last = next && lastSize(o, D), was = next && wasOther(o, last, D), way = next && wayOf(o, { D, state: store.get(), html: posted })?.k, badge = evals?.evalBadge(o), counts = (whole.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r, i) => [i > 0 && ', ', SAYS[r] && !['crim', 'torts'].includes(r) ? term(r, REQ[r]) : REQ[r]]);
       const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...(o.yl && g?.yl ? [{ soft: true, text: `${yearWords(g)}. ${yearUnits(g, D)}` }] : []), ...[...(half && next && !look ? [{ k: 'half', text: `Only its ${has(o) ? 'seminar' : 'fieldwork'} is on your schedule` }] : []), ...notesOf(o, ctx, true)].filter((n) => !look || !['clash', 'twin', 'units'].includes(n.k))], many = units(o).replace('–', ' to '), timeOf = (x) => (x.m.length ? meets(x.m) : 'No set time'), at = timeOf(o);
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
       const typing = when.contains(document.activeElement); mountIn(when, f ? [h('span', `${units(whole).replace('–', ' to ')}, seminar and fieldwork`), [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('span.offer-half', `${k}: ${timeOf(x).replace(/^No/, 'no')}, ${units(x).replace('–', ' to ')}`, x.u2 && mine && [' ', unitPick(x, ctx)]))] : [h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx)], mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time'), others.map((x) => h('button.btn.link.offer-other', { type: 'button', onClick: () => { save(); close(); openOffering(x, ctx); } }, `Also with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}`))); if (typing) when.querySelector('select,a')?.focus();
-      mountIn(facts, [next && !sizesLoaded() ? '' : curve(o, { size, last }).text, examLine(o) + examHow(o) + (ready && hasExam(o) ? `. ${examRest(o, posted)}` : ''), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next), choice, counts.length > 0 && ['Counts toward ', counts], badge, evals?.classEvals(o, D)].filter(Boolean).map((x) => h('li', x)));
+      mountIn(facts, [next && !sizesLoaded() ? '' : honorsTerm(curve(o, { size, last }).text), workLine(o, was, ready ? posted : null), enrollLine(o, size?.cap, next, ['closed', 'permission'].includes(way) && posted), choice, counts.length > 0 && ['Counts toward ', counts], next && again(g, o, D), badge, evals?.classEvals(o, D)].filter(Boolean).map((x) => h('li', x)));
       if (next && ready) { const text = wayIn(o, { D, html: posted, status: bidsOf(store.get(), o.t).status[o.crn] }); const [first, ...more] = text.split(/(?<=\.) /); if (stage.textContent !== text) mountIn(stage, h('strong', first), more.length > 0 && ` ${more.join(' ')}`); stage.hidden = !text; }
-      const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
+      const l = pastTerms(o, D, was); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
       if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });
     };
     import('./evals.js').then((m) => { evals = m; paint(); }).catch(() => {});
@@ -75,7 +84,7 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
 }
 
 /** What else changes with another section of a course, before one takes it: ["3 units instead of 4", "Exam and paper instead of exam"]. */
-export const sectionDiffers = (o, x) => [[units(o), units(x)], [workWords(o), workWords(x)].map((w) => (w === 'None' ? 'No exam or paper' : w))].filter(([a, b]) => a !== b).map(([a, b], i) => `${b.replace('–', ' to ')} instead of ${i ? a[0].toLowerCase() + a.slice(1) : a.replace('–', ' to ').replace(/ units?$/, '')}`);
+export const sectionDiffers = (o, x) => [[units(o), units(x)], [workWords(o), workWords(x)].map((w) => (w === 'None' ? 'No exam or paper listed' : w))].filter(([a, b]) => a !== b).map(([a, b], i) => `${b.replace('–', ' to ')} instead of ${i ? a[0].toLowerCase() + a.slice(1) : a.replace('–', ' to ').replace(/ units?$/, '')}`);
 // Two classes that clash, side by side with what decides between them. A press keeps one and takes the other off. Another section of either that fits is offered too.
 export function openClash(a, b, ctx) {
   const { D, store } = ctx, rest = picksIn(a, D, store).filter((x) => x !== a && x !== b), twins = a.g === b.g;

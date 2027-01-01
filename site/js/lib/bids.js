@@ -112,13 +112,13 @@ export function wasIn(o, D, state = get()) {
 export function wayTag(o, html, today = yaleDay(), { D, state } = {}) {
   if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id, early } = stageOf(o.t, today);
   if (open) return `Apply by ${date(open, FAR)}`; if (only && !wasIn(o, D, state)) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
-  if (early) return null; if (!asks) return ''; const own = ownDeadline(html, o.t);
+  if (early) return null; if (!asks) return '';
   return `Bidding over${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'professor'}`}`;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.[o.crn], today = yaleDay() } = {}) {
   if (status === 'in') return '';
-  const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = askWho(o);
+  const { id, bid, add, results, early } = stageOf(o.t, today), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = askWho(o);
   if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, because it counts for the waitlist.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
@@ -129,7 +129,7 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
     const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid, bid.end)}.`;
     return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Seats go mostly by the rank you give a class.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
   }
-  const over = own && own >= bid.end ? `Applications closed ${date(own, FAR)}.` : asks && applied ? `Applications closed with bidding, ${about(bid) ? '' : 'on '}${dayOf(bid, bid.end)}.` : id === 'review' ? `Bidding is over, and results come out ${results.approx ? '' : 'on '}${dayOf(results)}.` : 'Bidding is over.';
+  const over = id === 'review' ? `Bidding is over, and results come out ${results.approx ? '' : 'on '}${dayOf(results)}.` : 'Bidding is over.';
   const next = clinic && asks && nextChance(o, D), again = next && datesFor(next).find((x) => x.id === 'bidding'), later = !clinic || !asks || !D?.group?.get(o.g) ? '' : again ? ` The next chance is normally bidding for ${termLabel(next)}, ${spanOf(again)}.` : ' Ask the clinic when it next takes students.';
   if (id === 'done') return `Add/drop ended ${dayOf(add, add.end)}.${later}`;
   if (asks) return `${over} Ask ${who} if a place is still free${clinic ? `.${later}` : `, then add it ${id === 'adddrop' ? `by ${dayOf(add, add.end)}` : `from ${spanOf(add)}`}.`}`;
@@ -195,6 +195,20 @@ export function detectMaterials(text) {
   const at = Math.min(...hits.map((x) => x[1].index));
   const quote = part.slice(at).split(/[.;](\s|$)|,\s/)[0].split(/\s+/).slice(0, 8).join(' ');
   return { needs: hits.map((x) => x[0]), quote };
+}
+const ITEM = '(?:CV|r[eé]sum[eé]s?|statements?|paragraph|writing sample|transcript)\\b', ITEMS = new RegExp(ITEM, 'gi');
+const ASKS = new RegExp(`\\b(?:submit|upload|provide)\\s+(?:in a single document )?((?=(?:an?|one|their|your|at least|short|brief|statements)\\b).*?${ITEM}.*)$`, 'i'), KIND = { c: 'r', p: 's' }; // a CV is a resume, and a paragraph a statement
+/** What a class asks applicants for, in the words of its description: "a CV and a brief statement of interest". '' when it does not say. When it was due, and what a statement is to explain, are left to the description. */
+export function asksFor(html) {
+  const had = new Set(), out = [];
+  for (const s of plain(html).replace(/\bC\.\s?V\.?/g, 'CV').split(/(?<=[.!?:])\s+(?=[A-Z])/)) {
+    if (/^If\b|\balso send\b|graduate and professional/i.test(s)) continue;
+    const t = ASKS.exec(s.replace(/\(\d\) /g, ''))?.[1].replace(/ (?:explaining|describing|indicating|including|demonstrating|sharing|that explains)\b.*?(?=, as well as|$)/, '').replace(/ either (?=an? )/, ' ').replace(' (not more)', ''); if (!t) continue;
+    const all = [...t.matchAll(ITEMS)], last = all.at(-1), end = last.index + last[0].length, kinds = all.map((x) => x[0][0].toLowerCase()).map((k) => KIND[k] ?? k); if (kinds.every((k) => had.has(k))) continue; for (const k of kinds) had.add(k);
+    const more = /^(?: of (?:interest|no more than \d+ words|\d+ words))?(?: \([^)]*\b(?:pages?|words|maximum)\b[^)]*\))?(?: or an? [^,.;]*? experience)?/.exec(t.slice(end))[0]; // what still says what kind it is
+    out.push((t.slice(0, end) + more).replace(/\b(?:their|your) (?:resumes|CVs)\b/gi, 'a resume').replace(/\b(?:their|your) /g, 'a ').replace('a copy of a resume', 'a resume'));
+  }
+  return out.join(', and ');
 }
 export function listText(plan, termName) {
   const out = [`My YLS course selections, ${termName}`];

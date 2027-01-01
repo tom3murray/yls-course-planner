@@ -23,7 +23,7 @@ test('every course: the number beside a name is from that person\'s own classes 
     const latest = kind(g, s).filter((o) => n(o) > 0), now = latest.filter((o) => o.t === latest.at(-1).t), said = nums(w.size); if (w.kind !== 'many') assert.ok(now.every((o) => n(o) >= Math.min(...said) && n(o) <= Math.max(...said)), `${at}: the latest class is left out of ${w.size}`);
     if (!w.people.length) assert.deepEqual(nums(w.size), span(kind(g, s)), at);
     else if (w.each) assert.equal(w.size.replace(/, or [\d to]+ with .*$/, ''), w.people.filter((x) => x.short).map((x) => `${own(g, s, x.names).join(' to ') || x.short} with ${x.names.length > 2 ? lastName(x.names[0]) + ' and others' : x.names.map(lastName).join(' and ')}`).join(', '), at);
-    else if (/^[\d to]+ with other professors$/.test(w.size)) { assert.ok(w.people.every((x) => !x.size), at); assert.deepEqual(nums(w.size), span(kind(g, s)), at); }
+    else if (w.people.every((x) => !x.size) && nums(w.size).length) { const who = / with (.+)$/.exec(w.size)?.[1]; assert.ok(who, `${at}: whose is ${w.size}?`); if (who !== 'other professors') for (const x of who.split(/ or | and (?!others)/)) assert.ok(kind(g, s).some((o) => o.prof.some((p) => lastName(p) === x.replace(/ and others$/, ''))), `${at}: ${w.size}`); assert.deepEqual(nums(w.size), span(kind(g, s)), at); }
     else if (w.people.some((x) => own(g, s, x.names).length)) { const l = w.people.flatMap((x) => own(g, s, x.names)); assert.deepEqual(nums(w.size.replace(/, or [\d to]+ with .*$/, '')), [...new Set([Math.min(...l), Math.max(...l)])], at); }
   });
   assert.ok(seen > 600, String(seen));
@@ -79,7 +79,7 @@ test('every course: a summary never hides a class of 20 more or 20 fewer, and a 
   });
 });
 test('how often it runs is said only for a semester it sometimes skips, as the record has it, and never beside a warning about the same', () => {
-  const words = (s, l, of) => { const y = l.map((t) => t.slice(0, 4)), alt = l.length === 2 && of.every((t, i) => !i || l.includes(t) !== l.includes(of[i - 1])); return alt ? `Every other ${s} so far: ${y.join(' and ')}` : l.length < 3 ? `Ran in ${s} ${y.join(' and ')}` : `Offered ${l.length} of the last ${of.length} ${s}s`; };
+  const words = (s, l, of) => { const y = l.map((t) => t.slice(0, 4)), alt = l.length === 2 && of.every((t, i) => !i || l.includes(t) !== l.includes(of[i - 1])); return alt ? `Every other ${s} so far: ${y.join(' and ')}` : l.length < 3 ? `Ran in ${s} ${y.join(' and ')}` : `Offered ${l.length} of the last ${of.length} ${s}s${l.includes(of.at(-1)) ? '' : `, not in ${of.at(-1).slice(0, 4)}`}`; };
   const at3 = (s) => D.terms.filter((t) => t.season === s).map((t) => t.code); let seen = 0;
   each((g, s, w, at) => {
     const before = D.groups.find((x) => x.id === g.was)?.off.filter((o) => o.t < g.off[0].t) ?? [], on = at3(s).filter((t) => [...before, ...g.off].some((o) => o.t === t)), ran = on.length, of = at3(s).length, term = s === 'fall' ? '202703' : '202801';

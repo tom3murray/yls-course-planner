@@ -26,7 +26,7 @@ export function nameOf(o, D) {
 // Exam or paper for a line of facts. '' when there is neither.
 export const workOf = (o) => { const w = workWords(o); return w === 'None' ? '' : w; };
 // The Honors cap, for a line of facts. '' when the catalog does not say.
-export const limitOf = (o) => curve(o).short;
+export const limitOf = (o, D) => curve(o, { last: lastSize(o, D) }).short;
 
 // ---- actual enrollment of the last time a class ran (lib/sizes.js). Until it arrives, and for a new class, we show seats.
 let asked = false;
@@ -97,7 +97,7 @@ function askUnits(o, ctx, more, then) {
     return h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units.`), h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => done(n) }, unitWord(n))), h('button.btn.link', { type: 'button', onClick: () => done() }, 'Decide later')), more && h('p.muted', more)); });
 }
 /** What a class needs next, for the message after it was added. */
-const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'instructor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
+const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'professor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
 /** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. */
 async function sayNext(o, ctx, undo) {
   const { store } = ctx, at = location.hash, text = await nextText(o, ctx);
@@ -153,7 +153,7 @@ export const hasExam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? ''));
 const SHORT = { month: 'short', day: 'numeric' }, FAR = { month: 'long', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". */
-export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : ''}` : workOf(o) || 'No exam or paper');
+export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : ''}` : workOf(o) || 'No exam or paper listed');
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */

@@ -11,6 +11,7 @@ import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';
 import { historyGrid } from './history.js';
+import { honorsTerm } from './term.js';
 import { openPlan, planned, planWords, wantLink, wayLine } from './addplan.js';
 import { YEARLONG, needWords } from '../lib/relations.js';
 import { get as read } from '../lib/store.js';
@@ -23,8 +24,8 @@ export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en]?.toLowerCa
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." full: with how one enrolls and the seats, for the course page, whose past classes then say only what was different. */
 export const usualLine = (g, D) => usualOf(g, D).text;
 export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honors, mixed}. mixed: not every class of it is graded, so each past class says what it was
-  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), o = (grade.v === 'graded' && l.find((x) => x.gm !== 3)) || l[0], work = most(l.map(workWords)), cap = grade.short || (full && o.t === D.next ? curve(o) : curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) })).short, often = l.length > 1, en = most(l.map((x) => x.en)), seats = full && most(l.map((x) => seatsOf(x, D)));
-  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  const l = [...g.off].reverse(), grade = gradeRecord(g.id, D), o = (grade.v === 'graded' && l.find((x) => x.gm !== 3)) || l[0], work = most(l.map(workWords)), cap = grade.short || curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1, en = most(l.map((x) => x.en)), common = full && most(l.map((x) => seatsOf(x, D))), seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper listed' : work, work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
   return { units: u?.replace('–', ' to '), work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), !grade.short && cap].filter(Boolean).join('. ') + '.' };
 }
 
@@ -85,7 +86,7 @@ export function openCourse(g, ctx, stay) {
   const learn = (x) => { const o = x.off.at(-1); if (!texts.get(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); }).catch(() => { texts.set(o.t, null); }).then(() => { if (body.isConnected) draw(); }); };
   // What it is about, in the first words of its latest description: three lines, whose room is kept while they load. The course page has all of it. Where others taught it too, it says whose class this is.
   const aboutOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t); if (m === undefined) return about.classList.add('is-loading'); about.classList.remove('is-loading'); const t = descText(m?.[o.crn] ?? m?.[P.halfOf(x.id, D)?.off.find((y) => y.t === o.t)?.crn]); about.hidden = !t; mountIn(about, t && x.off.some((y) => surnames(y.prof) !== surnames(o.prof)) && o.prof.length > 0 && h('strong', `${surnames(o.prof)}: `), t.slice(0, 400)); };
-  const draw = () => { aboutOf(now); mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
+  const draw = () => { aboutOf(now); mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', honorsTerm(usualLine(now, D))), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
   // Listed for next semester: whether one can still get in, before the years after it.
   const nowLine = (x) => { const l = x.off.filter((o) => o.t === D.next), at = `${termLabel(D.next)}: `; return l.length === 1 ? wayLine(l[0], ctx, 2, at) : l.length > 0 && h('p.way', at + stageLine(D.next)); };
   const fill = () => { about = h('p.pane-about'); grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, about, grid, line, foot); draw(); };

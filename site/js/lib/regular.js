@@ -46,13 +46,15 @@ const ranIn = (g, s, D) => { const ran = new Set(recordOf(g, D).map((o) => o.t))
 export function someYears(g, s, D) {
   const r = regularity(g, D)[s]; if (!r?.ran || r.ran === r.of) return ''; const l = ranIn(g, s, D);
   if (r.ran > 1 && r.of > 3 && l.every((x, i) => !i || !x !== !l[i - 1])) return `Every other ${s} so far: ${yearsIn(g, s, D)}`;
-  return r.ran < 3 ? `Ran in ${s} ${yearsIn(g, s, D)}` : `Offered ${r.ran} of the last ${r.of} ${s}s`;
+  return r.ran < 3 ? `Ran in ${s} ${yearsIn(g, s, D)}` : `Offered ${r.ran} of the last ${r.of} ${s}s${l.at(-1) ? '' : `, not in ${D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().at(-1).slice(0, 4)}`}`; // the year it was left out matters most when it is the latest
 }
+/** Was it left out of the whole latest school year? Only once both of its semesters are in the catalog. It matters most to whoever reads "3 of the last 4 falls". */
+export const missed = (g, D) => { const all = D.terms.map((t) => t.code), now = all.filter((t) => year(t) === Math.max(...all.map(year))); return now.length > 1 && !recordOf(g, D).some((o) => now.includes(o.t)); };
 /** "Offered 3 of the last 4 falls", "Offered in spring 2025 and 2027", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
 export function regularWords(g, D) {
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';
   if (n === 1) return `Offered once, in ${termLabel(r.last)}`;
   for (const [s, x, other] of [['fall', r.fall, r.spring], ['spring', r.spring, r.fall]]) if (x.ran === 2 && x.of > 2 && !x.late && !other.ran) return `Offered in ${s} ${yearsIn(g, s, D)}`; // twice, and nothing else: the years themselves say it best
   const say = (x, s) => x.ran && (x.ran === x.of ? `every ${s}` : x.late ? `the last 2 ${s}s` : `${x.ran} of the last ${x.of} ${s}s`), f = say(r.fall, 'fall'), s = say(r.spring, 'spring'); // late: only the two most recent, which is why it counts as regular
-  return 'Offered ' + [f, s].filter(Boolean).join(' and ');
+  return 'Offered ' + [f, s].filter(Boolean).join(' and ') + (missed(g, D) ? ', not this school year' : '');
 }

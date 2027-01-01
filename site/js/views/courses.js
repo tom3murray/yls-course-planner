@@ -7,7 +7,7 @@ import { interestedIn } from '../components/interest.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor, typicalSize, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { regularity, regularWords, usualClass } from '../lib/regular.js';
+import { missed, regularity, regularWords, usualClass } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
 import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
@@ -182,7 +182,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // In the place of the button, for a course already taken. Taking it again starts from its details, where the button is.
   function tookIt() { const when = h('span'), el = h('span.ctaken', { hidden: true }, 'Taken', h('small', sr(' in '), when)); el.say = (btn, t) => { btn.hidden = !!t; el.hidden = !t; when.textContent = t ? termLabel(t) : ''; }; return el; }
   function classRow(o) {
-    const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) && !swapping() ? wholeToggle(o, ctx, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', o.yl && 'yearlong', wk ? wk.toLowerCase() : !f && 'no exam or paper'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
+    const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) && !swapping() ? wholeToggle(o, ctx, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', o.yl && 'yearlong', wk ? wk.toLowerCase() : !f && 'no exam or paper listed'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': name, onClick: opens(() => openOffering(o, ctx)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, line.title), onIt), h('p.c-prof', phone && o.prof.length > 3 ? [profLinks({ prof: o.prof.slice(0, 2) }, D).map((x, i) => (i ? [', ', x[1]] : x)), ` and ${o.prof.length - 2} others`] : profLinks(o, D)), why, plan, note),
       cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time', h('small', what)),
@@ -229,7 +229,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function courseRow(r) {
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = one && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
     const some = F.req.filter((k) => countsFor(shownAs, k) === 'sometimes').map((k) => COUNTS[k]), took = tookIt(), since = found.who.length ? taughtWords(g) : '', seen = [h('p.cwhy', since || whys.get(r)), h('p.cwhy', sameNeed(g, D)), some.length > 0 && h('p.cwhy', `Only sometimes counts toward ${some.join(' and ')}. It did in ${termLabel(latest.t)}.`)];
-    const row = h('article.crow' + (regularity(g, D).regular ? '' : '.is-rare'), { 'data-gid': id, tabindex: '-1', 'aria-label': fullName(g, D), onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
+    const row = h('article.crow' + (regularity(g, D).regular ? '' : '.is-rare') + (missed(g, D) ? '.is-missed' : ''), { 'data-gid': id, tabindex: '-1', 'aria-label': fullName(g, D), onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, fullName(g, D))), latest.u != null && h('p.muted', [halfOf(id, D) ? `${fullUnits(g, D)}, seminar and fieldwork` : g.yl ? yearUnits(g, D) : units(usualClass(shownAs, D) ?? latest), workNow(shownAs), gradeWords(id, D, { season: one })].filter(Boolean).join(', ')), seen),
       sideCell(g, 'fall'), sideCell(g, 'spring'),
       cell('c-soon', w('Offered: '), runsWords(g, D), soon && [w(', '), h('small', soon)]),

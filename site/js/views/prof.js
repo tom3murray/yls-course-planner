@@ -9,6 +9,7 @@ import { backLink } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
 import { catchLine } from '../lib/catches.js';
+import { lawPage } from '../lib/lawpages.js';
 import { loadDesc } from '../lib/data.js';
 import { get, subscribe } from '../lib/store.js';
 
@@ -47,6 +48,7 @@ export function mount(el, { D, params }) {
   }
   ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
   el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
+    lawPage(p.name) && h('p.no-print', h('a', { href: lawPage(p.name), target: '_blank', rel: 'noopener' }, 'Profile on law.yale.edu'), ', where most professors give an email address'),
     box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D })));
   return { unmount: subscribe(again) };
 }
