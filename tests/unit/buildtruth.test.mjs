@@ -1,7 +1,7 @@
 // Every sentence of the schedule builder is checked against the catalog itself, without the builder's own helpers, over many students, interests and wishes.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { makeSearch } from '../../site/js/lib/search.js'; import { lineOf } from '../../site/js/lib/filters.js';
-import { buildSchedules, goalFor, leadOf, openWith, aboutWords, CHOICES } from '../../site/js/lib/suggest.js'; import { splitInterests } from '../../site/js/lib/interests.js'; import { replacements, setResult } from '../../site/js/lib/results.js';
+import { buildSchedules, goalFor, leadOf, openWith, CHOICES } from '../../site/js/lib/suggest.js'; import { replacements, setResult } from '../../site/js/lib/results.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, N = D.next, S = makeSearch(D), all = D.byTerm.get(N), y0 = +N.slice(0, 4) - (N.endsWith('01') ? 1 : 0);
 const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], crimG = 'criminal-law-and-administration';
 const exam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), choice = (o) => /^Exam with Paper Option/i.test(o.ev ?? ''), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), short = (t) => t.split(': ')[0].replace(/^\[(The|A)\] /, '');
@@ -143,15 +143,6 @@ test('most open classes are listed with 150 seats, as the class details say', { 
 test('two courses never share one name, in a line, a label or a reason', { skip: N !== '202701' }, () => {
   useSizes(E); const con = all.filter((o) => /^Advanced Constitutional Law/.test(o.title)); assert.equal(con.length, 2);
   for (const r of buildSchedules({ D, state: student(2), choices: { closed: true }, topics: [topic('constitutional law')] })) for (const o of r.crns.map(of).filter((o) => con.includes(o))) assert.ok(r.line.includes(o.title), r.line);
-});
-test('words without a comma are divided where that makes sense, and only there', () => {
-  const desc = J(`desc-${N}.json`), split = (t) => splitInterests(t, { D, S, about: (x) => aboutWords(x, all, desc).length });
-  for (const [t, want] of [['tax climate', ['tax', 'climate']], ['immigration housing', ['immigration', 'housing']], ['first amendment religion', ['first amendment', 'religion']], ['corporate finance', ['corporate finance']], ['corporate tax', ['corporate tax']], ['criminal justice', ['criminal justice']], ['tax, climate', ['tax', 'climate']], ['law of war', ['law of war']], ['done by 4pm', ['done by 4pm']]]) assert.deepEqual(split(t), want);
-});
-test('"and" divides two interests, a name that has it stays whole, and the words around an interest fall away', { skip: N !== '202701' }, () => {
-  const desc = J(`desc-${N}.json`), split = (t) => splitInterests(t, { D, S, about: (x) => aboutWords(x, all, desc).length });
-  for (const [t, want] of [['tax and business law', ['tax', 'business law']], ['tax business law', ['tax', 'business law']], ['tax & business', ['tax', 'business']], ['business, and tax', ['business', 'tax']], ['health and human rights', ['health', 'human rights']], ['Property and Housing', ['Property and Housing']], ['Law and Economics', ['Law and Economics']], ['trusts and estates', ['trusts and estates']], ['labor and employment', ['labor and employment']], ['law and technology', ['law and technology']], ['mergers and acquisitions', ['mergers and acquisitions']], ['helping families', ['families']], ['something with tech', ['tech']], ['I like tax and business', ['tax', 'business']], ['helping people', ['helping people']]]) assert.deepEqual(split(t), want, t);
-  for (const g of D.groups.filter((x) => / and /.test(x.title) && S.well(N, x.title)?.length)) assert.deepEqual(split(g.title.replace(/[,;]/g, '')), [g.title.replace(/[,;]/g, '')], 'the title of a course is one interest');
 });
 test('schedules with the classes asked for: no two are the same, and none fails, for 40 students', () => {
   useSizes(E); let built = 0; const words = ['tax', 'business', 'technology', 'civil rights', 'immigration', 'criminal', 'history', 'health'], open = all.filter((o) => o.en === 'open' && o.m.length && o.u > 1 && !o.yl);

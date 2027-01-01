@@ -53,9 +53,10 @@ export function historyGrid(g, D, opt) {
   return h('table.hg', h('caption.sr-only', `When ${g.title} was offered, by whom, and how many enrolled`), head(),
     h('tbody', rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
 }
-/** The same record under the choice that hangs on it, in one table: first what is ahead, then the record. ahead: rows. */
-export function historyWith(g, D, { ahead, hope }) {
+/** The same record under the choice that hangs on it, in one table, so that Fall and Spring stay in line. Each part has a title and room of its own. parts: [title, ...rows], what is ahead; the record follows. */
+export function historyWith(g, D, { parts, hope }) {
+  const title = (t) => h('tr', h('th.hg-title', { colspan: 3, scope: 'rowgroup' }, h('h3', t))), sides = () => h('tr.hg-sides', { 'aria-hidden': 'true' }, h('td'), h('td', 'Fall'), h('td', 'Spring'));
   const { rows, at } = historyRows(g, D, { hope });
-  return h('table.hg.hg-pick', h('caption.sr-only', `When to take ${g.title}, and when it was offered, by whom, and how many enrolled`), h('colgroup', h('col'), h('col'), h('col')), head(), h('tbody.hg-ahead', ahead),
-    h('tbody.hg-past', h('tr', h('th.hg-title', { colspan: 3, scope: 'rowgroup' }, 'Offered so far')), rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
+  return h('table.hg.hg-pick', h('caption.sr-only', `When to take ${g.title}, and when it was offered, by whom, and how many enrolled`), h('colgroup', h('col'), h('col'), h('col')), h('thead.sr-only', head().children[0]),
+    parts.filter(Boolean).map(([t, ...l], i) => h('tbody.hg-ahead', title(t), !i && sides(), l)), h('tbody.hg-past', title('Past classes'), sides(), rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
 }

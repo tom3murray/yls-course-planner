@@ -19,8 +19,8 @@ test('days and fit', () => {
 });
 test('a latest finish: nothing that ends after the hour, and it joins the days', () => {
   const two = { m: [[2, 840, 960], [4, 730, 840]] }, late = { m: [[1, 970, 1080]] };
-  assert.deepEqual([[960], [600], [960, 5], [960, 4]].map((l) => keepsFree(two, l)), [true, true, true, false]); assert.deepEqual([[960], [1080]].map((l) => keepsFree(late, l)), [false, true]); assert.equal(keepsFree({ m: [] }, [1, 960]), true);
-  assert.equal(keeps(o({ crn: '1', ...late }), f({ off: [960] })), false); assert.equal(keeps(o({ crn: '1', ...late }), f({ off: [1080] })), true);
+  assert.deepEqual([[2960], [600], [2960, 5], [2960, 4]].map((l) => keepsFree(two, l)), [true, true, true, false]); assert.deepEqual([[2960], [3080]].map((l) => keepsFree(late, l)), [false, true]); assert.equal(keepsFree({ m: [] }, [1, 2960]), true);
+  assert.equal(keeps(o({ crn: '1', ...late }), f({ until: [960] })), false); assert.equal(keeps(o({ crn: '1', ...late }), f({ until: [1080] })), true);
 });
 test('"Fits my schedule" and "at this time" do not cancel out: what could replace a class fits without it', () => {
   const was = o({ crn: '1' }), other = o({ crn: '2' }), third = o({ crn: '3', m: [[2, 600, 700]] }), c = { picks: [was, third], swap: was };

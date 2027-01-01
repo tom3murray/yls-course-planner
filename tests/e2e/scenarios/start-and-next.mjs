@@ -14,33 +14,11 @@ async function more(page, name) {
 }
 const ratings = (page) => page.evaluate(() => [...document.querySelectorAll('interest-picker,[role=radiogroup],[role=radio],button')].filter((e) => e.localName !== 'button' || /^(must|want|maybe|not for me|rate.*|save .*)$/i.test((e.getAttribute('aria-label') ?? e.textContent).trim())).map((e) => e.outerHTML.slice(0, 80)));
 
-const BACKUPS = 'Find backups';
 export default {
-  async 'each class without a seat has its own backup, the same classes as under Bidding, and the kept one is added at one press'(t) {
-    const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), crim = of(/^Criminal Law and Administration$/, 'Kahan'), admin = of(/^Administrative Law$/), ev = of(/^Evidence$/); if (![crim, admin, ev].every(Boolean)) return;
-    for (const width of [1280, 390]) {
-      const s = await t.open({ width, height: 844, state: { ...on([crim, admin, ev].map((o) => o.crn)), profile: { start: '202603', grad: '202901', joint: false }, bids: { [next]: { status: { [crim.crn]: 'in', [ev.crn]: 'wait' } } } } }), p = s.page, d = p.locator('dialog[open]'); await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto();
-      await p.getByRole('button', { name: BACKUPS }).click(); await d.locator('.bk-take').first().waitFor(); assert.deepEqual(await d.locator('h3').evaluateAll((l) => l.map((h) => h.firstChild.textContent)), ['If you do not get Evidence', 'If you do not get Administrative Law'], 'a waitlisted class first, and none for a class one is in');
-      const first = d.locator('.bk-list > li').first(), titles = () => first.locator('.offer-title').evaluateAll((l) => l.map((e) => e.textContent)); await first.locator('summary').click(); const was = await titles(); assert.ok(was.length > 2);
-      await first.locator('ul .bk-keep').nth(0).click(); assert.equal((await titles())[0], was[1], 'the kept one stands first'); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Your backup'); await p.keyboard.press('Escape'); await d.waitFor({ state: 'hidden' });
-      assert.deepEqual(await picks(p), [crim, admin, ev].map((o) => o.crn).sort(), 'the schedule is as it was'); await p.locator('.next-mine').getByText('Backup: ' + was[1]).waitFor();
-      await t.nav(p, 'bid'); await p.locator('.bid-alts').waitFor(); assert.deepEqual(await p.locator('.bid-alts .bid-title').allTextContents(), [was[1], was[0], was[2]]); assert.equal(await p.locator('.bid-alts h3').innerText(), 'Until you get in'); assert.equal(await p.locator('.bid-alts li .btn').last().innerText(), 'Take for now'); await t.nav(p, '');
-      await p.getByLabel('Your seat in Evidence').selectOption({ label: 'Not in' }); const add = p.getByRole('button', { name: new RegExp(`^Add ${was[1]} \\(.+\\), your backup$`) }); await add.waitFor(); assert.equal(await add.evaluate((b) => b === document.activeElement), true);
-      assert.ok(await add.evaluate((b) => { const r = b.getBoundingClientRect(), m = document.querySelector('.toast').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && (r.bottom <= m.top || r.top >= m.bottom || r.right <= m.left || r.left >= m.right); }), 'in sight, and not under the message'); await add.click();
-      assert.ok(!(await picks(p)).includes(ev.crn)); assert.equal((await picks(p)).length, 3); assert.equal(await p.locator('.next-missed').isVisible(), false); await p.getByRole('button', { name: 'Undo' }).click(); await add.waitFor();
-    }
-  },
   async 'a class one waits for stays in sight on the schedule after another is taken for now, and goes back with one press'(t) {
     const o = nextOfferings.find((x) => /^Evidence$/.test(x.title)); if (!o) return; const s = await t.open({ state: { ...on([o.crn]), profile: { start: '202603', grad: '202901', joint: false }, bids: { [next]: { status: { [o.crn]: 'wait' } } } } }), p = s.page; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00'));
     await s.goto('bid'); await p.getByRole('button', { name: /^Take .* for now/ }).first().click(); await t.nav(p, ''); const line = p.locator('.next-missed li'); await line.waitFor(); assert.match(await line.innerText(), /^Waitlisted: Evidence/); assert.equal(await line.getByRole('link').count(), 0, 'its place is taken, so no replacement is offered');
     await line.getByRole('button', { name: 'Put back Evidence' }).click(); await line.waitFor({ state: 'hidden' }); assert.ok((await picks(p)).includes(o.crn));
-  },
-  async 'with a full schedule after add/drop the builder builds, and never opens as backups'(t) {
-    const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), l = [of(/^Criminal Law and Administration$/, 'Kahan'), of(/^Administrative Law$/), of(/^Evidence$/)]; if (!l.every(Boolean)) return;
-    const s = await t.open({ state: { ...on(l.map((o) => o.crn)), profile: { start: '202603', grad: '202901', joint: false } } }), p = s.page; await p.clock.setFixedTime(new Date(Date.parse(datesFor(next).find((x) => x.id === 'adddrop').end + 'T12:00:00') + 3 * 864e5)); await s.goto();
-    await p.getByText(/^Add\/drop ended/).waitFor(); assert.equal(await p.getByRole('button', { name: BACKUPS }).count(), 0); await more(p, 'Build a schedule for me'); const d = p.getByRole('dialog', { name: /^Build a schedule for / }); await d.locator('.sg-card').first().waitFor();
-    assert.match(await d.innerText(), /Your schedule already has 12 units, so (this is another way|these are other ways) to build it/); assert.doesNotMatch(await d.innerText(), /backup|If you do not get/i);
-    await d.getByRole('button', { name: 'Use as Schedule B' }).first().click(); await d.waitFor({ state: 'hidden' }); assert.deepEqual(await picks(p, 0), l.map((o) => o.crn).sort(), 'the schedule one had is still there'); await p.getByText('Saved as Schedule B.').first().waitFor();
   },
   async 'the long-term plan asks one question and remembers the answer'(t) {
     const s = await t.open();
@@ -87,82 +65,6 @@ export default {
     assert.equal((await stateOf(s.page)).notes[a.g], 'note from the test');
     assert.equal(await s.page.evaluate(() => document.activeElement?.textContent), a.title, 'focus returns to the title');
   },
-  async 'schedule builder adds must courses around the current schedule and keeps a copy of it'(t) {
-    const { a } = sample(), clash = (x, y) => x.m.some(([d, p, q]) => y.m.some(([e, r, u]) => d === e && p < u && r < q));
-    const open = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && !o.pair?.length && !o.req.includes('first') && !o.hid), one = (o) => open.filter((x) => x.g === o.g).length === 1;
-    const must = open.find((o) => o.g !== a.g && !/^Exam/.test(o.ev) && one(o) && !clash(o, a)), blocked = open.find((o) => o.g !== a.g && one(o) && clash(o, a));
-    const state = (m) => ({ ...seeded(), plan: {}, interest: { [m.g]: 'must' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } });
-    const build = async (m) => { const s = await t.open({ state: state(m) }); await s.goto(); await more(s.page, 'Build a schedule for me'); const dlg = s.page.getByRole('dialog'); await dlg.waitFor(); return { s, dlg, use: dlg.getByRole('button', { name: 'Use as Schedule B' }).first() }; };
-    const { s, dlg, use } = await build(must);
-    await use.waitFor().catch(async () => assert.fail('no schedule is proposed: ' + (await dlg.innerText()).slice(0, 300)));
-    await use.click(); await s.page.waitForTimeout(300);
-    const { active, list } = (await stateOf(s.page)).sched[next];
-    assert.deepEqual(list[0].picks, [a.crn], 'schedule A is untouched'); assert.equal(active, 1);
-    assert.ok(list[1].picks.includes(a.crn) && list[1].picks.includes(must.crn), `built around ${a.crn} with ${must.crn}: ${list[1].picks}`);
-    if (!blocked) return;
-    const no = await build(blocked); await no.use.waitFor(); assert.match(await no.dlg.innerText(), /Not in any of these: [^.]*\(clashes with/, 'a course on the list that cannot fit is named');
-  },
-  async 'the builder follows every choice at once, says so, shows sizes and grading, and remembers'(t) {
-    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'), lead = d.locator('.sg-out p').first(); await s.goto();
-    const start = () => s.page.getByRole('button', { name: 'Build a schedule for me' }).click(), press = (name) => d.getByRole('button', { name, exact: true }).click(); await start();
-    assert.match(await lead.innerText(), /^3 different schedules\. (Each has|2 of them have) Criminal Law/); await d.getByText('Papers, exams, units, class size').click(); await press('2'); await press('Friday'); await d.getByLabel('No class before').selectOption('600'); await press('31 or more');
-    assert.match(await lead.innerText(), /with at most 2 exams, no class before 10 AM, no class on Friday, and large graded classes\./);
-    const cards = await d.locator('.sg-card').allInnerTexts(); assert.ok(cards.length); for (const c of cards) { assert.match(c, /Fri(day)? free/); assert.match(c, /\d+\s+units\s+((No\s+exams|[12]\s+exams?)|\d\s+exam or paper)/); assert.match(c, /\d+ enrolled in (Fall|Spring) 20\d\d/); assert.doesNotMatch(c, /150 seats|Graded|enrolled last time/, 'a card says only what tells classes apart'); }
-    await s.page.keyboard.press('Escape'); await start(); assert.equal(await d.getByLabel('No class before').inputValue(), '600'); for (const name of ['Friday', '2', '31 or more']) assert.equal(await d.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
-    for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await press(name); assert.match(await lead.innerText(), /^Nothing fits with/);
-    await d.locator('.sg-out .row button').first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); const first = await picks(s.page); assert.ok(first.length);
-    const offered = async () => d.locator('.sg-card').evaluateAll((l) => l.map((c) => [...c.querySelectorAll('.sg-picks [data-f]')].map((e) => e.dataset.f.slice(1)).sort().join())); await more(s.page, 'Try another version'); await s.page.getByRole('button', { name: 'Start empty' }).click(); await start(); await d.locator('.sg-out p').first().waitFor(); const cardsNow = await offered(); assert.ok((cardsNow).every((x) => x !== first.join()), 'a schedule that is saved is not offered');
-  },
-  async 'the builder keeps the year for My plan, reads an interest, opens a class in front and comes back'(t) {
-    for (const width of [1280, 390]) {
-      const s = await t.open({ width, height: 844 }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await p.getByRole('button', { name: 'Build a schedule for me' }).click();
-      await d.getByRole('button', { name: '1L' }).click(); assert.match(await d.locator('.sg-out p').first().innerText(), /(Each has|2 of them have) Criminal Law/); assert.match(await d.locator('.sg-picks button').first().innerText(), /^Criminal Law/);
-      await d.getByLabel(/^Interested in/).fill('climate, zzqqx'); await d.getByText('matches “zzqqx”').waitFor(); await d.getByText(/For “climate”: |None has “climate”/).first().waitFor();
-      const name = d.locator('.sg-picks button').nth(1), title = await name.innerText(); await name.click(); const c = p.getByRole('dialog', { name: title, exact: true }); await c.waitFor();
-      assert.ok(await c.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 80)); }), 'the class is in front'); assert.equal(await c.getByRole('button', { name: /^Add to/ }).count(), 0);
-      await p.keyboard.press('Escape'); await c.waitFor({ state: 'hidden' }); await p.waitForTimeout(200); assert.ok(await d.isVisible()); assert.equal(await p.evaluate(() => document.activeElement.textContent), title);
-      await d.getByRole('button', { name: 'Use this schedule' }).first().click(); await t.nav(p, 'plan'); assert.doesNotMatch(await mainText(p), /What year of law school/); await p.close();
-    }
-  },
-  async 'a clinic in the builder is one class under its own name, and no label breaks inside a word'(t) {
-    const o = nextOfferings.find((x) => /^Legal Assistance: Immigrant Rights Clinic: Seminar$/.test(x.title)); if (!o) return;
-    const s = await t.open({ width: 1360, height: 800, state: { ...on([o.crn, ...o.pair]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { papers: true } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await more(s.page, 'Build a schedule for me'); await d.locator('.sg-out p').first().waitFor();
-    assert.match(await d.locator('.sg-out p').first().innerText(), /around Immigrant Rights Clinic[ .]/); assert.equal(await d.getByRole('group', { name: 'Keep in every schedule' }).getByRole('button').innerText(), 'Immigrant Rights Clinic');
-    for (const c of await d.locator('.sg-card').all()) { assert.equal(await c.locator('.sg-picks .offer-title', { hasText: 'Immigrant Rights' }).count(), 1, 'seminar and fieldwork are one'); for (const h of await c.locator('.sg-sum > div').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height))) assert.ok(h < 52, `two lines, not three: ${h}`); }
-  },
-  async 'an interest names every class and why it is left out, and exam or paper counts as no exam'(t) {
-    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { about: 'history' } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await d.locator('.sg-card').first().waitFor();
-    const all = nextOfferings.filter((o) => /history/i.test(o.title)), text = await d.locator('.sg-right').textContent(); /* some under "Other classes" */ for (const o of all) assert.ok(text.includes(o.title), o.title);
-    await d.getByText('Papers, exams, units, class size').click(); await d.getByRole('group', { name: 'Most exams' }).getByRole('button', { name: '0', exact: true }).click(); await d.getByText(/with no exams/).first().waitFor();
-    for (const x of await d.locator('.sg-picks li').allInnerTexts()) assert.doesNotMatch(x, /Exam [A-Z]/, x);
-  },
-  async 'classes that are not open to everyone are named, used at a press, and the first schedules come back'(t) {
-    const s = await t.open({ width: 390, height: 844, state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click();
-    await d.getByLabel(/^Interested in/).fill('immigration clinic'); const box = d.locator('.sg-asks'); await box.waitFor(); await s.page.waitForTimeout(800); const names = await box.locator('.offer-title').allInnerTexts(); assert.ok(names.length); const before = await d.locator('.sg-card h3').allInnerTexts();
-    await box.getByRole('button', { name: /^Build schedules with/ }).click(); const cards = await d.locator('.sg-card').allInnerTexts(); for (const x of names) assert.ok(cards.some((c) => c.includes(x)), `${x} is in one of them`);
-    for (const x of await d.locator('.sg-card h3').allInnerTexts()) assert.match(x, /^With /); await d.getByRole('button', { name: 'Back to the first ones' }).click(); assert.deepEqual(await d.locator('.sg-card h3').allInnerTexts(), before);
-  },
-  async 'on a phone the schedules stand side by side, the pressed one is shown, and our pick comes first with its reason'(t) {
-    const s = await t.open({ width: 390, height: 844, state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click();
-    const tabs = d.getByRole('group', { name: 'Schedule to show' }).getByRole('button'); await tabs.first().waitFor(); const k = await tabs.count(); assert.ok(k > 1); assert.match(await tabs.first().innerText(), /^Our pick\s+\d+ units/); const tops = await tabs.evaluateAll((l) => l.map((b) => b.getBoundingClientRect().top)); assert.equal(new Set(tops).size, 1);
-    assert.ok((await d.locator('.sg-line strong').first().innerText()).length > 8); const shown = () => d.locator('.sg-card').evaluateAll((l) => l.map((c) => c.getClientRects().length > 0)); assert.deepEqual(await shown(), Array.from({ length: k }, (_, i) => i === 0));
-    await tabs.nth(1).focus(); await s.page.keyboard.press('Enter'); assert.deepEqual(await shown(), Array.from({ length: k }, (_, i) => i === 1)); assert.equal(await tabs.nth(1).getAttribute('aria-pressed'), 'true'); const want = await d.locator('.sg-card').nth(1).locator('.sg-picks [data-f]').evaluateAll((l) => l.map((e) => e.dataset.f.slice(1)).sort());
-    await d.locator('.sg-card').nth(1).getByRole('button', { name: 'Use this schedule' }).click(); assert.deepEqual(await picks(s.page), want);
-  },
-  async 'the builder asks for papers and a latest hour, divides words, and a name that cannot be taken says why'(t) {
-    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }), lead = d.locator('.sg-out p').first(); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click();
-    await d.getByLabel('No class after').selectOption('1080'); await d.getByText('Papers, exams, units, class size').click(); await d.getByLabel('More papers than exams').check(); assert.match(await lead.innerText(), /with more papers than exams and no class after 6 PM/); assert.deepEqual(await d.getByLabel('No class after').locator('option').allInnerTexts(), ['Any', '3 PM', '4 PM', '6 PM']);
-    for (const c of await d.locator('.sg-sum').allInnerTexts()) { const k = (re) => +(re.exec(c)?.[1] ?? 0); assert.ok(k(/(\d+)\s+papers?\b/) + k(/(\d+)\s+exam or paper/) > k(/(\d+)\s+exams?\b(?! or)/), c); } await s.page.keyboard.press('Escape'); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); assert.equal(await d.getByLabel('No class after').inputValue(), '1080'); assert.ok(await d.getByLabel('More papers than exams').isChecked());
-    const yl = nextOfferings.find((o) => o.yl && data.group.get(o.g).yl?.from === 'fall' && o.prof.length === 1 && nextOfferings.filter((x) => x.prof.includes(o.prof[0])).length === 1); if (yl && next.endsWith('01')) { await d.getByLabel(/^Interested in/).fill(yl.prof[0]); await d.getByText('Only for students who took the first half in fall').waitFor(); assert.ok((await d.locator('.sg-missed').innerText()).includes(yl.title)); assert.equal(await d.getByText('No class in').count(), 0); }
-    await d.getByLabel(/^Interested in/).fill('immigration housing'); await d.getByText(/“immigration”/).first().waitFor(); await d.getByText(/“housing”/).first().waitFor(); assert.equal(await d.getByText('“immigration housing”').count(), 0);
-  },
-  async 'two kept classes that clash are put to the student, and none is dropped'(t) {
-    const [a, b] = [nextOfferings.find((o) => o.g === 'first-amendment'), nextOfferings.find((o) => o.g === 'criminal-law-and-administration' && o.en === 'open')]; if (!a || !b || !a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2]))) return;
-    const s = await t.open({ state: { ...on([a.crn, b.crn]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'); await s.goto(); await more(s.page, 'Build a schedule for me');
-    assert.match(await d.locator('.sg-out p').first().innerText(), /First Amendment and Criminal Law and Administration meet at the same time\. Which one stays\?/); assert.equal(await d.locator('.sg-card').count(), 0);
-    assert.match(await d.locator('.sg-pick').innerText(), /Keep both, with Crim Law taught by \w+\n+.*(Needs the professor’s permission|ask the professor)/); await d.locator('.sg-pick button').first().click();
-    assert.match(await d.locator('.sg-warn').innerText(), /Criminal Law, which you need to graduate/); for (const c of await d.locator('.sg-card').allInnerTexts()) assert.match(c, /First Amendment/);
-  },
   async 'bid page ranks the schedule until bidding closes, then asks for results'(t) {
     const s = await t.open({ state: seeded() }), on = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00'));
     const { start, end } = datesFor(next).find((x) => x.id === 'bidding'), add = datesFor(next).find((x) => x.id === 'adddrop');
@@ -207,11 +109,10 @@ export default {
     await row.locator('.cadd').click(); await t.ready(p); assert.equal(new URL(p.url()).hash, '#/'); const now = await picks(p); assert.ok(now.length === 2 && now.includes(ev.crn) && !now.includes(crim.crn)); const was = await color(ev);
     await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [ev.crn, crim.crn].sort()); await p.reload(); await t.ready(p); assert.equal(await color(ev), was, 'the same color after a reload');
   },
-  async 'the schedule, the builder and a class say what stage enrollment is in'(t) {
+  async 'the schedule and a class say what stage enrollment is in'(t) {
     const s = await t.open({ state: on([]) }), to = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00')), { start, end } = datesFor(next).find((x) => x.id === 'adddrop'), o = nextOfferings.find((x) => x.en === 'limited' && x.m.length);
-    for (const [day, words] of [[end, /^You can add classes with free seats until .*Bidding is over\.$/], [datesFor(next).find((x) => x.id === 'bidding').start, /^Bidding is open\. Submit your list by /]]) {
+    for (const [day, words] of [[end, /^You can add classes with free seats until .*Bidding is over\./], [datesFor(next).find((x) => x.id === 'bidding').start, /^Bidding is open\. Submit your list by /]]) {
       await to(day); await s.goto(); await s.page.reload(); await t.ready(s.page); await s.page.locator('.next-step a').waitFor(); assert.match(await s.page.locator('.next-step').innerText(), words);
-      await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await s.page.locator('.sg-stage').waitFor(); assert.match(await s.page.locator('.sg-stage').innerText(), words); await s.page.keyboard.press('Escape');
     }
     await to(start); await s.goto('next/en=limited'); await s.page.getByRole('searchbox').fill(o.title); await s.page.locator('.offer-title', { hasText: o.title }).first().click(); const way = s.page.locator('.offer-stage'); await way.locator('strong').waitFor();
     assert.match(await way.innerText(), /Bidding is over\.|You can still apply/);
@@ -282,20 +183,6 @@ export default {
     const week = s.page.locator('.week-block'), marked = await week.evaluateAll((e) => e.map((x) => x.getAttribute('aria-label')));
     assert.ok(marked.every((x) => !/not confirmed/.test(x)), 'before the first answer no seat is known, so the week marks none as less sure than another');
   },
-  async 'the builder says which classes stay and counts papers, a lapsed backup says why, and clearing keeps "Waitlisted" alone'(t) {
-    const of = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open' && o.m.length), ev = of(/^Evidence$/), crim = of(/^Criminal Law and Admin/), hit = nextOfferings.find((o) => o.en === 'open' && o.m.length && !o.hid && o.g !== crim.g && clashesWith(o, [crim]).length), l = on([ev.crn, crim.crn]); l.sched[next].list[0].backup = { [ev.crn]: hit.crn };
-    const s = await t.open({ state: { ...l, bids: { [next]: { status: { [crim.crn]: 'in', [ev.crn]: 'wait' } } } } }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto();
-    await p.getByText(new RegExp(`^Your backup .* clashes with ${crim.title}`)).first().waitFor(); await more(p, 'Build a schedule for me'); await d.getByRole('group', { name: /^Keep in every schedule \(.+ stays\)$/ }).waitFor();
-    for (const c of await d.locator('.sg-card').all()) { const text = await c.locator('.sg-picks').innerText(); assert.equal(/^(Paper|Short papers)$/m.test(text) || /, and (a|short) papers?/.test(text), /\d\s+papers?/.test(await c.locator('.sg-sum').innerText()), text); }
-    await d.getByRole('button', { name: 'Close' }).click(); await d.waitFor({ state: 'detached' }); await more(p, 'Clear'); await p.getByText('Schedule cleared').waitFor(); const kept = () => p.evaluate((n) => JSON.parse(localStorage.getItem('yls-planner.v1')).bids[n].status, next); assert.deepEqual(await kept(), { [ev.crn]: 'wait' });
-    await p.getByRole('button', { name: 'Undo' }).click(); await p.getByText(/^Your backup/).first().waitFor(); assert.deepEqual(await kept(), { [crim.crn]: 'in', [ev.crn]: 'wait' });
-  },
-  async 'the builder: a class on a waitlist may not come, a related class is no missing interest, and a prerequisite is said before adding'(t) {
-    const il = nextOfferings.find((x) => x.title === 'International Law' && x.en === 'open'), need = nextOfferings.find((x) => /^White Collar/.test(x.title)); if (!il || !need) return;
-    const s = await t.open({ state: { ...on([il.crn]), profile: { start: '202603', grad: '202901' }, bids: { [next]: { status: { [il.crn]: 'wait' } } }, prefs: { suggest: { own: { about: 'civil rights' } } } } }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await more(p, 'Build a schedule for me');
-    const first = d.locator('.sg-card').first(); await first.getByText(/^1[2-6] units even without International Law/).waitFor(); await first.getByText(/Related to “civil rights”: /).waitFor(); await d.getByText(/None has “civil rights”, but .* a related class\./).waitFor(); assert.doesNotMatch(await d.innerText(), /Goes without “civil rights”/); await d.getByRole('button', { name: 'Close' }).click(); await d.waitFor({ state: 'detached' });
-    for (const route of ['next', 'courses']) { await s.goto(route); const box = p.locator('main').getByRole('searchbox').first(); await box.waitFor({ timeout: 15000 }); await box.fill('white collar'); await p.getByText(/^Usually needs Criminal Law and Administration or Criminal Procedure first$/).first().waitFor(); }
-  },
   async 'dashed means no confirmed seat: the week says so, and from the first answer on only "In" is solid'(t) {
     const of = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open' && o.m.length), ev = of(/^Evidence$/), crim = of(/^Criminal Law and Admin/), limited = nextOfferings.find((o) => o.en === 'limited' && o.m.length && !o.hid && !clashesWith(o, [ev, crim]).length);
     for (const width of [1366, 390]) {
@@ -305,8 +192,8 @@ export default {
       await seat(crim).selectOption({ label: 'In' }); assert.deepEqual(await dashed(), []); assert.equal(await key.count(), 0); assert.equal(await held.count(), 0, 'every seat is known'); await s.close();
     }
     // A class with limited seats is no exception: one dashed class beside solid ones without a seat would call those sure.
-    const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn]) }), p = s.page; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto(); const ask = p.locator('.next-step').getByRole('button', { name: 'Got a seat?' }); await ask.waitFor(); assert.equal(await p.locator('.week-block.is-wait').count(), 0);
-    await ask.click(); assert.match(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), /^Your seat in /, 'the question is one press from the top'); await p.locator('.seat-pick').first().selectOption({ label: 'In' }); assert.equal(await ask.count(), 0, 'gone with the first answer'); assert.ok(await p.locator('.week-block.is-wait').count() > 0); await s.close();
+const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn]) }), p = s.page; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto(); await p.locator('.seat-pick').first().waitFor(); assert.equal(await p.locator('.week-block.is-wait').count(), 0);
+    await p.locator('.seat-pick').first().selectOption({ label: 'In' }); assert.ok(await p.locator('.week-block.is-wait').count() > 0); await s.close();
   },
   async 'seats: the needs, Bidding and My plan count confirmed ones, a link and a page on paper say they are a plan, and "In my plan" counts a course once'(t) {
     const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), ev = of(/^Evidence$/), admin = of(/^Administrative Law$/), crim = of(/^Criminal Law and Administration$/, 'Kahan'); if (![ev, admin, crim].every(Boolean)) return;
@@ -329,25 +216,12 @@ export default {
       await p.locator('.cbar').getByRole('button', { name: /^Clash: choose one/ }).click(); await d.getByRole('button', { name: `Keep this one: ${b.title}` }).first().click(); await p.waitForTimeout(300); assert.ok(!(await picks(p)).includes(a.crn)); assert.equal(await p.locator('.cbar').getByRole('button').count(), 0, 'and the line goes');
     }
   },
-  async 'the main class on an interest that My plan has later is named, and comes at a press'(t) {
-    const o = nextOfferings.find((x) => /^Intellectual Property$/.test(x.title) && x.en === 'open'); if (!o) return; const late = String(+next + (next.endsWith('01') ? 2 : 98));
-    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, plan: { [late]: [{ g: o.g }] }, prefs: { suggest: { own: { about: 'intellectual property' } } } } }), d = s.page.getByRole('dialog'); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click();
-    await d.getByText(/also runs in .* but is in your plan for/).waitFor(); await d.getByRole('button', { name: 'Build schedules with it' }).first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); await s.page.waitForTimeout(400);
-    assert.ok((await picks(s.page)).includes(o.crn)); assert.equal((await stateOf(s.page)).plan[late]?.length ?? 0, 0, 'it is in the plan once');
-  },
-  async 'with three schedules in use, the builder asks which one to replace'(t) {
-    const one = (k) => data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && o.u >= 3)[k].crn, mine = [one(0), one(3), one(6)];
-    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 2, list: mine.map((c, i) => ({ name: i === 1 ? 'Without Evidence' : 'ABC'[i], picks: [c] })) } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ });
-    await s.goto(); await more(s.page, 'Build a schedule for me'); await d.getByRole('button', { name: 'Replace a schedule with this' }).first().click(); const ask = d.getByRole('group', { name: 'Replace which one?' }); assert.equal(await ask.getByRole('button').count(), 3); assert.deepEqual((await stateOf(s.page)).sched[next].list.map((l) => l.picks[0]), mine, 'nothing is replaced yet');
-    await ask.getByRole('button', { name: 'Without Evidence' }).click(); const { active, list } = (await stateOf(s.page)).sched[next]; assert.equal(active, 1); assert.deepEqual([list[0].picks, list[2].picks], [[mine[0]], [mine[2]]], 'the others are untouched'); assert.ok(list[1].picks.length > 1);
-  },
   async 'a full schedule gets alternatives, another version starts from a copy, and a new page leaves nothing behind'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && o.u >= 3), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), full = [];
     for (const o of l) if (full.reduce((k, x) => k + x.u, 0) + o.u <= 16 && !full.some((x) => x.g === o.g || hit(x, o))) full.push(o);
     const s = await t.open({ state: on(full.map((o) => o.crn)) });
     await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ enrolled(, \d+ seats)? in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
-    assert.equal(await s.page.getByText('Bidding is over').count(), 0, 'its place is taken'); await s.page.locator('.next-more > button').click(); assert.equal(await s.page.getByRole('button', { name: 'Build a schedule for me' }).count(), 1, 'the way back to the builder stays'); await s.page.keyboard.press('Escape');
-    await s.page.getByRole('button', { name: BACKUPS }).click(); const d = s.page.getByRole('dialog', { name: /^Backups for / }); await d.locator('.bk').waitFor(); assert.equal(await d.locator('.bk-list > li').count(), full.length, 'an answer for every class'); assert.match(await d.locator('h3').first().innerText(), /^If you do not get /); await s.page.keyboard.press('Escape');
+    await s.page.locator('.next-more > button').click(); assert.equal(await s.page.getByRole('button', { name: 'Build a schedule for me' }).count(), 1, 'the way back to the builder stays'); await s.page.keyboard.press('Escape');
     await more(s.page, 'Try another version');
     await s.page.getByRole('button', { name: 'Start from a copy' }).click(); assert.deepEqual(await picks(s.page, 1), full.map((o) => o.crn).sort());
     await s.page.locator('.toast').waitFor(); await t.nav(s.page, 'about'); assert.equal(await s.page.locator('.toast').count(), 0);

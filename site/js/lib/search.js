@@ -193,6 +193,8 @@ for (const [says, re, only, close] of SHORTHAND) put(says, { re: pattern(re), cl
 export const SUBJECTS = ['Business and corporate law', 'Civil rights and equality', 'Constitutional law', 'Courts and litigation', 'Criminal law', 'Environment and energy', 'Family and gender', 'Government and regulation', 'Health', 'History and philosophy', 'Immigration', 'Intellectual property', 'International and human rights', 'Labor and employment', 'Legal practice and writing', 'National security', 'Property and housing', 'Public interest', 'Tax', 'Technology and AI'];
 for (const l of SUBJECTS) if (/ and /.test(l)) { const k = norm(l), x = ALIASES.get(k); ALIASES.set(k, { ...x, re: pattern([x.re, x.close].filter(Boolean).map((r) => r.source).join('|')), close: null, quiet: true }); }
 const named = (phrase) => ALIASES.get(phrase) ?? ALIASES.get(single(phrase));
+/** The same subjects as a filter, "Domain type": [key, name]. The key is the first word, which stands in addresses and in saved settings. */
+export const DOMAINS = SUBJECTS.map((s) => [norm(s).split(' ')[0], s]);
 /** The subject that a search names, in its own words or in others for the same: "crim" is Criminal law. */
 export const subjectOf = (q) => { const x = named(norm(q)); return (x && SUBJECTS.find((s) => ALIASES.get(norm(s)) === x)) || ''; };
 /** Is this a nickname for a course, such as IP or biz orgs? A topic, such as climate, is not. */
@@ -479,7 +481,10 @@ export function makeSearch(D) {
   const any = (l, find, close) => { const n = new Map(); for (const q of l) { const all = find(q), far = close(q); for (const x of all) n.set(x, (n.get(x) ?? 0) + (far.has(x) ? 1 : 10)); } return n; };
   const scores = (q, t) => any(split(q), (w) => (t ? api.offerings(t, w) : api.groups(w)), (w) => api.loose(w, t)), merged = (q, t) => [...scores(q, t)].sort((a, b) => b[1] - a[1]).map(([x]) => x);
   const inAny = async (t, l) => { const found = await Promise.all(l.map((w) => api.searchDesc(t, w))), once = (x) => [...new Map(x.map((y) => [y.o, y])).values()]; return withAll(once(found.flat()), once(found.flatMap((x) => x.all ?? []))); };
-  return { subjects, alike, well, goal: (q) => api.goal(cut(q)), offerings: (t, q) => (split(q) ? merged(q, t) : api.offerings(t, cut(q))), groups: (q, season) => (split(q) ? merged(q) : api.groups(cut(q), season)), profs: (q) => api.profs(cut(q)), people: (q) => (split(q) ? [] : people(asks(cut(q)).rest)),
+  const keyOf = new Map(DOMAINS.map(([k, s]) => [s, k]));
+  /** The domain types of a course, by its id: ['criminal', 'history']. What the subject finds as a search is in it, and nothing else. */
+  const domains = (id) => (subjects().get(id) ?? []).map(([s]) => keyOf.get(s));
+  return { subjects, domains, alike, well, goal: (q) => api.goal(cut(q)), offerings: (t, q) => (split(q) ? merged(q, t) : api.offerings(t, cut(q))), groups: (q, season) => (split(q) ? merged(q) : api.groups(cut(q), season)), profs: (q) => api.profs(cut(q)), people: (q) => (split(q) ? [] : people(asks(cut(q)).rest)),
     loose: (q, t) => (split(q) ? new Set([...scores(q, t)].filter(([, n]) => n < 10).map(([x]) => x)) : api.loose(cut(q), t)), taughtIn, why: (q) => { const l = (split(q) ?? [cut(q)]).map(api.why); return (title) => l.map((f) => f(title)).find(Boolean) ?? ''; },
     wantsDesc: (q) => (split(q) ?? [cut(q)]).some((w) => api.wantsDesc(w)), searchDesc: (t, q) => (split(q) ? inAny(t, split(q).filter((w) => api.wantsDesc(w))) : api.searchDesc(t, cut(q))) };
 }

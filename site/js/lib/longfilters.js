@@ -1,6 +1,6 @@
 // The filters of the long-term list: what each one asks, and which courses pass it. Pure, apart from what the caller gives.
 import { isBlackLetter } from './blackletter.js';
-import { bucket, COUNTS, counts, UNITS, inUnits, works, OFF, keepsFree } from './filters.js';
+import { bucket, COUNTS, counts, UNITS, inUnits, works, OFF, offOf, keepsFree } from './filters.js';
 import { seasonOf, termLabel, workWords } from './format.js';
 import { expectedIn, regularity, startsIn } from './regular.js';
 import { recentSizes } from './usual.js';
@@ -9,7 +9,7 @@ import { halfOf } from './planops.js';
 import { gradeRecord } from './grading.js';
 
 // Several values in one filter widen the list, different filters narrow it.
-export const LONG = { when: [], reg: false, plan: [], req: [], kind: [], size: [], units: [], work: [], off: [], part: '' };
+export const LONG = { when: [], reg: false, dom: [], plan: [], req: [], kind: [], size: [], units: [], work: [], off: [], from: [], until: [], part: '' };
 /** The semester that a choice under "When to expect it" speaks of. */
 export const seasonFor = (v, D) => (v === 'next' ? seasonOf(D.next) : v);
 /** A course as it is in one semester: only its fall classes, or only its spring ones. Without a season, the course itself. */
@@ -37,11 +37,12 @@ export const lastMet = (g) => ['fall', 'spring'].flatMap((s) => { const l = inSe
 export const metFree = (g, off) => lastMet(g).reduce((best, o) => Math.max(best, !o.m.length ? 1 : keepsFree(o, off) ? 2 : 0), 0);
 
 // Each filter gives the answers a course fits. With null among them our record does not say it all, so the course might fit another one too.
-// r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan()}.
+// r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan(), domains: course -> its domain types}.
 const OF = {
   when: (r, { D }) => [r.terms.has(D.next) && 'next', ...['fall', 'spring'].filter((s) => expectedIn(r.g, s) && startsIn(r.g, s))],
   reg: (r, { D }) => [regularity(r.g, D).regular ? 'yes' : 'rare'],
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
+  dom: (r, c) => c.domains?.(r.g) ?? [],
   kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl'],
 };
 // These differ between the fall and the spring class of one course. g: the course, or its classes of the semester that was asked for (inSeason).
@@ -62,9 +63,9 @@ const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g
 export const worksOf = (g) => [...new Set(said(g).map(workWords))];
 const was = (g) => { const o = g.off.findLast((x) => workWords(x) !== 'None'); return o && worksOf(g).includes(workWords(o)) ? `${workWords(o).toLowerCase()} in ${termLabel(o.t)}` : ''; };
 export const workNow = (g) => { const last = g.off.at(-1); if (last && g.off.filter((o) => o.t === last.t).every((o) => workWords(o) === 'None')) return was(g); /* the latest class lists neither, so an older word stands with its term */ const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
-const REST = ['reg', 'plan', 'kind', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
+const REST = ['reg', 'plan', 'kind', 'dom', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
 // Two choices stand in a group with others and narrow it all the same: "Not offered regularly" under "When to expect it", and "Credit/fail" beside Exam and Paper. Each is a filter of its own here.
-const asked = (f, k) => (k === 'reg' ? [f.reg && 'yes', f.when.includes('rare') && 'rare'].filter(Boolean) : k === 'cf' ? f.work.filter((v) => v === 'cf') : k === 'work' ? f.work.filter((v) => v !== 'cf') : f[k]);
+const asked = (f, k) => (k === 'reg' ? [f.reg && 'yes', f.when.includes('rare') && 'rare'].filter(Boolean) : k === 'cf' ? f.work.filter((v) => v === 'cf') : k === 'work' ? f.work.filter((v) => v !== 'cf') : k === 'off' ? offOf(f) : f[k]);
 /** The semesters that were chosen under "When to expect it". */
 export const whenOf = (f) => f.when.filter((v) => v !== 'rare');
 
@@ -76,7 +77,7 @@ export function longFilters(c) {
     if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c, season) : []) : OF[k](r, c)).filter((v) => v !== false))); } return m.get(r);
   };
   // Does a course pass one filter? 2 yes, 1 our record does not say, 0 no. Any value will do, but one class has to keep every chosen day and hour free.
-  const passes = (r, k, l, s) => { const v = of(r, k, s); return k === 'off' && l.length > 1 ? metFree(inSeason(r.g, s), l) : l.some((x) => v.has(x)) ? 2 : +v.has(null); };
+  const passes = (r, k, l, s) => { const v = of(r, k, s); return k === 'off' ? metFree(inSeason(r.g, s), l) : l.some((x) => v.has(x)) ? 2 : +v.has(null); };
   // First-term courses are assigned, not chosen: they show in a search, and among the student's own.
   const shown = (r, plan, all) => all || !r.first || plan.some((v) => v !== 'out' && of(r, 'plan').has(v));
   const narrowed = (f) => REST.map((k) => [k, asked(f, k)]).filter(([, l]) => l.length);

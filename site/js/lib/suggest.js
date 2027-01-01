@@ -39,14 +39,6 @@ const GOALS = [
 ];
 /** {crns, says} for a goal such as a clerkship or a paper, or null. */
 export function goalFor(word, D) { const g = GOALS.find(([re]) => re.test(norm(word))); return g ? { crns: g[1]((D.byTerm.get(D.next) ?? []).filter((o) => !o.hid), D).map((o) => o.crn), says: g[2] } : null; }
-export const WEAK = /^(laws?|legal|policy|policies|class|classes|courses?|seminars?|clinics?|the|and|or|of|in|on|for|a|an|to|with|about|studies|lawyers?|attorneys?)$/;
-/** For an interest of several words that no title has: the classes whose title and description have them all, two of them side by side. desc: {crn: html}. */
-export function aboutWords(word, offs, desc) {
-  const w = norm(word).split(' ').filter((x) => x && !WEAK.test(x)).slice(0, 6).map((x) => (x.length > 6 ? x.replace(/(ations?|ions?|ing|ors?|ers?|ive|s)$/, '') : x.length > 3 ? x.replace(/s$/, '') : x)); if (w.length < 2) return [];
-  const each = w.map((x) => new RegExp(` ${x}[a-z]*(?= )`, 'g')), pairs = w.slice(1).map((x, i) => new RegExp(` ${w[i]}[a-z]* ${x}[a-z]*(?= )`, 'g'));
-  return offs.filter((o) => desc[o.crn] && !o.hid).flatMap((o) => { const t = ` ${norm(o.title)} . ${norm(descText(desc[o.crn]))} `, n = each.map((re) => t.match(re)?.length ?? 0), side = pairs.reduce((k, re) => k + (t.match(re)?.length ?? 0), 0);
-    return n.every(Boolean) && side && n.reduce((a, b) => a + b) + side > 3 ? [{ o, n: side * 3 + n.reduce((a, b) => a + Math.min(b, 4), 0) }] : []; }).sort((a, b) => b.n - a.n).slice(0, 8).map((x) => x.o.crn);
-}
 /** Why a class cannot simply be added, in a few words. */
 export const askWords = (o) => (o.en === 'clinic' ? 'needs an application' : o.en === 'permission' ? 'needs the professor’s permission' : 'has limited seats, and bidding is over');
 export const clock = (m) => (m === 720 ? 'noon' : time(m).replace(':00', ''));
@@ -230,7 +222,7 @@ function forDegree(os, { D, state, term }) {
   return [...items.filter((i) => REQS[i.id] && isMet(i) && on(i).length).map((i) => ({ key: i.id, text: REQS[i.id], by: by(i) })), ...(units ? [{ key: 'exp', text: `${units} of ${exp.need} experiential (hands-on) units`, by: by(exp) }] : [])];
 }
 /** "Meets professional responsibility and cross-cultural competency (Human Rights Law), and 3 of 6 experiential (hands-on) units (Negotiating)": a class is named once. */
-function meetsLine(meets) {
+export function meetsLine(meets) {
   const by = new Map(); for (const m of meets) { const who = list(m.by.filter((t) => !t.toLowerCase().startsWith(m.text.toLowerCase()))); by.set(who, [...(by.get(who) ?? []), m.text]); }
   const parts = [...by].sort((a, b) => !!a[0] - !!b[0]).map(([who, l]) => (who ? `${list(l)} (${who})` : list(l))); // what its own name says comes first
   return parts.length ? `${meets.every((m) => m.key === 'exp') ? 'Adds' : 'Meets'} ${parts.length === 2 && /^[^(]*$/.test(parts[0]) ? parts.join(', and ') : list(parts)}.` : '';
@@ -526,6 +518,8 @@ export function openWith({ D, state, keep = [], own = {}, kept = {}, closed = fa
   const first = keep.length ? build(choices) : [1]; if (first.length || first.clash || build(any).length) return { keep, choices, fresh: false };
   return { keep: some({}), choices, fresh: true };
 }
+/** Does this student still need Criminal Law, and is it missing from this schedule? */
+export const needsCrim = (r, { D, state }) => !r.crns.some((k) => isCrim(D.offering.get(`${D.next}-${k}`))) && standing({ ...state, sched: { ...state.sched, [D.next]: { active: 0, list: [{ name: 'A', picks: [] }] } } }, D).needs.some((x) => x.key === 'crim'); // the class on the student's own schedule is not in this one
 /** Enough classes for a term: then a student who asks again wants another way to build it, not one more class. */
 export const isFull = (os, state) => withUnits(os, state.plan?.[os[0]?.t]).reduce((k, o) => k + o.u, 0) >= 12;
 export const groupsOf = (crns, D) => crns.map((x) => D.offering.get(`${D.next}-${x}`)?.g).filter(Boolean);

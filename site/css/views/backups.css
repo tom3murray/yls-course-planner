@@ -1,8 +1,0 @@
-/* Backups (components/backups.js, which adds this file when it is first opened). Every selector starts with .bk. */
-.bk{display:grid;gap:var(--s4);font-size:15px;line-height:1.45}.bk p{margin:0;max-width:72ch}.bk :is(.bk-list,ul){list-style:none;margin:0;padding:0}
-.bk-list>li{display:grid;gap:var(--s2);padding:var(--s4) 0;border-top:1px solid var(--line)}.bk-list>li:last-child{padding-bottom:0}.bk h3{margin:0;font-size:17px}.bk h3 .muted{margin-left:var(--s2);font-size:14px;font-weight:400}
-.bk-take{display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:var(--s2) var(--s5);align-items:start}.bk ul .bk-take{padding:var(--s3) 0;border-top:1px solid var(--line)}.bk ul .bk-take:first-child{border-top:0}
-.bk-note{display:flex;gap:var(--s2);color:var(--accent)}.bk-note .icon{width:16px;height:16px;flex:none;margin-top:3px}
-.bk-keep{width:100%;gap:6px;white-space:nowrap}.bk-keep[aria-pressed=true]{background:color-mix(in srgb,var(--bg),var(--link) 12%);color:var(--link);border-color:var(--link)}
-.bk summary{display:inline-flex;align-items:center;min-height:32px;cursor:pointer;color:var(--link)}
-@media(max-width:760px){.bk-take{grid-template-columns:minmax(0,1fr)}.bk-keep{min-height:44px}.bk summary{min-height:44px}}

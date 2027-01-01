@@ -33,8 +33,8 @@ export function mount(el, { D, store }) {
   const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);
   function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
   const versions = (k) => async () => (await import('../components/versions.js')).versions({ store, term, edit, label, shown })[k]();
-  let stage = ''; // what one can do now. A full schedule has backups in the place of its last words
-  const isFull = (t) => (t.lo >= 12 || t.wait > 0 || store.picksOf(term).some((c) => store.get().bids[term]?.status?.[c] === 'wait')) && /^[YB]/.test(stage), paintStep = (full, first) => keepFocus(step, () => mountIn(step, stage && h('a', { href: '#/bid' }, full || first ? stage.replace(/ Bidding is over\.$/, '').replace('You can a', 'A') : stage), first && [' ', first], full && [' ', h('button.btn.link', { type: 'button', 'data-f': 'backup', onClick: async () => (await import('../components/backups.js')).openBackups(ctx) }, 'Find backups')]), () => heading);
+  let stage = ''; // what one can do now, with the way to the page that says how
+  const paintStep = () => keepFocus(step, () => mountIn(step, stage && [stage, ' ', h('a', { href: '#/bid', 'data-f': 'bid' }, 'Bidding and add/drop')]), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null, good = '', met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. good: they are met. met, had: the requirements now and before the last change
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
@@ -89,11 +89,11 @@ export function mount(el, { D, store }) {
   }
   let asked = false, at = null; // at: the schedule on screen
   function paint() {
-    const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), full = isFull(t), [total, aside] = unitLine(t), plans = paintNeeds();
+    const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t), plans = paintNeeds();
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
-    paintStep(full && mine.some((o) => marks()[o.crn] !== 'in'), seat?.first(mine));
+    paintStep();
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
     mountIn(sum, h('strong', total), good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? t.lo < 12 && ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {

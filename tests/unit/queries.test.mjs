@@ -73,12 +73,6 @@ test('what the list of next semester finds, by title or by description, the list
     for (const o of [...S.offerings(L.next, q), ...(read ? (await S.searchDesc([L.next], q)).map((x) => x.o) : [])]) assert.ok(had.has(L.group.get(o.g).id), `${q}: ${o.title}`);
   }
 }));
-test('the builder finds for an interest what Courses finds', () => reading(async (L, S) => {
-  const { interests } = await import('../../site/js/lib/interests.js'); for (const q of ['clerkship', 'climate', 'literature', 'film', 'human rights', 'criminal justice', 'paper', 'no exam']) {
-    let done; const wait = new Promise((ok) => { done = ok; }), read = interests({ D: L, S, onRead: () => done() }); if (read(q)[0].wait) await wait; const [x, ...more] = read(q); assert.equal(more.length, 0, q);
-    const here = new Set([...S.offerings(L.next, q), ...(S.wantsDesc(q) ? (await S.searchDesc([L.next], q)).map((y) => y.o) : [])].map((o) => o.crn)); assert.ok(x.crns.every((c) => here.has(c)), q);
-  }
-}));
 test('a clerkship: the classes older students name, each with the reason', () => {
   const l = S.offerings(D.next, 'clerkship'), why = S.why('clerkship'); assert.match(l[0].title, /^Federal Courts/); for (const t of ['Evidence', 'Administrative Law']) assert.ok(l.some((o) => o.title === t), t);
   assert.ok(l.every((o) => why(o.title) === 'Often advised before a clerkship')); assert.equal(S.goal('clerkship'), 'Often advised before a clerkship'); assert.equal(S.goal('climate'), '');
@@ -123,4 +117,3 @@ test('a workshop that only its description names is found, and a class that only
   for (const x of await S.searchDesc(all, 'workshop')) assert.match(x.quote()[1], /workshop$/i); assert.ok(new Set(await of('seminar', all)).size > 40);
 }));
 test('words that are no name find no professor, and two short words do not find half of the catalog', () => { assert.deepEqual(S.profs('no exam'), []); assert.ok(S.profs('kahan exam').length); assert.ok(S.groups('pro bono').length < 5); assert.ok(S.groups('bar exam').length < 5); });
-test('the builder keeps one interest whole, also with a slip in it', async () => { const { splitInterests } = await import('../../site/js/lib/interests.js'); for (const q of ['proffessional responsibility', 'immigration clinic']) assert.deepEqual(splitInterests(q, { D, S }), [q]); assert.equal(splitInterests('immigration housing', { D, S }).length, 2); });

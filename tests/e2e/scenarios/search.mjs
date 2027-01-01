@@ -3,21 +3,9 @@ import { assert, data, stateOf, next } from '../helpers.mjs';
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, field = (p) => p.locator('main input[type=search]'), D = data;
 const all = (p, sel) => p.locator(sel).allInnerTexts().then((l) => l.map((x) => x.trim()));
 export default {
-  async 'search: a subject to look around in, on both lists of courses, and it stays at hand while something else is typed'(t) {
-    for (const width of [1280, 390]) for (const view of ['courses', 'next']) {
-      const s = await t.open({ width, height: 844, state: mine }), p = s.page, pick = p.getByLabel('Interested in'); await s.goto(view); await pick.selectOption('Intellectual property'); assert.equal(await field(p).inputValue(), 'Intellectual property'); assert.equal(await p.evaluate(() => document.querySelector('main input[type=search]') !== document.activeElement), true, 'no keyboard comes up');
-      if (view === 'courses') { const l = await all(p, 'article h2'); assert.match(l[0], /^Intellectual Property/); assert.ok(l.some((x) => /Copyright Law/.test(x)), l.join()); }
-      await field(p).fill('evidence'); await pick.locator('option:checked', { hasText: 'Any topic' }).waitFor({ state: 'attached' }); assert.ok(await pick.isVisible()); await pick.selectOption('Immigration'); assert.equal(await field(p).inputValue(), 'Immigration'); await field(p).fill(''); await pick.locator('option:checked', { hasText: 'Any topic' }).waitFor({ state: 'attached' }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
-    }
-  },
-  async 'search: a question leads to the page that answers it, and a 1L reads that clinics are open to them'(t) {
-    for (const width of [1280, 390]) for (const view of ['courses', 'next']) {
-      const s = await t.open({ width, height: 844, state: mine }), p = s.page, card = p.locator('.cpeople a'); await s.goto(view);
-      for (const [q, href] of [['when can i add classes', '#/bid'], ['what happens if i am waitlisted', '#/bid/wait'], ['can a 1l do a clinic', '#/bid/clinic'], ['take-home', '#/next/work=exam'], ['1L requirements', '#/plan'], ['new york bar', 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/transcripts-verification-and-bar-forms']]) { await field(p).fill(q); await p.locator(`.cpeople a[href="${href}"]`).waitFor(); assert.equal(await card.count(), 1); }
-      await field(p).fill('study abroad'); await p.getByRole('button', { name: /^Add a term away/ }).waitFor(); await field(p).fill('evidence'); await p.locator('.cpeople').waitFor({ state: 'hidden' });
-      await field(p).fill('can a 1l do a clinic'); await card.click(); await p.getByRole('heading', { level: 1, name: 'Bidding and add/drop' }).waitFor(); await p.waitForFunction(() => document.activeElement.textContent === 'If you want a clinic'); assert.ok(await p.evaluate(() => { const y = document.activeElement.getBoundingClientRect().top; return y >= 0 && y < innerHeight; })); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
-    }
-    const s = await t.open({ state: mine }), p = s.page; await s.goto('next/part=clinic'); if (/Spring/.test(await p.locator('h1').innerText())) await p.locator('.cpeople', { hasText: 'First-year students can begin clinics in spring' }).waitFor(); await s.close();
+  async 'search: a question is only a search for courses, and no notice stands above the clinics'(t) {
+    for (const view of ['courses', 'next']) { const s = await t.open({ state: mine }), p = s.page; await s.goto(view); for (const q of ['when can i add classes', '1L requirements', 'study abroad', 'can a 1l do a clinic']) { await field(p).fill(q); await p.waitForTimeout(150); assert.equal(await p.locator('.cpeople a[href^="#/bid"], .cpeople a[href="#/plan"], .cpeople a[href^=http], .cpeople button').count(), 0, q); } assert.deepEqual(s.problems, []); await s.close(); }
+    const s = await t.open({ state: mine }), p = s.page; await s.goto('next/part=clinic'); await p.locator('.crow').first().waitFor(); assert.equal(await p.getByText('First-year students can begin clinics').count(), 0);
   },
   async 'search: what is only close stands last, under Related, in both lists of courses and where a course is added'(t) {
     for (const view of ['courses', 'next']) { const s = await t.open({ state: mine, height: 3000 }), p = s.page; await s.goto(view); await field(p).fill('ip'); await p.waitForTimeout(600); const l = await all(p, 'article h2, .cpart'), at = l.findIndex((x) => /^Related to “ip”/.test(x)); assert.match(l[0], /^Intellectual Property/, view); if (view === 'courses') assert.ok(at > 0, l.join()); assert.deepEqual(s.problems, []); await s.close(); }

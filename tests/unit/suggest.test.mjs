@@ -7,7 +7,7 @@ import { conflicts, examIssues } from '../../site/js/lib/schedule.js';
 import { useSizes, lastSize } from '../../site/js/lib/sizes.js';
 import { relate } from '../../scripts/relations.mjs';
 import { missingPre } from '../../site/js/lib/relations.js';
-import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, aboutWords, goalFor, leadOf, UNITS, CHOICES } from '../../site/js/lib/suggest.js';
+import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, goalFor, leadOf, UNITS, CHOICES } from '../../site/js/lib/suggest.js';
 
 const T = '202701';
 let crn = 100;
@@ -144,9 +144,7 @@ test('classes that are not open to everyone are all used when asked for, or said
   const use = first.asks.map((y) => y.o.crn), r = buildSchedules({ D: frozen, state: s, choices: { closed: true }, topics: [word], use }); assert.equal(r.unused.length, 0);
   for (const k of use) assert.ok(r.some((x) => x.crns.includes(k)), frozen.offering.get(`${F}-${k}`).title); for (const x of r) { assert.equal(conflicts(titles(x)).length, 0); assert.ok(titles(x).some((o) => o.req.includes('crim')), 'and Criminal Law stays'); assert.match(x.label, /^With /); assert.ok(titles(x).filter((o) => o.en !== 'open').every((o) => x.notes.some((y) => y.text.includes(o.title.split(': ')[0]))), 'what it needs is said'); }
 });
-test('an interest of several words is read in the descriptions, and a goal has the classes older students name', () => {
-  const list = [{ crn: '1', title: 'State Rights' }, { crn: '2', title: 'Tax' }, { crn: '3', title: 'Interest Rates' }], text = { 1: 'Two public interest lawyers teach impact litigation. Litigation in state courts, and how litigators work.', 2: 'Tax policy in the public interest.', 3: 'Interest rates and public litigation, litigation, litigation.' };
-  assert.deepEqual(aboutWords('public interest litigation', list, text), ['1']); assert.deepEqual(aboutWords('tax law', list, text), [], 'one word is for the search');
+test('a goal has the classes older students name', () => {
   const g = goalFor('Clerkship', frozen); assert.match(frozen.offering.get(`${F}-${g.crns[0]}`).title, /^Federal Courts/); assert.equal(goalFor('climate', frozen), null);
   const s = student(2, { plan: past(2, ['criminal-law-and-administration', 'evidence']) }), r = buildSchedules({ D: frozen, state: s, topics: [{ word: 'clerkship', ...g }] }); assert.ok(r.length === 3 && r.every((x) => x.top)); assert.match(r[0].line, /Often advised before a clerkship/);
 });

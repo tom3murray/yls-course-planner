@@ -13,6 +13,8 @@ export function fromAddress(hash, empty, valid) {
     const none = empty[k]; if (k === 'q') out.q = v.slice(0, 200); else if (none === false) out[k] = v === '1';
     else if (Array.isArray(none)) out[k] = [...new Set(v.split('.').flatMap((x) => (k === 'size' && Object.hasOwn(OLD_SIZES, x) ? OLD_SIZES[x] : x)))].map((x) => (/^\d+$/.test(x) ? +x : x)).filter((x) => valid(k, x)); else if (valid(k, v)) out[k] = v;
   }
+  // The hours had their place among the days until 2027: 600 was "before 10 AM", and 900, 960 and 1080 "after 3, 4 and 6 PM".
+  const old = (/\boff=([\d.]+)/.exec(text)?.[1] ?? '').split('.').map(Number).filter((x) => x > 7); if (old.length && Object.hasOwn(empty, 'from')) { const a = old.filter((x) => x === 600), b = old.filter((x) => x >= 900 && x <= 1080); if (a.length) out.from = a; if (b.length) out.until = [Math.min(...b)]; }
   return { ...empty, ...out };
 }
 /** What is left of the filters once the purpose of a link is over (#/next/crim, and then back to Courses by its tab). came: what the link set. before: what was on before it. What the student changed since then stays. */

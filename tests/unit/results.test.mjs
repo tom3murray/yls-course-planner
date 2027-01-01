@@ -96,66 +96,14 @@ test('the same subject and the same interest come before the rest, nothing clash
   for (const x of R.replacements({ D, state: s, target: ai, near, liked, max: 99 })) assert.ok(!rest.some((y) => meet(x.o, y) || exams(x.o, y)), x.o.title);
   const biz = now.filter((o) => /^Business Organizations/.test(o.title)), b = student([biz[0].crn]); R.setResult(b, D, biz[0], 'out'); assert.equal(R.replacements({ D, state: b, target: biz[0] })[0].o, biz[1]); R.setResult(b, D, biz[1], 'out'); for (const target of [...biz, ai]) assert.ok(!R.replacements({ D, state: b, target, max: 999 }).some((x) => biz.includes(x.o)));
 });
-// ---- backups (components/backups.js). Backups and Bidding ask with the same words and get the same classes.
-test('the first backups are the same however many are asked for, and the one that was kept comes first while it fits', () => {
-  const l = [one(/^Evidence$/), one(/^Administrative Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student(l.map((o) => o.crn)), [ev, admin] = l, ask = (target, max) => R.replacements({ ...R.askFor(target, { D, state: s }), max });
-  for (const o of l) { const five = ask(o, 5).map((x) => x.o.crn); assert.ok(five.length > 3); assert.deepEqual(ask(o, 3).map((x) => x.o.crn), five.slice(0, 3)); }
-  const x = ask(ev, 5)[3]; assert.equal(R.backupOf(ev, s, D), null); R.keepBackup(s, ev, x.o); assert.equal(R.backupOf(ev, s, D).o, x.o); assert.equal(ask(ev, 3)[0].o, x.o); assert.equal(ask(ev, 3)[0].mine, true); assert.ok(!ask(admin, 9).some((y) => y.mine));
-  R.setResult(s, D, ev, 'out'); assert.equal(R.backupOf(ev, s, D).o, x.o, 'it is there when the class is lost'); R.replace(s, D, ev, [x.o, ...x.also]); assert.ok(S.picksOf(T, undefined, s).includes(x.o.crn)); assert.equal(R.standIn(ev, s, D), x.o);
-  const t = student(l.map((o) => o.crn)); R.keepBackup(t, ev, x.o); t.sched[T].list[0].picks.push(now.find((o) => o.g !== x.o.g && o.m.some((m) => x.o.m.some((y) => y[0] === m[0] && y[1] < m[2] && m[1] < y[2]))).crn); assert.equal(R.backupOf(ev, t, D), null); assert.equal(R.lapsed(ev, t, D), x.o, 'a backup that fits no more is named');
-  R.keepBackup(t, ev, null); assert.equal(t.sched[T].list[0].backup, undefined);
-});
-test('what a backup changes is counted from both weeks, and a file or link carries the backup', async () => {
-  const { freeDays, totals } = await import('../../site/js/lib/schedule.js'), { sanitizeState } = await import('../../site/js/lib/share.js'), l = [one(/^Evidence$/), one(/^Administrative Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student(l.map((o) => o.crn)), was = JSON.stringify(s);
-  for (const o of l) for (const x of R.replacements({ D, state: s, target: o, max: 9 })) { const list = [...l.filter((y) => y !== o), x.o, ...x.also], { says } = R.instead(o, [x.o, ...x.also], { D, state: s }), text = says.join('. '), [a, b] = [freeDays(l), freeDays(list)], n = totals(list);
-    assert.equal(/units in all/.test(text), n.lo !== totals(l).lo || n.hi !== totals(l).hi, text); assert.equal(/Class on/.test(text), a.some((d) => !b.includes(d)), text); assert.equal(/day free/.test(text), b.some((d) => !a.includes(d)), text); }
-  assert.equal(JSON.stringify(s), was, 'nothing is changed by looking'); R.keepBackup(s, l[0], l[1]); assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))).sched[T].list[0].backup, { [l[0].crn]: l[1].crn });
-});
-// ---- round 51: what a first-year student reads in Backups
-const E51 = JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms, known = T === '202701', with51 = async () => { const [{ useSizes }, { makeSearch }, { interests }] = await Promise.all(['sizes', 'search', 'interests'].map((f) => import(`../../site/js/lib/${f}.js`))); useSizes(E51); const search = makeSearch(D); return { search, read: interests({ D, S: search, onRead() {} }) }; };
+const E51 = JSON.parse(readFileSync(new URL('../../site/data/enrollment.json', import.meta.url))).terms, known = T === '202701', with51 = async () => { const [{ useSizes }, { makeSearch }] = await Promise.all(['sizes', 'search'].map((f) => import(`../../site/js/lib/${f}.js`))); useSizes(E51); const search = makeSearch(D); return { search }; };
 const pro = (re, name) => now.find((o) => re.test(o.title) && o.prof.join().includes(name)), CRIM = /^Criminal Law and/;
-test('another section of a required course is the first answer, and one that does not fit is named with the reason, once', { skip: !known }, async () => {
-  const { search } = await with51(), [kahan, bell, admin, tax, elect] = [pro(CRIM, 'Kahan'), pro(CRIM, 'Bell'), one(/^Administrative Law$/), one(/^Federal Income Tax/), one(/^Election Law/)];
-  const s = student([kahan, admin, tax].map((o) => o.crn)), l = R.replacements({ ...R.askFor(kahan, { D, state: s, search }), late: true }); assert.equal(l[0].o, bell); assert.match(l[0].why, /^Another section/); assert.deepEqual(R.sectionsOut({ D, state: s, target: kahan }), []); assert.equal(R.backupName(bell, D), 'Criminal Law and Administration (Bell)');
-  const c = student([kahan, admin, tax, elect].map((o) => o.crn)), ask = { ...R.askFor(kahan, { D, state: c, search }), late: true }; assert.ok(meet(bell, elect)); assert.deepEqual(R.sectionsOut(ask), ['The section with Bell clashes with Election Law']); const other = R.replacements(ask)[0]; assert.equal(other.o.en, 'open'); assert.notEqual(other.why, '');
-  const twelve = student([kahan, admin, tax].map((o) => o.crn)); assert.equal(R.replacements({ D, state: twelve, target: kahan, late: true })[0].o, bell, 'also where its units are one fewer, which the window says');
-});
-test('no class is the first backup for two, and once bidding is over the first one is open to anyone unless a requirement rests on it', { skip: !known }, async () => {
-  const { search } = await with51(), plain = now.filter((o) => o.en !== 'clinic' && !o.req.includes('first') && o.m.length && o.u >= 2); let n = 0, open = 0;
-  for (let k = 0; k < 40; k++) {
-    const mine = []; for (let i = 0; i < 60 && mine.reduce((m, o) => m + o.u, 0) < 12; i++) { const o = plain[rnd(plain.length)]; if (!mine.some((x) => x.g === o.g || meet(x, o) || exams(x, o))) mine.push(o); }
-    const s = student(mine.map((o) => o.crn)), all = R.answers({ ...R.askFor(mine[0], { D, state: s, search }), late: true }), first = mine.map((o) => [o, all.get(o.crn)[0]]).filter(([, x]) => x);
-    assert.equal(new Set(first.map(([, x]) => x.o.g)).size, first.length, 'a class takes one place'); for (const [o, x] of first) { n++; open += x.o.en === 'open'; assert.ok(x.o.en === 'open' || x.o.g === o.g || x.counts.length, `${x.o.title} for ${o.title}`); }
-    for (const o of mine) assert.deepEqual(R.replacements({ ...R.askFor(o, { D, state: s, search }), late: true }).map((x) => x.o.crn), all.get(o.crn).slice(0, 3).map((x) => x.o.crn), 'Backups and Bidding name the same classes');
-  }
-  assert.ok(n > 100 && open > n / 2);
-});
-test('an interest reaches every class that Courses has under it, and the same subject comes before another one', { skip: !known }, async () => {
-  const { search, read } = await with51(), l = [one(/^International Law$/), pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Election Law/)], s = student(l.map((o) => o.crn), { prefs: { suggest: { own: { about: 'civil rights' } } } }), ask = { ...R.askFor(l[0], { D, state: s, search, read }), late: true };
-  assert.ok(ask.liked.has(l[3].crn), 'Election Law is a civil rights class on Courses'); const five = R.replacements({ ...ask, max: 5 }); assert.match(five[0].why, /international and human rights law/); assert.ok(five.some((x) => x.liked === 'civil rights' && /Matches “civil rights”/.test(x.why))); const wills = five.findIndex((x) => /^Wills/.test(x.o.title)); assert.ok(wills < 0 || wills > five.findIndex((x) => x.liked));
-});
-test('a backup with fewer units says what is left when a waitlisted class fails too', { skip: !known }, () => {
-  const [intl, kahan, admin, elect] = [one(/^International Law$/), pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Election Law/)], social = one(/^Social Movements/), s = student([intl, kahan, admin, elect].map((o) => o.crn), { bids: { [T]: { status: { [intl.crn]: 'wait' } } } });
-  assert.match(R.instead(elect, [social], { D, state: s }).says.join('. '), /^14 units in all, not 15\. Only 10 if you do not get International Law either/); assert.doesNotMatch(R.instead(intl, [social], { D, state: s }).says.join('. '), /Only/, 'the lost class is not counted twice');
-});
 // ---- round 53: the first answer is the one a student would take
 test('a class with a paper is replaced by one with a paper, and the same days come before a longer week', { skip: !known }, async () => {
   const { search } = await with51(), [kahan, admin, prop, found, hist, elect] = [pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Property and Regulation/), one(/^Foundations of American/), one(/^American Legal History/), one(/^Election Law/)], ask = (l, target, more = {}) => R.replacements({ ...R.askFor(target, { D, state: student(l.map((o) => o.crn), more), search }), late: true, max: 5 });
   const writes = (o) => /paper/i.test(o.ev); for (const [l, o] of [[[kahan, prop, found], found], [[hist, kahan, admin], hist], [[elect, kahan, admin], elect]]) assert.ok(writes(ask(l, o)[0].o), `${ask(l, o)[0].o.title} for ${o.title}`);
   assert.ok(writes(ask([hist, kahan, admin], admin, { prefs: { suggest: { own: { papers: true } } } })[0].o), 'also for an exam, when the student asked for papers');
   const week = ask([kahan, prop, found], prop); assert.ok(!week[0].o.m.some(([d]) => d > 3), 'no Thursday for a student who has none');
-});
-test('a class that clashes with a backup kept for another class is not the first answer', { skip: !known }, async () => {
-  const { search } = await with51(), l = [pro(CRIM, 'Kahan'), one(/^Property and Regulation/), one(/^Foundations of American/)], hit = (a, b) => meet(a, b) || exams(a, b); let moved = 0;
-  for (const o of l) for (const other of l) if (o !== other) { const s = student(l.map((x) => x.crn)), first = (x) => R.replacements({ ...R.askFor(x, { D, state: s, search }), late: true, max: 99 }), was = first(other).find((x) => x.o.g !== other.g).o;
-    for (const k of first(o).filter((x) => x.o.g !== was.g && hit(x.o, was)).slice(0, 5)) { R.keepBackup(s, o, k.o); const now = first(other); if (now[0].o.g === other.g) continue; moved++; assert.ok(!hit(now[0].o, k.o) || now.every((x) => hit(x.o, k.o)), `${now[0].o.title} beside ${k.o.title}`); } }
-  assert.ok(moved > 3);
-});
-test('when another section fits after one change, the change is named with what it costs', { skip: !known }, () => {
-  const [kahan, bell, romano, tax] = [pro(CRIM, 'Kahan'), pro(CRIM, 'Bell'), pro(/^Business Organizations/, 'Romano'), one(/^Federal Income Tax/)], says = (l, more) => R.sectionsOut({ D, state: student(l.map((o) => o.crn), more), target: kahan });
-  const ok = 'The section with Bell clashes with Business Organizations. Business Organizations with Sanga leaves room for it', perm = '. The section with Bell needs the professor’s permission'; assert.equal(bell.en, 'permission');
-  assert.deepEqual(says([kahan, romano]), [ok + perm]); assert.deepEqual(says([kahan, romano, tax]), [`${ok}, but clashes with Federal Income Taxation${perm}`]);
-  assert.deepEqual(says([kahan, romano], { bids: { [T]: { status: { [romano.crn]: 'in' } } } }), ['The section with Bell clashes with Business Organizations'], 'a seat one has is not given up');
 });
 test('"Not in" says when a class leaves more than one schedule, and the seats stand beside the last enrollment', { skip: !known }, async () => {
   await with51(); const { roomWords } = await import('../../site/js/lib/sizes.js'), kahan = pro(CRIM, 'Kahan'), s = student([kahan.crn]); assert.match(R.offText(kahan, s), / is off your schedule$/); s.sched[T].list[1].picks = [kahan.crn]; assert.match(R.offText(kahan, s), / is off all your schedules$/);
@@ -165,13 +113,7 @@ test('a class that waits beside the schedule is no replacement for another one',
   const [kahan, romano, tax] = [pro(CRIM, 'Kahan'), pro(/^Business Organizations/, 'Romano'), one(/^Federal Income Tax/)], s = student([kahan, romano, tax].map((o) => o.crn)); R.setResult(s, D, tax, 'wait'); R.replace(s, D, tax, [one(/^Federal Courts/)]); R.setResult(s, D, kahan, 'out');
   const l = R.replacements({ D, state: s, target: kahan, max: 99 }); assert.ok(l.length > 3 && !l.some((x) => x.o === tax));
 });
-// ---- round 54
-test('a kept backup stays when another class is lost, and is named as long as nothing it meets is in its way', { skip: !known }, () => {
-  const l = [pro(CRIM, 'Kahan'), one(/^International Law$/), one(/^Comparative Law/), one(/^Research Methods in Foreign/)], [, intl, comp] = l, fil = one(/^Federal Indian/), s = student(l.map((o) => o.crn)); R.keepBackup(s, comp, fil); assert.equal(R.backupOf(comp, s, D)?.o, fil);
-  R.setResult(s, D, intl, 'out'); assert.equal(R.backupOf(comp, s, D)?.o, fil, 'too few units now, and still the backup'); assert.equal(R.lapsed(comp, s, D), null); const first = R.replacements({ ...R.askFor(comp, { D, state: s }), late: true }); assert.equal(first[0].o, fil); assert.equal(first[0].mine, true); assert.equal(new Set(first.map((x) => x.o.crn)).size, first.length, 'named once');
-});
-test('a backup that leaves too few units without a waitlisted class comes after every one that does not', { skip: !known }, async () => {
-  const { search } = await with51(), [crim, ev, admin, intl] = [pro(CRIM, 'Kahan'), one(/^Evidence$/), one(/^Administrative Law$/), one(/^International Law$/)], s = student([crim, ev, admin, intl].map((o) => o.crn), { bids: { [T]: { status: { [crim.crn]: 'in', [ev.crn]: 'wait' } } } });
-  const l = R.replacements({ ...R.askFor(admin, { D, state: s, search }), late: true, max: 99 }).filter((x) => x.o.u >= 2), thin = l.map((x) => R.instead(admin, [x.o, ...x.also], { D, state: s }).says.some((t) => /^Only \d+ if you do not get Evidence/.test(t)));
-  assert.ok(thin.includes(true) && thin.includes(false)); assert.equal(thin.indexOf(true), thin.filter((x) => !x).length, l.map((x, i) => `${+thin[i]} ${x.o.title}`).join());
+test('a domain chosen in the builder reaches the replacements, and another section of the lost course still comes first', { skip: !known }, async () => {
+  const { search } = await with51(), [kahan, bell, admin, tax] = [pro(CRIM, 'Kahan'), pro(CRIM, 'Bell'), one(/^Administrative Law$/), one(/^Federal Income Tax/)], s = student([kahan, admin, tax].map((o) => o.crn), { prefs: { suggest: { own: { dom: ['tax'] } } } });
+  const ask = { ...R.askFor(kahan, { D, state: s, search }), late: true }; assert.ok(ask.liked.has(one(/^Corporate Taxation/).crn)); assert.equal(R.replacements(ask)[0].o, bell);
 });

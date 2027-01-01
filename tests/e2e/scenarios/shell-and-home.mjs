@@ -96,7 +96,7 @@ export default {
       const to = async (link, hash) => { await link.click(); await s.page.waitForFunction((x) => location.hash === x, hash); await t.ready(s.page); return seen(); };
       const tab = (name) => s.page.locator('.tabs').getByRole('link', { name, exact: true });
       await s.goto(); const home = await seen();
-      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'What changed']]);
+      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'Bidding and add/drop', 'What changed']]);
       const far = await to(sw.getByRole('link', { name: 'Long term' }), '#/courses');
       assert.deepEqual([far.space, far.on, far.tab, far.tabs], ['long', ['Long term'], 'Courses', ['Courses', 'My plan']]); assert.notEqual(far.band, home.band, 'the colours change');
       assert.equal((await to(tab('My plan'), '#/plan')).tab, 'My plan'); assert.equal(await s.page.locator('h1').innerText(), 'My plan');
@@ -108,7 +108,7 @@ export default {
       await back(s.page); await back(s.page); await t.ready(s.page); assert.equal((await seen()).space, 'long', 'Back to the course as it was');
       await s.page.getByRole('button', { name: 'Menu' }).click();
       const menu = s.page.getByRole('navigation', { name: 'Menu' });
-      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Bidding and add/drop', 'Professors', 'Course evaluations', 'New device or backup', 'About this site']);
+      assert.deepEqual((await menu.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Professors', 'Course evaluations', 'New device or backup', 'About this site']);
       await menu.getByRole('link', { name: 'About this site' }).click();
       await s.page.waitForFunction(() => location.hash === '#/about'); assert.ok(!(await menu.isVisible()), 'the menu closes');
       await t.nav(s.page, 'courses'); assert.deepEqual(await (async () => { const x = await to(s.page.getByRole('main').getByRole('link', { name: 'Professors', exact: true }), '#/profs'); return [x.space, x.tab]; })(), ['long', '']);

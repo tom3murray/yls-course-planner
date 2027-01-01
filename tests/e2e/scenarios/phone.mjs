@@ -10,12 +10,12 @@ const tests = {
     await pull(30); await p.waitForTimeout(400); assert.equal(await d.count(), 1, 'a small pull springs back'); assert.equal(Math.round((await d.boundingBox()).y), Math.round(box.y));
     await pull(260); await d.waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => location.hash), '#/next');
   },
-  async 'the dates and the way to backups on the schedule never catch each other’s taps'(t) {
+  async 'the dates and the way to Bidding on the schedule never catch each other’s taps'(t) {
     const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open').crn, picks = [/^Evidence$/, /^Criminal Law and Admin/, /^Property and Reg/, /^Federal Income/].map(pick), state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks }] } } };
     for (const width of [360, 390]) {
-      const s = await t.open({ width, height: 664, state }), p = s.page; await s.goto(); await p.locator('.next-step [data-f=backup]').waitFor();
+      const s = await t.open({ width, height: 664, state }), p = s.page; await s.goto(); await p.locator('.next-step [data-f=bid]').waitFor();
       const hits = await p.evaluate(() => [...document.querySelectorAll('.next-step>*')].map((e) => { const r = e.getBoundingClientRect(); let wrong = 0; for (let y = r.top + 1; y < r.bottom; y += 3) for (const x of [0.1, 0.5, 0.9]) if (document.elementFromPoint(r.left + r.width * x, y) !== e) wrong++; return [wrong, r.height]; }));
-      assert.equal(hits.length, 3, 'the dates, Got a seat? and Find backups'); for (const [wrong, height] of hits) { assert.equal(wrong, 0, `${width} px`); assert.ok(height >= 44); } await s.close();
+      assert.equal(hits.length, 1); for (const [wrong, height] of hits) { assert.equal(wrong, 0, `${width} px`); assert.ok(height >= 44); } await s.close();
     }
   },
   async 'filters open in a sheet, and the list below keeps its place unless a filter changed'(t) {
@@ -31,7 +31,7 @@ const tests = {
   },
   async 'with one filter open, a tap on another one opens that one: nothing moves away under the finger, and nothing else is ticked'(t) {
     for (const view of ['next', 'courses']) {
-      const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters' }).tap(); const keys = await p.locator('[data-filter]').evaluateAll((l) => l.map((e) => e.dataset.filter)), at = (k) => p.locator(`[data-filter=${k}]`);
+      const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters' }).tap(); const keys = await p.locator('button[data-filter]').evaluateAll((l) => l.map((e) => e.dataset.filter)), at = (k) => p.locator(`[data-filter=${k}]`);
       const tap = async (k) => { await at(k).scrollIntoViewIfNeeded(); const r = await at(k).boundingBox(); await p.touchscreen.tap(r.x + 20, r.y + r.height / 2); }, close = () => p.locator('[data-filter][aria-expanded=true]').evaluateAll((l) => l.forEach((b) => b.click()));
       for (const a of keys) for (const b of keys) if (a !== b) { await tap(a); await tap(b); assert.equal(await at(b).getAttribute('aria-expanded'), 'true', `${view}: ${a}, then ${b}`); assert.equal(await p.locator('.cfilters input:checked').count(), 0); await close(); }
       assert.deepEqual(s.problems, []); await s.close();

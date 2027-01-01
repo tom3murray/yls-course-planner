@@ -77,6 +77,7 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <nav class="tabs" data-for="next" aria-label="Next semester"><div>
 <a href="#/" data-nav="home"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13v11.500h-13zM3.5 8.500h13M7 3v3M13 3v3"/></svg>Schedule</a>
 <a href="#/next" data-nav="next"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10M3.500 5v.01M3.500 10v.01M3.500 15v.01"/></svg>Courses</a>
+<a href="#/bid" data-nav="bid"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.500h10v13.500H5zM8 2.500h4v2.500H8zM7.500 10.500l1.800 1.800 3.400-3.600"/></svg><span>Bidding<span class="tab-more"> and add/drop</span></span></a>
 <a href="#/changes" data-nav="changes"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.500 10a6.500 6.500 0 1 1-2-4.700M16.500 3v3.500H13M10 6.500V10l2.500 1.500"/></svg>What changed</a>
 </div></nav>
 <nav class="tabs" data-for="long" aria-label="Long term"><div>
@@ -85,7 +86,7 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 </div></nav></header>
 <main id="main" tabindex="-1"><div class="page"><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">About this site</a></div></footer>
-<nav class="more" id="more" popover aria-label="Menu"><a href="#/bid" data-nav="bid">Bidding and add/drop</a><a href="#/profs" data-nav="profs">Professors</a><a href="#/evals" data-nav="evals">Course evaluations</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
+<nav class="more" id="more" popover aria-label="Menu"><a href="#/profs" data-nav="profs">Professors</a><a href="#/evals" data-nav="evals">Course evaluations</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
 <script>
 // The skip link must not touch the address, which the page router reads. The menu closes once a page is chosen.
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('main').focus(); });

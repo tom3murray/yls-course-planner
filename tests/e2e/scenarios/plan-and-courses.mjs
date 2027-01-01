@@ -354,8 +354,8 @@ export default {
   async 'the sheet of a planned course shows its history and the choice together, folds long lists of sections, and opens at its top'(t) {
     for (const [width, height] of [[1280, 720], [390, 844], [320, 568]]) {
       const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence', prof: 'Stephen Carter' }] } } }), dlg = s.page.getByRole('dialog'); await s.goto('plan'); await s.page.locator('[data-f="202703|0"]').click(); await dlg.getByText(/enrolled/).first().waitFor();
-      const at = await dlg.evaluate((d) => { const box = (q) => d.querySelector(q).getBoundingClientRect(); return { top: d.scrollTop, over: d.scrollWidth - d.clientWidth, ask: box('h3').top, fact: box('.hg-expect').bottom, row: box('.hg-past tr:nth-child(2)').bottom, choice: box('.hg-ahead'), foot: box('.plan-edit-foot').top }; });
-      assert.equal(at.top, 0); assert.ok(at.over <= 0); assert.ok(at.ask < 200 && at.fact < 340, 'the question and the estimate come first'); if (height > 600) assert.ok(at.choice.bottom <= at.row && at.row <= at.foot + 1, 'the choice and the record in sight');
+      const at = await dlg.evaluate((d) => { const box = (q) => d.querySelector(q).getBoundingClientRect(); return { top: d.scrollTop, over: d.scrollWidth - d.clientWidth, ask: box('h3').top, fact: box('.hg-expect').bottom, row: box('.hg-past tr:nth-child(2)').bottom, choice: box('.hg-ahead:nth-of-type(2)'), foot: box('.plan-edit-foot').top }; });
+      assert.equal(at.top, 0); assert.ok(at.over <= 0); assert.ok(at.ask < 200 && at.fact < 340, 'the question and the estimate come first'); if (height > 600) assert.ok(at.choice.bottom <= at.row && at.choice.bottom <= at.foot + 1, 'the whole choice in sight, above the record');
       assert.match(await dlg.locator('.hg-pick [aria-pressed=true]').innerText(), /^Fall 2027/);
     }
     const s = await t.open({ width: 390, height: 844 }); await s.goto('course/contracts-i'); const grid = s.page.locator('.hg').first(), folded = grid.locator('summary').first(); await grid.getByText(/\d to \d+ enrolled/).first().waitFor();

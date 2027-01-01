@@ -23,10 +23,10 @@ test('past days and times: the latest class of each semester decides, one class 
     r('two', [O('202503', 't1', 'two', at([[5, 840, 950]])), O('202601', 't2', 'two', at([[1, 970, 1080]]))]),
     r('unset', [O('202503', 'u1', 'unset')]), r('sections', [O('202503', 's1', 'sections', at([[5, 600, 700]])), O('202503', 's2', 'sections', at([[2, 600, 700]]))]),
   ], L = longFilters({ D, state: {}, where: () => null }), got = (f) => { const x = L.pick(l, { ...LONG, ...f }); return [x.yes, x.maybe].map((y) => y.map((z) => z.key).join(' ')); };
-  assert.deepEqual(got({ off: [5] }), ['moved two sections', 'unset']); assert.deepEqual(got({ off: [960] }), ['moved two sections', 'unset']);
-  assert.deepEqual(got({ off: [5, 960] }), ['moved sections', 'unset'], 'not Friday off in one class and the evening in another');
+  assert.deepEqual(got({ off: [5] }), ['moved two sections', 'unset']); assert.deepEqual(got({ until: [960] }), ['moved two sections', 'unset']);
+  assert.deepEqual(got({ off: [5], until: [960] }), ['moved sections', 'unset'], 'not Friday off in one class and the evening in another');
   assert.deepEqual(got({ off: [5], when: ['fall'] })[0].includes('two'), false, 'with Fall asked, the fall class decides');
-  const n = L.tally(l, LONG); for (const v of [1, 5, 600, 900, 960, 1080]) assert.equal(n.off[v] ?? 0, L.pick(l, { ...LONG, off: [v] }).yes.length, String(v));
+  const n = L.tally(l, LONG); for (const v of [1, 5]) assert.equal(n.off[v] ?? 0, L.pick(l, { ...LONG, off: [v] }).yes.length, String(v));
   assert.deepEqual(lastMet(l[0].g).map((o) => o.crn), ['m2']); assert.equal(metFree(l[2].g, [5]), 1);
 });
 test('size groups', () => assert.deepEqual([1, 15, 16, 30, 31, 60, 61].map(bucket), ['small', 'small', 'to30', 'to30', 'to60', 'to60', 'over60']));

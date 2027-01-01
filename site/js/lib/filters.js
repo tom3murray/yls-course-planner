@@ -4,7 +4,7 @@ import { curve, noLimit } from './honors.js';
 import { clashesWith, examIssues } from './schedule.js';
 import { halvesWith } from './relations.js';
 
-export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
+export const NONE = { q: '', fit: false, plan: false, dom: [], off: [], from: [], until: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
 export const COUNTS = { exp: 'Experiential (hands-on)', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural competency', crim: 'Criminal Law' };
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'fit' ? { fit: true } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
@@ -42,11 +42,14 @@ export function howIn(html) {
   const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
   return perm ? `Needs the professor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'Ask the clinic how to enroll';
 }
-/** The hours one can ask to be done by, here and in the builder: 3, 4 and 6 PM, when most afternoon classes end. */
-export const LATEST = [900, 960, 1080];
-/** Days and hours to keep free: 1 to 7 is a day, 600 nothing that starts before 10 AM, LATEST nothing that ends later. A class with no set time keeps every day free. */
-export const OFF = [1, 2, 3, 4, 5, 600, ...LATEST];
-export const keepsFree = (o, off) => !o.m.some((m) => off.some((d) => (d < 8 ? m[0] === d : d < 720 ? m[1] < d : m[2] > d)));
+/** The hours to choose from, here and in the builder: when the first class of a day may start, and when the last one has to end. Minutes of the day. */
+export const EARLIEST = [540, 600, 660, 720, 780, 840], LATEST = [720, 780, 840, 900, 960, 1020, 1080];
+export const OFF = [1, 2, 3, 4, 5];
+/** The days and hours that the filters keep free, as one list: 1 to 7 is a day, a minute of the day means nothing may start before it, and END + a minute that nothing may end after it. */
+const END = 2000;
+export const offOf = (f) => [...f.off, ...f.from, ...f.until.map((m) => END + m)];
+/** Does a class keep all of these free? One with no set time does. */
+export const keepsFree = (o, off) => !o.m.some((m) => off.some((d) => (d < 8 ? m[0] === d : d < END ? m[1] < d : m[2] > d - END)));
 /** The ways into a class: 'open', 'limited', 'permission', 'application'. how: what its row and details say of a clinic (enrollHow in components/offer.js). Null when they do not say. */
 export function waysIn(o, how = '') {
   if (o.en !== 'clinic') return [o.en];
@@ -54,7 +57,7 @@ export function waysIn(o, how = '') {
 }
 /** planned: offering -> is its course in the student's plan? size: offering -> students last time, or null. A class with at most 15 seats is small whatever happened before. Several values in one filter: any of them will do.
  *  over: offering -> would it take the term over 16 units, or is its exam at the time of another? Then it does not fit, whatever its hours. */
-export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, barred, over, last = (x) => lastSize(x) } = {}) {
+export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, barred, over, last = (x) => lastSize(x), domains = () => [] } = {}) {
   // swap: the class in f.at. What could take its place meets at one of its times and fits the rest of the schedule.
   if (f.at && swap) {
     const gone = [swap, ...halvesWith(swap, picks)], rest = picks.filter((p) => !gone.some((x) => x.id === p.id)); // its fieldwork goes with it
@@ -64,7 +67,8 @@ export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn, ba
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
   // What this student cannot take is listed, and a search finds it, but it is no answer to a filter. "In my plan" alone shows all that was planned.
   if (barred && countFilters(f) > +f.plan && !picks.some((p) => p.id === o.id) && barred(o)) return false;
-  if (f.off.length && !keepsFree(o, f.off)) return false;
+  const off = offOf(f); if (off.length && !keepsFree(o, off)) return false;
+  if (f.dom.length && !f.dom.some((k) => domains(o)?.includes(k))) return false;
   if (f.plan && !planned?.(o)) return false;
   if (f.fit && !(f.at && swap) && (over?.(o) || clashesWith(o, picks.filter((p) => !p.g || p.g !== o.g)).length)) return false; // another section would take its place, and a class to swap in was compared above
   if (f.size.length) { const n = size?.(o), at = o.cap <= 15 ? 'small' : n != null ? bucket(n) : null; if (!f.size.includes(at)) return false; }
