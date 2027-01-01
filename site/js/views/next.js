@@ -75,7 +75,7 @@ export function mount(el, { D, store }) {
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
     for (const o of mine) {
       const pair = missingPair(o, mine, D);
-      if (rows.includes(o)) for (const c of C?.catchesOf(o, { D, state: s }) ?? []) if (['only', 'taken', 'pre'].includes(c.k)) add(`${o.title}: ${c.text.replace(/^(Only|You|Usually)/, (w) => w.toLowerCase())}.`, null, null, null, c.k !== 'only'); // in the words of the page it was added from
+      if (rows.includes(o)) for (const c of C?.catchesOf(o, { D, state: s }) ?? []) if (['only', 'taken'].includes(c.k)) add(`${o.title}: ${c.text.replace(/^(Only|You)/, (w) => w.toLowerCase())}.`, null, null, null, c.k !== 'only'); // in the words of the page it was added from. What it usually needs first stands in its row
       if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
     }
     return out;
@@ -100,16 +100,17 @@ export function mount(el, { D, store }) {
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
     paintStep(full && mine.some((o) => marks()[o.crn] !== 'in'));
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
-    mountIn(sum, h('strong', total), good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, `Choose units for ${unset.length === 1 ? brief(unset[0].title) : n(unset.length, 'class')}`)]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    mountIn(sum, h('strong', total), good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? t.lo < 12 && ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button' + (x.list[i].name.length > 12 ? '.is-named' : ''), { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(totals(picks(i)).count, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
-      const rows = asLines(byExam(mine), D), close = examDays(mine.filter((o) => !cur.paper?.includes(o.crn))).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
+      const rows = asLines(byExam(mine), D), close = examDays(mine.filter((o) => !cur.paper?.includes(o.crn))).filter((x) => !/same time/.test(x)), when = [mine.length > 0 && seat?.work(mine), examPeriod(mine), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
       mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot]);
     }, () => heading);
-    const s = store.get(), ask = C && mine.filter((o) => !['limited', undefined].includes(C.wayOf(o, { D, state: s })?.k)); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => marks()[o.crn] === 'wait')), ask: new Set(ask), empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
+    const s = store.get(), m = marks(), said = mine.some((o) => m[o.crn]), ask = mine.filter((o) => m[o.crn] !== 'in' && (said || C?.wayOf(o, { D, state: s }))); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one seat is known, no other class looks as if it had one
+      empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');

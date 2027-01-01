@@ -5,6 +5,7 @@ import { halvesWith } from '../lib/relations.js';
 import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
 import { setResult, forget, replace, backupOf } from '../lib/results.js';
 import { wholeOf } from '../lib/filters.js';
+import { workLine } from '../lib/exams.js';
 import { openOffering, enrollHow, textOf } from './offer.js';
 
 const ANSWERS = [['', 'Got a seat?'], ['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']];
@@ -23,6 +24,7 @@ export function seats(ctx, { heading, says }) {
   };
   return {
     stage: () => stageLine(term),
+    work: (mine) => workLine(mine, true),
     step(o) { // a backup built on writing the paper keeps that advice
       const x = store.schedOf(term), plan = marks()[o.crn] !== 'in' && backupOf(o, store.get(), D), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), l = [ask(o), paper, plan && h('span.is-advice', `Backup: ${wholeOf(plan.o, D).title}`)].filter(Boolean); return l.length ? l.flatMap((y, i) => (i ? ['. ', y] : [y])) : '';
     },
@@ -36,7 +38,7 @@ export function seats(ctx, { heading, says }) {
         h('a', { href: '#/bid/' + o.crn, 'data-f': 'mr' + o.crn, 'aria-label': plan ? `Other replacements for ${o.title}` : `Find a replacement for ${o.title}` }, plan ? 'Others' : 'Find a replacement'),
         h('button.btn.link', { type: 'button', 'data-f': 'mb' + o.crn, 'aria-label': `Put back ${o.title}`, onClick: () => back((s) => setResult(s, D, o, m[o.crn] === 'wait' ? 'wait' : null), `${o.title} is back on your schedule`) }, 'Put back'), // still on its waitlist
         h('button.btn.icon-btn', { type: 'button', 'data-f': 'mx' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => back((s) => forget(s, D, o), `${o.title} removed`) }, icon('x'))); }));
-      return [l.length > 0 && missed, late && mine.length > 0 && h('p.next-held', 'We cannot see who has a seat. ', h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), ' shows yours after you sign in.'),
+      return [l.length > 0 && missed, late && mine.some((o) => !m[o.crn]) && h('p.next-held', 'We cannot see who has a seat. ', h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), ' shows yours after you sign in.'),
         late && /wait/i.test(D.notice) && mine.some((o) => m[o.crn] === 'wait') && h('p.next-held', `YLS:Courses says: “${D.notice}”`)].filter(Boolean);
     },
   };

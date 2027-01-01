@@ -14,4 +14,4 @@ export function workCount(list, papers) {
   return [e ? [e, e === 1 ? 'exam' : 'exams'] : !x && ['No', 'exams'], x && [x, 'exam or paper'], papers && p && [p, p === 1 ? 'paper' : 'papers']].filter(Boolean);
 }
 /** "1 exam, 2 exam or paper" */
-export const workLine = (list) => workCount(list).map((x) => x.join(' ')).join(', ');
+export const workLine = (list, papers) => workCount(list, papers).map((x) => x.join(' ')).join(', ');
