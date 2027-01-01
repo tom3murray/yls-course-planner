@@ -65,7 +65,8 @@ export function totals(list) {
     else if (/Paper/.test(o.ev ?? '')) papers++;
     for (const m of meetings(o)) days.add(m[0]);
   }
-  return { lo, hi, open, count: list.length, graded, days, exams, papers };
+  const tied = (o) => /fieldwork/i.test(o.title ?? '') && o.pair?.length === 1 && list.some((x) => x.t === o.t && x.crn === o.pair[0] && x.pair?.length === 1 && x.pair[0] === o.crn); // the fieldwork of a clinic whose seminar is there: one class, as in the lists
+  return { lo, hi, open, count: list.filter((o) => !tied(o)).length, graded, days, exams, papers };
 }
 
 // Weekdays (1 = Monday) with no class meeting.

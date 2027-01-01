@@ -1,5 +1,6 @@
 // The Courses page: next term's classes (#/next) and every course (#/courses).
 import { assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '../helpers.mjs';
+import { fullName } from '../../../site/js/lib/planops.js';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, L = data.nextTerm.label;
@@ -15,7 +16,7 @@ export default {
       const s = await t.open({ width, height: 844, state: mine }), p = s.page, row = p.locator(`article[data-id="${o.id}"]`), picks = async () => [...((await stateOf(p)).sched?.[next]?.list[0].picks ?? [])].sort(); await s.goto('next/part=clinic'); await p.getByRole('heading', { name: 'Advanced clinics, for students who took the first one' }).waitFor({ state: 'attached' });
       await search(s).fill(name); await row.waitFor(); assert.equal(await p.locator(`article[data-id="${f.id}"]`).count(), 0); assert.equal(await row.locator('h2').innerText(), name); assert.match(await row.innerText(), new RegExp(`${o.u + f.u} units, seminar and fieldwork`));
       await row.getByRole('button', { name: new RegExp('^Add ' + name) }).click(); const toast = p.locator('.toast'); await toast.getByText('Added, seminar and fieldwork').waitFor(); assert.deepEqual(await picks(), both); await toast.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(), []);
-      await row.locator('.offer-title').click(); const d = p.getByRole('dialog', { name: o.title }); await d.getByRole('button', { name: /^Add to/ }).click(); await p.waitForFunction(() => /^Remove|^Added/.test(document.querySelector('.offer-main')?.textContent ?? 'Added')); assert.deepEqual(await picks(), both, 'from the details too');
+      await row.locator('.offer-title').click(); const d = p.getByRole('dialog', { name, exact: true }); await d.getByRole('button', { name: /^Add to/ }).click(); await p.waitForFunction(() => /^Remove|^Added/.test(document.querySelector('.offer-main')?.textContent ?? 'Added')); assert.deepEqual(await picks(), both, 'from the details too');
       if (width > 500) await p.keyboard.press('Escape'); await row.getByRole('button', { name: new RegExp('^Remove ' + name) }).click(); assert.deepEqual(await picks(), []); assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -231,7 +232,7 @@ export default {
   async 'a clinic that was divided names its present parts, each a link'(t) {
     const old = data.groups.filter((g) => data.groups.some((x) => x.was === g.id)); assert.ok(old.length); const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses');
     for (const g of old) { const now = data.groups.filter((x) => x.was === g.id); await nav(p, 'course/' + g.id); const line = p.locator('.course-now'); assert.equal(await line.innerText(), `Now offered as ${now.map((x) => x.title).join(' and ')}.`); assert.deepEqual(await line.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('href'))), now.map((x) => '#/course/' + x.id)); }
-    await p.locator('.course-now a').first().click(); await p.waitForFunction((x) => document.querySelector('h1').textContent === x, data.groups.find((x) => x.was === old.at(-1).id).title); await nav(p, 'course/evidence'); assert.equal(await p.locator('.course-now').count(), 0); assert.deepEqual(s.problems, []);
+    await p.locator('.course-now a').first().click(); await p.waitForFunction((x) => document.querySelector('h1')?.textContent === x, fullName(data.groups.find((x) => x.was === old.at(-1).id), data)); await nav(p, 'course/evidence'); assert.equal(await p.locator('.course-now').count(), 0); assert.deepEqual(s.problems, []);
   },
   async 'clinics are in plain sight above both lists, with their number, and on a phone too'(t) {
     for (const [view, width, height] of [['next', 1440, 900], ['courses', 1440, 900], ['next', 390, 844], ['courses', 390, 844]]) {

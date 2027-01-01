@@ -2,6 +2,8 @@
 // The fields come from scripts/relations.mjs (group pre, preAny, base; offering pair, yl). A missing field means none.
 import { picksOf, AGAIN } from './store.js';
 
+export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
+
 const half = /[:,]?\s*(clinic)?[:,]?\s*\b(seminar|fieldwork)\b.*$/i;
 const stem = (t) => t.replace(half, '').replace(/\s+clinic$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 const away = (s, t) => (s.profile?.away ?? []).includes(t);

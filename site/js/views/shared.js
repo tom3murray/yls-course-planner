@@ -3,8 +3,7 @@ import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
 import { andList, termLabel, seasonOf, timeRange, DAYS_LONG, meets } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
-import { sizeWith } from '../lib/usual.js';
-import { sayEnrolled, whoLine } from '../components/addplan.js';
+import { cardLine } from '../components/addplan.js';
 import { ONE_OF } from '../lib/requirements.js';
 import { edit } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
@@ -100,17 +99,18 @@ function schedule(el, { D, store, data }) {
 
 function plan(el, { D, store, data }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next); // their finished terms are their record, never the student's
-  const words = (e, t) => { const o = P.offeringOf(e, t, D); return [P.rangeText(P.unitsOf(e, t, D).v, P.unitsOf(e, t, D).max), o ? o.prof.join(', ') + sized(o, t) : e.g ? '' : P.KINDS[e.kind], o && t === next && meets(o.m), !o?.prof.length && hope(e) || likely(e, t)].filter(Boolean).join(' · '); };
-  const sized = (o, t) => { const n = t < next ? sizeOf(o, D)?.n : 0, s = t < next ? n ? `${n} enrolled` : '' : o.prof.length ? sizeWith(D.group.get(o.g), o.prof, D) : ''; return s && `, ${s}`; }; // a finished class: how many it had. Next semester's: how many this professor usually has
-  const hope = (e) => { const g = e.prof && D.group.get(e.g), n = g ? sizeWith(g, [e.prof], D).replace(/ enrolled.*/, '') : ''; return P.hopeText(e) + (n && `, ${n}`); };
-  const likely = (e, t) => { const g = D.group.get(e.g); return !g ? '' : t === 'room' ? whoLine(g, e.season, D).map(sayEnrolled).join(' ') : t > next ? whoLine(g, seasonOf(t), D, t).map(sayEnrolled).join(' ') : ''; }; // who, and how many enroll, as on the cards of My plan
+  // The same words and numbers as on the cards of My plan (cardLine). A finished class says how many it had.
+  const words = (e, t, half) => {
+    const o = P.offeringOf(e, t, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next && o ? [o.prof.join(', '), sizeOf(o, D)?.n && `${sizeOf(o, D).n} enrolled`].filter(Boolean).join(', ') : '';
+    return [P.rangeText(sum('v'), sum('max')), past || cardLine(e, t, D) || (e.g ? '' : P.KINDS[e.kind]), o && t === next && meets(o.m)].filter(Boolean).join(' · ');
+  };
   const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D) ?? P.rareIn(e.g, t, D)); // as on the cards of My plan
   const warn = (text, sr) => h('div.plan-clash', icon('warn'), h('span', sr && h('span.sr-only', sr), text));
   const flag = (e, t) => { // what a later term still has to settle, as on the cards of My plan: the semester, a repeat, a course that must come first
     const c = clash(e, t); if (c) return warn(c.short, 'Check the semester: '); if (!e.g || t === 'room' || t <= next || !D.group.has(e.g) || t === data.start) return null;
     const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D)[0]; return rep ? warn(`Repeats ${termLabel(rep)}`) : pre ? warn(`Needs ${pre.title} first`) : null;
   };
-  const later = [], line = (e, t, more) => { const el = h('div.small.muted'), fill = () => mountIn(el, words(e, t), more); fill(); later.push(fill); return el; };
+  const later = [], line = (e, t, more, half) => { const el = h('div.small.muted'), fill = () => mountIn(el, words(e, t, half), more); fill(); later.push(fill); return el; };
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});
   // The same checklist the student sees, worked out from what the link holds. Read only.
   const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan;
@@ -145,24 +145,29 @@ function plan(el, { D, store, data }) {
     });
     toast(`Saved as ${name}.${crns.length && slot >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
   };
+  const where = () => dialog('Copy into my plan', (close) => h('div.stack', // asked only of someone who has a plan already
+    h('p', 'Add the courses that you do not have yet? Nothing of yours is removed.', room.length > 0 && ` Their list “${P.ROOM}” goes to the end of yours.`),
+    h('div.row', h('button.btn.primary', { type: 'button', onClick: () => { close(); intoMine(); } }, 'Add to my plan'), h('button.btn', { type: 'button', onClick: () => { close(); intoNew(); } }, 'Keep it as a second plan'))));
   const every = data.start ? [...new Set([...P.termCodes(theirs, D), ...terms])].filter((t) => !P.isAway(theirs, t) || data.plan[t]?.length).sort() : terms; // a term with nothing in it is said to be empty, never left out
   const mine = open.length > 0 && own() && store.get().profile.start;
   const years = P.yearsOf(every, data.profile?.transfer), sure = (t) => !(t === data.start && !data.profile?.transfer && P.asksEither(t, data.plan[t] ?? []));
   const unitsIn = (t) => P.rangeText(P.totalUnits(data.plan[t], t, D), P.maxUnits(data.plan[t], t, D));
   const yearUnits = (y) => { const l = y.terms.filter((t) => data.plan[t]?.length); return l.length > 1 && l.every(sure) && P.rangeText(...[P.totalUnits, P.maxUnits].map((f) => l.reduce((n, t) => n + f(data.plan[t], t, D), 0))); };
+  // A clinic is one course, its seminar with its fieldwork.
+  const row = (e, t, l, more) => { if (P.isTucked(e, l, D)) return null; const half = P.halfWith(e, l, D); return h('li', h('strong', half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), line(e, t, more, half), flag(e, t)); };
   const column = (t) => { const l = data.plan[t] ?? [], cls = '.is-' + ({ '02': 'summer', '03': 'fall' }[t.slice(4)] ?? 'spring');
     if (!l.length) return h('section.panel.is-none' + cls, h('header', h('h3', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
-    return h('section.panel' + cls, h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? unitsIn(t) : 'One class to confirm')), h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, t, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}${t >= next && ['saw', 'sp'].includes(e.tag) ? ', if the professor agrees' : ''}`), flag(e, t)))));
+    return h('section.panel' + cls, h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? unitsIn(t) : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}${t >= next && ['saw', 'sp'].includes(e.tag) ? ', if the professor agrees' : ''}`))));
   };
   mountIn(el, h('div.page.shared',
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what.no-print', `${SITE}${canCopy ? ' You can change a copy as you like. Theirs will not change.' : ''} ${YOURS}`),
-    h('div.row.shared-actions.no-print', printBtn(), mine && h('button.btn', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), canCopy && h('button.btn', { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
-    (mine || terms[0] < next) && h('p.small.muted.no-print', mine && 'A new plan leaves yours as it is. Copying into your plan adds the courses you do not have yet, and removes nothing. ', mine && room.length > 0 && `Either way, their list “${P.ROOM}” is added to the end of yours. `, terms[0] < next && (canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.')),
+    h('div.row.shared-actions.no-print', printBtn(), canCopy && h('button.btn', { type: 'button', onClick: mine ? where : intoMine }, 'Copy into my plan'), view),
+    terms[0] < next && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.'),
     h('div.shared-plan', panel, h('div.shared-terms', h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0]))), h('span.small.muted', [data.start && yearText(schoolYear(y.terms[0])), yearUnits(y)].filter(Boolean).join(', '))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet, first choices on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'), flag(e, 'room'))))))))) ),
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))) ),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
   return { space: 'long' };
 }

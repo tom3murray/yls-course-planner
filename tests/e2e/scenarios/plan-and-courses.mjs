@@ -1,6 +1,7 @@
 import { lineOf } from '../../../site/js/lib/filters.js';
 import { readFile } from 'node:fs/promises';
 import { assert, seeded, sample, next, data, stateOf, mainText, nav } from '../helpers.mjs';
+import { fullName } from '../../../site/js/lib/planops.js';
 import { meets, units, termLabel, ENROLL } from '../../../site/js/lib/format.js';
 
 const sizes = JSON.parse(await readFile(new URL('../../../site/data/enrollment.json', import.meta.url), 'utf8')).terms; // term -> crn -> [enrolled, seats]
@@ -202,8 +203,8 @@ export default {
   async 'Add to plan asks nothing: the course goes to its semester, Change shows both semesters, and Undo takes it back'(t) {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844 }), dlg = s.page.getByRole('dialog'), add = s.page.getByRole('button', { name: 'Add to plan: Evidence' }), at = async () => { const x = await stateOf(s.page); return x.interest.evidence ? x.prefs.season.evidence : null; }; await s.goto('course/evidence');
-      await add.click(); assert.equal(await s.page.locator('dialog[open]').count(), 0); assert.equal(await at(), 'either'); await s.page.getByText('Added to Want to take, Fall or spring.').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal(await at(), null);
-      await add.click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); await dlg.locator('.hg').getByText(/enrolled/).first().waitFor(); assert.match(await dlg.getByRole('row', { name: /^2024–25/ }).innerText(), /Kahan\s+16 enrolled\s+Stephen Carter\s+116 enrolled/, 'who and how many, fall beside spring'); assert.match(await dlg.getByRole('row', { name: /^2023–24/ }).innerText(), /Not offered/); await dlg.getByRole('button', { name: 'Any spring' }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.equal(await at(), 'spring'); assert.equal((await stateOf(s.page)).profile.start, null, 'no class year is asked');
+      await add.click(); assert.equal(await s.page.locator('dialog[open]').count(), 0); assert.equal(await at(), 'either'); await s.page.getByText('Added to Want to take. Which semester?').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal(await at(), null);
+      await add.click(); await s.page.getByRole('button', { name: /^Change my plan/ }).click(); await dlg.locator('.hg').getByText(/enrolled/).first().waitFor(); assert.match(await dlg.getByRole('row', { name: /^2024–25/ }).innerText(), /Kahan\s+16 enrolled\s+Stephen Carter\s+116 enrolled/, 'who and how many, fall beside spring'); assert.match(await dlg.getByRole('row', { name: /^2023–24/ }).innerText(), /Not offered/); await dlg.getByRole('button', { name: 'Any spring' }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.equal(await at(), 'spring'); assert.equal((await stateOf(s.page)).profile.start, null, 'no class year is asked');
       await nav(s.page, 'plan'); assert.match(await s.page.getByRole('region', { name: 'Want to take: Spring' }).innerText(), /Evidence/);
     }
   },
@@ -254,17 +255,17 @@ export default {
   async 'the course page says how to get into a clinic and whether one can leave it, in the words of the pane'(t) {
     const s = await t.open({ width: 1440, height: 900 }), p = s.page, id = 'media-freedom-and-information-access-clinic', title = data.group.get(id).title; await s.goto('courses');
     await p.getByRole('searchbox').first().fill(title); await p.locator(`.crow[data-gid="${id}"] h2 a`).first().click();
-    const line = p.locator('.pane-facts p').filter({ hasText: /permission.*application/ }); await line.waitFor(); const said = (await line.innerText()).trim(); assert.match(said, /You cannot drop it once you enroll\.$/);
-    await nav(p, 'course/' + id); await p.locator('.course-side').getByText(said, { exact: true }).waitFor();
+    const line = p.locator('.pane-facts p').filter({ hasText: /permission.*application/ }); await line.waitFor(); const said = (await line.innerText()).trim(); assert.match(said, /You cannot drop it once you enroll\./);
+    await nav(p, 'course/' + id); const side = p.locator('.course-side'); await side.getByText(said.replace(/^.*?\. /, ''), { exact: true }).waitFor(); await side.getByText(/Ask the clinic|The description says how|Put it on your list/).waitFor(); // for next semester it says what one can still do
   },
   async 'course page adds to the schedule when listed, and to the plan when not'(t) {
     const all = data.groups.map((x) => data.group.get(x.id)), here = (x) => x.off.filter((o) => o.t === next).length;
     const listed = all.find((x) => here(x) === 1 && !x.off.at(-1).pair?.length), other = all.find((x) => !here(x) && x.off.length > 2);
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' } } }), main = s.page.locator('main');
     await s.goto('course/' + other.id);
-    assert.equal(await s.page.locator('h1').innerText(), other.title);
+    assert.equal(await s.page.locator('h1').innerText(), fullName(other, data));
     assert.equal(await main.locator('.btn.primary').count(), 1, 'one primary button');
-    await main.getByRole('button', { name: /^Add to plan/ }).click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^(Fall|Spring) \d{4}/ }).last().click(); await s.page.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
+    await main.getByRole('button', { name: /^Add to plan/ }).click(); await main.getByRole('button', { name: /^Change my plan/ }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^(Fall|Spring) \d{4}/ }).last().click(); await s.page.getByRole('button', { name: 'Done' }).click(); await closed(s.page);
     assert.ok(Object.entries((await stateOf(s.page)).plan).some(([k, l]) => k > next && l.some((e) => e.g === other.id)), 'saved to a later term');
     await nav(s.page, 'course/' + listed.id);
     assert.equal(await main.locator('.btn.primary').count(), 1, 'one primary button');

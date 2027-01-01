@@ -48,13 +48,15 @@ function place() {
   const tops = (d && !phone && innerHeight - d.getBoundingClientRect().bottom >= 46) || (!d && !phone) ? [] : [...(d ?? document).querySelectorAll(FEET)].filter((e) => /sticky|fixed/.test(getComputedStyle(e).position) && (d || !e.closest('dialog'))).map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top < innerHeight && r.bottom > innerHeight / 2).map((r) => r.top);
   box.style.setProperty('--feet', `${tops.length ? Math.round(innerHeight - Math.min(...tops)) : 0}px`);
 }
-let hideToast = null, last = null, hinted = false;
-export const forgetUndo = () => { last = null; }, undoLast = () => { const f = last; last = null; f?.(); return !!f; };
+let hideToast = null, hinted = false;
+// Every change a message offered to undo, newest last, so that Control Z goes back one at a time. ready: nothing was changed since without such a message.
+let steps = [], ready = false;
+export const forgetUndo = (all) => { ready = false; if (all) steps = []; }, undoLast = () => { const f = ready && steps.at(-1); if (f) f(); return !!f; };
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
-globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(); while (stack.at(-1)?.side) stack.at(-1).close(); });
-export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo
+globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(true); while (stack.at(-1)?.side) stack.at(-1).close(); });
+export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo. undo: it undoes under another name, such as "Back to Spring 2028"
   hideToast?.(); let timer, held = 0;
-  const undo = action?.label === 'Undo', act = () => { action.onClick(); hide(); if (undo) announce('Undone.'); }, hint = undo && !hinted; if (undo) { last = act; hinted = true; }
+  const undo = action?.undo || action?.label === 'Undo', act = () => { const i = steps.indexOf(act); if (i >= 0) steps.splice(i, 1); action.onClick(); hide(); if (undo) { ready = true; announce('Undone.'); } }, hint = undo && !hinted; if (undo) { steps = [...steps.slice(-19), act]; ready = hinted = true; }
   let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };
   const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };

@@ -6,6 +6,7 @@ import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
 import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { missingPair } from '../lib/relations.js';
+import { lineOf, wholeOf } from '../lib/filters.js';
 import { wayIn, bidsOf } from '../lib/bids.js';
 import { clashesWith, examIssues } from '../lib/schedule.js';
 import { profLinks, picksIn, nameOf, wantSizes, pairWord, notesOf, toggle, paintAdd, unitPick, examLine } from './offer.js';
@@ -18,36 +19,36 @@ const enrollLine = (o, seats, next) => (next && o.en === 'clinic' ? seats : [{ o
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.
 function pastTerms(o, D) {
-  const g = D.group.get(o.g), off = g?.off ?? [], old = D.group.get(g?.was)?.off.filter((x) => x.t < off[0]?.t) ?? [];
+  const unitsOf = (x) => units(wholeOf(x, D)).replace('–', ' to '), g = D.group.get(o.g), off = g?.off ?? [], old = D.group.get(g?.was)?.off.filter((x) => x.t < off[0]?.t) ?? [];
   const list = [...old, ...off].filter((x) => x.id !== o.id && x.t < D.next).sort((a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(String(b.sec))); if (!list.length) return null;
   return [h('ul.offer-past', { role: 'list' }, list.slice(0, SHOWN).map((x) => {
-    const s = sizeOf(x, D), other = [units(x) !== units(o) && units(x).replace('–', ' to '), workWords(x) !== workWords(o) && (workWords(x) === 'None' ? 'no exam or paper' : workWords(x).toLowerCase()), x.en !== o.en && `${(ENROLL[x.en] ?? x.en).toLowerCase()}${x.en === 'clinic' ? '' : ' enrollment'}`].filter(Boolean).join(', ');
+    const s = sizeOf(x, D), other = [unitsOf(x) !== unitsOf(o) && unitsOf(x), workWords(x) !== workWords(o) && (workWords(x) === 'None' ? 'no exam or paper' : workWords(x).toLowerCase()), x.en !== o.en && `${(ENROLL[x.en] ?? x.en).toLowerCase()}${x.en === 'clinic' ? '' : ' enrollment'}`].filter(Boolean).join(', ');
     return h('li', h('span', termLabel(x.t)), h('span', surnames(x.prof) || 'Professor not posted'), h('span', s?.n != null ? `${s.n} enrolled${s.cap && s.n > s.cap ? `, ${s.cap} seats` : ''}` : s?.cap ? `${s.cap} seats` : ''), other && h('small', other[0].toUpperCase() + other.slice(1)));
   })), list.length > SHOWN && h('p.muted.small', `${list.length - SHOWN} earlier on the course page`)];
 }
 
 /** ctx.look: opened from a window to come back to, such as the schedule builder. It only informs: nothing is added here, and its links open in a new tab. */
-export function openOffering(o, ctx) {
-  const { D, store, look } = ctx, g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, ready = false, choice = ''; wantSizes();
-  return dialog(o.title, (close, side) => {
+export function openOffering(x, ctx) { // a clinic is one thing: its seminar and the fieldwork taken with it
+  const { D, store, look } = ctx, o = lineOf(x, D), whole = wholeOf(o, D), f = whole.half, name = f ? whole.title : nameOf(o, D), has = (x) => store.picksOf(o.t).includes(x.crn), target = () => (f && has(o) && !has(f) ? f : o), g = D.group.get(o.g), next = o.t === D.next; let unsub = () => {}, timer, evals = null, posted, ready = false, choice = ''; wantSizes();
+  return dialog(whole.title, (close, side) => {
     const desc = h('div.offer-desc', h('p.muted', 'Loading the description…'));
     const load = () => loadDesc(o.t).then((m) => {
-      posted = m[o.crn]; ready = true; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
-      if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(m[o.crn] ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(m[o.crn]) ? 'You cannot take it credit/fail, which is pass or fail without a grade' : 'The description says more about taking it credit/fail, which is pass or fail without a grade'; paint();
-      if (!m[o.crn]) return mountIn(desc, h('p.muted', 'No description is posted.'));
-      const text = h('div.offer-clip', descNode(m[o.crn])), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); if (all === document.activeElement) { text.tabIndex = -1; text.focus({ preventScroll: true }); } all.remove(); } }, 'Read the full description');
+      posted = m[o.crn] ?? m[f?.crn]; ready = true; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
+      if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(posted ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(posted) ? 'You cannot take it credit/fail, which is pass or fail without a grade' : 'The description says more about taking it credit/fail, which is pass or fail without a grade'; paint();
+      if (!posted) return mountIn(desc, h('p.muted', 'No description is posted.'));
+      const text = h('div.offer-clip', descNode(posted)), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); if (all === document.activeElement) { text.tabIndex = -1; text.focus({ preventScroll: true }); } all.remove(); } }, 'Read the full description');
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach
     })
       .catch(() => { ready = true; paint(); mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: () => { desc.tabIndex = -1; desc.focus({ preventScroll: true }); load(); } }, 'Try again'))); });
-    const add = next && !look && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side && !ctx.swap) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
+    const add = next && !look && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side && !ctx.swap) return toggle(target(), ctx); save(); close(); toggle(target(), { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
     const notes = h('ul.offer-notes'), who = h('p.offer-who', profLinks(o, D)), when = h('div.offer-when'), stage = h('p.offer-stage', { hidden: !next }), facts = h('ul.offer-facts', { role: 'list' }), past = h('section');
     const paint = () => {
-      if (add) paintAdd(add, o, store, nameOf(o, D), true, ctx.swap);
-      const mine = next && !look && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
-      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...notesOf(o, ctx, true).filter((n) => !look || !['clash', 'twin'].includes(n.k)), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
+      if (add) paintAdd(add, target(), store, name, true, ctx.swap);
+      const half = f && has(o) !== has(f), mine = next && !look && (has(o) || !!f && has(f)), pair = next && !f ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (whole.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
+      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...[...(half && next && !look ? [{ k: 'half', text: `Only its ${has(o) ? 'seminar' : 'fieldwork'} is on your schedule` }] : []), ...notesOf(o, ctx, true), ...(f?.m.length ? notesOf(f, ctx).filter((n) => n.k === 'clash') : [])].filter((n) => !look || !['clash', 'twin'].includes(n.k)), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), timeOf = (x) => (x.m.length ? meets(x.m) : 'No set time'), at = timeOf(o);
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
-      const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
+      const typing = when.contains(document.activeElement); mountIn(when, f ? [h('span', `${units(whole).replace('–', ' to ')}, seminar and fieldwork`), [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('span.offer-half', `${k}: ${timeOf(x).replace(/^No/, 'no')}, ${units(x).replace('–', ' to ')}`, x.u2 && mine && [' ', unitPick(x, ctx)]))] : [h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx)], mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();
       mountIn(facts, [next && !sizesLoaded() ? '' : curve(o, { size, last }).text, examLine(o) + examHow(o), enrollLine(o, size?.cap ? `${size.cap} seat${size.cap === 1 ? '' : 's'}` : '', next), choice, counts.length > 0 && `Counts toward ${counts.join(', ')}`, badge].filter(Boolean).map((x) => h('li', x)));
       if (next && ready) { const text = bidsOf(store.get(), o.t).status[o.crn] === 'in' ? '' : wayIn(o, { D, html: posted }); const [first, ...more] = text.split(/(?<=\.) /); if (stage.textContent !== text) mountIn(stage, h('strong', first), more.length > 0 && ` ${more.join(' ')}`); stage.hidden = !text; }
       const l = pastTerms(o, D); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
