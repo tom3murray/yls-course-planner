@@ -3,9 +3,10 @@
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { get as read } from '../lib/store.js';
 import { termLabel, seasonOf, lastName, meets } from '../lib/format.js';
-import { regularity, regularWords } from '../lib/regular.js';
+import { regularWords } from '../lib/regular.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
-import { whoIn, neverRan } from '../lib/usual.js';
+import { whoIn } from '../lib/usual.js';
+import { historyGrid, schoolYear, yearText } from './history.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
 
@@ -46,28 +47,26 @@ export function whoLine(g, season, D, term) {
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
   return [f && `Fall: ${f}`, s && `Spring: ${s}`].filter(Boolean).map((x, i, l) => (i < l.length - 1 ? x + '.' : x));
 }
-/** The one question of the sheet: fall, spring or either, and a year when the student knows it. Each semester says who usually teaches the course then and how many enroll
- *  with them, which is what one chooses by, and its own terms stand under that. on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open.
- *  secs: the classes listed for next semester. put(term, crn). hope: {name, pick(name)}, to choose a professor by name where there are several. */
+/** The one question of the sheet, and the record that answers it, in one table: who taught the course in each fall and spring and how many enrolled, and under each column its own choices.
+ *  on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open. secs: the classes listed for next semester. put(term, crn).
+ *  hope: {name, pick(name)}, to hope for a professor by pressing the name. */
 export function whenChoice(g, D, { on, terms, secs = [], crn, any, put, hope }) {
-  const r = regularity(g, D), next = termLabel(D.next);
-  const say = (s) => {
-    const ran = r[s], w = whoTeaches(g, s, D);
-    if (!w) return [h('span', `${neverRan(s, D)}.`)];
-    const often = h('span.muted', ran.ran === ran.of ? `Offered every ${s}` : `Offered ${ran.ran} of the last ${ran.of} ${s}s`), mine = (x) => x.names.length === 1 && hope?.name === x.names[0],
-      row = (x) => h('span', hope && x.names.length === 1 ? h('button.btn.plan-name', { type: 'button', 'aria-pressed': String(mine(x)), 'data-k': `hope ${s} ${x.names[0]}`, onClick: () => hope.pick(mine(x) ? '' : x.names[0]) }, x.text) : h('b', x.text), x.size && `, ${x.size}`, mine(x) && h('span.muted', ' (hoping for)'));
-    if (w.kind === 'many') return [h('span', w.listed ? `Listed for ${next} with several professors` : 'Several professors, each with their own class'), w.size && h('span', w.size), often];
-    if (w.people.length === 1) { const [x] = w.people; return [h('span', w.kind === 'listed' ? `${next}: ` : `${w.word} `, h('b', x.text)), w.size && h('span', w.size), often]; }
-    if (!w.people.length) return [h('span', w.listed ? `Listed for ${next}, professor not posted` : 'Professor not known'), w.size && h('span', w.size), often];
-    if (w.kind === 'listed') return [h('span', `${next}, separate classes:`), ...w.people.map(row), often];
-    return [...w.people.map(row), h('span', 'It is not clear who is next'), often];
-  };
+  const next = termLabel(D.next);
   const one = (k, text, is, onClick, small) => h('button.btn', { type: 'button', 'aria-pressed': String(is), 'data-k': k, onClick }, h('span', text, small && h('span.small', small)), icon('check'));
   const names = (o) => (o.prof.length ? (o.prof.length > 2 ? `${lastName(o.prof[0])} and others` : o.prof.map(lastName).join(' and ')) : `Section ${o.sec}`);
-  const listed = () => (!terms.includes(D.next) || !secs.length ? [] : secs.length > 1 && secs.length <= 4 ? secs.map((o) => one(D.next + o.crn, next, on === D.next && crn === o.crn, () => put(D.next, o.crn), names(o))) : [one(D.next, next, on === D.next, () => put(D.next, secs.length === 1 ? secs[0].crn : undefined), secs.length > 1 && `${secs.length} sections`)]);
-  const side = (s) => h('div.plan-season', { role: 'group', 'aria-label': P.SEASON[s] }, h('strong', P.SEASON[s]), h('div.plan-who', say(s)), h('div.plan-terms', one(s, `Any ${s}`, on === s, () => any(s)), seasonOf(D.next) === s && listed(), terms.filter((t) => t > D.next && seasonOf(t) === s).map((t) => one(t, termLabel(t), on === t, () => put(t)))));
-  return h('div.plan-seasons', side('fall'), side('spring'), one('either', 'Fall or spring, decide later', on === 'either', () => any('either')), h('p.muted.small', 'Who teaches next is our estimate from past terms, unless a term is named. Enrollment is from past classes.'));
+  const listed = () => (!secs.length ? [] : secs.length > 1 && secs.length <= 4 ? secs.map((o) => one(D.next + o.crn, next, on === D.next && crn === o.crn, () => put(D.next, o.crn), names(o))) : [one(D.next, next, on === D.next, () => put(D.next, secs.length === 1 ? secs[0].crn : undefined), secs.length > 1 && `${secs.length} sections`)]);
+  const years = new Map(); // one row for each school year ahead
+  for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : s === 'fall' || s === 'spring' ? [one(t, termLabel(t), on === t, () => put(t))] : []; if (b.length) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
+  const after = h('tbody.hg-pick', h('tr', h('th.hg-ask', { scope: 'rowgroup', colspan: 3 }, 'When do you want to take it?')),
+    h('tr', h('th', { scope: 'row' }, 'Any year'), ['fall', 'spring'].map((s) => h('td', one(s, `Any ${s}`, on === s, () => any(s))))),
+    h('tr', h('td'), h('td', { colspan: 2 }, one('either', 'Fall or spring, decide later', on === 'either', () => any('either')))),
+    [...years].map(([y, r]) => h('tr', h('th', { scope: 'row' }, yearText(y)), h('td', r.fall), h('td', r.spring))));
+  return [hopeLine(hope), historyGrid(g, D, { hope, after }), recordLink(g)];
 }
+/** What to do with the names in the table, or whom the student hopes for. */
+const hopeLine = (hope) => hope && h('p.muted.small', hope.name ? ['Hoping for ', h('b', hope.name), '. ', h('button.btn.link.hg-clear', { type: 'button', 'data-k': 'no hope', onClick: () => hope.pick('') }, 'No preference')] : 'Press a name to hope for that professor.');
+/** The way to everything else about its past classes, unless that page is already below the sheet. */
+export const recordLink = (g) => { const to = '#/course/' + encodeURIComponent(g.id); return location.hash.split('?')[0] !== to && h('p.small', h('a', { href: to }, 'Meeting times, exams and papers of every class')); };
 
 let opening = false; // a double click must not open it twice
 /** extra: { undos, low(redraw), hope(redraw) }, what My plan adds to the sheet. */
@@ -95,8 +94,9 @@ export function openPlan(g, { D, store, extra }) {
     const open = store.termsOf().filter((t) => t >= D.next && !P.isAway(s, t) && !(t === s.profile.start && !P.isTransfer(s))), now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id);
     const next = at.terms[0] === D.next, o = next && P.offeringOf(now, D.next, D), foot = h('div.plan-edit-foot', (at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: () => done(next ? `${g.title} removed from ${NOUN.schedule(D)}.` : `${g.title} removed.`, (x) => without(x)) }, next ? `Remove from my schedule${at.terms.length > 1 ? ' and plan' : ''}` : 'Remove from plan'), h('span.grow'), h('button.btn.primary', { type: 'button', onClick: () => close() }, 'Done'));
     if (next && !moving) return mountIn(body, h('p', h('span.muted', `On ${NOUN.schedule(D)}`), h('br'), h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && [h('br'), meets(o.m)]),
-      h('div', h('button.btn', { type: 'button', onClick: () => { moving = true; draw(); body.querySelector('.plan-terms button')?.focus(); } }, 'Move to another term')), foot);
-    mountIn(body, whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: s.profile.start ? open.filter((t) => !next || t !== D.next) : [], secs: P.sections(g.id, D.next, D), crn: now?.crn, any: want, put, hope: at.room && extra?.hope?.(draw) }),
+      historyGrid(g, D, { on: D.next, crn: o?.crn, mark: 'On your schedule' }), recordLink(g),
+      h('div', h('button.btn', { type: 'button', onClick: () => { moving = true; draw(); body.querySelector('.hg-pick button')?.focus(); } }, 'Move to another term')), foot);
+    mountIn(body, ...whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: s.profile.start ? open.filter((t) => !next || t !== D.next) : [], secs: P.sections(g.id, D.next, D), crn: now?.crn, any: want, put, hope: at.room && extra?.hope?.(draw) }),
       !s.profile.start && h('p.muted', 'To pick a year, ', h('button.btn.link', { type: 'button', onClick: dates }, 'choose your class'), '.'),
       s.profile.start && !open.some((t) => t > D.next || P.sections(g.id, t, D).length) && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')),
       extra?.low?.(draw),
@@ -104,7 +104,7 @@ export function openPlan(g, { D, store, extra }) {
     if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
   }
   try { draw(); close = dialog(g.title, body, { wide: false }); } finally { opening = false; }
-  const dlg = body.closest('dialog'); dlg.classList.add('plan-dlg'); (body.querySelector('[aria-pressed=true]:not(.plan-name)') ?? body.querySelector('button')).focus();
+  const dlg = body.closest('dialog'); dlg.classList.add('plan-dlg'); (body.querySelector('.hg-pick [aria-pressed=true]') ?? body.querySelector('.hg-pick button, .plan-edit-foot button')).focus({ preventScroll: true });
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
   const off = store.subscribe((_, what) => { if (what === 'other tab') draw(); });
   dlg.addEventListener('close', () => { off(); if (!undos.length) return; const at = planned(g.id, { D, store }); toast(at.room ? `${g.title}: ${P.SEASON[at.season]} in ${P.ROOM}.` : `Saved your changes to ${g.title}.`, { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
