@@ -10,7 +10,7 @@
 .bid .bid-body{flex:1;display:grid;gap:1px;justify-items:start;overflow-wrap:anywhere;font-size:15px;line-height:1.4}.bid .bid-item p{margin:0}
 .bid .bid-title{font-size:16px}.bid .bid-body .small .bid-title{font-size:14px;font-weight:500;color:var(--link);text-decoration-color:currentColor}
 .bid .bid-arrows{display:grid;gap:4px;align-content:start}.bid .bid-up .icon{transform:rotate(180deg)}
-.bid .bid-warn{display:flex;gap:var(--s2);align-items:flex-start;margin:0 0 var(--s2);color:var(--accent);font-size:15px;font-weight:550}.bid-warn .icon{margin-top:2px}
+.bid .bid-warn{display:flex;gap:var(--s2);align-items:flex-start;margin:0 0 var(--s2);color:var(--accent);font-size:15px;font-weight:600}.bid-warn .icon{margin-top:2px}
 .bid .bid-check,.bid .bid-alts ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
 .bid .bid-check label{display:flex;gap:var(--s3);align-items:flex-start;min-height:44px}.bid .bid-check input{width:20px;height:20px;flex:none;margin-top:2px}
 .bid .bid-alts{justify-self:stretch;margin-top:var(--s2)}

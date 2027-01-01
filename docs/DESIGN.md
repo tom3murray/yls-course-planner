@@ -63,6 +63,7 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 ## How it looks
 - A message covers no title, tab or fixed button: in the strip with the tabs on a computer, right above the bottom bar on a phone, at the bottom of the screen for a window. It says what was done, and only a conflict or a next step besides. After Undo the focus returns to where it was.
 - Space comes from one scale: 4, 8, 12, 16, 24, 40. Type: 28, 20, 16, 15, 14, 12. Corners: 6 for what sits inside something, 8 for controls, 12 for frames, 16 for dialogs.
+- Weights: 400, 500, 600 and 700. Every list to choose from has the same mark (`--pick`). In a week with wide columns the letters are one step larger (15 and 14); `week.js` measures them. A schedule's own name is never cut: it takes two lines, and a row of its own where there is little room. A bar of the history is as wide as its column, so that bars compare.
 - One filled button per page. A mark such as the close button has no frame until it is reached for. Every control has a hover, a pressed and a focus state.
 - What is chosen looks the same everywhere: a light tint of the place's color, its outline and its word in that color. Only the one main button is filled. An Add that repeats down a list has a light outline.
 - In My plan a finished term stands back (lighter titles), next semester is tinted, and the dots for dragging are always there, faint until one points at the course. Every window of the plan starts at the same height and has one of two widths, except the one with two lists.
