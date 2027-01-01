@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { indexCore } from '../../site/js/lib/data.js'; import { useSizes, lastSize } from '../../site/js/lib/sizes.js'; import { curve } from '../../site/js/lib/honors.js'; import { OTHERS, sizeIn, whoIn } from '../../site/js/lib/usual.js';
 import { cardLine, whoLine } from '../../site/js/components/addplan.js'; import { sizeText } from '../../site/js/components/offer.js'; import { laterWords } from '../../site/js/views/course.js'; import { teachesNext } from '../../site/js/views/prof.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms;
-const nums = (t) => (String(t).replace(/,? ?(Offered|Listed|Ran in|Every other) .*$/, '').replace(/(Fall|Spring) \d{4}|\d+ (others?|seats?)/g, '').match(/\d+/g) ?? []).map(Number), ends = (t) => { const l = nums(t.replace(OTHERS, '')); return l.length ? [Math.min(...l), Math.max(...l)] : []; };
+const nums = (t) => (String(t).replace(/,? ?(Offered|Listed|Every other) .*$/, '').replace(/(Fall|Spring) \d{4}|\d+ (others?|seats?)/g, '').match(/\d+/g) ?? []).map(Number), ends = (t) => { const l = nums(t.replace(OTHERS, '')); return l.length ? [Math.min(...l), Math.max(...l)] : []; };
 const plain = (x) => (Array.isArray(x) ? x.map(plain).join('') : String(x)), card = (e, t) => plain(cardLine(e, t, D, { first: (x) => x })), copy = (e, t) => plain(cardLine(e, t, D)); // on the narrow card of My plan (and on paper), and in a shared plan
 const LATER = { fall: '202703', spring: '202801' };
 

@@ -41,12 +41,12 @@ export function usualClass(g, D, prof) {
 }
 /** The years of the falls or springs in which it ran: "2025 and 2027". */
 const ranIn = (g, s, D) => { const ran = new Set(recordOf(g, D).map((o) => o.t)); return D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().map((t) => ran.has(t) && t.slice(0, 4)); }, yearsIn = (g, s, D) => andList(ranIn(g, s, D).filter(Boolean));
-/** For a course that skips years in this season, what happened and no promise: "Every other spring so far: 2025 and 2027", "Ran in spring 2024 and 2025", "Offered 3 of the last 4 springs". '' when it ran every time, or never.
+/** For a course that skips years in this season, what happened and no promise: "Every other spring so far: 2025 and 2027", "Offered 2 of the last 4 springs: 2024 and 2025", "Offered 3 of the last 4 springs". '' when it ran every time, or never.
  *  Left out the last time, it says so: "Offered 3 of the last 4 falls, not in Fall 2026". Which year of a pattern is the likelier one: offYear(). */
 export function someYears(g, s, D) {
   const r = regularity(g, D)[s]; if (!r?.ran || r.ran === r.of) return ''; const l = ranIn(g, s, D);
   if (r.ran > 1 && r.of > 3 && l.every((x, i) => !i || !x !== !l[i - 1])) return `Every other ${s} so far: ${yearsIn(g, s, D)}`;
-  return r.ran < 3 ? `Ran in ${s} ${yearsIn(g, s, D)}` : `Offered ${r.ran} of the last ${r.of} ${s}s${l.at(-1) ? '' : `, not in ${termLabel(lastOf(s, D))}`}`;
+  return `Offered ${r.ran} of the last ${r.of} ${s}s${r.ran < 3 ? `: ${yearsIn(g, s, D)}` : l.at(-1) ? '' : `, not in ${termLabel(lastOf(s, D))}`}`;
 }
 const lastOf = (s, D) => D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().at(-1);
 /** Was it left out of the whole latest school year? Only once both of its semesters are in the catalog. It matters most to whoever reads "3 of the last 4 falls". */

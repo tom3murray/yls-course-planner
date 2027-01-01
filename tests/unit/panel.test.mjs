@@ -35,7 +35,7 @@ test('what a class asks applicants for stands in its description', () => {
 test('a course that was left out of the latest year says so wherever it is called likely', () => {
   let n = 0; for (const g of D.groups) for (const s of ['fall', 'spring']) {
     const of = D.terms.filter((t) => t.season === s).map((t) => t.code), ran = new Set(recordOf(g, D).map((o) => o.t)); if (!ran.size) continue; const gone = !ran.has(of.at(-1)), text = someYears(g, s, D);
-    if (gone && of.some((t) => ran.has(t))) { n++; assert.ok(/^(Ran in|Every other)/.test(text) ? !text.includes(of.at(-1).slice(0, 4)) : text.endsWith(`, not in ${s === 'fall' ? 'Fall' : 'Spring'} ${of.at(-1).slice(0, 4)}`), `${g.title}: ${text}`); } else assert.doesNotMatch(text, /not in/, g.title);
+    if (gone && of.some((t) => ran.has(t))) { n++; assert.ok(/: \d{4}/.test(text) ? !text.includes(of.at(-1).slice(0, 4)) : text.endsWith(`, not in ${s === 'fall' ? 'Fall' : 'Spring'} ${of.at(-1).slice(0, 4)}`), `${g.title}: ${text}`); } else assert.doesNotMatch(text, /not in/, g.title);
     assert.equal(/not this school year/.test(regularWords(g, D)), missed(g, D) && / (of the last|every|the last) /.test(regularWords(g, D)), g.title);
   } assert.ok(n > 50, String(n));
 });
