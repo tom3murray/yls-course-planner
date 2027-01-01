@@ -21,7 +21,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - `node scripts/perf.mjs` measures all of this at phone speed.
 
 ## Front-end contracts
-- `js/lib/dom.js`: `h('tag.class', props, ...kids)`, `icon`, `toast(msg,{label,onClick})`, `dialog`, `mountIn`. `js/lib/format.js`: all wording. `js/lib/store.js`: all student state; change ONLY through `update()` or its helpers, react through `subscribe()` (unsubscribe in `unmount`).
+- `js/lib/dom.js`: `h('tag.class', props, ...kids)`, `icon`, `toast(msg,{label,onClick})`, `dialog`, `ignoreSecond()` (call it when a press puts something else under the pointer: the second half of a double click then does nothing), `mountIn`. `js/lib/format.js`: all wording. `js/lib/store.js`: all student state; change ONLY through `update()` or its helpers, react through `subscribe()` (unsubscribe in `unmount`).
 - A view is `export function mount(el, {D, store, params, go})`, may return `{unmount}`. Must render exactly one `h1` in a `div.page`. Routes are in `js/app.js`.
 - CSS: use tokens and parts in `css/base.css`. Put view rules in `css/views/<name>.css`, every selector prefixed by that view/component's class. Light and dark must both work (tokens do it).
 - Native ES modules, no dependencies in `site/`. No innerHTML with data. No alert/confirm.

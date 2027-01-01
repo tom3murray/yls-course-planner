@@ -31,14 +31,14 @@ export function mount(el, { D, store }) {
   const live = { ...store, get: whole }; // for parts that read state.plan: next semester filled in from the schedule
   const act = (msg, fn, c, go) => { const undo = store.update('plan', fn); if (msg) told(msg, undo, c, go); return undo; };
   // Does this term, or this group of "Want to take", fit the course and the professor hoped for? (lib/planops.js)
-  const clash = (e, term, season = e.season) => (!e.g || (term !== ROOM && firstTerm(term)) ? null : P.conflict(e.g, term === ROOM ? season : term, e.prof, D, later().filter((t) => !list(t).some((x) => x.g === e.g))));
+  const clash = (e, term, season = e.season) => (!e.g || (term !== ROOM && firstTerm(term)) ? null : P.conflict(e.g, term === ROOM ? season : term, e.prof, D, ahead(e).filter((t) => !list(t).some((x) => x.g === e.g))));
   // What was done, and when the semester does not fit, that too, with the better one a press away. go(better) runs after the undo, so its own Undo goes back to the start.
   const told = (msg, undo, c, go) => toast(c ? `${msg} ${c.short}.` : msg, { label: 'Undo', onClick: undo, ...(c?.better && go && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { undo(); go(c.better); } } }) });
   const flagged = (c) => h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', 'Check the semester: '), c.short));
   const open = (title, body, opt) => { closeDlg = dialog(title, body, opt); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); return closeDlg; };
   const focusKey = (k, still) => { const x = k && [...page.querySelectorAll('[data-f]')].find((e) => e.dataset.f === k); x?.focus({ preventScroll: true }); if (x && !still) x.scrollIntoView({ block: 'nearest' }); return !!x; };
   const free = () => terms().filter((t) => !P.isAway(S(), t)), firstTerm = (t) => t === S().profile.start && !P.isTransfer(S()); // the school assigns the first term
-  const later = () => free().filter((t) => t > D.next && !firstTerm(t)), targets = (from, e) => (from === ROOM ? [...(nextOpen() && (!e.g || P.sections(e.g, D.next, D).length) ? [D.next] : []), ...later()] : from < D.next ? free().filter((t) => t < D.next) : later()).filter((t) => t !== from);
+  const later = () => free().filter((t) => t > D.next && !firstTerm(t)), ahead = (e) => [...(nextOpen() && (!e.g || P.sections(e.g, D.next, D).length) ? [D.next] : []), ...later()], targets = (from, e) => (from !== ROOM && from < D.next ? free().filter((t) => t < D.next) : ahead(e)).filter((t) => t !== from); // ahead: next semester when the course is listed for it, and every later term
   const leaves = (term) => term === ROOM || (term >= D.next && !firstTerm(term)); // its courses can be moved, also to the list
   const NEXT = termLabel(D.next), schedName = () => store.schedLabel(D.next), toSchedule = (text, props) => h('a', { href: '#/', ...props }, text);
 
@@ -79,7 +79,7 @@ export function mount(el, { D, store }) {
       saveDates({ D, store }, { start: x.start, grad: x.grad }); announce(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`); page.querySelector('h1').focus();
     }, { disabled: x.off })));
     draw();
-    mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'Which class are you in?'), h('p.muted', 'Then you see every term through graduation, and what your degree still needs.'),
+    mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in?'), h('p.muted', 'Then you see every term through graduation, and what your degree still needs.'),
       h('label.plan-transfer', h('input', { type: 'checkbox', onChange: (e) => { transfer = e.target.checked; draw(); } }), 'I transferred to YLS from another law school'), years,
       h('p', btn('.link', 'I am in a joint degree program', () => openDates({ D, store, preset: { joint: true } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
   }
@@ -125,13 +125,13 @@ export function mount(el, { D, store }) {
   // ---- the one place to edit a course
   let evalBadge = () => null; // the student's own evaluations, if any, loaded with the first card
   function openCard(term, i) {
-    const first = list(term)[i]; if (!first) return; if (term === ROOM && D.group.has(first.g)) return openWant(first.g); let mine = first; const title = P.titleOf(first, D), room = term === ROOM, g = D.group.get(first.g), body = h('div.stack.plan-edit'); let close, undos = [], more = false, moving = false;
+    const first = list(term)[i]; if (!first) return; if (term === ROOM && D.group.has(first.g)) return openWant(first.g); let mine = first; const title = P.titleOf(first, D), room = term === ROOM, g = D.group.get(first.g), body = h('div.stack.plan-edit'); let close, undos = [], more = false;
     const is = (e) => !!e && e.g === mine.g && e.custom === mine.custom, find = () => { const l = list(term); if (!is(l[i])) i = l.findIndex(is); return i >= 0; }; // another tab may have moved it, or taken it away
     const now = () => list(term)[i], keep = (fn) => { if (!find()) return close(); undos.push(change(term, i, fn)); mine = now() ?? mine; }, save = (fn) => { keep(fn); draw(); }; // a typed field only keeps: drawn again as it loses the focus, the button being pressed would be gone
     const place = () => { undos = []; close(); }; // what comes next has an Undo of its own, and a message about the edits would hide it
     function draw() {
       if (!find()) return close?.(); const e = now();
-      const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), next = term === D.next, chooses = g && !room && leaves(term) && (!next || moving), ns = notes(e, term, whole()).filter((n) => !chooses || !(n.clash || n.rare)), key = document.activeElement?.dataset?.k;
+      const secs = g ? P.sections(first.g, term, D) : [], ahead = term > D.next && !room, o = P.offeringOf(e, term, D), last = P.listingOf(e, term, D), u = P.unitsOf(e, term, D), next = term === D.next, chooses = g && !room && leaves(term), ns = notes(e, term, whole()).filter((n) => !chooses || !(n.clash || n.rare)), key = document.activeElement?.dataset?.k;
       const past = g ? teachers(g, D) : [];
       const why = { exp: last && !last.req.includes('exp') && 'The catalog does not list this course as experiential.', pr: last && !last.req.includes('pr') && 'The catalog does not list this course for professional responsibility.', sp: 'Ask the instructor to agree before you rely on this.', saw: 'You need a faculty supervisor and approval.' }[e.tag];
       const canHope = g && !secs.length && ahead && past.length > 0, setHope = (v) => save((x) => { v ? (x.prof = v) : delete x.prof; });
@@ -139,8 +139,7 @@ export function mount(el, { D, store }) {
       const when = [
         room && !e.g && seasonButtons(e.season, (k) => { const x = rank(i, null, k); if (x) { undos.push(x.undo); i = x.i; draw(); } }), room && !e.g && upDown(() => i, (x) => { undos.push(x.undo); i = x.i; draw(); }),
         g && !chooses && [historyGrid(g, D, { on: term, crn: e.crn ?? o?.crn, mark: next ? 'On your schedule' : 'You took it' }), recordLink(g)],
-        g && next && leaves(term) && !moving ? to.length > 0 && h('div', btn('', 'Move to another term', () => { moving = true; draw(); body.querySelector('.hg-pick button')?.focus(); }))
-          : chooses ? whenChoice(g, D, { hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn, terms: [...to.filter((t) => t !== ROOM), ...(next ? [] : [term])], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== e.crn && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
+        chooses ? whenChoice(g, D, { hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn ?? o?.crn, terms: [...to.filter((t) => t !== ROOM), term], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== (e.crn ?? o?.crn) && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
           : to.length > 0 && h('div', h('h3', room ? 'Pick the year' : 'Move to'), termChoices(e.g, to, (t) => { place(); moveTo(term, i, t); })),
       ];
       const fields = !(room && g) && h('div.plan-pair',
@@ -156,11 +155,12 @@ export function mount(el, { D, store }) {
         P.supervised(e) && h('label', 'Supervisor', h('input.input', { value: e.prof ?? '', maxlength: 80, autocomplete: 'off', 'data-k': 'sup', onChange: (ev) => { const v = ev.target.value.trim(); keep((x) => { v ? (x.prof = v) : delete x.prof; }); } })),
         ...when.flat(),
         g ? h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, h('span', 'Options', set && h('span.muted.small', set)), icon('down')), h('div.stack', fields, why && !room && h('p.muted.small', why))) : [fields, why && !room && h('p.muted.small', why)],
-        h('div.plan-edit-foot', next && e.g && toSchedule(`Open ${schedName()}`), btn('', next && e.crn ? `Remove from ${schedName()}` : 'Remove', () => { place(); removeAt(term, i); }), h('span.grow'), btn('.primary', 'Done', () => close())));
+        h('div.plan-edit-foot', btn('', next && e.crn ? `Remove from ${schedName()}` : 'Remove', () => { place(); removeAt(term, i); }), h('span.grow'), btn('.primary', 'Done', () => close())));
       if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     }
     draw(); close = open(title, h('div', (!g || !leaves(term) || term === D.next) && h('p.muted', room ? P.ROOM : termLabel(term)), body));
     if (g && !sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
+    body.querySelector('.hg-pick [aria-pressed=true]')?.focus({ preventScroll: true });
     import('../components/evals.js').then((m) => { if (evalBadge !== m.evalBadge) { evalBadge = m.evalBadge; if (body.isConnected) draw(); } }).catch(() => {});
     const off = store.subscribe((_, what) => { if (what === 'other tab') draw(); });
     body.closest('dialog').addEventListener('close', () => { off(); if (undos.length) toast(`Saved your changes to ${title}.`, { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });
@@ -173,7 +173,8 @@ export function mount(el, { D, store }) {
   function openWant(gid) { // the sheet every page shows for such a course, with its order and the professor hoped for
     const g = D.group.get(gid), at = () => list(ROOM).findIndex((e) => e.g === gid); const undos = []; let more = false;
     const setHope = (redraw) => (v) => { undos.push(change(ROOM, at(), (x) => { v ? (x.prof = v) : delete x.prof; })); redraw(); };
-    openPlan(g, { D, store, extra: { undos, hope: (redraw) => teachers(g, D).length > 0 && ({ name: list(ROOM)[at()]?.prof, pick: setHope(redraw) }),
+    const closed = () => { const t = [ROOM, ...terms()].find((x) => list(x).some((e) => e.g === gid)); if (t) focusKey(`${t}|${list(t).findIndex((e) => e.g === gid)}`); }; // the focus goes along with the card
+    openPlan(g, { D, store, extra: { undos, closed, hope: (redraw) => teachers(g, D).length > 0 && ({ name: list(ROOM)[at()]?.prof, pick: setHope(redraw) }),
       low: (redraw) => { const order = at() >= 0 && upDown(at, (x) => { undos.push(x.undo); more = true; redraw(); }); return order && h('details.plan-more', { open: more, onToggle: (ev) => { more = ev.currentTarget.open; } }, h('summary', { 'data-k': 'more' }, 'Options', icon('down')), h('div.stack', order)); } } });
   }
   function termChoices(g, from, pick) { // one button per term, with our estimate for the course there

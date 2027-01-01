@@ -38,16 +38,16 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     jointBox.querySelector('input').disabled = transfer && !joint; // transfer students cannot petition for a joint degree
     creditNote.textContent = transfer ? 'Enter what YLS accepted from your first law school. At most 28 units transfer.' : `Enter your totals through ${termLabel(before)}, including your first term. Courses listed in your plan are not counted twice.`;
     const list = classCards(D, transfer);
-    mountIn(cards, h('legend', 'Which class are you in?'), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: !x.off && x.start === start, disabled: x.off, onChange: () => { start = x.start; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : `Graduating ${termLabel(P.addTerms(x.grad, joint ? 2 : 0))}`)))));
-    rest.hidden = !start; if (!start) return;
-    const base = +P.classChoices(D.next)[0].start.slice(0, 4), starts = new Set([start]); for (let y = base + 1; y > base - 6; y--) { starts.add(y + '03'); if (transfer) starts.add(y + '01'); }
-    other.replaceChildren(...[...starts].sort().reverse().map((t) => h('option', { value: t, selected: t === start }, termLabel(t))));
+    mountIn(cards, h('legend', 'What year of law school are you in?'), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: !x.off && x.start === start, disabled: x.off, onChange: () => { start = x.start; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : `Graduating ${termLabel(P.addTerms(x.grad, joint ? 2 : 0))}`)))));
+    const base = +P.classChoices(D.next)[0].start.slice(0, 4), starts = new Set(start ? [start] : []); for (let y = base + 1; y > base - 6; y--) { starts.add(y + '03'); if (transfer) starts.add(y + '01'); }
+    other.replaceChildren(...(start ? [] : [h('option', { value: '' }, 'Choose')]), ...[...starts].sort().reverse().map((t) => h('option', { value: t, selected: t === start }, termLabel(t))));
+    if (!start) { end.replaceChildren(); return drawAway(); } // the rest stands there from the start, so that the button never moves
     end.replaceChildren(...Array.from({ length: 11 }, (_, i) => P.addTerms(start, i + 1)).map((t) => h('option', { value: t, selected: t === grad }, termLabel(t))));
     if (!end.value) { grad = usual(); end.value = grad; }
     drawAway();
   }
   function drawAway() {
-    awayBox.hidden = !joint; if (!joint) return;
+    awayBox.hidden = !joint || !start; if (awayBox.hidden) return;
     const ts = []; for (let t = P.addTerms(start, 1); t <= grad; t = P.addTerms(t, 1)) ts.push(t);
     mountIn(awayBox, h('legend', 'Which terms will you spend at your other school?'), h('div', ts.map((t) => check(termLabel(t), away.has(t), (on) => { on ? away.add(t) : away.delete(t); }))), h('p.muted.small', 'Your plan leaves these terms empty. A joint degree can supply one of the six terms you need, so plan at least five at the Law School.'));
   }
@@ -60,7 +60,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     h('details.dates-more', { open: odd }, h('summary', 'I started or graduate in a different term'), h('div.dates-nums', h('label.dates-num', h('span', 'First term at YLS'), other), h('label.dates-num', h('span', 'Last term'), end))));
 
   const form = h('form.dates.stack', { onSubmit: (e) => {
-    e.preventDefault(); if (!start) { problem.textContent = 'Choose your class first.'; cards.querySelector('input').focus(); return; }
+    e.preventDefault(); if (!start) { problem.textContent = 'Say what year you are in first.'; cards.querySelector('input').focus(); return; }
     const c = {}; for (const i of credit.querySelectorAll('input')) if (i.type === 'checkbox') { if (i.checked) c[i.name] = true; } else if (+i.value > 0) c[i.name] = +i.value;
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
     if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : D.next; }
@@ -69,6 +69,6 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
   } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(D, !on).findIndex((x) => x.start === start); transfer = on; if (on) credit.open = true;
     if (start) { const x = classCards(D, on)[i < 0 ? 1 : i]; start = x.off ? null : x.start; if (start) grad = usual(); } draw();
-  }), jointBox), rest, problem, h('div.dates-foot', h('button.btn.primary', { type: 'submit' }, first ? 'Show my plan' : 'Save')));
+  }), jointBox), rest, problem, h('div.dates-foot', h('button.btn.primary', { type: 'submit' }, first && !onDone ? 'Show my plan' : 'Save')));
   draw(); const close = dialog('Your time at YLS', form); return close;
 }
