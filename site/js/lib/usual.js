@@ -2,16 +2,16 @@
 import { andList, lastName, seasonOf, termLabel, workWords } from './format.js';
 import { lastTaught } from './profhist.js';
 import { eitherWay } from './exams.js';
-import { SIDES, OTHER, since, windowOf } from './record.js';
+import { SIDES, OTHER, recordOf, since, windowOf } from './record.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), isFirst = (o) => !!o.req?.includes('first');
 // A class held for one group of students, by its own title: "Federal Courts for Federal Clerks". The catalog has no other reliable sign, and a small class alone is none.
 const isSpecial = (o) => /\bfor (\w+ )?clerks\b/i.test(o.title ?? '');
-/** The classes of a semester that a student choosing courses can compare: upper-level ones, or where there are none the required first-year lectures without their small groups.
+/** The classes of a semester that a student choosing courses can compare, among those of its record (recordOf: a divided course has those from before): upper-level ones, or where there are none the required first-year lectures without their small groups.
  *  A class for one group of students counts only where there is no other. */
 export function comparable(g, s, D) {
-  const ran = g.off.filter((o) => seasonOf(o.t) === s), open = ran.filter((o) => !isSpecial(o)), off = open.length ? open : ran, later = off.filter((o) => !isFirst(o)), big = off.filter((o) => !smallGroup(o, D));
+  const ran = recordOf(g, D).filter((o) => seasonOf(o.t) === s), open = ran.filter((o) => !isSpecial(o)), off = open.length ? open : ran, later = off.filter((o) => !isFirst(o)), big = off.filter((o) => !smallGroup(o, D));
   return later.length ? later : big.length ? big : off;
 }
 /** Those of the last four falls or springs. Where it did not run in them, those of the last time it did. */
@@ -40,7 +40,7 @@ export function whoIn(g, s, D) {
   const off = recent(g, s, D); if (!off.length) return null; const from = since(D), named = new Set(), people = [], t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
   for (const o of [...off].sort((a, b) => b.t.localeCompare(a.t))) {
     const names = o.prof.filter((n) => !named.has(n) && lastTaught(n, D) >= from); if (!names.length) continue; names.forEach((n) => named.add(n));
-    const own = sizeIn(g, names, s, D), theirs = own || !all ? [] : [...new Set(g.off.filter((x) => x.t === all.t && x.prof.length).map((x) => team(x.prof)))];
+    const own = sizeIn(g, names, s, D), theirs = own || !all ? [] : [...new Set(recordOf(g, D).filter((x) => x.t === all.t && x.prof.length).map((x) => team(x.prof)))];
     people.push({ names, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size: own ?? (theirs.length ? { ...all, with: theirs.length > 1 ? 'other professors' : theirs[0] } : all) });
   }
   people.sort((a, b) => b.t.localeCompare(a.t) || Math.max(0, ...(b.size?.l ?? [])) - Math.max(0, ...(a.size?.l ?? []))); // of one term the largest class first
@@ -55,7 +55,7 @@ export function lastSaid(g, s, D, label) {
 }
 
 /** The classes that a plan for a later fall or spring goes by: all those of the professors who taught it in that semester lately. Without a semester, or when it never ran in it, all its classes. */
-export function goBy(g, s, D) { const l = SIDES.includes(s) ? recent(g, s, D) : [], names = new Set(l.flatMap((o) => o.prof)), his = g.off.filter((o) => o.prof.some((n) => names.has(n))); return his.length ? his : l.length ? l : g.off; }
+export function goBy(g, s, D) { const l = SIDES.includes(s) ? recent(g, s, D) : [], names = new Set(l.flatMap((o) => o.prof)), his = recordOf(g, D).filter((o) => o.prof.some((n) => names.has(n))); return his.length ? his : l.length ? l : g.off; }
 /** THE ONE ANSWER to "exam or paper?" for a course in a plan: {text, lo, hi}. text: "exam", "exam or paper", "short papers", "paper with Katz" where only the professor decides, or ''. lo, hi: how many exams that may be, 0 or 1.
  *  A listed term answers for itself, later the latest classes of the professor hoped for, or of each one who taught it in that semester lately. where: {term or season, prof, crn}. */
 export function workFor(g, D, { term, season, prof, crn } = {}) {

@@ -38,7 +38,7 @@ export async function decade({ stopped = false, years = 10, seed = 2037, browser
   };
   /** Yale's answer for a term on a day, and what the scraper's rules make of it. expect: what should happen to it. */
   const reading = (r, d, expect = 'ok') => {
-    let got = w.read(r, d + 'T15:00:00Z'); const bad = got.left.map((n) => `${r.label}: a class is left out of the site: ${n}`); if (got.verdict === 'held') got = w.read(r, d + 'T17:00:00Z'); // the next reading, two hours later
+    let got = w.read(r, d + 'T15:00:00Z'); const bad = got.left.map((n) => `${r.label}: a class is left out of the site: ${n}`); if (got.verdict === 'held' && expect !== 'held') got = w.read(r, new Date(Date.parse(d + 'T17:00:00Z') + got.days * 864e5).toISOString()); // the same again, for as many days as it is held
     if (got.verdict !== expect) bad.push(`${r.label}: the reading was ${got.verdict}: ${got.why}`); if (got.verdict === 'ok') posted[r.term] = r.courses.filter((c) => c.status === 2).length; return bad;
   };
   const counts = (r, d) => { if (stopped) return; const e = w.enrollment; e.asOf = d; e.terms[r.term] = cat.enrolled(r); w.enrollment = e; };
@@ -53,11 +53,11 @@ export async function decade({ stopped = false, years = 10, seed = 2037, browser
     if (fall) { const list = read(people); list.list.push({ name: `a student from ${r.label}`, start: t, grad: `${y + 3}01`, chose: [] }); writeFileSync(people, JSON.stringify(list)); }
     if (before && fall) counts(before, `${y}-03-01`);
     if (story === 'in three parts') for (const [n, d] of [[50, `${y}-06-01`], [105, `${y}-06-10`]]) { const p = part(r, n); await day(d, `${r.label} posted in part, ${p.courses.length} classes`, reading(p, d)); }
-    if (story?.startsWith('posted, withdrawn')) { const p = part(r, 80); await day(`${y}-09-25`, `${r.label} posted in part, ${p.courses.length} classes`, reading(p, `${y}-09-25`)); await day(`${y}-10-02`, `${r.label} withdrawn`, reading({ ...r, courses: r.courses.slice(0, 2), exams: [] }, `${y}-10-02`, 'refused')); }
+    if (story?.startsWith('posted, withdrawn')) { const p = part(r, 80); await day(`${y}-09-25`, `${r.label} posted in part, ${p.courses.length} classes`, reading(p, `${y}-09-25`)); await day(`${y}-10-02`, `${r.label} withdrawn`, reading({ ...r, courses: r.courses.slice(0, 2), exams: [] }, `${y}-10-02`, 'held')); }
     if (story === 'posted during add/drop') await day(`${y}-08-30`, whole + ' early', reading(r, `${y}-08-30`));
     await day(on, whole, reading(r, on)); if (!fall && before) counts(before, `${y}-11-20`);
     const reuse = y % 4 === 1 && read(people).list.flatMap((x) => x.chose).find((x) => x.t === t && x.kind === 'pick' && !x.at)?.crn, then = cat.later(r, { reuse }), d2 = fall ? `${y}-08-29` : `${y + 1}-01-20`; if (reuse) { const b = read(people); (b.reused ??= []).push(`${t}-${reuse}`); writeFileSync(people, JSON.stringify(b)); } await day(d2, `${r.label} changed during add/drop`, reading(then, d2)); before = then;
-    if (story === 'the newest list turns empty later') { const d3 = `${y}-09-20`; await day(d3, `${r.label} almost gone from the catalog`, reading({ ...then, courses: then.courses.slice(0, 3) }, d3, 'refused')); }
+    if (story === 'the newest list turns empty later') { const d3 = `${y}-09-20`; await day(d3, `${r.label} almost gone from the catalog`, reading({ ...then, courses: then.courses.slice(0, 3) }, d3, 'held')); }
   }
   return { problems, rows, events: cat.events, missed, dir };
 }

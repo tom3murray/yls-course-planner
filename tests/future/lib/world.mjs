@@ -4,8 +4,11 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
-import { tidy, judge, renames, agrees } from '../../../scraper/judge.mjs';
-import { diffTerm } from '../../../scripts/diff.mjs';
+import { tidy, mend, whose, judge, similar, isOver, withPast, renames } from '../../../scraper/judge.mjs';
+import { translate, blank } from '../../../scraper/meaning.mjs';
+import { joinTerms } from '../../../scripts/joins.mjs';
+import { key } from '../../../scripts/labels.mjs';
+import { diffTerm, listed } from '../../../scripts/diff.mjs';
 import { groupId, setAutoAliases, addAlias } from '../../../scripts/titles.mjs';
 
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -20,9 +23,10 @@ export class World {
     rmSync(dir, { recursive: true, force: true }); this.dir = dir; this.raw = join(dir, 'data/raw'); this.out = join(dir, 'site/data'); mkdirSync(this.raw, { recursive: true });
     cpSync(join(ROOT, 'site'), join(dir, 'site'), { recursive: true }); for (const f of readdirSync(this.out)) if (/^(core|next|changes|desc-\d+)\.json$/.test(f)) rmSync(join(this.out, f));
     for (const f of ['calendar.json', 'rules.json']) cpSync(join(ROOT, 'data', f), join(dir, 'data', f));
-    this.aliases = {}; this.log = []; this.held = {}; this.labels = new Map(); this.last = null; this.save();
+    this.aliases = {}; this.log = []; this.held = {}; this.mem = blank(); this.labels = new Map(); this.last = null; this.save();
   }
   save() { put(join(this.dir, 'data/aliases.json'), this.aliases); put(join(this.dir, 'data/changelog.json'), this.log.slice(-2000)); put(join(this.dir, 'data/yls-log.json'), { entries: [] }); }
+  terms() { return readdirSync(this.raw).filter((f) => /^\d{6}\.json$/.test(f)).map((f) => f.slice(0, 6)).sort(); }
   file(t) { return join(this.raw, t + '.json'); }
   stored(t) { return existsSync(this.file(t)) ? json(this.file(t)) : null; }
   get calendar() { return json(join(this.dir, 'data/calendar.json')); }
@@ -30,17 +34,22 @@ export class World {
   get enrollment() { return json(join(this.out, 'enrollment.json')); }
   set enrollment(x) { put(join(this.out, 'enrollment.json'), x); }
 
-  /** One reading of one term, judged by the scraper's own rules as in scraper/scrape.mjs. Without a browser: what the page gives is the job of tests/chaos.
-   *  -> {verdict: 'ok' | 'held' | 'refused', why, left: classes that were left out, renamed}. A refused or held reading leaves the stored copy. */
+  /** One reading of one term, by the scraper's own rules and in the order of scraper/scrape.mjs. Without a browser: what the page gives is the job of tests/chaos.
+   *  -> {verdict: 'ok' | 'held' | 'refused', why, days, left: classes that were left out, renamed}. A refused or held reading takes nothing away from the stored copy. */
   read(next, at) {
-    const t = next.term, prev = this.stored(t), clean = tidy(next.courses, prev, LIMITS); if (clean.bad) return { verdict: 'refused', why: clean.bad, left: [], renamed: [] };
-    const left = clean.aside ?? clean.notes.filter((n) => /skipped/.test(n)), v = judge(prev, clean.courses, LIMITS); if (v.verdict === 'refuse') return { verdict: 'refused', why: v.why, left, renamed: [] };
-    const ids = clean.courses.map((c) => c.crn), now = Date.parse(at); if (v.verdict === 'hold' && !agrees(this.held[t], ids, now, 60)) { this.held[t] = { at, crns: ids }; return { verdict: 'held', why: v.why, left, renamed: [] }; }
-    delete this.held[t]; this.aliases = json(join(this.dir, 'data/aliases.json')); setAutoAliases(this.aliases); const data = { ...next, courses: clean.courses }, listedIn = new Map(), renamed = [];
-    for (const f of readdirSync(this.raw)) if (/^\d{6}\.json$/.test(f)) for (const c of json(join(this.raw, f)).courses) { const g = groupId(c.title); listedIn.set(g, (listedIn.get(g) ?? new Set()).add(f.slice(0, 6))); }
+    const t = next.term, now = Date.parse(at), prev = this.stored(t), over = isOver(t, now), refused = (why) => ({ verdict: 'refused', why, left: [], renamed: [] }), past = new Map(this.terms().map((x) => [x, this.stored(x)]));
+    const clean = tidy(structuredClone(next.courses), prev, LIMITS); if (clean.bad) return refused(clean.bad); const others = [...past.values()].filter((o) => o.term !== t), id = whose(prev, clean.courses, LIMITS, { over, others }); if (id?.verdict === 'refuse') return refused(id.why);
+    const before = new Map(others.filter((o) => o.term < t).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c]))); translate(clean.courses, prev, {}, this.mem, now, over ? undefined : before);
+    const mended = mend(clean.courses, prev, LIMITS), v = id ?? judge(prev, mended.courses, LIMITS, { over, others }), left = [...clean.notes, ...mended.notes].filter((n) => /skipped/.test(n)).concat(mended.issues.filter((i) => i.field === 'class').map((i) => i.text)); if (v.verdict === 'refuse') return refused(v.why);
+    let { courses } = mended, held = false; const ids = courses.filter(listed).map((c) => c.crn), h = this.held[t], same = h && similar(h.crns, ids);
+    if (v.verdict === 'hold' && !(same && now - Date.parse(h.at) >= v.days * 864e5)) { if (!same) this.held[t] = { at, crns: ids }; held = true; if (!prev || !v.part) return { verdict: 'held', why: v.why, days: v.days, left, renamed: [] }; courses = withPast(prev, courses); } else delete this.held[t];
+    if (prev && over) courses = withPast(prev, courses);
+    this.aliases = json(join(this.dir, 'data/aliases.json')); setAutoAliases(this.aliases); const data = { ...next, courses }, listedIn = new Map(), renamed = [];
+    for (const [x, f] of past) for (const c of f.courses) { const g = groupId(c.title); listedIn.set(g, (listedIn.get(g) ?? new Set()).add(x)); }
     if (prev) for (const [from, to] of renames(prev, data, groupId, (g) => [...(listedIn.get(g) ?? [])].some((x) => x !== t))) { addAlias(this.aliases, from, to); renamed.push([from, to]); }
+    setAutoAliases(this.aliases); renamed.push(...joinTerms([...past.set(t, data).values()], this.aliases, listed).joined);
     setAutoAliases(this.aliases); if (prev || this.labels.size) this.log.push(...diffTerm(prev, data, at).map((e) => ({ ...e, since: at })));
-    put(this.file(t), data); this.labels.set(t, next.label); this.save(); return { verdict: 'ok', why: v.why, left, renamed };
+    put(this.file(t), data); this.labels.set(t, next.label); this.save(); return { verdict: held ? 'held' : 'ok', why: v.why, days: v.days, left, renamed };
   }
   /** Builds the site and runs tests/data-integrity.mjs. -> {ok, problems: [text], next, sizes: {core, next} in KB gzipped, ms} */
   async build(day) {
