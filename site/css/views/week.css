@@ -10,6 +10,7 @@
 .week-block::before{content:"";position:absolute;inset:3px auto 3px 3px;width:3px;border-radius:2px;background:var(--edge)}.week-block:is(:hover,:active){border-color:var(--edge)}.week-block:active{background:color-mix(in srgb,var(--fill),var(--edge) 14%)}.week-block:focus-visible{z-index:3;outline-offset:0;border-radius:6px}
 .week-block>span{padding:0 3px 0 10px}
 .week-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,2);overflow:hidden;font-weight:600;overflow-wrap:normal;word-break:normal;text-overflow:ellipsis;flex:none}
+.is-snug{padding-block:0}
 .week-meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .week-flag{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}.week-flag .icon{width:12px;height:12px}
 @container (min-width:145px){.week-block>span{padding:0 8px 0 13px}.week-block .week-title{font-size:14px;line-height:17px}.week-block .week-meta{line-height:16px}}
@@ -26,7 +27,7 @@
   .week-title{font-size:11.5px;line-height:14px}.week-meta{font-size:11px;letter-spacing:-.02em}
 }
 /* Narrow lanes of a clash: the name runs down the block, so that words stay whole. */
-.week .is-tall .week-title{display:block;flex:0 1 auto;align-self:center;max-width:100%;writing-mode:vertical-rl;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:13px;letter-spacing:-.02em;padding:0 0 0 3px}.is-tall .week-meta{display:none}.week .is-tall .week-flag{justify-content:center;padding:0 0 2px 5px}.is-tall .week-word{display:none}
+.week .is-tall .week-title{display:block;flex:0 1 auto;align-self:center;max-width:100%;writing-mode:vertical-rl;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:13px;letter-spacing:-.02em;padding:0 0 0 3px}.week .is-tall:not(:has(.week-flag)){padding-block:0}.is-tall .week-meta{display:none}.week .is-tall .week-flag{justify-content:center;padding:0 0 2px 5px}.is-tall .week-word{display:none}
 @container (max-width:520px){
   .week-grid{grid-template-columns:36px repeat(var(--days),minmax(0,1fr));padding-right:0}
   .week-day{font-size:12px}

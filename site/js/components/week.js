@@ -6,25 +6,32 @@ import { lastSize, sizeWords } from '../lib/sizes.js';
 import { tonesFor } from '../lib/tones.js';
 import { schedOf } from '../lib/store.js';
 
-// The names students use, for a narrow column. A word that is still too wide is abbreviated (fitWord), so none is cut by the edge.
-const SHORT = { administration: 'Admin', amendment: 'Amend.', administrative: 'Admin', advanced: 'Adv.', business: 'Biz', civil: 'Civ', constitutional: 'Con', corporate: 'Corp.', corporations: 'Corps', criminal: 'Crim', environmental: 'Envtl.', federal: 'Fed', government: "Gov't", international: "Int'l", introduction: 'Intro', litigation: 'Lit.', organizations: 'Orgs', regulation: 'Reg.', securities: 'Sec.', taxation: 'Tax', and: '&' };
-const KNOWN = [[/^criminal law and administration/i, 'Crim Law'], [/^property and regulation/i, 'Property'], [/^intellectual property/i, 'IP'], [/^professional responsibility/i, 'Prof. Resp.'], [/^statutory interpretation.*/i, 'Stat Interp'], [/^(advanced )?media freedom.*/i, '$1Media Freedom'], [/^(crim|civ)(inal|il) procedure/i, '$1 Pro']];
+// The names students use, for a narrow column.
+const SHORT = { administration: 'Admin', administrative: 'Admin', advanced: 'Adv.', business: 'Biz', civil: 'Civ', comparative: 'Comp.', constitutional: 'Con', corporate: 'Corp.', corporations: 'Corps', criminal: 'Crim', development: 'Dev.', environmental: 'Envtl.', federal: 'Fed', government: "Gov't", international: "Int'l", introduction: 'Intro', litigation: 'Lit.', management: 'Mgmt.', organizations: 'Orgs', regulation: 'Reg.', taxation: 'Tax', and: '&' };
+const KNOWN = [[/^criminal law and administration/i, 'Crim Law'], [/^property and regulation/i, 'Property'], [/^intellectual property/i, 'IP'], [/^professional responsibility/i, 'Prof. Resp.'], [/^statutory interpretation.*/i, 'Stat Interp'], [/^(advanced )?media freedom.*/i, '$1Media Freedom'], [/^(crim|civ)(inal|il) procedure/i, '$1 Pro'],
+  [/^foundations of american legal thought/i, 'Legal Thought'], [/^law and regulation of (securities|banks).*/i, '$1 Law'], [/^food and drug administration law.*/i, 'Food and Drug Law'], [/^(the )?critical role of the general counsel/i, 'General Counsel'], [/^theories of income distribution.*/i, 'Income Distribution'], [/^(the )?law, policy,? and medicine of /i, ''], [/^future of the american health care system/i, 'Health Care System'], [/^gibbon's decline and fall.*/i, "Gibbon's Rome"], [/^thirteen ways of looking at brown.*/i, 'Thirteen Ways'], [/^(readings in|approaches to) /i, ''], [/^international human rights law/i, 'Human Rights']];
+const head = (title) => title.replace(/\(.*?\)/g, '').replace(/^(advanced )?legal assistance: /i, '').split(/[:—]/)[0].trim().replace(/^(\[(The|A)\]|The|A) /, '');
 export function shortTitle(title) {
-  let t = title.replace(/\(.*?\)/g, '').replace(/^(advanced )?legal assistance: /i, '').split(/[:—]/)[0].trim().replace(/^(\[(The|A)\]|The|A) /, '');
-  for (const [re, name] of KNOWN) t = t.replace(re, name);
+  let t = head(title); for (const [re, name] of KNOWN) t = t.replace(re, name);
   return t.split(/\s+/).map((w) => SHORT[w.toLowerCase()] ?? w).join(' ');
 }
-/** "Imprisoned" -> "Imprison.": the longest start of a word that fits and ends like an abbreviation. fits(text) -> does it fit on a line? */
-export function fitWord(word, fits) {
+const HANGS = /(al|ive|ing|ary|able|\.|'l)$|^(US|Mass|Consumer|Private|Foreign|Immigrant|Worker|Civ|Crim|Con|Fed|Biz|Free|First|Third|White|Supreme|San|Francisco|Common|Human|World)$/; // waits for the next word
+/** The names of a class, fullest first: the title, without what follows the colon, the name students use, and that name less its last words. */
+export function namesOf(title, loose = false) { // loose: any word may be the last
+  const words = shortTitle(title).split(' '), names = [title, head(title), words.join(' ')];
+  while (words.length > 1) { words.pop(); while (words.length > 1 && /^(of|the|in|a|an|to|for|at|from|on|&|and|v\.|Adv\.)$/i.test(words.at(-1))) words.pop(); if (!/^(Adv\.|Law)$/.test(words.join(' ')) && (loose || !HANGS.test(words.at(-1)))) names.push(words.join(' ').replace(/,$/, '')); }
+  return names;
+}
+/** "Founda-tions", with a soft hyphen, where a word is too wide for a line. fits(text) -> does it fit? */
+export function breakWord(word, fits) {
   if (word.split(/(?<=[-/])/).every(fits)) return word;
-  for (let k = word.length - 1; k > 2; k--) if (/[^aeiou\W]/i.test(word[k - 1]) && /[aeiou]/i.test(word[k]) && fits(word.slice(0, k) + '.')) return word.slice(0, k) + '.';
-  for (let k = word.length - 2; k > 2; k--) if (/[^aeiou\W]/i.test(word[k - 1]) && fits(word.slice(0, k) + '.')) return word.slice(0, k) + '.';
+  for (let k = word.length - 4; k > 2; k--) if (/[aeiouy]/i.test(word.slice(0, k)) && /[aeiouy]/i.test(word.slice(k)) && /[^aeiou\W]/i.test(word[k]) && !/^([tscp]h|ck|ng|[bcdfgkpt][lr])/i.test(word.slice(k - 1)) && !/^[^aeiouy]{2}/i.test(word.slice(k).replace(/^([bcdfgpt][lr]|sh|ch|th|ph)/i, 'b')) && fits(word.slice(0, k) + '-') && fits(word.slice(k))) return `${word.slice(0, k)}\u00ad${word.slice(k)}`;
   return word;
 }
 let pen = null; // measures words
 const wide = (text, size) => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = `600 ${size}px "Instrument Sans","Until it loads",sans-serif`; return pen.measureText(text).width; };
 /** How many lines a text takes in a given width. */
-const rowsOf = (text, size, width) => { let n = 1, line = ''; for (const w of text.split(' ')) { const next = line ? `${line} ${w}` : w; if (line && wide(next, size) > width) { n++; line = w; } else line = next; } return n; };
+const rowsOf = (text, size, width) => { let n = 1, line = ''; for (const w of text.split(/ |(?<=\u00ad)/)) { const next = line ? (line.endsWith('\u00ad') ? line + w : `${line} ${w}`) : w; if (line && wide(next.replace(/\u00ad$/, '-'), size) > width) { n++; line = w; } else line = next; } return n; };
 /** One color per class, the saved one where the class is on a schedule of the student (lib/tones.js). */
 export const tones = (list) => tonesFor(list, schedOf(list[0]?.t).c);
 
@@ -57,22 +64,29 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
 
   function block(b, lo, ppm, colW) {
     const real = ppm; ppm /= zoom; colW /= zoom;
-    const big = zoom > 1, inner = colW / b.lanes - (narrow() ? 4 : 6) / zoom, lineH = !big && colW / b.lanes > 148 ? 17 : 15, tall = (b.lanes > 1 || big) && inner <= 56, slim = big && inner <= 117, space = inner - (inner <= 80 ? 8 : inner < 145 ? 14 : 22), fits = (x) => wide(x, inner < 145 ? 12 : 14) - (inner <= 80 && !big ? x.length * 0.24 : 0) <= space; // the paddings in week.css
-    const words = b.o.title.split(' '), name = inner > 80 && words.every((x) => x.split('-').every(fits)) ? b.o.title : tall ? shortTitle(b.o.title) : shortTitle(b.o.title).split(' ').map((x) => fitWord(x, fits)).join(' ');
+    const big = zoom > 1, inner = colW / b.lanes - (narrow() ? 4 : 6) / zoom, lineH = big ? 15 : colW / b.lanes > 148 ? 17 : inner <= 80 ? 14 : 15, tall = (b.lanes > 1 || big) && inner <= 56, slim = big && inner <= 117, space = inner - (inner <= 80 ? 8 : inner < 145 ? 14 : 22), fits = (x) => wide(x, inner < 145 ? 12 : 14) - (inner <= 80 && !big ? x.length * 0.24 : 0) <= space; // the paddings in week.css
+    const words = b.o.title.split(' '), name = inner > 80 && words.every((x) => x.split('-').every(fits)) ? b.o.title : shortTitle(b.o.title);
     const s = lastSize(b.o), w = colW / b.lanes, size = s ? sizeWords({ ...s, was: '', cap: 0, newer: null }, w > 178 ? undefined : '') : b.o.cap ? `${b.o.cap} seats` : '';
-    const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= (lineH === 17 && o.title.length * 7.2 < w - 24 ? 39 : 50) + flag, full = lineH === 15 ? Math.min(3, name.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
-    const showProf = height >= (full ? Math.max(74, 41 + full) : 58) + flag && (o.prof?.length ?? 0) > 0 && !printing; // on paper the table names them
+    const { o, start, end } = b, height = (end - start) * ppm, clash = b.clash.length > 0, flag = clash ? 15 : 0, showTime = height >= (lineH === 17 && o.title.length * 7.2 < w - 24 ? 39 : 50) + flag, full = lineH < 17 ? Math.min(3, name.split(' ').length) * 15 : 0; // in a narrow column the title comes before the professor
+    let showProf = height >= (full ? Math.max(74, 41 + full) : 58) + flag && (o.prof?.length ?? 0) > 0 && !printing; // on paper the table names them
     const foot = size && w >= 126 && lineH === 17 && height >= 55 + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title leaves room
-    const room = height - 9 - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor(x / lineH));
-    const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs, lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
-    const label = name === b.o.title && rowsOf(name, lineH === 17 ? 14 : 12, space) > lines ? shortTitle(name) : name; // the name students use says more than the start of a long title
+    const room = height - (lineH < 15 ? 7 : 9) - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor((x + 1) / lineH));
+    const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs; let lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
+    const names = namesOf(o.title), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, lineH === 17 ? 14 : 12, space) <= Math.min(lines, 5);
+    const among = (l) => l.find(holds), known = () => among(names.slice(0, 3)) ?? among([broken(names[2])]); let label, snug = false, mark = clash;
+    if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)), word = () => names[2].split(' ').find((x) => !HANGS.test(x) && runs(x, height)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= word() ?? names.at(-1); } // the frame still shows the clash
+    else {
+      if (!showTime && !clash && lineH === 17 && linesIn(height - 3) > lines) { lines = linesIn(height - 3); snug = true; }
+      label = known(); if (showProf && !one && (!label || (inner > 80 && label !== names[0]))) { const was = lines; lines = linesIn(room); const more = known(); if (more && (!label || more.length > label.length)) { label = more; showProf = false; } else lines = was; } // the name comes before the professor
+      label ??= names.slice(3).map(broken).find(holds) ?? namesOf(o.title, true).slice(3).map(broken).find(holds) ?? broken(names.at(-1));
+    }
     const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
-    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : ''), {
+    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : '') + (snug ? '.is-snug' : ''), {
       type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`, 'data-f': `${o.id}/${b.day}/${start}`,
       style: { top: (start - lo) * real + 'px', height: (end - start) * real - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2 * var(--gap))`, '--lines': String(Math.min(lines, 5)) },
       onClick: onPick && (() => onPick(o)),
     },
-    clash && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
+    mark && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
     h('span.week-title', label),
     showTime && [h('span.week-meta.week-time', timeRange(start, end), one && `, ${profs(o)}`), h('span.week-meta.week-start', time(start))],
     showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', size));
@@ -98,7 +112,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   function relabel() {
     const seen = (n) => n && n.getClientRects().length > 0;
     const next = [...el.querySelectorAll('.week-block[data-title]')].map((b) => {
-      const word = b.querySelector('.week-word'), t = b.querySelector('.week-title').textContent;
+      const word = b.querySelector('.week-word'), t = b.querySelector('.week-title').textContent.replace(/\u00ad/g, '');
       return [b, `${seen(word) ? word.textContent + ': ' : ''}${t === b.dataset.title ? '' : t + ', '}${b.dataset.title},${b.dataset.detail}`];
     });
     for (const [b, label] of next) if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);

@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { NONE, askedFor, keeps, byTitle, bySize, 
 countFilters, toAddress, fromAddress, otherHalf, lineOf, wholeOf, waysIn } from '../../site/js/lib/filters.js';
 import { unitLine } from '../../site/js/lib/schedule.js';import { nameOf, workOf, limitOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
 import { honorsWords, curve } from '../../site/js/lib/honors.js';
-import { tones, shortTitle, fitWord } from '../../site/js/components/week.js';
+import { tones, shortTitle, namesOf, breakWord } from '../../site/js/components/week.js';
 const o = (x) => ({ id: x.crn, t: '202701', sec: '01', g: x.crn, title: 'T' + x.crn, prof: ['Ann Lee'], u: 3, en: 'open', ev: 'Exam Required', gm: 1, hl: 2, cap: 100, req: [], m: [[1, 600, 700]], ...x });
 const f = (x) => ({ ...NONE, ...x });
 test('first-term courses show only when searched for or already picked', () => {
@@ -36,8 +37,11 @@ test('by size: largest or smallest first, never counted after those, add-ons las
 test('names for a narrow week are the ones students use, and no word is cut', () => {
   assert.deepEqual(['Criminal Law and Administration', 'Evidence', 'Property and Regulation', 'Business Organizations', 'Criminal Procedure: Investigation', 'Wills, Trusts and Estates', '[The] Burden of Proof: Appreciating'].map(shortTitle), ['Crim Law', 'Evidence', 'Property', 'Biz Orgs', 'Crim Pro', 'Wills, Trusts & Estates', 'Burden of Proof']);
 });
-test('a word too wide for its block ends like an abbreviation', () => {
-  const upTo = (n) => (w) => w.length <= n; assert.deepEqual([fitWord('Imprisoned', upTo(9)), fitWord('Protection', upTo(9)), fitWord('Evidence', upTo(8)), fitWord('Post-Truth', upTo(6))], ['Imprison.', 'Protect.', 'Evidence', 'Post-Truth']);
+test('a name too long for its block loses whole words, and a word too wide for a line goes on to the next one with a hyphen: no letter is cut', () => {
+  const upTo = (n) => (w) => w.length <= n, soft = (w, n) => breakWord(w, upTo(n)).replace('\u00ad', '|'); assert.deepEqual([soft('Foundations', 9), soft('Workplace', 8), soft('Evidence', 8), soft('Post-Truth', 6)], ['Founda|tions', 'Work|place', 'Evidence', 'Post-Truth']);
+  assert.deepEqual(namesOf('Worker and Immigrant Rights Advocacy Clinic: Seminar'), ['Worker and Immigrant Rights Advocacy Clinic: Seminar', 'Worker and Immigrant Rights Advocacy Clinic', 'Worker & Immigrant Rights Advocacy Clinic', 'Worker & Immigrant Rights Advocacy', 'Worker & Immigrant Rights']);
+  assert.ok(namesOf('Foundations of American Legal Thought').includes('Legal Thought'));
+  for (const o of JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url))).offerings) for (const t of namesOf(o.title)) { assert.ok(t && !/(^| )(of|the|and|&|to|for|in)$/i.test(t), `${o.title}: ${t}`); assert.ok(t === namesOf(o.title)[0] || t.split(' ').every((w) => /\.$|^(Int'l|Gov't|Con|Crim|Civ|Fed|Biz|Orgs|Corps|Admin|Pro|IP|Tax|Intro|&|Stat|Interp|Law|Food|Drug|Rome|Thirteen|Ways|General|Counsel)$/.test(w) || o.title.toLowerCase().includes(w.toLowerCase().replace(/,$/, ''))), `${o.title}: ${t}`); }
 });
 test('what to do next for a class that is not open to all, by the time of year', () => {
   const at = (id) => ({ id, dates: [{ id: 'adddrop', start: '2027-01-14', end: '2027-01-26' }] }), say = (en, id, how) => nextFor(o({ crn: '1', en }), at(id), how);

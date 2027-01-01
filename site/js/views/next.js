@@ -11,7 +11,8 @@ import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asL
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
-const tools = () => Promise.all([import('../components/suggest.js'), loadAll()]).then(([m]) => m); // large, and most visits do not need it
+const dressed = () => new Promise((ok) => { const l = document.querySelector('link[href$="suggest.css"]'); if (!l || l.sheet) return ok(); l.onload = l.onerror = ok; }); // its style sheet comes after the first screen
+const tools = () => Promise.all([import('../components/suggest.js'), loadAll(), dressed()]).then(([m]) => m); // large, and most visits do not need it
 
 const keepFocus = (el, paint, fallback) => { // rebuild part of the page without losing the keyboard's place
   const a = document.activeElement, k = el.contains(a) && a.dataset.f; paint();
