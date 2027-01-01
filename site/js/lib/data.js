@@ -1,6 +1,5 @@
 // Loads and indexes site/data. See docs/ARCHITECTURE.md for record shapes.
 import { useDates } from './dates.js';
-import { useDegree } from './degree.js';
 export let D = null;
 const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
 const HOUR = 3600e3, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
@@ -20,7 +19,7 @@ export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at }, now
   };
 }
 export function indexCore(core) {
-  useDates(core); useDegree(core.degree);
+  useDates(core);
   const d = { ...core, offering: new Map(), group: new Map(), prof: new Map(), byTerm: new Map(), term: new Map() };
   for (const t of core.terms) { d.term.set(t.code, t); d.byTerm.set(t.code, []); }
   for (const o of core.offerings) { o.id ??= `${o.t}-${o.crn}`; d.offering.set(o.id, o); d.byTerm.get(o.t).push(o); }

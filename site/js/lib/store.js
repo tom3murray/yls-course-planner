@@ -177,7 +177,7 @@ function change(before, after, what) {
 export function update(what, fn) {
   const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = parse(before); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
-  const back = change(before, after, what); back.also = also; commit(what); return back;
+  const back = change(before, after, what); back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what); return back;
 }
 export const lastChange = () => hist.at(-1);
 export const undo = () => { const b = hist.at(-1); b?.(); return !!b; };

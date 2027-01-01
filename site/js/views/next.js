@@ -10,7 +10,6 @@ import { week, tones } from '../components/week.js';
 import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, withCatches } from '../components/offer.js';
 import { menu } from '../components/menu.js';
 import { changeBanner } from '../components/changes.js';
-import { turnLine } from '../components/turn.js';
 
 const sharing = () => import('../components/share.js');
 const dressed = () => new Promise((ok) => { const l = document.querySelector('link[href$="suggest.css"]'); if (!l || l.sheet) return ok(); l.onload = l.onerror = ok; }); // its style sheet comes after the first screen
@@ -112,7 +111,9 @@ export function mount(el, { D, store }) {
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');
   const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: compare }, 'Compare');
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), turnLine({ D, store }), needs, ownBox, banner, issues, wk.el, mineBox);
+  const switched = h('div', { hidden: true }); // the semester has changed, or is about to (components/turn.js). Most of the year there is nothing to say
+  if (D.posting.length || Object.keys(store.get().sched).some((t) => t < term)) import('../components/turn.js').then((m) => { const x = m.turnLine({ D, store }); if (x && alive) { switched.replaceWith(x); fit(); } }).catch(() => {});
+  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), switched, needs, ownBox, banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});

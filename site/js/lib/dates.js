@@ -13,4 +13,6 @@ export const GRADING_DAYS = { 202603: '2026-10-09', 202701: '2027-03-12' };
 /** Degree rules that Yale's pages no longer state the way we know them: [{what, page, see, since}], and when the pages were last read. */
 export const ruleNews = { at: null, changed: [] };
 /** Takes over what came with the course data. */
-export function useDates({ dates, grading, rules } = {}) { Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }
+/** The degree rules as they came with the course data, for lib/degree.js, which the first page does without. */
+export const came = { degree: null };
+export function useDates({ dates, grading, rules, degree } = {}) { if (degree) came.degree = degree; Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }
