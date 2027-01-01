@@ -5,7 +5,7 @@ import { fullName } from '../lib/planops.js';
 import { loadSizes } from '../lib/sizes.js';
 import { whoIn } from '../lib/usual.js';
 import { backLink } from '../components/back.js';
-import { evalsLink } from '../components/evals.js';
+import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
 
 /** What this professor may teach in a later term: [{g, title, chance, who, size}], the likeliest first. The same estimate as on each course page (lib/usual.js), so a course stands
@@ -41,6 +41,6 @@ export function mount(el, { D, params }) {
   el.append(h('div.page.prof-page', back, h('h1', p.name),
     h('p.prof-now', !l.length ? `Not teaching in ${termLabel(D.next)}.${last ? ` Last taught in ${termLabel(last)}.` : ''}`
       : [`Teaching ${l.length > 3 ? l.length + ' classes ' : ''}in ${termLabel(D.next)}`, l.length < 4 && [': ', l.map((a, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', a])], '.']),
-    h('p.prof-evals.no-print', 'How students rated their teaching: ', evalsLink('Yale’s course evaluations'), ', after you sign in there.'),
+    profEvals(p, D),
     box, h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D })));
 }

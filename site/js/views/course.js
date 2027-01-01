@@ -3,6 +3,7 @@
 import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
+import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
 import { usualLine } from '../components/coursepane.js';
 import { yearUnits } from '../lib/planops.js';
@@ -139,7 +140,7 @@ export async function mount(el, { D, store, params }) {
     back, h('h1', fullName(g, D)),
     tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
     h('div.course-cols',
-      h('section', record, more, h('div.course-lede', usual, facts)),
+      h('section', record, more, courseEvals(g, D), h('div.course-lede', usual, facts)),
       h('div.course-side', h('section.panel', h('h2', nextName), ways, listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn)),
       h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses'))),
