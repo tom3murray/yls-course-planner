@@ -36,7 +36,7 @@ test('a plan without any schedule never becomes taken by itself: it is asked, an
   reply([{ g: 'two' }], true); assert.deepEqual([taken(), asked()], [['d', 'two'], ['old']]); reply([{ g: 'old' }], false); assert.deepEqual([taken(), asked()], [['d', 'two'], []]); S.useCatalog(catalog(Y)); assert.deepEqual([taken(), asked()], [['d', 'two'], []]);
 });
 test('marks decide: In is the record whichever schedule was open, and the others are asked', () => {
-  begin(['21997', '22034']); S.togglePick(X, '22000', 1); S.update('x', (s) => { s.bids[X] = { status: { 21997: 'in', 22034: 'in' } }; s.sched[X].active = 1; }); assert.deepEqual(roll(), ['b', 'var']); assert.deepEqual(asked(), ['c']); assert.equal(S.get().sched[X].active, 0, 'its week is the one of the classes marked In');
+  begin(['21997', '22034']); S.togglePick(X, '22000', 1); S.update('x', (s) => { s.bids[X] = { status: { 21997: 'in', 22034: 'in' } }; s.sched[X].active = 1; }); assert.deepEqual(roll(), ['b', 'var']); assert.deepEqual(asked(), [], 'another schedule was an alternative'); assert.equal(S.get().sched[X].active, 0, 'its week is the one of the classes marked In');
 });
 test('a class still on the waitlist is asked, not taken', () => { begin(['21997', '22034']); S.update('x', (s) => { s.bids[X] = { status: { 22034: 'wait' } }; }); assert.deepEqual(roll(), ['var']); assert.deepEqual(asked(), ['b']); reply([{ g: 'b' }], true); assert.deepEqual(taken(), ['b', 'var']); assert.deepEqual(S.picksOf(X).sort(), ['21997', '22034']); });
 test('the assigned first term counts without a section, for anyone but a transfer student', () => {
@@ -83,3 +83,7 @@ test('prerequisites, repeats and updates look at the real schedule', () => {
   assert.equal(matcher(S.get(), D)({ t: X, crn: '22034', g: 'b', kind: 'changed' }), null);
 });
 test('terms away and terms before the start are left alone', () => { begin(['22034']); S.update('x', (s) => { s.profile.away = [X]; }); S.useCatalog(catalog(Y)); assert.equal(S.get().plan[X], undefined); S.update('x', (s) => { s.profile.away = []; }); assert.deepEqual(taken(), ['b']); });
+test('planned credit from the other school of a joint degree is asked too', () => {
+  begin(); S.update('x', (s) => { s.profile = { start: '202603', grad: '203001', joint: true, away: [X] }; s.plan[X] = [{ g: null, custom: S.JOINT, kind: 'outside', u: 9 }]; }); S.useCatalog(catalog(Y));
+  assert.deepEqual(P.creditThere(S.get(), X), []); assert.deepEqual(asked(), [S.JOINT]); reply([{ custom: S.JOINT, kind: 'outside' }], true); assert.deepEqual(P.creditThere(S.get(), X).map((e) => e.u), [9]); assert.deepEqual(asked(), []); S.useCatalog(catalog(Y)); assert.equal(P.creditThere(S.get(), X).length, 1);
+});

@@ -17,6 +17,15 @@ const OLD = { v: 1, profile: { start: '202603', grad: '202901', joint: false }, 
 const room = (s) => s.page.getByRole('region', { name: 'Want to take', exact: true }), onList = (s) => room(s).locator('strong').allInnerTexts();
 
 export default {
+  async 'what was only planned for a term is asked once, with one press each, and counts only after Yes'(t) {
+    const l = data.offerings.filter((o) => o.t === '202603' && !o.hid && o.u === 3 && !/clinic|fieldwork/i.test(o.title)).slice(0, 2), ask = [...l.map((o) => ({ g: o.g, crn: o.crn, ask: 1 })), { g: null, custom: 'A paper on tax', kind: 'research', u: 2, ask: 1 }];
+    for (const width of [390, 1280]) { const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202603: ask }, sched: { 202603: { active: 0, done: 1, list: [{ name: 'A', picks: [] }] } } } }), p = s.page; await s.goto('plan');
+      const col = p.locator('[data-term="202603"]'), yes = (x) => col.getByRole('button', { name: `Yes, ${x}` }), no = (x) => col.getByRole('button', { name: `No, not ${x}` }), rec = async () => (await stateOf(p)).plan['202603']?.filter((e) => !e.ask).map((e) => e.g ?? e.custom) ?? [];
+      await col.getByText('You planned these for Fall 2026. Which did you take?').waitFor(); assert.equal(await col.locator('.plan-card').count(), 0); assert.deepEqual(await rec(), []);
+      await yes('A paper on tax').click(); await col.locator('.plan-card', { hasText: 'A paper on tax' }).waitFor(); assert.deepEqual(await rec(), ['A paper on tax']);
+      const [a, b] = l.map((o) => data.group.get(o.g).title); await no(a).click(); await no(a).waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Keep in Want to take' }).click(); await room(s).getByText(a).first().waitFor(); await col.getByText('You planned this for Fall 2026. Did you take it?').waitFor();
+      await no(b).click(); await col.locator('.plan-asked').waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await yes(b).waitFor(); await p.reload(); await yes(b).waitFor(); assert.deepEqual(await rec(), ['A paper on tax']); }
+  },
   async 'the terms of a course just added stand above the foot of the window'(t) {
     for (const [width, height] of [[390, 844], [1280, 700]]) { const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: {}, sched: {} } }), p = s.page; await s.goto('plan'); await p.locator('[data-f="req|pr"]').click(); const d = p.locator('dialog[open]'), add = d.locator('.pick-body [data-add]'); await add.nth(5).waitFor();
       for (const n of [2, 4]) { const b = add.nth(n), name = (await b.getAttribute('aria-label')).slice(4); await b.evaluate((e) => { const box = e.closest('dialog'); box.scrollTop += e.getBoundingClientRect().bottom + 4 - box.querySelector('.plan-pickfoot').getBoundingClientRect().top; }); // the lowest place where it can be pressed

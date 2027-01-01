@@ -12,7 +12,7 @@ import { moveBox, saveFile } from '../components/share.js';
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 /** What a saved state holds, in words a student can check: "4 classes for Spring 2027, 5 courses taken, 6 planned, 1 note". '' when it holds nothing. */
 export function holds(s, D) {
-  const entries = (past) => Object.entries(s.plan).filter(([t]) => (past ? t < D.next : t > D.next)).reduce((k, [t, l]) => k + l.filter((e) => !isTucked(e, l, D) && !(e.g && startOf(s, e.g, t, D))).length, 0); // a yearlong course is one
+  const entries = (past) => Object.entries(s.plan).filter(([t]) => (past ? t < D.next : t > D.next)).reduce((k, [t, l]) => k + l.filter((e) => !e.ask && !isTucked(e, l, D) && !(e.g && startOf(s, e.g, t, D))).length, 0); // a yearlong course is one
   const lists = (s.sched[D.next]?.list ?? []).filter((l) => l.picks.length), crns = [...new Set(lists.flatMap((l) => l.picks))], known = crns.map((c) => D.offering.get(`${D.next}-${c}`)).filter(Boolean), picks = totals(known).count + crns.length - known.length, taken = entries(true), later = entries(false), room = courseCount(roomOf(s, D), D), notes = Object.keys(s.notes).length;
   return [picks && `${n(picks, 'class', 'classes')} for ${termLabel(D.next)}${lists.length > 1 ? ` in ${lists.length} schedules` : ''}`, taken && `${n(taken, 'course')} taken`, later && `${n(later, 'course')} planned for later`, room && `${n(room, 'course')} on “${ROOM}”`, s.plans?.list.length > 1 && `${s.plans.list.length} plans`, notes && n(notes, 'note')].filter(Boolean).join(', ');
 }

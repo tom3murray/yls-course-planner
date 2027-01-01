@@ -4,6 +4,7 @@ import { termLabel, andList } from '../lib/format.js';
 import { totals, withUnits, unitLine, examDays } from '../lib/schedule.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, classTable, byExam, examPeriod, withCatches } from '../components/offer.js';
+import { termOver } from '../lib/dates.js';
 import { before } from '../components/turn.js';
 export async function mount(el, { D, store, params: [term] }) {
   const s = store.get(), all = before(s, D); if (term === D.next || !all.length) { location.replace('#/'); return; } if (!all.includes(term)) term = all[0];
@@ -14,7 +15,7 @@ export async function mount(el, { D, store, params: [term] }) {
   el.append(h('div.page.next.is-past', h('header.next-head', h('h1', { tabindex: -1 }, `${name} schedule`),
     h('div.next-acts', h('button.btn', { type: 'button', onClick: async () => (await import('../components/share.js')).openCalendar({ store, term, list }) }, 'Add to calendar'), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
     h('div.next-line', h('p.next-sum', h('strong', unitLine(t)[0])))),
-  h('p.turn-line', wait.length > 0 && `Waitlisted when add/drop ended: ${andList(wait.map((o) => o.title))}. `, gone.length > 0 && `No longer in the YLS catalog: ${andList(gone)}. `, 'To correct what you took, go to ', h('a', { href: '#/plan' }, 'My plan'), '.', all.length > 1 && [' Earlier: ', all.filter((c) => c !== term).map((c, i) => [i > 0 && ', ', h('a', { href: '#/term/' + c }, termLabel(c))])]),
+  h('p.turn-line', wait.length > 0 && `Waitlisted when add/drop ended: ${andList(wait.map((o) => o.title))}. `, gone.length > 0 && `No longer in the YLS catalog: ${andList(gone)}. `, `To correct what you ${termOver(term) ? 'took' : 'are taking'}, go to `, h('a', { href: '#/plan' }, 'My plan'), '.', all.length > 1 && [' Earlier: ', all.filter((c) => c !== term).map((c, i) => [i > 0 && ', ', h('a', { href: '#/term/' + c }, termLabel(c))])]),
   wk.el, h('section.next-mine', h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(list), { D, store, tones: tones(list), look: true }))));
   return { space: 'next' };
 }

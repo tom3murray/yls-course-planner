@@ -79,10 +79,12 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past, picks = picksOf
   return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
 }
 const FIRST = '202701'; // the first term this site planned: what a saved plan holds for an earlier one was entered as taken
+/** Which schedule of a term was enrolled in: the one with the most classes marked In, else the one that is open. */
+const enrolled = (s, t) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}, got = (i) => x.list[i].picks.filter((c) => m[c] === 'in').length; return x.list.reduce((a, _, i) => (got(i) > got(a) ? i : a), x.active); };
 /** A term the site has moved on from, {took, ask}. took: its record, which is what the student entered, the classes on the schedule (those marked In, on whichever schedule, once one is) and the assigned first term.
  *  ask: what was only planned or waitlisted. It counts for nothing, and My plan asks about it. Once the term is settled (`done`), such entries carry `ask: 1`. */
 export function sorted(s, t, D, plan = s.plan[t] ?? []) {
-  const x = s.sched[t], picks = picksOf(t, undefined, s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
+  const x = s.sched[t], picks = picksOf(t, x && enrolled(s, t), s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
   if (isAway(s, t)) return t < FIRST ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
   if (!x && (t < FIRST || (t === s.profile.start && !isTransfer(s)))) return yes(plan);
   if (x && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
@@ -100,9 +102,9 @@ function tend(s) {
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
   for (const t of new Set([...Object.keys(s.sched), ...plans.flatMap(Object.keys)])) {
     const x = s.sched[t]; if (t >= cat.next || x?.done || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
-    const now = plans.map((p) => { const { took, ask } = sorted(s, t, cat, p[t]); return [...took, ...ask.map((e) => ({ ...e, ask: 1 }))]; }), m = s.bids[t]?.status ?? {}, got = (l) => l.picks.filter((c) => m[c] === 'in').length;
+    const now = plans.map((p) => { const { took, ask } = sorted(s, t, cat, p[t]); return [...took, ...ask.map((e) => ({ ...e, ask: 1 }))]; });
     plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
-    if (x) { const best = x.list.reduce((a, l, i) => (got(l) > got(x.list[a]) ? i : a), x.active); x.active = best; } (s.sched[t] ??= emptySched()).done = 1; // the schedule that was enrolled in is the one to look back at
+    if (x) x.active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; // the one to look back at
   }
 }
 // A course is in the plan once: on next semester's schedule it leaves its later term (`from`), and returns there when taken off it, unless that was done in My plan. A later copy added meanwhile is a repeat on purpose.
