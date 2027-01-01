@@ -18,7 +18,7 @@ export function writeNext(s, D, list) { // call inside store.update
 }
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
-  if (!s.plan[D.next]?.length || P.isAway(s, D.next)) return;
+  if (!s.plan[D.next]?.length || P.isAway(s, D.next) || s.sched[D.next]?.done) return; // done: this page has an older course list, and the term is over
   writeNext(s, D, readNext(s, D));
 }
 export const entriesOf = (s, term, D) => (term === D.next && !P.isAway(s, term) ? readNext(s, D) : P.effectiveTerm(s, term, D).entries);
@@ -32,7 +32,8 @@ function hold(l, had, term, D) {
 export function edit(s, term, D, fn) {
   const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); if (term > D.next) hold(l, had, term, D);
   if (term === D.next) return writeNext(s, D, l);
-  s.plan[term] = l; if (term < D.next && s.sched[term]) s.sched[term].done = 1;
-  if (term < D.next) (s.plans?.list ?? []).forEach((p, i) => { if (i !== s.plans.active && p.plan) p.plan[term] = structuredClone(l); });
+  const done = s.sched[term]?.done, in_ = (x, e) => x.find((y) => !y.g && y.custom === e.custom), same = (a, b) => JSON.stringify(a) === JSON.stringify(b); s.plan[term] = l; if (term < D.next && s.sched[term]) s.sched[term].done = 1;
+  if (term < D.next) (s.plans?.list ?? []).forEach((p, i) => { if (i === s.plans.active || !p.plan) return; const o = p.plan[term] ?? (done ? [] : l); // the classes are the same in every version; of the own work, only what this change was about
+    p.plan[term] = structuredClone([...l.flatMap((e) => (e.g || !in_(had, e) ? e : !in_(o, e) ? [] : same(e, in_(had, e)) ? in_(o, e) : e)), ...o.filter((e) => !e.g && !in_(had, e) && !in_(l, e))]); });
 }
 export const whole = (s, terms, D) => ({ ...s, plan: { ...s.plan, ...Object.fromEntries(terms.map((t) => [t, entriesOf(s, t, D)])) } }); // for helpers that read state.plan

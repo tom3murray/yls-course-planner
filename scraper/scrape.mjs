@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
-import { tidy, mend, mendExams, examsIn, whose, judge, similar, isOver, withPast, renames, judgeLog, mergeLog } from './judge.mjs';
+import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, withPast, renames, judgeLog, mergeLog } from './judge.mjs';
 import { translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
@@ -37,7 +37,7 @@ const stored = (code) => readJSON(new URL(code + '.json', OUT), null, (x) => isM
 
 let site; // closed at the end, whatever happens
 async function main() {
-  const now = Date.now(), at = new Date(now).toISOString(), notes = [], problems = [], issues = { meaning: [], field: [] };
+  const now = Date.now(), at = new Date(now).toISOString(), notes = [], problems = [], issues = { meaning: [], field: [] }, about = new Set(); // what the issues are about, so that a new one is noticed beside an old one
   const files = (await readdir(OUT).catch(() => [])).filter((f) => /^\d{6}\.json$/.test(f)).map((f) => f.slice(0, 6)).sort().reverse();
   const status = await readJSON(STATUS, {}), held = await readJSON(HELD, {}), mem = sound(await readJSON(MEANS, {})), memWas = JSON.stringify(mem);
   // Terms we have files for are known even if the status file is gone.
@@ -56,6 +56,12 @@ async function main() {
   const strange = (site.terms.unknown ?? []).filter((u) => !(+u.match(/20\d\d/)?.[0] < +since?.slice(0, 4))); // nobody plans on a session from before our record
   notes.push(...(site.terms.notes ?? [])); for (const u of strange) notes.push(`The term menu lists "${u}", which is not a semester this site knows. It was left out.`);
   let terms = inRecord(site.terms, files).map((t) => ({ ...t, label: t.label ?? labelOf(t.code) })).sort((a, b) => b.code.localeCompare(a.code));
+  // Code and label disagree, and the label names the semester that is due: after a week of the same it is believed.
+  const due = (() => { const c = files.filter((x) => !x.endsWith('02'))[0]; return c ? (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01') : null; })();
+  const disputed = (site.terms.disputed ?? []).filter((t) => (t.code === due || files.includes(t.code)) && !terms.some((x) => x.code === t.code));
+  for (const k of Object.keys(held)) if (k.startsWith('code-') && !disputed.some((t) => k === `code-${t.yale}-${t.code}`)) delete held[k];
+  for (const t of disputed) { const k = `code-${t.yale}-${t.code}`; held[k] ??= { at, first: at, crns: [] }; if (now - Date.parse(held[k].first) < 7 * 864e5) continue; terms.push(t); const i = strange.findIndex((u) => u.includes(t.yale)); if (i >= 0) strange.splice(i, 1); notes.push(`The term menu has called code ${t.yale} "${t.label}" for a week, so it is read as that.`); }
+  terms.sort((a, b) => b.code.localeCompare(a.code));
   let onScreen = null; // the page itself, read at most once
   const fromPage = () => (onScreen ??= site.viaPage(stored));
   if (!terms.length || !site.hasApi) {
@@ -64,21 +70,26 @@ async function main() {
     if (!terms.length) terms = [{ id: null, code: p.term, label: labelOf(p.term) }];
   }
   log('terms:', terms.map((t) => t.label).join(', '));
-  const lists = site.lists?.() ?? {}, current = terms.filter((t) => past.has(t.code)).slice(0, cfg.refreshTerms), wanted = terms.filter((t) => ALL || current.includes(t) || !past.has(t.code)); // empty terms far ahead do not count
+  const lists = site.lists?.() ?? {}, current = terms.filter((t) => past.has(t.code)).filter((t, i) => i < cfg.refreshTerms || !isOver(t.code, now)), wanted = terms.filter((t) => ALL || current.includes(t) || !past.has(t.code)); // empty terms far ahead do not count
 
   /** A read that is believable only if reads over `days` days say the same. True once they have. */
-  const second = (key, ids, why, days) => {
+  const second = (key, ids, why, days, same = similar) => {
     if (ACCEPT) { delete held[key]; return true; }
     const h = isMap(held[key]) && Array.isArray(held[key].crns) && Date.parse(held[key].at) <= now + 36e5 ? held[key] : null;
-    if (!h || !similar(h.crns, ids)) { held[key] = { at, first: h?.first ?? at, crns: ids, why, tries: 1 }; return false; }
-    Object.assign(h, { crns: ids, why, tries: (h.tries ?? 1) + 1 });
+    if (!h || !same(h.crns, ids)) { held[key] = { at, first: h?.first ?? at, crns: ids, why, tries: 1 }; return false; }
+    Object.assign(h, { crns: same === goesOn ? h.crns : ids, why, tries: (h.tries ?? 1) + 1 });
     if (now - Date.parse(h.at) < days * 864e5) return false;
     delete held[key]; return true;
   };
+  const steady = (key, ids, days) => { const h = held[key]; return ACCEPT || (isMap(h) && goesOn(h.crns ?? [], ids) && now - Date.parse(h.at) >= days * 864e5); }; // without noting anything down
   const daysHeld = (key) => (now - Date.parse(held[key]?.first ?? at)) / 864e5;
 
   /** title -> the same course in the newest term before this one that had it. */
   const sameBefore = (code) => new Map([...past.values()].filter((o) => o.term < code).sort((a, b) => a.term.localeCompare(b.term)).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c])));
+  /** A coming term that the catalog has taken down again. Believed after four weeks, and never once it has begun. */
+  const mentioned = (code) => (site.terms.unknown ?? []).some((u) => u.includes(code) || u.includes(labelOf(code))); // in the menu, under a name that was not understood
+  const withdrawn = (code) => !mentioned(code) && past.get(code)?.courses.some(listed) && !hasBegun(code, now) && second(`${code}-gone`, ['gone'], 'taken down', L.holdLong * 4);
+  const gone = ({ code, label }) => { const prev = past.get(code); notes.push(`${label}: the catalog has not listed any course of it for four weeks, so it was taken down here as well.`); return { prev, held: false, kept: {}, exams: true, how: 'api', data: { term: code, label, courses: [], exams: [] } }; };
   const readTerm = async (t) => {
     const prev = past.get(t.code) ?? null, over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
     // Try each way of reading until one gives a list that holds up. A doubtful one is used only if no other way does better.
@@ -88,21 +99,28 @@ async function main() {
       try { r = await way(); } catch (e) { first ??= [e instanceof ReadError ? e.cause : 'unknown', e.message]; continue; }
       if (r.term && r.term !== t.code) { if (!site.hasApi) return null; continue; } // the page shows another term
       // A term can be in the menu before any course is posted. It is picked up once it has courses.
-      if (!r.courses.length) { if (!prev) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
+      if (!r.courses.length) { if (!prev?.courses.some(listed)) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
       const clean = tidy(r.courses, prev, L);
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', id.why]; continue; }
-      const means = translate(clean.courses, prev, lists, mem, now, over ? undefined : sameBefore(t.code)), marks = {}, mended = mend(clean.courses, prev, L, (f, ids) => { marks[f] = ids; const h = held[`${t.code}-${f}`]; return ACCEPT || (h && similar(h.crns ?? [], ids) && now - Date.parse(h.at) >= L.holdLong * 864e5); });
-      const v = id ?? judge(prev, mended.courses, L, { over, others, short: r.short });
+      const means = translate(clean.courses, prev, lists, mem, now, over ? undefined : sameBefore(t.code)), marks = {}, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known);
+      const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted });
+      if (!prev && !mended.courses.some(listed) && mended.courses.every((c) => [1, 3, 4].includes(c.status))) { // put in, and not yet published
+        if (!hasBegun(t.code, now)) { log(t.label, 'is not published yet, skipping'); return null; }
+      }
+      const v = !id || id.verdict === 'refuse' ? id ?? fits : fits.verdict === 'refuse' ? fits : { ...id, days: Math.max(id.days, fits.days ?? 0), why: fits.why ? `${id.why}, and ${fits.why}` : id.why }; // new CRNs for a part of the list: the longer wait counts
       if (v.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', v.why]; continue; }
       const now_ = { courses: mended.courses, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
       if (now_.verdict.verdict === 'hold') { got ??= now_; continue; }
       got = now_; break;
     }
+    if (!got && first?.[0] === 'empty' && withdrawn(t.code)) return gone(t);
     if (!got) return fail(...(first ?? ['changed', 'this term could not be read']));
+    delete held[`${t.code}-gone`];
     const { how, verdict: v } = got; let { courses } = got, isHeld = false;
-    for (const [f, ids] of Object.entries(got.marks)) { if (got.mended.kept.includes(f)) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity); else delete held[`${t.code}-${f}`]; }
+    for (const f of Object.keys(FIELDS)) for (const k of [f, f + '!']) if (!(k in got.marks)) delete held[`${t.code}-${k}`]; // a change that went away counts from the start when it returns
+    for (const [f, ids] of Object.entries(got.marks)) { if (got.mended.kept.includes(f.replace('!', ''))) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity, goesOn); else delete held[`${t.code}-${f}`]; }
     if (v.verdict === 'hold' && !second(t.code, courses.filter(listed).map((c) => c.crn), v.why, v.days)) {
       const detail = `${v.why}. It will be accepted once the catalog has said the same for ${v.days === 1 ? 'a day' : `${v.days} days`}.`; isHeld = true;
       notes.push(`${t.label}: ${detail}`); log('HOLDING', t.label, detail);
@@ -113,26 +131,35 @@ async function main() {
     if (!isHeld) delete held[t.code];
     if (prev && over) { const n = courses.filter(listed).length; courses = withPast(prev, courses); if (courses.filter(listed).length > n) notes.push(`${t.label} is over: ${courses.filter(listed).length - n} classes that the catalog no longer lists stay in the record.`); }
     notes.push(...got.notes.map((n) => `${t.label}: ${n}`));
+    for (const i of [...got.means.issues, ...got.issues, ...got.mended.issues]) about.add(`${t.code} ${i.field ?? i.kind}${i.token ? ' ' + i.token : ''}`);
     for (const i of got.means.issues) issues.meaning.push(`${t.label}: ${i.text}`);
     for (const i of [...got.issues, ...got.mended.issues]) issues.field.push(`${t.label}: ${i.text}`);
     if (how !== 'api') notes.push(`${t.label}: read with the backup method "${how}".`);
     // Since when stored values stand in for a whole field.
     const kept = {}; for (const f of got.mended.kept) kept[f] = held[`${t.code}-kept-${f}`]?.at ?? at;
-    for (const k of Object.keys(held)) if (k.startsWith(`${t.code}-kept-`) && !(k.split('-').at(-1) in kept)) delete held[k];
+    for (const k of Object.keys(held)) if (k.startsWith(`${t.code}-kept-`) && !k.endsWith('-exams') && !(k.split('-').at(-1) in kept)) delete held[k];
+    if (got.means.kept.reqs) kept.reqs ??= got.means.kept.reqs;
     for (const [f, d] of Object.entries(kept)) held[`${t.code}-kept-${f}`] = { at: d, crns: [] };
 
     let exams = null;
     if (site.hasApi) try {
+      if (Date.now() - started > cfg.extrasMs) throw new Error('the catalog is too slow today');
       const given = await site.exams(t), read = [...given], odd = given.odd, have = new Set(read.map((e) => e.crn));
       // One page at a time, and only for the few courses that must have an exam but are not in the list.
-      for (const c of courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn)).slice(0, 10)) {
-        const e = await site.examOf(t, c.crn).catch((x) => { log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return prev?.exams.find((y) => y.crn === c.crn); });
+      const ask = courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn)), from = ask.length > 10 ? (Math.floor(now / 216e5) * 10) % ask.length : 0, began = Date.now(); let asked = 0, silent = 0; // others get their turn six hours later
+      for (const c of [...ask.slice(from), ...ask.slice(0, from)]) {
+        const e = asked++ >= 10 || silent > 1 || Date.now() - began > cfg.examOfMs ? prev?.exams.find((y) => y.crn === c.crn) : await site.examOf(t, c.crn).catch((x) => { silent++; log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return prev?.exams.find((y) => y.crn === c.crn); });
         if (e) read.push(e);
       }
       const here = new Set(courses.map((c) => c.crn)), before = prev?.exams.filter((e) => here.has(e.crn)) ?? [], read_ = new Set(got.courses.map((c) => c.crn)); // exams of removed courses are not missing
       for (const e of before) if (!read_.has(e.crn) || (odd && !read.some((x) => x.crn === e.crn))) read.push(e); // that of a class we hold on to stays, and so does one that may be the unreadable record
       if (odd) notes.push(`${t.label}: ${odd} exam record${odd === 1 ? '' : 's'} could not be read.`);
-      for (const x of mendExams(read, prev?.exams ?? [], L)) issues.field.push(`${t.label}: ${x}`);
+      let moved = null;
+      let late = 0; const pages = `${t.code}-exampages`;
+      if (silent) { second(pages, ['x'], 'exam pages', Infinity); if (daysHeld(pages) >= 1) { issues.field.push(`${t.label}: the exam of ${silent} class${silent === 1 ? '' : 'es'} could not be read from the class's own page`); about.add(`${t.code} exampages`); } } else delete held[pages];
+      for (const x of mendExams(read, prev?.exams ?? [], L, (ids) => { moved = ids; return steady(`${t.code}-examdates`, ids, L.holdLong); })) { late = 1; issues.field.push(`${t.label}: ${x}`); about.add(`${t.code} exams`); }
+      const k = `${t.code}-kept-exams`; if (late) { kept.exams = held[k]?.at ?? at; held[k] = { at: kept.exams, crns: [] }; } else delete held[k];
+      if (moved && !steady(`${t.code}-examdates`, moved, L.holdLong)) second(`${t.code}-examdates`, moved, 'exams moved', Infinity, goesOn); else delete held[`${t.code}-examdates`];
       const inside = examsIn(t.code, read, prev?.exams); for (const e of inside.odd) notes.push(`${t.label}: the exam of CRN ${e.crn} is dated ${e.start}, outside the semester; not used.`);
       if (inside.odd.length) issues.field.push(`${t.label}: ${inside.odd.length} exam date${inside.odd.length === 1 ? ' is' : 's are'} outside the semester, for example ${inside.odd[0].start} for CRN ${inside.odd[0].crn}`);
       const list = inside.list.sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = list.map((e) => e.crn);
@@ -145,7 +172,8 @@ async function main() {
   };
   // Terms we hold go first: what their classes teach about new words then helps to read a new term.
   const safely = (t) => readTerm(t).catch((e) => { console.error(e); problems.push(say('unknown', `${t.label}: ${e.message.split('\n')[0]}`)); return null; }); // one term must not stop the others
-  const all = [...await pool(wanted.filter((t) => past.has(t.code)), 3, safely), ...await pool(wanted.filter((t) => !past.has(t.code)), 3, safely)].filter(Boolean), results = all.filter((r) => r.data);
+  const missing = site.terms.length ? files.filter((c) => !terms.some((t) => t.code === c)) : [], left = missing.filter(withdrawn).map((code) => gone({ code, label: labelOf(code) })); // not even in the menu
+  const all = [...left, ...await pool(wanted.filter((t) => past.has(t.code)), 3, safely), ...await pool(wanted.filter((t) => !past.has(t.code)), 3, safely)].filter(Boolean), results = all.filter((r) => r.data);
 
   // Renames: the same CRN in the same term with a new title.
   const others = new Map(); // course id -> terms that list it
@@ -193,11 +221,16 @@ async function main() {
     logAt = at; log('change log:', n, 'entries,', all.length, 'kept');
   } catch (e) { logBad = e.message.split('\n')[0]; notes.push(`Change log not read: ${logBad}.`); log('WARNING: keeping the stored change log -', logBad); } finally { clearTimeout(timer); }
 
+  const doubtful = now - Date.parse(site.failed?.since) > 30 * 864e5 && ['login', 'moved'].includes(site.failed.cause); // the old requests still answer, but visitors are sent elsewhere
   // "Checked" moves only when the newest fall or spring term was really read. Held or refused reads do not count.
-  const main = [...new Set([...terms, ...(status.terms ?? [])].map((t) => t.code))].sort().filter((c) => !c.endsWith('02') && existsSync(new URL(c + '.json', OUT))).at(-1);
-  const top = results.find((r) => r.data.term === main && !r.held), prevParts = status.parts?.courses ? status.parts : { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
+  const main = [...new Set([...terms, ...(status.terms ?? [])].map((t) => t.code))].sort().filter((c) => !c.endsWith('02') && (results.find((r) => r.data.term === c)?.data ?? past.get(c))?.courses.some(listed)).at(-1);
+  const top = results.find((r) => r.data.term === main && !r.held && !doubtful), prevParts = status.parts?.courses ? status.parts : { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
+  // Each term has its own dates: the site shows those of the term it plans.
+  const each = Object.fromEntries(Object.entries(isMap(status.parts?.terms) ? status.parts.terms : {}).filter(([c]) => files.includes(c)));
+  for (const c of files) if (!isOver(c, now)) each[c] ??= { at: prevParts.courses?.at, exams: prevParts.exams?.at };
+  for (const r of results) if (!isOver(r.data.term, now)) { const c = r.data.term, was = each[c] ?? { at: prevParts.courses?.at, exams: prevParts.exams?.at }; each[c] = r.held || doubtful ? was : { at, exams: r.exams ? at : was.exams, ...(Object.keys(r.kept).length ? { kept: r.kept } : {}) }; } else delete each[r.data.term];
   const unread = results.filter((r) => !r.exams && !isOver(r.data.term, now)).map((r) => r.data.label);
-  const parts = { ...prevParts, courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
+  const parts = { ...prevParts, terms: each, courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
   const known = new Map([...status.terms, ...terms].map((t) => [t.code, t])); // `yale`: the catalog's own code, where it is not ours
   const list = [...known].sort((a, b) => b[0].localeCompare(a[0])).filter(([c]) => existsSync(new URL(c + '.json', OUT))).map(([code, { label, yale }]) => ({ code, label, ...(yale ? { yale } : {}) }));
   const n = site.notice(), week = Date.parse(status.notice?.unread) < now - 7 * 864e5, notice = n !== undefined ? n : !status.notice || week ? null : { ...status.notice, unread: status.notice.unread ?? at }; // one that cannot be checked any more goes after a week
@@ -212,9 +245,10 @@ async function main() {
   const newest = problems.sort((a, b) => b.detail.localeCompare(a.detail))[0];
   if (newest) return { ok: false, ...newest, notes };
   if (unread.length) return { ok: true, ...say('exams', `${unread.join(', ')}: exam dates were last read ${parts.exams.at ?? 'never'}.`), notes };
+  if (site.failed) return { ok: true, ...say(site.failed.cause, `${site.failed.detail}. The old requests still answer, so the courses were read with them.`), notes };
   const isHeld = all.some((r) => r.held), some = (l) => `${l.slice(0, 6).join('. ')}${l.length > 6 ? `. And ${l.length - 6} more` : ''}.`;
-  if (issues.field.length) return { ok: true, ...say('field', some(issues.field)), notes };
-  if (issues.meaning.length) return { ok: true, ...say('meaning', some(issues.meaning)), notes };
+  if (issues.field.length) return { ok: true, ...say('field', some(issues.field)), about: [...about].sort(), notes };
+  if (issues.meaning.length) return { ok: true, ...say('meaning', some(issues.meaning)), about: [...about].sort(), notes };
   if (logBad && !isHeld) return { ok: true, ...say('log', `${logBad}. It was last read ${logAt ?? 'never'}.`), notes };
   if (strange.length && !isHeld) return { ok: true, ...say('term', `The term menu lists ${strange.map((u) => `"${u}"`).join(', ')}.`), notes };
   return { ok: true, cause: null, held: isHeld, notes };
@@ -232,3 +266,4 @@ for (const n of outcome.notes) log('note:', n);
 if (!outcome.ok) { console.error(`[scrape] FAILED (${outcome.cause}): ${outcome.title}. ${outcome.detail}`); process.exitCode = ['changed', 'suspicious', 'partial', 'empty'].includes(outcome.cause) ? 2 : 1; }
 if (process.env.OUTCOME_FILE) await writeFile(process.env.OUTCOME_FILE, JSON.stringify(outcome, null, 1));
 log(`took ${((Date.now() - started) / 1000).toFixed(1)}s`);
+process.exit(); // nothing may hold the run open now, such as a browser that does not close

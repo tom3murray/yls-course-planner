@@ -1,0 +1,26 @@
+name: Show that the site has moved
+# Only for the OLD repository, and only once the new address works: docs/MOVING.md. It takes the site down here and puts up the page in moved/, which sends visitors and their plans on.
+on:
+  workflow_dispatch:
+    inputs:
+      address: { description: 'The new address, such as https://new-owner.github.io/yls-course-planner/', required: true }
+permissions: {}
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  moved:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Write the page, if the new site answers
+        env: { ADDRESS: '${{ inputs.address }}' }
+        run: node scripts/moved.mjs "$ADDRESS" "$RUNNER_TEMP/out" --live
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: '${{ runner.temp }}/out' }
+      - id: deploy
+        uses: actions/deploy-pages@v5

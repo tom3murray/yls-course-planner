@@ -27,9 +27,9 @@ test('backup round trip and sanitising', () => {
   const s = blank(); s.notes.evidence = 'hi'; s.plan['202701'] = [{ g: 'evidence' }];
   assert.deepEqual(readBackup(makeBackup(s)).state, s);
   assert.equal(readBackup('{}'), null);
-  const dirty = sanitizeState(JSON.parse('{"v":1,"prefs":{"__proto__":{"x":1}},"interest":{"a":"bad"},"sched":{"202701":{"active":9,"list":[{"picks":["1","22242"]}]}}}'));
+  const dirty = sanitizeState(JSON.parse('{"v":1,"prefs":{"__proto__":{"x":1}},"interest":{"a":5,"b":"later"},"sched":{"202701":{"active":9,"list":[{"picks":["1","22242"]}]}}}'));
   assert.equal(dirty.prefs.x, undefined);
-  assert.deepEqual(dirty.interest, {});
+  assert.deepEqual(dirty.interest, { b: 'later' }); // a mark of a later version stays
   assert.equal(dirty.sched['202701'].active, 0);
   assert.deepEqual(dirty.sched['202701'].list[0].picks, ['22242']);
 });

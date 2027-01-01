@@ -14,3 +14,5 @@ echo "== Every page opens, in a browser, on the site as it will be published"
 git checkout -q -- site/data/core.json
 command -v google-chrome || npx playwright install --with-deps chromium
 timeout 4m node tests/smoke.mjs
+echo "== Saved plans follow the site to another web address"
+timeout 4m node tests/chaos/move.mjs

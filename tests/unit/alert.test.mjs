@@ -24,7 +24,15 @@ test('a problem is silent for a day, then told once, then once a month, and clos
 });
 test('a minor problem that was told does not silence a grave one that follows', () => {
   const f = fake(); for (let h = 0; h <= 48; h += 4) at(f, h, bad('exams')); assert.equal(f.sent.length, 1);
-  for (let h = 52; h <= 200; h += 4) at(f, h, bad('deploy')); assert.equal(f.sent.length, 2); assert.match(f.sent[1], /could not be published/);
+  for (let h = 52; h <= 200; h += 4) at(f, h, bad('deploy')); assert.equal(f.sent.length, 2); assert.match(f.sent[1], /could not be published.*began on 2030-01-03/);
+  const g = fake(); for (let h = 0; h < 120; h += 4) at(g, h, bad('exams')); for (let h = 120; h <= 200; h += 4) at(g, h, bad('log')); assert.equal(g.sent.length, 2); assert.match(g.sent[1], /change log/); // one minor problem after another
+});
+test('the same cause about something new is told too, once it has lasted a day, and what was told before is not new again', () => {
+  const f = fake(), field = (...about) => ({ ...bad('field'), ok: true, about }), run = (from, to, o) => { for (let h = from; h < to; h += 4) at(f, h, o(h)); return f.sent.length; };
+  assert.equal(run(0, 240, () => field('202701 uLo')), 1); assert.equal(run(240, 260, () => field('202701 uLo', '202701 meets')), 1); assert.equal(run(260, 300, () => field('202701 uLo', '202701 meets')), 2); assert.match(f.sent[1], /something new/);
+  assert.equal(run(300, 700, (h) => (h % 48 < 24 ? field('202701 uLo') : field('202701 meets', '202701 uLo'))), 2); // entries that leave and return
+  assert.equal(run(700, 708, () => field('202703 "x" --> , %')), 2); assert.equal(run(708, 732, () => field('202701 uLo')), 2); // gone within a day
+  const g = fake(); for (let h = 0; h < 365 * 24; h += 4) at(g, h, field('202701 f' + Math.floor(h / 24))); assert.ok(g.sent.length <= 123, `${g.sent.length}`);
 });
 test('a year of two causes taking turns sends at most one message a month', () => {
   for (const [a, b] of [['exams', 'log'], ['exams', 'down'], ['login', 'down']]) { const f = fake(); for (let h = 0; h < 365 * 24; h += 4) at(f, h, bad(h % 8 ? a : b)); assert.equal(f.all.length, 1); assert.ok(f.sent.length <= 13, `${a}, ${b}: ${f.sent.length}`); assert.match(f.all[0].body, /What to do/); }

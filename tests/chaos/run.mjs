@@ -6,11 +6,12 @@ import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clock, shifted } from './world.mjs'; // also sets the day these tests run on
 import { fakeCatalog, logAnswer } from './server.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = JSON.parse(await readFile(new URL('catalog.json', import.meta.url), 'utf8')), config = JSON.parse(await readFile(join(root, 'scraper/config.json'), 'utf8'));
 const copy = () => structuredClone(base), T = '202701', N = base[T].courses.length;
-const node = (file, env) => new Promise((done) => execFile(process.execPath, [join(root, file)], { env: { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', ...env }, timeout: 45000 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
+const node = (file, env) => new Promise((done) => execFile(process.execPath, ['--import', clock, join(root, file)], { env: { ...process.env, YLS_SHIFT: shifted(), LAST_CHECKED: '', LAST_EXAMS: '', ...env }, timeout: 45000 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
 const OLD = '2026-12-01T00:00:00.000Z';
 
 /** A folder holding the last good copy, and a way to read a catalog into it. */
@@ -180,6 +181,27 @@ Object.assign(scenarios, {
     fine(r); told(r); assert.equal(r.n(), N); return 'the browser was asked instead';
   },
   'plain: only the page is readable': async (w) => { await learn(w); const r = await w.read(news(), { cards: true }); assert.equal(r.outcome.cause, 'exams', JSON.stringify(r.outcome) + r.out); told(r); assert.equal(r.status.parts.courses.how, 'page'); return 'the browser read it from the page'; },
+  'plain: the page is gone, old requests answer': async (w) => {
+    await learn(w); const f = join(w.dir, 'data/requests.json'), due = async () => { const o = JSON.parse(await readFile(f, 'utf8')); delete o.tried; await writeFile(f, JSON.stringify({ ...o, at: OLD })); }, page = (u, send) => (u.pathname === '/' ? send(200, '<title>YLS</title><h1>Welcome to the new site</h1>', 'text/html') ?? null : undefined);
+    await due(); const a = await w.read(news(), { page }); assert.equal(a.outcome.cause, 'moved', JSON.stringify(a.outcome)); told(a); const b = await w.read(news(), { page }); assert.equal(b.outcome.cause, 'moved'); await due(); fine(await w.read(news())); fine(await w.read(news())); return 'read, with an alert until the page is back';
+  },
+  'plain: exams when the first term has none': async (w) => { await learn(w); const d = copy(); d['202703'] = term('202703', 'Fall 2027', 60); for (const v of ['1', '2', '2']) { const r = await w.read(d, { version: v }); assert.notEqual(r.outcome.cause, 'exams', r.out); } return 'the stored request gets its new version'; },
+  'exam pages that never answer': async (w) => {
+    await learn(w); const d = copy(); d['202703'] = term('202703', 'Fall 2027', 60); for (const c of d['202703'].courses) c.evalType = 'Exam Required'; const t = Date.now(), r = await w.read(d, { api: (u) => (/ExamsByCourseId/.test(u.pathname) ? null : undefined) }, { examMs: 700 });
+    assert.ok(Date.now() - t < 20000, `${Date.now() - t} ms`); assert.equal(r.n('202703'), 60); return 'two are tried, the rest is published';
+  },
+  'log: hangs without a browser': async (w) => { await learn(w, copy(), { log: [] }); const t = Date.now(), r = await w.read(copy(), { log: () => undefined }, { requestMs: 1000, logMs: 1950, retryMs: 100, attempts: 3, examMs: 1000 }); assert.ok(Date.now() - t < 20000, `${Date.now() - t} ms`); assert.equal(r.n(), N); return 'the run ends, and no browser is left open'; },
+  'plain: a browser that never finishes': async (w) => {
+    await learn(w); const f = join(w.dir, 'data/requests.json'), o = JSON.parse(await readFile(f, 'utf8')); await writeFile(f, JSON.stringify({ ...o, at: OLD })); const page = (u, send, s) => (u.pathname === '/' && /Chrome/.test(s.req.headers['user-agent']) ? send(200, '<h1>Courses</h1><script>setTimeout(() => { for (;;); }, 300)</script>', 'text/html') ?? null : undefined);
+    const t = Date.now(), r = await w.read(news(), { page }, { browserMs: 4000 }); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`); told(r); assert.ok(r.outcome.ok); assert.ok(JSON.parse(await readFile(f, 'utf8')).tried); return 'read with plain requests, and the browser has its next turn tomorrow';
+  },
+  'plain: a browser that stops halfway': async (w) => {
+    await learn(w); const f = join(w.dir, 'data/requests.json'), o = JSON.parse(await readFile(f, 'utf8')); await writeFile(f, JSON.stringify({ ...o, at: OLD }));
+    let n = 0; const t = Date.now(), r = await w.read(news(), { api: (u, send, q) => (q.browser && /CoursesPerTerm/.test(q.name) && ++n > 1 ? null : undefined) }, { browserMs: 5000, requestMs: 60000 }); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`); told(r); assert.ok(r.outcome.ok, JSON.stringify(r.outcome)); assert.ok(JSON.parse(await readFile(f, 'utf8')).tried); return 'plain requests do the rest';
+  },
+  'the term on screen is empty': async (w) => {
+    await w.read(copy()); const d = news(); d['202703'] = { term: '202703', label: 'Fall 2027', courses: [], exams: [] }; const r = await w.read(d, {}, {}, { CATALOG_FORCE: 'browser' }); told(r); assert.ok(r.outcome.ok, JSON.stringify(r.outcome)); assert.match(r.out, /with a browser/); return 'the others are read';
+  },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
 });
 

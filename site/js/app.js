@@ -81,13 +81,13 @@ async function route(again) {
   const known = Object.hasOwn(ROUTES, name), turned = enter(known && name ? name : 'home') && !first;
   const load = known ? ROUTES[name] : ROUTES['']; let mod;
   const busy = h('div.wait'), wait = isPhone.matches && setTimeout(() => { if (my === token) document.body.append(busy); }, 400), arrived = () => { clearTimeout(wait); busy.remove(); }; // a slow signal: say that the tap was heard
-  try { [mod] = await Promise.all([load(), light(name) || everything(), light(name) || styled()]); arrived(); } catch (e) { arrived(); console.error(e); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
+  try { [mod] = await Promise.all([load(), light(name) || everything(), light(name) || styled()]); arrived(); } catch (e) { arrived(); console.error(e); failed(); if (my === token) mountIn(main, h('div.page', h('h1', 'This page did not load'), h('p', 'Check your connection, then reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); return; }
   if (known && /^(plan|term)$/.test(name)) { const l = store.plansOf().list.map((x) => x.plan ?? {}); await (await import('./lib/old.js')).loadOld(D, l.flatMap((p) => Object.values(p).flat().map((e) => !e.custom && e.g)).concat(Object.keys(store.get().interest)), l.concat(store.get().sched).flatMap(Object.keys)); }
   if (my !== token) return;
   current?.unmount?.(); current = null;
   const el = h('div.view' + (turned ? '.turn' : ''), { 'data-view': name || 'home' }); main.replaceChildren(el);
   let view = null;
-  try { view = (await mod.mount(el, { D, store, params, go, view: { next: 'next', courses: 'long' }[name] })) ?? null; } catch (e) { console.error(e); mountIn(el, h('div.page', h('h1', 'Something went wrong here'), h('p', 'Your saved picks are safe. Try another page or reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }
+  try { view = (await mod.mount(el, { D, store, params, go, view: { next: 'next', courses: 'long' }[name] })) ?? null; } catch (e) { console.error(e); failed(); mountIn(el, h('div.page', h('h1', 'Something went wrong here'), h('p', 'Your saved picks are safe. Try another page or reload.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }
   if (my !== token) { view?.unmount?.(); return; }
   current = view; if (view?.space) enter(name, view.space);
   document.title = (el.querySelector('h1')?.textContent ?? 'Course planner') + ' · YLS Course Planner';
@@ -125,31 +125,25 @@ async function evals() {
 // A saved copy opens the page at once, and the newest list arrives a moment later. Until the student has touched the page it simply
 // takes its place; after that nothing may move under their hands, so a note offers a reload.
 let touched = false;
-for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true });
+for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'input']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true }); // click, input: a screen reader, dictation
+const inUse = () => touched || !!document.querySelector('dialog[open]');
+
+// The page could not open: its saved code may be too old for the list. The worker asks the server first next time, and an untouched page tries that once by itself.
+function failed() {
+  const sw = navigator.serviceWorker?.controller; if (!sw) return; sw.postMessage({ type: 'failed' }); if (inUse()) return;
+  try { if (Date.now() - sessionStorage.getItem('retried') < 864e5) return; sessionStorage.setItem('retried', Date.now()); } catch { return; }
+  setTimeout(() => { if (!inUse()) location.reload(); }, 500);
+}
 
 // Offline copy and instant repeat visits (sw.js). Off on localhost unless the address has ?sw, so edits show at once.
 function offline() {
-  const sw = navigator.serviceWorker;
-  if (!sw || (['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw'))) return;
-  const notes = new Set();
-  sw.addEventListener('message', async (e) => {
-    if (/^(data|checked)$/.test(e.data?.type) && !touched) try { await everything(true); if (!touched) return void await route(true); } catch (x) { return console.warn(x); } // touched while the list was on its way: then only the note
-    const text = { data: 'The course list was updated.', code: 'A new version of this site is ready.' }[e.data?.type];
-    if (!text || notes.has(e.data.type)) return;
-    notes.add(e.data.type); document.querySelector('.update-note')?.remove();
-    const note = h('div.update-note', { role: 'group', 'aria-label': 'Update' }, h('span', text),
-      h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'),
-      h('button.btn', { type: 'button', onClick: () => { note.remove(); main.focus({ preventScroll: true }); } }, 'Not now'));
-    document.body.append(note); announce(text + ' A reload button is at the end of the page.');
-  });
+  const sw = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw') ? null : navigator.serviceWorker ?? null; let news = null;
+  const renew = async () => { await everything(true); if (inUse()) return false; await route(true); return true; }, watch = () => (news ??= import('./lib/uptodate.js').then((m) => m.watch({ sw, inUse, renew }))); idle(() => watch().catch(() => {}));
+  if (!sw) return;
+  sw.addEventListener('message', async (e) => { try { (await watch())(e.data?.type); } catch (x) { console.warn(x); } });
   sw.startMessages?.();
   const register = () => sw.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).catch((e) => console.warn(e));
   document.readyState === 'complete' ? idle(register) : addEventListener('load', () => idle(register), { once: true });
-  let checked = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || Date.now() - checked < 15 * 60e3) return;
-    checked = Date.now(); sw.controller?.postMessage({ type: 'check' });
-  });
 }
 
 // Undo from the keyboard: the changes that messages on this page offered to undo, the last one first, also once the message is gone, until something else changes.
@@ -157,15 +151,21 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
   if (undoLast()) e.preventDefault();
 });
-// The browser cannot save (storage full, blocked, or private browsing). The warning stays on every page until a change is saved again.
+// The browser cannot save (storage full, blocked, or private browsing), or this page is older than what is saved. The warning stays on every page until a change is saved again.
 let unsaved = null;
-addEventListener('store-full', () => {
-  if (unsaved) return;
+function warn(strong, text, button, onClick) {
+  unsaved?.remove();
   unsaved = h('div.no-print', { role: 'alert', style: { position: innerHeight > 480 ? 'sticky' : 'static', top: 'var(--top-h)', zIndex: 19, background: 'var(--panel)', borderBottom: '1px solid var(--edge)' } },
     h('div', { style: { maxWidth: '1400px', margin: 'auto', padding: '8px 16px', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' } },
-      h('p', { style: { margin: 0, flex: '1 1 260px', maxWidth: 'none' } }, h('strong', 'This browser is not saving your changes.'), ' Its storage is full or blocked, so they will be gone when you close this tab.'),
-      h('button.btn', { type: 'button', onClick: async () => (await import('./views/mydata.js')).downloadBackup(store) }, 'Download a backup')));
-  main.before(unsaved); idle(() => import('./views/mydata.js').catch(() => {})); noteFits(); dispatchEvent(new Event('resize'));
+      h('p', { style: { margin: 0, flex: '1 1 260px', maxWidth: 'none' } }, h('strong', strong), text), h('button.btn', { type: 'button', onClick }, button)));
+  main.before(unsaved); noteFits(); dispatchEvent(new Event('resize'));
+}
+addEventListener('store-full', () => {
+  if (unsaved) return; idle(() => import('./views/mydata.js').catch(() => {}));
+  warn('This browser is not saving your changes.', ' Its storage is full or blocked, so they will be gone when you close this tab.', 'Download a backup', async () => (await import('./views/mydata.js')).downloadBackup(store));
+});
+addEventListener('store-newer', () => { // lib/store.js. The worker then asks the server first, so that the reload brings the newest page
+  navigator.serviceWorker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date and cannot save changes.', ' Reload it, then make your change again.', 'Reload', () => location.reload());
 });
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
 addEventListener('resize', noteFits);
@@ -183,6 +183,6 @@ try {
   if (!whole) try { // the page is usable already, so a failure here is only told by the pages that need the rest
     ahead('next'); const { builtAt, next } = D; await everything();
     if (D.builtAt === builtAt && D.next === next) dispatchEvent(new CustomEvent('sizes-changed')); else await route(true); // another list went live in between
-  } catch (e) { console.warn(e); }
-  idle(badge);
-} catch (e) { console.error(e); mountIn(main, h('div.page', h('h1', 'The course list did not load'), h('p', 'Check your connection, then reload. Your saved picks are safe.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }
+  } catch (e) { console.warn(e); failed(); }
+  idle(badge); idle(() => import('./lib/persist.js').then((m) => m.keepStorage()).catch(() => {}));
+} catch (e) { console.error(e); failed(); mountIn(main, h('div.page', h('h1', 'The course list did not load'), h('p', 'Check your connection, then reload. Your saved picks are safe.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'))); }

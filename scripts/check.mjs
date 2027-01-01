@@ -67,6 +67,7 @@ const all = {
   mutations: () => run(['tests/chaos/mutations.mjs']),
   years: () => run(['tests/chaos/years.mjs']),
   offline: () => run(['tests/chaos/offline.mjs']),
+  move: () => run(['tests/chaos/move.mjs']),
   smoke: () => run(['tests/smoke.mjs']),
   e2e: () => run(['tests/e2e/run.mjs']),
 };

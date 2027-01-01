@@ -8,8 +8,20 @@ const people = (c) => clean(c.instructors).toLowerCase();
 const apart = new Set([...Object.entries(DIVIDED).flat(), ...Object.values(SPLITS).map(([id]) => id)]); // decided by hand
 const part = (id) => id.match(/fieldwork|seminar/)?.[0], has = (id, re) => re.test(id), SOLO = /directed-(research|reading)/, GROUP = /^reading-group/, ADVANCED = /^advanced-/;
 
+const COUNT = /^([ivx]+|\d{1,2}|one|two|three|first|second|third|fall|spring|summer|winter|autumn)$/;
+/** "Practicum I" and "Practicum II", or a fall and a spring competition: two courses, however alike. Years do not count. */
+export function numbered(a, b) {
+  const [x, y] = [a, b].map((id) => id.split('-')), rest = (l) => l.filter((w) => !COUNT.test(w)).join('-'), count = (l) => l.filter((w) => COUNT.test(w)).join('-');
+  return rest(x) === rest(y) && !!count(x) && !!count(y) && count(x) !== count(y);
+}
+/** Is a class that changed its name and number still the same course? Its name or its text says so. */
+export function alikeCourse(a, b) {
+  if (name(slug(baseTitle(a.title))) === name(slug(baseTitle(b.title)))) return true;
+  const A = runs(a.desc), B = runs(b.desc), n = [...A].filter((x) => B.has(x)).length; return n >= 8 && n >= Math.max(A.size, B.size) * 0.3;
+}
 /** Could these two names be one kind of course? A seminar is not its fieldwork, and a clinic's "Fieldwork: X" is one track of it. */
 function sameKind(from, to) {
+  if (numbered(from, to)) return false;
   if (part(from) && part(to) && part(from) !== part(to)) return false;
   if (has(from, SOLO) !== has(to, SOLO) || has(from, GROUP) !== has(to, GROUP)) return false;
   return !(to.startsWith(from + '-') && /(fieldwork|seminar|clinic)$/.test(from) && !/^-(fieldwork|seminar)$/.test(to.slice(from.length)));

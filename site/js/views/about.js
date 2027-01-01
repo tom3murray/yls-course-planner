@@ -4,7 +4,8 @@ import { sizesEnd, sizesOld } from '../lib/sizes.js';
 import { date, termLabel } from '../lib/format.js';
 import { ruleNews } from '../lib/dates.js';
 
-const REPO = 'https://github.com/tom3murray/yls-course-planner', LONG = { month: 'long', day: 'numeric', year: 'numeric' };
+// The repository follows from the address of the site, which is set in one place: og:url in index.html.
+const repo = () => document.querySelector('meta[property="og:url"]').content.replace(/^https:\/\/([\w-]+)\.github\.io\/([^/]+)\/$/, 'https://github.com/$1/$2'), LONG = { month: 'long', day: 'numeric', year: 'numeric' };
 const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const part = (title, ...ps) => h('section', h('h2', title), ps.map((p) => h('p', p)));
 
@@ -25,5 +26,5 @@ export function mount(el, { D }) {
       part('Privacy',
         ['There is no account and no tracking. What you save stays in this browser, and clearing your browser data erases it, so ', h('a', { href: '#/data/backup' }, 'keep a backup'), '. Whoever has a link you shared can read what is in it. GitHub hosts the site and can log visits.']),
       part('Report a mistake',
-        [out(REPO + '/issues', 'Write to us on GitHub'), ' with the class and the semester. It needs a free account, and anyone can read it.']))));
+        [out(repo() + '/issues', 'Write to us on GitHub'), ' with the class and the semester. It needs a free account, and anyone can read it.']))));
 }
