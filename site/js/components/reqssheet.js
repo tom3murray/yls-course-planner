@@ -25,10 +25,10 @@ export function sheetRows(state, D, v = reqsView(state, D)) {
   return { ones: all.filter(is).map((i) => { const by = byText((i.courses ?? []).filter((c) => c.on)), says = (i.id !== 'writingdeadline' && linedText(i)) || (i.status === 'short' ? missing(i) : i.id === 'writingdeadline' && inUnits(i)) || progress(i); return { id: i.id, name: nameOf(i), text: !by ? says : i.status === 'short' ? `${says}. Counted: ${by}` : `${says}: ${by}` }; }),
     rules: all.filter((i) => !is(i)).map((i) => ({ id: i.id, name: nameOf(i), text: inUnits(i) })) };
 }
-// Does the plan need smaller letters to stay on one page? A year is as high as the fuller of its terms, and the list "Want to take" as its longest group.
+// Does the plan need smaller letters to stay on one page (1), or a smaller page too (2)? A year is as high as the fuller of its terms, and the list "Want to take" as its longest group.
 function full(state, D) {
   const rows = (l) => l.filter((e) => !isTucked(e, l, D)).length, most = (l) => Math.max(0, ...l), room = roomOf(state, D);
-  return yearsOf(termCodes(state, D), false).reduce((n, y) => n + most(y.terms.map((t) => rows(effectiveTerm(state, t, D).entries))), 0) + (room.length ? 1 + most(SEASONS.map((k) => rows(room.filter((e) => e.season === k)))) : 0) > 12;
+  const n = yearsOf(termCodes(state, D), false).reduce((n, y) => n + most(y.terms.map((t) => rows(effectiveTerm(state, t, D).entries))), 0) + (room.length ? 1 + most(SEASONS.map((k) => rows(room.filter((e) => e.season === k)))) : 0); return n > 15 ? 2 : n > 12 ? 1 : null;
 }
 export function reqsSheet(state, D) {
   const v = reqsView(state, D), { ones, rules } = sheetRows(state, D, v), list = (l, cls) => h('dl' + cls, l.map((r) => h('div', { 'data-id': r.id }, h('dt', r.name), h('dd', r.text))));
