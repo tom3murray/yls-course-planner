@@ -30,3 +30,4 @@
 .sg-tabs+.sg-list h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sg-tabs+.sg-list .sg-sum{display:none}.sg-tabs+.sg-list .sg-card>div:first-child{display:contents}.sg-tabs+.sg-list .sg-line{margin:0}
 .sg-tabs+.sg-list>li:not(.is-on){display:none}}
 .sg>.sg-stage{grid-column:1/-1;color:var(--muted);font-size:14px}
+@media(min-width:761px) and (pointer:fine){.sg-picks .offer-title{padding-block:2px;margin-block:-2px}}

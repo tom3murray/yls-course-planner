@@ -3,7 +3,8 @@ import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { date, yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
 import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
-import { setResult, forget } from '../lib/results.js';
+import { setResult, forget, replace, backupOf } from '../lib/results.js';
+import { wholeOf } from '../lib/filters.js';
 import { openOffering, enrollHow, textOf } from './offer.js';
 
 const ANSWERS = [['', 'Got a seat?'], ['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']];
@@ -13,7 +14,7 @@ export function seats(ctx, { heading, says }) {
   const act = (fn, said) => { const undo = store.update('schedule', fn); toast(said + left(), { label: 'Undo', onClick: undo }); };
   function set(o, v) { // "Not in" takes the class off the schedule, and the line under My classes has the way to a replacement
     const change = (s) => setResult(s, D, o, v); if (v !== 'out') { store.update('schedule', change); return announce(says()); }
-    act(change, `${o.title} is off your schedule`); (missed.querySelector(`[data-f="mr${o.crn}"]`) ?? heading).focus({ preventScroll: true });
+    act(change, `${o.title} is off your schedule`); (missed.querySelector(`[data-f="ma${o.crn}"]`) ?? missed.querySelector(`[data-f="mr${o.crn}"]`) ?? heading).focus({ preventScroll: true });
   }
   const back = (fn, said) => { act(fn, said); if (!missed.contains(document.activeElement)) (missed.querySelector('button,a') ?? heading).focus({ preventScroll: true }); };
   const ask = (o) => {
@@ -23,17 +24,18 @@ export function seats(ctx, { heading, says }) {
   return {
     stage: () => stageLine(term),
     step(o) { // a backup built on writing the paper keeps that advice
-      const x = store.schedOf(term), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), first = ask(o); return paper && first ? [first, '. ', paper] : first || paper || '';
+      const x = store.schedOf(term), plan = marks()[o.crn] !== 'in' && backupOf(o, store.get(), D), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), l = [ask(o), paper, plan && h('span.is-advice', `Backup: ${wholeOf(plan.o, D).title}`)].filter(Boolean); return l.length ? l.flatMap((y, i) => (i ? ['. ', y] : [y])) : '';
     },
     pick: late && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }),
     /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */
     foot(mine) {
       const x = store.schedOf(term), m = marks(), swap = store.get().bids[term]?.swap ?? {}, all = (x.list[x.active].out ?? []).map((c) => D.offering.get(term + '-' + c)).filter(Boolean), half = (o) => /fieldwork/i.test(o.title) && all.some((y) => halvesWith(y, all).includes(o));
       const l = all.filter((o) => !half(o) && !x.list[x.active].picks.includes(swap[o.crn])); missed.hidden = !l.length; // one that was replaced stands under Bidding only
-      mountIn(missed, l.map((o) => h('li', h('p', m[o.crn] === 'wait' ? 'Waitlisted: ' : 'Not in: ', h('button.offer-title', { type: 'button', 'data-f': 'm' + o.crn, onClick: () => openOffering(o, ctx) }, o.title), halvesWith(o, all).length > 0 && ' and its fieldwork'),
-        h('a', { href: '#/bid/' + o.crn, 'data-f': 'mr' + o.crn, 'aria-label': `Find a replacement for ${o.title}` }, 'Find a replacement'),
+      mountIn(missed, l.map((o) => { const plan = backupOf(o, store.get(), D), title = plan && wholeOf(plan.o, D).title; return h('li', h('p', m[o.crn] === 'wait' ? 'Waitlisted: ' : 'Not in: ', h('button.offer-title', { type: 'button', 'data-f': 'm' + o.crn, onClick: () => openOffering(o, ctx) }, o.title), halvesWith(o, all).length > 0 && ' and its fieldwork'),
+        plan && h('button.btn', { type: 'button', 'data-f': 'ma' + o.crn, onClick: () => back((s) => replace(s, D, o, [plan.o, ...plan.also]), `${title} added to your schedule`) }, `Add ${title}, your backup`),
+        h('a', { href: '#/bid/' + o.crn, 'data-f': 'mr' + o.crn, 'aria-label': plan ? `Other replacements for ${o.title}` : `Find a replacement for ${o.title}` }, plan ? 'Others' : 'Find a replacement'),
         h('button.btn.link', { type: 'button', 'data-f': 'mb' + o.crn, 'aria-label': `Put back ${o.title}`, onClick: () => back((s) => setResult(s, D, o, m[o.crn] === 'wait' ? 'wait' : null), `${o.title} is back on your schedule`) }, 'Put back'), // still on its waitlist
-        h('button.btn.icon-btn', { type: 'button', 'data-f': 'mx' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => back((s) => forget(s, D, o), `${o.title} removed`) }, icon('x')))));
+        h('button.btn.icon-btn', { type: 'button', 'data-f': 'mx' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => back((s) => forget(s, D, o), `${o.title} removed`) }, icon('x'))); }));
       return [l.length > 0 && missed, late && mine.length > 0 && h('p.next-held', 'We cannot see who has a seat. ', h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), ' shows yours after you sign in.'),
         late && /wait/i.test(D.notice) && mine.some((o) => m[o.crn] === 'wait') && h('p.next-held', `YLS:Courses says: “${D.notice}”`)].filter(Boolean);
     },

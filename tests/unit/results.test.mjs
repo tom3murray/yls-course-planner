@@ -90,9 +90,24 @@ test('when nothing can replace a class the reason is true, and so is what would 
   assert.equal(R.replacements({ D, state: s, target: biz }).length, 0); const m = /^Your other classes make 16 units, the maximum\. Without Evidence, (\d+) classes would fit\.$/.exec(R.whyNone({ D, state: s, target: biz })); assert.ok(m, 'the waitlisted class is the one to do without');
   const t = structuredClone(s); R.setResult(t, D, ev, 'out'); R.forget(t, D, ev); assert.ok(R.replacements({ D, state: t, target: biz, max: 999 }).length >= 1);
 });
-test('the same subject and the same interest come before the rest, a clash there is marked, and another section that was lost never comes', async () => {
+test('the same subject and the same interest come before the rest, nothing clashes, and another section that was lost never comes', async () => {
   const { makeSearch } = await import('../../site/js/lib/search.js'), search = makeSearch(D), ai = one(/^Regulating Artificial/), rest = [one(/^Federal Income Tax/), one(/^International Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student([ai, ...rest].map((o) => o.crn)); R.setResult(s, D, ai, 'out');
-  const near = search.alike([ai.g]), liked = new Map(search.well(T, 'technology').map((o) => [o.crn, 'technology'])), l = R.replacements({ D, state: s, target: ai, near, liked }); assert.ok(liked.has(l[0].o.crn)); assert.ok(l.some((x) => !x.clash), 'one at least that fits');
-  for (const x of R.replacements({ D, state: s, target: ai, near, liked, max: 99 })) { assert.equal(!!x.clash, rest.some((y) => meet(x.o, y) || exams(x.o, y)), x.o.title); if (x.clash) assert.ok(x.liked || near(x.o.g) > 0); }
+  const near = search.alike([ai.g]), liked = new Map(search.well(T, 'technology').map((o) => [o.crn, 'technology'])), few = student([ai.crn]); R.setResult(few, D, ai, 'out'); assert.ok(liked.has(R.replacements({ D, state: few, target: ai, near, liked })[0].o.crn), 'the interest leads where a class on it fits');
+  for (const x of R.replacements({ D, state: s, target: ai, near, liked, max: 99 })) assert.ok(!rest.some((y) => meet(x.o, y) || exams(x.o, y)), x.o.title);
   const biz = now.filter((o) => /^Business Organizations/.test(o.title)), b = student([biz[0].crn]); R.setResult(b, D, biz[0], 'out'); assert.equal(R.replacements({ D, state: b, target: biz[0] })[0].o, biz[1]); R.setResult(b, D, biz[1], 'out'); for (const target of [...biz, ai]) assert.ok(!R.replacements({ D, state: b, target, max: 999 }).some((x) => biz.includes(x.o)));
+});
+// ---- backups (components/backups.js). Backups and Bidding ask with the same words and get the same classes.
+test('the first backups are the same however many are asked for, and the one that was kept comes first while it fits', () => {
+  const l = [one(/^Evidence$/), one(/^Administrative Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student(l.map((o) => o.crn)), [ev, admin] = l, ask = (target, max) => R.replacements({ ...R.askFor(target, { D, state: s }), max });
+  for (const o of l) { const five = ask(o, 5).map((x) => x.o.crn); assert.ok(five.length > 3); assert.deepEqual(ask(o, 3).map((x) => x.o.crn), five.slice(0, 3)); }
+  const x = ask(ev, 5)[3]; assert.equal(R.backupOf(ev, s, D), null); R.keepBackup(s, ev, x.o); assert.equal(R.backupOf(ev, s, D).o, x.o); assert.equal(ask(ev, 3)[0].o, x.o); assert.equal(ask(ev, 3)[0].mine, true); assert.ok(!ask(admin, 9).some((y) => y.mine));
+  R.setResult(s, D, ev, 'out'); assert.equal(R.backupOf(ev, s, D).o, x.o, 'it is there when the class is lost'); R.replace(s, D, ev, [x.o, ...x.also]); assert.ok(S.picksOf(T, undefined, s).includes(x.o.crn)); assert.equal(R.standIn(ev, s, D), x.o);
+  const t = student(l.map((o) => o.crn)); R.keepBackup(t, ev, x.o); t.sched[T].list[0].picks.push(now.find((o) => o.g !== x.o.g && o.m.some((m) => x.o.m.some((y) => y[0] === m[0] && y[1] < m[2] && m[1] < y[2]))).crn); assert.equal(R.backupOf(ev, t, D), null); assert.equal(R.lapsed(ev, t, D), x.o, 'a backup that fits no more is named');
+  R.keepBackup(t, ev, null); assert.equal(t.sched[T].list[0].backup, undefined);
+});
+test('what a backup changes is counted from both weeks, and a file or link carries the backup', async () => {
+  const { freeDays, totals } = await import('../../site/js/lib/schedule.js'), { sanitizeState } = await import('../../site/js/lib/share.js'), l = [one(/^Evidence$/), one(/^Administrative Law$/), one(/^Criminal Law and/, (o) => o.en === 'open')], s = student(l.map((o) => o.crn)), was = JSON.stringify(s);
+  for (const o of l) for (const x of R.replacements({ D, state: s, target: o, max: 9 })) { const list = [...l.filter((y) => y !== o), x.o, ...x.also], { says } = R.instead(o, [x.o, ...x.also], { D, state: s }), text = says.join('. '), [a, b] = [freeDays(l), freeDays(list)], n = totals(list);
+    assert.equal(/units in all/.test(text), n.lo !== totals(l).lo || n.hi !== totals(l).hi, text); assert.equal(/Class on/.test(text), a.some((d) => !b.includes(d)), text); assert.equal(/day free/.test(text), b.some((d) => !a.includes(d)), text); }
+  assert.equal(JSON.stringify(s), was, 'nothing is changed by looking'); R.keepBackup(s, l[0], l[1]); assert.deepEqual(sanitizeState(JSON.parse(JSON.stringify(s))).sched[T].list[0].backup, { [l[0].crn]: l[1].crn });
 });

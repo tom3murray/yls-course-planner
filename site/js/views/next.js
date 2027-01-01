@@ -41,7 +41,7 @@ export function mount(el, { D, store }) {
     toast(`${name} deleted`, { label: 'Undo', onClick: undo });
   }
   let stage = ''; // what one can do now. A full schedule has backups in the place of its last words
-  const isFull = (t) => t.lo >= 12 && /^[YB]/.test(stage), paintStep = (full) => keepFocus(step, () => mountIn(step, stage && h('a', { href: '#/bid' }, full ? stage.replace(/ Bidding is over\.$/, '') : stage), full && [' ', h('button.btn.link', { type: 'button', 'data-f': 'backup', onClick: build }, 'Find backups in case one is full')]), () => heading);
+  const isFull = (t) => t.lo >= 12 && /^[YB]/.test(stage), paintStep = (full) => keepFocus(step, () => mountIn(step, stage && h('a', { href: '#/bid' }, full ? stage.replace(/ Bidding is over\.$/, '') : stage), full && [' ', h('button.btn.link', { type: 'button', 'data-f': 'backup', onClick: async () => (await import('../components/backups.js')).openBackups(ctx) }, 'Find backups in case one is full')]), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null, good = '', met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. good: they are met. met, had: the requirements now and before the last change
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
