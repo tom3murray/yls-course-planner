@@ -17,7 +17,7 @@ export function ticks({ key, legend, opts, any, value, counts, onChange, foot, a
     if (on) { if (open && open !== me) open.show(false); open = me; addEventListener('pointerdown', away, true); } else if (open === me) { open = null; removeEventListener('pointerdown', away, true); }
     list.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) { sync(); list.scrollIntoView?.({ block: 'nearest' }); }
   }
-  el.addEventListener('focusout', (e) => { if (e.relatedTarget && !el.contains(e.relatedTarget)) show(false); });
+  el.addEventListener('focusout', (e) => { const to = e.relatedTarget; if (to && !el.contains(to) && !to.contains(el)) show(false); }); // a tap on the words of a choice gives the focus to the sheet around it for a moment: the list must still be there for the tick
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); e.stopPropagation(); show(false); return btn.focus(); } // the list closes, and not the sheet it stands in
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return; e.preventDefault(); if (list.hidden) show(true);

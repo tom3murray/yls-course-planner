@@ -31,7 +31,7 @@ async function visit(who, state, size) {
     if (!PAGES[name]) { bad.push(`the page "${name}" is new: give it an example in tests/smoke.mjs`); continue; }
     for (const r of PAGES[name]) await page(r);
   }
-  await page('courses'); await dialog('the history of a course, from the list', () => p.locator('.crow .c-soon').first().click(), 'table.hg');
+  await page('courses'); await dialog('the history of a course, from the list', () => p.locator('.crow .c-side').first().click({ position: { x: 4, y: 4 } }), 'table.hg');
   await dialog('the sheet of My plan', () => part('components/addplan.js', '(m, x, id) => m.openPlan(x.D.group.get(id), x)', group), 'table.hg');
   await dialog('the details of a class', () => part('components/offer.js', '(m, x, id) => m.openOffering(x.D.offering.get(id), x)', `${next}-${a.crn}`));
   await dialog('the schedule builder', () => part('components/suggest.js', '(m, x) => m.openScheduleBuilder(x)'));

@@ -16,6 +16,10 @@ export function inSeason(g, season) {
   if (!season) return g; if (!halves.has(g)) halves.set(g, {}); const h = halves.get(g);
   return (h[season] ??= { ...g, off: g.off.filter((o) => seasonOf(o.t) === season) });
 }
+/** THE RULE for the size filter: how large a course regularly is in one semester, 'fall' or 'spring'. Of its classes in the last four of those semesters it ran, in order of size, the middle one; of two in the
+ *  middle the smaller. So at least half of them were this large or larger, and one unusual year decides nothing. null when we know none. Each semester is judged by itself, and never the two together:
+ *  a course passes when one of its semesters does, or, with a semester ticked, when that one does. */
+export function typicalSize(g, season, D) { const l = recentSizes(inSeason(g, season), D).map((x) => x.n).sort((a, b) => a - b); return l[(l.length - 1) >> 1] ?? null; }
 /** The sections of the term a student would go by: the coming one if the course is listed, else the latest. */
 export const latestOf = (g) => g.off.filter((o) => o.t === g.off.at(-1).t);
 /** Does it count for a requirement? 'yes', 'sometimes' when not every past class or section did, '' when it does not in the term one would go by. */
@@ -32,7 +36,7 @@ const OF = {
 // These differ between the fall and the spring class of one course. g: the course, or its classes of the semester that was asked for (inSeason).
 const BY_CLASS = {
   req: (g, { D }) => { const o = halfOf(g.id, D); return Object.keys(COUNTS).filter((k) => countsFor(g, k) || (o && countsFor(o, k))); },
-  size: (g, { D }) => { const l = recentSizes(g, D); return l.length ? l.map((x) => bucket(x.n)) : g.off.at(-1).cap <= 15 ? ['small'] : [null]; },
+  size: (g, { D }) => { const l = ['fall', 'spring'].map((s) => typicalSize(g, s, D)).filter((n) => n != null); return l.length ? l.map(bucket) : g.off.at(-1).cap <= 15 ? ['small'] : [null]; },
   units: (g, { D }) => { // a clinic with its fieldwork, as the row says it
     const o = halfOf(g.id, D), [a, b] = [g, o].map((x) => x?.off.at(-1)), l = o && a.u != null && b.u != null ? [{ u: a.u + b.u, u2: (a.u2 ?? a.u) + (b.u2 ?? b.u) }] : latestOf(g);
     return l.flatMap((x) => (x.u == null ? [null] : UNITS.filter((u) => inUnits(x, u))));
