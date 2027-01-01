@@ -183,7 +183,7 @@ export default {
       const heads = (await table.locator('thead th').allTextContents()).map((x) => x.trim());
       assert.deepEqual(heads, ['Term', 'Professor', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats'], label);
       const all = root.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
-      await s.page.waitForFunction((id) => /\d/.test(document.querySelector(`tr[data-id="${id}"] .hist-n`)?.textContent ?? ''), past[0].id);
+      await s.page.waitForFunction((id) => /\d/.test(document.querySelector(`tr[data-id="${id}"] .past-n`)?.textContent ?? ''), past[0].id);
       assert.equal(await table.locator('tbody tr').count(), g.off.length, 'every offering is listed, ' + label);
       for (const o of past) {
         const tr = table.locator(`tr[data-id="${o.id}"]`), text = (await tr.innerText()).replace(/\s+/g, ' '), [n, cap] = sizes[o.t][o.crn], seats = o.cap ?? cap;
@@ -199,7 +199,7 @@ export default {
         if (seats) assert.equal((await cell('Seats')).match(/\d+/)?.[0], String(seats), 'seats ' + at);
       }
       // Two meeting times on one line need a space between them.
-      const joined = await table.locator('.hist-meets').evaluateAll((l) => l.filter((c) => /;\S/.test(c.innerText) && [...c.children].some((e, i) => i && Math.abs(e.getBoundingClientRect().y - c.children[i - 1].getBoundingClientRect().y) < 2)).map((c) => c.innerText));
+      const joined = await table.locator('.past-meets').evaluateAll((l) => l.filter((c) => /;\S/.test(c.innerText) && [...c.children].some((e, i) => i && Math.abs(e.getBoundingClientRect().y - c.children[i - 1].getBoundingClientRect().y) < 2)).map((c) => c.innerText));
       if (joined.length) t.note(`meeting times run together, ${label}: ${joined[0]}`);
       const sideways = await s.page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open] .dialog-body')].at(-1) ?? document.documentElement; return d.scrollWidth - d.clientWidth; });
       assert.ok(sideways <= 1, `nothing is cut off at the side, ${label}: ${sideways}px`);
@@ -231,9 +231,9 @@ export default {
     const all = s.page.getByRole('button', { name: /^Show all \d+$/ }); if (await all.count()) await all.click();
     assert.equal(await table.locator('tbody tr').count(), data.prof.get(prof).off.length, 'every class they taught');
     assert.deepEqual((await table.locator('thead th').allTextContents()), ['Class', 'Term', 'Units', 'Meets', 'Exam or paper', 'Enrollment type', 'Honors limit', 'Enrolled', 'Seats']);
-    assert.ok((await table.locator('tbody .hist-term').allTextContents()).every((x) => /\d{4}/.test(x)), 'the term is on every row');
+    assert.ok((await table.locator('tbody .past-term').allTextContents()).every((x) => /\d{4}/.test(x)), 'the term is on every row');
     await table.locator('tbody th > a').first().click(); await s.page.getByRole('table', { name: 'Past offerings' }).waitFor();
-    await s.page.locator('.hist-prof a').first().click(); await s.page.getByRole('table', { name: /^Classes taught by/ }).waitFor();
+    await s.page.locator('.past-prof a').first().click(); await s.page.getByRole('table', { name: /^Classes taught by/ }).waitFor();
     await s.page.getByRole('link', { name: 'Back' }).click(); await s.page.getByRole('table', { name: 'Past offerings' }).waitFor();
   },
   async 'a hoped-for professor in a later term is saved'(t) {

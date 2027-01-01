@@ -14,6 +14,7 @@ import { profId } from '../lib/profhist.js';
 import { NARROW, standing, whereInPlan } from '../lib/planops.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
+import { openCourse } from '../components/coursepane.js';
 import { ticks } from '../components/ticks.js';
 
 const has = (o, k) => (o.req ?? []).includes(k);
@@ -186,8 +187,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function courseRow(r) {
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), here = r.terms.has(term);
     const some = F.req.filter((k) => countsFor(shownAs, k) === 'sometimes').map((k) => COUNTS[k]), note = h('p.cnote.is-soft'), since = found.who.length ? taughtWords(g) : '', seen = [h('p.cwhy', since), some.length > 0 && h('p.cwhy', `Only sometimes counts toward ${some.join(' and ')}. It did in ${termLabel(latest.t)}.`)];
-    const row = h('article.crow', { 'data-gid': id, tabindex: '-1', 'aria-label': g.title, onClick: opens(() => go('course/' + encodeURIComponent(id))) },
-      cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id) }, g.title)), latest.u != null && h('p.muted', units(latest)), seen, note),
+    const row = h('article.crow', { 'data-gid': id, tabindex: '-1', 'aria-label': g.title, onClick: opens(() => openCourse(g, ctx)) },
+      cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx); } }, g.title)), latest.u != null && h('p.muted', units(latest)), seen, note),
       sideCell(g, 'fall'), sideCell(g, 'spring'),
       cell('c-soon', runsWords(g, D), w(', '), h('small', here ? `listed for ${when}` : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`)),
       h('div.cacts', btn));
@@ -288,7 +289,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const at = items.findIndex((x) => idOf(x) === id), down = e.key === 'j' || e.key === 'ArrowDown', up = e.key === 'k' || e.key === 'ArrowUp';
     if (down || up) { e.preventDefault(); goTo(Math.min(items.length - 1, Math.max(0, at + (down ? 1 : -1)))); }
     else if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); }
-    else if (e.key === 'Enter' && at >= 0 && t.matches('.crow')) { e.preventDefault(); address(); next ? openOffering(items[at], ctx) : go('course/' + encodeURIComponent(id)); }
+    else if (e.key === 'Enter' && at >= 0 && t.matches('.crow')) { e.preventDefault(); address(); next ? openOffering(items[at], ctx) : openCourse(items[at].g, ctx); }
   }
   for (const x of [input, vl.el]) x.addEventListener('keydown', onKey);
 

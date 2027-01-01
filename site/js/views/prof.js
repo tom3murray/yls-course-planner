@@ -2,7 +2,7 @@
 import { h } from '../lib/dom.js';
 import { termLabel } from '../lib/format.js';
 import { backLink } from '../components/back.js';
-import { profTable } from '../components/history.js';
+import { profTable } from '../components/offered.js';
 
 export function mount(el, { D, params }) {
   const p = D.prof.get(params[0]), back = backLink('#/profs', 'Professors');
