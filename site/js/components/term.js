@@ -3,9 +3,9 @@
 import { h, announce } from '../lib/dom.js';
 import { inShort } from '../lib/creditfail.js';
 
-export const SAYS = { exp: 'Learning by doing: clinics, externships, and classes that practice lawyers’ work. 6 units in all.', pr: 'The ethics rules that lawyers must follow. One course of at least 2 units.',
+export const SAYS = { exp: 'Learning by doing: clinics, externships, and classes that practice lawyers’ work. 6 units in all, in any terms.', pr: 'The ethics rules that lawyers must follow. One course of at least 2 units, in any term.',
   ccc: 'Learning to work with people of other cultures and backgrounds. Orientation was the first of two parts, and one course or clinic that the catalog marks for it is the second.',
-  crim: 'Everyone takes one course in criminal law after the first term.', torts: 'Your class takes Torts after the first term.', bl: 'Core legal rules, by our estimate.', honors: 'The top grade. In most classes of more than 15 students, at most 40% can get it. Smaller classes usually have no limit.', crn: 'The number Yale gives each class.', cf: inShort() };
+  crim: 'Everyone takes one course in criminal law, in any term after the first.', torts: 'Your class takes Torts after the first term.', bl: 'Core legal rules, by our estimate.', honors: 'The top grade. In most classes of more than 15 students, at most 40% can get it. Smaller classes usually have no limit.', crn: 'The number Yale gives each class.', cf: inShort() };
 const WORDS = [['exp', 'experiential units?'], ['ccc', 'cross-cultural competency'], ['pr', 'professional responsibility'], ['bl', 'black letter'], ['cf', 'credit/fail']], ANY = new RegExp(`(${WORDS.map(([, w]) => w).join('|')})`, 'i');
 
 let count = 0;

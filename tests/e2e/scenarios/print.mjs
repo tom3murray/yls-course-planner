@@ -38,7 +38,7 @@ export default {
   async 'the requirements on paper name the course and its term, and the graded units'(t) {
     const s = await t.open({ state: crowded() }), p = s.page; await s.goto('plan'); await p.emulateMedia({ media: 'print' }); const row = (id) => p.locator(`.sheet-reqs [data-id="${id}"]`).innerText();
     assert.match(await p.locator('.reqs-units').innerText(), /units, 83 needed/); assert.match(await row('pr'), /Planned[^]*Professional Responsibility, Spring 2029/); assert.match(await row('exp'), /Worker and Immigrant Rights Advocacy Clinic, Spring 2027 and Spring 2028/, 'a clinic with its fieldwork once');
-    assert.match(await row('graded'), /\d+ units, 51 needed/); assert.match(await row('saw'), /if the professor agrees: Supervised research, Spring 2029/); const all = await p.locator('.sheet-reqs').innerText(); assert.doesNotMatch(all, /[Oo]pen it|choose it here/); const ids = await p.locator('.sheet-reqs [data-id]').evaluateAll((l) => l.map((e) => e.dataset.id)); assert.equal(new Set(ids).size, ids.length); assert.ok(ids.length >= 11);
+    assert.match(await row('graded'), /\d+ of at least 51 graded units in your plan|\d+ graded units, at least 51 needed/); assert.match(await row('saw'), /if the professor agrees: Supervised research, Spring 2029/); const all = await p.locator('.sheet-reqs').innerText(); assert.doesNotMatch(all, /[Oo]pen it|choose it here/); const ids = await p.locator('.sheet-reqs [data-id]').evaluateAll((l) => l.map((e) => e.dataset.id)); assert.equal(new Set(ids).size, ids.length); assert.ok(ids.length >= 11);
     assert.equal(await p.locator('button:visible, .reqs-row:visible').count(), 0, 'no button on paper');
   },
   async 'a shared plan says of every course and term what My plan says'(t) {

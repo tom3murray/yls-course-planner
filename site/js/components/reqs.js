@@ -5,9 +5,9 @@ import { seatNeeds } from '../lib/needs.js';
 import { confirmed } from '../lib/waiting.js';
 import { audit, dependsOn, dueNow, riskText, steady, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
-import { clinicName, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
+import { clinicName, effectiveTerm, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText, WEAK } from '../lib/planops.js';
 import { canAdd, coming, creditFail, LIMITS, limitOf, LOOK, lookOf, termLoad, tight, unitsLeft } from '../lib/rules.js';
-import { termsOf } from '../lib/store.js';
+import { picksOf, termsOf } from '../lib/store.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { andList, nextTermCode, seasonOf, termLabel } from '../lib/format.js';
 
@@ -15,6 +15,16 @@ const link = (s, text = s.label) => h('a', { href: s.url, target: '_blank', rel:
 const pct = (n, of) => `${Math.max(0, Math.min(100, (100 * n) / of))}%`;
 const MAIN = ['crim', 'torts', 'pr', 'exp', 'ccc', 'saw', 'sp'];
 const TOTALS = ['classroom', 'afterfirst', 'graded']; // these follow from the unit total, so they are no open requirements until the end is near, or the plan could miss one (`risk`)
+/** The units of next semester with a confirmed seat, once the student has said where they have one. null before that. */
+function seatUnits(state, D) {
+  const t = D.next, mark = state.bids?.[t]?.status ?? {}; if (isAway(state, t) || !picksOf(t, undefined, state).some((c) => mark[c])) return null;
+  return totalUnits(effectiveTerm(confirmed(state, D)?.state ?? state, t, D).entries.filter((e) => e.g), t, D);
+}
+/** "17 taken, 3 confirmed, 25 planned": a seat the student has is told apart from one they hope for. */
+export function takenText(u, state, D) {
+  const sure = Math.min(seatUnits(state, D) ?? -1, u.planned), hope = u.planned - Math.max(0, sure);
+  return [`${u.have} taken`, sure > 0 && `${sure} confirmed`, hope > 0 && `${hope} planned`, sure === 0 && 'none confirmed'].filter(Boolean).join(', ');
+}
 export const nameOf = (i) => i.name ?? i.title;
 export function progress(i) { // "Done", "Planned", "2 of 6 units"
   const n = i.have + i.planned; if (i.word) { const x = i.word === 'Possible' && i.courses?.find((c) => c.on); return x ? `${clinicName(x.title)} may count (${termLabel(x.term)})` : i.word; } if (i.check) return 'Ask the registrar'; if (i.status === 'done') return 'Done'; if (i.status === 'ontrack') return i.unsure ?? (i.ask ? 'Planned, if the professor agrees' : i.spare ? 'Planned, with one to spare' : 'Planned'); if (i.status === 'over') return 'Over the limit'; if (i.status === 'info') return `${n} of up to ${i.need} units`;
@@ -198,7 +208,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
     mountIn(el,
       due && (dueRows.length > 0 || due.text) && h('div.reqs-now', h('h2', due.title), (!due.term || due.seats || !dueRows.length) && due.text && h('p', due.text), h('ul', dueRows.map((i) => row(i)))),
       h('h2', { class: 'reqs-h' + (whole ? '' : ' has-peek') }, h('span', 'Degree requirements'), !whole && h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { kept = shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, 'Degree requirements', icon('down'))),
-      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), (u.planned > 0 || u.lost > 0 || u.twice > 0) && h('span', [u.planned > 0 && `${u.have} taken, ${u.planned} planned`, u.lost > 0 && `${u.lost} over a limit ${u.lost === 1 ? 'does' : 'do'} not count`, u.twice > 0 && `${u.twice} may not count`].filter(Boolean).join('. '))),
+      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), (u.planned > 0 || u.lost > 0 || u.twice > 0) && h('span', [u.planned > 0 && takenText(u, s, D), u.lost > 0 && `${u.lost} over a limit ${u.lost === 1 ? 'does' : 'do'} not count`, u.twice > 0 && `${u.twice} may not count`].filter(Boolean).join('. '))),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
       (!near || reader) && h('p.reqs-sum', wait && !reader ? `${sum.replace(/\.$/, '')}. ${wait}` : sum),
       isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(28, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),

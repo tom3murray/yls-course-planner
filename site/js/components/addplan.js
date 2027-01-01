@@ -105,7 +105,9 @@ function whoCard(e, term, D, { only, first } = {}) {
     const [a, b] = [f, sp].map((w, i) => (/ class/.test(w.short) ? sizeRange(comparable(g, ['fall', 'spring'][i], D), D).replace(/ enrolled.*/, '') : size(w))), who = people(f); if (who === people(sp) && f.people.length && !f.each) return sayEnrolled(line(who, a && b && a !== b ? `${a} enrolled in fall, ${b} in spring` : a || b));
     return a && b ? (a === b ? `${a} enrolled` : `${a} enrolled in fall, ${b} in spring`) : sayEnrolled(line(who, a || b));
   };
-  return expected(season);
+  // The course itself is only possible that year, so its professor is not called probable: "If it runs, Torres, 9 to 10 enrolled".
+  const t = expected(season), may = !room && !g.yl && (P.unsureIn(g.id, term, D) || P.conflict(g.id, term, null, D)?.level === 'off');
+  return !may || !t || /^(Last taught|Professor not|No )/.test(t) ? t : `If it runs, ${t.replace(/^(Probably|Usually) /, '').replace(/^Several/, 'several')}`;
 }
 /** c: what speaks against the place a course was just moved to. was: what spoke against the one it came from. Where nothing did, the way out is the way back, and Undo says so: "Back to Spring 2028". */
 export const homeward = (c, was, name) => (c && !was ? { level: c.level, short: c.short, long: c.long, better: null, back: `Back to ${name}` } : c);
