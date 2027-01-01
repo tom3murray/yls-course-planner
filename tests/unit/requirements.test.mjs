@@ -232,6 +232,6 @@ test('a surer course takes over from one that may not count, and the older one i
     const alone = get({ 202703: [{ g: 'wobbly', tag: id }] }, id); assert.equal(alone.word, 'Possible'); assert.deepEqual(on(alone), ['wobbly']);
     const two = get({ 202703: [{ g: 'wobbly', tag: id }], 202801: [{ g: 'firm', tag: id }] }, id); assert.equal(two.word, undefined, id); assert.deepEqual(on(two), ['firm']); assert.match(two.courses.find((c) => !c.on).why, /Stays in your plan\. A surer paper counts instead/); assert.equal(two.ask, true, 'still only if the professor agrees');
   }
-  const c = get({ 202703: [{ g: 'maybe' }], 202801: [{ g: 'sure' }] }, 'ccc'); assert.deepEqual(on(c), ['sure']); assert.equal(c.word, undefined); assert.match(c.courses.find((x) => !x.on).why, /A surer course counts instead/);
+  const c = get({ 202703: [{ g: 'maybe' }], 202801: [{ g: 'sure' }] }, 'ccc'); assert.deepEqual(on(c), ['sure']); assert.equal(c.word, undefined); assert.match(c.courses.find((x) => !x.on).why, /^It has counted in some years only, so sure counts instead$/);
   const w = audit(st({ 202701: [{ g: 'firm', tag: 'sp' }] }), M).items.find((i) => i.id === 'writingdeadline'); assert.equal(w.status, 'ontrack'); assert.equal(w.ask, true, 'nor is the date met without that yes');
 });

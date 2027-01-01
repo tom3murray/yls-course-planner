@@ -47,7 +47,9 @@ test('an open line says what is missing in a few words', () => {
   assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units of hands-on work', 'One course on working across cultures', 'One graded paper, 3 units', 'One more paper, 2 units']);
   const paper = (t, u) => state({ [t]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'saw', u }] });
   assert.equal(of(reqsView(paper(at(1) + '03', 2), D), 'saw'), '1 more unit'); assert.match(of(reqsView(paper(at(3) + '01', 3), D), 'writingdeadline'), /^Planned for Spring \d+, due by August 1, /);
-  assert.equal(reqsView(paper(at(1) + '03', 3), D).papers, null, 'a paper in time ends the reminder');
+  const one = reqsView(paper(at(1) + '03', 3), D); assert.match(one.papers.text, /^Finish one of your two papers by August 1, \d+, the other by the end of Spring \d+\.$/, 'a paper that is only planned moves no date'); assert.equal(of(one, 'sp'), 'One more paper, 2 units');
+  const both = paper(at(1) + '03', 3); both.plan[at(3) + '01'] = [{ g: null, custom: 'Paper two', kind: 'research', tag: 'sp', u: 2 }]; assert.equal(reqsView(both, D).papers, null, 'both planned, and the first is in time');
+  const done = reqsView(state({}, { credit: { saw: true } }), D); assert.equal(done.papers, null); assert.match(of(done, 'sp'), /^One more paper, 2 units, by the end of Spring \d+$/, 'the date of the second moves once the first is done');
 });
 test('only what can run in time meets a requirement', () => {
   const row = (s, id) => reqsView(s, D).rows.find((i) => i.id === id), y = +start.slice(0, 4), second = { start: `${y - 1}03`, grad: `${y + 2}01` }, took = { [`${y}01`]: [{ g: null, custom: 'A class', kind: 'class', u: 12 }], [start]: [{ g: null, custom: 'A class', kind: 'class', u: 12 }] };

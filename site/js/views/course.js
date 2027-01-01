@@ -10,6 +10,7 @@ import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { fullName, halfOf, yearUnits } from '../lib/planops.js';
+import { clinicRule } from '../lib/requirements.js';
 import { limitOf, paintAdd, swapFor, toggle, wholeToggle, howIn } from '../components/offer.js';
 import { notesOf } from '../lib/catches.js';
 import { loadOld } from '../lib/old.js';
@@ -110,7 +111,7 @@ export async function mount(el, { D, store, params }) {
     usual.textContent = [most.text, !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn]))].filter(Boolean).join(' '); // the rules of a listed class stand with its button
   };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
-  const paint = () => { ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
+  const paint = () => { ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };
 
   const again = () => { drawWhen(); paint(); }; addEventListener('evals-changed', again);
   drawWhen(); sized.then(again); loadDesc(latest.t).then((m) => { texts = m; again(); }, () => { texts = {}; again(); });

@@ -5,7 +5,7 @@ import { termLabel, seasonOf, surnames, meets, nextTermCode, andList, lastName }
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { regularity, regularWords, seasonChance } from '../lib/regular.js';
-import { paperRecord, resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
+import { clinicRule, paperRecord, resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
 import { comparable, sizeIn, sizeRange, usualWork, whoIn } from '../lib/usual.js';
 import { NO_EXP, catchesOf, courseCatches, noExp } from '../lib/catches.js';
 import { missingPre, preText, sameIn, sameWords, siblingOf } from '../lib/relations.js';
@@ -115,7 +115,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   const outText = () => { const i = fit(), l = hard(); return !asPaper && i.by ? lateText(i) : l.length === 1 ? `Not ${D.term.has(l[0]) ? 'listed for' : 'expected in'} ${termLabel(l[0])}${ahead.length === 1 ? ', your last term' : ''}` : 'Not expected in the terms you have left'; };
   const shared = (k) => !!OTHER[need] && ['pr', 'exp'].every((id) => facts(k.id).req.includes(id)); // the student chose it here, so here it counts
   const enough = (g) => { if (D.group.get(g)?.yl) return {}; const u = P.unitsOf({ g }, at, D), n = RULES[need]; return [...PAPER_IDS, 'pr'].includes(need) && fits(facts(g)) && n > u.lo && n <= u.hi ? { u: n } : {}; }; // a class of 2 to 3 units counts only when it is taken for enough of them
-  const paperOf = (v) => (asPaper ? paperRecord(v.g.id, need, D, { term: at, prof: hopes.get(v.g.id), crn: v.sec?.crn }) : {}), unsure = (v) => !!someCount(v.halves, need) || paperOf(v).v === 'some';
+  const paperOf = (v) => (asPaper ? paperRecord(v.g.id, need, D, { term: at, prof: hopes.get(v.g.id), crn: v.sec?.crn }) : {}), unsure = (v) => !!someCount(v.halves, need) || paperOf(v).v === 'some' || (['ccc', 'pr'].includes(need) && !!access(v.g));
   const wasWanted = new Set(P.roomOf(store.get(), D).map((e) => e.g)); // the order stays as it was when the dialog opened
   let shown = 30, close, unfolded = null; const folds = new Set(); // unfolded: the course whose history stands under its row, one at a time
   const hopes = new Map(P.roomOf(store.get(), D).map((e) => [e.g, e.prof])), fits_ = new Map(), fitOf = (v) => { if (toWant) return null; const k = v.g.id; if (!fits_.has(k)) fits_.set(k, misfit(v, term, D, hopes.get(k))); return fits_.get(k); };
@@ -154,7 +154,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     const on = now.crn && secs.length > 1 ? `${now.term}|${now.crn}` : now.term ?? now.season, s = now.term ? seasonOf(now.term) : now.season, seasons = ['fall', 'spring'].filter((k) => ran(k)), other = seasons.filter((k) => k !== s);
     const chips = (l) => l.flatMap((t) => (t === D.next && secs.length > 1 && secs.length < 5 ? secs.map((o) => [`${t}|${o.crn}`, `${termLabel(t)}, ${surnames(o.prof) || `section ${o.sec}`}`]) : [[t, termLabel(t)]]));
     const runs = (t) => ran(seasonOf(t)) && (t !== D.next || (nextOpen && listed(t))), good = (l) => l.filter((t) => t === now.term || (runs(t) && (best === 'either' || seasonOf(t) === best || !clash(t)))), some = good(terms).length ? terms : terms.filter(runs); // for a requirement every term stands there at once: one press
-    const gone = need ? good(ahead.filter((t) => !terms.includes(t))).filter((t) => t !== now.term) : [], why = gone.length > 0 && h('p.small.muted.pick-why', `${andList(gone.map(termLabel))} ${gone.length > 1 ? 'come' : 'comes'} too late. ${asPaper ? `One of your two papers is due by ${fit().due}` : `This is needed by ${termLabel(fit().by)}, with your first clinic`}.`);
+    const gone = need ? good(ahead.filter((t) => !terms.includes(t))).filter((t) => t !== now.term) : [], why = gone.length > 0 && h('p.small.muted.pick-why', `${andList(gone.map(termLabel))} ${gone.length > 1 ? 'come' : 'comes'} too late${asPaper ? ' for your first paper' : ''}. ${asPaper ? `One of the two is due by ${fit().due}` : `This is needed by ${termLabel(fit().by)}, with your first clinic`}.`);
     const l = need ? [[now.season ?? best, 'No term yet'], ...chips(good(some).length ? good(some) : some)] : s === 'either' ? [['either', SEASON.either], ...seasons.map((k) => [k, SEASON[k]])] : [[s, IN[s]], ...chips(terms.filter((t) => seasonOf(t) === s && (t !== D.next || (nextOpen && listed(t))))), ...other.map((k) => [k, SEASON[k]])];
     return h('div.plan-when.pick-when', { role: 'group', 'aria-label': `When to take ${title}` }, l.map(([k, text]) => { const c = clash(k.split('|')[0]); return btn('', [c && icon('warn'), h('span', text, c && h('span.sr-only', `. ${c.short}`))], () => { if (k !== on) go(k); }, { 'aria-pressed': String(k === on), 'data-k': k }); }), why);
   }
@@ -209,7 +209,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
         store.update('plan', (s) => edit(s, term, D, (l) => { const e = l.find((x) => x.g === g.id); if (e) p ? (e.prof = p) : delete e.prof; })); p ? hopes.set(g.id, p) : hopes.delete(g.id); fits_.delete(g.id); paint(); [...li.querySelectorAll('.pick-when .btn')].find((b) => b.dataset.k === p)?.focus(); announce(p ? `Hoping for ${p}.` : 'Any professor.');
       }, { 'aria-pressed': String((now?.prof ?? '') === p), 'data-k': p })));
       mountIn(li, h('div.grow', h('strong', name), on.text && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.here || on.want ? '.pick-in' : ''), (on.here || on.want) && icon('check'), on.text)],
-        need ? h('span.small', line1()) : facts1(now), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v).short, someCount(halves, need), also(on), catches().find((x) => WAYS.includes(x.k))?.text ?? (soon() ? '' : access(v.sec ? { off: [v.sec] } : g)), halves.some((k) => noExp(last(k))) && !need && NO_EXP].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when || whom, record);
+        need ? h('span.small', line1()) : facts1(now), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v).short, someCount(halves, need), also(on), catches().find((x) => WAYS.includes(x.k))?.text ?? (soon() ? '' : access(v.sec ? { off: [v.sec] } : g)), !soon() && !on.here && clinicRule(halves.map((k) => k.id), toWant ? null : term, store.get(), D), halves.some((k) => noExp(last(k))) && !need && NO_EXP].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when || whom, record);
       if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
     paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id, li, title: name, history })); return li;
