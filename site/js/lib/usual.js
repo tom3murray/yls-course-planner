@@ -20,7 +20,7 @@ export function recent(g, s, D) { const all = comparable(g, s, D), from = window
 /** THE ONE SIZE beside a name or a course: how many enrolled the last time we know of, and when: {n: '46', t, when: '2026'}, or null. Two classes at once are "46 and 50", more are "20 to 110". label: say the semester too, "Fall 2026". */
 function latest(off, D, label) {
   const l = known(off, D), t = l.at(-1)?.t; if (!t) return null; const ns = l.filter((x) => x.t === t).map((x) => x.n).sort((a, b) => a - b);
-  return { n: ns.length > 2 ? `${ns[0]} to ${ns.at(-1)}` : [...new Set(ns)].join(' and '), t, when: label ? termLabel(t) : t.slice(0, 4) };
+  return { n: ns.length > 2 ? `${ns[0]} to ${ns.at(-1)}` : [...new Set(ns)].join(' and '), l: ns, t, when: label ? termLabel(t) : t.slice(0, 4) };
 }
 /** The latest class of these people in a semester, else their latest in the other one, which the words then name. s: 'fall', 'spring' or 'either'. */
 export function sizeIn(g, names, s, D) {
@@ -29,11 +29,11 @@ export function sizeIn(g, names, s, D) {
 }
 /** "46 enrolled in 2026", "30 enrolled in 2025 with Parrillo". word: '' under a heading that says "Enrolled". */
 export const sizeSaid = (x, word = ' enrolled') => (x ? `${x.n}${word} in ${x.when}${x.with ? ` with ${x.with}` : ''}` : '');
-/** How many enrolled in the latest classes of a course in a semester: [46]. For filters and orders. */
-export function lastSizes(g, s, D) { const l = known(recent(g, s, D), D); return l.filter((x) => x.t === l.at(-1).t).map((x) => x.n); }
+/** The numbers that stand beside those who taught a course in a semester the last time: [26, 73]. Filters and orders go by what the rows show. */
+export function lastSizes(g, s, D) { const w = whoIn(g, s, D); return !w ? [] : w.many || !w.people.length ? w.size?.l ?? [] : [...new Set(w.people.filter((p) => p.t === w.people[0].t).flatMap((p) => p.size?.l ?? []))]; }
 
 const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : andList(l.map(lastName)));
-/** THE ONE ANSWER to "who teaches it in this season?": who did in the last four falls or springs, newest first, each named once: {people: [{names, text, brief, t, size}], many, t, size}, or null when it never ran in it.
+/** THE ONE ANSWER to "who teaches it in this season?": who did in the last four falls or springs, newest first and of one term the largest class first, each named once: {people: [{names, text, brief, t, size}], many, t, size}, or null when it never ran in it.
  *  Nobody is named who taught nothing here in the last four terms. t: the last term each taught it. size: sizeIn() of them, or of whoever taught it the last time, whom it then names.
  *  many: several at once the last time, each with a class of their own, as in the required first-year courses. Then no name says who will teach it, and t and size speak of them all. */
 export function whoIn(g, s, D) {
@@ -43,6 +43,7 @@ export function whoIn(g, s, D) {
     const own = sizeIn(g, names, s, D), theirs = own || !all ? [] : [...new Set(g.off.filter((x) => x.t === all.t && x.prof.length).map((x) => team(x.prof)))];
     people.push({ names, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size: own ?? (theirs.length ? { ...all, with: theirs.length > 1 ? 'other professors' : theirs[0] } : all) });
   }
+  people.sort((a, b) => b.t.localeCompare(a.t) || Math.max(0, ...(b.size?.l ?? [])) - Math.max(0, ...(a.size?.l ?? []))); // of one term the largest class first
   return { people, many: new Set(off.filter((o) => o.t === t && o.prof.length).map((o) => o.prof[0])).size > 3, t, size: all };
 }
 /** One of them in a line: "Jolls in 2026, 46 enrolled", or "Klee in 2027, 30 enrolled in 2026". */

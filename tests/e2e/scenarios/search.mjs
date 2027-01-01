@@ -20,7 +20,7 @@ export default {
   async 'add a course: in a fall search what runs in fall comes before what runs only in spring, and what relates to the choices stands first'(t) {
     const ip = D.groups.find((g) => g.title === 'Copyright Law'), s = await t.open({ state: { ...mine, plan: { 202801: [{ g: ip.id, status: 'planned' }] } } }), p = s.page; await s.goto('plan'); await p.getByRole('button', { name: /^Add a course to Fall 2027/ }).first().click(); const d = p.getByRole('dialog');
     await d.getByRole('heading', { name: 'Related to what you chose' }).waitFor(); assert.equal((await all(p, 'dialog h3')).find((x) => !/^Want/.test(x)), 'Related to what you chose'); assert.ok(!(await all(p, 'dialog .pick-name')).includes('Copyright Law'));
-    for (const q of ['tax', 'environmental', 'business']) { await d.getByLabel('Search courses').fill(q); await p.waitForTimeout(200); const l = await d.locator('.plan-pick').first().locator('li').evaluateAll((x) => x.map((e) => e.querySelector('.small').textContent)), only = l.map((x) => /^(Once, in \w+|[^,.]*)/.exec(x)?.[0] ?? x).map((x) => /spring/i.test(x) && !/fall/i.test(x)), first = only.indexOf(true); if (first >= 0) assert.ok(only.slice(first).every(Boolean), `${q}: ${only.map((x, i) => [x, l[i].split(',')[0].slice(0, 30)]).join(' | ')}`); }
+    for (const q of ['tax', 'environmental', 'business']) { await d.getByLabel('Search courses').fill(q); await p.waitForTimeout(200); const l = await d.locator('.plan-pick').first().locator('li').evaluateAll((x) => x.map((e) => e.querySelector('.small').textContent)), only = l.map((x) => x.split(/\d units?/)[0]).map((x) => !/(every|most|some) falls?|new in fall/i.test(x)), first = only.indexOf(true); if (first >= 0) assert.ok(only.slice(first).every(Boolean), `${q}: ${only.map((x, i) => [x, l[i].split(',')[0].slice(0, 30)]).join(' | ')}`); }
     assert.deepEqual(s.problems, []); await s.close();
   },
   async 'professors: every subject names who teaches it before anything is typed, and leads to them and back'(t) {
@@ -31,10 +31,10 @@ export default {
       const sizes = () => p.locator('.prof-row').evaluateAll((x) => x.slice(0, 5).map((e) => Math.max(...[...e.querySelectorAll('.prof-n b')].map((b) => +b.textContent)))); await order.selectOption('big'); const big = await sizes(); assert.deepEqual(big, [...big].sort((a, b) => b - a)); assert.ok(big[0] > 90); assert.deepEqual(s.problems, []); await s.close();
     }
   },
-  async 'professors: my own stand on top, with what they are likely to teach later, and a class of next semester is added from the page of its professor'(t) {
+  async 'professors: my own stand on top, with what else they taught, and a class of next semester is added from the page of its professor'(t) {
     const o = D.offerings.find((x) => x.t === next && x.g === 'evidence'), state = { ...mine, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [o.crn] }] } }, plan: { 202703: [{ g: 'federal-courts', prof: 'Akhil Reed Amar' }] } };
     for (const width of [1366, 390]) {
-      const s = await t.open({ width, height: 844, state }), p = s.page; await s.goto('profs'); await p.getByRole('heading', { name: 'My professors' }).waitFor(); assert.deepEqual(await all(p, '.prof-row h3 a'), [o.prof[0], 'Akhil Reed Amar']); assert.match(await p.locator('.prof-row').first().innerText(), /Spring 2028: Evidence/);
+      const s = await t.open({ width, height: 844, state }), p = s.page; await s.goto('profs'); await p.getByRole('heading', { name: 'My professors' }).waitFor(); assert.deepEqual(await all(p, '.prof-row h3 a'), [o.prof[0], 'Akhil Reed Amar']); assert.match(await p.locator('.prof-row').first().innerText(), /Contracts I, Fall 2026/);
       await p.locator('.prof-row h3 a').first().click(); const box = p.locator('.prof-next'), picks = async () => (await stateOf(p)).sched[next].list[0].picks; await box.getByRole('button', { name: /^Remove Evidence/ }).press('Enter'); assert.deepEqual(await picks(), []); await box.getByRole('button', { name: /^Add Evidence/ }).waitFor(); assert.match(await p.evaluate(() => document.activeElement.textContent), /^Add/, 'the keyboard keeps its place'); await p.keyboard.press('Enter'); await box.getByRole('button', { name: /^Remove Evidence/ }).waitFor(); assert.deepEqual(await picks(), [o.crn]); assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -53,10 +53,10 @@ export default {
     await s.goto('plan'); await p.getByRole('button', { name: /^Add a course to Fall 2027/ }).first().click(); const d = p.getByRole('dialog'); await d.getByLabel('Search courses').fill('no exam'); await p.waitForTimeout(600);
     const m = await d.locator('.plan-pick li').allInnerTexts(); assert.ok(m.length > 10); for (const x of m) assert.doesNotMatch(x.replace(/exam or paper/gi, ''), /\bexam\b/i); assert.deepEqual(s.problems, []); await s.close();
   },
-  async 'filters: credit/fail and what is not offered regularly are choices of a group, and a link keeps them'(t) {
+  async 'filters: credit/fail and what ran less often are choices of a group, and a link keeps them'(t) {
     for (const [view, width] of [['next', 1280], ['courses', 390]]) {
       const s = await t.open({ state: mine, width, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters', exact: true }).click(); const cf = p.getByRole('button', { name: /^Credit\/fail/ }), n = /\d+/.exec(await cf.innerText())[0]; await cf.click(); await p.waitForFunction((x) => document.querySelector('.ckinds .cnum').textContent === x, n);
-      if (view === 'courses') { const reg = p.getByRole('button', { name: /^Regularly/ }); await reg.click(); await p.getByRole('button', { name: /^Not regularly/ }).click(); assert.equal(await reg.getAttribute('aria-pressed'), 'false', 'one or the other'); await p.locator('.cdone').click(); }
+      if (view === 'courses') { const reg = p.getByRole('button', { name: /^Every or most years/ }); await reg.click(); await p.getByRole('button', { name: /^Less often, or new/ }).click(); assert.equal(await reg.getAttribute('aria-pressed'), 'false', 'one or the other'); await p.locator('.cdone').click(); }
       await p.waitForTimeout(200); assert.match(p.url(), view === 'next' ? /work=cf/ : /when=rare.*work=cf|work=cf.*when=rare/); await p.reload(); await t.ready(p); const rows = await p.locator('article.crow').allTextContents(); assert.ok(rows.length > 3); for (const x of rows) assert.match(x, /credit\/fail/i); assert.deepEqual(s.problems, []); await s.close();
     }
   },

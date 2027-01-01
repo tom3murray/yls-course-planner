@@ -5,7 +5,7 @@ test('who taught it in a semester: separate classes keep their own size, a team 
   const make = (off) => { const D = indexCore({ next: '202701', terms: ['202503', '202601', '202603', '202701'].map((code) => ({ code })), offerings: off, groups: [{ id: 'x', title: 'X' }], profs: [...new Set(off.flatMap((x) => x.prof))].map((name) => ({ id: name, name })) }); return [D.group.get('x'), D]; };
   useSizes({ 202503: { 1: [30, 0] }, 202601: { 2: [10, 0], 3: [73, 0] }, 202603: { 4: [40, 0] } });
   const past = [o('202503', '1', ['Ann Big']), o('202601', '2', ['Roberta Romano']), o('202601', '3', ['Tara Sanga']), o('202603', '4', ['Ann Big'])], now = [o('202701', '5', ['Roberta Romano']), o('202701', '6', ['Tara Sanga'])];
-  const [g, D] = make([...past, ...now]); assert.equal(lastSaid(g, 'spring', D), 'Romano in 2027, 10 enrolled in 2026; Sanga in 2027, 73 enrolled in 2026'); assert.equal(lastSaid(g, 'fall', D), 'Big in 2026, 40 enrolled');
+  const [g, D] = make([...past, ...now]); assert.equal(lastSaid(g, 'spring', D), 'Sanga in 2027, 73 enrolled in 2026; Romano in 2027, 10 enrolled in 2026', 'the larger class first'); assert.equal(lastSaid(g, 'fall', D), 'Big in 2026, 40 enrolled');
   const [g2, D2] = make([...past.slice(0, 1), o('202701', '5', ['Roberta Romano', 'Tara Sanga'])]); assert.equal(lastSaid(g2, 'spring', D2), 'Romano and Sanga in 2027', 'the other semester says nothing of a class of theirs');
   const [g3, D3] = make(past.slice(0, 1)); assert.equal(lastSaid(g3, 'spring', D3), ''); assert.equal(whoIn(g3, 'spring', D3), null); useSizes(null);
 });

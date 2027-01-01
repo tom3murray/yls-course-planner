@@ -23,8 +23,8 @@ test('every course: the number beside a name is from the latest class of their o
       assert.ok(line.startsWith(`${p.names.length > 2 ? lastName(p.names[0]) + ' and others' : p.names.map(lastName).join(' and ')} in ${p.t.slice(0, 4)}`), line); }
   }); assert.ok(own > 400 && other > 3, `${own}, ${other}`);
 });
-test('the sizes to filter and order by are those of the latest class with a number inside the last four', () => {
-  each((g, s, w, at) => { if (!kind(g, s).length) return assert.deepEqual(lastSizes(g, s, D), [], at); const l = recent(g, s).filter((o) => n(o) > 0), t = l.map((o) => o.t).sort().at(-1); assert.deepEqual(lastSizes(g, s, D).sort(), l.filter((o) => o.t === t).map(n).sort(), at); });
+test('the sizes to filter and order by are the numbers beside those who taught it the last time', () => {
+  each((g, s, w, at) => { const l = lastSizes(g, s, D); if (!w) return assert.deepEqual(l, [], at); const said = w.many || !w.people.length ? [w.size] : w.people.filter((p) => p.t === w.people[0].t).map((p) => p.size), ns = said.flatMap((x) => x?.n.match(/\d+/g).map(Number) ?? []); assert.ok(ns.every((x) => l.includes(x)), at); assert.equal(Math.max(0, ...l), Math.max(0, ...ns), at); assert.equal(l.length > 0, ns.length > 0, at); });
 });
 test('a professor hoped for in either semester has the number of their latest class in both, with its semester', () => {
   useSizes(E); for (const g of D.groups) for (const p of new Set(g.off.flatMap((o) => o.prof))) { const l = SIDES.flatMap((s) => kind(g, s)).filter((o) => o.prof.includes(p)), x = sizeIn(g, [p], 'either', D); if (!l.some((o) => n(o) > 0)) assert.equal(x, null, g.id + p); else { fits(x, l, g.id + p); assert.match(x.when, /^(Fall|Spring) \d{4}$/); } } useSizes(null);

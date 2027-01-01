@@ -45,9 +45,9 @@ function historyRows(g, D, { on, crn, mark, hope } = {}) {
   const rows = historyOf(g, D).reverse(), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on), side = { fall: never('fall'), spring: never('spring') };
   return { rows, at: (r, i, s) => (!side[s] ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : !i && h('td.hg-none', { rowspan: rows.length }, `Not offered in the last ${rows.length} ${s}s`)) };
 }
-/** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing under a season in which it never ran, whose column says so, or for a course whose parts go on under other names. */
-export function latelyRow(g, D) {
-  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], w = word(r), all = counted(r); return h('td', r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && h('span.hg-n', all)] : ''); }));
+/** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing for a course whose parts go on under other names, or, over its table, under a season in which it never ran, whose column says so. alone: without the table under it. */
+export function latelyRow(g, D, alone) {
+  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], w = word(r), all = counted(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && h('span.hg-n', all)] : ''); }));
 }
 const head = () => h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring')));
 /** The table, latest year first like every list of past classes, because the newest say most about the next.

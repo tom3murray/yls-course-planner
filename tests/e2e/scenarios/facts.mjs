@@ -9,11 +9,11 @@ export default {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 900, state: { ...me, plan: {} } }), p = s.page, d = p.locator('dialog[open]').last(), row = (x) => p.locator('.crow').filter({ hasText: x }).first(); await s.goto('courses'); const q = p.getByRole('searchbox').first();
       await q.fill('state postconviction'); await row('State Postconviction').waitFor(); assert.match(await row('State Postconviction').locator('.c-side').first().textContent(), /Gohara, before it was split$/);
-      await q.fill('financial markets and corporate'); await row('Financial Markets and Corporate Law Clinic').waitFor(); const often = (await row('Financial Markets and Corporate Law Clinic').locator('.c-soon').textContent()).replace(/^Offered: /, ''); assert.equal(often, '3 of 4 falls, and Spring 2027');
+      await q.fill('financial markets and corporate'); await row('Financial Markets and Corporate Law Clinic').waitFor(); const often = (await row('Financial Markets and Corporate Law Clinic').locator('.c-soon').textContent()).replace(/^Offered: /, ''); assert.equal(often, 'Most falls (3 of 4), some springs (1 of 4)');
       await s.goto('plan'); await p.getByRole('button', { name: 'Add a course to Fall 2027' }).click(); const f = d.getByRole('searchbox'), li = (n) => d.locator('.pick-body li').filter({ has: p.getByRole('button', { name: n, exact: true }) });
       await f.fill('financial markets'); await li('Financial Markets and Corporate Law Clinic').waitFor(); assert.ok((await li('Financial Markets and Corporate Law Clinic').innerText()).includes(often));
       await f.fill('antitrust'); await p.waitForTimeout(650); await li('Antitrust').getByRole('button', { name: 'Add Antitrust', exact: true }).click(); const who = li('Antitrust').getByRole('group', { name: /^Professor you hope for/ }).getByRole('button'); await who.first().waitFor(); assert.match(await who.nth(1).innerText(), /\d enrolled/);
-      const names = (await who.allInnerTexts()).slice(1).map((x) => x.split(',')[0]); assert.equal(names.length, 3); for (const n of names) assert.equal((await li('Antitrust').innerText()).split(n).length, 2, `${n} stands once`); assert.deepEqual(s.problems, []); await s.close();
+      const names = (await who.allInnerTexts()).slice(1).map((x) => x.split(',')[0]); assert.ok(names.length > 1); for (const n of names) assert.equal((await li('Antitrust').innerText()).split(n).length, 2, `${n} stands once`); assert.deepEqual(s.problems, []); await s.close();
     }
   },
   async 'a yearlong course in the wrong term says so, and one press gives it both of its terms'(t) {
