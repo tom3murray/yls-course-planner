@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { LONG, longFilters, countsFor } from '../../site/js/lib/longfilters.js';
+import { LONG, longFilters, countsFor, typicalSize } from '../../site/js/lib/longfilters.js';
 import { bucket, isClinic, partOfCourse } from '../../site/js/lib/filters.js';
 import { isBlackLetter } from '../../site/js/lib/blackletter.js';
 import { regularity, seasonChance } from '../../site/js/lib/regular.js';
@@ -25,11 +25,11 @@ test('when: a course that runs in both seasons fits either, and "regularly" is a
   assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring parts'); assert.equal(ids({ when: ['fall'], reg: true })[0], 'both fall'); assert.equal(ids({ reg: true })[0], 'both fall spring');
 });
 test('two values in one filter widen, two filters narrow', () => {
-  assert.equal(ids({ size: ['to30', 'to60'] })[0], 'both fall parts'); assert.equal(ids({ size: ['over60'] })[0], 'fall parts', 'taught to 16 and to 120: found under both'); assert.equal(ids({ size: ['small', 'to30', 'to60'] })[0], 'both fall once parts'); assert.equal(ids({ size: ['small', 'to30', 'to60'], units: [1, 2] })[0], 'once parts');
+  assert.equal(ids({ size: ['to30', 'to60'] })[0], 'both fall parts'); assert.equal(ids({ size: ['over60'] })[0], '', 'taught once to 16 and once to 120: not regularly over 60'); assert.equal(ids({ size: ['small', 'to30', 'to60'] })[0], 'both fall once parts'); assert.equal(ids({ size: ['small', 'to30', 'to60'], units: [1, 2] })[0], 'once parts');
 });
 test('every section of the latest term counts, and a blank record is kept apart, never hidden', () => {
   assert.equal(ids({ units: [2] })[0], 'parts'); assert.equal(ids({ units: [4] })[0], 'both parts'); assert.deepEqual(ids({ work: ['exam'] }), ['both fall parts', 'once']); assert.deepEqual(ids({ work: ['paper'] }), ['fall spring parts', 'once']);
-  assert.deepEqual(ids({ size: ['over60'] }), ['fall parts', 'spring']); assert.deepEqual(ids({ size: ['over60'], when: ['fall'] }), ['fall parts', ''], 'what another filter rules out stays out');
+  assert.deepEqual(ids({ size: ['to30'] }), ['both fall parts', 'spring']); assert.deepEqual(ids({ size: ['to30'], when: ['fall'] }), ['both fall parts', ''], 'what another filter rules out stays out');
 });
 test('with one semester ticked, every other filter goes by the classes of that semester', () => {
   const off = by([...falls('ev', { ev: 'Paper Required', u: 2, req: ['pr'] }), ...springs('ev')]), one = [row('ev', off)]; useSizes({ 202503: { ev2: [20, 30] }, 202601: { evs2: [120, 130] } });
@@ -37,6 +37,12 @@ test('with one semester ticked, every other filter goes by the classes of that s
   for (const [x, fall] of [[{ size: ['to30', 'to60'] }, 1], [{ size: ['over60'] }, 0], [{ work: ['paper'] }, 1], [{ work: ['exam'] }, 0], [{ units: [2] }, 1], [{ units: [3] }, 0], [{ req: ['pr'] }, 1]]) { assert.equal(n({ ...x, when: ['fall'] }), fall, JSON.stringify(x)); assert.equal(n({ ...x, when: ['spring'] }), 1 - fall, JSON.stringify(x)); assert.equal(n({ ...x, when: ['fall', 'spring'] }), 1); }
   assert.equal(n({ size: ['to30', 'to60'] }), 1); assert.equal(n({ size: ['over60'], work: ['paper'], when: ['fall', 'spring'] }), 0, 'it has to fit as a whole in one semester');
   assert.equal(f.tally(one, { ...LONG, size: ['over60'] }).when.fall ?? 0, 0); assert.equal(f.tally(one, { ...LONG, size: ['over60'] }).when.spring, 1);
+});
+test('usual class size: the middle class of one semester, so one large year is not enough and one small year does no harm', () => {
+  const was = { 202303: { a0: [30] }, 202403: { a1: [21], a1b: [38] }, 202503: { a2: [81] }, 202603: { a3: [102] }, 202401: { as0: [82], as0b: [37] }, 202501: { as1: [102] }, 202601: { as2: [109] } }; useSizes(was);
+  const r = row('a', by([...falls('a'), O('202403', 'a1b', 'a'), ...springs('a'), O('202401', 'as0b', 'a')])), f = longFilters({ D, state: {}, where: () => null }), n = (x) => f.pick([r], { ...LONG, ...x }).yes.length;
+  assert.equal(typicalSize(r.g, 'fall', D), 38); assert.equal(typicalSize(r.g, 'spring', D), 82, 'of two in the middle the smaller'); assert.equal(typicalSize({ id: 'z', off: [] }, 'fall', D), null);
+  assert.equal(n({ size: ['over60'], when: ['fall'] }), 0); assert.equal(n({ size: ['to60'], when: ['fall'] }), 1); assert.equal(n({ size: ['over60'], when: ['spring'] }), 1); assert.equal(n({ size: ['over60'] }), 1, 'one of its semesters'); assert.equal(n({ size: ['to30'] }), 0);
 });
 test('counts toward: the term one would go by, and "sometimes" when it varies', () => {
   assert.equal(ids({ req: ['pr'] })[0], 'fall'); assert.equal(ids({ req: ['exp'] })[0], '', 'an old class alone does not do'); assert.equal(ids({ req: ['ccc', 'pr'] })[0], 'fall parts');

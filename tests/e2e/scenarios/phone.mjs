@@ -15,6 +15,12 @@ const tests = {
     await p.getByRole('button', { name: 'Filters' }).tap(); const d = p.getByRole('dialog', { name: 'Filters' }); await d.getByRole('button', { name: /^Exam or paper/ }).tap(); await d.getByRole('checkbox', { name: /^Exam/ }).tap(); await d.getByRole('button', { name: /^Show \d+ classes/ }).tap(); await d.waitFor({ state: 'detached' });
     assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); await d.getByRole('button', { name: 'Exam or paper Exam' }).waitFor(); // a second look shows what is on
   },
+  async 'a tap on the words of a choice ticks it, not only a tap on its box'(t) {
+    for (const [view, key, words] of [['next', 'size', 'Over 60'], ['courses', 'size', 'Over 60'], ['courses', 'when', 'Spring']]) {
+      const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters' }).tap(); await p.locator(`[data-filter=${key}]`).tap(); await p.locator(`#f-${key} label span`, { hasText: words }).first().tap();
+      assert.equal(await p.locator(`[data-filter=${key}] .tick-words`).innerText(), words); assert.ok(await p.locator(`#f-${key}`).isVisible(), 'the list stays open'); await s.close();
+    }
+  },
   async 'the list keeps its place after a look at the schedule, and its own tab goes to the top'(t) {
     const s = await t.open({ width: 390, height: 664 }), p = s.page; await s.goto('next'); for (const y of [2300, 2500]) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(400); }
     const seen = () => p.evaluate(() => [...document.querySelectorAll('.crow')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }).map((e) => e.dataset.id));

@@ -26,7 +26,7 @@ const dialogs = {
   'share': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); }],
   'schedule builder': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); }],
   'builder when nothing fits': ['', async (p) => { await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Build a schedule for me' }).click(); for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday']) await p.getByRole('button', { name, exact: true }).click(); }],
-  'add to plan': ['courses', async (p) => { await p.locator('.plan-it').first().click(); if (!(await p.locator('dialog[open]').count())) await p.getByRole('button', { name: 'Change', exact: true }).click(); }],
+  'add to plan': ['courses', async (p) => { await p.locator('.plan-it').first().click(); if (!(await p.locator('dialog[open]').count())) await p.locator('.plan-it.is-on').first().click(); }],
   'plan card': ['plan', (p) => p.locator(`[data-f="${later}|0"]`).click()],
   'add a course': ['plan', (p) => p.locator(`[data-f="${later}|add"]`).click()],
   'requirement': ['plan', async (p) => { if (await p.locator('.reqs-peek').isVisible()) await p.locator('.reqs-peek').click(); await p.locator('[data-f="req|saw"]').click(); }],
