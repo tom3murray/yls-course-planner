@@ -191,6 +191,10 @@ Object.assign(scenarios, {
     assert.ok(Date.now() - t < 20000, `${Date.now() - t} ms`); assert.equal(r.n('202703'), 60); return 'two are tried, the rest is published';
   },
   'log: hangs without a browser': async (w) => { await learn(w, copy(), { log: [] }); const t = Date.now(), r = await w.read(copy(), { log: () => undefined }, { requestMs: 1000, logMs: 1950, retryMs: 100, attempts: 3, examMs: 1000 }); assert.ok(Date.now() - t < 20000, `${Date.now() - t} ms`); assert.equal(r.n(), N); return 'the run ends, and no browser is left open'; },
+  'plain: a browser that never finishes': async (w) => {
+    await learn(w); const f = join(w.dir, 'data/requests.json'), o = JSON.parse(await readFile(f, 'utf8')); await writeFile(f, JSON.stringify({ ...o, at: OLD })); const page = (u, send, s) => (u.pathname === '/' && /Chrome/.test(s.req.headers['user-agent']) ? send(200, '<h1>Courses</h1><script>setTimeout(() => { for (;;); }, 300)</script>', 'text/html') ?? null : undefined);
+    const t = Date.now(), r = await w.read(news(), { page }, { browserMs: 4000 }); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`); told(r); assert.ok(r.outcome.ok); assert.ok(JSON.parse(await readFile(f, 'utf8')).tried); return 'read with plain requests, and the browser has its next turn tomorrow';
+  },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
 });
 

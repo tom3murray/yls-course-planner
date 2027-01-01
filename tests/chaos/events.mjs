@@ -4,7 +4,7 @@ import { world, copy, T } from './world.mjs';
 const S = (x) => x.STR_CourseInfoForCourseDetailForStudentWB, C = (x) => S(x).Course, DAY = 864e5, now = (x) => S(x).Term.Code === T;
 const off = (r, crn, t = T) => r.core.offerings.find((o) => o.t === t && o.crn === crn), count = (r, f, t = T) => r.core.offerings.filter((o) => o.t === t && f(o)).length;
 const rows = (f) => ({ rows: (l) => { for (const x of l) if (now(x)) f(x); return l; } });
-const later = (h) => `${String(+h.slice(0, 2) + 1).padStart(2, '0')}${h.slice(2)}`;
+const later = (h, by = 20) => { const m = +h.slice(0, 2) * 60 + +h.slice(3, 5) + by; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`; };
 const day = (w, d, data, mode) => w.read(data, { shift: d * DAY, ...mode }).then((r) => { assert.ok(!r.crash, r.crash + r.out); return r; });
 const A = copy()[T].courses, posted = (d, n, f = (c) => c) => { d['202703'] = { term: '202703', label: 'Fall 2027', exams: [], courses: copy()['202603'].courses.slice(0, n).map((c, i) => f({ ...c, crn: String(+c.crn + 40000) }, i)) }; return d; };
 
@@ -52,11 +52,55 @@ export const EVENTS = {
     await day(w, 0, copy()); assert.equal((await day(w, 1, d)).outcome.cause, 'field'); const r = await day(w, 30, d); assert.equal(off(r, d[T].courses.find((c, i) => !c.meets.length && A[i].meets.length).crn).m.length, 0); return 'believed after a month';
   },
   'a new term that is not finished': async (w) => {
-    await day(w, 0, copy()); for (const f of [(c) => ({ ...c, status: 4 }), (c) => ({ ...c, reqs: [] }), (c, i) => (i % 2 ? c : { ...c, desc: 'Description forthcoming.' })]) { const r = await day(w, 1, posted(copy(), 60, f)); assert.equal(r.outcome.cause, null, r.outcome.detail); } return 'no alert';
+    await day(w, 0, copy()); for (const f of [(c) => ({ ...c, status: 4 }), (c, i) => ({ ...c, reqs: [], ...(i % 2 ? {} : { desc: 'Description forthcoming.' }) })]) { const r = await day(w, 1, posted(copy(), 60, f)); assert.equal(r.outcome.cause, null, r.outcome.detail); } return 'no alert';
   },
   'three terms ahead of the one that runs': async (w) => {
     const ahead = (d) => { posted(d, 60); d['202702'] = { term: '202702', label: 'Summer 2027', exams: [], courses: A.slice(0, 12).map((c, i) => ({ ...c, crn: String(70000 + i), title: `Summer Topic ${'ABCDEFGHIJKL'[i]}` })) }; d['202801'] = { term: '202801', label: 'Spring 2028', exams: [], courses: copy()['202601'].courses.map((c) => ({ ...c, crn: String(+c.crn + 60000) })) }; return d; };
     await day(w, 0, copy()); await day(w, 1, ahead(copy())); const d = ahead(copy()); d[T].courses[0].instructors = 'Newly Named'; assert.deepEqual(off(await day(w, 2, d), A[0].crn).prof, ['Newly Named']); return 'still read';
+  },
+  'every time shifted by an hour': async (w) => {
+    const f = rows((x) => { for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = later(m.StartTime, 60); m.EndTime = later(m.EndTime, 60); } }), was = off(await day(w, 0, copy()), A[0].crn).m;
+    for (const d of [1, 9, 40]) { const r = await day(w, d, copy(), f); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(off(r, A[0].crn).m, was); assert.match(r.core.kept.what.join(), /times/); } return 'another time zone is never believed';
+  },
+  'units of a third change, and a class is added': async (w) => {
+    const d = copy(), ids = d[T].courses.filter((c, i) => i % 3 === 0).map((c) => c.crn); for (const c of d[T].courses) if (ids.includes(c.crn)) Object.assign(c, { uLo: c.uLo === 2 ? 3 : 2, uHi: 0 }); d[T].courses.push({ ...structuredClone(A[1]), crn: '29999', num: '21999', title: 'Law of New Things' });
+    await day(w, 0, copy()); const a = await day(w, 1, d); assert.equal(a.outcome.cause, 'field'); assert.ok(off(a, '29999')); const r = await day(w, 30, d); assert.ok(ids.every((i) => off(r, i).u === d[T].courses.find((c) => c.crn === i).uLo)); return 'believed after a month, and the new class is there at once';
+  },
+  'held facts while the next term is posted': async (w) => {
+    const d = posted(copy(), 60), f = rows((x) => { for (const m of S(x).STR_MeetingInfoList.List) m.StartTime = later(m.StartTime); }); await day(w, 0, d); const r = await day(w, 1, d, f); assert.equal(r.core.next, T); assert.match(r.core.kept?.what.join() ?? '', /times/); return 'the site says from which day they are';
+  },
+  'moved exams are shown as older': async (w) => {
+    const d = copy(); for (const e of d[T].exams) if (e.start > '2000') e.start = e.end = new Date(Date.parse(e.start) + 2 * DAY).toISOString().slice(0, 10);
+    await day(w, 0, copy()); assert.match((await day(w, 1, d)).core.kept.what.join(), /exam dates/); assert.equal((await day(w, 9, d)).core.kept, undefined); return 'for the week they wait';
+  },
+  'more exams move while they wait': async (w) => {
+    const ids = copy()[T].exams.filter((e) => e.start > '2000').map((e) => e.crn), at = (n) => { const d = copy(); for (const e of d[T].exams) if (ids.indexOf(e.crn) >= 0 && ids.indexOf(e.crn) < n) e.start = e.end = new Date(Date.parse(e.start) + 2 * DAY).toISOString().slice(0, 10); return d; };
+    await day(w, 0, copy()); for (const [t, n] of [[1, 8], [4, 9], [7, 10]]) await day(w, t, at(n)); const r = await day(w, 9, at(10)); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, ids[0]).ex.s, at(10)[T].exams.find((e) => e.crn === ids[0]).start); return 'the week does not start again';
+  },
+  'a coming term is taken down': async (w) => {
+    await day(w, 0, posted(copy(), 60)); const d = copy(); d['202703'] = { term: '202703', label: 'Fall 2027', exams: [], courses: [] }; const a = await day(w, 2, d), b = await day(w, 31, d), c = await day(w, 33, copy());
+    for (const r of [a, b, c]) assert.ok(Date.parse(r.core.checkedAt) > Date.now() + (r === a ? 1 : 30) * DAY, 'the check time stands still: ' + r.core.checkedAt); assert.equal(a.outcome.ok, false); assert.equal(b.core.posting.length, 0); assert.equal(c.outcome.cause, null, c.outcome.detail); assert.equal(c.core.next, T); return 'gone here after four weeks';
+  },
+  'a coming term leaves the menu': async (w) => {
+    await day(w, 0, posted(copy(), 60)); await day(w, 2, copy()); const r = await day(w, 31, copy()); assert.equal(r.core.posting.length, 0); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(r.core.next, T); return 'gone here after four weeks';
+  },
+  'a notice in place of every description': async (w) => {
+    await day(w, 0, copy()); for (const s of ['Course descriptions are expected to be back on Monday, January 11.', 'Registration is pending for this term, so come back later.', 'Description forthcoming.']) { const d = copy(); for (const c of d[T].courses) c.desc = s; const r = await day(w, 1, d); assert.equal(r.outcome.cause, 'field'); assert.notEqual((await r.desc(T))[A[0].crn], s); } return 'the real ones stay';
+  },
+  'a term label with a typing error': async (w) => {
+    await day(w, 0, copy()); const d = copy(); d['202703'] = { ...posted({}, 60)['202703'], label: 'Fall 2028' }; const a = await day(w, 1, d); assert.equal(a.outcome.cause, 'term', JSON.stringify(a.outcome)); assert.ok(!a.core.terms.concat(a.core.posting).some((t) => t.code === '202803'));
+    const r = await day(w, 2, posted(copy(), 60)); assert.equal(r.outcome.cause, null); assert.ok(r.core.terms.concat(r.core.posting).some((t) => t.code === '202703')); return 'left out until it is corrected';
+  },
+  'another course, same number, no professor': async (w) => {
+    const a = copy(), b = copy(), at = (d) => d[T].courses.find((c) => c.crn === '21998'); Object.assign(at(a), { instructors: '' }); Object.assign(at(b), { instructors: '', title: 'Maritime Salvage Law', desc: 'Wrecks, rescue at sea, awards to salvors and the insurance of ships, from the age of sail until the container.' });
+    await day(w, 0, a); const r = await day(w, 1, b); assert.deepEqual(r.outcome.notes.filter((n) => /^Renamed/.test(n)), []); return 'not a rename';
+  },
+  'a requirement is abolished': async (w) => {
+    const f = rows((x) => { S(x).RequirementsList.List = S(x).RequirementsList.List.filter((q) => !/Experiential/.test(q)); }), exp = (r) => count(r, (o) => o.req.includes('exp')); const n = exp(await day(w, 0, copy())), a = await day(w, 1, copy(), f);
+    assert.equal(exp(a), n); assert.match(a.core.kept.what.join(), /requirements/); const r = await day(w, 30, copy(), f); assert.equal(exp(r), 0); assert.equal((await day(w, 31, copy(), f)).outcome.cause, null); return 'the marks stay four weeks, dated, and then go';
+  },
+  'a capped list without a count': async (w) => {
+    await day(w, 0, copy()); const r = await day(w, 1, copy(), { rows: (l, at) => (at ? [] : l.slice(0, 58)), answer: (l) => ({ data: { GetCoursesList: { CourseList: { List: l } } } }) }); assert.equal(count(r, () => true), A.length); assert.ok(r.outcome.held || r.outcome.cause); return 'nothing is taken away';
   },
 };
 /** Returns [[name, null or the error, what happened]]. */

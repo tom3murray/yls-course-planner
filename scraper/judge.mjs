@@ -44,9 +44,9 @@ export function tidy(rows, prev, L) {
   return { courses: [...seen.values()].sort((a, b) => a.crn.localeCompare(b.crn)), notes, issues };
 }
 /** One and the same long text, professor or title in very many classes is a notice or a fault, not a fact about each of them. */
-function alike(rows, f, fine = () => false) {
+function alike(rows, f, fine = () => false, of = rows.length) {
   const n = new Map(); for (const c of rows) if (!isBlank(c[f])) n.set(c[f], (n.get(c[f]) ?? 0) + 1);
-  for (const [v, k] of n) if (k >= 20 && k > rows.length * 0.3 && !fine(v)) for (const c of rows) if (c[f] === v) c[f] = undefined;
+  for (const [v, k] of n) if (k >= 20 && k > of * 0.3 && !fine(v)) for (const c of rows) if (c[f] === v) c[f] = undefined;
 }
 /** A course number in front of nearly every title, or one ending behind them, is decoration and not part of the name. */
 function common(rows) {
@@ -64,16 +64,23 @@ function common(rows) {
  * Units and professors never change for a quarter of a term's classes at once, so such a change is a new format and is not believed at all.
  * Returns {courses, notes, issues: [{field, text}], kept: [field]} (kept: fields whose stored values stand in for the whole term).
  */
+/** Nearly every class moved by the same whole number of hours: that is another time zone, not another timetable. */
+function hours(moved, was, of) {
+  const n = new Map(), at = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5); for (const c of moved) { const a = was(c).meets[0], b = c.meets[0], d = a && b ? at(b.start) - at(a.start) : 1; n.set(d, (n.get(d) ?? 0) + 1); }
+  const [d, k] = [...n].sort((a, b) => b[1] - a[1])[0] ?? [1, 0]; return d !== 0 && d % 60 === 0 && k > of * 0.6;
+}
 export function mend(rows, prev, L, believe = () => false, known = new Map()) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
-  alike(rows, 'desc', (v) => /forthcoming|coming soon|pending|\btb[ad]\b|to (be|follow)\b/i.test(v)); alike(rows, 'instructors');
+  // "Description forthcoming" on many classes is what the catalog says, but it is never put in place of a real description.
+  alike(rows, 'desc', (v) => /^\W*(<\w+>)?(course |full |class )?(descriptions? )?(is |are |will be )?(forthcoming|coming soon|pending|tb[ad]|to (be (announced|determined|posted|added)|follow))\b.{0,20}$/i.test(v)); alike(rows, 'instructors');
+  const real = rows.filter((c) => !isBlank(was(c)?.desc) && was(c).desc !== c.desc); alike(real, 'desc', () => false, rows.length);
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
   for (const c of rows) { if (c.uLo === undefined || c.uLo > 20 || c.uHi > 20) c.uLo = c.uHi = undefined; else if (c.uHi === undefined && !was(c)) c.uHi = 0; }
   // New classes, and those that had nothing stored, arrive in the same doubtful format. What they say there is not believed either.
   // In a term that is filling up, people we know who now appear are no sign of a new format.
-  const met = (f, c, share) => f === 'instructors' && share < 0.6 && typeof c.instructors === 'string' && people(c.instructors).every((n) => known.has(n.toLowerCase()));
+  const usual = new Set([...old.values()].map((c) => c.uLo)), met = (f, c, share) => (f === 'uLo' && share < 0.6 && usual.has(c.uLo)) || f === 'instructors' && share < 0.6 && typeof c.instructors === 'string' && people(c.instructors).every((n) => known.has(n.toLowerCase()));
   const doubt = (f, l) => { for (const c of l) { c[f] = undefined; if (f === 'uLo') c.uHi = undefined; } };
   for (const [f, name] of Object.entries(FIELDS)) {
     const unread = rows.filter((c) => c[f] === undefined), had = both.filter((c) => !isBlank(was(c)[f])), fresh = rows.filter((c) => !old.has(c.crn) || isBlank(was(c)[f])), lost = had.filter((c) => c[f] !== undefined && isBlank(c[f]));
@@ -81,7 +88,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map()) {
     if (['instructors', 'meets', 'uLo', 'enroll', 'evalType', 'reqs', 'desc', 'gradeMode', 'honors', 'num'].includes(f) && many(lost.length, had.length) && !(lost.length < had.length * 0.9 && believe(f + '!', lost.map((c) => c.crn), L.holdLong * 4))) { kept.add(f); issues.push({ field: f, text: `${lost.length} of ${had.length} classes lost their ${name}` }); doubt(f, [...lost, ...fresh.filter((c) => isBlank(c[f]))]); }
     if (['title', 'instructors', 'meets', 'uLo', 'honors'].includes(f)) {
       const moved = had.filter((c) => c[f] !== undefined && !isBlank(c[f]) && !(f === 'uLo' ? c.uLo === was(c).uLo && (c.uHi === undefined || top(c) === top(was(c))) : sameValue(f, was(c)[f], c[f])));
-      if (many(moved.length, had.length) && !(f !== 'uLo' && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(c[f])}`), f === 'instructors' ? L.holdLong * 4 : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, f === 'title' ? moved : [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
+      if (many(moved.length, had.length) && !(!(f === 'uLo' && moved.length > had.length * 0.6) && !(f === 'meets' && hours(moved, was, had.length)) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(f === 'uLo' ? [c.uLo, top(c)] : c[f])}`), ['instructors', 'uLo'].includes(f) ? L.holdLong * 4 : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, f === 'title' ? moved : [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
     }
   }
   const held = [];
@@ -122,6 +129,8 @@ export function examsIn(code, list, stored = []) {
   const y = +code.slice(0, 4), [lo, hi] = { '01': [`${y}-01`, `${y}-08`], '02': [`${y}-05`, `${y}-10`], '03': [`${y}-08`, `${y + 1}-02`] }[code.slice(4)], ok = (e) => !(e.start > '2000') || (e.start.slice(0, 7) >= lo && (e.end || e.start).slice(0, 7) <= hi), odd = list.filter((e) => !ok(e));
   return { list: list.flatMap((e) => (ok(e) ? [e] : stored.filter((o) => o.crn === e.crn && ok(o)).slice(0, 1))), odd };
 }
+/** Has a term begun? Before that its list can be taken down again. */
+export const hasBegun = (code, now) => new Date(now).toISOString().slice(0, 10) >= `${code.slice(0, 4)}-${{ '01': '01-10', '02': '05-15', '03': '08-20' }[code.slice(4)]}`;
 /** Is a term over? Its record is history then. */
 export const isOver = (code, now) => new Date(now).toISOString().slice(0, 7) >= ({ '01': `${code.slice(0, 4)}-07`, '02': `${code.slice(0, 4)}-10`, '03': `${+code.slice(0, 4) + 1}-02` }[code.slice(4)] ?? '9999');
 const nameOf = (c) => c.crn + '|' + clean(c.title);
@@ -138,7 +147,7 @@ export function whose(prev, rows, L, { over = false, others = [] } = {}) {
  * May this list of classes replace the stored one? {verdict: 'ok' | 'refuse' | 'hold', why, days}. 'hold': believable only if reads over
  * that many days say the same. others: the other stored terms. short: "30 of 96 courses", when the catalog itself says there are more.
  */
-export function judge(prev, courses, L, { over = false, others = [], short = null } = {}) {
+export function judge(prev, courses, L, { over = false, others = [], short = null, uncounted = false } = {}) {
   const a = (prev?.courses ?? []).filter(listed), b = courses.filter(listed); if (!courses.length) return no('the list is empty');
   if (!b.length && (a.length || courses.length >= L.smallTerm)) return a.length ? hold(L.holdLong, 'every course is marked as not published') : no('every course is marked as not published');
   if (!a.length) {
@@ -151,6 +160,7 @@ export function judge(prev, courses, L, { over = false, others = [], short = nul
   }
   if (over) return { verdict: 'ok' }; // what is missing from a finished term is kept, see withPast()
   const why = `${b.length} courses, against ${a.length} before`;
+  if (uncounted && b.length < a.length * 0.98) return hold(L.holdLong, `${why}, and the catalog does not say how many there are`);
   if (short && b.length < a.length * 0.98) return hold(L.holdLong, short);
   // Under 40% the site would go back to the semester before (scripts/build-data.mjs), so that takes a month.
   if (a.length >= 10 && b.length < a.length * (1 - L.refuseDrop)) return hold(b.length < a.length * 0.4 ? L.holdLong * 4 : L.holdLong, why);
@@ -162,6 +172,9 @@ export const withPast = (prev, courses) => { const now = new Set(courses.map((c)
 /** Do two reads say the same? Lists of CRNs or other marks. */
 export function similar(a, b) { const s = new Set(a); return b.filter((c) => s.has(c)).length / Math.max(s.size, b.length, 1) >= 0.95; }
 
+/** Does a mass change go on as it began? A few more may join it, and a few may be corrected. a: how it was first seen. */
+export function goesOn(a, b) { const s = new Set(b), n = a.filter((c) => s.has(c)).length; return n >= a.length * 0.85 && n >= b.length * 0.5; }
+
 /** Same term, same CRN, new title, and the same number or professor: a rename. Returns [[oldId, newId]]. `inUse(id)` = other terms list it. */
 export function renames(prev, next, groupId, inUse) {
   const now = new Map(next.courses.map((c) => [c.crn, c])), here = new Set(next.courses.map((c) => groupId(c.title))), before = new Set((prev?.courses ?? []).map((c) => groupId(c.title))), out = new Map(), named = [];
@@ -172,7 +185,8 @@ export function renames(prev, next, groupId, inUse) {
     if (from === to || here.has(from) || before.has(to)) continue; // the old course is still listed, or the new one already was: two courses
     if (inUse(from) && inUse(to)) continue; // both have their own history
     if (numbered(from, to)) continue;
-    if (o.num !== c.num && !(clean(o.instructors) === clean(c.instructors) && alikeCourse(o, c))) continue; // the CRN was reused
+    const who = clean(o.instructors) !== '' && clean(o.instructors) === clean(c.instructors), num = clean(o.num) !== '' && o.num === c.num, told = clean(o.desc) !== '' && clean(c.desc) !== '';
+    if (!(told || !(who && num) ? alikeCourse(o, c) && (who || num) : true)) continue; // the CRN was reused: neither name nor text is alike
     out.set(from, to);
   }
   const from = new Map(); for (const [f, t] of out) from.set(t, [...(from.get(t) ?? []), f]);

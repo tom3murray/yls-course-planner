@@ -167,12 +167,14 @@ const WEEK = 7 * 864e5, DAY = 864e5;
  */
 export async function openSite({ cfg, log, recipes: old = null, launch, now = Date.now() }) {
   const force = process.env.CATALOG_FORCE, notes = [], short = (e) => e.message.split('\n')[0].slice(0, 200); let browser = null, opening = null, full = null, tried = old?.tried, failed = old?.failed ?? null, closed = false;
+  // A page whose script never yields would hold the run until it is stopped from outside, and the next run as well.
+  const inTime = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(no, cfg.browserMs ?? 300000, new ReadError('timeout', 'the browser did not finish in time')); })]).finally(() => clearTimeout(t)); };
   const byBrowser = () => (opening ??= (async () => {
     if (closed) throw new ReadError('unknown', 'the run is over');
     try { browser = await launch(); } catch (e) { throw Object.assign(new ReadError('unknown', `the browser could not be started: ${short(e)}`), { missing: true }); }
-    return (full = await openCatalog(browser, cfg, log));
+    return (full = await inTime(openCatalog(browser, cfg, log)));
   })());
-  const close = async () => { closed = true; await opening?.catch(() => {}); await browser?.close().catch(() => {}); };
+  const close = async () => { closed = true; await opening?.catch(() => {}); let t; await Promise.race([browser?.close().catch(() => {}), new Promise((r) => { t = setTimeout(r, 10000); })]); clearTimeout(t); };
   // Plain requests are good when they can read a course list. Each list is asked for once.
   const direct = async (refresh) => {
     const d = await openDirect({ cfg, recipes: old, log, refresh }), ask = d.viaApi, asked = new Map();
@@ -191,15 +193,15 @@ export async function openSite({ cfg, log, recipes: old = null, launch, now = Da
         const d = await direct(true).catch((e) => { no = e; return null; }); if (d) { site = d; how = 'direct'; }
       }
       if (!site) throw bad.missing && no ? no : bad;
-      if (how === 'direct') { tried = new Date(now).toISOString(); if (bad && ['moved', 'login', 'changed', 'empty'].includes(bad.cause)) failed = { cause: bad.cause, detail: short(bad), since: failed?.since ?? tried }; notes.push(`The catalog was read with plain requests. Reading with a browser failed${bad ? `: ${short(bad)}` : ' to find the course list'}.`); }
+      if (how === 'direct') { tried = new Date(now).toISOString(); if (bad && ['moved', 'login', 'changed', 'empty'].includes(bad.cause)) failed = { cause: bad.cause, detail: short(bad), since: failed?.since ?? tried }; else if (bad?.missing) failed = null; notes.push(`The catalog was read with plain requests. Reading with a browser failed${bad ? `: ${short(bad)}` : ' to find the course list'}.`); }
       else if (no) notes.push(`The catalog was read with a browser. Plain requests failed: ${short(no)}.`);
     }
   } catch (e) { await close(); throw e; }
   if (how === 'browser') failed = null;
   log('reading', how === 'direct' ? 'with plain requests' : 'with a browser');
-  const other = (f) => async (...a) => { const b = await byBrowser(); return b[f](...a); };
+  const other = (f) => async (...a) => { const b = await byBrowser(); return inTime(b[f](...a)); };
   // A plain request that fails is tried again in the browser.
-  const either = (f) => async (...a) => { try { return await site[f](...a); } catch (e) { log(`${f} without a browser:`, short(e)); const b = await byBrowser().catch(() => { throw e; }); const out = await b[f](...a); const n = `Plain requests failed (${short(e)}), so the browser was used.`; if (!e.unlearned && !notes.includes(n)) notes.push(n); return out; } };
+  const either = (f) => async (...a) => { try { return await site[f](...a); } catch (e) { log(`${f} without a browser:`, short(e)); const b = await byBrowser().catch(() => { throw e; }); const out = await inTime(b[f](...a)); const n = `Plain requests failed (${short(e)}), so the browser was used.`; if (!e.unlearned && !notes.includes(n)) notes.push(n); return out; } };
   const recipes = () => {
     const r = full?.hasApi ? full.recipes(old, now) : how === 'direct' ? { ...site.recipes(), ...(tried ? { tried } : {}), failed: failed ?? undefined } : null;
     return worthSaving(old, r) ? r : null;

@@ -92,7 +92,7 @@ export function reader({ send, cfg, tries = cfg.attempts, cat, need, rows: seen 
     if (other.length) { log('WARNING:', term.label, other.length, 'records of another term left out'); rows = rows.filter((r) => !other.includes(r)); }
     seen(term, rows);
     const courses = rows.map((r) => readRow(r, { term: term.yale ?? term.code, known: cfg.known })).filter(Boolean), other_ = courses.filter((c) => c.shape).length;
-    return { courses, how: other_ > courses.length / 2 ? 'shape' : 'api', short };
+    return { courses, how: other_ > courses.length / 2 ? 'shape' : 'api', short, uncounted: total == null };
   }
   async function exams(term) {
     const { list, det } = await need.exams(), j = await post(list, forTerm(list.req, term, 0, 1000)), ids = idsIn(j) ?? [];

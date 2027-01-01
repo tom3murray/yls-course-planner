@@ -17,6 +17,7 @@
   "examMs": 30000,
   "requestMs": 45000,
   "logMs": 90000,
+  "browserMs": 300000,
   "extrasMs": 360000,
   "examOfMs": 90000,
   "limits": {
