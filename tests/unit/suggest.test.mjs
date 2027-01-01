@@ -7,7 +7,7 @@ import { conflicts, examIssues } from '../../site/js/lib/schedule.js';
 import { useSizes, lastSize } from '../../site/js/lib/sizes.js';
 import { relate } from '../../scripts/relations.mjs';
 import { missingPre } from '../../site/js/lib/relations.js';
-import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, UNITS, CHOICES } from '../../site/js/lib/suggest.js';
+import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, aboutWords, goalFor, UNITS, CHOICES } from '../../site/js/lib/suggest.js';
 
 const T = '202701';
 let crn = 100;
@@ -83,7 +83,8 @@ test('300 random choices: every suggestion obeys every choice, has no clash, mee
       for (const o of c.size && c.size !== 'both' ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
       assert.ok(x.label && typeof x.line === 'string', say); { const l2 = l.map((o) => lastSize(o, real)?.n).filter(Boolean); assert.deepEqual(x.sizes, l2.length > 1 ? [Math.min(...l2), Math.max(...l2)] : null, say); } assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
     }
-    r.forEach((a, k) => r.slice(k + 1).forEach((b) => assert.ok(a.chosen.filter((g) => b.chosen.includes(g)).length <= 1, 'near copies ' + say))); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
+    r.forEach((a, k) => r.slice(k + 1).forEach((b) => { // what was asked for by name may be in all of them, and nothing else twice
+      assert.ok(a.open.filter((g) => b.open.includes(g)).length <= 1, 'near copies ' + say); if (!topics.length) assert.deepEqual(a.open, a.chosen); assert.ok(a.chosen.filter((g) => !b.chosen.includes(g)).length >= Math.min(2, a.chosen.length, b.chosen.length), 'one class apart ' + say); })); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
     if (!r.length) for (const f of r.fixes) assert.ok(buildSchedules({ D: real, state, choices: { ...c, ...f.patch }, keep: keep.map((o) => o.crn).filter((x) => !f.drop?.includes(x)), skip: f.drop ? keep.filter((o) => f.drop.includes(o.crn)).map((o) => o.g) : [] }).length, `${f.label} is not enough: ${say}`);
     if (!r.length) assert.ok(r.fixes.length, 'no way out: ' + say);
     for (const t of r.length ? topics : []) assert.ok(r.some((x) => x.line.includes(`“${t.word}”`)) || r.missed.some((m) => m.word === t.word), 'an interest is met or said not to be: ' + say);
@@ -132,4 +133,35 @@ test('an interest leads the schedules, and one that needs permission is named an
   const s = student(1), crns = (f) => real.byTerm.get(N).filter(f).map((o) => o.crn), open = real.byTerm.get(N).find((o) => o.en === 'open' && o.u >= 3 && o.m.length && !o.req.length && !conflicts([o, ...real.byTerm.get(N).filter((x) => x.req.includes('crim') && x.en === 'open')]).some((p) => p.includes(o)) && !missingPre(o, s, real).length); if (!open) return;
   const r = buildSchedules({ D: real, state: s, topics: [{ word: 'this', crns: [open.crn] }, { word: 'clinics', crns: crns((o) => o.en === 'clinic' && o.u >= 2 && !o.hid) }] }); assert.ok(r.every((x) => x.crns.includes(open.crn)));
   assert.deepEqual(r.missed.map((m) => [m.word, m.why]), [['clinics', 'needs an application']]); assert.ok(r.asks.every(({ o }) => o.en !== 'open'));
+});
+
+// The coming term of the frozen catalog is Spring 2027, whatever the site lists today.
+const frozen = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), F = frozen.next, one = (re, prof = '') => frozen.byTerm.get(F).find((o) => re.test(o.title) && o.prof.join().includes(prof)), titles = (r) => r.crns.map((k) => frozen.offering.get(`${F}-${k}`));
+test('a full schedule gets a plan B: every class is missing from one, each says from which, and none is a small change of another', () => {
+  const s = student(1), mine = [one(/^Criminal Law and/, 'Kahan'), one(/^Business Organizations/, 'Sanga'), one(/^Professional Responsibility/, 'Katz'), one(/^Administrative Law$/)], crns = mine.map((o) => o.crn);
+  const o = openWith({ D: frozen, state: s, keep: crns }); assert.ok(o.fresh); assert.deepEqual(o.keep, [mine[0].crn], 'only what is required stays in all');
+  const r = buildSchedules({ D: frozen, state: s, choices: o.choices, keep: o.keep, backup: crns.slice(1), never: [crns] }); assert.equal(r.length, 3);
+  for (const k of crns.slice(1)) assert.ok(r.some((x) => !x.crns.includes(k)), 'each class has an answer'); assert.ok(!r[2].crns.some((k) => crns.slice(1).includes(k)), 'and one needs none of them');
+  for (const x of r) { assert.ok(x.crns.includes(crns[0])); assert.match(x.label, /^If you (do not get|get only) /); assert.match(x.line, /^New: /); assert.ok(x.without.every((y) => !x.crns.includes(y.crn) && (x === r[2] || x.label.includes(y.title.split(': ')[0]))), x.label); assert.equal(conflicts(titles(x)).length, 0); }
+  const next = buildSchedules({ D: frozen, state: s, choices: o.choices, keep: o.keep, backup: crns.slice(1), never: [crns, ...r.map((x) => x.crns)], seen: r, shown: r.flatMap((x) => x.chosen) });
+  for (const a of next) for (const b of r) assert.ok(a.open.filter((g) => b.open.includes(g)).length <= 1, 'others are really others');
+  const all = buildSchedules({ D: frozen, state: s, keep: crns.slice(0, 3), backup: [crns[3]] }); assert.ok(all.length > 1); for (const x of all) { assert.ok(crns.slice(0, 3).every((k) => x.crns.includes(k)) && !x.crns.includes(crns[3])); } assert.equal(new Set(all.map((x) => x.label)).size, all.length);
+});
+test('a class a backup leaves out because of a wish is named', () => {
+  const s = student(2), mine = [one(/^Federal Courts/), one(/^Federal Income Tax/), one(/^Professional Responsibility/, 'Katz'), one(/^Aggregate/)], friday = mine[3]; assert.ok(friday.m.every((m) => m[0] === 5));
+  const r = buildSchedules({ D: frozen, state: s, choices: { off: [5] }, backup: mine.map((o) => o.crn) }); assert.ok(r.length); for (const x of r) { assert.ok(!x.crns.includes(friday.crn)); assert.ok(/Aggregate|get none/.test(x.label) || x.notes.some((y) => /leaves out Aggregate.*Friday/.test(y.text)), x.label); }
+});
+test('classes that are not open to everyone are all used when asked for, or said not to fit', () => {
+  const s = student(1), word = { word: 'corporate law', crns: frozen.byTerm.get(F).filter((o) => /corporate/i.test(o.title)).map((o) => o.crn) }, first = buildSchedules({ D: frozen, state: s, choices: { closed: true }, topics: [word] }); assert.ok(first.asks.length > 1);
+  const use = first.asks.map((y) => y.o.crn), r = buildSchedules({ D: frozen, state: s, choices: { closed: true }, topics: [word], use }); assert.equal(r.unused.length, 0);
+  for (const k of use) assert.ok(r.some((x) => x.crns.includes(k)), frozen.offering.get(`${F}-${k}`).title); for (const x of r) { assert.equal(conflicts(titles(x)).length, 0); assert.ok(titles(x).some((o) => o.req.includes('crim')), 'and Criminal Law stays'); assert.match(x.label, /^With /); assert.ok(titles(x).filter((o) => o.en !== 'open').every((o) => x.notes.some((y) => y.text.includes(o.title.split(': ')[0]))), 'what it needs is said'); }
+});
+test('an interest of several words is read in the descriptions, and a goal has the classes older students name', () => {
+  const list = [{ crn: '1', title: 'State Rights' }, { crn: '2', title: 'Tax' }, { crn: '3', title: 'Interest Rates' }], text = { 1: 'Two public interest lawyers teach impact litigation. Litigation in state courts, and how litigators work.', 2: 'Tax policy in the public interest.', 3: 'Interest rates and public litigation, litigation, litigation.' };
+  assert.deepEqual(aboutWords('public interest litigation', list, text), ['1']); assert.deepEqual(aboutWords('tax law', list, text), [], 'one word is for the search');
+  const g = goalFor('Clerkship', frozen); assert.match(frozen.offering.get(`${F}-${g.crns[0]}`).title, /^Federal Courts/); assert.equal(goalFor('climate', frozen), null);
+  const s = student(2, { plan: past(2, ['criminal-law-and-administration', 'evidence']) }), r = buildSchedules({ D: frozen, state: s, topics: [{ word: 'clerkship', ...g }] }); assert.ok(r.length === 3 && r.every((x) => x.top)); assert.match(r[0].line, /Often advised before a clerkship/);
+});
+test('no schedule asks for more than seven hours of class on one day, and a 1L is not given a fifth class', () => {
+  for (const year of [1, 2, 3]) for (const x of buildSchedules({ D: frozen, state: student(year, { plan: past(year, ['evidence', 'criminal-law-and-administration', 'administrative-law']) }) })) { const l = titles(x); assert.ok(l.length < (year < 2 ? 5 : 6), x.label); for (const d of [1, 2, 3, 4, 5]) assert.ok(l.flatMap((o) => o.m).filter((m) => m[0] === d).reduce((k, m) => k + m[2] - m[1], 0) <= 420, JSON.stringify(l.map((o) => [o.title, o.m]))); }
 });

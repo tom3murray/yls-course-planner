@@ -1,7 +1,7 @@
 // Two or three of the student's own schedules side by side (openCompare): a small week for each, a row for each fact that differs,
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
-import { DAYS_LONG, workWords } from '../lib/format.js';
+import { DAYS_LONG, termLabel, workWords } from '../lib/format.js';
 import { n, totals, withUnits, conflicts, examDays, freeDays } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
@@ -54,7 +54,8 @@ export function compareRows(cols, { D, state, term, texts }) {
       return { lead: l.length ? n(l.length, 'exam') : 'None', bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = c.os.filter((o) => ['Paper', 'Short papers', 'Exam and paper'].includes(workWords(o))); return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam' }[workWords(o)] ?? '' })) }; }),
     row('days', 'Days without class', (c) => { const timed = c.os.some((o) => o.m.length), free = freeDays(c.os), loose = c.os.filter((o) => !o.m.length).map((o) => name(c, o)); return { lead: !timed ? '' : free.length ? and(free.map((d) => DAYS_LONG[d])) : 'None', notes: loose.length ? [`No set time: ${loose.join(', ')}`] : [] }; }),
-    row('sizes', 'Enrollment and Honors', (c) => ({ lead: none(c.os, 'None'), items: c.os.map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null }) : o.cap ? `No past enrollment, ${n(o.cap, 'seat')}` : 'No past enrollment', note: sizesLoaded() ? curve(o, { last }).short : '' }; }) })),
+    row('sizes', 'Class size', (c) => ({ lead: none(c.os, 'None'), items: c.os.map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null, was: /seats/.test(last.was) ? '' : last.was }) : o.cap ? `No past enrollment, ${n(o.cap, 'seat')} in ${termLabel(term)}` : 'No past enrollment', note: last && o.cap ? `${n(o.cap, 'seat')} in ${termLabel(term)}` : '' }; }) })), // what is past and what is now, each with its term
+    sizesLoaded() && row('honors', 'Honors', (c) => { const items = grouped(c, (o) => curve(o, { last: lastSize(o, D) }).short); return { lead: none(items, 'Not stated'), items }; }),
     row('enroll', 'Permission or limited seats', (c) => { const items = grouped(c, (o) => (o.en === 'open' ? '' : needWords(o, texts?.[o.crn]) || 'Clinic'), ['Needs permission', 'Needs permission and an application', 'Needs an application']); return { lead: none(items, 'None'), items }; }),
     row('degree', 'Degree requirements met', (c) => { const items = degree(c.i, { D, state, term }); return { lead: none(items, 'None'), items }; }),
   ].filter(Boolean);
