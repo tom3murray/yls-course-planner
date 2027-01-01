@@ -13,9 +13,8 @@ import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { decodeShare } from '../lib/share.js';
 import { nameAll } from '../lib/lacks.js';
-import { renamed } from '../lib/copied.js';
 import { keepFriend } from '../lib/friend.js';
-import { AGAIN, blank } from '../lib/store.js';
+import { AGAIN, blank, renamed } from '../lib/store.js';
 import { addPlan } from '../lib/plans.js';
 import { schoolYear, yearText } from '../components/history.js';
 import { lineOf, reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
@@ -56,7 +55,7 @@ export async function mount(el, { D, store, params }) {
     return;
   }
   await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
-  if (data.plan) { for (const t in data.plan) data.plan[t] = renamed(data.plan[t], D); if (data.room) data.room = renamed(data.room, D); }
+  if (data.plan) { const to = (g) => D.group.get(g)?.id; for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to); if (data.room) data.room = renamed(data.room, to); }
   return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
 }
 

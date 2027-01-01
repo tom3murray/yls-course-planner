@@ -208,7 +208,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
   // The rules this plan was last counted by. When they change, the page says what is different for this student (lib/degree.js).
   const stamp = () => store.update('term seen', (s) => { s.prefs.degree = { start: s.profile.start, ...degreeStamp(s.profile.start) }; });
   function refresh() {
-    const s = store.get(), was_ = s.prefs?.degree, news = reader || !s.profile.start || was_?.start !== s.profile.start ? [] : degreeNews(was_, s.profile.start); if (!reader && s.profile.start && was_?.start !== s.profile.start) return stamp(), refresh();
+    const s = store.get(), was_ = s.prefs?.degree, news = reader || !s.profile.start || was_?.start !== s.profile.start ? [] : degreeNews(was_, s.profile.start); if (!reader && s.profile.start && was_?.start !== s.profile.start) { stamp(); if (store.get().prefs.degree?.start === s.profile.start) return refresh(); } // not when this page may not save
     const key = JSON.stringify([s.plan, s.profile, s.sched, s.bids, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
     if (key === last) return; last = key;
     const { units: u, limits, rows, blank, headline, notes, papers, near, now: due, sum, wait } = reqsView(s, D), all = u.have + u.planned, open = shown;

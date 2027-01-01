@@ -1,18 +1,14 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, finish, get, isAway, plansOf } from './store.js';
+import { AT, catalog, finish, follow, get, isAway, plansOf } from './store.js';
 import { date, dayIn } from './format.js';
 
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-/** The entries of one term, with renamed courses under their new id. One that the term has already does not come twice. */
-export const renamed = (l, D) => { const now = (g) => D.group.get(g)?.id ?? g, had = new Set(l.filter((e) => e.g && now(e.g) === e.g).map((e) => e.g)); return l.filter((e) => !e.g || now(e.g) === e.g || !had.has(now(e.g))).map((e) => (e.g ? { ...e, g: now(e.g) } : e)); };
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
-  const now = (g) => D.group.get(g)?.id ?? g, boards = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
-  for (const o of [s.interest, s.notes, s.prefs.blackletter].filter(isObj)) for (const g of Object.keys(o)) { const to = now(g); if (to === g) continue; if (o === s.notes && o[to] && o[to] !== o[g]) o[to] += '\n\n' + o[g]; o[to] ??= o[g]; delete o[g]; }
-  for (const p of boards) for (const [t, l] of Object.entries(p)) if (!(t >= next && s.sched[t]?.done)) p[t] = renamed(l, D);
+  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
   for (const [t, x] of Object.entries(s.sched)) {
     if (t >= next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
     finish(s, t, D);
@@ -20,6 +16,9 @@ export function today(s, D, next = D.next) {
   return s;
 }
 const sorted = (o) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
+const hash = (text) => { let n = 5381; for (let i = 0; i < text.length; i++) n = (n * 33 + text.charCodeAt(i)) | 0; return n; };
+/** Is what is here, to the last detail, what was loaded from elsewhere? */
+export const untouched = () => read().got?.whole === hash(JSON.stringify(get()));
 /** A short number for what the student chose. What the site fills in or tidies by itself is left out, so it never counts as a change. */
 export function sumOf(s) {
   const entry = (e) => [e.g ?? e.custom, e.u, e.prof, e.tag, e.kind], filled = ([, v]) => String(v) !== '';
@@ -28,10 +27,10 @@ export function sumOf(s) {
     own ? sorted(s.interest).filter(([, v]) => v === 'no') : sorted(s.interest), sorted(s.notes), sorted(s.bids).map(([t, b]) => [t, sorted(b.status), sorted(b.order), sorted(b.skip)]).filter((x) => x.slice(1).some((l) => l.length)), own ? [] : sorted(s.prefs?.season), sorted(s.profile).filter(([k, v]) => v && !(dated && OWN.includes(k))).filter(filled)]);
   const noted = (l) => l.filter((e) => e.gr || (e.live && [e.u, e.prof, e.tag].some((v) => v != null))).map((e) => [...entry(e), e.gr]), more = [list.map((p) => sorted(p.plan).map(([t, l]) => [t, noted(l)]).filter((x) => x[1].length)), sorted(s.sched).flatMap(([t, x]) => (x.list ?? []).flatMap((l, i) => (l.paper?.length || isObj(l.backup) ? [[t, i, l.paper, sorted(l.backup)]] : []))), sorted(s.prefs?.blackletter), list.length > 1 ? list.map((p) => p.name) : [], (Array.isArray(s.prefs?.room) ? s.prefs.room : []).filter((e) => e && [e.u, e.prof, e.tag].some((v) => v != null)).map(entry)]; // came later, so it counts only where there is some, and the number of an older copy stays right
   const all = more.some((l) => l.flat().length) ? text + JSON.stringify(more) : text;
-  let n = 5381; for (let i = 0; i < all.length; i++) n = (n * 33 + all.charCodeAt(i)) | 0; return n;
+  return hash(all);
 }
 /** how: 'link' or 'file' made here, 'got' loaded here. then: the number this copy will have once its semesters are over, when the site records what was taken. That is no change of the student's. */
-export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(D && { then: sumOf(today(structuredClone(s), D, '9')) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
+export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: sumOf(today(structuredClone(s), D, '9')) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
 /** When the student last changed something in this browser, as a number, or 0 when that is not known. It travels with a copy, so that two copies can say which is newer. */
 export const changedAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
 /** What is here now is a copy that came from elsewhere, last changed at that time. */

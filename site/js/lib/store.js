@@ -22,7 +22,7 @@ const isTerm = (t) => /^\d{4}0[123]$/.test(t);
 export const MAX_PLANS = 6;
 export const planName = (n) => (typeof n === 'string' ? n.trim().slice(0, 40) : '');
 export const freeName = (n, others, k = 'name') => { let out = n; for (let i = 2; others.some((x) => x[k] === out); i++) out = `${n.slice(0, 36)} ${i}`; return out; }; 
-const planTerms = (p) => Object.fromEntries(Object.entries(keep(p, (v, k) => Array.isArray(v) && isTerm(k))).map(([t, l]) => [t, l.filter((e) => isObj(e) && (typeof e.g === 'string' || typeof e.custom === 'string'))]));
+const planTerms = (p) => Object.fromEntries(Object.entries(keep(p, (v, k) => Array.isArray(v) && isTerm(k))).map(([t, l]) => [t, l.filter((e) => isObj(e) && (typeof e.g === 'string' || typeof e.custom === 'string')).map(({ prof, ...e }) => (typeof prof === 'string' ? { ...e, prof } : e))]));
 const CREDIT = ['units', 'exp', 'graded', 'crim', 'pr', 'saw', 'sp', 'ccc', 'asOf'];
 export const cleanCredit = (c) => { const o = {}; if (!isObj(c)) return o; for (const k of ['units', 'exp', 'graded']) if (Number(c[k]) > 0) o[k] = Math.min(83, Number(c[k])); for (const k of ['crim', 'pr', 'saw', 'sp', 'ccc']) if (c[k]) o[k] = true; if (isTerm(c.asOf)) o.asOf = c.asOf; return o; };
 // Repairs whatever is in storage and keeps what is still good, and what it does not know.
@@ -87,8 +87,9 @@ export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
 const ahead = (s, t) => !!cat && t >= cat.next && !!s.sched[t]?.done;
 /** Writes the record of a term that is over into every version of the plan. Also for a copy from elsewhere (lib/copied.js). */
 export function finish(s, t, D) {
-  const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, D, p[t] ?? []).filter((e) => !(e.crn && off[e.crn] === 'wait'))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
-  const class_ = (l, e) => l.find((y) => y.g && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
+  const back = (p, { from, crn, live, ...e }) => { if (from >= D.next && !p[from]?.some((x) => x.g === e.g)) (p[from] ??= []).push(e); return false; }; // to the later term it was planned for
+  const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, D, p[t] ?? []).filter((e) => !(e.crn && off[e.crn] === 'wait') || back(p, e))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
+  const class_ = (l, e) => l.find((y) => y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); s.sched[t].done = 1; for (const p of s.plans.list) delete p.seen; // those were this term's classes
 }
 function tend(s) {
@@ -126,15 +127,19 @@ export function once(s, was, later, what) {
   return also;
 }
 // The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
+/** The entries of one term. One that the term has already under the new id does not come twice, but two classes stay two. */
+export const renamed = (l, to) => { const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e) => !moved.has(e) || !all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn))); };
+/** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. leave(t): a term that stays as it is. Returns whether anything changed. */
+export function follow(s, now, leave = () => false) {
+  let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; };
+  for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const c in x.g ?? {}) x.g[c] = to(x.g[c]) ?? x.g[c];
+  for (const o of [s.interest, s.notes, s.prefs.blackletter].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; if (o === s.notes && o[g] && o[g] !== o[old]) o[g] += '\n\n' + o[old]; o[g] ??= o[old]; delete o[old]; }
+  for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to);
+  return n > 0;
+}
 export function applyAliases(D) {
   const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
-  if (!m.size) return; const s = get(), keyed = (x) => [x.interest, x.notes, x.prefs.blackletter].filter(isObj), boards = (x) => plansOf(x).list.map((p) => Object.entries(p.plan).filter(([t]) => !ahead(x, t)).map(([t, l]) => [p.plan, t, l]));
-  if (![...keyed(s).flatMap(Object.keys), ...boards(s).flat().flatMap(([, , l]) => l).map((e) => e.g)].concat(Object.values(s.sched).flatMap((x) => Object.values(x.g ?? {}))).some((g) => m.has(g))) return;
-  update('renamed courses', (st) => {
-    for (const x of Object.values(st.sched)) for (const c in x.g ?? {}) if (m.has(x.g[c])) x.g[c] = m.get(x.g[c]);
-    for (const o of keyed(st)) for (const [old, now] of m) if (old in o) { if (o === st.notes && o[now] && o[now] !== o[old]) o[now] += '\n\n' + o[old]; o[now] ??= o[old]; delete o[old]; }
-    for (const [p, t, l] of boards(st).flat()) { for (const e of l) if (m.has(e.g)) { e.g = m.get(e.g); e.moved = 1; } p[t] = l.filter((e) => !e.moved || !l.some((x) => x !== e && x.g === e.g && !x.moved && (!x.crn || !e.crn || x.crn === e.crn))); for (const e of l) delete e.moved; }
-  });
+  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (m.size && go(structuredClone(get()))) update('renamed courses', go);
 }
 // Whether something in a saved state had to be left out because it has the wrong form.
 const lost = (r, m) => ['interest', 'notes', 'sched', 'bids', 'plan'].some((k) => r[k] != null && (!isObj(r[k]) || Object.keys(r[k]).length > Object.keys(m[k]).length)) || Object.values(r.plan ?? {}).flat().length > Object.values(m.plan).flat().length;

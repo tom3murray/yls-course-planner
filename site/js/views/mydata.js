@@ -5,7 +5,7 @@ import { decodeShare, makeBackup, readBackup } from '../lib/share.js';
 import { ROOM, isTucked, courseCount, roomOf, startOf } from '../lib/planops.js';
 import { totals } from '../lib/schedule.js';
 import { idsOf, lacks, nameAll } from '../lib/lacks.js';
-import { forgets, inApp, changedAt, dropCopy, lastCopy, markCopy, setChanged, sumOf, today } from '../lib/copied.js';
+import { forgets, inApp, changedAt, dropCopy, lastCopy, markCopy, setChanged, sumOf, today, untouched } from '../lib/copied.js';
 import { removeEvals } from '../lib/evals.js';
 import { moveBox, saveFile } from '../components/share.js';
 
@@ -23,7 +23,7 @@ export function holds(s, D) {
 }
 /** Is there anything at all in it, also what this page has no words for? */
 const isBlank = (s, store) => JSON.stringify(s) === JSON.stringify(store.migrate({ v: 1 }));
-// What was here before something else was loaded. It stays in this browser until it is brought back or everything is deleted. safe: what is here now is an unchanged copy from elsewhere, and the new one has all of it, so the older work that it replaced is worth more.
+// What was here before something else was loaded. It stays in this browser until it is brought back or everything is deleted. safe: what is here now is to the last detail a copy from elsewhere, and the new one has all of it, so the older work that it replaced is worth more.
 const BEFORE = 'yls-planner.before';
 const keepNow = (store, safe) => { try { if (safe && before()) return true; const old = localStorage.getItem(BEFORE); localStorage.setItem(BEFORE, makeBackup(store.get(), new Date(), changedAt())); try { if (old) localStorage.setItem(BEFORE + '.old', old); } catch { /* no room for a second one */ } return true; } catch { return false; } };
 const before = () => { try { const b = readBackup(localStorage.getItem(BEFORE) ?? ''); return b?.state ? b : null; } catch { return null; } };
@@ -83,7 +83,7 @@ export async function mount(el, { D, store, params }) {
     const only = (l, where) => (l.length ? [h('strong', `Only ${where}: `), `${few(l)}.`] : `Nothing that is missing ${where === 'here' ? `in ${it}` : 'here'}.`);
     confirmBox(slot, [(older || newer_) && mine && h('p.data-newer', h('strong', `${it[0].toUpperCase()}${it.slice(1)} is ${older ? 'older' : 'newer'} than what is on this device.`)),
       h('dl.data-what', h('dt', from), h('dd', last(at) || last(Date.parse(saved), 'Saved'), mine ? only(more, `in ${it}`) : `${has}.`), h('dt', 'On this device now'), h('dd', mine ? [last(here), only(gone, 'here')] : 'Nothing yet.'), mine && [h('dt', 'If you load it'), h('dd', 'It replaces what is here. This page keeps what was here, so you can bring it back.')])],
-      { text: mine ? 'Load it, and keep a copy of mine' : 'Load it on this device', calm: true, second: !safe, run: () => { if (load(state, 'Loaded.', at, { safe: still && !gone.length }) === false) return false; if (loaded) { loaded(); slot.querySelector('a').focus({ preventScroll: true }); return false; } } }, mine ? 'Leave this device as it is' : 'Not now', after);
+      { text: mine ? 'Load it, and keep a copy of mine' : 'Load it on this device', calm: true, second: !safe, run: () => { if (load(state, 'Loaded.', at, { safe: untouched() && !gone.length }) === false) return false; if (loaded) { loaded(); slot.querySelector('a').focus({ preventScroll: true }); return false; } } }, mine ? 'Leave this device as it is' : 'Not now', after);
   }
 
   // What to do here, and whether the last copy still holds everything.

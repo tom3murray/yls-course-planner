@@ -132,6 +132,7 @@ function plain(x, depth = 0) {
 // Turns untrusted JSON into a safe state object, or null if it is not planner data at all. What is saved here is repaired the same way (migrate in store.js). A file from elsewhere is also checked where the pages take a type for granted.
 export function sanitizeState(s, old) { // old: made before backups kept `live`
   if (!isObj(s) || s.v !== 1) return null;
+  if (Array.isArray(s.plans?.list) && s.plans.list.length > 60) return null; // nobody has: made to keep the browser busy
   const x = plain(s), crns = (l) => (Array.isArray(l) ? l.filter(crn) : undefined), set = (o, k, v) => { if (k in o) v === undefined ? delete o[k] : (o[k] = v); };
   for (const k of ['interest', 'notes']) for (const g of Object.keys(isObj(x[k]) ? x[k] : {})) if (!g.trim()) delete x[k][g];
   for (const t of Object.values(isObj(x.sched) ? x.sched : {})) for (const l of Array.isArray(t?.list) ? t.list : []) if (isObj(l)) { set(l, 'out', crns(l.out)); set(l, 'paper', crns(l.paper)); set(l, 'backup', isObj(l.backup) ? Object.fromEntries(Object.entries(l.backup).filter(([a, b]) => crn(a) && crn(b))) : undefined); }

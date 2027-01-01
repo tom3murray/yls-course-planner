@@ -228,6 +228,14 @@ export default {
     const one = seeded(), two = seeded(), at = Date.now() - 36e5; two.notes['federal-courts'] = 'later'; const own = { v: 1, notes: { evidence: 'only here' } }, s = await t.open({ state: own }), p = s.page, load = async (state, x) => { await t.nav(p, 'data/' + await encodeShare({ kind: 'backup', state, at: x })); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor(); };
     await s.goto(); await load(one, at); await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).click(); await p.waitForTimeout(200); assert.deepEqual((await stateOf(p)).notes, own.notes); assert.deepEqual(s.problems, []);
   },
+  async 'a small change to a loaded copy is kept too when a later copy takes its place'(t) {
+    const one = seeded(), two = seeded(), at = Date.now() - 36e5; two.notes['federal-courts'] = 'later'; const s = await t.open({ state: { v: 1, notes: { evidence: 'only here' } } }), p = s.page, load = async (state, x) => { await t.nav(p, 'data/' + await encodeShare({ kind: 'backup', state, at: x })); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor(); };
+    await s.goto(); await load(one, at); await p.evaluate(() => { const k = 'yls-planner.v1', x = JSON.parse(localStorage.getItem(k)); x.prefs = { ...x.prefs, mine: 'small' }; localStorage.setItem(k, JSON.stringify(x)); }); await p.reload(); await t.ready(p);
+    await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).click(); await p.waitForTimeout(200); const now = await stateOf(p); assert.equal(now.prefs.mine, 'small'); assert.deepEqual(now.notes, one.notes); assert.deepEqual(s.problems, []);
+  },
+  async 'a page that may not save still shows the plan of a later version'(t) {
+    const later = seeded(); later.v = 2; delete later.prefs?.degree; const s = await t.open({ state: later }); await s.goto('plan'); assert.match(await mainText(s.page), /requirements/i); assert.equal((await stateOf(s.page)).v, 2); assert.deepEqual(s.problems, []);
+  },
   async 'second visit works with the server gone'(t) {
     const own = await t.startServer();
     try {
