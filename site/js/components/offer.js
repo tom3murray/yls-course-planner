@@ -72,15 +72,20 @@ export function addPair(o, pair, ctx) {
     h('ul.offer-pairs', pair.map((x) => h('li', h('div.grow', h('strong', x.title), h('p.muted.small', `${andList(x.prof) || 'Professor not posted'}. ${meets(x.m)}. ${units(x)}`)),
       h('button.btn', { type: 'button', 'aria-label': `Add ${nameOf(x, D)}`, onClick: () => { close(); add(x); } }, 'Add'))))));
 }
-/** The classes that leave the schedule when o takes the place of ctx.swap: that class and its other half. */
-const leaving = (o, { D, store, swap }) => (swap && swap.id !== o.id ? [swap, ...halvesWith(swap, picksIn(o, D, store))] : []);
+/** Another section of the same course that is on the schedule. Nobody takes a course twice in a term, so this one would take its place. */
+const twinIn = (o, { D, store }) => { const l = picksIn(o, D, store); return l.some((x) => x.id === o.id) ? undefined : l.find((x) => x.g === o.g); };
+/** The class whose place o takes when it is added: the one the student wants to replace, or the other section. */
+export const swapFor = (o, ctx) => (o.t === ctx.D.next ? ctx.swap ?? twinIn(o, ctx) : undefined);
+/** The classes that leave the schedule then: that class and its other half. */
+const leaving = (o, ctx) => { const was = swapFor(o, ctx); return was && was.id !== o.id ? [was, ...halvesWith(was, picksIn(o, ctx.D, ctx.store))] : []; };
 export function notesOf(o, ctx, all) { // all: also what matters only once a student looks closely
   const { D, store } = ctx;
   if (o.t !== D.next) return [];
-  const s = store.get(), gone = leaving(o, ctx), mine = picksIn(o, D, store).filter((x) => x.id !== o.id && !gone.includes(x)), c = clashesWith(o, mine), twin = mine.some((x) => x.g === o.g), was = repeatOf(o, s, D), pre = was || !all ? [] : missingPre(o, s, D);
+  const s = store.get(), gone = leaving(o, ctx), others = picksIn(o, D, store).filter((x) => x.id !== o.id && x !== ctx.swap), mine = others.filter((x) => !gone.includes(x)), twin = others.some((x) => x.g === o.g), c = clashesWith(o, mine.filter((x) => x.g !== o.g)), was = repeatOf(o, s, D), exam = mine.find((x) => x.g !== o.g && examIssues([o, x]).some((e) => e.k === 'overlap')), pre = was || !all ? [] : missingPre(o, s, D);
   return [
     twin && { k: 'twin', text: 'Another section is on your schedule' },
-    !twin && c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
+    c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
+    exam && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${exam.title}` },
     s.bids[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
     was && { k: 'taken', text: `You took this in ${termLabel(was)}` },
     pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
@@ -134,9 +139,17 @@ export function wholeToggle(x, ctx, add) {
   onChange?.(o, !out);
 }
 
+/** Another section takes the place of the one on the schedule, in one step. */
+async function swapSection(o, was, ctx) {
+  const { D, store } = ctx, at = location.hash, [{ replace }, m] = await Promise.all([import('../lib/results.js'), import('../lib/bids.js')]); if (location.hash !== at || !picksIn(o, D, store).includes(was)) return;
+  const undo = store.update('schedule', (s) => replace(s, D, was, [o, otherHalf(o, D)].filter(Boolean))), next = nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, texts?.[o.crn])), who = surnames(o.prof) || `section ${o.sec}`;
+  toast(`${o.title} is now with ${who}.${next ? ` ${next}` : ''}`, { label: 'Undo', onClick: undo }); ctx.onChange?.(o, true); if (o.u2 && !chosenUnits(o, store)) askUnits(o, ctx);
+}
+
 /** ctx.said: say it in words too, where the page may not show that the class was added. ctx.swap: the class whose place it takes, and ctx.swapped what follows then. */
 export function toggle(o, ctx) {
   const { D, store, onChange, said } = ctx, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
+  const twin = !had && swapFor(o, ctx); if (twin) return swapSection(o, twin, ctx);
   if (otherHalf(o, D)) return wholeToggle(o, ctx, !had);
   const name = store.schedLabel(o.t), before = had ? [] : notesOf(o, ctx, true);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
@@ -152,10 +165,10 @@ export function toggle(o, ctx) {
   }
   onChange?.(o, !had);
 }
-export function paintAdd(btn, o, store, name, long, swap) { // swap: the class whose place it would take
+export function paintAdd(btn, o, store, name, long, swap) { // swap: the class whose place it would take (swapFor)
   const on = store.picksOf(o.t).includes(o.crn), n = store.schedLabel(o.t);
   btn.classList.toggle('is-on', on); if (long) btn.classList.toggle('primary', !on);
-  if (!on && swap) { btn.textContent = long ? `Swap with ${swap.title}` : 'Swap'; btn.setAttribute('aria-label', long ? `Swap with ${swap.title}: ${name}` : `Swap ${swap.title} for ${name}`); return; }
+  if (!on && swap) { const was = swap.g === o.g ? `${surnames(swap.prof) || 'the other'}’s section` : swap.title; btn.textContent = long ? `Swap with ${was}` : 'Swap'; btn.setAttribute('aria-label', long ? `Swap with ${was}: ${name}` : `Swap ${was} for ${name}`); return; }
   const [does, where] = on ? ['Remove', `from ${n}`] : ['Add', `to ${n}`];
   btn.textContent = long ? `${does} ${where}` : does; btn.setAttribute('aria-label', long ? `${does} ${where}: ${name}` : `${does} ${name} ${where}`); // the name starts with the words on the button
 }

@@ -75,12 +75,25 @@ function nextChance(o, D) {
   const g = D?.group?.get(o.g), ran = [...(D?.group?.get(g?.was)?.off ?? []), ...(g?.off ?? [])].map((x) => x.t), a = nextTermCode(o.t);
   return [a, nextTermCode(a)].find((t) => [1, 2].some((k) => ran.includes(t.slice(0, 4) - k + t.slice(4)))) ?? null;
 }
+// What a description says about who gets in and when: first: chosen before bidding. only: for those who were in the clinic before. asks: someone chooses. applied: they wanted something in writing.
+function gate(o, html) {
+  const text = plain(html), clinic = o.en === 'clinic';
+  return { text, clinic, asks: clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission', applied: /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text), first: clinic && /before limited.enrollment course bidding/i.test(text),
+    only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(text)) };
+}
+/** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
+export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
+/** wayIn in a few words, for a row of a list: "Applications closed, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
+export function wayTag(o, html, today = yaleDay()) {
+  if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id, early } = stageOf(o.t, today);
+  if (open) return `Apply by ${date(open, FAR)}`; if (only) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
+  if (early) return null; if (!asks) return ''; const own = ownDeadline(html, o.t);
+  return `${applied || own ? 'Applications closed' : 'Bidding is over'}${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'instructor'}`}`;
+}
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, today = yaleDay() } = {}) {
-  const { id, bid, add, results, early } = stageOf(o.t, today), text = plain(html), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), clinic = o.en === 'clinic', asks = clinic ? !/permission of (the )?instructors? (is|are) not/i.test(text) : o.en === 'permission';
-  const who = clinic ? 'the clinic' : 'the instructor', applied = /(close|last day) of the bidding period/i.test(text) || !!detectMaterials(text);
+  const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = clinic ? 'the clinic' : 'the instructor';
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
-  const only = clinic && /^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text), first = clinic && /before limited.enrollment course bidding/i.test(text);
   if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding. Ask the clinic when it ${early ? '' : 'next '}takes applications.`;
   if (only) return `Only for students who were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ' Bidding is over, so ask the clinic if you can still join.'}`;
   if (early) {

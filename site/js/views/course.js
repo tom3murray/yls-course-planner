@@ -80,7 +80,7 @@ export async function mount(el, { D, store, params }) {
   function section(o) { // where the page has several, one of them on the schedule leaves the others as they are
     const box = h('li'), names = o.prof.length > 4 ? [...o.prof.slice(0, 3).map(profLink), `${o.prof.length - 3} others`] : o.prof.map(profLink);
     box.paint = () => {
-      const on = isOn(o), f = otherHalf(o, D), had = box.contains(document.activeElement), note = !on && notesOf(o, ctx).find((n) => /overlap/i.test(n.text)), any = listed.some(isOn);
+      const on = isOn(o), f = otherHalf(o, D), had = box.contains(document.activeElement), note = !on && notesOf(o, ctx).find((n) => n.k === 'clash'), any = listed.some(isOn);
       mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), f ? [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('p', `${k}: ${x.m.length ? meets(x.m) : 'no set time'}`)) : h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')), fixed(o).length > 0 && h('p', fixed(o).join('. ') + '.'), !sameWay() && way(o) && h('p', way(o)),
         note && h('p.course-note', note.text),
         on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn', { type: 'button', onClick: () => { if (f) return wholeToggle(o, ctx, false); const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))

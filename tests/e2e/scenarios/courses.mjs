@@ -1,6 +1,7 @@
 // The Courses page: next term's classes (#/next) and every course (#/courses).
 import { assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '../helpers.mjs';
 import { fullName } from '../../../site/js/lib/planops.js';
+import { datesFor } from '../../../site/js/lib/bids.js';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, L = data.nextTerm.label;
@@ -20,10 +21,46 @@ export default {
       if (width > 500) await p.keyboard.press('Escape'); await row.getByRole('button', { name: new RegExp('^Remove ' + name) }).click(); assert.deepEqual(await picks(), []); assert.deepEqual(s.problems, []); await s.close();
     }
   },
-  async 'how to enroll: the filter finds the clinics whose rows say so, and shows apart those that say nothing'(t) {
-    const s = await t.open({ state: mine }), p = s.page; await s.goto('next/en=permission&part=clinic'); await p.getByRole('heading', { name: 'These do not say how to enroll' }).waitFor({ state: 'attached' });
+  async 'how to enroll: while bidding is ahead the filter finds the clinics whose rows say so, and shows apart those that say nothing'(t) {
+    const s = await t.open({ state: mine }), p = s.page, bid = datesFor(next).find((x) => x.id === 'bidding'); await p.clock.setFixedTime(new Date(bid.start + 'T16:00:00Z')); await s.goto('next/en=permission&part=clinic'); await p.getByRole('heading', { name: 'These do not say how to enroll' }).waitFor({ state: 'attached' });
     const l = await p.locator('.vlist-row').evaluateAll((rows) => rows.map((r) => (r.querySelector('.cpart') ?? r.querySelector('.c-size')).textContent)), cut = l.indexOf('These do not say how to enroll'), said = l.slice(0, cut).filter((x) => !/^Advanced clinics/.test(x));
-    assert.ok(said.length > 10); assert.ok(said.every((x) => /permission/i.test(x)), said.find((x) => !/permission/i.test(x))); assert.ok(l.slice(cut + 1).every((x) => /See YLS:Courses to enroll/.test(x))); await s.close();
+    assert.ok(said.length > 10); const at = /permission|Only if you were in the clinic before/i; assert.ok(said.every((x) => at.test(x)), said.find((x) => !at.test(x))); assert.ok(l.slice(cut + 1).every((x) => /See YLS:Courses to enroll|Only if you were in the clinic before/.test(x))); await s.close();
+  },
+  async 'how to enroll: once bidding is over a clinic says that applications are closed and whom to ask, and the filter asks the same'(t) {
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page, res = datesFor(next).find((x) => x.id === 'results'); await p.clock.setFixedTime(new Date(res.start + 'T16:00:00Z')); await s.goto('next/en=application&part=clinic'); await p.waitForFunction(() => location.hash === '#/next/en=permission&part=clinic');
+      await p.locator('.c-way', { hasText: /^applications closed, ask the clinic$/i }).filter({ visible: true }).first().waitFor(); const l = await p.locator('.crow').evaluateAll((rows) => rows.map((r) => r.querySelector('.c-way')?.textContent ?? r.textContent)), ok = /^(Applications closed|Bidding is over), ask the (clinic|instructor)$|^Only if you were in the clinic before$|^Students were chosen before bidding$|^Apply by /;
+      assert.ok(l.length > 20); assert.ok(l.every((x) => ok.test(x)), l.find((x) => !ok.test(x))); assert.equal(await p.getByRole('heading', { name: 'These do not say how to enroll' }).count(), 0); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'another section: what it clashes with is said before, one press puts it in the place of the other, and each leads to the other'(t) {
+    const real = (o) => o.m.length && o.en !== 'clinic' && !o.pair?.length && !o.u2 && !o.req.includes('first'), meet = (a, b) => a.m.some(([d, x, y]) => b.m.some(([e, v, z]) => d === e && x < z && v < y)); let a, b, c;
+    for (a of nextOfferings.filter(real)) if ((b = nextOfferings.find((o) => real(o) && o.g === a.g && o !== a)) && (c = nextOfferings.find((o) => real(o) && o.g !== a.g && meet(o, b) && !meet(o, a)))) break;
+    if (!b || !c) return; const words = `Another section is on your schedule, and this one clashes with ${c.title}`;
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: sched(a.crn, c.crn) }), p = s.page, row = (o) => p.locator(`article[data-id="${o.id}"]`), picks = async () => (await stateOf(p)).sched[next].list[0].picks; await s.goto('next'); await search(s).fill(b.title);
+      await row(b).getByText(words).waitFor(); const swap = row(b).locator('.cadd'); await swap.getByText('Swap', { exact: true }).or(swap.filter({ hasText: /^Swap$/ })).first().waitFor(); assert.match(await swap.getAttribute('aria-label'), /^Swap .*section for /);
+      await row(b).locator('.offer-title').click(); const d = p.locator('dialog[open]'); await d.locator('.offer-notes').getByText(`Clashes with ${c.title}.`).waitFor(); assert.match(await d.locator('.offer-main').innerText(), /^Swap with .*section$/);
+      await d.locator('.offer-other').first().click(); await d.getByRole('button', { name: /^Remove from/ }).waitFor(); assert.equal(await p.locator('dialog[open]').count(), 1); assert.match(await d.locator('.offer-other').first().innerText(), /^Also with /); await p.keyboard.press('Escape'); await d.waitFor({ state: 'detached' });
+      await swap.click(); await p.locator('.toast').getByText(`${b.title} is now with`).waitFor(); assert.deepEqual([...await picks()].sort(), [b.crn, c.crn].sort()); await row(a).getByText('Another section is on your schedule', { exact: true }).waitFor(); await p.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.deepEqual([...await picks()].sort(), [a.crn, c.crn].sort()); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'the times of every class are in full at every width, also beside the words that say why a search found it'(t) {
+    for (const width of [360, 390, 600, 761, 880, 901, 1024, 1100]) {
+      const s = await t.open({ width, height: 2400, state: mine }), p = s.page; await s.goto(''); for (const route of ['next/q=corporate', 'next/part=clinic', 'next/sort=name']) {
+        await nav(p, 'about'); await nav(p, route); await p.locator('.crow').first().waitFor(); const bad = await p.evaluate(() => [...document.querySelectorAll('.crow')].flatMap((r) => { const R = r.getBoundingClientRect(), B = r.querySelector('.cadd').getBoundingClientRect(), dy = innerWidth < 761 ? 8 : 3; return [...r.querySelectorAll('.c-when>span>span,.c-prof')].filter((e) => [...e.getClientRects()].some((x) => x.right > R.right + 1 || (x.right > B.left + 1 && x.top < B.bottom - dy && x.bottom > B.top + dy && innerWidth > 760)) || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.textContent); }));
+        assert.deepEqual(bad, [], `${width} ${route}`);
+      }
+      await s.close();
+    }
+  },
+  async 'filters on a phone: an open list stays under the title and the button, and no class before 10 is one press'(t) {
+    for (const view of ['next', 'courses']) {
+      const s = await t.open({ width: 390, height: 664, state: mine }), p = s.page; await s.goto(view); await p.locator('.cfilter-btn').tap(); const d = p.locator('dialog[open]'); await d.waitFor(); for (const b of await p.locator('[data-filter]').all()) await b.evaluate((e) => e.click());
+      const over = await p.evaluate(async () => { const d = document.querySelector('dialog'), bad = new Set(); for (let y = 0; y <= d.scrollHeight - d.clientHeight; y += 30) { d.scrollTop = y; for (const k of ['.dialog-head', '.cdone']) { const box = d.querySelector(k), r = box.getBoundingClientRect(); for (let x = r.left + 20; x < r.right - 10; x += 15) for (const at of [0.3, 0.5, 0.8]) { const e = document.elementFromPoint(x, r.top + r.height * at); if (e && !box.contains(e) && e !== d) bad.add(k + ' ' + e.className); } } } return [...bad]; }); assert.deepEqual(over, [], view);
+      if (view === 'next') { await p.getByRole('button', { name: 'Before 10, No class before 10 AM' }).evaluate((e) => e.click()); await p.locator('.cdone').tap(); await p.waitForFunction(() => location.hash === '#/next/off=600'); const early = new Set(nextOfferings.filter((o) => o.m.some((m) => m[1] < 600)).map((o) => o.id)); assert.ok(early.size); assert.ok((await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.id))).every((id) => !early.has(id))); await p.getByRole('button', { name: 'Remove filter: No class before 10 AM' }).waitFor(); }
+      assert.deepEqual(s.problems, []); await s.close();
+    }
   },
   async 'a topic: why a course was found, when its title does not show it'(t) {
     const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await search(s).fill('corporate'); assert.match(await p.locator('.crow').first().innerText(), /Business Organizations[^]*The main course on corporate law/);

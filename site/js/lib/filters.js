@@ -51,9 +51,9 @@ export function keeps(o, f, { picks = [], size, swap, planned, ways = waysIn } =
   }
   // First-term courses are assigned, not chosen, so they show only when someone searches for one.
   if (!f.q.trim() && (o.req ?? []).includes('first') && !picks.some((p) => p.id === o.id)) return false;
-  if (f.off.length && o.m.some((m) => f.off.includes(m[0]))) return false; // a class with no set time keeps every day free
+  if (f.off.length && o.m.some((m) => f.off.some((d) => (d > 7 ? m[1] < d : m[0] === d)))) return false; // days, and above 7 the minute before which nothing may start. A class with no set time keeps every day free
   if (f.plan && !planned?.(o)) return false;
-  if (f.fit && clashesWith(o, picks).length) return false;
+  if (f.fit && clashesWith(o, picks.filter((p) => !p.g || p.g !== o.g)).length) return false; // another section would take the place of the one that is there
   if (f.size.length) { const n = size?.(o), at = o.cap <= 15 ? 'small' : n != null ? bucket(n) : null; if (!f.size.includes(at)) return false; }
   if (f.units.length && !f.units.some((u) => inUnits(o, u))) return false;
   if (f.en.length && !(ways(o) ?? []).some((w) => f.en.includes(w))) return false;
