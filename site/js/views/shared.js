@@ -22,6 +22,7 @@ import { aim, coming, creditFail } from '../lib/rules.js';
 import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
 import { workLine } from '../lib/exams.js';
+import { TERM_DATES } from '../lib/dates.js';
 import { stageLine } from '../lib/bids.js';
 import { PLAN_ONLY } from '../lib/waiting.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
@@ -63,7 +64,7 @@ const previewLine = (what, href) => h('p.shared-preview.no-print', { role: 'note
 const lookOnly = (root) => root.querySelectorAll('.shared-add,.shared-copy').forEach((b) => { b.disabled = true; });
 
 function schedule(el, { D, store: own_, data, link, mark }) {
-  const { term, crns } = data, L = termLabel(term), over = term < D.next; // a finished term is a record of what the student took, so nothing is copied into it
+  const { term, crns } = data, L = termLabel(term), over = term < D.next, ended = P.isOver(term, D); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
   const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
   const gone = crns.length - list.length;
@@ -125,7 +126,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
       head),
     (isNew(store) || (bare && open)) && h('p.shared-what.no-print', isNew(store) && SITE, bare && open && ` To plan around ${data.by || 'it'}, add the classes you want to share, then your own. Compare shows when you are both free.`),
     twin && !over && h('p.shared-what.no-print', 'These are the classes of your own schedule.'),
-    over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
+    over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} ${ended ? 'is over' : 'classes are under way'}, so this schedule can be read but not copied.`),
     (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map((c) => h('li', icon('warn'), h('p', c)))),
     wk.el, h('section.next-mine', h('header', h('h2', 'Classes'), when && h('p.muted.small', when)), table), isNew(store) && h('p.muted.no-print', YOURS)));
   if (term === D.next && same() < 0 && !preview) keepFriend({ term, by: data.by, link });
@@ -134,9 +135,11 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
 
+/** Had this term begun when the link was made? Then it says what its owner took. Otherwise it was only a plan, and counts for nothing once the term has begun. */
+const knew = (data, t) => (t === data.start && !data.profile?.transfer) || (TERM_DATES[t]?.start ?? t.slice(0, 4) + (t.endsWith('03') ? '-08-25' : '-01-15')) <= (data.on ?? '2026-12-31');
 /** A student with the plan of a link, for the same checklist and counts that its owner sees. {theirs, room} */
 export function readPlan(data, D) {
-  const next = D.next, theirs = Object.assign(blank(), { unsaid: true }); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan; { const l = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean); if (l.length) theirs.sched[next] = { active: 0, list: [{ name: 'A', picks: l }] }; } // their classes of next semester, so that a clash is said here too
+  const next = D.next, theirs = Object.assign(blank(), { unsaid: true }); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = Object.fromEntries(Object.entries(data.plan).map(([t, l]) => [t, t < next && !knew(data, t) ? l.map((e) => ({ ...e, ask: 1 })) : l])); for (const t of Object.keys(data.plan)) if (t < next) theirs.sched[t] = { active: 0, done: 1, list: [{ name: 'A', picks: [] }] }; { const l = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean); if (l.length) theirs.sched[next] = { active: 0, list: [{ name: 'A', picks: l }] }; } // their classes of next semester, so that a clash is said here too
   const room = (data.room ?? []).filter((e) => !e.g || D.group.has(e.g)).map((e) => ({ ...e, season: e.season ?? (e.g ? P.seasonFor(e.g, D) : 'either') })); // a link from before the groups names no semester
   for (const e of room) if (e.g) theirs.interest[e.g] = 'want'; Object.assign(theirs.prefs, { room, season: Object.fromEntries(room.filter((e) => e.g).map((e) => [e.g, e.season])) }); // the checklist says what is on the list, as the owner's does
   return { theirs, room };
@@ -202,7 +205,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const termSays = (t, l) => { return [...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
   const column = (t) => { const l = data.plan[t] ?? [], cls = '.is-' + ({ '02': 'summer', '03': 'fall' }[t.slice(4)] ?? 'spring');
     if (!l.length) return h('section.panel.is-none' + cls, h('header', h('h3', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
-    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of ${t > next ? goal : `at least ${P.LOW}`}` : t >= next && !first(t) && P.totalUnits(l, t, D) > P.HIGH ? `, over the maximum of ${P.HIGH}` : ''}${there(t) ? ' from the other school' : t < next || first(t) ? '' : worksOfTerm(l, t, D).replace(/^./, ', $&')}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
+    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of ${t > next ? goal : `at least ${P.LOW}`}` : t >= next && !first(t) && P.totalUnits(l, t, D) > P.HIGH ? `, over the maximum of ${P.HIGH}` : ''}${there(t) ? ' from the other school' : t < next || first(t) ? '' : worksOfTerm(l, t, D).replace(/^./, ', $&')}${t < next && !knew(data, t) ? ', planned when this was shared' : ''}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
@@ -214,7 +217,7 @@ function plan(el, { D, store: own_, data, mark }) {
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', asOf(data) || 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what.no-print', SITE, canCopy && tells),
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
-    (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : any ? 'Your plan already has all of these.' : 'These terms are over, so this plan can be read but not copied.'),
+    (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that have begun are not copied.' : any ? 'Your plan already has all of these.' : 'These terms have begun, so this plan can be read but not copied.'),
     h('div.shared-plan', reqs && reqs.el, board), sheet,
     sizesNote(D) && h('p.small.muted', sizesNote(D)), terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
