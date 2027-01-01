@@ -72,3 +72,8 @@ test('two topics side by side find what answers to either', () => {
   const S = makeSearch(D), titles = (q) => S.groups(q).map((g) => g.title), both = titles('tax, immigration'); for (const q of ['tax', 'immigration']) for (const x of titles(q)) assert.ok(both.includes(x), x); assert.deepEqual(titles('tax or immigration'), both);
   assert.ok(S.offerings(D.next, 'tax, immigration').length >= S.offerings(D.next, 'tax').length); assert.ok(!S.loose('tax, immigration').has(S.groups('tax')[0]));
 });
+
+test('free seats: the answer is where they are shown, and no class is taken for the question', () => {
+  for (const q of ['which classes have free seats', 'open seats', 'seats left', 'how many spots are available', 'available seats']) assert.equal(answerTo(q, D)?.k, 'seats', q);
+  for (const o of D.byTerm.get(D.next)) assert.notEqual(answerTo(o.title, D)?.k, 'seats', o.title); assert.match(answerTo('open seats', D).text, /YLS:Courses/);
+});
