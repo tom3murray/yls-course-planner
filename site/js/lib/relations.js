@@ -1,6 +1,7 @@
 // What a course depends on: prerequisites, a first clinic, the other half of a clinic, and repeats. Pure functions, no DOM.
 // The fields come from scripts/relations.mjs (group pre, preAny, base; offering pair, yl). A missing field means none.
-import { picksOf, AGAIN } from './store.js';
+import { picksOf, AGAIN, isTransfer } from './store.js';
+import { termLabel } from './format.js';
 
 export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
 
@@ -44,17 +45,38 @@ export function halvesWith(o, list) {
   return list.filter((x) => x.crn !== o.crn && pair(o, x) && !list.some((y) => y.crn !== o.crn && y.crn !== x.crn && pair(y, x)));
 }
 const topic = (t) => t.toLowerCase().replace(/ (i|ii)$/, '').replace(/^(u\.s\.|the) /, '');
-/** The earlier term in which the student took (or placed) this course, or null. */
+// ---- THE ONE PLACE that says two courses are the same one to a student. Only what the catalog states:
+// 1. It marks both for the same required first-year subject. "Students will satisfy the Torts and Regulation graduation requirement by successfully completing this course" (Torts and Regulation), and
+//    "Students may satisfy the graduation requirement by satisfactorily completing Criminal Law and Administration or Criminal Law, but may not enroll in both courses" (Fall 2025).
+const FIRST = { torts: 'torts-and-regulation-i', crim: 'criminal-law-and-administration' };
+const needOf = (g) => Object.keys(FIRST).find((k) => g.id === FIRST[k] || g.off?.some((o) => o.req.includes(k)));
+// 2. Its description names the other one: "Students who have taken Statutory Interpretation in the Regulatory State are not eligible to take this course" (Legislation), and "this course is a substitute for the advanced course in Legislation".
+const STATED = [['legislation', 'statutory-interpretation-in-the-regulatory-state']];
+const sames = new WeakMap(); // worked out once for a catalog: group id -> what it shares with the courses that are the same
+const sameKey = (gid, D) => { let m = sames.get(D); if (!m) { sames.set(D, m = new Map()); for (const g of D.groups) { const k = needOf(g) ?? STATED.find((l) => l.includes(g.id))?.[0]; if (k) m.set(g.id, k); } } return m.get(D.group.get(gid)?.id ?? gid); };
+/** The same course as `gid` under another name that the student has in a term, the earliest first: {g, t}, or null. The first term of a student who has not listed it holds its assigned Torts or Criminal Law. */
+export function sameIn(gid, state, D) {
+  const k = sameKey(gid, D); if (!k) return null; const { start } = state.profile ?? {}, id = D.group.get(gid)?.id ?? gid, all = coursesIn(state, D);
+  const given = start && start < D.next && !isTransfer(state) && !away(state, start) && !all.some((x) => x.t === start) && (start >= '202503' ? FIRST.torts : start < '202403' && FIRST.crim); // in Fall 2024 it was either one (lib/planops.js, requiredOf)
+  return [...all, ...(given ? [{ g: given, t: start }] : [])].filter((x) => (D.group.get(x.g)?.id ?? x.g) !== id && sameKey(x.g, D) === k).sort((a, b) => a.t.localeCompare(b.t))[0] ?? null;
+}
+/** "You took Torts and Regulation I in Fall 2026", "Torts and Regulation is in your plan for Fall 2027", or '' when no other course is the same as this one. */
+export function sameWords(gid, state, D) { const x = sameIn(gid, state, D), t = x && D.group.get(x.g).title; return !x ? '' : x.t < D.next ? `You took ${t} in ${termLabel(x.t)}` : `${t} is in your plan for ${termLabel(x.t)}`; }
+/** The earlier term in which the student took (or placed) this course, or one that is the same, or null. */
 export function repeatOf(o, state, D) {
   const title = o.title ?? D.group.get(o.g)?.title ?? '';
-  if (o.yl || AGAIN.test(title)) return null;
-  return coursesIn(state, D).filter((x) => x.t < o.t && (x.g === o.g || topic(D.group.get(x.g)?.title ?? x.g) === topic(title))).map((x) => x.t).sort()[0] ?? null;
+  if (o.yl || AGAIN.test(title)) return null; const same = sameIn(o.g, state, D);
+  return [...coursesIn(state, D), same].filter((x) => x && x.t < o.t && (x === same || x.g === o.g || topic(D.group.get(x.g)?.title ?? x.g) === topic(title))).map((x) => x.t).sort()[0] ?? null;
+}
+/** For a course that meets a required first-year subject: that the student has met it, or which assigned course it stands for. '' for any other course. */
+export function needWords(g, state, D) {
+  const k = needOf(g), other = D.group.get(FIRST[k]), said = k && sameWords(g.id, state, D); return !k || g.off.at(-1)?.req.includes('first') ? '' : said ? said + ', which meets the same requirement' : other && other !== g ? `Meets the same requirement as ${other.title.replace(/ I$/, '\u00a0I')}` : '';
 }
 // Stricter than repeatOf, for suggestions only: the same subject under another heading, such as two bankruptcy or two evidence courses.
 const SIBLING = [/^(u\.s\. )?international taxation/i, /^federal income tax/i, /^criminal law|^criminal law and administration/i, /legislation|statutory interpretation/i, /^torts/i, /^(civil )?procedure( i)?$/i, /^business organizations/i, /employment (discrimination|and labor)|workplace discrimination/i, /^first amendment/i, /^property/i, /federal courts|federal jurisdiction|state courts in a federal/i, /trusts and estates/i, /^contracts/i, /^constitutional law i$/i];
 const keys = new WeakMap();
 export function subjectOf(g, D) { // two courses with the same key cover the same subject
   let m = keys.get(D); if (!m) keys.set(D, m = new Map()); if (m.has(g)) return m.get(g);
-  const t = D.group.get(g)?.title ?? g, i = /^advanced|theor|history/i.test(t) ? -1 : SIBLING.findIndex((r) => r.test(t)), k = i < 0 ? topic(t) : '#' + i; m.set(g, k); return k;
+  const t = D.group.get(g)?.title ?? g, same = sameKey(g, D), i = /^advanced|theor|history/i.test(t) ? -1 : SIBLING.findIndex((r) => r.test(t)), k = same ? '=' + same : i < 0 ? topic(t) : '#' + i; m.set(g, k); return k;
 }
 export const siblingOf = (g, others, D) => { const k = subjectOf(g, D); for (const x of others) if (x === g || subjectOf(x, D) === k) return x; return null; }; // -> the group id already taken or planned, or null

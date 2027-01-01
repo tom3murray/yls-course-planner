@@ -1,5 +1,5 @@
 // Who usually teaches a course and how many people are usually in it. Used by the course page and the long-term list, so both say the same.
-import { lastName, seasonOf, termLabel } from './format.js';
+import { lastName, seasonOf, termLabel, workWords } from './format.js';
 import { likelyTeacher, likelyWord, recentTeachers, teachers } from './profhist.js';
 import { expectedIn } from './regular.js';
 import { sizeOf, smallGroup } from './sizes.js';
@@ -33,6 +33,11 @@ export function byProfessor(g, D) {
 export function recentSizes(g, D) {
   const later = g.off.filter((o) => !isFirst(o)), all = known(later.length ? later : g.off.filter((o) => !smallGroup(o, D)), D), terms = [...new Set(all.map((x) => x.t))].sort().slice(-4);
   return all.filter((x) => terms.includes(x.t));
+}
+/** "exam", "paper", "short papers": what most of its classes ask for, those of this semester when there are any, and of equals the latest. '' for none. */
+export function usualWork(off, s) {
+  const here = off.filter((o) => seasonOf(o.t) === s), n = new Map(); for (const o of [...(here.length ? here : off)].reverse()) { const w = workWords(o); n.set(w, (n.get(w) ?? 0) + 1); }
+  const w = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; return !w || w === 'None' ? '' : w.toLowerCase();
 }
 const isFirst = (o) => !!o.req?.includes('first');
 const range = (ns) => { const lo = Math.min(...ns), hi = Math.max(...ns); return lo === hi ? String(lo) : `${lo} to ${hi}`; };

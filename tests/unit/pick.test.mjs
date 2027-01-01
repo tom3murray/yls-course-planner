@@ -1,7 +1,7 @@
 // The requirement picker: one line per course, regular ones first, and what is chosen (site/js/components/pick.js, reqs.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
-import { lines, inOrder, oftenWords } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, summary, clinicKey } from '../../site/js/components/reqs.js';
+import { lines, inOrder, oftenWords, worth } from '../../site/js/components/pick.js'; import { linedUp, linedText, covered, summary, clinicKey } from '../../site/js/components/reqs.js';
 import { audit, wantedFor } from '../../site/js/lib/requirements.js'; import { regularity } from '../../site/js/lib/regular.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'], falls = ['202303', '202403', '202503', '202603'], springs = ['202401', '202501', '202601', '202701'];
 const defs = { 'housing-seminar': ['Housing Clinic: Seminar', springs, { u: 2, en: 'clinic' }], 'housing-field': ['Housing Clinic: Fieldwork', springs, { u: 2, en: 'clinic' }], 'adv-housing': ['Advanced Housing Clinic: Seminar', springs, { u: 1, en: 'clinic' }],
@@ -52,4 +52,11 @@ test('the summary counts every line once', () => {
 test('regular means a semester one can count on', () => {
   const of = (...ts) => regularity({ off: ts.map((t) => ({ t })) }, D).regular;
   assert.equal(of('202401', '202503', '202701'), false, 'three years, but no semester to plan for'); assert.equal(of('202503', '202603'), true, 'the last two falls'); assert.equal(of('202303', '202403', '202503'), true); assert.equal(of('202303', '202501', '202601', '202603'), true, 'every year'); assert.equal(of('202601'), false);
+});
+test('suggestions: what the degree still needs rises as the terms run out, and an advanced, one-unit or permission course waits', () => {
+  const mk = (title, x) => { const id = title.toLowerCase(); return { g: { id, title, fc: { fall: .8, spring: .05 }, off: falls.map((t) => ({ t, g: id, title, u: 3, cap: 60, prof: ['Ann Bell'], req: [], en: 'open', ...x })) } }; };
+  const at = (v, left, ...ids) => worth(v, { D, state: blank(), season: 'fall', term: '', left, counts: ids.map((id) => ({ id })) }), core = mk('Shipping Law'), ethics = mk('Lawyer Ethics', { cap: 10, req: ['pr'] });
+  assert.ok(at(core, 4) > at(ethics, 4, 'pr')); assert.ok(at(core, 1) < at(ethics, 1, 'pr'));
+  for (const v of [mk('Advanced Shipping Law'), mk('Shipping Law', { u: 1 }), mk('Shipping Law', { en: 'permission' })]) assert.ok(at(v, 4) < at(core, 4));
+  assert.ok(worth(core, { D, state: blank(), season: 'spring', left: 4 }) < at(core, 4), 'and the semester counts');
 });

@@ -10,7 +10,8 @@ import { whoIn } from '../lib/usual.js';
 import { stageLine } from '../lib/bids.js';
 import { historyGrid } from './history.js';
 import { openPlan, planned, planWords, wayLine } from './addplan.js';
-import { YEARLONG } from '../lib/relations.js';
+import { YEARLONG, needWords } from '../lib/relations.js';
+import { get as read } from '../lib/store.js';
 import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
@@ -25,11 +26,8 @@ export function usualLine(g, D) {
 /** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the instructor’s permission. You cannot drop it once you enroll." '' when nothing is special.
  *  how: what a clinic's description says of it (howIn in components/offer.js). */
 export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permission' ? 'Needs the instructor’s permission' : o.en === 'clinic' && how, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !g.yl && YEARLONG, sameNeed(g, D)].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
-/** Torts and Regulation beside Torts and Regulation I: the catalog says that the first also satisfies the "Torts and Regulation graduation requirement", which the second is the first-term class for. '' for any other course. */
-export function sameNeed(g, D) {
-  const need = (x) => /^torts and regulation/i.test(x.title), first = (x) => x.off.at(-1)?.req?.includes('first'); if (!need(g) || first(g)) return '';
-  const other = D.groups.find((x) => x !== g && need(x) && first(x)); return other ? `Meets the same requirement as ${other.title.replace(/ I$/, "\u00a0I")}` : '';
-}
+/** Torts and Regulation beside Torts and Regulation I: needWords() in lib/relations.js. */
+export const sameNeed = (g, D) => needWords(g, read(), D);
 /** What to expect of the next fall and spring that the catalog does not reach, in one line: "Our estimate: likely in Fall 2027 with Jolls, and in Spring 2028 with Parrillo." '' for a course that was divided, since its parts go on. */
 export function aheadLine(g, D) {
   if (D.groups.some((x) => x.was === g.id)) return ''; const a = nextTermCode(D.next), both = [a, nextTermCode(a)]; let said = '';
