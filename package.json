@@ -8,6 +8,7 @@
     "build": "node scripts/build-data.mjs",
     "test": "node --import ./tests/clock.mjs --test \"tests/unit/*.test.mjs\"",
     "later": "node scripts/later.mjs",
+    "future": "node tests/future/run.mjs",
     "e2e": "node tests/e2e/run.mjs",
     "check": "node scripts/check.mjs",
     "serve": "node scripts/serve.mjs"
