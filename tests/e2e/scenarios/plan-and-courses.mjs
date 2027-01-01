@@ -49,13 +49,13 @@ export default {
     await s.page.locator(`article[data-id="${a.id}"]`).getByRole('button', { name: /^Add .* to my schedule/ }).click();
     await nav(s.page, 'plan');
     assert.ok((await spring.innerText()).includes(a.title), 'the board shows what is on the schedule'); assert.ok(titles((await byTerm(s.page))[next]).includes(a.g));
-    assert.match(await spring.innerText(), /From my schedule/); assert.ok(await spring.getByRole('link', { name: 'Change it' }).isVisible());
+    assert.match(await spring.innerText(), /From my schedule/); assert.ok(await spring.getByRole('link', { name: 'Edit schedule' }).isVisible());
   },
   async 'a requirement asks which course, not when: it goes on Want to take and shows as lined up'(t) {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
       const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' } } }); await s.goto('plan');
       const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
-      if (width < 700) await row(/\d open/).click();
+      if (width < 700) await row(/\d still needed/).click();
       await row(/^Criminal Law One course/).click(); await dlg.getByRole('heading', { name: 'Offered regularly' }).waitFor();
       assert.doesNotMatch(await dlg.innerText(), /When will you/); assert.equal(await dlg.getByRole('button', { name: /^(Fall|Spring) 20/ }).count(), 0, 'no term to choose');
       await dlg.getByRole('button', { name: 'Add Criminal Law and Administration' }).click(); assert.match(await dlg.innerText(), /In Want to take, either semester/);
@@ -82,7 +82,7 @@ export default {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202403', grad: next }, plan } }); await s.goto('plan');
       const reqs = s.page.getByRole('region', { name: 'Degree requirements' }), dlg = s.page.getByRole('dialog'), row = (n) => reqs.getByRole('button', { name: n });
-      if (width < 700) await row(/\d open/).click();
+      if (width < 700) await row(/\d still needed/).click();
       if (width > 700) assert.equal(await row(/^Experiential units Done/).count(), 0, 'what is done waits in a fold'); await row(/^Done/).click();
       await row(/^Experiential units Done/).click(); await dlg.getByRole('button', { name: /^Count Lowenstein .* for professional responsibility/ }).click(); await dlg.getByRole('button', { name: /^Count Lowenstein .* for experiential units/ }).waitFor(); await dlg.getByRole('button', { name: 'Close' }).click(); await closed(s.page);
       await row(/^Professional responsibility Done/).waitFor(); await row(/^Experiential units 4 more units/).waitFor();
@@ -156,12 +156,12 @@ export default {
   async 'a class of next semester can be moved out of the plan and removed from its sheet, and dragged between semesters'(t) {
     const o = data.group.get('evidence').off.find((x) => x.t === next), s = await t.open({ width: 1440, height: 1100, state: { ...OLD, interest: { antitrust: 'want' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [o.crn] }] } } } }); await s.goto('plan');
     const { mouse } = s.page, spring = s.page.getByRole('region', { name: data.nextTerm.label }), dlg = s.page.getByRole('dialog'), group = (n) => s.page.getByRole('region', { name: `Want to take: ${n}` }), picks = async () => { const x = (await stateOf(s.page)).sched[next]; return x.list[x.active].picks; }, card = spring.getByRole('button', { name: /^Evidence/ });
-    await card.click(); await dlg.getByRole('button', { name: 'Any spring' }).click(); await closed(s.page); assert.deepEqual(await picks(), []); assert.match(await group('Spring').innerText(), /Evidence/); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(), [o.crn]);
+    await card.click(); assert.equal(await dlg.getByRole('button', { name: 'Any spring' }).count(), 0, 'the class first'); await dlg.getByRole('button', { name: 'Move to another term' }).click(); await dlg.getByRole('button', { name: 'Any spring' }).click(); await closed(s.page); assert.deepEqual(await picks(), []); assert.match(await group('Spring').innerText(), /Evidence/); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(), [o.crn]);
     await card.click(); await dlg.getByRole('button', { name: 'Remove from my schedule' }).click(); await closed(s.page); assert.deepEqual(await picks(), []); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(), [o.crn]);
     const drag = async (from, to) => { const a = await from.boundingBox(), b = await to.boundingBox(); await mouse.move(a.x + 40, a.y + 10); await mouse.down(); await mouse.move(a.x + 50, a.y + 14); await mouse.move(b.x + 60, b.y + b.height - 12, { steps: 5 }); await mouse.up(); };
     await drag(card, group('Fall')); assert.deepEqual(await picks(), []); assert.match(await group('Fall').innerText(), /Evidence/); assert.equal((await stateOf(s.page)).prefs.season.evidence, 'fall');
     await drag(group('Fall').getByRole('button', { name: /^Evidence/ }), group('Either')); assert.match(await group('Either').innerText(), /Antitrust[^]*Evidence/); await drag(group('Either').getByRole('button', { name: /^Evidence/ }), spring); assert.deepEqual(await picks(), [o.crn], 'and back on the schedule');
-    const toast = await s.page.locator('.toast').boundingBox(), list = await s.page.getByRole('region', { name: 'Want to take', exact: true }).boundingBox(); assert.ok(toast.x + toast.width <= list.x, 'the message does not cover the list');
+    const toast = await s.page.locator('.toast').boundingBox(), bar = await s.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h'))); assert.ok(toast.y + toast.height <= bar + 1, 'the message covers nothing of the page');
   },
   async 'every past offering shows all its facts on the course page, and the details name each term, professor and enrollment'(t) {
     const g = data.groups.map((x) => data.group.get(x.id)).filter((x) => x.off.filter((o) => o.t === next).length === 1 && x.off.some((o) => sizes[o.t]?.[o.crn]?.[0] > 15 && o.t >= '202503' && o.ev && o.prof.length)).sort((x, y) => y.off.length - x.off.length)[0];
@@ -298,7 +298,7 @@ export default {
     await fall.getByRole('button', { name: /^My paper/ }).click(); await dlg.getByLabel('Supervisor').fill('Paper Person'); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.match(await fall.innerText(), /Supervisor: Paper Person/); assert.doesNotMatch(await fall.innerText(), /estimate/, 'the card stays short');
     await s.page.emulateMedia({ media: 'print' }); const paper = await mainText(s.page); for (const x of [/Hoping for Some Professor/, /Supervisor: Paper Person/, / in fall \(estimate\)/, /Want to take[^]*Evidence[^]*Hoping for Hoped Person[^]*Copyright Law/]) assert.match(paper, x); await s.page.emulateMedia({ media: 'screen' });
     await s.page.getByRole('button', { name: 'Share plan' }).click(); const url = await dlg.locator('input[readonly]').inputValue(), b = await t.open(); await b.goto(url.split('#/')[1]); const text = await mainText(b.page);
-    for (const x of [/Hoping for Some Professor/, /Supervisor: Paper Person/, / in fall \(estimate\)/, /Want to take[^]*Evidence[^]*Hoping for Hoped Person[^]*Copyright Law/]) assert.match(text, x);
+    for (const x of [/Hoping for Some Professor/, /Supervisor: Paper Person/, /Want to take[^]*Evidence[^]*Hoping for Hoped Person[^]*Copyright Law[^]*Ellen Goodman, \d+/]) assert.match(text, x);
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click(); await b.page.getByText(/joined your list “Want to take”/).waitFor(); assert.deepEqual((await stateOf(b.page)).prefs.room.map((e) => e.g), ['evidence', 'copyright-law']);
     await b.page.getByRole('button', { name: 'Undo' }).click(); assert.equal((await stateOf(b.page)).prefs.room, undefined);
   },

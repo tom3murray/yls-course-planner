@@ -2,7 +2,7 @@
 // in the semester the catalog suggests. Its sheet shows both semesters side by side, and below them the years.
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { get as read } from '../lib/store.js';
-import { termLabel, seasonOf, lastName } from '../lib/format.js';
+import { termLabel, seasonOf, lastName, meets } from '../lib/format.js';
 import { regularity, regularWords } from '../lib/regular.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { whoIn, neverRan } from '../lib/usual.js';
@@ -48,13 +48,14 @@ export function whoLine(g, season, D, term) {
 }
 /** The one question of the sheet: fall, spring or either, and a year when the student knows it. Each semester says who usually teaches the course then and how many enroll
  *  with them, which is what one chooses by, and its own terms stand under that. on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open.
- *  secs: the classes listed for next semester. put(term, crn). */
-export function whenChoice(g, D, { on, terms, secs = [], crn, any, put }) {
+ *  secs: the classes listed for next semester. put(term, crn). hope: {name, pick(name)}, to choose a professor by name where there are several. */
+export function whenChoice(g, D, { on, terms, secs = [], crn, any, put, hope }) {
   const r = regularity(g, D), next = termLabel(D.next);
   const say = (s) => {
     const ran = r[s], w = whoTeaches(g, s, D);
     if (!w) return [h('span', `${neverRan(s, D)}.`)];
-    const often = h('span.muted', ran.ran === ran.of ? `Offered every ${s}` : `Offered ${ran.ran} of the last ${ran.of} ${s}s`), row = (x) => h('span', h('b', x.text), x.size && `, ${x.size}`);
+    const often = h('span.muted', ran.ran === ran.of ? `Offered every ${s}` : `Offered ${ran.ran} of the last ${ran.of} ${s}s`), mine = (x) => x.names.length === 1 && hope?.name === x.names[0],
+      row = (x) => h('span', hope && x.names.length === 1 ? h('button.btn.plan-name', { type: 'button', 'aria-pressed': String(mine(x)), 'data-k': `hope ${s} ${x.names[0]}`, onClick: () => hope.pick(mine(x) ? '' : x.names[0]) }, x.text) : h('b', x.text), x.size && `, ${x.size}`, mine(x) && h('span.muted', ' (hoping for)'));
     if (w.kind === 'many') return [h('span', w.listed ? `Listed for ${next} with several professors` : 'Several professors, each with their own class'), w.size && h('span', w.size), often];
     if (w.people.length === 1) { const [x] = w.people; return [h('span', w.kind === 'listed' ? `${next}: ` : `${w.word} `, h('b', x.text)), w.size && h('span', w.size), often]; }
     if (!w.people.length) return [h('span', w.listed ? `Listed for ${next}, professor not posted` : 'Professor not known'), w.size && h('span', w.size), often];
@@ -69,10 +70,10 @@ export function whenChoice(g, D, { on, terms, secs = [], crn, any, put }) {
 }
 
 let opening = false; // a double click must not open it twice
-/** extra: { undos, low(redraw) }, what My plan adds to the sheet. */
+/** extra: { undos, low(redraw), hope(redraw) }, what My plan adds to the sheet. */
 export function openPlan(g, { D, store, extra }) {
   if (opening) return; opening = true;
-  const S = () => store.get(), body = h('div.stack.plan-edit'), undos = extra?.undos ?? []; let close;
+  const S = () => store.get(), body = h('div.stack.plan-edit'), undos = extra?.undos ?? []; let close, moving = false;
   const without = (s, keep) => { // takes it out of every term but one, and from the courses without a term
     const was = P.leaveRoom(s, g.id, D);
     for (const t of planned(g.id, { D, store: { get: () => s } }).terms) if (t !== keep) N.edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.g !== g.id)); });
@@ -92,15 +93,18 @@ export function openPlan(g, { D, store, extra }) {
   function draw() {
     const key = document.activeElement?.dataset?.k, s = S(), at = planned(g.id, { D, store });
     const open = store.termsOf().filter((t) => t >= D.next && !P.isAway(s, t) && !(t === s.profile.start && !P.isTransfer(s))), now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id);
-    mountIn(body, whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: s.profile.start ? open : [], secs: P.sections(g.id, D.next, D), crn: now?.crn, any: want, put }),
+    const next = at.terms[0] === D.next, o = next && P.offeringOf(now, D.next, D), foot = h('div.plan-edit-foot', (at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: () => done(next ? `${g.title} removed from ${NOUN.schedule(D)}.` : `${g.title} removed.`, (x) => without(x)) }, next ? `Remove from my schedule${at.terms.length > 1 ? ' and plan' : ''}` : 'Remove from plan'), h('span.grow'), h('button.btn.primary', { type: 'button', onClick: () => close() }, 'Done'));
+    if (next && !moving) return mountIn(body, h('p', h('span.muted', `On ${NOUN.schedule(D)}`), h('br'), h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && [h('br'), meets(o.m)]),
+      h('div', h('button.btn', { type: 'button', onClick: () => { moving = true; draw(); body.querySelector('.plan-terms button')?.focus(); } }, 'Move to another term')), foot);
+    mountIn(body, whenChoice(g, D, { on: at.room ? at.season : at.terms[0], terms: s.profile.start ? open.filter((t) => !next || t !== D.next) : [], secs: P.sections(g.id, D.next, D), crn: now?.crn, any: want, put, hope: at.room && extra?.hope?.(draw) }),
       !s.profile.start && h('p.muted', 'To pick a year, ', h('button.btn.link', { type: 'button', onClick: dates }, 'choose your class'), '.'),
       s.profile.start && !open.some((t) => t > D.next || P.sections(g.id, t, D).length) && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')),
       extra?.low?.(draw),
-      h('div.plan-edit-foot', (at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: () => done(at.terms[0] === D.next ? `${g.title} removed from ${NOUN.schedule(D)}.` : `${g.title} removed.`, (x) => without(x)) }, at.terms[0] === D.next ? 'Remove from my schedule and plan' : 'Remove from plan'), h('span.grow'), h('button.btn.primary', { type: 'button', onClick: () => close() }, 'Done')));
+      foot);
     if (key) body.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
   }
   try { draw(); close = dialog(g.title, body, { wide: false }); } finally { opening = false; }
-  const dlg = body.closest('dialog'); dlg.classList.add('plan-dlg'); (body.querySelector('[aria-pressed=true]') ?? body.querySelector('button')).focus();
+  const dlg = body.closest('dialog'); dlg.classList.add('plan-dlg'); (body.querySelector('[aria-pressed=true]:not(.plan-name)') ?? body.querySelector('button')).focus();
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && body.isConnected) draw(); });
   const off = store.subscribe((_, what) => { if (what === 'other tab') draw(); });
   dlg.addEventListener('close', () => { off(); if (!undos.length) return; const at = planned(g.id, { D, store }); toast(at.room ? `${g.title}: ${P.SEASON[at.season]} in ${P.ROOM}.` : `Saved your changes to ${g.title}.`, { label: 'Undo', onClick: () => { for (const u of undos.reverse()) u(); } }); });

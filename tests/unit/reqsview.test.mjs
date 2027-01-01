@@ -35,8 +35,12 @@ test('the number still to plan is the number of open lines, and a passed deadlin
   const y = +start.slice(0, 4), third = { start: y - 2 + '03', grad: D.next }, plan = Object.fromEntries([`${y - 1}01`, `${y - 1}03`, `${y}01`, `${y}03`].map((t) => [t, [{ g: null, custom: 'A class', kind: 'class', u: 12 }]]));
   for (const [s, gone] of [[state({}, third), false], [state(plan, third), true], [state(), false]]) {
     const v = reqsView(s, D), saw = v.rows.find((i) => i.id === 'saw'); assert.equal(v.left.length + v.over.length, v.rows.filter((i) => ['short', 'over'].includes(i.status)).length);
-    assert.equal(saw.late, gone); assert.equal(/was due/.test(saw.sub), gone); assert.equal(!!v.papers?.late, gone); if (gone) assert.match(saw.help, /If you finished one, count it below\. If not, ask the registrar now/);
+    assert.equal(saw.late, gone); assert.equal(/was due/.test(saw.sub), gone); assert.equal(!!v.papers?.late, gone); if (gone) assert.match(saw.help, /Written already\? Count it or mark it as done below\. If not, ask the registrar/);
   }
+});
+test('a finished second term asks for a class of that term, and nothing wanted counts for it', () => {
+  const y = +start.slice(0, 4), t = `${y}01`, s = state({ [t]: [{ g: null, custom: 'A graded class', kind: 'outside', u: 8 }] }, { start: `${y - 1}03`, grad: `${y + 2}01` });
+  const i = reqsView(s, D).rows.find((x) => x.id === 'graded2'); assert.equal(i.term, t); assert.equal(i.lined, undefined); assert.match(i.name, /^Graded units in Spring/); assert.match(missing(i), /^Add another Spring \d+ course$/);
 });
 test('an open line says what is missing in a few words', () => {
   const v = reqsView(state(), D), of = (x, id) => missing(x.rows.find((i) => i.id === id));
