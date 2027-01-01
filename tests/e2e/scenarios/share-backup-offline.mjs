@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { assert, data, seeded, next, nextOfferings, stateOf, mainText } from '../helpers.mjs';
-import { encodeShare } from '../../../site/js/lib/share.js';
+import { encodeShare, makeBackup } from '../../../site/js/lib/share.js';
+import { advance, rng } from '../../unit/lifetime/world.mjs';
 
 async function shareLink(s) {
   const input = s.page.getByRole('dialog').locator('input[readonly]').first();
@@ -10,6 +11,14 @@ async function shareLink(s) {
 }
 const activePicks = (st) => [...st.sched[next].list[st.sched[next].active].picks].sort();
 
+// The site some semesters later, in this browser only. cut: how many semesters its list still covers.
+async function inLater(s, n, cut = 99) {
+  let c = JSON.parse(await readFile(new URL('../../../site/data/core.json', import.meta.url), 'utf8')); const r = rng(7); for (let i = 0; i < n; i++) c = advance(c, r);
+  const from = c.terms.map((t) => t.code).sort().at(-cut) ?? ''; c.terms = c.terms.filter((t) => t.code >= from); c.offerings = c.offerings.filter((o) => o.t >= from); const has = new Set(c.offerings.map((o) => o.g)); c.groups = c.groups.filter((g) => has.has(g.id));
+  for (const x of [...c.groups, ...c.profs]) { delete x.off; delete x.offered; } for (const o of c.offerings) delete o.id; const body = JSON.stringify(c);
+  for (const f of ['core', 'next']) await s.page.route(`**/data/${f}.json`, (x) => x.fulfill({ contentType: 'application/json', body })); await s.page.route('**/data/desc-*.json', (x) => x.fulfill({ contentType: 'application/json', body: '{}' })); return c.next;
+}
+const plainClass = nextOfferings.find((o) => o.m.length && !o.pair && !o.yl);
 export default {
   async 'schedule share link opens in a fresh browser and copies'(t) {
     const a = await t.open({ state: seeded() });
@@ -186,6 +195,38 @@ export default {
     const got = await stateOf(b.page), want = seeded();
     for (const [term, x] of Object.entries(want.sched)) { const { g, c, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
     for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
+  },
+  async 'a device link and a backup whose semester is over still load, as what was taken'(t) {
+    const state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [plainClass.crn] }], g: { [plainClass.crn]: plainClass.g } } } }, link = 'data/' + await encodeShare({ kind: 'backup', state });
+    for (const n of [1, 8]) {
+      const s = await t.open({ width: n > 1 ? 390 : 1280, height: 844 }), p = s.page; await inLater(s, n, 8); await s.goto(link); assert.match(await mainText(p), /In your link\s+1 course taken\./); await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor();
+      const now = await stateOf(p); assert.deepEqual(now.sched[next].list[0].picks, [plainClass.crn]); assert.equal(now.plan[next][0].crn, plainClass.crn); assert.equal(now.sched[next].done, 1); assert.deepEqual(s.problems, []); await s.close();
+    }
+    const s = await t.open(), p = s.page; await s.goto('data'); const put = (text) => p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await put(makeBackup({ v: 1, profile: { start: '202603', grad: '202901' } })); await p.getByText('your class year.').waitFor(); await put(makeBackup({ v: 1 })); await p.getByText('so there is nothing to load').waitFor();
+  },
+  async 'a link or file from a newer version of the site says so, changes nothing, and a reload tries it again'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page, raw = (v) => '0' + Buffer.from(JSON.stringify(v)).toString('base64url'), saved = () => p.evaluate(() => localStorage.getItem('yls-planner.v1')); await s.goto(); const was = await saved();
+    await t.nav(p, 'data/' + raw(['b', { v: 2, plan: {} }, 2])); await p.getByText('was made with a newer version of this site').waitFor(); assert.match(await p.evaluate(() => location.hash), /^#\/data\/0/, 'the link stays for the reload'); assert.equal(await p.getByRole('button', { name: /^Load it/ }).count(), 0);
+    await t.nav(p, 'data'); await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'yls-course-planner', format: 9, state: { v: 1 } })) }); await p.getByText('This backup was made with a newer version of this site').waitFor();
+    await t.nav(p, 's/' + raw(['x', 1])); await p.getByRole('heading', { name: 'This link is from a newer version of this site' }).waitFor(); await p.getByRole('button', { name: 'Reload' }).waitFor(); assert.equal(await saved(), was); assert.deepEqual(s.problems, []);
+  },
+  async 'years later a schedule link still names its classes, and never shows another one under the same number'(t) {
+    const l = nextOfferings.filter((o) => o.m.length && !o.pair && !o.yl).slice(0, 3), o = { kind: 'schedule', term: next, crns: l.map((x) => x.crn), by: 'Maya', on: '2027-01-02' }, ids = Object.fromEntries(l.map((x) => [x.crn, x.g]));
+    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844 }), p = s.page; await inLater(s, 20, 6); await s.goto('s/' + await encodeShare({ ...o, ids })); const text = await mainText(p); assert.match(text, /Maya’s Spring 2027 schedule\s+As shared on January 2, 2027\.\s+Spring 2027 is over, and this site no longer has its course list\./); assert.equal(await p.locator('.shared li').count(), 3); assert.doesNotMatch(text, /Course no longer/);
+      await t.nav(p, 's/' + await encodeShare(o)); assert.match(await mainText(p), /The link has 3 classes, without their names\./); await t.nav(p, 's/' + await encodeShare({ kind: 'plan', start: '202603', grad: '202901', plan: { [next]: [{ g: l[0].g, crn: l[0].crn }], 202703: [{ g: 'a-course-that-left' }] }, room: [{ g: 'the-law-of-the-moon', season: 'fall' }] }));
+      await p.getByText('A Course That Left').first().waitFor(); await p.getByText('no longer in the catalog: The Law of the Moon.').waitFor(); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close(); }
+    const s = await t.open(); await s.goto('s/' + await encodeShare({ ...o, ids: { ...ids, [l[0].crn]: 'the-law-of-the-moon' } })); await s.page.getByText('The Law of the Moon is no longer in the catalog.').waitFor(); assert.equal(await s.page.locator('.classes > li').count(), 2);
+    await t.nav(s.page, 's/' + await encodeShare({ ...o, term: '202703' })); await s.page.getByText('does not have the classes of Fall 2027 yet').waitFor();
+  },
+  async 'a link opens in a browser that cannot unpack by itself, and a wrong clock never calls a copy older'(t) {
+    const a = await t.open({ state: seeded() }), at = Date.now(), link = 'data/' + await encodeShare({ kind: 'backup', state: seeded(), at }); assert.match(link, /^data\/1/); await a.close();
+    const s = await t.open(), p = s.page; await s.context.addInitScript(() => { delete window.DecompressionStream; delete window.CompressionStream; }); await s.goto(link); await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor(); assert.deepEqual((await stateOf(p)).notes, seeded().notes); assert.deepEqual(s.problems, []);
+    const own = seeded(); own.notes = { evidence: 'mine' }; for (const wrong of [at + 400 * 864e5, at - 3000 * 864e5]) { const c = await t.open({ state: own }); await c.goto(); await c.page.evaluate((x) => localStorage.setItem('yls-planner.v1.at', x), wrong); if (wrong < at) await c.page.clock.setFixedTime(wrong); await c.goto(link); const text = await mainText(c.page); assert.match(text, /On this device now/); assert.doesNotMatch(text, /is (older|newer) than/); await c.close(); }
+  },
+  async 'what was here first is kept when a later copy of the same link takes the place of an earlier one'(t) {
+    const one = seeded(), two = seeded(), at = Date.now() - 36e5; two.notes['federal-courts'] = 'later'; const own = { v: 1, notes: { evidence: 'only here' } }, s = await t.open({ state: own }), p = s.page, load = async (state, x) => { await t.nav(p, 'data/' + await encodeShare({ kind: 'backup', state, at: x })); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor(); };
+    await s.goto(); await load(one, at); await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).click(); await p.waitForTimeout(200); assert.deepEqual((await stateOf(p)).notes, own.notes); assert.deepEqual(s.problems, []);
   },
   async 'second visit works with the server gone'(t) {
     const own = await t.startServer();

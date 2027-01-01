@@ -9,10 +9,11 @@ import { audit } from '../lib/requirements.js';
 import { countsAs, shownNotes } from '../lib/plannotes.js';
 import { reqsSheet } from '../components/reqssheet.js';
 import { loadDesc } from '../lib/data.js';
-import { edit, entriesOf } from '../lib/nextterm.js';
+import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { decodeShare } from '../lib/share.js';
-import { loadOld } from '../lib/old.js';
+import { nameAll } from '../lib/lacks.js';
+import { renamed } from '../lib/copied.js';
 import { keepFriend } from '../lib/friend.js';
 import { AGAIN, blank } from '../lib/store.js';
 import { addPlan } from '../lib/plans.js';
@@ -49,11 +50,13 @@ const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 
 export async function mount(el, { D, store, params }) {
   const data = await decodeShare(params[0]);
+  if (data?.kind === 'newer') return void mountIn(el, h('div.page.shared', h('h1', 'This link is from a newer version of this site'), h('p', 'This page is still the older one. Reload it to open the link.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload')));
   if (!data || data.kind === 'backup') {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
-  if (data.plan) await loadOld(D, Object.values(data.plan).flat().map((e) => !e.custom && e.g));
+  await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
+  if (data.plan) { for (const t in data.plan) data.plan[t] = renamed(data.plan[t], D); if (data.room) data.room = renamed(data.room, D); }
   return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
 }
 
@@ -62,12 +65,20 @@ const stranger = (store) => { const s = { ...blank(), notes: store.get().notes }
 const previewLine = (what, href) => h('p.shared-preview.no-print', { role: 'note' }, h('strong', 'Preview. '), `This is what someone new to the site sees. ${what} `, h('a', { href }, href === '#/' ? 'Back to my schedule' : 'Back to my plan'));
 const lookOnly = (root) => root.querySelectorAll('.shared-add,.shared-copy').forEach((b) => { b.disabled = true; });
 
+/** The classes of a schedule link: those that this catalog has, and the others by name where the link says it. A number that now belongs to another course is not the class that was sent. */
+export function classesOf({ term, crns, ids = {} }, D) {
+  const at = (c) => { const o = D.offering.get(`${term}-${c}`); return o && (!ids[c] || P.canonical(ids[c], D) === o.g) ? o : null; }, lost = crns.filter((c) => !at(c));
+  return { list: crns.map(at).filter(Boolean), lost, names: lost.filter((c) => ids[c]).map((c) => P.titleOf({ g: ids[c] }, D)) };
+}
 function schedule(el, { D, store: own_, data, link, mark }) {
   const { term, crns } = data, L = termLabel(term), over = term < D.next; // a finished term is a record of what the student took, so nothing is copied into it
-  const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
+  const { list, lost, names } = classesOf(data, D);
   const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
-  const gone = crns.length - list.length;
-  if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
+  const gone = lost.length, still = names.length === gone ? `${andList(names)} ${gone === 1 ? 'is' : 'are'} no longer in the catalog.` : `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`;
+  if (!list.length) { // the whole semester may have left the site, or this page may be older than the link
+    const listed = D.term.has(term), ahead = !listed && !over; mountIn(el, h('div.page.shared', h('h1', listed ? 'These classes are not in the catalog' : `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), data.on && h('p', asOf(data)),
+      h('p', ahead ? `This page does not have the classes of ${L} yet. Reload it to see whether they are out.` : listed ? `The link lists classes for ${L} that the planner does not have. They may have been cancelled.` : `${L} is over, and this site no longer has its course list.${names.length ? '' : ` The link has ${gone} ${gone === 1 ? 'class' : 'classes'}, without their names.`}`),
+      names.length > 0 && h('ul', names.map((x) => h('li', x))), h('div.row', ahead && h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'), h('a.btn', { href: '#/' }, 'Open my schedule')))); return; }
   const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true, data.paper), examPeriod(list, data.paper), ...examDays(list.filter((o) => !data.paper?.includes(o.crn))).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
   // What is wrong with it, in the words of the owner's own page: two classes that clash in class, in the exam or in both.
   const pairs = new Map(), pair = (a, b) => { const k = [a.id, b.id].sort().join(), x = pairs.get(k) ?? { a, b }; pairs.set(k, x); return x; };
@@ -126,7 +137,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
     (isNew(store) || (bare && open)) && h('p.shared-what.no-print', isNew(store) && SITE, bare && open && ` To plan around ${data.by || 'it'}, add the classes you want to share, then your own. Compare shows when you are both free.`),
     twin && !over && h('p.shared-what.no-print', 'These are the classes of your own schedule.'),
     over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
-    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map((c) => h('li', icon('warn'), h('p', c)))),
+    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', still)), clashes.map((c) => h('li', icon('warn'), h('p', c)))),
     wk.el, h('section.next-mine', h('header', h('h2', 'Classes'), when && h('p.muted.small', when)), table), isNew(store) && h('p.muted.no-print', YOURS)));
   if (term === D.next && same() < 0 && !preview) keepFriend({ term, by: data.by, link });
   drawTable(); withCatches().then((m) => { says = m; drawTable(); }, () => {}); drawActs(); const off = preview ? () => {} : store.subscribe(() => { drawActs(); paint(); });
@@ -175,6 +186,7 @@ function plan(el, { D, store: own_, data, mark }) {
   // A version of its own gets their later terms and their "Want to take". Finished terms and next semester belong to the student and are the same in every version.
   const intoNew = () => {
     const to = crns.length && !have() ? slot() : -1;
+    store.update('next semester', (s) => settle(s, D)); // as My plan does when it opens: a class planned for next semester would be lost on the way back to this version
     const undo = addPlan(data.name || (data.by ? `${whose(data.by)} plan` : 'Shared plan'), (s, setWant) => {
       for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
       for (const t of open) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
@@ -216,6 +228,7 @@ function plan(el, { D, store: own_, data, mark }) {
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
     (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : any ? 'Your plan already has all of these.' : 'These terms are over, so this plan can be read but not copied.'),
     h('div.shared-plan', reqs && reqs.el, board), sheet,
+    ((l) => l.length > 0 && h('p.small.muted', `Also on their list, but no longer in the catalog: ${andList(l.map((e) => P.titleOf(e, D)))}.`))((data.room ?? []).filter((e) => e.g && !D.group.has(e.g))),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
 }

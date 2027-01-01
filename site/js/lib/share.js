@@ -1,47 +1,50 @@
 // Share links, device transfer and backup validation. Payload: '1' + base64url(deflate-raw(JSON)), or '0' + base64url(JSON).
 // Share links carry a schedule, or a plan with what the degree checklist needs (transfer, joint degree, terms away, earlier credit). A plan also carries the list "Want to take", in order, with the semester of each course. Notes, bids and evaluations are never read here.
-import { blank, cleanCredit } from './store.js';
+// Links and files are kept for years. Every kind that was ever made must open for ever (tests/unit/oldlinks.test.mjs), so a field is only ever added, at the end and optional. What an older page could not read gets a new first digit, letter or FORMAT, and is then called newer, never damaged.
+import { cleanCredit, migrate } from './store.js';
 
-const MAX_TEXT = 200000, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above any real schedule or term
+const MAX_TEXT = 2e7, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200; // far above anything real. They only stop a file or a link that was made to fill the memory
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const moment = (x) => Number.isFinite(x) && x > 1.7e12 && x < Date.now() + 864e5; // when a copy was last changed. A link or file from before January 2027 does not say
+const moment = (x) => Number.isFinite(x) && x > 1.7e12 && x < 4.1e12; // when a copy was last changed. A link or file from before January 2027 does not say. Never compared with this device's clock, which may be the one that is wrong
 const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);
-const crn = (x) => typeof x === 'string' && /^\d{4,6}$/.test(x);
+const crn = (x) => typeof x === 'string' && /^\d{3,12}$/.test(x);
 const gid = (x) => typeof x === 'string' && /^[\w.&-]{1,160}$/.test(x) && !BAD.has(x);
 const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field', 'language', 'visit'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
-function entry(e, own) { // own: the student's own backup, which also keeps `live` (lib/nextterm.js)
-  if (!isObj(e)) return null;
+function entry(e, own) { // for someone else: what they are to see and nothing more
+  if (!isObj(e)) return null; if (own) return mine(e);
   const out = {};
   if (gid(e.g)) out.g = e.g;
   if (crn(e.crn)) out.crn = e.crn;
-  if (Number.isFinite(e.u) && e.u > 0 && e.u <= 30) out.u = e.u;
+  if (Number.isFinite(e.u) && e.u > 0 && e.u <= 99) out.u = e.u;
   if (TAGS.includes(e.tag)) out.tag = e.tag;
   if (['g', 'cf'].includes(e.gr)) out.gr = e.gr;
   if (KINDS.includes(e.kind)) out.kind = e.kind;
   if (str(e.custom, 120).trim()) out.custom = str(e.custom, 120);
   if (str(e.prof, 80).trim()) out.prof = str(e.prof, 80);
-  if (own && e.live && out.crn) out.live = 1;
   return out.g || out.custom ? out : null;
 }
+const KNOWN = { g: (x) => x === null || (typeof x === 'string' && !BAD.has(x)), crn, u: Number.isFinite, custom: (x) => typeof x === 'string', prof: (x) => typeof x === 'string', tag: (x) => /^\w{1,20}$/.test(x), gr: (x) => /^\w{1,20}$/.test(x), kind: (x) => /^\w{1,20}$/.test(x) };
+/** An entry of the student's own copy: whole, also with fields and words of a later version. Only a known field of the wrong type goes. */
+const mine = (e) => { const out = Object.fromEntries(Object.entries(e).filter(([k, v]) => !Object.hasOwn(KNOWN, k) || ((typeof v !== 'object' || v === null) && KNOWN[k](v)))); return out.g || (out.custom ?? '').trim() ? out : null; };
 const want = (e) => { const x = entry(e); return x && ['fall', 'spring', 'either'].includes(e.season) ? { ...x, season: e.season } : x; }; // a course without a year
 export function cleanPlan(plan, own) {
-  const out = {}; let n = 0;
-  if (!isObj(plan)) return out;
-  for (const [t, list] of Object.entries(plan).slice(0, 24)) {
+  const out = {};
+  for (const [t, list] of Object.entries(isObj(plan) ? plan : {})) {
     if (!term(t) || !Array.isArray(list)) continue;
-    const l = list.slice(0, MAX_CLASSES).map((e) => entry(e, own)).filter(Boolean);
-    if (l.length && (n += l.length) <= 600) out[t] = l;
+    const l = list.map((e) => entry(e, own)).filter(Boolean);
+    if (l.length || own) out[t] = l;
   }
   return out;
 }
 
 // What the checklist needs besides the courses. Nothing else of the profile is read. undefined when there is nothing to say.
+const CREDIT = ['units', 'exp', 'graded', 'crim', 'pr', 'saw', 'sp', 'ccc', 'asOf'];
 function facts(p) {
-  const out = {}, c = cleanCredit(p?.credit), away = Array.isArray(p?.away) ? p.away.filter(term).slice(0, 12) : [];
+  const out = {}, c = Object.fromEntries(Object.entries(cleanCredit(p?.credit)).filter(([k]) => CREDIT.includes(k))), away = Array.isArray(p?.away) ? p.away.filter(term) : [];
   if (p?.transfer === true) out.transfer = true; if (p?.joint === true) out.joint = true; if (away.length) out.away = away; if (Object.keys(c).length) out.credit = c;
   return Object.keys(out).length ? out : undefined;
 }
@@ -53,11 +56,13 @@ const by = (x) => str(x, 200).replace(/[\s\p{C}]+/gu, ' ').trim().slice(0, 40).t
 const chosen = (u, crns) => { const l = isObj(u) ? Object.entries(u).filter(([c, n]) => crns.includes(c) && Number.isFinite(n) && n > 0 && n <= 30) : []; return l.length ? Object.fromEntries(l) : undefined; };
 const written = (l, crns) => (Array.isArray(l) ? crns.filter((c) => l.includes(c)) : []); // the classes the sender takes with the paper in place of the exam
 const day = (x) => typeof x === 'string' && /^20\d\d-[01]\d-[0-3]\d$/.test(x) && !Number.isNaN(Date.parse(x)); // when the link was made. One from before January 2027 does not say
+// Which course each class of a schedule is, so that the link can still name it once its semester has left the catalog, and never shows another class under the same number: {crn: group id}. A link without it is from before.
+const named = (l, crns) => { const x = isObj(l) ? Object.entries(l).filter(([c, g]) => crns.includes(c) && gid(g)) : []; return x.length ? Object.fromEntries(x) : undefined; };
 function pack(o) {
-  if (o.kind === 'schedule') { const p = written(o.paper, o.crns), a = ['s', o.term, o.crns, o.name ?? '', by(o.by), chosen(o.units, o.crns) ?? 0, p.length ? p : 0, day(o.on) ? o.on : 0]; while (a.length > 4 && !a.at(-1)) a.pop(); return a; }
+  if (o.kind === 'schedule') { const p = written(o.paper, o.crns), ids = named(o.ids, o.crns), a = ['s', o.term, o.crns, o.name ?? '', by(o.by), chosen(o.units, o.crns) ?? 0, p.length ? p : 0, day(o.on) ? o.on : 0, ids ? o.crns.map((c) => ids[c] ?? 0) : 0]; while (a.length > 4 && !a.at(-1)) a.pop(); return a; }
   if (o.kind === 'plan' && day(o.on)) { const a = pack({ ...o, on: '' }); for (const x of ['', 0, 0, ''].slice(a.length - 4)) a.push(x); return [...a, o.on]; }
   if (o.kind === 'plan' && by(o.by)) { const a = pack({ ...o, by: '' }); for (const x of ['', 0, 0].slice(a.length - 4)) a.push(x); return [...a, by(o.by)]; }
-  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.slice(0, 60).map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
+  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT, ...(o.at ? [o.at] : [])];
   throw new Error('Unknown kind of link');
 }
@@ -65,16 +70,17 @@ function unpack(a) {
   if (!Array.isArray(a)) return null;
   if (a[0] === 's') {
     if (!term(a[1]) || !Array.isArray(a[2]) || !a[2].length || a[2].length > MAX_CLASSES || !a[2].every(crn)) return null;
-    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40), ...(by(a[4]) && { by: by(a[4]) }), ...(chosen(a[5], a[2]) && { units: chosen(a[5], a[2]) }), ...(written(a[6], a[2]).length && { paper: written(a[6], a[2]) }), ...(day(a[7]) && { on: a[7] }) };
+    const ids = Array.isArray(a[8]) && named(Object.fromEntries(a[2].map((c, i) => [c, a[8][i]])), a[2]);
+    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40), ...(by(a[4]) && { by: by(a[4]) }), ...(chosen(a[5], a[2]) && { units: chosen(a[5], a[2]) }), ...(written(a[6], a[2]).length && { paper: written(a[6], a[2]) }), ...(day(a[7]) && { on: a[7] }), ...(ids && { ids }) };
   }
   if (a[0] === 'p') {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
-    const plan = cleanPlan(raw), room = (Array.isArray(a[6]) ? a[6] : []).slice(0, 60).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
+    const plan = cleanPlan(raw), room = (Array.isArray(a[6]) ? a[6] : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
     return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }) } : null;
   }
-  if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
-  return null;
+  if (a[0] === 'b') { if (later(a[1], a[2])) return NEWER; const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
+  return /^[a-z]$/.test(a[0]) ? NEWER : null;
 }
 
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -93,73 +99,60 @@ async function pipe(bytes, stream, limit) {
 export async function encodeShare(obj) {
   const bytes = new TextEncoder().encode(JSON.stringify(pack(obj)));
   try {
-    const small = await pipe(bytes, new CompressionStream('deflate-raw'), MAX_TEXT * 2);
+    const small = await pipe(bytes, new CompressionStream('deflate-raw'), MAX_TEXT);
     if (small.length < bytes.length) return '1' + b64(small);
   } catch { /* no CompressionStream: send it uncompressed */ }
   return '0' + b64(bytes);
 }
-// -> object, or null for anything damaged, oversized or unrecognised.
+// Made by a later version of this site, in a way that this one cannot read. Nobody is to be told that it is damaged.
+const NEWER = { kind: 'newer' }, later = (state, format) => state?.v > 1 || format > FORMAT;
+/** A browser that cannot unpack, or not this kind, does it in plain JavaScript. */
+const unzip = async (bytes) => { try { return await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_TEXT); } catch { return (await import('./inflate.js')).inflate(bytes, MAX_TEXT); } };
+// -> object, {kind: 'newer'}, or null for anything damaged, oversized or unrecognised.
 export async function decodeShare(s) {
   try {
-    if (typeof s !== 'string' || s.length > MAX_BACKUP || !/^[01][\w-]+$/.test(s)) return null;
+    if (typeof s !== 'string' || s.length > MAX_BACKUP || !/^\d[\w-]+$/.test(s)) return null;
+    if (s[0] > '1') return NEWER;
     let bytes = unb64(s.slice(1));
-    if (s[0] === '1') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_TEXT);
+    if (s[0] === '1') bytes = await unzip(bytes);
     const a = JSON.parse(new TextDecoder().decode(bytes));
     if (a?.[0] !== 'b' && s.length > MAX_SHARE) return null;
     return unpack(a);
   } catch { return null; }
 }
 
-// Free-form data (prefs, bids): keep plain JSON, bounded, no prototype keys.
+// Anything that is plain JSON, whatever version wrote it: no prototype keys, no endless depth, and nothing else left out.
 function plain(x, depth = 0) {
-  if (x === null || typeof x === 'boolean') return x;
+  if (x === null || typeof x === 'boolean' || typeof x === 'string') return x;
   if (typeof x === 'number') return Number.isFinite(x) ? x : null;
-  if (typeof x === 'string') return x.slice(0, 5000);
-  if (depth > 6) return null;
-  if (Array.isArray(x)) return x.slice(0, 500).map((v) => plain(v, depth + 1));
-  if (!isObj(x)) return null;
-  return Object.fromEntries(Object.entries(x).slice(0, 2000).filter(([k]) => !BAD.has(k)).map(([k, v]) => [k, plain(v, depth + 1)]));
+  if (depth > 30 || typeof x !== 'object') return null;
+  if (Array.isArray(x)) return x.map((v) => plain(v, depth + 1));
+  return Object.fromEntries(Object.entries(x).filter(([k]) => !BAD.has(k)).map(([k, v]) => [k, plain(v, depth + 1)]));
 }
-// Turns untrusted JSON into a safe state object, or null if it is not planner data at all.
+// Turns untrusted JSON into a safe state object, or null if it is not planner data at all. What is saved here is repaired the same way (migrate in store.js). A file from elsewhere is also checked where the pages take a type for granted.
 export function sanitizeState(s, old) { // old: made before backups kept `live`
   if (!isObj(s) || s.v !== 1) return null;
-  const out = blank(), each = (x) => (isObj(x) ? Object.entries(x).slice(0, 3000).filter(([k]) => !BAD.has(k)) : []);
-  const p = isObj(s.profile) ? s.profile : {};
-  out.profile = { start: term(p.start) ? p.start : null, grad: term(p.grad) ? p.grad : null, joint: p.joint === true };
-  for (const [k, v] of each(s.interest)) if (gid(k) && ['must', 'want', 'maybe', 'no'].includes(v)) out.interest[k] = v;
-  for (const [k, v] of each(s.notes)) if (gid(k) && typeof v === 'string') out.notes[k] = v.slice(0, 5000);
-  for (const [t, x] of each(s.sched)) {
-    if (!term(t) || !Array.isArray(x?.list)) continue;
-    const list = x.list.slice(0, 6).map((l, i) => ({ name: str(l?.name, 40) || 'ABCDEF'[i], picks: Array.isArray(l?.picks) ? l.picks.filter(crn).slice(0, MAX_CLASSES) : [], ...(l?.open && { open: true }), ...(Array.isArray(l?.out) && { out: l.out.filter(crn).slice(0, MAX_CLASSES) }), ...(Array.isArray(l?.paper) && { paper: l.paper.filter(crn).slice(0, MAX_CLASSES) }), ...(isObj(l?.backup) && { backup: Object.fromEntries(Object.entries(l.backup).filter(([k, v]) => crn(k) && crn(v)).slice(0, MAX_CLASSES)) }) }));
-    while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    out.sched[t] = { active: Number.isInteger(x.active) && x.active >= 0 && x.active < list.length ? x.active : 0, list, ...(isObj(x.g) && { g: Object.fromEntries(each(x.g).filter(([c, g]) => crn(c) && gid(g))) }), ...(x.done && { done: 1 }) };
-  }
-  for (const [t, v] of each(s.bids)) if (term(t) && isObj(v)) out.bids[t] = plain(v);
-  out.plan = cleanPlan(s.plan, true);
-  // Terms away, earlier credit and alternative plans. `plan` is always the active alternative.
-  if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 12);
-  if (isObj(p.solo) && term(p.solo.grad) && Array.isArray(p.solo.away)) out.profile.solo = { grad: p.solo.grad, away: p.solo.away.filter(term).slice(0, 12) };
-  if (isObj(p.credit)) out.profile.credit = plain(p.credit);
-  if (Array.isArray(s.plans?.list) && s.plans.list.length) {
-    const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, ...(str(x?.id, 40) && { id: str(x.id, 40) }), plan: cleanPlan(x?.plan, true), ...Object.fromEntries(['want', 'seen'].filter((k) => isObj(x?.[k])).map((k) => [k, plain(x[k])])) }));
-    const active = Number.isInteger(s.plans.active) && list[s.plans.active] ? s.plans.active : 0;
-    list[active].plan = out.plan;
-    out.plans = { active, list };
-  } else if (out.plans) out.plans.list[0].plan = out.plan;
+  const x = plain(s), crns = (l) => (Array.isArray(l) ? l.filter(crn) : undefined), set = (o, k, v) => { if (k in o) v === undefined ? delete o[k] : (o[k] = v); };
+  for (const k of ['interest', 'notes']) for (const g of Object.keys(isObj(x[k]) ? x[k] : {})) if (!g.trim()) delete x[k][g];
+  for (const t of Object.values(isObj(x.sched) ? x.sched : {})) for (const l of Array.isArray(t?.list) ? t.list : []) if (isObj(l)) { set(l, 'out', crns(l.out)); set(l, 'paper', crns(l.paper)); set(l, 'backup', isObj(l.backup) ? Object.fromEntries(Object.entries(l.backup).filter(([a, b]) => crn(a) && crn(b))) : undefined); }
+  for (const b of Object.values(isObj(x.bids) ? x.bids : {})) if (isObj(b)) for (const k of ['order', 'done', 'skip', 'status', 'swap']) set(b, k, isObj(b[k]) ? b[k] : undefined);
+  if (isObj(x.profile)) set(x.profile, 'solo', isObj(x.profile.solo) && term(x.profile.solo.grad) ? { ...x.profile.solo, away: (Array.isArray(x.profile.solo.away) ? x.profile.solo.away : []).filter(term) } : undefined);
+  if (isObj(x.plan)) x.plan = cleanPlan(x.plan, true); if (Array.isArray(x.plans?.list)) for (const p of x.plans.list) if (isObj(p?.plan)) p.plan = cleanPlan(p.plan, true);
+  const out = migrate(x);
   // The last term with a schedule was next semester then. A section in its plan had been on the schedule, so it counts only if it still is.
   const next = old && Object.keys(out.sched).filter((t) => out.sched[t].list.some((l) => l.picks.length)).sort().at(-1);
-  if (next) for (const x of [{ plan: out.plan }, ...out.plans.list]) for (const e of x.plan[next] ?? []) if (e.crn) e.live = 1;
-  if (p.transfer === true) out.profile.transfer = true;
-  out.prefs = plain(isObj(s.prefs) ? s.prefs : {});
+  if (next) for (const p of out.plans.list) for (const e of p.plan[next] ?? []) if (e.crn) e.live = 1;
   return out;
 }
 export const BACKUP_APP = 'yls-course-planner', FORMAT = 2;
 export const makeBackup = (state, now = new Date(), at = 0) => JSON.stringify({ app: BACKUP_APP, format: FORMAT, saved: now.toISOString(), ...(at && { changed: at }), state }, null, 1);
+/** -> {state, saved, at?}, {newer: true}, or null for what is no backup of this site. */
 export function readBackup(text) {
   try {
-    if (typeof text !== 'string' || text.length > 3e6) return null;
+    if (typeof text !== 'string' || text.length > MAX_TEXT) return null;
     const j = JSON.parse(text);
     if (j?.app !== BACKUP_APP) return null;
+    if (later(j.state, j.format)) return { newer: true };
     const state = sanitizeState(j.state, !j.format);
     return state && { saved: str(j.saved, 30), state, ...(moment(j.changed) && { at: j.changed }) };
   } catch { return null; }

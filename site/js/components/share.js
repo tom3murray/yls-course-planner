@@ -86,7 +86,7 @@ export async function openShare({ D, store, kind, term }) {
     list = picksOf(term, undefined, s).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
     if (!list.length) return toast('Add a class first, then share.');
     const x = schedOf(term, s); if (shownScheds(term, s).length > 1) which = schedLabel(term, undefined, s);
-    obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '', paper: x.list[x.active]?.paper, units: Object.fromEntries(withUnits(list, s.plan[term]).flatMap((o, i) => (o === list[i] ? [] : [[o.crn, o.u]]))) };
+    obj = { kind, term, crns: list.map((o) => o.crn), ids: Object.fromEntries(list.map((o) => [o.crn, o.g])), name: x.list[x.active]?.name ?? '', paper: x.list[x.active]?.paper, units: Object.fromEntries(withUnits(list, s.plan[term]).flatMap((o, i) => (o === list[i] ? [] : [[o.crn, o.u]]))) };
   } else {
     const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
