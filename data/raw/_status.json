@@ -1,15 +1,21 @@
 {
- "checkedAt": "2027-01-01T16:55:42.422Z",
+ "checkedAt": "2027-01-01T21:05:08.405Z",
  "parts": {
   "courses": {
-   "at": "2027-01-01T16:55:42.422Z",
+   "at": "2027-01-01T21:05:08.405Z",
    "how": "api"
   },
   "exams": {
-   "at": "2027-01-01T16:55:42.422Z"
+   "at": "2027-01-01T21:05:08.405Z"
   },
   "log": {
-   "at": "2027-01-01T16:55:42.422Z"
+   "at": "2027-01-01T21:05:08.405Z"
+  },
+  "calendar": {
+   "at": "2027-01-01T21:05:40.942Z"
+  },
+  "rules": {
+   "at": "2027-01-01T21:05:40.942Z"
   }
  },
  "terms": [
@@ -46,6 +52,7 @@
    "label": "Fall 2023"
   }
  ],
+ "link": "https://courses.law.yale.edu/CourseDetailPage?TermCode={term}&CRN={crn}",
  "notice": {
   "text": "Waiting list offers will resume in early January with extended response times.",
   "from": "2026-12-22T17:00:00Z",

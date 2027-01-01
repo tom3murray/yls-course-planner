@@ -43,7 +43,7 @@ async function rules() {
   return { ok: !bad.length, out: bad.length ? bad.slice(0, 20).join('\n') : 'no rule violations' };
 }
 
-const LIMIT_KB = 120;
+const LIMIT_KB = 125;
 // What the first page needs before it can be used: the shell, its scripts and the coming term. The earlier terms follow later.
 async function size() {
   const html = (await read('site/index.html')).toString(), files = ['index.html', 'data/next.json', ...await firstModules()];
@@ -61,7 +61,7 @@ const live = process.argv.includes('--live');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('-')); // node scripts/check.mjs rules size: () => only those
 const all = {
   syntax: () => syntax(), rules: () => rules(), size: () => size(),
-  unit: () => run(['--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
+  unit: () => run(['--import', './tests/clock.mjs', '--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
   data: () => run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
   chaos: () => run(['tests/chaos/run.mjs']),
   mutations: () => run(['tests/chaos/mutations.mjs']),

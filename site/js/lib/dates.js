@@ -1,4 +1,5 @@
-// The official YLS calendar of each term. Used by the week (exam period) and the calendar file.
+// The official YLS calendar of each term. Used by the week (exam period) and the calendar file. The course data brings the newest dates, read from Yale's own calendar
+// (scraper/calendar.mjs), so no term has to be typed in here: these four are what the site knows before the data is there.
 const BULLETIN = 'https://law.yale.edu/sites/default/files/area/department/academic-affairs/documents/';
 // Official YLS calendar. noClass: weekdays with no classes. swaps: [date, weekday whose classes meet]. recess: evening it starts. exams: first and last day of the examination period.
 export const TERM_DATES = {
@@ -7,3 +8,11 @@ export const TERM_DATES = {
   '202703': { start: '2027-08-25', end: '2027-11-30', exams: ['2027-12-08', '2027-12-22'], noClass: ['2027-09-06', '2027-10-11', '2027-11-24', '2027-11-25', '2027-11-26'], swaps: [['2027-09-03', 1], ['2027-11-30', 5]], source: BULLETIN + '27-28calendar.pdf' },
   '202801': { start: '2028-01-18', end: '2028-04-24', exams: ['2028-05-03', '2028-05-17'], noClass: ['2028-03-13', '2028-03-14', '2028-03-15', '2028-03-16', '2028-03-17'], swaps: [], recess: ['2028-03-10', 1080], source: BULLETIN + '27-28calendar.pdf' },
 };
+/** "Last day to change grading mode for any course or clinic", from the registrar's important dates. A term that is not here has no date posted that we know. */
+export const GRADING_DAYS = { 202603: '2026-10-09', 202701: '2027-03-12' };
+/** Degree rules that Yale's pages no longer state the way we know them: [{what, page, see, since}], and when the pages were last read. */
+export const ruleNews = { at: null, changed: [] };
+/** Takes over what came with the course data. */
+/** The degree rules as they came with the course data, for lib/degree.js, which the first page does without. */
+export const came = { degree: null };
+export function useDates({ dates, grading, rules, degree } = {}) { if (degree) came.degree = degree; Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }

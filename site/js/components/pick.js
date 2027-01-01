@@ -36,8 +36,8 @@ const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /
 const PAPER = { saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 // One plain line for a student who has never heard the word. The rules and their sources are in docs/REQUIREMENTS.md.
 const WHAT = { ...SAYS,
-  saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees, and many want two terms for it.', sp: 'A second paper, of at least 2 units, graded or credit/fail. Ask first: it counts only if the professor agrees.',
-  graded2: 'Everyone takes at least 9 graded units in the second term. Credit/fail classes do not count.' };
+  get saw() { return `A graded research paper of at least ${RULES.saw} units, closely supervised by one professor. Ask first: it counts only if the professor agrees, and many want two terms for it.`; }, get sp() { return `A second paper, of at least ${RULES.sp} units, graded or credit/fail. Ask first: it counts only if the professor agrees.`; },
+  get graded2() { return `Everyone takes at least ${RULES.graded2} graded units in the second term. Credit/fail classes do not count.`; } };
 const LONG = { pr: 'Professional responsibility (ethics)' }; // the name students use for it
 const last = (g) => g.off.at(-1), isAdv = (g) => /^advanced /i.test(g.title), isField = (g) => /fieldwork/i.test(g.title);
 const isClinic = (g) => last(g).en === 'clinic' || /\bclinic\b|fieldwork/i.test(g.title) || (last(g).en === 'permission' && last(g).req.includes('exp'));

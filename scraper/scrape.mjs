@@ -209,7 +209,7 @@ async function main() {
   const main = [...new Set([...terms, ...(status.terms ?? [])].map((t) => t.code))].sort().filter((c) => !c.endsWith('02') && existsSync(new URL(c + '.json', OUT))).at(-1);
   const top = results.find((r) => r.data.term === main && !r.held && !doubtful), prevParts = status.parts?.courses ? status.parts : { courses: { at: status.checkedAt }, exams: { at: status.checkedAt } };
   const unread = results.filter((r) => !r.exams && !isOver(r.data.term, now)).map((r) => r.data.label);
-  const parts = { courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
+  const parts = { ...prevParts, courses: top ? { at, how: top.how, ...(Object.keys(top.kept).length ? { kept: top.kept } : {}) } : prevParts.courses, exams: top && !unread.length ? { at } : prevParts.exams, ...(logAt ? { log: { at: logAt } } : {}) };
   const known = new Map([...status.terms, ...terms].map((t) => [t.code, t])); // `yale`: the catalog's own code, where it is not ours
   const list = [...known].sort((a, b) => b[0].localeCompare(a[0])).filter(([c]) => existsSync(new URL(c + '.json', OUT))).map(([code, { label, yale }]) => ({ code, label, ...(yale ? { yale } : {}) }));
   const n = site.notice(), week = Date.parse(status.notice?.unread) < now - 7 * 864e5, notice = n !== undefined ? n : !status.notice || week ? null : { ...status.notice, unread: status.notice.unread ?? at }; // one that cannot be checked any more goes after a week

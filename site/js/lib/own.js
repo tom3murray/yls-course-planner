@@ -1,6 +1,6 @@
 // Work that is not a class in the catalog: a paper or a reading with a professor, an externship, a journal, moot court, a course elsewhere. What to call it, how to find it, and what the rules allow.
 // The rules themselves are in requirements.js (RULES, audit). Pure, no DOM.
-import { audit, RULES as R, VISIT_RULE } from './requirements.js';
+import { audit, RULES as R, visitRule } from './requirements.js';
 import { edit } from './nextterm.js';
 import { termLabel } from './format.js';
 import { UNDECIDED } from './store.js';
@@ -16,7 +16,7 @@ export const OWN = {
   field: { title: 'Externship', line: 'One that is not in our list', u: 3, rule: `It does not count toward the ${R.classroom} units in regular classes. We found no public rule on how many units it can have or how it is graded, so ask the registrar. Until you know, we count it as credit/fail.`, words: ['externship', 'field placement', 'fieldwork'] },
   outside: { title: '', line: 'At Yale, in another school or department', u: 3, rule: ELSEWHERE, words: ['outside the law school', 'outside course', 'course outside the law school', 'non law course', 'another school', 'graduate school', 'business school', 'school of management', 'som course', 'yale college', 'cross registration'] },
   language: { title: '', line: 'Outside the Law School', u: 3, rule: `At most ${R.language} units of language study count. ${ELSEWHERE}`, words: ['foreign language', 'language class', 'language course'] },
-  visit: { title: 'Semester at another law school', line: '', u: R.min, rule: VISIT_RULE, words: [] }, // a search leads to `away`, which asks with or without units
+  visit: { title: 'Semester at another law school', line: '', get u() { return R.min; }, get rule() { return visitRule(); }, words: [] }, // a search leads to `away`, which asks with or without units
   group: { title: '', line: '', u: 1, rule: `At most ${R.groups} units of reading groups count.`, words: [] },
   class: { title: '', line: 'Hold the units until you choose classes', u: 3, rule: '', words: ['electives', 'undecided', 'not decided yet', 'not chosen yet', 'any course', 'any class', 'placeholder'] },
   away: { title: 'A term away', line: 'On leave, or for units at another law school', words: ['another law school', 'other law school', 'visiting student', 'away', 'semester away', 'term away', 'year away', 'abroad', 'study abroad', 'semester abroad', 'leave of absence', 'semester off'] }, // no work: components/dates.js asks which term

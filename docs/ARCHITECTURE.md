@@ -4,7 +4,7 @@ A static website (GitHub Pages, no server, no build step, no framework) for Yale
 Goals, in order: (1) next semester planned in minutes, (2) a full three-year plan built around courses that recur, by professor, (3) always current, (4) zero lag on a phone, (5) shareable with classmates by plain link.
 
 ## Pipeline
-`scraper/scrape.mjs` (public catalog, no sign-in) -> `data/raw/<term>.json` -> `scripts/build-data.mjs` (+ `titles.mjs`, `forecast.mjs`, `relations.mjs`) -> `site/data/*.json`. `.github/workflows/site.yml` runs it about every 4 hours (every 2 in the months of bidding and add/drop); GitHub may start a run late or drop it, so `clock.yml` asks twice an hour and starts it when a reading is due and publishes. How it survives changes at YLS: docs/RESILIENCE.md.
+`scraper/scrape.mjs` (public catalog, no sign-in) -> `data/raw/<term>.json` -> `scripts/build-data.mjs` (+ `titles.mjs`, `forecast.mjs`, `relations.mjs`) -> `site/data/*.json`. `.github/workflows/site.yml` runs it about every 4 hours (every 2 in the months of bidding and add/drop) and publishes. `clock.yml` starts it when it is due. How it survives changes at YLS: docs/RESILIENCE.md.
 
 ## Data shapes (site/data/core.json, loaded once and indexed by js/lib/data.js as `D`)
 - `D.terms[]` {code:'202701', label:'Spring 2027', season:'spring'|'fall', year}. `D.next` = code of the newest fall or spring term that is mostly posted, `D.nextTerm` = its record. Summer terms and terms with only a few courses so far are not in `D.terms`; they are in `D.posting[]` {code, label, count}.

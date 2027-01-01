@@ -6,12 +6,12 @@ import * as store from './lib/store.js';
 const ROUTES = {
   '': () => import('./views/next.js'), next: () => import('./views/courses.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
   course: () => import('./views/course.js'), profs: () => import('./views/profs.js'), prof: () => import('./views/prof.js'),
-  changes: () => import('./views/changes.js'), data: () => import('./views/mydata.js'), about: () => import('./views/about.js'), s: () => import('./views/shared.js'),
+  changes: () => import('./views/changes.js'), data: () => import('./views/mydata.js'), about: () => import('./views/about.js'), s: () => import('./views/shared.js'), term: () => import('./views/term.js'),
 };
 const LIKELY = { '': ['next', 'course'], next: ['course', ''], plan: ['course', 'courses'], courses: ['course', 'plan'], course: ['prof'], profs: ['prof'], prof: ['course'] };
 // The site is two places, and the header wears the colours of the one you are in. A page that belongs to neither, such as
 // a course, keeps the place it was opened from, also after Back or a reload. Each place remembers its last tab.
-const SPACE = { home: 'next', next: 'next', changes: 'next', bid: 'next', courses: 'long', plan: 'long', profs: 'long' }, BAND = { next: ['#00356b', '#0b2748'], long: ['#0f4a30', '#0d3021'] }, root = document.documentElement;
+const SPACE = { home: 'next', next: 'next', changes: 'next', term: 'next', courses: 'long', plan: 'long', profs: 'long' }, BAND = { next: ['#00356b', '#0b2748'], long: ['#0f4a30', '#0d3021'] }, root = document.documentElement;
 let last = {}; try { last = JSON.parse(sessionStorage.getItem('tabs')) ?? {}; } catch { /* no storage: the first tab */ }
 function enter(name, space = SPACE[name] ?? (Object.hasOwn(BAND, history.state?.space ?? '') ? history.state.space : root.dataset.space)) { // -> has the place changed?
   const turned = root.dataset.space !== space; root.dataset.space = space;
@@ -21,6 +21,7 @@ function enter(name, space = SPACE[name] ?? (Object.hasOwn(BAND, history.state?.
   for (const a of document.querySelectorAll('[data-nav]')) { const on = a.dataset.nav === name; mark(a, on || (a.dataset.nav === of), on ? 'page' : 'true'); if (on && a.closest('.tabs')) last[space] = a.getAttribute('href'); }
   for (const a of document.querySelectorAll('[data-go]')) { const k = a.dataset.go; mark(a, k === space, 'true'); if (/^#\/(next|changes|courses|plan)?$/.test(last[k])) a.href = last[k]; }
   try { sessionStorage.setItem('tabs', JSON.stringify(last)); } catch { /* as above */ }
+  if (D) for (const e of document.querySelectorAll('[data-go=next],.tabs[data-for=next]')) e.matches('a') ? (e.textContent = D.nextTerm.label) : e.setAttribute('aria-label', D.nextTerm.label);
   document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => { m.content = BAND[space][i]; });
   return turned;
 }
@@ -92,7 +93,7 @@ async function route(again) {
   document.title = (el.querySelector('h1')?.textContent ?? 'Course planner') + ' · YLS Course Planner';
   if (!first && !again && !main.contains(document.activeElement)) { // the heading says which page this is. A change of place also changes the tabs above it, so that is said too
     const to = el.querySelector('h1') ?? main; to.tabIndex = -1; to.focus({ preventScroll: true });
-    if (turned) announce(`${root.dataset.space === 'long' ? 'Long term' : 'Next semester'} pages.`);
+    if (turned) announce(`${root.dataset.space === 'long' ? 'Long term' : D.nextTerm.label} pages.`);
   }
   restore(back, my);
   idle(() => { if (Object.hasOwn(LIKELY, name)) LIKELY[name].forEach(ahead); });

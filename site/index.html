@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>YLS Course Planner</title>
-<meta name="description" content="Plan next semester and all of law school at YLS. Unofficial, student-run, updated from the public course catalog.">
+<meta name="description" content="Plan your next semester and all of law school at YLS. Unofficial, student-run, updated from the public course catalog.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#00356b" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b2748" media="(prefers-color-scheme: dark)">
@@ -41,10 +41,10 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <link rel="modulepreload" href="js/components/offer.js">
 <link rel="modulepreload" href="js/components/menu.js">
 <link rel="modulepreload" href="js/components/changes.js">
+<link rel="modulepreload" href="js/lib/dates.js">
 <link rel="modulepreload" href="js/lib/tones.js">
 <link rel="modulepreload" href="js/lib/sizes.js">
 <link rel="modulepreload" href="js/lib/honors.js">
-<link rel="modulepreload" href="js/lib/dates.js">
 <!-- /modules -->
 <!-- data-later: not for the Schedule tab, so the first screen does not wait for it. js/app.js turns it on. Each keeps its place in the order here. -->
 <link rel="stylesheet" href="css/base.css">
@@ -70,7 +70,7 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
 <a class="brand" href="#/">YLS <span>Course Planner</span></a>
-<nav class="switch" aria-label="Next semester or long term"><a href="#/" data-go="next">Next semester</a><a href="#/courses" data-go="long">Long term</a></nav>
+<nav class="switch" aria-label="Next semester or long term"><a href="#/" data-go="next">Spring 2027</a><a href="#/courses" data-go="long">Long term</a></nav>
 <button class="top-menu" type="button" aria-label="Menu" popovertarget="more"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 6h13M3.500 10h13M3.500 14h13"/></svg><span>Menu</span></button>
 </div>
 <nav class="tabs" data-for="next" aria-label="Next semester"><div>

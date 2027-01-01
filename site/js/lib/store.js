@@ -88,7 +88,7 @@ function tend(s) {
     const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
     Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
     if (t >= cat.next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
-    const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), now = plans.map((p) => tookIn(s, t, cat, p[t]));
+    const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, cat, p[t]).filter((e) => !(e.crn && off[e.crn] === 'wait'))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
     plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); x.done = 1;
   }
 }
@@ -177,7 +177,7 @@ function change(before, after, what) {
 export function update(what, fn) {
   const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = parse(before); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
-  const back = change(before, after, what); back.also = also; commit(what); return back;
+  const back = change(before, after, what); back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what); return back;
 }
 export const lastChange = () => hist.at(-1);
 export const undo = () => { const b = hist.at(-1); b?.(); return !!b; };

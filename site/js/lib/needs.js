@@ -6,6 +6,7 @@ import { termsOf } from './store.js';
 import { sound } from './catches.js';
 import { counts } from './filters.js';
 import { seasonOf, andList } from './format.js';
+import { RULES } from './degree.js';
 
 const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, NAME = { crim: 'Criminal Law', torts: 'Torts', pr: 'professional responsibility (ethics)', ccc: 'cross-cultural competency', saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 const PLAN = { before: '', text: 'See My plan', href: '#/plan' };
@@ -44,7 +45,7 @@ function degree(state, D) {
   const open = new Map(a.items.filter((i) => i.status === 'short').map((i) => [i.id, i])), gap = (id) => { const i = open.get(id); return i ? i.need - i.have - i.planned : 0; }, exp = open.has('exp') && link('exp', `${n(gap('exp'), 'unit')} of hands-on (experiential) work`), papers = ['saw', 'sp'].filter((k) => open.has(k)), paper = papers.length > 0 && { key: 'writing', text: papers.length > 1 ? 'two papers' : NAME[papers[0]] }, req = ['crim', 'torts', 'pr'].filter((k) => open.has(k)).map((k) => link(k));
   if (a.headline && span.filter((t) => !isAway(state, t)).at(-1) === D.next) { // the last semester: everything that is missing, the units too, and whether it still fits
     const u = unitsToCome(Math.max(0, gap('units')), gradedGap(open.get('graded'))), l = [u && { text: u }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in regular classes` }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
-    return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? '. That is more than fits under the 16-unit limit. ' : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
+    return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? `. That is more than fits under the ${RULES.max}-unit limit. ` : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
   }
   const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && i.pen > D.next), ccc = now.find((i) => i.id === 'ccc' && i.status === 'short');
   const out = [...(ccc ? [{ before: 'You still need ', ...link('ccc') }, { before: `${withClinic(ccc)}.` }] : []), ...(due ? [{ before: `${ccc ? ' ' : ''}Finish `, key: 'writing', text: 'one of your two papers' }, { before: ` by ${due.due}.` }] : [])];
