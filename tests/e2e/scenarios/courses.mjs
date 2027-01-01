@@ -187,4 +187,31 @@ export default {
     for (const where of ['.c-soon', 'h2 a']) { await q.locator(`article[data-gid="${g}"] ${where}`).tap(); await sheet.waitFor(); assert.equal(await sheet.getAttribute('aria-label'), data.group.get(g).title); assert.ok(await sheet.evaluate((e) => e.scrollWidth <= e.clientWidth)); await q.waitForTimeout(150); await q.goBack(); await q.locator('dialog').waitFor({ state: 'detached' }); await q.waitForTimeout(150); assert.ok(Math.abs(await q.evaluate(() => scrollY) - y) < 3, 'the same place'); }
     assert.deepEqual(m.problems, []);
   },
+  async 'long term: the pane opens, changes and closes while every row stays where it is, at each width'(t) {
+    for (const [width, height] of [[1024, 768], [1100, 800], [1440, 900], [1920, 1080]]) for (const from of [0, 1500]) {
+      const s = await t.open({ width, height, state: mine }), p = s.page, side = width >= 1100, where = `${width} px from ${from}`; await s.goto('courses'); await p.waitForTimeout(500); await p.evaluate((y) => scrollTo(0, y), from); await p.waitForTimeout(200);
+      const seen = () => p.evaluate(() => [scrollY, ...[...document.querySelectorAll('.crow')].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).map((e) => { const r = e.getBoundingClientRect(), a = e.querySelector('h2 a').getBoundingClientRect(); return [e.dataset.gid, r.x, r.y, r.width, r.height, a.x, a.y].join(' '); })]);
+      const was = await seen(), rows = await p.evaluate(() => [...document.querySelectorAll('.crow')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 200 && r.bottom < innerHeight - 20; }).map((e) => { const r = e.querySelector('h2 a').getBoundingClientRect(); return [e.dataset.gid, r.x + 8, r.y + r.height / 2]; })), press = ([, x, y]) => p.mouse.click(x, y), d = p.locator('dialog[open]'), at = () => p.evaluate(() => document.activeElement.closest('.crow')?.dataset.gid), shows = async ([g]) => assert.equal(await d.getAttribute('aria-label'), data.group.get(g).title, where);
+      await press(rows[0]); await d.waitFor(); await shows(rows[0]); assert.deepEqual(await seen(), was, `opened, ${where}`); let last = rows[0];
+      if (side) { await p.waitForTimeout(650); last = rows[2]; await press(last); await shows(last); assert.deepEqual(await seen(), was, `changed, ${where}`); assert.equal(await at(), last[0]);
+        assert.deepEqual(await p.evaluate(() => { const edge = document.querySelector('dialog').getBoundingClientRect().left; return [...document.querySelectorAll('main :is(a,button,input,select)')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().right > edge).map((e) => e.textContent); }), [], `nothing that can be used is under the pane, ${where}`); }
+      await p.keyboard.press('Escape'); await d.waitFor({ state: 'detached' }); await p.waitForTimeout(250); assert.deepEqual(await seen(), was, `closed, ${where}`); assert.equal(await at(), last[0], `the focus is back, ${where}`); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'letters twice as large: no class, name or button of either list is cut off'(t) {
+    for (const width of [320, 390, 1280]) for (const route of ['next', 'courses']) {
+      const s = await t.open({ width, height: 844, state: sched() }), p = s.page; await s.goto(route); await p.waitForTimeout(500);
+      await p.evaluate(() => { // as a browser does that enlarges only the text
+        const walk = (rules) => { for (const r of rules) { for (const k of ['font-size', 'line-height']) { const v = r.style?.getPropertyValue(k); if (/px/.test(v)) r.style.setProperty(k, `calc(2 * (${v}))`, r.style.getPropertyPriority(k)); } if (r.cssRules) walk(r.cssRules); } }; for (const x of document.styleSheets) walk(x.cssRules); if (innerWidth < 761) document.documentElement.toggleAttribute('data-big', true);
+      }); await p.waitForTimeout(300);
+      const cut = await p.evaluate(() => { const out = [], W = document.documentElement.clientWidth; if (document.documentElement.scrollWidth > W) out.push('the page is too wide'); for (const e of [...document.querySelectorAll('.crow')].slice(0, 12).flatMap((r) => [...r.querySelectorAll('h2 :is(a,button),.c-prof,.c-prof a,.c-side,.c-when span,.cadd')])) { if (!e.checkVisibility()) continue; const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), b = e.closest('.cadd,.c-prof')?.getBoundingClientRect(); if (r.right > W || r.left < 0 || (b && (r.right > b.right + 1 || r.left < b.left - 1))) out.push(e.textContent); }
+        for (const r of [...document.querySelectorAll('.crow')].slice(0, 12)) { const b = r.querySelector('.cadd').getBoundingClientRect(), h = document.createRange(); h.selectNodeContents(r.querySelector('h2')); for (const a of h.getClientRects()) if (a.right > b.left + 1 && a.bottom > b.top + 6 && a.top < b.bottom - 6) out.push('under its button: ' + r.querySelector('h2').textContent); } return out; });
+      assert.deepEqual(cut, [], `${route} at ${width} px`); await s.close();
+    }
+  },
+  async 'a clinic that was divided names its present parts, each a link'(t) {
+    const old = data.groups.filter((g) => data.groups.some((x) => x.was === g.id)); assert.ok(old.length); const s = await t.open({ width: 390, height: 844, state: mine }), p = s.page; await s.goto('courses');
+    for (const g of old) { const now = data.groups.filter((x) => x.was === g.id); await nav(p, 'course/' + g.id); const line = p.locator('.course-now'); assert.equal(await line.innerText(), `Now offered as ${now.map((x) => x.title).join(' and ')}.`); assert.deepEqual(await line.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('href'))), now.map((x) => '#/course/' + x.id)); }
+    await p.locator('.course-now a').first().click(); await p.waitForFunction((x) => document.querySelector('h1').textContent === x, data.groups.find((x) => x.was === old.at(-1).id).title); await nav(p, 'course/evidence'); assert.equal(await p.locator('.course-now').count(), 0); assert.deepEqual(s.problems, []);
+  },
 };

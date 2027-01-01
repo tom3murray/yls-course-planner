@@ -1,4 +1,4 @@
-/* Past offerings table (components/offered.js). Its own width decides between a table and cards, so it also fits a dialog. */
+/* Past offerings table (components/offered.js). Its own width decides between a table and cards, so it also fits a dialog. In em, so that larger letters count too. */
 .past{display:block;container:past/inline-size}
 .past table{font-size:15px;line-height:1.4}
 .past th,.past td{padding:12px 20px 12px 0;vertical-align:baseline}
@@ -16,9 +16,9 @@
 .past-more{margin-top:var(--s3)}.past-more[hidden]{display:none}
 .past-quiet{color:var(--muted)}
 /* A tight table: words may wrap before anything is cut off. */
-@container past (max-width:1150px){.past table{font-size:14px}.past th,.past td{padding-right:14px}.past-prof{min-width:110px}.past-work,.past-type,.past-limit,.past thead th{white-space:normal}.past-n .past-quiet{white-space:normal}}
+@container past (max-width:71.9em){.past table{font-size:14px}.past th,.past td{padding-right:14px}.past-prof{min-width:110px}.past-work,.past-type,.past-limit,.past thead th{white-space:normal}.past-n .past-quiet{white-space:normal}}
 /* Paper keeps the table, however narrow. */
-@media screen{@container past (max-width:899px){
+@media screen{@container past (max-width:56.2em){
 .past table,.past tbody{display:block}.past thead{display:none}
 .past tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
 .past.past tbody tr>*{display:block;order:9;padding:0;border:0;text-align:left;min-width:0;white-space:normal;color:var(--muted)}

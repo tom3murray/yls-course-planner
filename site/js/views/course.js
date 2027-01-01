@@ -1,4 +1,4 @@
-// One course: when can I take it, and with whom? Its record, one row for each school year, then our estimate for the two terms to come, and beside that what one can do.
+// One course: when can I take it, and with whom? First its record, one row for each school year, then our estimate for the two terms to come, and beside that what one can do.
 // Then every class it had with all its facts, and what it is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
 import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
@@ -12,11 +12,13 @@ import { loadOld } from '../lib/old.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { loadEvals } from '../lib/evals.js';
-import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { whoIn } from '../lib/usual.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
+/** The courses that a divided one has become. */
+const tracksOf = (g, D) => D.groups.filter((x) => x.was === g.id);
 const courseLink = (g) => h('a', { href: '#/course/' + encodeURIComponent(g.id) }, g.title);
 const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') : '', x]);
 
@@ -36,7 +38,7 @@ export async function mount(el, { D, store, params }) {
 
   // ---- short facts
   const pre = (g.pre ?? []).map((id) => D.group.get(id)).filter(Boolean), paired = (latest.pair ?? []).map((c) => D.offering.get(latest.t + '-' + c)).filter(Boolean), pairs = [...new Map(paired.map((o) => [o.g, o])).values()];
-  const facts = [
+  const tracks = tracksOf(g, D), facts = [
     pre.length > 0 && h('p', `Prerequisite${pre.length > 1 ? 's' : ''}: `, pre.map((x, i) => [i ? (g.preAny ? ' or ' : ', ') : '', courseLink(x)])),
     pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];
@@ -47,11 +49,11 @@ export async function mount(el, { D, store, params }) {
   const picks = () => picksOf(next).map((c) => D.offering.get(`${next}-${c}`)).filter(Boolean);
   const addToSchedule = (o) => { if (!picksOf(next).includes(o.crn)) toggle(o, { ...ctx, said: true }); };
   function section(o) { // where the page has several, one of them on the schedule leaves the others as they are
-    const last = lastSize(o, D), box = h('li'), names = o.prof.length > 4 ? [...o.prof.slice(0, 3).map(profLink), `${o.prof.length - 3} others`] : o.prof.map(profLink);
+    const box = h('li'), names = o.prof.length > 4 ? [...o.prof.slice(0, 3).map(profLink), `${o.prof.length - 3} others`] : o.prof.map(profLink);
     box.paint = () => {
       const on = picksOf(next).includes(o.crn), had = box.contains(document.activeElement), note = !on && notesOf(o, ctx).find((n) => /overlap/i.test(n.text)), any = listed.some((x) => picksOf(next).includes(x.crn));
       mountIn(box, h('p.course-who', o.prof.length ? list(names) : `Section ${o.sec}, professor not posted`), h('p', o.m.length ? meets(o.m) : 'No set time'), h('p.muted', [about(o), limitOf(o)].filter(Boolean).join('. ')),
-        (last || o.cap) && h('p', last ? h('strong', sizeWords(last)) : 'Enrollment not known yet', o.cap && !(last && /seats/.test(sizeWords(last))) && h('span.muted', `, ${o.cap} seats${last ? ' this time' : ''}`)), note && h('p.course-note', note.text),
+        note && h('p.course-note', note.text),
         on ? h('p.course-in', icon('check'), h('a', { href: '#/' }, 'On your schedule'), h('button.btn', { type: 'button', onClick: () => { const undo = togglePick(next, o.crn); toast('Removed from your schedule.', { label: 'Undo', onClick: undo }); } }, 'Remove'))
           : h('button.btn' + (any || listed.length > 1 ? '' : '.primary'), { type: 'button', 'aria-label': `Add to schedule${listed.length > 1 ? `: section ${o.sec}, ${o.prof.join(', ')}` : ''}`, onClick: () => addToSchedule(o) }, 'Add to schedule'));
       if (had) box.querySelector('button')?.focus();
@@ -71,7 +73,7 @@ export async function mount(el, { D, store, params }) {
   };
   // It follows the record as one more school year, so that one reads down a column from what was to what to expect.
   const years = [...new Set(ahead.map(yearOf))], estimate = () => h('tbody.course-when', years.map((y) => h('tr', h('th', { scope: 'row' }, `${y}–${String(y + 1).slice(2)}`, h('small', 'Our estimate')), ['fall', 'spring'].map((s) => guess(ahead.find((t) => yearOf(t) === y && seasonOf(t) === s))))));
-  const usual = h('p'), record = h('div'), drawWhen = () => { mountIn(record, historyGrid(g, D)); record.querySelector('table').append(estimate()); usual.textContent = usualLine(g, D) + '.'; };
+  const usual = !listed.length && h('p'), record = h('div'), drawWhen = () => { mountIn(record, historyGrid(g, D)); if (!tracks.length) record.querySelector('table').append(estimate()); if (usual) usual.textContent = usualLine(g, D); };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
   const paint = () => { for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In'); };
 
@@ -98,9 +100,9 @@ export async function mount(el, { D, store, params }) {
 
   el.append(h('div.page.course',
     back, h('h1', g.title),
-    h('div.course-lede', usual, facts),
+    tracks.length > 0 && h('p.course-now', 'Now offered as ', list(tracks.map(courseLink)), '.'),
     h('div.course-cols',
-      h('section', h('h2', 'When it is offered'), record),
+      h('section', record, h('div.course-lede', usual, facts)),
       h('section.panel', h('h2', nextName), listed.length ? h('ul.course-secs', secs.slice(0, 3)) : h('p', 'Not listed'), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3))),
         h('div.course-later', h('h2', 'Another semester'), planSays, planBtn))),
     h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D })),

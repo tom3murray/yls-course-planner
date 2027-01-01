@@ -2,7 +2,7 @@
 @font-face{font-family:"Instrument Sans";src:url(../fonts/instrument-sans-latin-wght-normal.woff2) format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"Until it loads";src:local("Arial"),local("Roboto"),local("Liberation Sans");size-adjust:101%;ascent-override:96%;descent-override:24.7%;line-gap-override:0%} /* the same width and height, so nothing moves when the web font arrives */
 :root{color-scheme:light dark;
---band:light-dark(#00356b,#0a203c);--blue:light-dark(#00356b,#2867b2);--on-blue:#fff;--link:light-dark(#0a4f9e,#8fbcf2);
+--band:light-dark(#00356b,#0a203c);--on-blue:#fff;--link:light-dark(#0a4f9e,#8fbcf2);
 --bg:light-dark(#fff,#0f141b);--panel:light-dark(#f3f5f8,#171e27);--raise:light-dark(#fff,#1d2631);--line:light-dark(#dde2e9,#29333f);--pop:light-dark(#fff,#1a222c);
 --ink:light-dark(#14181f,#eaeef4);--muted:light-dark(#545f6e,#a4b0bf);
 --accent:light-dark(#b3440f,#ff9c66);--accent-bg:light-dark(#fdeee5,#3d2314); /* conflicts, warnings */
@@ -12,7 +12,7 @@
 --r:8px;--shadow:0 0 0 1px light-dark(rgb(0 20 50/.06),rgb(255 255 255/.09)),0 2px 6px light-dark(rgb(0 20 50/.06),rgb(0 0 0/.3)),0 16px 40px light-dark(rgb(0 20 50/.16),rgb(0 0 0/.5));--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:40px}
 /* The two places. Next semester is navy, as above. Long term is deep green, down to the grey of its panels. */
 :root{--tint:light-dark(#e8eff8,#111b28)}
-:root[data-space=long]{--band:light-dark(#0f4a30,#0b291c);--blue:light-dark(#14593a,#23764f);--btn:light-dark(#14593a,#23764f);--link:light-dark(#14613e,#86d0a6);--tint:light-dark(#e3f0e8,#111d17);
+:root[data-space=long]{--band:light-dark(#0f4a30,#0b291c);--btn:light-dark(#14593a,#23764f);--link:light-dark(#14613e,#86d0a6);--tint:light-dark(#e3f0e8,#111d17);
 --bg:light-dark(#fff,#0e1411);--panel:light-dark(#f1f6f2,#161f1a);--raise:light-dark(#fff,#1c2822);--line:light-dark(#dae3dd,#28362f);--pop:light-dark(#fff,#18221d);--muted:light-dark(#505f57,#a3b4aa);--edge:light-dark(#768a7f,#6b8377)}
 /* What floats above the page is lighter than the page in the dark, so that it reads as nearer. */
 .dialog{--bg:var(--pop);--panel:light-dark(#f3f5f8,#222c38);--raise:light-dark(#fff,#26313e);--line:light-dark(#dde2e9,#35414f)}[data-space=long] .dialog{--panel:light-dark(#f1f6f2,#1f2c25);--raise:light-dark(#fff,#24332b);--line:light-dark(#dae3dd,#34453c)}
@@ -57,7 +57,7 @@ main .toast,.toasts .toast.toast{position:static;transform:none;pointer-events:a
 /* What opens in place has the same mark as a menu, and not the browser's triangle. A summary with an icon of its own keeps that. */
 summary{list-style:none}summary::-webkit-details-marker{display:none}summary:not(:has(.icon))::after{content:"";display:inline-block;width:7px;height:7px;margin:0 4px 3px 10px;border:solid currentColor;border-width:0 1.8px 1.8px 0;rotate:45deg}details[open]>summary:not(:has(.icon))::after{rotate:225deg;margin-bottom:-1px}
 /* Class details on a computer: a panel beside the page, which makes room for it */
-.dialog.side{position:fixed;inset:var(--top) 0 0 auto;z-index:15;width:clamp(400px,31vw,480px);height:auto;max-height:none;margin:0;border-radius:0;border-left:1px solid var(--line);box-shadow:none;overflow-y:auto}html.beside :is(main,.foot){margin-right:clamp(400px,31vw,480px)}.side .dialog-body{min-height:calc(100% - 64px);display:grid}
+.dialog.side{position:fixed;inset:var(--top) 0 0 auto;z-index:15;width:clamp(400px,31vw,480px);height:auto;max-height:none;margin:0;border-radius:0;border-left:1px solid var(--line);box-shadow:none;overflow-y:auto}html.beside :is(main,.foot){margin-right:clamp(400px,31vw,480px)}.dialog.side[open]{animation:none}.side .dialog-body{min-height:calc(100% - 64px);display:grid}
 .more:not(:popover-open){display:none}
 /* Loading: an outline of a page, shown only when the wait is long enough to notice. */
 .skel{display:grid;gap:14px;opacity:0;animation:skel 0s .25s forwards}.skel i{height:18px;border-radius:6px;background:var(--panel);max-width:680px}.skel i:first-child{height:36px;width:min(340px,70%);margin-bottom:8px}.skel i:nth-child(2){width:min(520px,90%)}.skel i:nth-child(n+3){height:72px;max-width:none;border-radius:12px}@keyframes skel{to{opacity:1}}
@@ -66,7 +66,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}summary:not
 body{padding-bottom:var(--bar-h)}body .update-note{bottom:calc(var(--bar-h) + 12px)}.tabs{position:fixed;inset:auto 0 0;z-index:20;height:var(--bar-h);padding-bottom:env(safe-area-inset-bottom);border:0;border-top:1px solid var(--line)}
 .tabs div{height:100%;padding:0 6px;gap:0;align-items:stretch}.tabs a,.tabs a:first-child{flex:1 1 0;margin:0;padding:0 3px;flex-direction:column;justify-content:center;gap:3px;font-size:12px;line-height:1.2}.tabs .icon{width:22px;height:22px}.tabs a[aria-current]::after{inset:-1px 20px auto;border-radius:0 0 3px 3px}.badge{position:absolute;top:3px;left:calc(50% + 7px);min-width:18px;height:18px}}
 /* Large text (lib/phone.js): the bars have no room for twice the size, so their smallest words grow less. */
-@media(max-width:760px){html[data-big] .brand{font-size:11.5px}html[data-big] .tabs a{font-size:9.5px}}
+@media(max-width:760px){html[data-big] .brand{font-size:11.5px}html[data-big] .tabs a{font-size:min(9.5px,2.2vw)}}
 @media(max-width:350px){.switch a{padding:0 7px;font-size:14px}.switch{grid-template-columns:repeat(2,minmax(min-content,auto))}html[data-big] .switch a{padding:0 2px}html[data-big] .top-in{gap:4px}}
 /* A finger needs 44px, on a phone and on a tablet. */
 @media(max-width:760px),(pointer:coarse){.switch a,.top-menu,.btn,.input,select.input,.seg button{min-height:44px}.btn.icon-btn{width:44px}.more a{min-height:46px}}

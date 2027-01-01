@@ -1,37 +1,3 @@
 /* The way back from a course or professor page (components/back.js) */
 main .page a.back.back{display:inline-flex;align-items:center;gap:4px;margin:0 0 var(--s2) -5px;padding:0;min-height:24px;color:var(--muted);text-decoration:none;font-size:15px}main .page a.back:hover{color:var(--link)}
 @media(max-width:900px),(pointer:coarse){main .page a.back.back{min-height:44px;margin-block:-10px 0}}
-/* Past offerings table (components/history.js). Its own width decides between a table and cards, so it also fits a dialog. */
-.hist{display:block;container:hist/inline-size}
-.hist table{font-size:15px;line-height:1.4}
-.hist th,.hist td{padding:12px 20px 12px 0;vertical-align:baseline}
-.hist thead th{padding-block:8px;font-size:14px;white-space:nowrap;border-bottom-color:var(--edge)}
-.hist tbody th{color:var(--ink);font-size:15px;font-weight:600}.hist:not(.hist-by-class) tbody .hist-term{font-weight:500}.hist-term{white-space:nowrap}
-.hist-with{display:block;font-size:14px;font-weight:400;color:var(--muted)}.hist .hist-with a{color:inherit}.hist-class{min-width:200px}
-.hist-sec{display:block;font-size:14px;font-weight:400;color:var(--muted)}
-.hist :is(td,tbody th) a{color:var(--ink);text-decoration-color:var(--edge);text-underline-offset:3px}.hist :is(td,tbody th) a:hover{color:var(--link);text-decoration-color:currentColor}
-.hist-prof{min-width:140px}.hist-name{white-space:nowrap}.hist-meets span,.hist-work,.hist-type,.hist-limit,.hist-n,.hist-cap{white-space:nowrap}
-.hist-card{display:none}
-.hist :is(.hist-units,.hist-n,.hist-cap,.hist-rate){text-align:right}
-.hist tr>:last-child{padding-right:0}.hist .hist-n{padding-right:0;padding-left:8px}.hist .hist-cap{padding-left:16px}.hist .hist-rate{padding-right:12px}
-.hist thead .hist-n{color:var(--ink);font-weight:700}
-.hist-n strong{font-size:16px;font-weight:700}
-.hist-more{margin-top:var(--s3)}.hist-more[hidden]{display:none}
-.hist-quiet{color:var(--muted)}
-/* A tight table: words may wrap before anything is cut off. */
-@container hist (max-width:1150px){.hist table{font-size:14px}.hist th,.hist td{padding-right:14px}.hist-prof{min-width:110px}.hist-work,.hist-type,.hist-limit,.hist thead th{white-space:normal}.hist-n .hist-quiet{white-space:normal}}
-/* Paper keeps the table, however narrow. */
-@media screen{@container hist (max-width:899px){
-.hist table,.hist tbody{display:block}.hist thead{display:none}
-.hist tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
-.hist.hist tbody tr>*{display:block;order:9;padding:0;border:0;text-align:left;min-width:0;white-space:normal;color:var(--muted)}
-.hist-card{display:inline}
-.hist.hist tbody .hist-term{order:1;flex:1 1 auto;color:var(--ink);font-size:16px}.hist-sec{display:inline}
-.hist.hist tbody .hist-n{order:2;color:var(--ink)}
-.hist.hist tbody .hist-cap{order:3}.hist.hist .hist-n:not(.is-none)+.hist-cap{margin-left:-9px}.hist.hist tbody .is-none{display:none}
-.hist.hist tbody .hist-prof{order:4;flex:1 0 100%;color:var(--ink)}.hist.hist tbody .hist-units{order:5}
-.hist.hist tbody .hist-meets{order:6;flex:1 1 calc(100% - 76px)}.hist .hist-meets span{display:inline-block;white-space:normal}
-.hist.hist tbody .hist-class{order:0;flex:1 0 100%;color:var(--ink);font-size:16px}.hist.hist-by-class tbody .hist-term{font-size:15px}.hist-by-class tbody tr::before{content:"";order:4;flex:1 0 100%}
-}}
-@media print{.hist.hist table{font-size:8.5pt}.hist.hist tbody th{font-size:inherit}.hist.hist :is(th,td){padding:5px 8px 5px 0;white-space:normal!important;min-width:0}.hist.hist thead th{font-size:8pt}.hist.hist :is(.hist-term,.hist-meets span){white-space:nowrap!important}}
-@media(min-width:761px){.hist-with a{padding-block:1px 5px;outline-offset:0}}

@@ -13,7 +13,7 @@
 @media(max-width:760px){.cfilters.is-grid>.ticks .tick-list.tick-list{position:static;width:auto;max-width:none;box-shadow:none;background:none;padding:0}.cfilters.is-grid>.ticks:has([aria-expanded=true]){grid-column:1/-1}}
 .cdone.btn{display:none}.cstatus{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);min-height:44px;padding:6px 0;color:var(--muted);font-size:14px}.cstatus .count{margin:0 var(--s2) 0 0}.cchips{display:contents}.csort{display:flex;align-items:center;gap:6px;margin-left:auto}.csort select{min-height:36px;padding:0 4px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:550;cursor:pointer}.csort option{background:var(--raise)}.cfilters .cabout{flex:1 0 100%;margin:0;max-width:none;font-size:14px;color:var(--muted)}.courses .cfresh{margin:0;padding:20px 0 28px}.cstatus .btn.btn{min-height:32px;font-size:14px}.cchip.btn{padding:0 10px;font-weight:500}.cchip .icon{width:14px;height:14px}
 .cnone{display:grid;gap:var(--s3);justify-items:start;padding:var(--s4) 0}.cnone p{margin:0}.cnone p:first-child{font-size:20px;line-height:1.25;letter-spacing:-.01em;font-weight:600;text-wrap:balance}
-.is-next>.chead,.is-next .crow{grid-template-columns:minmax(0,2fr) minmax(136px,1.4fr) minmax(0,1.4fr) 88px}.c-facts{display:none}
+.is-next>.chead,.is-next .crow{--do:5.87em;grid-template-columns:minmax(0,2fr) minmax(136px,1.4fr) minmax(0,1.4fr) var(--do)}.is-next>.chead{--do:6.29em}.c-facts{display:none}
 .is-long>.chead,.is-long .crow{grid-template-columns:minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.1fr) 122px}.c-side.is-not,.c-side.is-other{color:var(--muted)}.c-side.is-asked small{color:inherit}
 .courses :is(.chead,.crow){display:grid;gap:0 20px}
 .chead{position:sticky;top:var(--top);z-index:3;background:var(--bg);align-items:end;padding:8px 0 7px;border-bottom:1px solid var(--edge);color:var(--muted);font-size:14px;line-height:1.25}
@@ -51,9 +51,9 @@ html[data-typing] .cbar{display:none}
 @media(max-width:760px){.is-next .crow .cadd.btn.btn{top:-1px;border-color:transparent;background:none;isolation:isolate}.is-next .cadd::before{content:"";position:absolute;z-index:-1;inset:4px -1px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}.is-next .cadd.btn.btn{width:76px}.is-next .cadd.is-on.is-on{border-color:transparent}.is-next .cadd.is-on::before{border-color:var(--link);background:none}.is-next .crow h2{padding-right:88px}}
 @media screen and (max-height:480px){.cbar,.chead{position:relative;top:auto;bottom:auto}}
 /* A link inside a sentence stays in the line, so that the period or comma after it does too (on a phone, links that stand alone are blocks) */
-:is(.desc,.course-lede,.course-planned) a{display:inline!important;margin-block:0!important}.desc a{padding-block:0!important}
+:is(.desc,.course-lede,.course-now,.course-planned) a{display:inline!important;margin-block:0!important}.desc a{padding-block:0!important}
 /* Course page */
-.course h1{margin-bottom:0}.course-lede p{margin:0 0 2px;max-width:76ch}.course-lede strong{font-weight:600}.course-lede p:empty{display:none}
+.course h1{margin-bottom:0}.course-now{margin:var(--s2) 0 0;max-width:76ch}.course-lede{margin-top:var(--s4)}.course-lede:empty{display:none}.course-lede p{margin:0 0 2px;max-width:76ch}.course-lede p:empty{display:none}
 .course section{margin-top:var(--s6)}
 /* When it is offered, beside what one can do about it. */
 .course.course>*{max-width:1180px}.course-cols{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:var(--s6);align-items:start;margin-top:var(--s5)}.course .course-cols>section{margin:0}.course-cols>.panel{padding:20px var(--s5) var(--s5)}.course-later{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line)}.course-later h2{margin-bottom:var(--s1)}
@@ -63,8 +63,11 @@ html[data-typing] .cbar{display:none}
 .course-when tr>*{border-top:1px dashed var(--edge);border-bottom:0}.course-when th small{display:block;font-size:14px;font-weight:400;color:var(--muted);white-space:normal}.course-when strong{display:block;font-weight:600;font-size:15px}.course-when td>span{font-size:14px;color:var(--muted)}.course-when b{font-weight:600;color:var(--ink)}.course-cols .panel p{margin:0}.course-planned:empty{display:none}.course-cols .plan-it{margin-top:var(--s2)}
 /* The course beside the long-term list (components/coursepane.js) */
 .course-pane{align-content:start;grid-template-rows:auto auto 1fr}.course-pane .offer-foot{align-self:end}.course-pane .offer-foot>p,.pane-when{flex:1 0 100%}.course-pane .course-planned{color:var(--link);font-weight:550}.pane-when{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s1) var(--s3);font-weight:550}.pane-when .seg button{min-width:64px;padding:0 12px;font-weight:500}.pane-when .seg button+button{border-left:1px solid var(--line)}.pane-when .seg button:focus-visible{outline-offset:-4px}.course-pane .pane-clash{font-size:14px;color:var(--accent);font-weight:550}
-/* While it is open it tells the record, so the list has one column less, and the row it speaks of is marked. */
-html.beside .is-long>.chead,html.beside .is-long .crow{grid-template-columns:minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,1.3fr) 122px}html.beside .is-long :is(.c-soon,.chead>:nth-child(4)){display:none}
+/* On a computer the pane lies over the last two columns of the long-term list, Offered and the button, which it tells and does itself. Nothing else moves or changes its width.
+   --under: how much of the page the pane covers. The last columns are always at least that wide, and what stands above the list always ends before them. */
+@media(min-width:1100px) and (min-height:481px){.is-long{--under:calc(clamp(400px,31vw,480px) - max(16px,(100vw - 1368px)/2))}.is-long>.chead,.is-long .crow{grid-template-columns:minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,1.3fr) minmax(calc(var(--under) - 142px),1.1fr) 122px}
+.is-long>:is(.controls,.cstatus,.cfilters,.cpeople){margin-right:calc(var(--under) + 20px)}.is-long .csort{margin-left:var(--s3)}
+html.beside main .view>.page.page.page.is-long{--side:clamp(400px,31vw,480px);width:calc(100% + var(--side));margin-left:max(0px,(100% + var(--side) - 1400px)/2);margin-right:0}html.beside .is-long :is(.c-soon,.cacts,.chead>:nth-child(4)){visibility:hidden}}
 .vlist-row:has(>.crow.is-open.is-open){background:color-mix(in srgb,var(--link) 10%,transparent)}.crow.is-open::before{content:"";position:absolute;inset:0 auto 0 -12px;width:3px;background:var(--link)}
 .course-mine .input{max-width:640px}
 @media(max-width:900px){.course-cols.course-cols{grid-template-columns:minmax(0,1fr);gap:var(--s4)}.course section{margin-top:var(--s5)}}@media print{.course-desc .is-folded{max-height:none;mask:none}.course-later:has(.course-planned:empty){display:none}}
@@ -74,6 +77,8 @@ html.beside .is-long>.chead,html.beside .is-long .crow{grid-template-columns:min
 /* My own classes, on top of the list: the same blue as the page, so that they stand apart without a heading */
 .is-next .vlist-row:has(>.crow.is-in){background:color-mix(in srgb,var(--link) 9%,transparent)}.is-next .vlist-row:has(>.crow.is-in:hover){background:color-mix(in srgb,var(--link) 14%,transparent)}.is-next .crow.is-in .cadd.is-on{color:var(--link)}
 /* Add and Remove: one button in one place, in two states */
-.is-next .cadd.btn{width:88px;padding:0}.is-next .cadd.is-on.is-on{border-color:var(--link)}
+.is-next .cadd.btn{width:5.87em;padding:0}.is-next .cadd.is-on.is-on{border-color:var(--link)}
 /* A gap after my own classes shows where the others start */
 .is-next .vlist-row:has(>.crow.is-in):first-child{border-radius:var(--r) var(--r) 0 0}.is-next .vlist-row:has(>.crow.is-in)+.vlist-row:has(>.crow:not(.is-in)){margin-top:var(--s6);border-top:1px solid var(--line)}.is-next .vlist-row:has(>.crow.is-in):has(+.vlist-row>.crow:not(.is-in)){border-radius:0 0 var(--r) var(--r)}.is-next .vlist-row:has(>.crow.is-in):has(+.vlist-row>.crow:not(.is-in))>.crow{border-bottom:0}
+/* Large text on a phone (html[data-big], lib/phone.js): every line of a row may wrap, its button stands under it, and the bar at the bottom grows less than the page. */
+@media screen and (max-width:760px){html[data-big] .courses{& .crow.crow{display:block}& .crow :is(.c-title,h2,h2+p){display:block;padding-right:0;margin-right:0}& .crow .c-prof{white-space:normal;overflow:visible}& .crow .cadd.btn.btn{position:relative;top:0;width:auto;margin-top:var(--s2);padding-inline:var(--s3)}& .cstatus .csort{margin-left:0;max-width:100%}& .csort select{flex:1;text-overflow:ellipsis}& .cbar,& .cbar .btn{font-size:10.5px}& .cbar .btn{padding-inline:var(--s3)}}}
