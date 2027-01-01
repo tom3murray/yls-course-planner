@@ -136,7 +136,7 @@ export default {
   },
   async 'courses saved in older versions are on the list, and one can be placed, set aside and removed'(t) {
     const old = { evidence: 'maybe', antitrust: 'must', 'family-law': 'no' }, s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, interest: old } });
-    await s.goto('courses'); const row = s.page.locator('article[data-gid="evidence"]'), dlg = s.page.getByRole('dialog'); await row.waitFor(); assert.match(await row.innerText(), /Want to take in fall or spring/);
+    await s.goto('courses'); const row = s.page.locator('article[data-gid="evidence"]'), dlg = s.page.getByRole('dialog'); await row.waitFor(); await row.getByRole('button', { name: /^In plan: .*Want to take in fall or spring/ }).waitFor();
     const typed = () => s.page.evaluate(() => document.activeElement?.type === 'search');
     await s.page.locator('main h1').focus(); for (const k of ['/', 'j']) await s.page.keyboard.press(k); assert.ok(!(await typed()), 'single keys do nothing outside the list');
     await s.page.locator('article').first().focus(); await s.page.keyboard.press('/'); assert.ok(await typed(), '/ in the list goes to the search');

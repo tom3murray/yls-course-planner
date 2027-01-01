@@ -28,9 +28,9 @@ export async function mount(el, { D, store, params }) {
     el.append(h('div.page.course', back, h('h1', old?.title ?? 'Course not found'), old ? h('p', `This site covers ${D.terms[0].label} on, and this course was last listed before that. `, h('a', { href: '#/courses' }, 'See the course list'), '.') : h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return;
   }
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1), listed = g.off.filter((o) => o.t === next), ctx = { D, store, term: next };
-  // Enrollment, and evaluations saved in this browser. A short wait keeps the page from changing under the reader.
+  // Enrollment, the description, and evaluations saved in this browser. A short wait keeps the page from changing under the reader.
   const sized = loadSizes();
-  await Promise.race([Promise.all([loadEvals(), sized]), soon(300)]);
+  await Promise.race([Promise.all([loadEvals(), sized, loadDesc(latest.t).catch(() => {})]), soon(300)]);
 
   // ---- short facts
   const pre = (g.pre ?? []).map((id) => D.group.get(id)).filter(Boolean), paired = (latest.pair ?? []).map((c) => D.offering.get(latest.t + '-' + c)).filter(Boolean), pairs = [...new Map(paired.map((o) => [o.g, o])).values()];
@@ -66,7 +66,7 @@ export async function mount(el, { D, store, params }) {
     const p = fc(t), s = seasonOf(t), many = p >= 0.25 && taughtByMany(g, D), who = p >= 0.25 && !many && likelyTeacher(g, s, D), l = p >= 0.25 && !many && !who ? recentTeachers(g, s, D) : [];
     const sized = (words, n) => [words, n && ', ', n && h('b', /^E/.test(n) ? 'enrollment not known yet' : n)], whole = many && enrollmentRange(g, D);
     return h('li', h('span', termLabel(t)), h('span', p < 0.25 ? chance(p) : [`${chance(p)}. `,
-      who ? sized(`${likelyWord(who)} ${who.name}`, howBig(who.names)) : many ? sized('Several professors', whole && (/enrolled/.test(whole) ? whole : `${whole} enrolled`)) : ['Professor not clear yet', l.length > 0 && '. Lately ', l.slice(0, 3).map((x, i) => [i ? '; ' : '', sized(x.name, howBig([x.name]))])]]));
+      who ? sized(`${likelyWord(who)} ${who.name}`, howBig(who.names)) : many ? sized('Several professors', whole && (/enrolled/.test(whole) ? whole : `${whole} enrolled`)) : l.length ? ['Varies: ', l.slice(0, 2).map((x, i) => [i ? '; ' : '', sized(x.name, howBig([x.name]).replace(' enrolled', ''))])] : 'Professor not clear yet']));
   };
   const when = h('ul.course-when'), drawWhen = () => mountIn(when, !listed.length && h('li', h('span', nextName), h('span', 'Not offered')), ahead.map(guess));
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
@@ -87,7 +87,7 @@ export async function mount(el, { D, store, params }) {
       for (const o of [...g.off].reverse()) {
         const html = (await loadDesc(o.t))[o.crn]; if (!html) continue;
         const text = descNode(html), more = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('is-folded'); more.remove(); text.tabIndex = -1; text.focus({ preventScroll: true }); } }, 'Read all of it');
-        mountIn(desc, o.t !== latest.t && h('p.small.muted', `From ${termLabel(o.t)}.`), text); if (text.offsetHeight > 190) { text.classList.add('is-folded'); text.after(more); } return;
+        mountIn(desc, o.t !== latest.t && h('p.small.muted', `From ${termLabel(o.t)}.`), text); if (text.offsetHeight > 260) { text.classList.add('is-folded'); text.after(more); } return;
       }
       mountIn(desc, h('p.muted', 'The catalog has no description for this course.'));
     } catch { mountIn(desc, h('p.muted', 'The description did not load. Check your connection, then reload.')); }
@@ -98,7 +98,7 @@ export async function mount(el, { D, store, params }) {
     h('div.course-lede', facts),
     h('div.course-cols' + (listed.length ? '' : '.is-one'),
         listed.length > 0 && h('section.panel', h('h2', nextName), h('ul.course-secs', secs.slice(0, 3)), secs.length > 3 && h('details.course-more', h('summary', `Show ${secs.length - 3} more`), h('ul.course-secs', secs.slice(3)))),
-        h('section.panel', h('h2', 'When to expect it'), when, h('p.small.muted', `${regularWords(g, D)}. Later terms are our estimate.`), planSays, planBtn),
+        h('section.panel', h('h2', 'When to expect it'), when, h('p.small.muted', `${regularWords(g, D)}. Later terms are our estimate from past classes.`), planSays, planBtn),
       h('section.course-about', h('h2', 'Description'), desc, h('p.no-print', h('a', { href: catalogURL(latest), target: '_blank', rel: 'noopener' }, 'Open on YLS:Courses')))),
     h('section', h('h2', 'Every time it was offered'), historyTable(g.id, { D })),
     h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'Your note')), note)));

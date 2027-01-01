@@ -48,7 +48,7 @@ export default {
     const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await p.locator('.cfilter-btn').click(); assert.equal(await p.locator('#course-filters .ticks').first().locator('> span').first().innerText(), 'When to expect it');
     const count = async () => parseInt(await p.locator('main .count').innerText(), 10); await tick(p, 'when', 'Fall'); const fall = await count(); for (const x of await p.locator('.crow .c-soon').allTextContents()) assert.match(x, /fall/i);
     const reg = p.getByRole('checkbox', { name: 'Only if offered regularly', includeHidden: true }); await p.locator('[data-filter=when]').click(); await reg.check(); await p.keyboard.press('Escape'); const often = await count(); assert.ok(often < fall && often > 0); await tick(p, 'when', 'Spring'); assert.ok(await count() > often); await p.waitForFunction(() => location.hash === '#/courses/when=fall.spring&reg=1'); await nav(p, 'courses/when=spring.reg&size=large.huge'); assert.ok(await reg.isChecked(), 'an older link'); assert.ok(await count() > 0); assert.equal(await p.locator('.crow').count(), await p.locator('.crow .c-side.is-asked').count()); assert.match(await p.locator('.crow .c-side.is-asked').first().innerText(), /\d+.* enrolled/);
-    await p.getByRole('button', { name: 'Clear all' }).click(); await p.getByLabel('Order').selectOption('big'); await p.waitForFunction(() => location.hash === '#/courses/sort=big');
+    await p.getByRole('button', { name: 'Clear all' }).click(); await p.locator('.csort select').selectOption('big'); await p.waitForFunction(() => location.hash === '#/courses/sort=big');
     const most = await p.locator('.crow').evaluateAll((l) => l.slice(0, 5).map((e) => Math.max(...[...e.querySelectorAll('.c-side small')].flatMap((x) => x.textContent.replace(/(Fall|Spring) \d+/g, '').match(/\d+/g) ?? [0]).map(Number)))); assert.ok(most[0] >= 80, String(most));
   },
   async 'each view keeps its own words, and no match in next term leads to all years'(t) {
@@ -61,9 +61,9 @@ export default {
   async 'long term: add to the plan, take it out, and only courses taught lately'(t) {
     const s = await t.open({ state: mine }); await s.goto('courses'); const all = parseInt(await s.page.locator('main .count').innerText(), 10);
     await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await s.page.getByRole('button', { name: 'Change', exact: true }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click();
-    assert.match(await row.innerText(), /In your plan for (Fall|Spring) \d{4}/); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
+    await row.getByRole('button', { name: /^In plan: .*In your plan for (Fall|Spring) \d{4}/ }).waitFor(); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
     await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
-    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByLabel('Only if offered regularly').check();
+    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.locator('[data-filter=when]').click(); await s.page.getByLabel('Only if offered regularly').check(); await s.page.keyboard.press('Escape');
     assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
   },
   async 'long term filters: my plan, counts beside each choice, the address, Back and a shared link'(t) {
@@ -146,7 +146,7 @@ export default {
     const s = await t.open({ width: 390, height: 844, state: { ...mine, plan: { ...mine.plan, 202801: [{ g: 'evidence' }, { g: 'federal-courts' }] } } }), p = s.page;
     await s.goto('courses'); for (const id of ['evidence', 'federal-courts', 'constitutional-law-i', 'administrative-law']) {
       await nav(p, 'course/' + id); await p.locator('.course-when li').first().waitFor(); await p.waitForTimeout(400);
-      for (const text of await p.locator('.course-when li').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /(Probably|Last with|Several) [^]*enrol|Professor not clear yet(\. Lately .*enrol|$)/, id);
+      for (const text of await p.locator('.course-when li').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /(Probably|Last with|Several) [^]*enrol|Varies: \S.*\d|Professor not clear yet$/, id);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.getByText(/(Probably|Last with|(Fall|Spring) \d{4}:|not clear)[^]*Offered/).first().waitFor(); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }

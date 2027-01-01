@@ -17,6 +17,7 @@
 .changes-none .icon { color: var(--ok); }
 .changes-list .changes-mine { margin-bottom: var(--s5); }
 .changes-mine h2 { margin-top: 0; }
+.changes-texts > p { padding-top: 12px; }
 .changes-empty { margin-top: var(--s5); }
 @media (max-width: 760px) {
   .changes-filters { flex-wrap: wrap; }
