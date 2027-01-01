@@ -204,7 +204,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     row.refresh = () => { btn.refresh(); markOpen(row, id); const at = placeOf(id); took.say(btn, at?.taken && !planWords(id, ctx) && at.term); };
     row.refresh(); return row;
   }
-  const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 104 : 92) : 74,
+  const drawnRows = new Map(), vl = vlist({ items: [], key: (r) => (next ? r.id : r.key) ?? 'head ' + r.head, estimate: phone ? (next ? 104 : 140) : 74,
     render: (r) => { if (r.head) return h('h2.cpart', r.head); if (!next) return courseRow(r); let x = drawnRows.get(r.id); if (!x) drawnRows.set(r.id, (x = classRow(r))); return x; } });
   if (fresh) vl.el.vlist.restore = () => (scrollTo(0, 0), 0); // and from its top, not from the old place
 
