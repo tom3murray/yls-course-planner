@@ -41,13 +41,22 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
     h('details', { open: unfolded.has(key), onToggle: (e) => { e.currentTarget.open ? unfolded.add(key) : unfolded.delete(key); } },
       h('summary', { 'data-k': 'names ' + c.t }, h('span.hg-who', `${c.off.length} sections`, icon('down')), h('span.hg-n', c.next ? 'Listed' : ns.length ? [h('b', lo === hi ? lo : `${lo} to ${hi}`), ' enrolled'] : sizesLoaded() && 'Enrollment not known')), c.off.map((o) => line(o, 'in'))), !one && mine);
 }
-/** The table, oldest year first, so that time runs down the page and into the years ahead. A semester in which it never ran says so once for the whole column.
+/** Its rows, as {rows, at(row, i, season)}, oldest year first. A semester in which it never ran says so once for the whole column. */
+function historyRows(g, D, { on, crn, mark, hope } = {}) {
+  const rows = historyOf(g, D), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on), side = { fall: never('fall'), spring: never('spring') };
+  return { rows, at: (r, i, s) => (!side[s] ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : !i && h('td.hg-none', { rowspan: rows.length }, `Not offered in the last ${rows.length} ${s}s`)) };
+}
+const head = () => h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring')));
+/** The table, oldest year first, so that time runs down the page and into the years ahead.
  *  on, crn, mark: a term to point out, the class in it when one is chosen, and the words for it. hope: the professor to point out. */
-export function historyGrid(g, D, { on, crn, mark, hope } = {}) {
-  const rows = historyOf(g, D), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on);
-  const side = { fall: never('fall'), spring: never('spring') };
-  const at = (r, i, s) => (!side[s] ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : !i && h('td.hg-none', { rowspan: rows.length }, `Not offered in the last ${rows.length} ${s}s`));
-  return h('table.hg', h('caption.sr-only', `When ${g.title} was offered, by whom, and how many enrolled`),
-    h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring'))),
+export function historyGrid(g, D, opt) {
+  const { rows, at } = historyRows(g, D, opt);
+  return h('table.hg', h('caption.sr-only', `When ${g.title} was offered, by whom, and how many enrolled`), head(),
     h('tbody', rows.map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
+}
+/** The same record under the choice that hangs on it, in one table: first what is ahead, then the record, latest year first, so that the classes nearest to the choice stand next to it. ahead: rows. */
+export function historyWith(g, D, { ahead, hope }) {
+  const { rows, at } = historyRows(g, D, { hope });
+  return h('table.hg.hg-pick', h('caption.sr-only', `When to take ${g.title}, and when it was offered, by whom, and how many enrolled`), h('colgroup', h('col'), h('col'), h('col')), head(), h('tbody.hg-ahead', ahead),
+    h('tbody.hg-past', h('tr', h('th.hg-title', { colspan: 3, scope: 'rowgroup' }, 'Offered so far')), [...rows].reverse().map((r, i) => h('tr', h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))));
 }

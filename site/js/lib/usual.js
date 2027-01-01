@@ -90,12 +90,22 @@ export function sizeIn(g, names, s, D) {
   if (other) { const size = elsewhere(off, D); return { size, short: size, off }; } // "15 in a fall class"
   const size = enrolled(off, D); return { size, short: size.replace(/ enrolled.*/, ''), off };
 }
+/** The classes of other professors, by name: "102 with Smith", "16 to 64 with Meares or Mitchell", "12 to 30 with other professors" where there are more than two to name. */
+export const OTHERS = /, or [\d to]+ with .*$/; // what it adds to a line, for a place where the past classes stand beside it
+const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(lastName).join(' and '));
+const teamsOf = (off) => [...new Map(off.map((o) => [[...o.prof].sort().join(), o.prof])).values()];
+const withWhom = (off, D) => { const l = teamsOf(off.filter((o) => sizeOf(o, D)?.n > 0)); return `${spanOf(off, D)} with ${l.length < 3 && l.every((x) => x.length && x.length < 3) ? l.map(team).join(' or ') : 'other professors'}`; };
+/** "10 with Romano, up to 91 with Myers": the smallest and the largest class, each with its professor. Where one professor had both, the range and no name. */
+function fromTo(off, D) {
+  const l = known(off, D).sort((a, b) => a.n - b.n), lo = l[0], hi = l.findLast((x) => x.n === l.at(-1).n), named = [lo, hi].every((x) => x.o.prof.length) && team(lo.o.prof) !== team(hi.o.prof);
+  return named ? `${lo.n} with ${team(lo.o.prof)}, up to ${hi.n} with ${team(hi.o.prof)}` : `${spanOf(off, D)}, depending on the professor`;
+}
 /** THE ONE ANSWER to "who teaches it in this season, and how many enroll with them". Every page takes its names, its words and its numbers from here.
  *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off, varies}.
  *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Usually" (the same people every time, three times or more) and "Last taught by";
  *  'unclear' the two likeliest of several. size, short and off speak of all the people together, or of every class when no one is named or a new professor has no class yet.
- *  A name leads with its own numbers, and classes of other professors far from them are added: "30 to 81, 102 with others". varies: several could teach it and the size depends on whom,
- *  so the words are the range of every class of the semester: "10 to 91, depends on professor".
+ *  A name leads with its own numbers, and classes of other professors far from them are added: "30 to 81, or 102 with Smith". varies: several could teach it and the size depends on whom,
+ *  so the words give the smallest and the largest class of the semester, each with its professor: "10 with Romano, up to 91 with Myers".
  *  later: a term after the catalog's last, for which next semester's listing says nothing. */
 export function whoIn(g, s, D, later) {
   const pool = comparable(g, s, D); if (!pool.length) return null;
@@ -104,17 +114,17 @@ export function whoIn(g, s, D, later) {
   const answer = (kind, people = [], more) => {
     const near = people.filter((x) => x.off.length && seasonOf(x.off[0].t) === s), l = near.length ? near : people.filter((x) => x.off.length), off = [...new Set(l.flatMap((x) => x.off))];
     const every = known(pool, D).map((x) => x.o);
-    if (kind !== 'many' && people.length !== 1 && byWhom(every, D)) { const size = `${spanOf(every, D)}, depends on professor`; return { kind, people, size, short: size, off: every, varies: true, ...more }; }
-    if (!off.length) { const text = enrolled(every, D), others = people.length && text ? ' with others' : ''; return { kind, people, size: text + others, short: text && text.replace(/ enrolled.*/, '') + others, off: every, ...more }; }
+    if (kind !== 'many' && people.length !== 1 && byWhom(every, D)) { const size = fromTo(every, D); return { kind, people, size, short: size, off: every, varies: true, ...more }; }
+    if (!off.length) { const text = enrolled(every, D), others = people.length && text ? ' with other professors' : ''; return { kind, people, size: text + others, short: text && text.replace(/ enrolled.*/, '') + others, off: every, ...more }; }
     const ns = known(off, D).map((x) => x.n), rest = every.filter((o) => !off.includes(o)), far = known(rest, D).some((x) => isFar(x.n, Math.min(...ns), Math.max(...ns))), text = near.length ? enrolled(off, D) : elsewhere(off, D), short = text.replace(/ enrolled.*/, '');
-    return far ? { kind, people, size: `${short}, ${spanOf(rest, D)} with others`, short: `${short}, ${spanOf(rest, D)} with others`, off, ...more } : { kind, people, size: text, short, off, ...more };
+    return far ? { kind, people, size: `${short}, or ${withWhom(rest, D)}`, short: `${short}, or ${withWhom(rest, D)}`, off, ...more } : { kind, people, size: text, short, off, ...more };
   };
   const listed = later ? [] : pool.filter((o) => o.t === D.next);
   if (listed.length) { const l = teams(listed); return l.length > 3 ? answer('many', [], { listed: true }) : answer('listed', l.map((x) => one(x)), { listed: true }); }
   const like = { ...g, off: g.off.filter((o) => isFirst(o) === isFirst(pool[0])) }, rare = g.fc?.[s] != null && !expectedIn(g, s);
   if (taughtByMany({ off: like.off.filter((o) => seasonOf(o.t) === s) }, D)) return answer('many');
-  const l = !rare && likelyTeacher(like, s, D), team = l && teams(pool); // the one team of this semester stays whole, whoever else taught in the other
-  if (l) return answer('likely', [team.length === 1 && l.names.every((n) => team[0].includes(n)) ? one(team[0]) : one(l.names, l.name)], { word: likelyWord(l) });
+  const l = !rare && likelyTeacher(like, s, D), one_ = l && teams(pool); // the one team of this semester stays whole, whoever else taught in the other
+  if (l) return answer('likely', [one_.length === 1 && l.names.every((n) => one_[0].includes(n)) ? one(one_[0]) : one(l.names, l.name)], { word: likelyWord(l) });
   const past = teams(rare ? pool.filter((o) => o.t === pool.filter((x) => x.prof.length).at(-1)?.t) : pool); if (!past.length) return answer('unclear');
   if (past.length === 1) return answer('likely', [one(past[0])], { word: !rare && new Set(pool.map((o) => o.t)).size > 2 ? 'Usually' : 'Last taught by' }); // the same people every time, three times or more
   // Several: the two likeliest, where people who only ever taught it together are one.
