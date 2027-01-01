@@ -31,10 +31,11 @@ test('a course without a term, or in another term, never meets the rule of this 
   const s = make(['admin'], { want: ['biz', 'evid'] }); await same(s, 5, 'Want to take'); assert.equal(reqsView(s, D).now.rows[0].lined, undefined); assert.equal(linedText(reqsView(s, D).now.rows[0]), '');
   await same(make(['admin'], { plan: { 202703: [{ g: 'biz' }] } }), 5, 'a later term'); const b = make(['admin']); b.sched[X].list[1].picks = [crn.biz]; await same(b, 5, 'another version of the schedule');
 });
-test('a 1L is told first what the second term asks: graded units, and Criminal Law now or later', () => {
+test('a 1L is told first what the second term asks: graded units, and that Criminal Law can wait', () => {
   const v = reqsView(make(['admin', 'cf']), D); assert.match(v.now.title, /^For Spring 2027$/); assert.deepEqual(v.now.rows.map((i) => [i.label ?? i.name, i.note]), [['At least 9 graded units', '4 so far, 5 more'], ['Criminal Law', 'Now or in a later term']]);
-  assert.equal(line(make(['admin'])), 'You still need 5 more graded units this term, and Criminal Law now or later.'); assert.equal(line(make()), 'You still need 9 graded units this term, and Criminal Law now or later.');
-  assert.equal(line(make(['admin', 'biz'])), 'You still need Criminal Law now or later.'); assert.equal(line(make(['crim'])), 'You still need 5 more graded units this term.'); assert.equal(line(make(['crim', 'biz'])), '');
+  assert.equal(line(make(['admin'])), 'You still need 5 more graded units this term. Criminal Law is required too, but it can wait.'); assert.equal(line(make()), 'You still need 9 graded units this term. Criminal Law is required too, but it can wait.');
+  assert.equal(line(make(['admin', 'biz'])), 'You still need Criminal Law, now or in a later term.'); assert.equal(line(make(['crim'])), 'You still need 5 more graded units this term.'); assert.equal(line(make(['crim', 'biz'])), '', 'nine units, fewer than a term takes');
+  const full = make(['crim', 'biz', 'evid']); assert.equal(line(full), 'Your classes meet the rules for this term. See My plan'); assert.equal(reqsView(full, D).now.text, 'Your classes meet the rules for this term.', 'My plan says the same');
   assert.equal(line(make(['admin'], { plan: { 202703: [{ g: 'crim' }] } })), 'You still need 5 more graded units this term.', 'planned for later is enough'); assert.equal(line(make(['admin'], { profile: { ...L1, credit: { crim: true } } })), 'You still need 5 more graded units this term.', 'or already taken');
   assert.equal(reqsView(make(['crim', 'biz']), D).now.text, '', '9 units are not a full term'); assert.match(reqsView(make(['crim', 'biz', 'cf']), D).now.text, /^Your classes meet the rules/);
 });
@@ -46,14 +47,14 @@ test('others are told what is due now: the date of the first paper, when it is n
   const s = make([], { profile: L2, plan: past }), v = reqsView(s, D); assert.match(v.now.text, /^Finish one of your two papers by August 1, 2027\.$/); assert.deepEqual(v.now.rows.map((i) => i.id), ['saw', 'sp']);
   assert.match(line(s), /^Finish one of your two papers by August 1, 2027\. Your degree also needs 6 experiential units\.$|^Finish one of your two papers by August 1, 2027\. Your degree also needs 4 experiential units\.$/);
   const ok = make([], { profile: L2, plan: { ...past, [X]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'sp', u: 2 }] } }); assert.equal(reqsView(ok, D).now, null, 'one paper in time'); assert.match(line(ok), /^Your degree still needs .*Supervised Analytic Writing\.$/);
-  assert.equal(reqsView(make([], { profile: L2 }), D).now, null, 'nothing is claimed while a finished term is empty'); assert.equal(line(make([], { profile: L2 })), '');
+  assert.equal(reqsView(make([], { profile: L2 }), D).now, null, 'nothing is claimed while a finished term is empty'); assert.doesNotMatch(line(make([], { profile: L2 })), /degree|paper|unit/, 'it only asks for what is missing');
   const last = make([], { profile: { start: '202403', grad: X, joint: false }, plan: { ...past, 202501: past[202601], 202503: [{ g: 'evid' }] } }); assert.equal(reqsView(last, D).now, null, 'in the last term everything is due, and the headline says so');
 });
 test('a first clinic next semester makes the second cross-cultural experience due', () => {
-  const s = make(['admin'], { plan: { [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } }); assert.ok(dueNow(s, D).items.some((i) => i.id === 'ccc')); assert.match(line(s), /5 more graded units and cross-cultural competency this term, and Criminal Law now or later\.$/);
+  const s = make(['admin'], { plan: { [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } }); assert.ok(dueNow(s, D).items.some((i) => i.id === 'ccc')); assert.match(line(s), /5 more graded units and cross-cultural competency for your first externship this term\. Criminal Law is required too, but it can wait\.$/);
 });
 test('a student who has not said their year, but has classes, hears what a 1L needs', () => {
-  const none = { start: null, grad: null, joint: false }, s = make(['admin'], { profile: none }), l = openNeeds(s, D); assert.equal(line(s), 'A 1L still needs 5 more graded units this term, and Criminal Law now or later. Set your year'); assert.equal(l.at(-1).href, '#/plan');
+  const none = { start: null, grad: null, joint: false }, s = make(['admin'], { profile: none }), l = openNeeds(s, D); assert.equal(line(s), 'A 1L still needs 5 more graded units this term. Criminal Law is required too, but it can wait. '); assert.equal(l.at(-1).ask, 'Your year:'); assert.deepEqual(openNeeds(make([], { profile: none }), D), [{ before: '', ask: 'See what you must take:' }]);
   assert.equal(line(make([], { profile: none })), '', 'nothing before the first class'); assert.equal(line(make(['crim', 'biz'], { profile: none })), ''); assert.equal(line(S.blank()), '');
 });
 test('a planned paper says that the professor must agree, also in a shared plan', () => {
@@ -77,4 +78,19 @@ test('a repeat on purpose stays, and so does work that is taken again', () => {
   load(['evid']); S.update('plan', (s) => N.edit(s, '202801', D, (l) => { l.push({ g: 'evid' }); })); assert.deepEqual(where('evid'), [X, '202801']); S.togglePick(X, crn.admin); assert.deepEqual(where('evid'), [X, '202801'], 'a later change leaves it alone');
   load([], { plan: { 202703: [{ g: 'research' }] } }); S.togglePick(X, crn.research); assert.deepEqual(where('research'), [X, '202703']);
   load(['evid'], { plan: { 202801: [{ g: 'evid' }] } }); assert.deepEqual(where('evid'), [X, '202801'], 'saved data is not rewritten when it loads');
+});
+test('a 2L with a first clinic, the last semester, and finished terms that are missing', () => {
+  const two = make(['admin'], { profile: L2, plan: { 202601: [{ g: 'crim' }, { g: 'admin' }], 202603: [{ g: 'ethics' }], [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } });
+  assert.match(line(two), /^You still need cross-cultural competency for your first externship this term\. Finish one of your two papers by August 1, 2027\. Your degree also needs 6 experiential units\.$/);
+  assert.equal(line(make([], { profile: L2 })), 'To see what you still need, add what you took in your finished terms.');
+  const last = { start: '202403', grad: '202701', joint: false }, done = { crim: true, pr: true, ccc: true, saw: true, sp: true, exp: 6, asOf: X }, at = (credit, picks) => make(picks, { profile: { ...last, credit } });
+  assert.match(line(at({ ...done, units: 75, graded: 51 }, ['admin'])), /^To graduate this term you still need 4 more units\.$/);
+  assert.match(line(at({ ...done, units: 60, graded: 51 }, ['admin'])), /^To graduate this term you still need 19 more units.*\. That is more than fits under the 16-unit limit\. See My plan$/);
+  assert.equal(line(at({ ...done, units: 71, graded: 51 }, ['admin', 'biz', 'evid'])), 'Nothing blocks graduation this term. See My plan');
+  assert.deepEqual(openNeeds(make([], { profile: { start: '202703', grad: '203001', joint: false } }), D), [], 'starts next fall');
+});
+const { bothOf } = await import('../../site/js/components/pick.js');
+test('a course meets one of four requirements, and the cross-cultural one besides', () => {
+  const say = (...l) => bothOf(l.map((id) => ({ id })));
+  assert.equal(say('exp', 'ccc'), 'experiential units and cross-cultural competency'); assert.equal(say('pr', 'exp'), 'professional responsibility or experiential units'); assert.equal(say('pr', 'exp', 'ccc'), 'professional responsibility or experiential units, and cross-cultural competency'); assert.equal(say('ccc'), 'cross-cultural competency');
 });

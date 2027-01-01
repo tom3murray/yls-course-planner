@@ -83,7 +83,7 @@ export default {
       await dlg.getByText('Still needed: 5 more units').waitFor(); await dlg.getByRole('searchbox').fill('evidence'); await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); await dlg.getByText('Still needed: 1 more unit').waitFor();
       let x = await stateOf(s.page); assert.ok(x.sched[next].list[0].picks.includes(evidence.crn), 'on the schedule'); assert.ok(!x.plan['202801']?.length, 'and no longer in the later term'); await dlg.getByRole('button', { name: 'Remove Evidence', exact: true }).click(); x = await stateOf(s.page); assert.deepEqual(x.plan['202801'].map((e) => e.g), ['evidence'], 'back where it was');
       await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await s.page.getByRole('button', { name: /^At least 9 graded units 8 so far, 1 more/ }).waitFor(); assert.equal(await total(), before, 'one course, counted once');
-      await nav(s.page, ''); await s.page.locator('.next-needs', { hasText: 'You still need 1 more graded unit this term, and Criminal Law now or later.' }).waitFor(); await s.close();
+      await nav(s.page, ''); await s.page.locator('.next-needs', { hasText: 'You still need 1 more graded unit this term. Criminal Law is required too, but it can wait.' }).waitFor(); await s.close();
     }
   },
   async 'a class added in Courses leaves the later term it was planned for, and says so'(t) {

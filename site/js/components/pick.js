@@ -28,6 +28,8 @@ const WHAT = { crim: 'Everyone takes one course in criminal law after the first 
   saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees.', sp: 'A second paper, of at least 2 units. Ask first: it counts only if the professor agrees.',
   graded2: 'Everyone takes at least 9 graded units in the second term. Credit/fail classes do not count.' };
 const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency', crim: 'the criminal law requirement', torts: 'the Torts requirement' };
+// One course meets one of the four in ONE_OF, and cross-cultural competency or a required course besides.
+export const bothOf = (l) => { const one = l.filter((i) => ONE_OF[i.id]).map((i) => ALSO[i.id]), too = l.filter((i) => !ONE_OF[i.id]).map((i) => ALSO[i.id]); return [one.join(' or '), andList(too)].filter(Boolean).join(one.length > 1 ? ', and ' : ' and '); };
 const LONG = { pr: 'Professional responsibility (ethics)' }; // the name students use for it
 const last = (g) => g.off.at(-1), isAdv = (g) => /^advanced /i.test(g.title), isField = (g) => /fieldwork/i.test(g.title);
 const isClinic = (g) => last(g).en === 'clinic' || /\bclinic\b|fieldwork/i.test(g.title) || (last(g).en === 'permission' && last(g).req.includes('exp'));
@@ -146,8 +148,8 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     const tooLate = () => (!need ? '' : out(v) ? outText() : q.value.trim() && late(v) ? lateText(fit()) : ''); // in the list, the heading says it
     const also = () => { // one class can meet this and a requirement that is still open
       if (!need || need === 'graded2' || out(v)) return ''; const open = view().rows.filter((i) => (need === 'ccc' ? ['pr', 'exp'] : ['ccc']).includes(i.id) && i.status === 'short' && !i.missed && (!covered(i) || P.roomOf(store.get(), D).some((e) => e.g === g.id)) && halves.some((k) => fitsFor(i)(facts(k.id))) && reach(hist, ahead.filter((t) => inTime(i, t)), D, r));
-      return open.length ? `Also counts for ${open.map((i) => ALSO[i.id]).join(' or ')}` : ''; };
-    const counts = () => { const l = unmet.filter((i) => halves.some((k) => fitsFor(i)(facts(k.id)))), sure = l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || halves.some((k) => steady(k, i.id))); return l.length ? `${sure ? 'Counts' : 'May count'} for ${l.map((i) => ALSO[i.id]).join(' or ')}` : ''; };
+      return open.length ? `Also counts for ${bothOf(open)}` : ''; };
+    const counts = () => { const l = unmet.filter((i) => halves.some((k) => fitsFor(i)(facts(k.id)))), sure = l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || halves.some((k) => steady(k, i.id))); return l.length ? `${sure ? 'Counts' : 'May count'} for ${bothOf(l)}` : ''; };
     const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && lastWords(secs[0], D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', '')].filter(Boolean).join(', ');
     const paint = (focus) => {
       const on = status(g, r); if (v.sec && on.here && !list(D.next).some((e) => e.g === g.id && e.crn === v.sec.crn)) Object.assign(on, { here: false, done: false, text: '' }); // the other section is the one chosen

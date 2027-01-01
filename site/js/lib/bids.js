@@ -54,7 +54,7 @@ export function stageLine(term, today = yaleDay()) {
   const { id, bid, add, results } = stageOf(term, today);
   return { before: `Bidding runs ${spanOf(bid)}.`, bidding: `Bidding is open. Submit your list by ${dayOf(bid, bid.end)}.`,
     review: `Bidding is over, and results come out ${results.approx ? '' : 'on '}${dayOf(results)}. You can add classes with free seats from ${spanOf(add)}.`,
-    results: `Bidding is over. You can still add classes with free seats from ${spanOf(add)}.`, adddrop: `Bidding is over. You can still add classes with free seats until ${dayOf(add, add.end)}.`,
+    results: `You can add classes with free seats from ${spanOf(add)}. Bidding is over.`, adddrop: `You can add classes with free seats until ${dayOf(add, add.end)}. Bidding is over.`,
     done: `Add/drop ended ${dayOf(add, add.end)}.` }[id];
 }
 const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');

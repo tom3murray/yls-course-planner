@@ -115,7 +115,7 @@ export default {
     const down = s.page.locator('button.bid-down:not([disabled])').first();
     if (await down.count()) { await down.click(); await s.page.waitForTimeout(200); assert.notDeepEqual(await ranks(), before, 'moving a course changes the order'); await s.page.reload(); await t.ready(s.page); assert.notDeepEqual(await ranks(), before, 'order survives reload'); }
     await on(add.start); await s.page.reload(); await t.ready(s.page);
-    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^Bidding for .* is over\. You can still add classes with free seats until /); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
+    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^You can add .* classes with free seats until .*Bidding is over\.$/); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
     assert.doesNotMatch(await mainText(s.page), /You are in/); await s.page.getByRole('button', { name: 'In', exact: true }).first().click(); assert.match(await mainText(s.page), /You are in \d/);
   },
   async '"Not in" takes a clinic and its fieldwork off the schedule, and a replacement can be added and undone'(t) {
@@ -137,7 +137,7 @@ export default {
   },
   async 'the schedule, the builder and a class say what stage enrollment is in'(t) {
     const s = await t.open({ state: on([]) }), to = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00')), { start, end } = datesFor(next).find((x) => x.id === 'adddrop'), o = nextOfferings.find((x) => x.en === 'limited' && x.m.length);
-    for (const [day, words] of [[end, /^Bidding is over\. You can still add classes with free seats until /], [datesFor(next).find((x) => x.id === 'bidding').start, /^Bidding is open\. Submit your list by /]]) {
+    for (const [day, words] of [[end, /^You can add classes with free seats until .*Bidding is over\.$/], [datesFor(next).find((x) => x.id === 'bidding').start, /^Bidding is open\. Submit your list by /]]) {
       await to(day); await s.goto(); await s.page.reload(); await t.ready(s.page); await s.page.locator('.next-step a').waitFor(); assert.match(await s.page.locator('.next-step').innerText(), words);
       await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await s.page.locator('.sg-stage').waitFor(); assert.match(await s.page.locator('.sg-stage').innerText(), words); await s.page.keyboard.press('Escape');
     }

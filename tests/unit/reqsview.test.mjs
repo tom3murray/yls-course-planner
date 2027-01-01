@@ -79,7 +79,7 @@ test('a requirement that rests on an application, or on a course that may not ru
 const o1 = (g) => D.group.get(g).off[0].t.slice(4);
 test('a course without a section is called the same on both pages, and nothing once it has one', () => {
   const crim = 'criminal-law-and-administration', two = sections(crim, D.next, D); assert.ok(two.length > 1); const s = state({ [D.next]: [{ g: crim }] }), line = (x) => openNeeds(x, D).map((y) => y.before + (y.text ?? '')).join('');
-  assert.equal(say(s.plan, 'crim'), 'Choose a section'); assert.match(line(s), /^Choose a section of Criminal Law and Administration\. My plan has it this term\. You still need/);
+  assert.equal(say(s.plan, 'crim'), 'Choose a section'); assert.match(line(s), /^Choose a section of Criminal Law and Administration\. My plan already counts its [34 to]+ units\. You still need/);
   const on = state({ [D.next]: [{ g: crim, crn: two[0].crn }] }); assert.doesNotMatch(line(on), /section/);
 });
 test('the message after a change names what it opened again, and says why a date appeared', () => {

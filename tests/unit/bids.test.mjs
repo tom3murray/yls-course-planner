@@ -49,8 +49,8 @@ test('a class on the schedule says what it needs, and nothing once the student i
 test('every stage says what one can still do and when, from the dates', () => {
   const at = (d, t = '202701') => stageLine(t, d);
   assert.equal(at('2026-10-01'), 'Bidding runs October 22 to 29.'); assert.equal(at('2026-10-29'), 'Bidding is open. Submit your list by October 29.');
-  assert.match(at('2026-11-10'), /^Bidding is over, and results come out about November 23\./); assert.equal(at('2027-01-01'), 'Bidding is over. You can still add classes with free seats from January 14 to 26.');
-  assert.equal(at('2027-01-20'), 'Bidding is over. You can still add classes with free seats until January 26.'); assert.equal(at('2027-01-27'), 'Add/drop ended January 26.');
+  assert.match(at('2026-11-10'), /^Bidding is over, and results come out about November 23\./); assert.equal(at('2027-01-01'), 'You can add classes with free seats from January 14 to 26. Bidding is over.');
+  assert.equal(at('2027-01-20'), 'You can add classes with free seats until January 26. Bidding is over.'); assert.equal(at('2027-01-27'), 'Add/drop ended January 26.');
   assert.equal(at('2027-03-01', '202703'), 'Bidding runs about June 25 to July 9.', 'dates we only estimate say so');
 });
 test('the way into one class follows the stage, how it enrolls and its description', () => {
