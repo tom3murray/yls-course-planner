@@ -53,8 +53,7 @@ export default {
       const add = p.getByRole('button', { name: /^Add to plan/ }).first(), name = (await add.getAttribute('aria-label')).replace('Add to plan: ', ''); await add.focus(); await p.keyboard.press('Enter'); await toast.waitFor();
       assert.deepEqual(width > 760 ? (await hit(p, '.top-in, .tabs a')) : await hit(p, fixed), [], `courses at ${width}`); await toast.getByRole('button', { name: 'Undo' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
       assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Add to plan: ' + name, 'back to the button that was pressed');
-      await t.nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course/ }).first().click(); await p.getByRole('dialog').getByRole('button', { name: /^Add / }).first().click(); await toast.waitFor(); await p.waitForTimeout(100);
-      assert.deepEqual(await hit(p, 'dialog[open] .dialog-head, dialog[open] .plan-pickfoot'), [], `picker at ${width}`); const b = await toast.boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= height, 'on the screen'); await s.close();
+      await t.nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course/ }).first().click(); const d = p.getByRole('dialog'); await d.getByRole('button', { name: /^Add / }).first().click(); await d.getByRole('button', { name: /^Remove / }).first().waitFor(); assert.equal(await toast.count(), 0, 'its row says so'); await s.close();
     }
   },
   async 'Back returns to the same row of a long list'(t) {

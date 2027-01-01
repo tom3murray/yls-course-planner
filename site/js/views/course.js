@@ -27,7 +27,7 @@ const yearOf = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // a 
 /** What a past class was, in two short lines: when it met and for how many units, then exam or paper, how one enrolled, the cap on Honors and the seats. */
 function classFacts(o, next) {
   const s = sizeOf(o), cap = s?.cap || o.cap, w = honorsWords(o, s), work = workWords(o), rating = evalsLoaded() && evalFor(o)?.rating, low = (x) => x[0].toLowerCase() + x.slice(1);
-  const honors = { 'Credit/fail': 'credit/fail', 'None then': 'no Honors cap then', None: 'no Honors cap', 'Usually none': 'usually no Honors cap', 'Not stated': 'Honors cap not stated' }[w] ?? w.replace('40%', '40% Honors cap');
+  const honors = { 'Credit/fail': 'credit/fail', 'None then': 'no limit on Honors then', None: 'no limit on Honors', 'Usually none': 'usually no limit on Honors', 'Not stated': 'limit on Honors not stated' }[w] ?? w.replace('40%', 'at most 40% get Honors');
   const second = [work === 'None' ? 'No exam or paper' : work, o.en === 'clinic' ? 'clinic' : ENROLL[o.en] && `${low(ENROLL[o.en])} enrollment`, honors, o.t !== next && (cap ? `${cap} ${cap === 1 ? 'seat' : 'seats'}` : 'seats not posted'), rating && `rated ${rating.toFixed(1)} of 5`].filter(Boolean);
   return h('div.course-facts', h('p', `${o.m.length ? meets(o.m) : 'No set time'}, ${units(o).replace('–', ' to ')}`), h('p', second.join(', ')));
 }

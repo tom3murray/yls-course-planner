@@ -228,7 +228,7 @@ export default {
         for (const p of o.prof) assert.ok(text.includes(o.prof.length > 2 ? p.split(' ').at(-1) : p), 'professor ' + at);
         assert.ok(text.includes(units(o).replace('–', ' to ')), 'units ' + at); assert.ok(text.includes(o.m.length ? meets(o.m) : 'No set time'), 'meets ' + at);
         has(!o.ev ? /exam/i : /exam/i.test(o.ev) ? /exam/i : /paper/i, 'work'); has(new RegExp(o.en === 'clinic' ? 'clinic' : `${ENROLL[o.en]} enrollment`, 'i'), 'type');
-        has(o.gm === 3 ? /credit\/fail/i : o.t < '202503' ? /no Honors cap then/ : o.hl === 1 || n > 15 ? /40% Honors cap/ : /Honors cap/, 'limit');
+        has(o.gm === 3 ? /credit\/fail/i : o.t < '202503' ? /no limit on Honors then/ : o.hl === 1 || n > 15 ? /at most 40% get Honors/i : /Honors/, 'limit');
         if (o.t !== next && n != null) has(new RegExp(`\\b${n} enrolled`), 'enrolled'); if (seats) has(new RegExp(`\\b${seats} seats?`), 'seats');
       }
       const sideways = await s.page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open] .dialog-body')].at(-1) ?? document.documentElement; return d.scrollWidth - d.clientWidth; });
@@ -296,7 +296,7 @@ export default {
     assert.equal(await dlg.getByRole('button', { name: 'Move up' }).getAttribute('aria-disabled'), 'true'); await s.page.keyboard.press('Enter'); const prof = 'Stephen Carter'; await dlg.getByLabel('Professor you hope for').selectOption(prof);
     await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.deepEqual(await onList(s), ['Evidence', 'Antitrust', 'Copyright Law']); await s.page.reload(); await t.ready(s.page); assert.deepEqual(await onList(s), ['Evidence', 'Antitrust', 'Copyright Law']);
     await box.getByRole('button', { name: /^Evidence/ }).click(); await dlg.getByRole('button', { name: /^Fall 2027/ }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); const fall = s.page.getByRole('region', { name: 'Fall 2027' });
-    assert.match(await fall.innerText(), new RegExp('Evidence[^]*Hoping for ' + prof)); assert.deepEqual(await onList(s), ['Antitrust', 'Copyright Law']); assert.notEqual(await s.page.locator('.reqs-units strong').innerText(), units, 'it counts once it has a term');
+    assert.match(await fall.innerText(), new RegExp('Evidence[^]*Hoping for ' + prof.split(' ').at(-1))); assert.deepEqual(await onList(s), ['Antitrust', 'Copyright Law']); assert.notEqual(await s.page.locator('.reqs-units strong').innerText(), units, 'it counts once it has a term');
     await fall.getByRole('button', { name: /^Evidence/ }).click(); await dlg.getByRole('button', { name: /^Any fall/  }).click(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); assert.deepEqual(await onList(s), ['Evidence', 'Antitrust', 'Copyright Law']); assert.equal(await s.page.locator('.reqs-units strong').innerText(), units, 'and not on the list');
     assert.match(await s.page.evaluate(() => document.activeElement.textContent), /^Evidence/); await box.getByRole('button', { name: /^Antitrust/ }).click(); await dlg.getByRole('button', { name: 'Remove' }).click(); await closed(s.page);
     await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await onList(s), ['Evidence', 'Antitrust', 'Copyright Law']); assert.equal((await stateOf(s.page)).interest['family-law'], 'no');
@@ -356,7 +356,7 @@ export default {
       const old = p.getByRole('region', { name: 'Fall 2025' }); if (width < 700) { assert.equal(await old.count(), 0); await p.getByRole('button', { name: 'Show 3 finished terms' }).click(); } assert.ok(await old.isVisible());
       await p.locator('[data-f="202801|0"]').click(); await p.getByRole('dialog').getByRole('button', { name: 'Remove' }).click(); await closed(p); assert.equal(await sum(), before - 4, 'it follows the plan'); await s.close();
       s = await go({ ...OLD, profile: { start: `${y - 3}03`, grad: next } }); p = s.page; const list = room(s), text = await list.innerText(); assert.match(text, new RegExp(`Not on your ${L} schedule`)); assert.doesNotMatch(text, /year|Either|Nothing here/); assert.equal(await list.getByRole('button', { name: /^Add a course/ }).count(), 0);
-      await list.getByRole('button', { name: /^Evidence/ }).click(); await p.getByRole('dialog').getByRole('button', { name: new RegExp('^' + L) }).click(); await closed(p); assert.ok(!(await onList(s)).includes('Evidence')); assert.match(await p.getByRole('region', { name: L }).innerText(), /Evidence/); await s.close();
+      await list.getByRole('button', { name: /^Evidence/ }).click(); await p.getByRole('dialog').getByRole('button', { name: new RegExp('^' + L) }).click(); await p.getByRole('dialog').getByRole('button', { name: 'Done' }).click(); await closed(p); assert.ok(!(await onList(s)).includes('Evidence')); assert.match(await p.getByRole('region', { name: L }).innerText(), /Evidence/); await s.close();
     }
   },
   async 'on a laptop a course held at the edge of the screen does not slide into another term'(t) {

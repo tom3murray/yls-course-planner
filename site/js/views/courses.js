@@ -8,7 +8,7 @@ import { LONG, longFilters, countsFor, inSeason, seasonFor, typicalSize } from '
 import { regularity, regularWords } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { n, totals, withUnits, unitLine, clashesWith } from '../lib/schedule.js';
-import { recentSizes, sizeRange, whoIn } from '../lib/usual.js';
+import { recentSizes, sizeRange, whoIn, sizeBrief } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeOf, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { standing, whereInPlan, halfOf, fullName, fullUnits } from '../lib/planops.js';
@@ -183,7 +183,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     if (fitsSize(g, s) && !(x.off.length && x.off.every((o) => { const y = sizeOf(o, D)?.n; return !(y > 0) || F.size.includes(bucket(y)); }))) {
       const t = typicalSize(g, s, D), r = sizeRange(recentSizes(inSeason(g, s), D).map((y) => y.o), D).replace(/ enrolled.*/, ''); return { long: `typically ${t} enrolled${r === String(t) ? '' : `, from ${r}`}`, brief: `typically ${t}` };
     }
-    return { long: sayEnrolled(x.size) || 'enrollment not known', brief: (x.short ?? '').replace(/, (depends on professor|\d[\d to]* with others)$/, '') || 'Not known' };
+    return { long: sayEnrolled(x.size) || 'enrollment not known', brief: sizeBrief(x.short ?? '') || 'Not known' };
   }
   // Fall and Spring stand side by side, because a student picks the semester by who teaches it and how many enroll.
   function sideCell(g, s) {

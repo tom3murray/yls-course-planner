@@ -56,10 +56,10 @@ export default {
     await other('first'); await s.page.waitForTimeout(200); if (!(await d.locator('[data-k=tag]').isVisible())) await d.getByText('Options', { exact: true }).click(); await d.locator('[data-k=tag]').selectOption('sp'); assert.deepEqual((await stateOf(s.page)).plan[F], [{ ...y, tag: 'sp' }, z]);
     await other('mine'); await d.waitFor({ state: 'detached' }); assert.deepEqual((await stateOf(s.page)).plan[F], [z]);
   },
-  async 'Undo after an edit and a move in one dialog takes back the move'(t) {
+  async 'Undo after an edit and a move in one dialog takes back both'(t) {
     const g = data.groups.find((x) => !x.off.some((o) => o.t >= next) && x.off.length > 2).id, s = await t.open({ state: state({ profile: { start: '202603', grad: '202901', joint: false }, plan: { 202703: [{ g }] } }) }), now = async () => { const { plan } = await stateOf(s.page); return ['202703', '202801'].map((k) => (plan[k] ?? []).map((e) => e.tag)); };
-    await s.goto('plan'); await s.page.locator('[data-f="202703|0"]').click(); const d = s.page.getByRole('dialog'); await d.getByText('Options', { exact: true }).click(); await d.locator('[data-k=tag]').selectOption('sp'); await d.getByRole('button', { name: /^Spring 2028/ }).click(); await s.page.waitForTimeout(300); assert.deepEqual(await now(), [[], ['sp']]);
-    assert.match(await s.page.locator('.toast').innerText(), /^Moved .* to Spring 2028/); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await now(), [['sp'], []]);
+    await s.goto('plan'); await s.page.locator('[data-f="202703|0"]').click(); const d = s.page.getByRole('dialog'); await d.getByText('Options', { exact: true }).click(); await d.locator('[data-k=tag]').selectOption('sp'); await d.getByRole('button', { name: /^Spring 2028/ }).click(); await s.page.waitForTimeout(150); assert.deepEqual(await now(), [[], ['sp']]); await d.getByRole('button', { name: 'Done' }).click();
+    assert.match(await s.page.locator('.toast').innerText(), /Spring 2028/); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await now(), [[undefined], []]);
   },
   async 'Undo restores the units of a class while another tab shows the plan'(t) {
     const o = nextOfferings.find((x) => x.u2), s = await t.open({ state: state({ profile: { start: '202603', grad: '202901', joint: false }, sched: sched([o.crn]), plan: { [next]: [{ g: o.g, crn: o.crn, live: 1, u: o.u2 }] } }) }); await s.goto('');

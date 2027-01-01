@@ -6,7 +6,7 @@ import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
 import { teachers } from '../lib/profhist.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
-import { sizeIn } from '../lib/usual.js';
+import { sizeBrief, sizeIn } from '../lib/usual.js';
 import { missingPre, repeatOf } from '../lib/relations.js';
 import { audit, ONE_OF } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
@@ -115,7 +115,7 @@ export function mount(el, { D, store }) {
   const secText = (o) => [o.prof.join(', ') || `Section ${o.sec}, professor not posted`, part(o), o.m?.length && meets(o.m)].filter(Boolean).join(' · ');
 
   // One short line: who probably teaches it then, and how many enroll. Everything else about its past is a press away, in its window.
-  const known = (x) => x.replace(/, \d[\d to]* with others$/, '').replace(', depends on professor', ''), and = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(lastName).join(' and '));
+  const known = sizeBrief, and = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(lastName).join(' and '));
   const people = (w) => (w.kind === 'many' ? 'Several professors' : w.varies && w.kind !== 'listed' ? 'Professor varies' : !w.people.length ? 'Professor not known' : `${w.word ? w.word + ' ' : ''}${w.people.map((x) => and(x.names)).join(' or ')}`);
   function expected(g, season, term) {
     if (season === 'either') {

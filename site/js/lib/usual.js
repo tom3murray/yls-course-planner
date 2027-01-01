@@ -92,6 +92,8 @@ export function sizeIn(g, names, s, D) {
 }
 /** The classes of other professors, by name: "102 with Smith", "16 to 64 with Meares or Mitchell", "12 to 30 with other professors" where there are more than two to name. */
 export const OTHERS = /, or [\d to]+ with .*$/; // what it adds to a line, for a place where the past classes stand beside it
+/** Only the numbers, where a card or a phone row has no room for whose they are: "10 to 91". Its window has the names. */
+export const sizeBrief = (x) => x.replace(/^(\d+)(?: enrolled)? with .*, up to (\d+) with .*$/, '$1 to $2').replace(OTHERS, '').replace(/, depending .*$| with other professors$/, '');
 const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(lastName).join(' and '));
 const teamsOf = (off) => [...new Map(off.map((o) => [[...o.prof].sort().join(), o.prof])).values()];
 const withWhom = (off, D) => { const l = teamsOf(off.filter((o) => sizeOf(o, D)?.n > 0)); return `${spanOf(off, D)} with ${l.length < 3 && l.every((x) => x.length && x.length < 3) ? l.map(team).join(' or ') : 'other professors'}`; };
