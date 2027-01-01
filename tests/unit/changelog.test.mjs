@@ -2,8 +2,8 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { findLog, findCourses, logEntry } from '../../scraper/shape.mjs';
 import { judgeLog, mergeLog } from '../../scraper/judge.mjs';
 import { publishedChanges, fieldOf } from '../../scripts/changes.mjs';
-import { readFile } from 'node:fs/promises'; import { indexCore } from '../../site/js/lib/data.js'; import { otherHalf, wholeOf } from '../../site/js/lib/filters.js'; import { answer } from '../../site/js/views/changes.js';
-import { describe, newForMe, matcher, oneClass } from '../../site/js/lib/changes.js'; import { visit, tagOf, kindOf, KINDS, dayOf, quiet } from '../../site/js/lib/changelist.js';
+import { readFile } from 'node:fs/promises'; import { indexCore } from '../../site/js/lib/data.js'; import { otherHalf, wholeOf } from '../../site/js/lib/filters.js'; import { diffTerm, descDiff } from '../../scripts/diff.mjs';
+import { newForMe, matcher, oneClass } from '../../site/js/lib/changes.js'; import { describe } from '../../site/js/lib/changewords.js'; import { visit, tagOf, kindOf, KINDS, dayOf, quiet, answer, inShort, watched, whyWords } from '../../site/js/lib/changelist.js';
 const T = '202701', L = { badLogRows: 0.1 }, now = Date.parse('2027-01-10T00:00:00Z');
 const raw = (o = {}) => ({ Id: '0', ActionStatusId: 1, AttributeChanged: 'Exam Method', OldData: '', NewData: 'Paper Required', CreatedOn: '1900-01-01T00:00:00', UpdatedOn: '2027-01-05T15:00:00Z', CourseTitle: 'Evidence', CourseCRN: '100', TermCode: T, ...o });
 const course = (o = {}) => ({ crn: '100', title: 'Evidence', instructors: 'Ann Able', uLo: 3, uHi: 3, enroll: 'Open Enrollment', evalType: 'Paper Required', gradeMode: 1, honors: 1, cap: 0, status: 2, reqs: [], meets: [{ day: 'Tuesday', start: '10:10', end: '12:00' }], desc: '', ...o });
@@ -62,12 +62,12 @@ test('a quiet list says what did not happen, and never what did', () => {
   assert.match(quiet([e('changed', 'prof')]), /^No class was canceled, added or moved to another time since \w+ \d+\.$/);
   assert.match(quiet([e('added'), e('removed', 'canceled')]), /^No class was moved to another time since/); assert.equal(quiet([e('added'), e('removed'), e('changed', 'meets')]), '');
 });
-test('new since the last visit: only classes in a schedule, by when we first showed them, and an error is 0', async () => {
+test('new since the last visit: whatever is theirs, by when we first showed them, and an error is 0', async () => {
   const at = '2027-01-02T00:00:00.000Z', entries = [{ at, p: '2027-01-06T00:00:00.000Z', t: T, crn: '100', kind: 'changed', field: 'desc' }, { at, t: T, crn: '100', kind: 'changed', field: 'prof' }, { at: '2027-01-07T00:00:00Z', t: T, crn: '300', kind: 'added', g: 'x' }];
   const st = (prefs) => { const s = { sched: { [T]: { list: [{ picks: ['100'] }] } }, prefs }; return { get: () => s, update: (_, f) => f(s) }; }, D = { next: T, checkedAt: '2027-01-08T00:00:00Z', offering: new Map([['202701-100', { g: 'x' }]]), group: new Map() };
   globalThis.fetch = async () => { throw new Error('offline'); }; assert.equal(await newForMe(D, st({ changes: { seen: '1' } })), 0);
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ logAt: at, entries }) });
-  assert.equal(await newForMe(D, st({ changes: { seen: '2027-01-05T00:00:00Z' } })), 1); const first = st({}); assert.equal(await newForMe(D, first), 0); assert.equal(first.get().prefs.changes, undefined, 'a badge writes nothing');
+  assert.equal(await newForMe(D, st({ changes: { seen: '2027-01-05T00:00:00Z' } })), 2, 'the new description and the new section'); const first = st({}); assert.equal(await newForMe(D, first), 0); assert.equal(first.get().prefs.changes, undefined, 'a badge writes nothing');
   assert.equal(matcher(st({}).get(), D)(entries[2]), 'section');
   const s = st({ changes: { seen: '0' } }); assert.equal(visit(s, entries, D, 1e12), '0'); assert.equal(visit(s, entries, D, 1e12 + 6e4), '0', 'a reload is the same visit'); assert.equal(await newForMe(D, s), 0); assert.notEqual(visit(s, entries, D, 1e12 + 36e5), '0');
   assert.match(dayOf('2026-12-23T02:00:00Z'), /December 22/);
@@ -82,7 +82,24 @@ test('a clinic is one class: the same news of both halves is one entry, what one
   const two = l.filter((o) => o.g === 'criminal-law-and-administration'); assert.ok(two.length > 1); assert.equal(one(...two.map((o) => mk(o, { kind: 'changed', field: 'desc' }))).length, two.length);
 });
 test('one line answers: did anything change for me, and since when', () => {
-  const a = (classes, scheds, plan, inS, inP) => answer({ classes, scheds, plan }, inS, inP, 'December 10');
-  assert.equal(a(4, 1, true, 0, 0), 'No change to your 4 classes or your plan since December 10'); assert.equal(a(4, 3, true, 0, 0), 'No change to your 3 schedules or your plan since December 10'); assert.equal(a(0, 0, true, 0, 0), 'No change to your plan since December 10');
-  assert.equal(a(4, 1, true, 0, 1), '1 change to your plan since December 10, none to your 4 classes'); assert.equal(a(4, 2, false, 2, 0), '2 changes to your schedules since December 10'); assert.equal(a(1, 1, true, 1, 1), '2 changes to your classes and plan since December 10');
+  const l = (k) => Array(k).fill({}), a = (classes, scheds, plan, ...mine) => answer({ classes: l(classes), scheds, plan: l(plan), absent: [] }, mine, 'December 10');
+  assert.equal(a(4, 1, 2), 'Nothing on your schedule or in your plan has changed since December 10'); assert.equal(a(4, 3, 0), 'Nothing on your schedules has changed since December 10'); assert.equal(a(0, 0, 1), 'Nothing in your plan has changed since December 10');
+  assert.equal(a(4, 1, 1, 'plan'), '1 change in your plan since December 10'); assert.equal(a(4, 2, 0, 'pick', 'section'), '2 changes on your schedules since December 10'); assert.equal(a(1, 1, 1, 'pick', 'interest'), '2 changes on your schedule and in your plan since December 10');
+  assert.equal(inShort([{ kind: 'changed', field: 'prof' }, { kind: 'removed' }, { kind: 'changed', field: 'desc' }, { kind: 'changed', field: 'prof' }]), '1 canceled, 2 changes of professor, 1 new description');
+});
+test('a description that changed says which sentences, and the longest stays short', () => {
+  const was = '<p>Torts at work. There is a paper.</p>', now = '<p>Torts at work.  There is an exam &amp; no paper.</p>';
+  assert.deepEqual(descDiff(was, now), ['There is a paper.', 'There is an exam & no paper.']); assert.deepEqual(descDiff('A b. C d.', 'C d. A b.'), [null, null]); assert.ok(descDiff('', 'Long words here. '.repeat(3) + 'X'.repeat(50) + ' y'.repeat(900))[1].length < 330);
+  const r = (desc) => ({ term: T, courses: [course({ desc })], exams: [] }), d = diffTerm(r(was), r(now), '2027-01-05T17:00:00.000Z'); assert.equal(d.length, 1);
+  const [e] = publishedChanges({ own: d, yls: [{ ...logEntry(raw({ AttributeChanged: 'Description', UpdatedOn: '2027-01-05T15:00:00Z' })), got: '2027-01-06T00:00:00.000Z' }], raws: [r(now)], next: T }); assert.equal(e.at, '2027-01-05T15:00:00.000Z');
+  assert.equal(describe(e), 'has new words in its description: “There is an exam & no paper.” They replace “There is a paper.”'); assert.equal(describe({ ...e, now: null }), 'no longer says in its description: “There is a paper.”');
+  const many = Array.from({ length: 150 }, (_, i) => own({ field: 'desc', crn: String(i), was: 'A.', now: 'B.' })); assert.equal(pub([], many).filter((x) => x.now).length, 100);
+});
+test('the page looks after every schedule and the plan, by name, and only what can matter there', async () => {
+  const C = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), T = C.next, l = C.byTerm.get(T).filter((o) => !o.hid), later = String(+T + 200), [a, b, c] = l.filter((o) => !o.pair?.length && l.filter((x) => x.g === o.g).length === 1), rare = C.groups.find((g) => !g.off.some((o) => o.t >= T) && !/fieldwork|seminar/i.test(g.title));
+  const s = { v: 1, profile: {}, bids: {}, notes: {}, prefs: {}, interest: { [rare.id]: 'want' }, sched: { [T]: { active: 0, list: [{ name: 'A', picks: [a.crn] }, { name: 'Without Evidence', picks: [a.crn, b.crn] }] } }, plan: { [later]: [{ g: c.g }] } };
+  const w = watched(s, C), names = (x) => x.map((y) => y.title); assert.deepEqual([w.scheds, names(w.classes), names(w.plan), names(w.absent)], [2, [a.title, b.title], [C.group.get(c.g).title], [rare.title]]);
+  const why = matcher(s, C), e = (o, field, kind = 'changed') => ({ t: T, crn: o.crn, g: o.g, kind, field });
+  assert.equal(whyWords(e(b, 'meets'), why(e(b, 'meets')), s, C), 'Without Evidence'); assert.equal(why(e(c, 'exam')), null, 'this exam is not the one of a later year'); assert.equal(why(e(c, 'units')), 'plan'); assert.equal(why(e({ crn: '1', g: rare.id }, null, 'added')), 'interest');
+  s.plan = { [T]: [{ g: c.g }] }; assert.equal(why(e(c, 'exam')), null); assert.equal(matcher(s, C)(e(c, 'exam')), 'plan', 'planned for this very term'); s.plan = { '202401': [{ g: rare.id }] }; assert.equal(matcher(s, C)(e({ crn: '1', g: rare.id }, null, 'added')), null, 'taken already');
 });

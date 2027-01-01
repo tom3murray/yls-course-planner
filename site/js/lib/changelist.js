@@ -1,5 +1,33 @@
 // How the What changed tab divides and words its list. Apart from lib/changes.js, which the first page loads too.
 import { latestAt } from './changes.js';
+import { termLabel } from './format.js';
+import { lineOf, wholeOf } from './filters.js';
+import { ROOM, canonical, clinicName, isTucked, roomOf, titleOf, whereIn } from './planops.js';
+import { picksOf, schedLabel, shownScheds } from './store.js';
+
+/** What of the student's this page looks after, by name: { scheds: how many have classes, classes, plan, absent }, each a list of { g, title, o?, t?: the term planned }. classes: on any schedule. plan: planned from next term on or on Want to take, and offered next term. absent: the same, not offered then. A clinic is one class, and a course stands once. */
+export function watched(s, D) {
+  const t = D.next, all = shownScheds(t, s).filter((i) => picksOf(t, i, s).length), picks = [...new Set(all.flatMap((i) => picksOf(t, i, s)))].map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean);
+  const classes = [...new Set(picks.map((o) => (picks.includes(lineOf(o, D)) ? lineOf(o, D) : o)))].map((o) => ({ g: o.g, o, title: picks.some((x) => x !== o && lineOf(x, D) === o) ? wholeOf(o, D).title : o.title }));
+  const twice = (x) => classes.some((y) => y !== x && y.title === x.title); for (const x of classes) if (twice(x) && x.o.prof?.length) x.by = x.o.prof.join(' and ');
+  const had = new Set(picks.map((o) => canonical(o.g, D))), plan = [], absent = [];
+  for (const [l, when] of [...Object.keys(s.plan).filter((x) => x >= t).sort().map((x) => [s.plan[x], x]), [roomOf(s, D)]]) for (const e of l) {
+    const g = e.g && canonical(e.g, D); if (!g || had.has(g) || e.live || isTucked(e, l, D)) continue; had.add(g);
+    (D.group.get(g)?.off.some((o) => o.t === t) ? plan : absent).push({ g, t: when, title: clinicName(titleOf(e, D)) });
+  }
+  return { scheds: all.length, classes, plan, absent };
+}
+/** Why a change is the student's: `why` from matcher() in lib/changes.js, in words. */
+export function whyWords(e, why, s, D) {
+  if (why === 'section') return 'Another section of a class on your schedule';
+  if (why === 'pick') { const all = shownScheds(e.t, s).filter((i) => picksOf(e.t, i, s).length); return all.length > 1 ? all.filter((i) => picksOf(e.t, i, s).includes(String(e.crn))).map((i) => schedLabel(e.t, i, s)).join(', ') || 'On your schedule' : 'On your schedule'; }
+  const at = why === 'plan' && whereIn(s, D)(e.g); return at?.term ? `In your plan for ${termLabel(at.term)}` : `On your list “${ROOM}”`;
+}
+/** The answer on top: did anything change for the student, and since when? has: watched(). mine: [why] of each change that is theirs. */
+export function answer(has, mine, since) {
+  const at = (sched, plan) => [sched && `on your ${has.scheds > 1 ? 'schedules' : 'schedule'}`, plan && 'in your plan'].filter(Boolean).join(mine.length ? ' and ' : ' or '), here = mine.filter((w) => /pick|section/.test(w)).length;
+  return mine.length ? `${mine.length} change${mine.length > 1 ? 's' : ''} ${at(here, here < mine.length)} since ${since}` : `Nothing ${at(has.classes.length, has.plan.length + has.absent.length)} has changed since ${since}`;
+}
 
 /** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked.
  *  `again` in the saved state: the page was open on an earlier occasion, hours ago. Until then no sentence says "since your last visit". */
@@ -22,4 +50,9 @@ export const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZo
 export function quiet(all) {
   const l = [['removed', 'canceled'], ['added', 'added'], ['meets', 'moved to another time']].flatMap(([k, w]) => (all.some((e) => kindOf(e) === k) ? [] : [w]));
   return l.length ? `No class was ${l.length > 1 ? `${l.slice(0, -1).join(', ')} or ` : ''}${l.at(-1)} since ${dayOf(all.at(-1).at)}.` : '';
+}
+/** Everyone else's changes in one line: "1 canceled, 2 new, 5 changes of professor". */
+export function inShort(l) {
+  const of = { removed: () => 'canceled', added: () => 'new', meets: () => 'moved to another time', prof: (k) => (k > 1 ? 'changes of professor' : 'change of professor'), work: (k) => (k > 1 ? 'changes of exam or paper' : 'change of exam or paper'), units: () => 'with other units', enroll: () => 'with another way to enroll', other: (k) => (k > 1 ? 'other details' : 'other detail'), desc: (k) => (k > 1 ? 'new descriptions' : 'new description') };
+  return KINDS.map(([k]) => [k, l.filter((e) => (e.field === 'desc' ? 'desc' : kindOf(e)) === k).length]).filter(([, c]) => c).map(([k, c]) => `${c} ${of[k](c)}`).join(', ');
 }
