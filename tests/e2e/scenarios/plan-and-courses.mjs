@@ -417,6 +417,16 @@ export default {
     const s = await t.open({ height: 800, state: OLD }), dlg = s.page.getByRole('dialog'); await s.goto('plan'); await s.page.locator('.reqs-row').filter({ hasText: 'Experiential' }).click(); const q = dlg.getByRole('searchbox'); await dlg.evaluate((d) => { d.scrollTop = 900; }); await q.focus(); const y = (await q.boundingBox()).y;
     for (const k of ['l', 'a', 'w', 'z', 'z', 'Backspace', 'Backspace']) { await s.page.keyboard.press(k); assert.ok(Math.abs((await q.boundingBox()).y - y) < 2, 'the field after ' + k); }
   },
+  async 'adding to a term: exam or paper, what a course is about, a choice of professor, and no Torts for someone who took it'(t) {
+    for (const width of [1440, 390]) {
+      const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202603', grad: '202905' } } }), p = s.page, dlg = p.getByRole('dialog'); await s.goto('plan'); await p.getByRole('button', { name: 'Add a course to Fall 2027' }).click();
+      const li = (n) => dlg.locator('.pick-body li').filter({ has: p.getByRole('button', { name: n, exact: true }) }), biz = li('Business Organizations'); await biz.waitFor(); assert.match(await biz.innerText(), /4 units, exam[^]*\d+ enrolled/); assert.equal(await li('Torts and Regulation').count(), 0);
+      await biz.getByRole('button', { name: 'Business Organizations', exact: true }).click(); await biz.getByRole('button', { name: 'Read all' }).click(); assert.match(await biz.locator('.desc').innerText(), /business/i); assert.equal(await biz.locator('.hg').count(), 1, 'its history is there too'); await p.keyboard.press('Escape');
+      await p.waitForTimeout(650); await biz.getByRole('button', { name: 'Add Business Organizations' }).click(); const who = biz.getByRole('group', { name: /^Professor you hope for/ }).getByRole('button'), second = who.nth(1), name = (await second.innerText()).split(',')[0]; await second.click(); assert.equal(await second.getAttribute('aria-pressed'), 'true');
+      const e = (await stateOf(p)).plan['202703'].find((x) => x.g === 'business-organizations'); assert.ok(e.prof.endsWith(name)); await biz.getByText(new RegExp(`Hoping for .*${name}`)).waitFor(); await who.first().click(); assert.equal((await stateOf(p)).plan['202703'][0].prof, undefined);
+      await dlg.getByRole('searchbox').fill('torts'); await li('Torts and Regulation').getByText('You took Torts and Regulation I in Fall 2026').waitFor(); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
   async 'a shared plan and a printed one carry the list, the hoped-for professor, the supervisor and how likely a course is'(t) {
     const st = { ...OLD, prefs: { room: [{ g: 'evidence', prof: 'Hoped Person' }] }, plan: { 202703: [{ g: 'antitrust', prof: 'Some Professor' }, { g: null, custom: 'My paper', kind: 'research', u: 3, tag: 'saw' }] } }; delete (st.interest = { ...OLD.interest }).antitrust;
     const s = await t.open({ state: st }); await s.goto('plan'); const dlg = s.page.getByRole('dialog'), fall = s.page.getByRole('region', { name: 'Fall 2027' });

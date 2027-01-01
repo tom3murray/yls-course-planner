@@ -1,16 +1,21 @@
 // The one place to add a course to the plan. Opened from a degree requirement or from "Want to take", it asks which course, never when: the course
 // goes on "Want to take", in the semester that suits it, and its row then offers the other places, one press each. A requirement that is due next semester (`now`) lists that semester's classes, and adds to the schedule. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
 import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
-import { termLabel, seasonOf, surnames, meets, nextTermCode, andList } from '../lib/format.js';
+import { termLabel, seasonOf, surnames, meets, nextTermCode, andList, lastName } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { paperRecord, resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
-import { comparable, sizeRange } from '../lib/usual.js';
+import { comparable, sizeIn, sizeRange, usualWork, whoIn } from '../lib/usual.js';
+import { missingPre, sameIn, sameWords, siblingOf } from '../lib/relations.js';
+import { isBlackLetter } from '../lib/blackletter.js';
+import { loadDesc } from '../lib/data.js';
+import { descNode } from '../lib/desc.js';
 import { clashesWith } from '../lib/schedule.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
 import { historyGrid } from './history.js';
+import { cardLine } from './addplan.js';
 import { nameOf, progress, reqsView, courseList, missing, fitsFor, gapText, covered, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
 import { subscribe } from '../lib/store.js';
 export { FITS } from './reqs.js';
@@ -53,6 +58,16 @@ export function lines(gs, D, { need = '', keepAdvanced = false, taken = () => fa
   });
 }
 export const inOrder = (l) => [...l].sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.title.localeCompare(b.title));
+
+/** The order of suggestions for a term or for "Want to take", higher first: how many students take the course and how often it runs, above all in this semester. The basic law courses come before advanced ones,
+ *  one-unit courses and those that need permission or another course first. What the degree still needs moves up, and in the last term it comes first. season: '' for any. left: how many terms are left, this one among them. */
+export function worth({ g }, { D, state, season, term, left, counts = [], had = [] }) {
+  const o = last(g), one = counts.some((i) => ['crim', 'torts', 'pr'].includes(i.id)), fc = season ? g.fc?.[season] ?? 0 : Math.max(g.fc?.fall ?? 0, g.fc?.spring ?? 0);
+  return P.standing(g, D) + 0.3 * fc + (isBlackLetter(g, state).v ? 0.1 : 0) - (isAdv(g) ? 0.2 : 0) - ((o.u2 ?? o.u) < 2 ? 0.2 : 0) - (o.en === 'permission' ? 0.2 : 0) - (siblingOf(g.id, had, D) ? 0.4 : 0) - (term && missingPre({ g: g.id, t: term }, state, D).length ? 0.3 : 0)
+    + (!counts.length ? 0 : (one ? [1.2, 0.6, 0.2] : [0.5, 0.3, 0.05])[Math.min(Math.max(left, 1), 3) - 1]);
+}
+/** The professors one can hope for in a later semester, when nobody can say which of them it will be: [] when one is likely, or when there are more than four and no answer would mean much. */
+export function hopefuls(g, term, D) { const s = seasonOf(term); if (term <= D.next || g.yl || isClinic(g) || whoIn(g, s, D, term)?.kind !== 'unclear') return []; const l = teachers({ off: comparable(g, s, D) }, D); return l.length > 1 && l.length < 5 ? l.map((x) => x.name) : []; }
 
 /** Does a term fit a line? null, or what does not in a few words: {course: true, short: "Usually spring only"}, or {short: "Carter teaches it in spring"}. hope: the professor hoped for; else the one who has taught it most. */
 export function misfit({ g, r }, term, D, hope) {
@@ -142,14 +157,21 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   const unmet = need && need !== 'graded2' ? [] : view().rows.filter((i) => ['crim', 'torts', 'pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed); // as it was when the window opened, so that no line loses it by being added
   function line(v) {
     const { g, halves, title, r, hist } = v, id = g.id + (v.sec?.crn ?? ''), cutAt = title.lastIndexOf(' ') + 1, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(id, li); name.focus({ preventScroll: true }); } }),
-      name = h('button.pick-name', { type: 'button' }, title.slice(0, cutAt), h('span', title.slice(cutAt), icon('down'))), record = h('div.pick-hist'), bad = fitOf(v), secs = v.sec ? [v.sec] : only ? classes(g.id) : [],
-      history = () => { const on = unfolded === id; name.setAttribute('aria-expanded', String(on)); record.hidden = !on; mountIn(record, on && historyGrid(hist, D)); if (on && !sizesLoaded()) loadSizes().then((ok) => ok && li.isConnected && history()); }, us = halves.map((k) => P.unitsOf({ g: k.id, crn: v.sec?.crn }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
+      name = h('button.pick-name', { type: 'button' }, title.slice(0, cutAt), h('span', title.slice(cutAt), icon('down'))), record = h('div.pick-hist'), secs = v.sec ? [v.sec] : only ? classes(g.id) : [],
+      about = h('div.pick-about'), tell = () => { const o = hist.off.findLast((x) => x.g === g.id && seasonOf(x.t) === season) ?? last(g); if (about.dataset.on) return; about.dataset.on = 1; loadDesc(o.t).then((m) => { // what the course is, in its latest professor's words: the first lines, and the rest on demand
+        if (!m[o.crn]) return; const text = descNode(m[o.crn]), all = btn('.link', 'Read all', () => { text.classList.remove('is-cut'); text.tabIndex = -1; text.focus({ preventScroll: true }); all.remove(); }); text.classList.add('is-cut');
+        mountIn(about, text, h('div.pick-whose', all, h('span.muted.small', [surnames(o.prof), termLabel(o.t)].filter(Boolean).join(', ')))); requestAnimationFrame(() => { if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove('is-cut'); all.remove(); } });
+      }, () => { delete about.dataset.on; }); },
+      history = () => { const on = unfolded === id; name.setAttribute('aria-expanded', String(on)); record.hidden = !on; mountIn(record, on && [about, historyGrid(hist, D)]); if (on) tell(); if (on && !sizesLoaded()) loadSizes().then((ok) => ok && li.isConnected && history()); }, us = halves.map((k) => P.unitsOf({ g: k.id, crn: v.sec?.crn }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
     const units = (halves.length > 1 ? 'seminar and fieldwork, ' : '') + (g.yl?.u ? P.rangeText(g.yl.u) : P.rangeText(sum(us, 'lo'), sum(us, 'hi'))) + (g.yl ? (g.yl.u ? ' over two terms' : ' in each of two terms') : '') + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} of them experiential` : '');
     const tooLate = () => (!need ? '' : out(v) ? outText() : q.value.trim() && late(v) ? lateText(fit()) : ''); // in the list, the heading says it
     const also = () => { // one class can meet this and a requirement that is still open
       if (!need || need === 'graded2' || out(v)) return ''; const open = view().rows.filter((i) => (need === 'ccc' ? ['pr', 'exp'] : ['ccc']).includes(i.id) && i.status === 'short' && !i.missed && (!covered(i) || P.roomOf(store.get(), D).some((e) => e.g === g.id)) && halves.some((k) => fitsFor(i)(facts(k.id))) && reach(hist, ahead.filter((t) => inTime(i, t)), D, r));
       return open.length ? `Also counts for ${bothOf(open)}` : ''; };
     const counts = () => { const l = unmet.filter((i) => halves.some((k) => fitsFor(i)(facts(k.id)))), sure = l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || halves.some((k) => steady(k, i.id))); return l.length ? `${sure ? 'Counts' : 'May count'} for ${bothOf(l)}` : ''; };
+    // Without a requirement: how often in this semester, units, exam or paper, and then the line that its card in the plan will have.
+    const often = () => { const w = toWant ? oftenWords(hist, D) : oftenWords({ off: hist.off.filter((o) => seasonOf(o.t) === season) }, D); return !toWant && /^Not since/.test(w) ? oftenWords(hist, D) : w; };
+    const facts1 = (e) => { const who = cardLine(e ?? { g: g.id, season: r.season }, toWant ? 'room' : term, D, {}); return h('span.small', h('span', [often(), units, usualWork(hist.off, season)].filter(Boolean).join(', ')), who && [h('span.pick-dot', '. '), h('span', who)]); };
     const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && lastWords(secs[0], D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', '')].filter(Boolean).join(', ');
     const paint = (focus) => {
       const on = status(g, r); if (v.sec && on.here && !list(D.next).some((e) => e.g === g.id && e.crn === v.sec.crn)) Object.assign(on, { here: false, done: false, text: '' }); // the other section is the one chosen
@@ -159,14 +181,20 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       const add = () => { pressed = performance.now(); if (x.now && !home.has(g.id)) { const w = where()(g.id); home.set(g.id, w?.room ? w.season : w?.term > D.next ? w.term : null); } go(only ? D.next : toWant ? r.season : term, 'Added'); };
       const remove = () => { pressed = performance.now(); mine.delete(g.id); place(l, x.now ? home.get(g.id) : !toWant && wasWanted.has(g.id) ? r.season : null); again(); announce(`Removed ${title}.`); }; // what came from the list, or from a later term, goes back there
       const act = on.here ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done || (need && out(v)) ? null : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
-      const no = only && !on.here && secs.length === 1 ? clashing(secs[0]) : [], c = !toWant ? bad : on.here && P.conflict(g.id, on.term ?? on.season, hopes.get(g.id), D), warn = no.length ? `Clashes with ${andList(no.map((o) => o.title))}` : c ? c.short : on.term === D.next && on.here && !v.sec && !on.crn && P.sections(g.id, D.next, D).length > 1 ? `Choose a section on your ${termLabel(D.next)} schedule` : tooLate();
+      const now = !need && on.here ? (toWant ? P.roomOf(store.get(), D) : list(term)).find((e) => e.g === g.id) : null, hope = !need && !toWant && on.here ? hopefuls(g, term, D) : [];
+      const no = only && !on.here && secs.length === 1 ? clashing(secs[0]) : [], pre = !need && !toWant && !on.here ? missingPre({ g: g.id, t: term }, store.get(), D)[0] : null, same = need ? '' : sameWords(g.id, store.get(), D), c = !toWant ? fitOf(v) : on.here && P.conflict(g.id, on.term ?? on.season, hopes.get(g.id), D), warn = no.length ? `Clashes with ${andList(no.map((o) => o.title))}` : same ? same : c ? c.short : pre ? `Needs ${pre.title} first` : on.term === D.next && on.here && !v.sec && !on.crn && P.sections(g.id, D.next, D).length > 1 ? `Choose a section on your ${termLabel(D.next)} schedule` : tooLate();
       const when = toWant && !only && on.here && choices(title, on, { ran: (k) => hist.off.some((o) => seasonOf(o.t) === k), listed: () => P.sections(g.id, D.next, D).length > 0, clash: (k) => P.conflict(g.id, k, hopes.get(g.id), D), terms: late(v) ? ahead : early, secs: P.sections(g.id, D.next, D) }, (k) => { go(k); li.querySelector(`[data-k="${k}"]`)?.focus(); });
+      const whom = hope.length > 0 && h('div.plan-when.pick-when', { role: 'group', 'aria-label': `Professor you hope for in ${title}` }, ['', ...hope].map((p) => btn('', p ? [lastName(p), sizeIn(g, [p], season, D).short].filter(Boolean).join(', ') : 'Any professor', () => {
+        store.update('plan', (s) => edit(s, term, D, (l) => { const e = l.find((x) => x.g === g.id); if (e) p ? (e.prof = p) : delete e.prof; })); p ? hopes.set(g.id, p) : hopes.delete(g.id); fits_.delete(g.id); paint(); [...li.querySelectorAll('.pick-when .btn')].find((b) => b.dataset.k === p)?.focus(); announce(p ? `Hoping for ${p}.` : 'Any professor.');
+      }, { 'aria-pressed': String((now?.prof ?? '') === p), 'data-k': p })));
       mountIn(li, h('div.grow', h('strong', name), on.text && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.here || on.want ? '.pick-in' : ''), (on.here || on.want) && icon('check'), on.text)],
-        h('span.small', line1()), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v).short, someCount(halves, need), also(), access(v.sec ? { off: [v.sec] } : g)].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when, record);
+        need ? h('span.small', line1()) : facts1(now), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v).short, someCount(halves, need), also(), access(v.sec ? { off: [v.sec] } : g)].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when || whom, record);
       if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
     paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id, li, title: name, history })); return li;
   }
+  const had = [...P.takenMap(store.get(), D).keys()], from = toWant ? ahead : ahead.filter((t) => t >= term), points = new Map(); // as they were when the window opened, so that no row jumps when one is added
+  const ordered = (l) => { if (need) return inOrder(l); const at = (v) => { const k = v.g.id; if (!points.has(k)) points.set(k, worth(v, { D, state: store.get(), season, term: toWant ? '' : term, left: from.length, had, counts: unmet.filter((i) => v.halves.some((x) => fitsFor(i)(facts(x.id)) && (!['pr', 'exp', 'ccc'].includes(i.id) || steady(x, i.id)))) })); return points.get(k); }; return [...l].sort((a, b) => a.rank[0] - b.rank[0] || at(b) - at(a) || a.title.localeCompare(b.title)); };
   const part = (title, l) => l.length > 0 && [title && h('h3', title), h('ul.plan-pick', l.map(line))];
   const fold = (key, title, l) => l.length > 0 && h('details.pick-fold', { open: folds.has(key), onToggle: (e) => { const d = e.currentTarget; d.open ? folds.add(key) : folds.delete(key); if (d.open && !d.querySelector('ul')) d.append(h('ul.plan-pick', l.map(line))); } }, h('summary', h('span', `${title} (${l.length})`), icon('down')), folds.has(key) && h('ul.plan-pick', l.map(line)));
 
@@ -177,7 +205,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       const ok = new Set(pool), l = each(lines((search.groups(text) ?? []).filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: /\badv/i.test(text) })), reg = l.filter((v) => v.regular || v.listed), rare = l.filter((v) => !v.regular && !v.listed); n = l.length;
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
     } else {
-      const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(pick(lines(pool.filter((g) => { const y = w(g.id); return !y || mine.has(g.id) || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term) || (x.now && !y.taken && y.term !== D.next); }), D, opt))); n = l.length;
+      const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = ordered(pick(lines(pool.filter((g) => { const y = w(g.id); if (!need && !y && sameIn(g.id, store.get(), D)) return false; return !y || mine.has(g.id) || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term) || (x.now && !y.taken && y.term !== D.next); }), D, opt))); n = l.length;
       const all = l.filter((v) => !wanted(v)), tooLate = all.filter(late), rest = all.filter((v) => !tooLate.includes(v)), regular = (v) => v.regular && (!need || reach(v.hist, hard(), D, v.r) > 1), listed = toWant && nextOpen ? rest.filter((v) => !regular(v) && v.listed) : [], rare = rest.filter((v) => !regular(v) && !listed.includes(v)), reg = rest.filter(regular).sort((a, b) => unsure(a) - unsure(b)); // the surer ones first
       if (only) { const no = (v) => { const c = v.sec ? [v.sec] : classes(v.g.id); return c.every((o) => clashing(o).length); }, first_ = need === 'graded2' && unmet.find((i) => ['crim', 'torts'].includes(i.id)), two = (v) => !!first_ && fitsFor(first_)(facts(v.g.id)), rows_ = each(l).map((v) => [v, no(v) * 2 - two(v)]).sort((a, b) => a[1] - b[1]).map(([v]) => v), N = termLabel(D.next); // what clashes comes last, and what also meets the term's other rule comes first
         mountIn(body, part(asPaper ? `${N} classes with a paper` : need === 'graded2' ? `Graded classes in ${N}` : `${N} classes`, rows_.slice(0, shown)), more(rows_), x.now && need !== 'graded2' && h('p', btn('.link', 'Take it in a later term', () => { close(); reopen({ need }); }))); q.hidden = l.length < 9; refresh(); return n; }

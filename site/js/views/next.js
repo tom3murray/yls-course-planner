@@ -4,7 +4,7 @@ import { DAYS_LONG, brief, termLabel, date, yaleDay, catalogURL } from '../lib/f
 import { n, unitLine, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
-import { missingPair, repeatOf, halvesWith } from '../lib/relations.js';
+import { missingPair, repeatOf, sameWords, halvesWith } from '../lib/relations.js';
 import { otherHalf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, enrollHow, textOf, examWhen, hasExam } from '../components/offer.js';
@@ -109,7 +109,7 @@ export function mount(el, { D, store }) {
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
     for (const o of mine) {
       const was = repeatOf(o, s, D), pair = missingPair(o, mine, D);
-      if (was) add(`You already took ${o.title} in ${termLabel(was)}.`, null, null, null, true);
+      if (was) add(sameWords(o.g, s, D) ? `${sameWords(o.g, s, D)}. ${o.title} is the same course.` : `You already took ${o.title} in ${termLabel(was)}.`, null, null, null, true);
       if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
     }
     return out;

@@ -6,7 +6,7 @@ import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, lastWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
 import { clashesWith, examIssues, totals, withUnits } from '../lib/schedule.js';
-import { missingPre, missingPair, repeatOf, halvesWith, YEARLONG } from '../lib/relations.js';
+import { missingPre, missingPair, repeatOf, sameWords, halvesWith, YEARLONG } from '../lib/relations.js';
 import { lineOf, otherHalf, wholeOf } from '../lib/filters.js';
 
 const slugs = new WeakMap(); // D -> Map(name -> prof id)
@@ -87,7 +87,7 @@ export function notesOf(o, ctx, all) { // all: also what matters only once a stu
     c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
     exam && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${exam.title}` },
     s.bids[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
-    was && { k: 'taken', text: `You took this in ${termLabel(was)}` },
+    was && { k: 'taken', text: sameWords(o.g, s, D) || `You took this in ${termLabel(was)}` },
     pre.length > 0 && { k: 'pre', soft: true, text: preText(o, pre, D) },
     all && o.yl && !D.group.get(o.g)?.yl && { k: 'yl', soft: true, text: YEARLONG },
     all && o.req.includes('nodrop') && { k: 'nodrop', soft: true, text: 'You cannot drop this class once you enroll' },

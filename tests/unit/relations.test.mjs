@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js';
 import { relate } from '../../scripts/relations.mjs';
-import { missingPre, missingPair, repeatOf, siblingOf } from '../../site/js/lib/relations.js';
+import { missingPre, missingPair, repeatOf, siblingOf, sameIn, sameWords, needWords } from '../../site/js/lib/relations.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url), 'utf8'));
 const core = read('core.json'), desc = new Map(); for (const t of core.terms) for (const [c, d] of Object.entries(read(`desc-${t.code}.json`))) desc.set(`${t.code}-${c}`, d);
@@ -40,4 +40,15 @@ test('repeats, siblings and yearlong courses', () => {
   assert.equal(repeatOf(sec('evidence', '202701') ?? { g: 'evidence', t: '202701', title: 'Evidence' }, s, D), '202603');
   const e = sec('employment-and-labor-law', '202701'); assert.equal(e.yl, 1); assert.equal(repeatOf(e, s, D), null);
   assert.equal(siblingOf('us-international-taxation', ['international-taxation'], D), 'international-taxation'); assert.equal(siblingOf('evidence', ['antitrust'], D), null);
+});
+test('a course that the catalog treats as one already taken is known everywhere, and nothing else is', () => {
+  const s = { ...blank(), profile: { start: '202603', grad: '202905' } }, T = 'torts-and-regulation', C = 'criminal-law-and-administration', at = (g, t) => repeatOf({ g, t }, s, D);
+  assert.deepEqual(sameIn(T, s, D), { g: 'torts-and-regulation-i', t: '202603' }, 'the assigned first term counts before the student has listed it');
+  s.plan['202603'] = [{ g: 'torts-and-regulation-i' }, { g: 'constitutional-law-i' }, { g: 'contracts-i' }]; assert.equal(at(T, '202703'), '202603'); assert.equal(sameWords(T, s, D), 'You took Torts and Regulation I in Fall 2026'); assert.match(needWords(g(T), s, D), /^You took .* meets the same requirement$/);
+  for (const id of ['advanced-constitutional-law', 'advanced-contracts', 'constitutional-torts', 'property', C]) assert.equal(sameIn(id, s, D), null, id);
+  s.plan['202703'] = [{ g: C }]; assert.equal(sameWords('inside-out-criminal-law', s, D), 'Criminal Law and Administration is in your plan for Fall 2027'); assert.equal(at('inside-out-criminal-law', '202801'), '202703'); assert.equal(at('inside-out-criminal-law', '202701'), null, 'earlier, it is the other one that repeats');
+  s.plan['202603'].push({ g: 'legislation' }); assert.equal(at('statutory-interpretation-in-the-regulatory-state', '202701'), '202603'); assert.equal(at('theories-of-statutory-interpretation-seminar', '202701'), null);
+  assert.equal(siblingOf('inside-out-criminal-law', [C], D), C, 'the builder does not add it either'); assert.equal(needWords(g(T), blank(), D), 'Meets the same requirement as Torts and Regulation\u00a0I');
+  const old = { ...blank(), profile: { start: '202403', grad: '202705' } }; assert.equal(sameIn(T, old, D), null, 'that class took either one, and only the student knows which');
+  assert.deepEqual(D.groups.filter((x) => needWords(x, blank(), D)).map((x) => x.id).sort(), ['inside-out-criminal-law', T]);
 });

@@ -73,6 +73,8 @@
 .plan-dlg .pick-body li:has(>.pick-hist){flex-wrap:wrap;gap:0 var(--s3);cursor:pointer}.pick-body li:has(>.pick-hist)>.grow{flex:1 1 0;min-width:0}.pick-body .pick-hist{flex:1 0 100%;cursor:auto;padding:var(--s2) 0 var(--s2) var(--s4)}.pick-body .pick-hist .hg tr:last-child>*{border-bottom:0}
 .pick-name{border:0;padding:3px 0;margin:-3px 0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:4px}.pick-name span{white-space:nowrap}.pick-name .icon{width:14px;height:14px;margin-left:6px;vertical-align:-2px;color:var(--muted)}.pick-name[aria-expanded=true] .icon{rotate:180deg}:is(.pick-body,.plan-have) .pick-misfit{color:var(--accent);font-weight:450}
 @media(hover:hover){.pick-body li:has(>.pick-hist):hover .pick-name{color:var(--link)}}
+.pick-about{margin-bottom:var(--s2);font-size:14px;max-width:72ch}.pick-about .desc p{margin:0 0 8px}.pick-about .is-cut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.pick-about:empty{display:none}.pick-whose{display:flex;align-items:center;gap:var(--s2)}.pick-whose .btn{margin-left:-6px}
+@media(max-width:760px){.pick-dot{display:none}.pick-dot+span{display:block}}
 @media(max-width:760px),(pointer:coarse){.pick-name.pick-name{padding-block:13px 5px;margin-block:-13px -5px;min-width:44px}}
 /* Options: the same fold as in the picker. A professor's name in a semester's box is a link that chooses. */
 .plan-dlg .plan-more{border-top:1px solid var(--line)}.plan-dlg .plan-more>summary{display:flex;justify-content:space-between;align-items:center;min-height:48px;list-style:none;font-weight:600;color:inherit}.plan-dlg .plan-more>summary::-webkit-details-marker{display:none}.plan-dlg .plan-more[open]>summary .icon{rotate:180deg}
