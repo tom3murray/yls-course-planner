@@ -9,7 +9,7 @@ import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
-import { OTHERS, sizeBrief, sizeIn, whoIn } from '../lib/usual.js';
+import { comparable, OTHERS, sizeBrief, sizeIn, sizeRange, whoIn } from '../lib/usual.js';
 import { historyWith, schoolYear, yearText } from './history.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';

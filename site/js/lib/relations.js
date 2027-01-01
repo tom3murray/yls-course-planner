@@ -49,7 +49,7 @@ const topic = (t) => t.toLowerCase().replace(/ (i|ii)$/, '').replace(/^(u\.s\.|t
 // 1. It marks both for the same required first-year subject. "Students will satisfy the Torts and Regulation graduation requirement by successfully completing this course" (Torts and Regulation), and
 //    "Students may satisfy the graduation requirement by satisfactorily completing Criminal Law and Administration or Criminal Law, but may not enroll in both courses" (Fall 2025).
 const FIRST = { torts: 'torts-and-regulation-i', crim: 'criminal-law-and-administration' };
-const needOf = (g) => Object.keys(FIRST).find((k) => g.id === FIRST[k] || g.off?.some((o) => o.req.includes(k)));
+const needOf = (g) => Object.keys(FIRST).find((k) => g.id === FIRST[k] || g.off?.some((o) => o.req?.includes(k)));
 // 2. Its description names the other one: "Students who have taken Statutory Interpretation in the Regulatory State are not eligible to take this course" (Legislation), and "this course is a substitute for the advanced course in Legislation".
 const STATED = [['legislation', 'statutory-interpretation-in-the-regulatory-state']];
 const sames = new WeakMap(); // worked out once for a catalog: group id -> what it shares with the courses that are the same
