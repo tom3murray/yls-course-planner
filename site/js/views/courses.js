@@ -74,32 +74,32 @@ function startFresh() { kept.q.next = ''; kept.next = { ...NONE }; kept.sort.nex
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
-  const { openOffering, openClash, nameOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow, swapFor: placeFor, textOf } = await offer, { notesOf, wayOf } = next ? await import('../lib/catches.js') : {};
+  const { openOffering, openClash, nameOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow, swapFor: placeFor, textOf } = await offer, { notesOf, wayOf, cannotTake } = next ? await import('../lib/catches.js') : {};
   const term = D.next, late = next && askNow(term), name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const lines = next ? all.filter((o) => lineOf(o, D) === o) : [], hitsFor = (q) => { const l = search.offerings(term, q); return l && [...new Set(l.map((o) => lineOf(o, D)))]; }; // a clinic with its fieldwork is one line
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
   const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, SORTS = next ? [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', 'Most taken first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']], sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
   // ---- the filters: [key, legend, kind, choices, words when none is chosen]. A choice is [value, words on the button, words on its chip]. Kind 'set': any number of the choices.
   const GROUPS = next ? [
-    // In the order a student asks: what fits, when, how large, how it is graded. Each choice says what it means, so there is nothing to explain below.
+    // What does most stands first, as buttons with their numbers: what fits, when, how large, exam or paper. The rest are lists.
     ['fit', 'Fits my schedule', 'check'],
     ['plan', 'In my plan', 'check'],
     ['nocap', 'Usually no limit on Honors', 'check'],
     ['off', 'No class', 'many', freeOpts(all)],
-    ['size', 'Class size', 'set', sizeOpts, 'Any size'],
-    ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
+    ['size', 'Class size', 'two', sizeOpts],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['noexam', 'Paper'], ['cf', 'Credit/fail']]],
-    ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
+    ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['en', 'How to enroll', 'set', [['open', 'Open to anyone'], ['limited', 'Limited seats'], ...(late ? [['permission', 'Only if you ask']] : [['permission', 'Needs the professor’s permission'], ['application', 'Application']])], 'Any way'], // once bidding is over nobody can apply any more, and one asks for every such class
+    ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
   ] : [
-    // In the order the owner chooses by. "Only if offered regularly" stands under the first one.
-    ['when', 'When to expect it', 'set', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`], ['rare', 'Not offered regularly']], 'Any term'],
-    ['reg', 'Only if offered regularly', 'check'],
+    // In the order the owner chooses by. How regularly stands beside when, both answers in plain view.
+    ['when', 'When to expect it', 'two', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`]]],
+    ['reg', 'Offered', 'two', [['yes', 'Regularly', 'Only if offered regularly'], ['rare', 'Not regularly', 'Not offered regularly']]],
     ['kind', 'Only black letter (core legal rules)', 'one', [['bl', 'Black letter (our estimate)']]],
-    ['size', 'Usual class size', 'set', sizeOpts, 'Any size'],
+    ['size', 'Usual class size', 'two', sizeOpts],
+    ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['paper', 'Paper'], ['cf', 'Credit/fail']]],
     ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
     ['off', 'Past days and times', 'set', freeOpts([]).map(([v, , t]) => [v, t, `${t}, last time`]), 'Any time'],
-    ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['paper', 'Paper'], ['cf', 'Credit/fail']]],
     ['plan', 'My plan', 'set', [['in', 'In my plan'], ['taken', 'Taken'], ['out', 'Not in my plan']], 'All courses'],
     ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
   ];
@@ -115,7 +115,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const came = kept.came[view], over = came && !want && !fromAddress(location.hash, inAddress, () => true), now = { ...kept[view], q: kept.q[view] }, own = came ? afterLink(now, came.set, came.before) : now;
   if (over) { const { q, ...f } = own; kept.q[view] = q; kept[view] = next ? own : f; }
   if (want) kept.came[view] = { set: { ...empty, q: '', ...want }, before: own }; else if (over || came?.hash !== location.hash) kept.came[view] = null;
-  const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(late ? location.hash.replace(/\ben=([a-z.]*)\bapplication\b/, 'en=$1permission') : location.hash, inAddress, (k, v) => (k === 'part' ? Object.hasOwn(PART, v) : k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : GROUPS.find((g) => g[0] === k)?.[3]?.some(([x]) => x === v)));
+  const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(late ? location.hash.replace(/\ben=([a-z.]*)\bapplication\b/, 'en=$1permission') : location.hash, inAddress, (k, v) => (k === 'part' ? Object.hasOwn(PART, v) : k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'when' && v === 'rare' || GROUPS.find((g) => g[0] === k)?.[3]?.some(([x]) => x === v)));
   if (linked) { const { q, sort: by, ...f } = linked; kept.q[view] = q; kept[view] = next ? { ...f, q } : f; if (!want) kept.sort[view] = by; kept.active[view] = null; }
   if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order needs them, and must not change under a hand
   let F = kept[view], items = [], alive = true, sayT, asked = false; // asked: the student changed something, so the new count is worth saying
@@ -136,33 +136,37 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     if (next && 'at' in patch) for (const r of drawnRows.values()) r.refresh(); // Swap or Add
     paint(); if ('q' in patch) { clearTimeout(later); later = setTimeout(address, 400); } else address();
   }
-  const FOOT = { when: 'The other filters then look at that semester only.', ...(!next && { off: 'From the last time each course met. Times can change.' }) };
+  const FOOT = !next && { off: 'From the last time each course met. Times can change.' };
   const resort = () => { if (next) { mineFirst = new Set(mine()); kept.clash = clash = clashing(); } }; // a new list: my own classes stand on top of it
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
+  // "Regularly" and "Not regularly" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
+  const isOn = (k, v) => (k !== 'reg' ? F[k].includes(v) : v === 'yes' ? F.reg : F.when.includes('rare')), flipped = (k, v) => (k !== 'reg' ? { [k]: flip(F[k], v) } : v === 'yes' ? { reg: !F.reg } : { when: flip(F.when, v) });
   // How many classes each choice has by itself, with the other filters as they are.
-  let told = null; const countsOf = (k, opts) => { if (!next) return (told ??= filters().tally(inPart([...new Set([...base, ...found.rows])]), F, !!kept.q.long.trim()))[k]; const l = inPart([...new Set([...(hitsFor(F.q) ?? lines), ...found.rows])]); return Object.fromEntries(opts.map(([v]) => [v, fits(l, { ...F, [k]: k === 'work' ? [...F.work.filter((x) => (x === 'cf') !== (v === 'cf')), v] : [v] }).length])); };
+  let told = null; const countsOf = (k, opts) => { if (!next) return (told ??= filters().tally(inPart([...new Set([...base, ...found.rows])]), F, !!kept.q.long.trim()))[k]; const l = inPart([...new Set([...(hitsFor(F.q) ?? lines), ...found.rows])]); return Object.fromEntries(opts.map(([v]) => [v, fits(l, { ...F, [k]: v === true ? v : k === 'work' ? [...F.work.filter((x) => (x === 'cf') !== (v === 'cf')), v] : [v] }).length])); };
   function control([k, legend, how, opts, any]) {
-    if (how === 'check') { const c = h('input', { type: 'checkbox', onChange: () => set({ [k]: c.checked }) }); syncs.push(() => { c.checked = F[k]; }); return h('label.ccheck', c, legend); }
-    if (how === 'one') { const c = h('input', { type: 'checkbox', onChange: () => set({ [k]: c.checked ? [opts[0][0]] : [] }) }); syncs.push(() => { c.checked = F[k].length > 0; }); return h('label.ccheck', c, legend); }
+    if (how === 'check' || how === 'one') {
+      const v = how === 'check' || opts[0][0], c = h('input', { type: 'checkbox', onChange: () => set({ [k]: how === 'check' ? c.checked : c.checked ? [v] : [] }) }), num = h('span.cnum');
+      syncs.push(() => { c.checked = how === 'check' ? F[k] : F[k].length > 0; if (!panel.hidden) num.textContent = countsOf(k, [[v]])[v] ?? 0; }); return h('label.ccheck', c, h('span', legend, ' ', num));
+    }
     if (how === 'set') { const t = ticks({ key: k, legend, opts, any, value: () => F[k], counts: () => countsOf(k, opts), onChange: (l) => set({ [k]: l }), foot: FOOT[k] && h('p.cabout', FOOT[k]) }); syncs.push(t.sync); lists.push(t); return t.el; }
-    const two = how === 'two', nums = two && opts.map(() => h('span.cnum')); if (two) syncs.push(() => { if (panel.hidden) return; const c = countsOf(k, opts); opts.forEach(([v], i) => { nums[i].textContent = c[v] ?? 0; }); });
+    const two = how === 'two', nums = two && opts.map(() => h('span.cnum')); if (two) syncs.push(() => { if (panel.hidden) return; const c = countsOf(k, opts); opts.forEach(([v], i) => { nums[i].textContent = c[v] ?? 0; bs[i].classList.toggle('is-none', !c[v]); }); });
     const bs = opts.map(([v, text, long], i) => {
-      const b = h('button', { type: 'button', 'aria-label': long && `${text}, ${long}`, onClick: () => set({ [k]: flip(F[k], v) }) }, text, two && [' ', nums[i]]);
-      syncs.push(() => b.setAttribute('aria-pressed', String(F[k].includes(v)))); return b;
+      const b = h('button', { type: 'button', 'aria-label': !two && long && `${text}, ${long}`, onClick: () => set(flipped(k, v)) }, h('span', text), two && [' ', nums[i]]);
+      syncs.push(() => b.setAttribute('aria-pressed', String(isOn(k, v)))); return b;
     }); const days = opts.findIndex(([v]) => v > 7);
     return h(`fieldset.is-${how}`, h('legend', legend), two ? h('div.copts', bs) : h('div.cfree', h('div.copts', bs.slice(0, days)), h('div.copts', bs.slice(days)))); // the days, then the hours
   }
   // "Find another class at this time" brought the student here: the panel says so too, as it narrows the list.
   function atCheck() { const c = h('input', { type: 'checkbox', checked: true, onChange: () => { set({ at: '' }); panel.querySelector('.ccheck:not([hidden]) input').focus(); } }), t = h('span'), el = h('label.ccheck.is-at', c, t); syncs.push(() => { const o = swapFor(F.at); el.hidden = !o; c.checked = !!o; t.textContent = o ? `At the time of ${o.title}` : ''; }); return el; }
-  const input = h('input.input', { type: 'search', placeholder: next ? 'Class or professor' : phone ? 'Course, topic, name' : 'Course, topic or professor', 'aria-label': next ? 'Search classes' : 'Search courses', value: kept.q[view], autocomplete: 'off', onInput: () => { kept.active[view] = null; set({ q: input.value }); } });
-  const panel = h('div.cfilters.panel.is-grid', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !kept.open[view] }, ((isCheck, l) => { const box = h('div.cchecks', next && atCheck(), l.filter(isCheck).map(control)), rest = l.filter((g) => !isCheck(g)).map(control); return next ? [box, rest] : [rest.slice(0, 4), box, rest.slice(4)]; })((g) => /check|one/.test(g[2]), GROUPS), h('button.btn.primary.cdone', { type: 'button', onClick: () => { if (sheet) return sheet(); toggleBtn.click(); toggleBtn.focus({ preventScroll: true }); scrollTo(0, 0); } }));
+  const input = h('input.input', { type: 'search', placeholder: next ? (phone ? 'Class, topic, name' : 'Class, topic or professor') : phone ? 'Course, topic, name' : 'Course, topic or professor', 'aria-label': next ? 'Search classes' : 'Search courses', value: kept.q[view], autocomplete: 'off', onInput: () => { kept.active[view] = null; set({ q: input.value }); } });
+  const panel = h('div.cfilters.panel.is-grid', { id: 'course-filters', role: 'group', 'aria-label': 'Filters', hidden: !kept.open[view] }, ((isCheck, l) => { const box = h('div.cchecks', next && atCheck(), l.filter(isCheck).map(control)), rest = l.filter((g) => !isCheck(g)).map(control); return next ? [box, rest] : [rest, box]; })((g) => /check|one/.test(g[2]), GROUPS), h('button.btn.primary.cdone', { type: 'button', onClick: () => { if (sheet) return sheet(); toggleBtn.click(); toggleBtn.focus({ preventScroll: true }); scrollTo(0, 0); } }));
   const toggleBtn = h('button.btn.cfilter-btn', { type: 'button', 'aria-expanded': String(kept.open[view]), 'aria-controls': 'course-filters', onClick: () => { if (matchMedia('(max-width:760px)').matches) return asSheet(); kept.open[view] = !kept.open[view]; panel.hidden = !kept.open[view]; toggleBtn.setAttribute('aria-expanded', String(kept.open[view])); syncs.forEach((f) => f()); } }, 'Filters');
   let sheet = null; // on a phone the filters open in a sheet, so that the list stays where it is
   function asSheet() {
     kept.open[view] = panel.hidden = false; syncs.forEach((f) => f()); sheet = dialog('Filters', panel); const was = F; toggleBtn.setAttribute('aria-expanded', 'true');
     panel.closest('dialog').addEventListener('close', () => { sheet = null; lists.forEach((l) => l.close()); panel.hidden = true; toggleBtn.setAttribute('aria-expanded', 'false'); el.querySelector('.controls')?.after(panel); if (F !== was) scrollTo(0, 0); });
   }
-  const interest = next ? null : interestedIn((v) => { input.value = v; kept.active.long = null; scrollTo(0, 0); set({ q: v }); });
+  const interest = interestedIn((v) => { input.value = v; kept.active[view] = null; scrollTo(0, 0); set({ q: v }); });
   const reset = () => { input.value = ''; set({ ...empty, part: F.part, q: '' }); // the kind of course is where the student is, and not a filter
     input.focus({ preventScroll: true }); };
   const order = h('select', { onChange: () => { kept.sort[view] = order.value; resort(); paint(); address(); } }, SORTS.map(([v, t]) => h('option', { value: v }, t))), sort = h('label.csort', 'Order', order);
@@ -170,9 +174,9 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const count = h('p.count.sr-only'), chips = h('span.cchips'), clear = h('button.btn.link', { type: 'button', onClick: reset }, 'Clear all'), none = h('div.cnone', { hidden: true });
   // Each filter that is on, by name. Pressing one takes it off.
   function drawChips() {
-    const on = GROUPS.flatMap(([k, legend, how, opts]) => (how === 'check' ? (F[k] ? [[k, legend, false]] : []) : opts.filter(([v]) => F[k].includes(v)).map(([v, t, long]) => [k, long ?? t, v, true]))); // [key, words, value when off]
+    const on = GROUPS.flatMap(([k, legend, how, opts]) => (how === 'check' ? (F[k] ? [[k, legend, false]] : []) : opts.filter(([v]) => isOn(k, v)).map(([v, t, long]) => [k, long ?? t, v, true]))); // [key, words, value when off]
     if (next && swapFor(F.at)) on.unshift(['at', `At the same time as ${swapFor(F.at).title}`, '']);
-    mountIn(chips, on.map(([k, text, off, many]) => h('button.btn.cchip', { type: 'button', 'aria-label': `Remove filter: ${text}`, onClick: () => { set({ [k]: many ? flip(F[k], off) : off }); (chips.querySelector('button') ?? toggleBtn).focus(); } }, text, icon('x'))));
+    mountIn(chips, on.map(([k, text, off, many]) => h('button.btn.cchip', { type: 'button', 'aria-label': `Remove filter: ${text}`, onClick: () => { set(many ? flipped(k, off) : { [k]: off }); (chips.querySelector('button') ?? toggleBtn).focus(); } }, text, icon('x'))));
     clear.hidden = on.length < 2; toggleBtn.lastChild.textContent = on.length ? `Filters (${on.length})` : 'Filters';
   }
 
@@ -229,7 +233,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     return cell(cls, w(name + ': '), h('span', who), h('span.cw.c-comma', ', '), h('small.c-long', size.long), h('small.c-brief', size.brief, /^\D*\d/.test(size.brief) && sr(' enrolled')), F.off.length > 0 && h('small.c-met', metWords(half)));
   }
   function courseRow(r) {
-    const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = one && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
+    const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1), [when, est] = expectWords(g, r.terms, D, one), soon = (one || F.when.includes('rare')) && (r.terms.has(term) ? est : `${when[0].toLowerCase()}${when.slice(1)}, ${est}`); // our estimate answers the semester that was asked for. Otherwise the record speaks for itself
     const some = F.req.filter((k) => countsFor(shownAs, k) === 'sometimes').map((k) => COUNTS[k]), took = tookIt(), since = found.who.length ? taughtWords(g) : '', seen = [h('p.cwhy', since || whys.get(r)), h('p.cwhy', sameNeed(g, D)), some.length > 0 && h('p.cwhy', `Only sometimes counts toward ${some.join(' and ')}. It did in ${termLabel(latest.t)}.`)];
     const row = h('article.crow' + (regularity(g, D).regular ? '' : '.is-rare') + (missed(g, D) ? '.is-missed' : ''), { 'data-gid': id, tabindex: '-1', 'aria-label': fullName(g, D), onClick: opens((e) => openCourse(g, ctx, e.detail > 0)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('a', { href: '#/course/' + encodeURIComponent(id), 'aria-haspopup': 'dialog', onClick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openCourse(g, ctx, e.detail > 0); } }, fullName(g, D))), latest.u != null && h('p.muted', [halfOf(id, D) ? `${fullUnits(g, D)}, seminar and fieldwork` : g.yl ? yearUnits(g, D) : units(usualClass(shownAs, D) ?? latest), workNow(shownAs), gradeWords(id, D, { season: one })].filter(Boolean).join(', ')), seen),
@@ -262,19 +266,20 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const clashing = () => { const l = picks(); return new Set(l.length ? lines.filter((o) => clashesWith(wholeOf(o, D), l.filter((x) => x !== otherHalf(o, D) && x.g !== o.g)).length).map((o) => o.id) : []); };
   let clash = null; if (next) { const now = clashing(); clash = kept.clash = kept.clash ? new Set([...kept.clash].filter((id) => now.has(id))) : now; }
   const kinds = new Map(), kindOf = (o) => { if (!kinds.has(o)) kinds.set(o, partOfCourse(o.title, [o])); return kinds.get(o); };
-  const partOf = (o) => (mineFirst.has(o.id) ? -1 : advanced(o) && kept.sort.next !== 'name' ? (F.part ? 9 : 2.5) : bySizes() && !F.part && kindOf(o) ? 1 + kindOf(o) : kept.sort.next !== 'name' && !swapping() && clash.has(o.id) ? 1 : 0);
+  const partOf = (o) => (atTop(o.id) ? -1 : advanced(o) && kept.sort.next !== 'name' ? (F.part ? 9 : 2.5) : bySizes() && !F.part && kindOf(o) ? 1 + kindOf(o) : kept.sort.next !== 'name' && !swapping() && clash.has(o.id) ? 1 : 0);
   const inPlan = (o) => { const at = whereInPlan(o.g); return !!at && !at.taken; };
   // How to get into a clinic stands in its description only, which its row and details go by. ways: null while that is not known.
   let needed = false; const learnNeed = () => { if (next && store.get().profile?.start) import('../lib/requirements.js').then(({ audit }) => { const was = needed; needed = audit(store.get(), D).items.some((i) => i.id === 'crim' && i.status === 'short'); if (alive && was !== needed) for (const r of drawnRows.values()) r.refresh(); }, () => {}); }; // the one course every student has to take, for who has not
-  let descs = null, asking = false; const ways = (o) => (late && o.en === 'clinic' ? [descs && wayTag(o, descs[o.crn]) === '' ? 'limited' : 'permission'] : waysIn(o, o.en === 'clinic' && descs ? enrollHow(o, descs[o.crn] ?? '') : ''));
+  let descs = null, asking = false; const ways = (o, anyone) => (!anyone && wayOf(o, { D, state: store.get() })?.k === 'only' ? [] : late && o.en === 'clinic' ? [descs && wayTag(o, descs[o.crn]) === '' ? 'limited' : 'permission'] : waysIn(o, o.en === 'clinic' && descs ? enrollHow(o, descs[o.crn] ?? '') : ''));
+  const shut = new Map(), barred = (o) => { if (!shut.has(o.crn)) shut.set(o.crn, cannotTake(o, { D, state: store.get() })); return shut.get(o.crn); };
   const needDescs = () => { if (!descs && !asking) { asking = true; loadDesc(term).then((m) => { descs = m; if (alive) paint(); }, () => { asking = false; }); } };
-  const fits = (l, f) => { if (f.en.length) needDescs(); const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned: inPlan, ways }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
+  const fits = (l, f, out = barred) => { if (countFilters(f)) needDescs(); /* who may take a clinic stands there too */ const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned: inPlan, ways: (o) => ways(o, !out), barred: out }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
   // Clinics that do not say how to get in: the filter "How to enroll" cannot judge them, so they are shown apart.
-  const unsaid = (f) => (f.en.some((v) => v !== 'open') && descs ? fits((hitsFor(f.q) ?? inOrder(lines)).filter((o) => !ways(o)), { ...f, en: [] }) : []);
+  const unsaid = (f) => (f.en.some((v) => v !== 'open') && descs ? fits((hitsFor(f.q) ?? inOrder(lines)).filter((o) => !ways(o) && !barred(o)), { ...f, en: [] }) : []);
   // First the clinics anyone may choose, then those for students who took the first one.
   const advanced = (o) => +(next && kindOf(o) === 1 && /^advanced/i.test(o.title) && !!D.group.get(o.g)?.base), LATER = 'Advanced clinics, for students who took the first one';
   const inOrder = (l) => (bySizes() ? bySize(l, usualSize, kept.sort.next === 'small') : byTitle(l)).sort((a, b) => partOf(a) - partOf(b));
-  function classes(f) { const hits = hitsFor(f.q), l = fits(hits ?? lines, f); return hits ? l.sort((a, b) => advanced(a) - advanced(b)) : inOrder(l); }
+  function classes(f) { const hits = hitsFor(f.q), l = fits(hits ?? lines, f); return hits && !subjectOf(f.q) ? l.sort((a, b) => advanced(a) - advanced(b)) : inOrder(l); } // a whole subject is looked around in, in the order of the list
   const wheres = new Map(), placeOf = (g) => { if (!D.group.has(g)) return null; if (!wheres.has(g)) wheres.set(g, whereInPlan(g)); return wheres.get(g); };
   let sieve = null, base = []; // base: the courses the filters choose from
   // The kinds of course, in plain sight above the list: most students would not guess that clinics stand below the other classes.
@@ -328,16 +333,20 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     return [...first.filter((x) => !far(x)), ...part(`Related to “${q.trim()}”`, first.filter(far)), ...part(LATER, later), ...part(TIERS[3].head, rare)];
   };
   function paint() {
-    const q = kept.q[view]; drawPeople(q); const every = next ? { yes: classes(F), maybe: unsaid(F) } : courses(F, q), had = whys.size, more = described([...every.yes, ...every.maybe], q); if (q.trim()) { const why = S().why(q); for (const x of every.yes) { const t = why((next ? x : x.g).title); if (t && !whys.has(x)) whys.set(x, t); } } if (next) for (const [id, row] of drawnRows) row.say(whys.get(D.offering.get(id)) ?? ''); else if (whys.size !== had) invalidateRows(); tabs.forEach((b) => b.show([...every.yes, ...more]));
+    const q = kept.q[view]; shut.clear(); drawPeople(q); const every = next ? { yes: classes(F), maybe: unsaid(F) } : courses(F, q), had = whys.size, more = described([...every.yes, ...every.maybe], q); if (q.trim()) { const why = S().why(q); for (const x of every.yes) { const t = why((next ? x : x.g).title); if (t && !whys.has(x)) whys.set(x, t); } } if (next) for (const [id, row] of drawnRows) row.say(whys.get(D.offering.get(id)) ?? ''); else if (whys.size !== had) invalidateRows(); tabs.forEach((b) => b.show([...every.yes, ...more]));
     const close = q.trim() ? S().loose(q, next && term) : new Set(), far = (x) => close.has(next ? x : x.g), yes = inPart(every.yes), maybe = inPart(every.maybe), extra = inPart(more), others = q.trim() && F.part ? [...every.yes, ...more].filter((x) => !yes.includes(x) && !extra.includes(x)) : [], list = [...yes, ...extra], total = inPart(next ? classes({ ...NONE }) : index.rows.filter((r) => !r.first)).length, w1 = F.part === 'clinic' ? 'clinic' : next ? 'class' : 'course';
     const rows = [...(!q.trim() ? heads(yes) : sorted(yes, far, q)), ...(others.length ? [{ head: `Other ${next ? 'classes' : 'courses'} that match` }, ...others] : []), ...(extra.length ? [{ head: 'Mentioned in the description' }, ...extra] : []), ...(maybe.length ? [{ head: next ? 'These do not say how to enroll' : 'These might match, but our record does not say' }, ...maybe] : [])];
-    items = rows.filter((x) => !x.head); vl.set(rows); for (const [id, row] of drawnRows) row.classList.toggle('is-top', atTop(id)); mark(kept.active[view]); sort.hidden = !!q.trim(); interest?.show(q); vl.el.hidden = head.hidden = listName.hidden = !rows.length;
+    items = rows.filter((x) => !x.head); vl.set(rows); for (const [id, row] of drawnRows) row.classList.toggle('is-top', atTop(id)); mark(kept.active[view]); sort.hidden = !!q.trim(); interest.show(q); vl.el.hidden = head.hidden = listName.hidden = !rows.length;
     count.textContent = list.length === total || q.trim() && list.length > total ? n(list.length, w1) : `${list.length} of ${n(total, w1)}`; if (others.length) count.textContent += `, and ${n(others.length, next ? 'other class' : 'other course')}`; // a search also finds what is not of the kind that was chosen
     { const k = list.length || others.length, t = n(k, list.length ? w1 : next ? 'class' : 'course'); // the number on the button of the kind that is chosen
        panel.lastChild.textContent = 'Show ' + (waiting() ? t.replace(k, k + '+') : t); } told = null; syncs.forEach((f) => f()); drawChips(); clearTimeout(sayT); if (asked && !waiting()) { sayT = setTimeout(() => { asked = false; announce(count.textContent); }, 600); }
     if (thin) { // few classes at one time of the week: those that fit anywhere else are one press away
       const few = swapFor(F.at) && !q.trim() && list.length < 8, rest = few ? classes({ ...NONE, fit: true }).length : 0; thin.hidden = !rest;
       if (rest) mountIn(thin, `${list.length ? `Only ${n(list.length, 'class')} ${list.length === 1 ? 'fits' : 'fit'}` : 'No class fits'} at this time. `, h('a', { href: '#/next/fit' }, `See all ${n(rest, 'class')} that fit my schedule`));
+    }
+    if (next) { // a filter leaves out what this student cannot take, and says so
+      const l = countFilters(F) && !F.at ? inPart(fits(hitsFor(q) ?? lines, F, null)).filter((o) => !list.includes(o) && !maybe.includes(o) && barred(o)) : [], took = l.filter((o) => wayOf(o, { D, state: store.get() })?.k !== 'only').length, only = l.length - took;
+      left.hidden = !l.length; if (l.length) left.textContent = `Not shown: ${[only && `${n(only, 'class')} only for students who were in ${only === 1 ? 'it' : 'them'} before`, took && `${only ? took : n(took, 'class')} you took`].filter(Boolean).join(', and ')}.`;
     }
     none.hidden = rows.length > 0 || !!thin && !thin.hidden; if (none.hidden) return;
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q).yes).length : 0, quoted = `“${q.trim()}”`;
@@ -349,7 +358,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   }
 
   // ---- the page
-  const thin = next && h('p.cthin', { hidden: true });
+  const thin = next && h('p.cthin', { hidden: true }), left = next && h('p.cleft.muted', { hidden: true });
   const listName = h('h2.sr-only', { id: 'course-list' }, next ? 'List of classes' : 'List of courses'); vl.el.setAttribute('aria-labelledby', 'course-list');
   const cols = next ? ['Class', 'When, units, exam or paper', 'Enrolled last time, Honors', ''] : ['Course', 'Fall', 'Spring', `Offered since ${termLabel(index.codes[0])}`, ''];
   const head = h('div.chead', { 'aria-hidden': 'true' }, cols.map((x) => h('span', x))), where = h('span'), fix = h('span'), bar = next && h('div.cbar.no-print', { role: 'region', 'aria-label': 'My schedule' }, h('div', where, fix), h('a.btn.primary', { href: '#/' }, 'View schedule'));
@@ -359,8 +368,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const { text, note } = D.freshness, line = h('p.muted');
   line.textContent = note ?? '';
   el.append(h('div.page.courses' + (next ? '.is-next' : '.is-long'),
-    h('header.cheadline', h('h1', { tabindex: '-1' }, next ? `${name} classes` : 'All YLS courses'), next ? line : interest.el),
-    h('div.controls', h('div.search', icon('search'), input), toggleBtn), panel, h('div.cstatus', h('div.ckinds', { role: 'group', 'aria-label': 'Kind of course' }, tabs), count, chips, clear, sort), people, head, listName, vl.el, none, thin, next && !note && h('p.cfresh.muted.small', `${text}.`), bar));
+    h('header.cheadline', h('h1', { tabindex: '-1' }, next ? `${name} classes` : 'All YLS courses'), interest.el, note && next && line),
+    h('div.controls', h('div.search', icon('search'), input), toggleBtn), panel, h('div.cstatus', h('div.ckinds', { role: 'group', 'aria-label': 'Kind of course' }, tabs), count, chips, clear, sort), people, head, listName, vl.el, none, thin, left, next && !note && h('p.cfresh.muted.small', `${text}.`), bar));
 
   // ---- the keyboard, while the list or the search has the focus
   const idOf = (x) => (next ? x.id : x.key), idIn = (e) => e.dataset.id ?? e.dataset.gid, rowsIn = () => [...vl.el.querySelectorAll('.crow')];
@@ -395,7 +404,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   if (next) vl.el.addEventListener('click', onPress, true);
   const hold = () => { const { row, y } = pressed ?? {}; if (row?.isConnected && performance.now() - pressed.at < 1000) scrollBy(0, row.getBoundingClientRect().top - y); };
   const unsub = store.subscribe((_, what) => {
-    if (what === 'filters' || what === 'note') return; drawBar(); wheres.clear(); sieve?.forget();
+    if (what === 'filters' || what === 'note') return; drawBar(); shut.clear(); wheres.clear(); sieve?.forget();
     if (next) { learnNeed(); /undo|import|other tab/.test(what) ? paint() : queueMicrotask(hold); } else { told = null; for (const r of rowsIn()) r.refresh(); syncs.forEach((f) => f()); } // the list itself stays, also when a course no longer passes: it must not jump away under the hand
   });
   if (!sizesLoaded()) loadSizes().then((ok) => { if (!alive) return; if (!ok) { noSizes = true; return F.size.length && paint(); } sieve = null; for (const r of index?.rows ?? []) delete r.w; invalidateRows(); if (!F.size.length && (scrollY > 80 || vl.el.contains(document.activeElement))) next || vl.refresh(); else paint(); }); // the order never changes under someone who is reading the list

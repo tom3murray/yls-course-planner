@@ -25,6 +25,8 @@ export function wayOf(o, { D, state = get(), html = descNow(o.t)?.[o.crn], today
   if (tag === '') return null; const how = o.en === 'permission' ? 'Needs the professor’s permission' : html === undefined ? 'May need an application' : howIn(html).replace('the instructor’s ', ''); // bidding is still ahead
   return { k: 'permission', text: how };
 }
+/** Is it no choice at all for this student? The second half of a class they did not begin, an advanced clinic without the first one where the school says so, or a course they took. A filter leaves these out (keeps() in lib/filters.js). */
+export const cannotTake = (o, { D, state = get() }) => wayOf(o, { D, state })?.k === 'only' || [o, otherHalf(o, D)].some((x) => x && repeatOf(x, state, D));
 /** Everything that speaks against a class, the weightiest first: [{k, text, soft?}]. swap: the class whose place it would take. Another section of the same course always makes room by itself, and a clinic is judged with its other half.
  *  For a class that is on the schedule: what speaks against it there. */
 export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {

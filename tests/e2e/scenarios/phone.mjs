@@ -16,7 +16,7 @@ const tests = {
     assert.notEqual(await p.locator('.count').innerText(), all); await p.getByRole('button', { name: 'Filters (1)' }).tap(); await d.getByRole('button', { name: /^Exam \d+$/, pressed: true }).waitFor(); // a second look shows what is on
   },
   async 'a tap on the words of a choice ticks it, not only a tap on its box'(t) {
-    for (const [view, key, words] of [['next', 'size', 'Over 60'], ['courses', 'size', 'Over 60'], ['courses', 'when', 'Spring']]) {
+    for (const [view, key, words] of [['next', 'units', '3 units'], ['courses', 'units', '3 units'], ['courses', 'plan', 'Taken']]) {
       const s = await t.open({ width: 390, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters' }).tap(); await p.locator(`[data-filter=${key}]`).tap(); await p.locator(`#f-${key} label span`, { hasText: words }).first().tap();
       assert.equal(await p.locator(`[data-filter=${key}] .tick-words`).innerText(), words); assert.ok(await p.locator(`#f-${key}`).isVisible(), 'the list stays open'); await s.close();
     }

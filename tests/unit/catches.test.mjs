@@ -1,9 +1,9 @@
 // No page is silent about what another one says, and nothing comes up only after a class was added. Every class of the coming term, for students who differ in what they took and have on the schedule.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { indexCore, loadDesc } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
-import { catchLine, catchesOf, courseCatches, notesOf, sound, wayOf, NO_EXP } from '../../site/js/lib/catches.js';
+import { cannotTake, catchLine, catchesOf, courseCatches, notesOf, sound, wayOf, NO_EXP } from '../../site/js/lib/catches.js';
 import { wayIn, wayShort, wayTag } from '../../site/js/lib/bids.js'; import { dependsOn, dueNow, audit } from '../../site/js/lib/requirements.js'; import { openNeeds } from '../../site/js/lib/needs.js';
-import { compareRows } from '../../site/js/components/compare.js'; import { otherHalf } from '../../site/js/lib/filters.js'; import { buildSchedules, CHOICES } from '../../site/js/lib/suggest.js'; import { clashesWith, conflicts } from '../../site/js/lib/schedule.js';
+import { compareRows } from '../../site/js/components/compare.js'; import { keeps, NONE, otherHalf } from '../../site/js/lib/filters.js'; import { buildSchedules, CHOICES } from '../../site/js/lib/suggest.js'; import { clashesWith, conflicts } from '../../site/js/lib/schedule.js';
 import { replacements } from '../../site/js/lib/results.js'; import { readNext, totalUnits } from '../../site/js/lib/planops.js';
 const file = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')), N = D.next, now = D.byTerm.get(N), texts = await file(`desc-${N}.json`), today = '2027-01-01';
 globalThis.fetch = async () => ({ ok: true, json: async () => texts }); await loadDesc(N);
@@ -64,4 +64,12 @@ test('the builder and the replacements never offer a class that the student cann
       if (!own) assert.ok(!l.some((z) => ['only', 'taken'].includes(z.k)), `${who}: ${o.title}`); if (l.some((z) => ['taken', 'permission', 'closed', 'limited', 'pre'].includes(z.k))) assert.ok(x.notes.some((z) => z.text.includes(o.title.split(': ')[0].replace(/^\[(The|A)\] /, ''))), `${who}: ${o.title}`); }
     for (const o of on(state)) for (const x of replacements({ D, state, target: o })) assert.ok(!catchesOf(x.o, { D, state }).some((z) => z.k === 'only'), x.o.title);
   }
+});
+
+test('a filter never returns what this student cannot take, and only the plan by itself and no filter at all still show it', () => {
+  let n = 0; each((o, state, at) => {
+    const no = cannotTake(o, { D, state }), c = { picks: on(state), planned: () => true, barred: (x) => cannotTake(x, { D, state }) }; assert.equal(no, catchesOf(o, { D, state, today }).some((x) => ['only', 'taken'].includes(x.k)), at); if (!no || on(state).includes(o) || o.req.includes('first')) return; n++;
+    for (const f of [{ en: [o.en] }, { units: [1, 2, 3, 4] }, { fit: true }, { plan: true, units: [1, 2, 3, 4] }]) assert.equal(keeps(o, { ...NONE, ...f }, c), false, at);
+    for (const f of [{}, { plan: true }, { part: 'clinic' }]) assert.equal(keeps(o, { ...NONE, ...f }, c), true, at);
+  }); assert.ok(n > 10);
 });
