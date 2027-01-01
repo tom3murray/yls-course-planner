@@ -16,7 +16,7 @@ function byText(list) {
 function inUnits(i) {
   if (i.mine) return `${i.mine}${/\d$/.test(i.mine) ? ' units' : ''}${i.why ? `. ${i.why}` : ''}`; // the units of each term
   const n = i.have + i.planned, u = `${n} ${n === 1 ? 'unit' : 'units'}`, met = ['done', 'ontrack'].includes(i.status) && LOOK[i.status];
-  if (i.status === 'info') return `${u} so far, at most ${i.need} count`; if (i.id === 'graded' && !met) return `${u}, ${i.need} needed. ${missing(i).split('. ')[0].replace(/^((?:Up to )?\d+) (left|too many)$/, '$1 credit/fail $2').replace(/^None left$/, 'No credit/fail left')}`; if (!met) return missing(i) || progress(i);
+  if (i.status === 'info') return `${u} so far, at most ${i.need} count`; if (i.id === 'graded' && !met) return `${u}, ${i.need} needed. ${missing(i).split('. ')[0].replace(/^((?:Up to )?[\d.]+(?: to [\d.]+)?) (left|too many)$/, '$1 credit/fail $2').replace(/^None left$/, 'No credit/fail left')}`; if (!met) return missing(i) || progress(i);
   if (i.id === 'writingdeadline') return i.status === 'done' || !i.due ? met : `${i.unsure ?? (i.sure === false ? 'Planned, but not certain' : i.sure ? 'Planned, if the professor agrees' : met)}: a paper by ${i.due}`;
   if (['terms', 'first'].includes(i.id)) return met; const left = i.id === 'graded' && i.free > 0 && i.status !== 'done' && !/^Met if/.test(i.unsure) ? `. ${i.free} credit/fail left` : ''; return i.unsure ? `${u}, ${i.need} needed. ${i.unsure}${left}` : `${met}: ${u}, ${i.need} needed${left}`;
 }

@@ -87,7 +87,7 @@ export const whoThen = (g, when, D, from) => {
  *  Later: the professor hoped for or expected, with the range of whoIn(). Then exam or paper (workFor in lib/usual.js); bare: without it, where it stands beside the line. only: next semester is the last one. first: wraps the first names, which a narrow card keeps for paper; without it names are whole. */
 export function cardLine(e, term, D, opt = {}) {
   const line = whoCard(e, term, D, opt); if (!e.g || !line) return line; const where = term === 'room' ? { season: opt.only ? P.termSeason(D.next) : e.season, prof: e.prof } : { term, prof: e.prof, crn: e.crn };
-  const more = [!opt.bare && workFor(D.group.get(e.g), D, where).text, { cf: 'credit/fail', some: 'maybe credit/fail' }[gradeRecord(e.g, D, where).v]].filter(Boolean).map((x) => `, ${x}`).join(''); // credit/fail is worth a word, graded is the usual kind, and the window says on what it depends
+  const grade = gradeRecord(e.g, D, where), more = [!opt.bare && workFor(D.group.get(e.g), D, where).text, { cf: 'credit/fail', some: 'maybe credit/fail' }[grade.v]].map((x) => (x === 'maybe credit/fail' && / with /.test(grade.short) ? gradeWords(e.g, D, where) : x)).filter(Boolean).map((x) => `, ${x}`).join(''); // credit/fail is worth a word, graded is the usual kind, and the window says on what it depends
   return !more ? line : Array.isArray(line) ? [[...line[0], more]] : line + more;
 }
 function whoCard(e, term, D, { only, first } = {}) {

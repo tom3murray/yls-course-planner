@@ -23,7 +23,7 @@ import { gradeWords } from '../lib/grading.js';
 import { evenly } from '../lib/rules.js';
 import { historyGrid } from './history.js';
 import { cardLine, sayEnrolled } from './addplan.js';
-import { SAYS } from './term.js';
+import { SAYS, explain } from './term.js';
 import { ALSO, bothOf, countsFor, reopened, nameOf, progress, reqsView, courseList, missing, oneClinic, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, lineOf, PAPER_IDS } from './reqs.js';
 import { AGAIN, subscribe } from '../lib/store.js';
 export { bothOf, FITS } from './reqs.js';
@@ -272,7 +272,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     const was = JSON.stringify([...used]); used = uses(); if (JSON.stringify([...used]) !== was) for (const f of rows) f(); // one more course can change what another is used for
     const again = () => { draw(); ready(); (intro.querySelector('button') ?? close_())?.focus(); };
     tell(i.status !== 'short' && wait.length ? 'Choose a term, and your new choice counts' : ok ? i.unsure ?? 'This requirement is lined up' : covered(i) ? up.every((x) => x.may) ? `${P.clinicName(up[0].title)} may count. Not in a term yet` : 'Chosen, but not in a term yet' : i.word === 'Possible' ? `${progress(i)}. It did not count every time` : need === 'ccc' && i.by && i.courses?.length ? `Still needed by ${termLabel(i.by)}` : `Still needed: ${(up.length && gapText(i)) || (missing(i) || nameOf(i)).replace(/^One/, 'one')}`, ok && !i.unsure && 'ok');
-    mountIn(intro, WHAT[need] && h('p', WHAT[need], asPaper && [' ', h('a', { href: SOURCES.writing.url, target: '_blank', rel: 'noopener' }, 'The registrar’s rules')]), i.sub && !i.help && h('p.pick-due', h('strong', `${i.sub}.`), asPaper && i.pen > D.next && ` Without a final grade for the first you cannot register for ${termLabel(i.pen)}.`), // what it is, then by when i.help && h('p.pick-up', i.help),
+    mountIn(intro, WHAT[need] && h('p', need === 'graded2' ? explain(WHAT[need]) : WHAT[need], asPaper && [' ', h('a', { href: SOURCES.writing.url, target: '_blank', rel: 'noopener' }, 'The registrar’s rules')]), i.sub && !i.help && h('p.pick-due', h('strong', `${i.sub}.`), asPaper && i.pen > D.next && ` Without a final grade for the first you cannot register for ${termLabel(i.pen)}.`), // what it is, then by when i.help && h('p.pick-up', i.help),
       moves ? courseList(i, (c, to) => { move(c, to); again(); }, (c) => c.i != null && c.term >= D.next && !rulesOnly && (() => { close(); openCard(c.term, c.i); })) : on.length > 0 && on.length < 7 && h('p', `${i.word === 'Possible' ? 'In your plan' : 'Counted'}: ${oneClinic(on).map((c) => `${c.title} (${termLabel(c.term)}, ${P.rangeText(c.u, c.hi)})`).join('; ')}.`), mark(need, i, again));
   }
   const rulesOnly = ['graded', 'graded2', 'classroom', 'afterfirst'].includes(need), close_ = () => intro.closest('dialog')?.querySelector('.dialog-head button');
