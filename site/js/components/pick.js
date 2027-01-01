@@ -3,10 +3,12 @@
 import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { termLabel, seasonOf, lastName, andList, nextTermCode } from '../lib/format.js';
 import * as P from '../lib/planops.js';
-import { regularity, regularWords } from '../lib/regular.js';
+import { regularity, regularWords, seasonChance } from '../lib/regular.js';
 import { resolve, RULES, PAPERS, ONE_OF } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
-import { loadSizes } from '../lib/sizes.js';
+import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { teachers } from '../lib/profhist.js';
+import { historyGrid } from './history.js';
 import { nameOf, reqsView, courseList, missing, fitsFor, linedText, covered, clinicKey, PAPER_IDS } from './reqs.js';
 export { FITS } from './reqs.js';
 
@@ -40,6 +42,11 @@ export function lines(gs, D, { need = '', keepAdvanced = false, taken = () => fa
 }
 export const inOrder = (l) => [...l].sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.title.localeCompare(b.title));
 
+/** Does a term fit a line? null, or what does not in a few words: {course: true, short: "Usually spring only"}, or {short: "Carter teaches it in spring"}. hope: the professor hoped for; else the one who has taught it most. */
+export function misfit({ g, r }, term, D, hope) {
+  const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (c) return seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
+  const [a, b] = teachers(g, D), prof = hope ?? (a?.times > 1 && a.times > (b?.times ?? 0) ? a.name : null), p = prof && P.conflict(g.id, term, prof, D); return p ? { short: p.short } : null;
+}
 /** Who teaches it and how many enroll, by semester: ["Fall: Gideon Yaffe, 45 to 82 enrolled", "Spring: …"], from the one rule in lib/usual.js. hist: the record of a renamed clinic, for a semester that its newest name has not run in. */
 export function bySemester(g, D, hist = g) {
   const say = (s) => {
@@ -60,10 +67,25 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
   const at = toWant ? nextTermCode(D.next) : term, facts = (g) => resolve({ g }, at, D), where = () => P.whereIn(store.get(), D);
   const pool = D.groups.filter((g) => g.off?.length && (['crim', 'torts'].includes(need) || !last(g).req.includes('first')) && fits(facts(g.id)));
   const wasWanted = new Set(P.roomOf(store.get(), D).map((e) => e.g)); // the order stays as it was when the dialog opened
-  let shown = 30, close; const folds = new Set();
+  let shown = 30, close, unfolded = null; const folds = new Set(); // unfolded: the course whose history stands under its row, one at a time
+  const hopes = new Map(P.roomOf(store.get(), D).map((e) => [e.g, e.prof])), fits_ = new Map(), fitOf = (v) => { if (toWant) return null; const k = v.g.id; if (!fits_.has(k)) fits_.set(k, misfit(v, term, D, hopes.get(k))); return fits_.get(k); };
   const intro = h('div.stack'), have = h('div'), where_ = h('p.pick-up', { role: 'status' }), body = h('div.pick-body'), total = h('strong', toWant ? null : { role: 'status' });
-  const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; sayHits(q, draw()); },
+  const q = h('input.input', { type: 'search', placeholder: 'Course or professor', 'aria-label': 'Search courses', autocomplete: 'off', autofocus: !need, onInput: () => { shown = 30; unfolded = null; hold(() => sayHits(q, draw())); },
     onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (q.value.trim()) { body.querySelector('[data-add]')?.click(); q.value = ''; draw(); q.focus(); } } });
+
+  const box = h('div.pick-q', q);
+  function hold(fn) { // new results start right under the search field, which stays where it is however few they are
+    const d = q.closest('dialog'); body.style.minHeight = d?.scrollTop > 0 ? d.clientHeight + 'px' : ''; fn(); const over = box.getBoundingClientRect().bottom - body.getBoundingClientRect().top; if (d && over > 0) d.scrollTop -= over;
+  }
+  let pressed = -1e4; // the second half of a double click neither folds the history again nor adds the course that stands there by now
+  body.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - pressed < 600) { e.preventDefault(); e.stopPropagation(); } }, true);
+  function unfold(id, li) { // one history at a time. The row that was pressed stays under the finger, and opens where all of it can be seen
+    const d = li.closest('dialog'), y = li.getBoundingClientRect().top, was = unfolded; unfolded = was === id ? null : id; pressed = performance.now();
+    for (const f of rows) if (f.id === was || f.id === id) f.history(); d.scrollTop += li.getBoundingClientRect().top - y; if (unfolded) li.scrollIntoView({ block: 'nearest' });
+  }
+  body.addEventListener('keydown', (e) => { // Escape goes back to the list first
+    const f = e.key === 'Escape' && unfolded && rows.find((x) => x.id === unfolded && x.li.isConnected); if (!f) return; e.preventDefault(); e.stopPropagation(); unfold(f.id, f.li); f.title.focus({ preventScroll: true });
+  });
 
   // A course without a term, in the state that "Want to take" reads: state.interest, the order in prefs.room, the semester in prefs.season.
   const addToWant = (entries, when) => store.update('plan', (s) => {
@@ -78,7 +100,9 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
     return { text: `${w.taken ? 'Taken in' : 'In'} ${termLabel(w.term)}`, done: toWant && !w.taken };
   };
   function line(v) {
-    const { g, halves, title, r, hist } = v, li = h('li'), us = halves.map((k) => P.unitsOf({ g: k.id }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
+    const { g, halves, title, r, hist } = v, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(g.id, li); name.focus({ preventScroll: true }); } }),
+      name = h('button.pick-name', { type: 'button' }, title, icon('down')), record = h('div.pick-hist'), bad = fitOf(v), said = bySemester(g, D, hist), here = said.filter((t) => !toWant && t.startsWith(season === 'fall' ? 'Fall' : 'Spring')), // a term asks about its own semester; the history has the other
+      history = () => { const on = unfolded === g.id; name.setAttribute('aria-expanded', String(on)); record.hidden = !on; mountIn(record, on && historyGrid(hist, D)); if (on && !sizesLoaded()) loadSizes().then((ok) => ok && li.isConnected && history()); }, us = halves.map((k) => P.unitsOf({ g: k.id }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
     const units = (halves.length > 1 ? 'seminar and fieldwork, ' : '') + P.rangeText(sum(us, 'lo'), sum(us, 'hi')) + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} of them experiential` : '');
     const paint = (focus) => {
       const on = status(g, r), again = () => { const box = li.closest('dialog'), below = li.nextElementSibling ?? li, y = below.getBoundingClientRect().top; refresh(); paint(true); box.scrollTop += below.getBoundingClientRect().top - y; }; // the rows below stay under the finger
@@ -92,28 +116,28 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
         store.update('plan', (s) => { for (const k of halves) P.leaveRoom(s, k.id, D); }); again(); announce(`Removed ${title}.`);
       };
       const act = toWant && on.want ? btn('', 'Remove', remove, { 'aria-label': `Remove ${title}` }) : on.done ? (toWant ? null : btn('.plan-added', [icon('check'), 'Added'], null, { 'aria-disabled': 'true', 'aria-label': `Added ${title}` })) : btn('', 'Add', add, { 'data-add': true, 'aria-label': `Add ${title}` });
-      mountIn(li, h('div.grow', h('strong', title), on.text && on.text !== 'Added' && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
-        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...bySemester(g, D, hist), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t)))), act);
-      if (focus) li.querySelector('button')?.focus();
+      mountIn(li, h('div.grow', h('strong', name), on.text && on.text !== 'Added' && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.want ? '.pick-in' : ''), on.want && icon('check'), on.text)],
+        h('span.small', `${regularWords(hist, D)}, ${units}`), h('span.muted.small', [...(here.length ? here : said), access(g)].filter(Boolean).map((t) => h('span.pick-fact', t))), bad && h('span.small.pick-misfit', bad.short)), act, record);
+      if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
-    paint(); rows.push(() => li.isConnected && paint()); return li;
+    paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id: g.id, li, title: name, history })); return li;
   }
   const part = (title, l) => l.length > 0 && [title && h('h3', title), h('ul.plan-pick', l.map(line))];
   const fold = (key, title, l) => l.length > 0 && h('details.pick-fold', { open: folds.has(key), onToggle: (e) => { const d = e.currentTarget; d.open ? folds.add(key) : folds.delete(key); if (d.open && !d.querySelector('ul')) d.append(h('ul.plan-pick', l.map(line))); } }, h('summary', h('span', `${title} (${l.length})`), icon('down')), folds.has(key) && h('ul.plan-pick', l.map(line)));
 
   function draw() {
     rows = []; if (need) used = uses(); const text = q.value.trim(), w = where(), opt = { need, taken: (g) => !!w(g)?.taken };
-    let n = 0; const more = (l) => l.length > shown && h('p', btn('', 'Show more', () => { const was = shown; shown += 60; draw(); body.querySelectorAll('.plan-pick>li')[was]?.querySelector('button')?.focus(); }));
+    let n = 0; const more = (l) => l.length > shown && h('p', btn('', 'Show more', () => { const was = shown; shown += 60; draw(); body.querySelectorAll('.plan-pick>li')[was]?.querySelector('.btn')?.focus(); }));
     if (text) { // everything that matches is in the open, and what is rarely offered still stands apart
       const ok = new Set(pool), l = lines((search.groups(text) ?? []).filter((g) => ok.has(g)), D, { ...opt, keepAdvanced: /\badv/i.test(text) }), reg = l.filter((v) => v.regular || v.listed), rare = l.filter((v) => !v.regular && !v.listed); n = l.length;
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
     } else {
       const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(lines(pool.filter((g) => { const y = w(g.id); return !y || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term); }), D, opt)); n = l.length;
       const rest = l.filter((v) => !wanted(v)), listed = toWant && nextOpen ? rest.filter((v) => !v.regular && v.listed) : [], rare = rest.filter((v) => !v.regular && !listed.includes(v)), reg = rest.filter((v) => v.regular);
-      const suits = (v) => toWant || v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0), here = reg.filter(suits), other = reg.filter((v) => !suits(v)), name = season === 'fall' ? 'spring' : 'fall';
+      const suits = (v) => toWant || ((v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0)) && !fitOf(v)?.course), rank = (v) => { const x = fitOf(v); return !x ? 0 : x.course ? 2 : 1; }, here = reg.filter(suits), other = reg.filter((v) => !suits(v)), name = season === 'fall' ? 'spring' : 'fall';
       if (need) here.sort((a, b) => wasWanted.has(b.g.id) - wasWanted.has(a.g.id)); // what is lined up comes first
       const main = [part(toWant ? 'Offered regularly' : `Usually offered in ${season}`, here.slice(0, shown)), more(here)];
-      mountIn(body, part(WANT, l.filter(wanted).sort((a, b) => suits(b) - suits(a))), asPaper ? fold('regular', 'Paper courses offered regularly', reg) : main,
+      mountIn(body, part(WANT, l.filter(wanted).sort((a, b) => rank(a) - rank(b) || suits(b) - suits(a))), asPaper ? fold('regular', 'Paper courses offered regularly', reg) : main,
         part(`Not offered regularly, but listed for ${termLabel(D.next)}`, need && !asPaper ? listed : []), fold('other', `Usually offered in ${name}`, other), fold('rare', 'Not offered regularly', asPaper || !need ? [...listed, ...rare] : rare));
     }
     q.hidden = !!need && !text && n < 9; refresh(); return n;
@@ -139,6 +163,6 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, d
       const undo = change(t, i, (e) => { e.tag = need; }); close(); toast(`${r.title} counts as your ${PAPER[need][0]}.`, { label: 'Undo', onClick: undo }); }, { 'aria-label': `Count ${r.title}` })); }), alone));
   }
   draw(); ready();
-  close = open(need ? LONG[need] ?? nameOf(item) : `Add to ${toWant ? P.ROOM : termLabel(term)}`, h('div.stack', need && where_, need && intro, have, q, body, !need && h('p', btn('.link', 'Add something not listed', () => { close(); openCustom(term); })),
+  close = open(need ? LONG[need] ?? nameOf(item) : `Add to ${toWant ? P.ROOM : termLabel(term)}`, h('div.stack', need && where_, need && intro, have, box, body, !need && h('p', btn('.link', 'Add something not listed', () => { close(); openCustom(term); })),
     h('div.plan-pickfoot', total, h('span.grow'), btn('.primary', 'Done', () => close()))), { wide: true });
 }
