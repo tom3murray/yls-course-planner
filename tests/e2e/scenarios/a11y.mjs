@@ -7,7 +7,7 @@ import { encodeShare, makeBackup } from '../../../site/js/lib/share.js';
 
 const { group, prof } = sample(), used = seeded();
 const [a, b] = clashingPair(), L = termLabel(next), later = '202703';
-const routes = { home: '', next: 'next', courses: 'courses', plan: 'plan', changes: 'changes', course: `course/${group}`, 'course next term': `course/${a.g}`, prof: `prof/${prof}`, profs: 'profs', bid: 'bid', data: 'data', evals: 'evals', about: 'about' };
+const routes = { home: '', next: 'next', courses: 'courses', plan: 'plan', changes: 'changes', course: `course/${group}`, 'course next term': `course/${a.g}`, prof: `prof/${prof}`, profs: 'profs', 'professors of a subject': 'profs/criminal-law', bid: 'bid', data: 'data', evals: 'evals', about: 'about' };
 const links = async () => ({ 'shared schedule': 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [a.crn, b.crn], name: 'A' }), 'shared plan': 's/' + await encodeShare({ kind: 'plan', start: used.profile.start, grad: used.profile.grad, plan: used.plan, profile: used.profile }) });
 const focus = (page) => page.evaluate(() => { const e = document.activeElement; return `${e.localName}: ${(e.getAttribute('aria-label') ?? e.textContent).trim()}`; });
 const press = async (page, ...keys) => { for (const k of keys) await page.keyboard.press(k); };

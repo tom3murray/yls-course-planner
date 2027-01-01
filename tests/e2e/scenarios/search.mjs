@@ -3,10 +3,10 @@ import { assert, data, stateOf, next } from '../helpers.mjs';
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, field = (p) => p.locator('main input[type=search]'), D = data;
 const all = (p, sel) => p.locator(sel).allInnerTexts().then((l) => l.map((x) => x.trim()));
 export default {
-  async 'search: a subject to look around in, on Courses and on Professors, and it goes away while something else is typed'(t) {
-    for (const width of [1280, 390]) for (const view of ['courses', 'profs']) {
+  async 'search: a subject to look around in, on Courses, and it goes away while something else is typed'(t) {
+    for (const width of [1280, 390]) { const view = 'courses';
       const s = await t.open({ width, height: 844, state: mine }), p = s.page, pick = p.getByLabel('Interested in'); await s.goto(view); await pick.selectOption('Intellectual property'); assert.equal(await field(p).inputValue(), 'Intellectual property'); assert.equal(await p.evaluate(() => document.querySelector('main input[type=search]') !== document.activeElement), true, 'no keyboard comes up');
-      if (view === 'courses') { const l = await all(p, 'article h2'); assert.match(l[0], /^Intellectual Property/); assert.ok(l.some((x) => /Copyright Law/.test(x)), l.join()); }
+      const l = await all(p, 'article h2'); assert.match(l[0], /^Intellectual Property/); assert.ok(l.some((x) => /Copyright Law/.test(x)), l.join());
       await field(p).fill('evidence'); await pick.waitFor({ state: 'hidden' }); await field(p).fill(''); await pick.waitFor(); assert.equal(await pick.locator('option:checked').innerText(), 'Anything'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -26,8 +26,20 @@ export default {
     for (const q of ['tax', 'environmental', 'business']) { await d.getByLabel('Search courses').fill(q); await p.waitForTimeout(200); const l = await d.locator('.plan-pick').first().locator('li').evaluateAll((x) => x.map((e) => e.querySelector('.small').textContent)), only = l.map((x) => /^(Once, in \w+|[^,.]*)/.exec(x)?.[0] ?? x).map((x) => /spring/i.test(x) && !/fall/i.test(x)), first = only.indexOf(true); if (first >= 0) assert.ok(only.slice(first).every(Boolean), `${q}: ${only.map((x, i) => [x, l[i].split(',')[0].slice(0, 30)]).join(' | ')}`); }
     assert.deepEqual(s.problems, []); await s.close();
   },
-  async 'professors: who teaches stands under a subject, and every one of them once'(t) {
-    const s = await t.open({ state: mine, height: 20000 }), p = s.page; await s.goto('profs'); await p.locator('.prof-head').first().waitFor(); const heads = await all(p, '.prof-head'); assert.match(heads[0], /Teaching in /); assert.match(heads.at(-1), /^Not teaching in /); assert.ok(heads.length > 8); const n = heads.slice(0, -1).reduce((m, x) => m + Number(/\d+/.exec(x)[0]), 0); assert.equal(n, D.profs.filter((q) => q.off.some((o) => o.t === next)).length); assert.deepEqual(s.problems, []); await s.close();
+  async 'professors: every subject names who teaches it before anything is typed, and leads to them and back'(t) {
+    for (const width of [1366, 390]) {
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page; await s.goto('profs'); const rows = p.locator('.prof-index a'); await rows.first().waitFor(); const l = await rows.allInnerTexts(); assert.ok(l.length > 15, l.join()); assert.match(l.at(-1), new RegExp(`^Everyone\\s+All ${D.profs.length} professors`)); assert.equal(await p.getByRole('heading', { name: 'My professors' }).count(), 0, 'no classes yet');
+      const ip = rows.filter({ hasText: 'Intellectual property' }), named = (await ip.locator('span').innerText()).split(/, | and /)[0]; await ip.click(); await p.getByRole('heading', { level: 1, name: 'Intellectual property' }).waitFor(); assert.ok(await p.locator('.prof-row h3', { hasText: named }).first().isVisible(), named); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await p.locator('a.back').click(); await p.getByRole('heading', { level: 1, name: 'Professors' }).waitFor(); await rows.last().click(); await p.getByRole('heading', { level: 1, name: 'All professors' }).waitFor(); const order = p.getByLabel('Order'); assert.equal(await order.inputValue(), 'name'); await p.waitForFunction((n) => document.querySelectorAll('.prof-row h3 a').length === n, D.profs.length); // every one of them, once
+      const sizes = () => p.locator('.prof-row').evaluateAll((x) => x.slice(0, 5).map((e) => Math.max(...[...e.querySelectorAll('.prof-n b')].map((b) => +b.textContent)))); await order.selectOption('big'); const big = await sizes(); assert.deepEqual(big, [...big].sort((a, b) => b - a)); assert.ok(big[0] > 90); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
+  async 'professors: my own stand on top, with what they are likely to teach later, and a class of next semester is added from the page of its professor'(t) {
+    const o = D.offerings.find((x) => x.t === next && x.g === 'evidence'), state = { ...mine, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [o.crn] }] } }, plan: { 202703: [{ g: 'federal-courts', prof: 'Akhil Reed Amar' }] } };
+    for (const width of [1366, 390]) {
+      const s = await t.open({ width, height: 844, state }), p = s.page; await s.goto('profs'); await p.getByRole('heading', { name: 'My professors' }).waitFor(); assert.deepEqual(await all(p, '.prof-row h3 a'), [o.prof[0], 'Akhil Reed Amar']); assert.match(await p.locator('.prof-row').first().innerText(), /Spring 2028: Evidence/);
+      await p.locator('.prof-row h3 a').first().click(); const box = p.locator('.prof-next'), picks = async () => (await stateOf(p)).sched[next].list[0].picks; await box.getByRole('button', { name: /^Remove Evidence/ }).press('Enter'); assert.deepEqual(await picks(), []); await box.getByRole('button', { name: /^Add Evidence/ }).waitFor(); assert.match(await p.evaluate(() => document.activeElement.textContent), /^Add/, 'the keyboard keeps its place'); await p.keyboard.press('Enter'); await box.getByRole('button', { name: /^Remove Evidence/ }).waitFor(); assert.deepEqual(await picks(), [o.crn]); assert.deepEqual(s.problems, []); await s.close();
+    }
   },
   async 'search: the button under the filters, the kinds of course and the list have the same numbers'(t) {
     const num = (x) => +/\d+/.exec(x)[0]; for (const width of [1280, 390]) for (const [view, q] of [['courses', 'criminal justice'], ['courses', 'climate'], ['next', 'housing']]) {
