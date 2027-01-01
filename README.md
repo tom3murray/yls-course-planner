@@ -2,4 +2,4 @@
 
 An unofficial, student-built planner for Yale Law School courses: https://tom3murray.github.io/yls-course-planner/
 
-The course list refreshes itself every four hours from the public YLS catalog. Your picks stay in your own browser. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
+The course list refreshes itself several times a day from the public YLS catalog. Your picks stay in your own browser. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.

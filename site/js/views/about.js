@@ -15,7 +15,7 @@ export function mount(el, { D }) {
     h('p', h('strong', 'Students run this site. Yale Law School does not, and has not reviewed it. '), 'You cannot register or bid here. For anything that affects your degree, ask the registrar and check your Degree Audit, Yale’s own record.'),
     h('div.about-parts',
       part('Where the facts come from',
-        ['Classes since ', D.terms[0].label, ' come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), '. The site reads it about every four hours', at && `, last on ${at}`, '.', [D.freshness.note, D.freshness.examsNote].filter(Boolean).map((x) => ' ' + x)],
+        ['Classes since ', D.terms[0].label, ' come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), '. The site reads it several times a day', at && `, last on ${at}`, '.', [D.freshness.note, D.freshness.examsNote].filter(Boolean).map((x) => ' ' + x)],
         ['The number of students in each past class also comes from Yale', sizes, '. The degree requirements come from the YLS Bulletin.']),
       part('What is our estimate',
         `Yale has listed classes up to ${D.nextTerm.label}. For later semesters we go by the few years since ${D.terms[0].label}: a course that ran in most recent falls is “Likely” next fall, in about half of them “Possible”, in fewer “Unlikely”.`,
