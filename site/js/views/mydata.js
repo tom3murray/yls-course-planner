@@ -49,14 +49,14 @@ export async function mount(el, { store, params }) {
   const makeLink = async () => {
     const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: store.get() });
     if (url.length > 60000) return mountIn(moveSlot, h('p', 'You have too much saved to fit in a link. Download a backup file and load it on the other device.'));
-    mountIn(moveSlot, h('p.tag.warn.data-wrap', 'This link holds everything, including your notes, bids and your whole plan. Send it only to yourself. It is not for classmates.'), linkBox(url, 'Link to move your data'));
+    mountIn(moveSlot, h('p.tag.warn.data-wrap', 'Open this link on your other device. It holds everything, your notes and bids too, so send it only to yourself.'), linkBox(url, 'Link to move your data'));
   };
 
   const backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup');
   mountIn(el, h('div.page.data',
     h('h1', 'Backup and evaluations'), incoming,
     h('section', backup,
-      h('p', 'Your schedule, plan and notes are saved in this browser only. Download a backup to keep a copy. It does not include evaluations.'),
+      h('p', 'Your schedule, plan and notes are saved in this browser only. New laptop? Choose “Move to another device”, or load a backup there. Evaluations are not included.'),
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),
       file, restoreSlot, moveSlot), evalsPanel(),
     h('section',

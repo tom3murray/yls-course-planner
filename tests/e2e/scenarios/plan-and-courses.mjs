@@ -109,12 +109,30 @@ export default {
     const s = await t.open({ state: { v: 1, profile: { start: '202403', grad: next } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
     assert.doesNotMatch(await s.page.locator('main').innerText(), /was due/); await s.page.getByRole('button', { name: 'Add what I took in Spring 2025' }).click(); assert.match(await dlg.locator('.plan-pick li:not(.plan-sep)').first().innerText(), /^Criminal Law and Administration/);
     await dlg.getByRole('button', { name: 'Next term: Fall 2025' }).click(); await dlg.getByRole('heading', { name: 'What did you take in Fall 2025?' }).waitFor();
-    await dlg.getByRole('searchbox').fill('Housing Clinic: Seminar'); await s.page.keyboard.press('Enter'); await dlg.getByRole('button', { name: /^Add Housing Clinic: Fieldwork, 2 units/ }).click(); await dlg.getByRole('button', { name: 'Remove Housing Clinic: Fieldwork' }).waitFor();
+    await s.page.keyboard.type('Housing Clinic: Seminar'); await s.page.keyboard.press('Enter'); assert.equal(await dlg.getByRole('searchbox').evaluate((e) => e === document.activeElement && e.value), '', 'ready for the next class'); await dlg.getByRole('button', { name: /^Add Housing Clinic: Fieldwork, 2 units/ }).click(); await dlg.getByRole('button', { name: 'Remove Housing Clinic: Fieldwork' }).waitFor();
     assert.equal((await stateOf(s.page)).plan['202503'].length, 2); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await s.page.getByRole('button', { name: /^Cross-cultural competency Done/ }).waitFor();
+  },
+  async 'a pasted transcript fills the past terms, and its grades are never shown, kept or sent'(t) {
+    const text = ['Name: Jordan Sample', 'Spring 2025', 'LAW 21277 Evidence 4.00 H Stephen Carter', 'LAW 21763 International Law 4.00 LP', 'LAW 99999 Something Nobody Lists 2.00 HP', 'Fall 2025', 'LAW 20331 Corporate Taxation 5.00 P'].join('\n');
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202403', grad: next } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog'), asked = [];
+      await s.page.getByRole('button', { name: 'Add what I took in Spring 2025' }).click(); await dlg.getByRole('button', { name: 'Paste a list or transcript' }).click(); const box = dlg.getByLabel('Your past classes'); await box.waitFor(); s.page.on('request', (r) => asked.push(r.url() + (r.postData() ?? '')));
+      const paste = (x) => box.evaluate((el, x) => { const d = new DataTransfer(); d.setData('text/plain', x); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, x);
+      await paste('nothing here\nat all'); await dlg.getByText(/^No past classes found/).waitFor(); await paste(text); await dlg.getByText('Found 3 classes').waitFor();
+      const seen = await dlg.innerText(); assert.match(seen, /Something Nobody Lists\s*Not listed in Spring 2025/); assert.doesNotMatch(seen, /\b(H|LP|HP|P)\b|Jordan/);
+      await dlg.getByLabel(/^International Law/).uncheck(); await dlg.getByRole('button', { name: 'Add 2 classes' }).click(); await closed(s.page); const x = await stateOf(s.page);
+      assert.deepEqual([x.plan['202501'].map((e) => e.g), x.plan['202503'].map((e) => [e.g, e.u])], [['evidence'], [['corporate-taxation', 5]]]); assert.doesNotMatch(JSON.stringify(x), /Jordan|Nobody|"(H|LP|HP|P)"/); assert.ok(!asked.some((u) => /Jordan|Evidence|21277/.test(u)));
+      await s.page.getByRole('button', { name: 'Undo' }).click(); assert.ok(!(await stateOf(s.page)).plan['202501']?.length);
+    }
+  },
+  async 'a wrong first answer about the year is one press to take back, or to change later'(t) {
+    const s = await t.open(); await s.goto('plan'); const year = (n) => s.page.getByRole('button', { name: new RegExp('^' + n) }); await year('3L').click(); await s.page.getByRole('button', { name: 'Undo' }).click(); await s.page.getByRole('heading', { name: 'What year of law school are you in now?' }).waitFor(); assert.equal((await stateOf(s.page)).profile.start, null);
+    await year('3L').click(); await s.page.getByRole('button', { name: 'Torts', exact: true }).click(); await s.page.getByRole('button', { name: 'Change my year' }).click(); await s.page.getByRole('dialog').locator('.dates-card').nth(1).click(); await s.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await closed(s.page);
+    const x = await stateOf(s.page); assert.deepEqual([x.profile.start, Object.keys(x.plan)], ['202503', ['202503']], 'the assigned courses of the wrong year are gone'); assert.doesNotMatch(await s.page.locator('main').innerText(), /outside your dates/);
   },
   async 'a transfer student says so first, and a shared plan shows their units and checklist'(t) {
     const s = await t.open({ width: 390, height: 844 }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
-    await s.page.getByLabel(/I transferred to YLS/).check(); await s.page.getByRole('button', { name: /^2L/ }).click(); await dlg.getByLabel('Units finished').fill('28');
+    await s.page.getByLabel(/I transferred to YLS/).check(); await s.page.getByRole('button', { name: /^2L/ }).click(); await dlg.getByLabel('Total units').fill('28');
     const at = () => dlg.getByLabel(/I transferred to YLS/).evaluate((e) => Math.round(e.getBoundingClientRect().top)), y = await at(); await dlg.getByLabel(/I transferred to YLS/).click(); assert.ok(Math.abs(await at() - y) <= 1, 'the choice stays under the finger'); await dlg.getByLabel(/I transferred to YLS/).click();
     await dlg.getByRole('button', { name: 'Show my plan' }).click(); await closed(s.page); const x = await stateOf(s.page); assert.deepEqual([x.profile.start, x.profile.transfer, x.profile.credit.units], ['202603', true, 28]);
     const link = await s.page.evaluate(async (st) => (await import('./js/lib/share.js')).encodeShare({ kind: 'plan', start: st.profile.start, grad: st.profile.grad, profile: st.profile, plan: { 202703: [{ g: 'evidence' }] } }), x);

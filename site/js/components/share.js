@@ -15,13 +15,14 @@ export async function copyText(text, input) {
   try { await navigator.clipboard.writeText(text); toast('Link copied'); }
   catch { input?.select(); toast('Select the link and copy it with your keyboard or the share menu.'); }
 }
-// Link field with Copy and, where the device has one, the system share sheet.
+// Link field with Copy and, where the device has one, the system share sheet. link(url) on the node puts another link in it.
 export function linkBox(url, title) {
   const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, onFocus: (e) => e.target.select() });
   const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
-  return h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share'),
+  const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share'),
     h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: () => copyText(url, input) }, 'Copy link'),
     navigator.share && !sys && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
+  box.link = (to) => { url = input.value = to; }; return box;
 }
 
 function calendarBox(term, list, store) {
@@ -62,11 +63,13 @@ export async function openShare({ D, store, kind, term }) {
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
     obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
   }
-  const url = siteBase() + '#/s/' + await encodeShare(obj);
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
-  dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.share-body.stack',
-    h('p', kind === 'schedule' ? `Anyone with this link sees the ${list.length === 1 ? 'class' : list.length + ' classes'} on ${which || 'your schedule'} as it is now. They cannot change it.${which ? ' Your other schedules' : ' Your notes'} are not included.`
-      : `Anyone with this link, such as your adviser, sees this plan as it is now: your courses, the professors you hope for, ${obj.room?.length ? `your list “${ROOM}”, ` : ''}your units toward 83${s.profile.transfer ? ' with your transfer units' : s.profile.credit?.units ? ' with the units you finished earlier' : ''}, and the degree checklist. They cannot change it, and your notes are not included.`),
-    linkBox(url, title)));
+  const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by }), box = linkBox(await make(), title);
+  let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, autocomplete: 'given-name', onInput: async () => { const n = ++turn, url = await make(name.value); if (n === turn) box.link(url); } });
+  const mine = s.profile.transfer ? 'your units with those you transferred' : s.profile.credit?.units ? 'your units with those you finished earlier' : 'your units';
+  const close = dialog(kind === 'schedule' ? `Share ${which || `your ${termLabel(term)} schedule`}` : 'Share your plan', h('div.share-body.stack',
+    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${list.length === 1 ? 'one class' : list.length + ' classes'}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${kind === 'schedule' && which ? 'Your notes and other schedules are' : 'Your notes are'} left out.`),
+    h('label.share-by', h('span', 'Your name (optional) ', h('span.muted.small', 'Kept only in the link')), name),
+    box, h('p.small.muted', 'New laptop or phone? ', h('a', { href: '#/data/backup', onClick: () => close() }, 'Move everything to it'))));
 }
 export const shareButton = ({ D, store, kind, term }) => h('button.btn.share-open', { type: 'button', onClick: () => openShare({ D, store, kind, term: term ?? D.next }) }, icon('share'), kind === 'plan' ? 'Share plan' : 'Share');

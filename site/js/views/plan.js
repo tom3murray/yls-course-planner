@@ -79,7 +79,7 @@ export function mount(el, { D, store }) {
     let transfer = false; const years = h('div.plan-years');
     const draw = () => mountIn(years, classCards(D, transfer).map((x) => btn('', [h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : x.text)], () => {
       if (transfer) return openDates({ D, store, preset: { transfer, start: x.start, grad: x.grad } }); // their earlier units are the next question
-      saveDates({ D, store }, { start: x.start, grad: x.grad }); announce(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`); page.querySelector('h1').focus();
+      const undo = saveDates({ D, store }, { start: x.start, grad: x.grad }); if (!list(ROOM).length) toast(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); page.querySelector('h1').focus();
     }, { disabled: x.off })));
     draw();
     mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in now?'), h('p.muted', 'Then you see every term through graduation, and what your degree still needs.'),
@@ -197,7 +197,7 @@ export function mount(el, { D, store }) {
   const nextPast = (term) => free().find((t) => t > term && t < D.next && D.term.has(t));
   async function openPicker(x) { // {term} or {need: a requirement id}. note: why a finished term is opened
     await loadSearch(); const { term } = x;
-    if (term < D.next && D.term.has(term)) return (await import('../components/took.js')).openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, note: x.note, dates: () => openDates({ D, store }), after: nextPast(term) && { term: nextPast(term), go: () => openPicker({ term: nextPast(term) }) } });
+    if (term < D.next && D.term.has(term)) return (await import('../components/took.js')).openTook(term, { D, store, search, open, list, who, say, sayHits, missing, addFirst, firstText, openCustom, secText, note: x.note, dates: () => openDates({ D, store }), reopen: () => openPicker(x), after: nextPast(term) && { term: nextPast(term), go: () => openPicker({ term: nextPast(term) }) } });
     (await import('../components/pick.js')).openPick(x, { D, store, search, open, list, ROOM, whole, later: x.need || term > D.next ? later() : free(), nextOpen: nextOpen(), dropIn, change, openCustom, sayHits, say, schedName, move, mark });
   }
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
@@ -293,7 +293,7 @@ export function mount(el, { D, store }) {
     let rows = new Map(), word = null; try { const a = audit(st, D); word = a.blank.length ? null : a.headline; rows = new Map(a.terms.map((t) => [t.code, t.warnings])); } catch (e) { console.error(e); }
     reqs ? reqs.refresh() : (reqs = reqsPanel({ D, store, onOpen: openNeed }));
     const lost = Object.entries(st.plan).filter(([t, l]) => !ts.includes(t) && l.length).reduce((n, [, l]) => n + l.length, 0);
-    mountIn(page, pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my class or dates' })),
+    mountIn(page, pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change my year', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my year or dates' })),
       h('div.plan-actions.no-print', oldPlans(), !phone && share())),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
     word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('div', word.lead ?? word.text, word.more && h('details', { open: wordOpen, onToggle: (e) => { wordOpen = e.currentTarget.open; } }, h('summary', { 'data-f': 'top|word' }, 'More about this'), word.more))),

@@ -28,7 +28,7 @@ export default {
     const link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: nextOfferings.slice(0, 2).map((o) => o.crn), name: 'A' }), old = seeded(), lists = async (s) => (await stateOf(s.page)).sched[next].list.map((x) => x.picks);
     const n = await t.open({ width: 390, height: 844 }); await n.goto(link); assert.match(await n.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await n.page.getByRole('button', { name: 'Compare' }).count(), 0, 'nothing to compare with yet');
     await n.page.getByRole('button', { name: 'Copy to my schedule' }).click(); await n.page.locator('main').getByRole('link', { name: 'Open my schedule' }).click(); await n.page.waitForFunction(() => location.hash === '#/');
-    const s = await t.open({ state: old }), copy = s.page.getByRole('button', { name: 'Copy to my schedule' }), mine = old.sched[next].list[0].picks, theirs = nextOfferings.slice(0, 2).map((o) => o.crn);
+    const s = await t.open({ state: old }), copy = s.page.getByRole('button', { name: 'Copy as a new schedule' }), mine = old.sched[next].list[0].picks, theirs = nextOfferings.slice(0, 2).map((o) => o.crn);
     await s.goto(link); assert.doesNotMatch(await s.page.locator('main').innerText(), /free, unofficial site/); assert.equal(await s.page.getByRole('button', { name: 'Compare' }).count(), 1);
     await copy.click(); assert.deepEqual(await lists(s), [mine, theirs, []], 'an empty schedule takes the copy'); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await lists(s), [mine, [], []]);
     const full = structuredClone(old); full.sched[next].list = full.sched[next].list.map((x, i) => ({ ...x, picks: [nextOfferings[5 + i].crn] })); const f = await t.open({ state: full }); await f.goto(link); const before = await lists(f);
@@ -46,6 +46,14 @@ export default {
     const plan = (await stateOf(b.page)).plan, want = (await stateOf(a.page)).plan;
     assert.ok(want[next]?.length >= seeded().plan[next].length, 'next semester is in the plan and in the link');
     for (const [term, list] of Object.entries(want)) assert.equal(plan[term]?.length, term < next ? undefined : list.length, `term ${term}: finished terms are not copied, the others completely`);
+  },
+  async 'the sender can put a name on the link, and a copied plan asks for the reader’s own year'(t) {
+    const a = await t.open({ state: seeded() }); await a.goto('plan'); await a.page.getByRole('button', { name: 'Share plan' }).click(); const plain = await shareLink(a), before = await stateOf(a.page);
+    await a.page.getByLabel(/^Your name/).fill('Maya <b>'); await a.page.waitForFunction((u) => document.querySelector('dialog input[readonly]').value !== u, plain); const url = await shareLink(a); assert.deepEqual(await stateOf(a.page), before, 'the name is kept only in the link');
+    const b = await t.open({ width: 390, height: 844 }); await b.page.goto(url); await t.ready(b.page); assert.equal(await b.page.locator('h1').innerText(), 'Maya <b>’s law school plan');
+    await b.page.getByRole('button', { name: 'Copy into my plan' }).click(); assert.equal((await stateOf(b.page)).profile.start, null, 'the year of the sender is not taken over');
+    await b.page.getByRole('link', { name: 'Open my plan' }).click(); await b.page.getByRole('heading', { name: 'What year of law school are you in now?' }).waitFor();
+    await a.page.getByRole('link', { name: 'Move everything to it' }).click(); await a.page.getByRole('button', { name: 'Move to another device' }).waitFor();
   },
   async 'backup file restores everything in another browser'(t) {
     const a = await t.open({ state: seeded() });
