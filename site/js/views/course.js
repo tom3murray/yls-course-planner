@@ -65,7 +65,7 @@ export async function mount(el, { D, store, params }) {
     !halfOf(g.id, D) && pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];
   const profLink = (n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; };
-  const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : ['open', 'limited'].includes(o.en) && `${ENROLL[o.en].toLowerCase()} enrollment`].filter(Boolean).join(', ');
+  const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : ['open', 'limited'].includes(o.en) && ENROLL[o.en].toLowerCase()].filter(Boolean).join(', ');
   // What a class asks of a student beyond its own hours: a second term, or staying in it.
   const fixed = (o) => [g.yl && `${yearWords(g)}. ${yearUnits(g, D)}.`, rulesLine({ ...o, en: '' }, g, D)].filter(Boolean);
   let texts = null;

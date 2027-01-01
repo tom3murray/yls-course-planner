@@ -188,7 +188,7 @@ test('reading groups, journals and competitions do not make a Substantial Paper;
 });
 test('the SAW needs a Pass or higher', () => { assert.match(on({}).get('saw').text, /Pass or higher/); assert.match(on({ 202701: [own('SAW', 3, 'research', 'saw')] }).get('saw').text, /certified with a grade of Pass or higher/); });
 test('a second outside course is ordinarily not allowed', () => assert.match(on({ 202701: [own('Economics', 4, 'outside'), own('Finance', 4, 'outside')] }).warn('202701'), /Ordinarily only one/));
-test('more than 3 units of research with one professor needs permission, before the term only', () => {
+test('more than 3 units of research with one professor needs the professor’s permission, before the term only', () => {
   const four = [own('Supervised research', 4, 'research')]; assert.match(on({ 202701: four }).warn('202701'), /with one professor/); assert.doesNotMatch(on({ 202603: four }).warn('202603'), /with one professor/); assert.doesNotMatch(on({ 202701: [own('Supervised research', 3, 'research')] }).warn('202701'), /with one professor/);
 });
 test('an Intensive Semester brings no false research warnings, and has its own limits', () => {

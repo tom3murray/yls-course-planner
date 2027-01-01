@@ -29,5 +29,5 @@ test('rows that are equal are marked, and shared classes come last', () => {
 test('what stands before a seat', () => {
   const way = (en, html) => wayOf({ t: term, crn: '1', g: 'x', title: 'X', req: [], en }, { D, state: blank(), html, today: '2026-10-25' })?.text ?? ''; // while bidding is open
   assert.deepEqual([way('open'), way('limited'), way('permission'), way('clinic'), way('clinic', 'Permission of the instructor required. Submit a statement.'), way('clinic', 'About law.')],
-    ['', 'Limited enrollment', 'Needs permission', 'May need an application', 'Needs permission and an application', 'See YLS:Courses for how to enroll']);
+    ['', 'Limited seats', 'Needs the professor’s permission', 'May need an application', 'Needs the professor’s permission and an application', 'Ask the clinic how to enroll']);
 });

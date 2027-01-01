@@ -12,7 +12,7 @@ export function mount(el, { D }) {
   const sizes = h('span'); // the date comes with the numbers, so it stays right when they are refreshed
   loadJSON('enrollment.json').then((j) => { if (j.asOf) sizes.textContent = `, as of ${date(j.asOf, LONG)}`; }).catch(() => {});
   el.append(h('div.page.about', h('h1', 'About this site'),
-    h('p', h('strong', 'Students run this site. Yale Law School does not, and has not reviewed it. '), 'You cannot register or bid here. For anything that affects your degree, ask the registrar and check your Degree Audit.'),
+    h('p', h('strong', 'Students run this site. Yale Law School does not, and has not reviewed it. '), 'You cannot register or bid here. For anything that affects your degree, ask the registrar and check your Degree Audit, Yale’s own record.'),
     h('div.about-parts',
       part('Where the facts come from',
         ['Classes since ', D.terms[0].label, ' come from the ', out('https://courses.law.yale.edu/', 'public YLS course catalog'), '. The site reads it about every four hours', at && `, last on ${at}`, '.', [D.freshness.note, D.freshness.examsNote].filter(Boolean).map((x) => ' ' + x)],
@@ -25,5 +25,5 @@ export function mount(el, { D }) {
       part('Privacy',
         ['There is no account and no tracking. What you save stays in this browser, and clearing your browser data erases it, so ', h('a', { href: '#/data/backup' }, 'keep a backup'), '. Whoever has a link you shared can read what is in it. GitHub hosts the site and can log visits.']),
       part('Report a mistake',
-        [out(REPO + '/issues', 'Write to us on GitHub'), ' with the class and the semester. You need a free GitHub account, and anyone can read what you write there.']))));
+        [out(REPO + '/issues', 'Write to us on GitHub'), ' with the class and the semester. It needs a free account, and anyone can read it.']))));
 }

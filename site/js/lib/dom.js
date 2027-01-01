@@ -47,7 +47,13 @@ function place() {
   const { box } = top(), d = box.closest('dialog'), phone = matchMedia('(max-width:760px)').matches; if (!box.firstChild) return;
   const tops = (d && !phone && innerHeight - d.getBoundingClientRect().bottom >= 46) || (!d && !phone) ? [] : [...(d ?? document).querySelectorAll(FEET)].filter((e) => /sticky|fixed/.test(getComputedStyle(e).position) && (d || !e.closest('dialog'))).map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top < innerHeight && r.bottom > innerHeight / 2).map((r) => r.top);
   box.style.setProperty('--feet', `${tops.length ? Math.round(innerHeight - Math.min(...tops)) : 0}px`);
+  // What a student presses next stays free: a message that would lie on a main button stands above it.
+  box.style.translate = ''; const r = box.getBoundingClientRect(), t = box.lastChild.getBoundingClientRect(); let up = 0;
+  const main = [...(d ?? document.getElementById('main') ?? document).querySelectorAll('.btn.primary,.week-empty .btn')].filter((e) => !box.contains(e) && e.checkVisibility?.()).map((e) => e.getBoundingClientRect()).filter((b) => b.height && b.left < t.right && b.right > t.left).sort((a, b) => b.top - a.top);
+  for (const b of main) if (b.top < r.bottom - up + 8 && b.bottom > r.top - up - 8) up = r.bottom - b.top + 8;
+  if (up && r.top - up > 0) box.style.translate = `0 ${-Math.round(up)}px`;
 }
+globalThis.addEventListener?.('scroll', () => { if (hideToast) requestAnimationFrame(place); }, { passive: true, capture: true });
 let hideToast = null, hinted = false;
 // Every change a message offered to undo, newest last, so that Control Z goes back one at a time. ready: nothing was changed since without such a message.
 let steps = [], ready = false, showing = null; const noted = () => globalThis.dispatchEvent?.(new Event('undo-noted'));
@@ -67,7 +73,7 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
   t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
   t.addEventListener('focusin', (e) => { if (e.relatedTarget && !t.contains(e.relatedTarget)) came = twinOf(e.relatedTarget); }); // where the focus goes back to
   t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));
-  hideToast = hide; showing = undo ? act : null; noted(); top().box.append(t); place(); requestAnimationFrame(place); run(); // again once the page has drawn what was changed
+  hideToast = hide; showing = undo ? act : null; noted(); top().box.append(t); place(); requestAnimationFrame(place); for (const ms of [250, 1000]) setTimeout(place, ms); run(); // again once the page has drawn what was changed
 }
 
 // ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one

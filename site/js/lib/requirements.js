@@ -87,7 +87,7 @@ export function dependsOn(e, term, state, D) {
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
   if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text } : null; } // as every other page says it
   const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
-  return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs permission' } }[o?.en] ?? null;
+  return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs the professor’s permission' } }[o?.en] ?? null;
 }
 const RISK = { no: 3, run: 2, in: 1 };
 // Does a course itself count for a requirement? Clinic fieldwork without its seminar (`alone`) is not experiential.
@@ -202,7 +202,7 @@ export function audit(state, D) {
   items[0].hi = hi; items[0].lost = sum(all) + before - total; // units over a limit: a term shows them, and the degree does not count them
   // Units from the other school of a joint degree cannot be scheduled classes. A running total that covers a term there may hold them, so they come off.
   const other_ = joint && span.some((t) => isAway(state, t) && t < (credit.asOf ?? next)) ? Math.min(R.outside, before) : 0;
-  goal('classroom', 'Units in scheduled classes', R.classroom, all.filter((x) => x.kind === 'class'), 'units in regular classes', `Clinics count. Externship fieldwork, journals, and courses outside the Law School do not. The Bulletin does not say whether supervised research and reading groups count, so we leave them out.${other_ ? ` We also left out ${un(other_)} of your earlier credit, in case they come from your other degree, which cannot count here.` : before ? ' We count all of your earlier credit here.' : ''}`, { plus: before - other_ });
+  goal('classroom', 'Units in regular classes', R.classroom, all.filter((x) => x.kind === 'class'), 'units in regular classes', `Clinics count. Externship fieldwork, journals, and courses outside the Law School do not. The Bulletin does not say whether supervised research and reading groups count, so we leave them out.${other_ ? ` We also left out ${un(other_)} of your earlier credit, in case they come from your other degree, which cannot count here.` : before ? ' We count all of your earlier credit here.' : ''}`, { plus: before - other_ });
   if (start) {
     if (!transfer) goal('afterfirst', 'Units after the first term', C.after, later, 'units after the first term', `Of your 83 units, ${C.after} must come after your first term.`, { plus: early(Math.max(0, (Number(credit.units) || 0) - C.first), later) });
     const gone = joint ? span.filter((t) => isAway(state, t)) : [], prior = transfer ? 2 : +(gone.length > 0), n = res.length + prior, took = res.filter((c) => c < next).length + (transfer ? 2 : +gone.some((t) => t < next)); // an approved joint degree supplies one of the six terms
@@ -243,7 +243,7 @@ export function audit(state, D) {
   const sawAll = inOrder(job('saw')), sawOK = sawAll.filter((x) => x.gm !== 3 && !NO_PAPER[x.kind]), spAll = job('sp').filter((x) => !NO_PAPER[x.kind]), sp1 = surest(spAll.filter((x) => x.u >= R.sp), (x) => x.may)[0], sp = sp1 ? [sp1] : spAll, notSp = job('sp').filter((x) => NO_PAPER[x.kind]);
   // Only one SAW is allowed. A marked course that is big enough on its own is the one; smaller ones may be parts of one paper.
   const one = surest(sawOK.filter((x) => x.u >= R.saw), (x) => x.may)[0], saw = credit.saw ? [] : one ? [one] : sawOK, extraSaw = sawOK.filter((x) => !saw.includes(x));
-  const papers = [...new Map(all.filter((x) => x.paper && !jobs.get(x) && x.kind === 'class' && !x.req.includes('first')).map((x) => [x.title, x])).values()], hint = papers.length ? ` You have ${papers.length === 1 ? 'a paper course that' : `${papers.length} paper courses that`} may qualify: ${names(papers.slice(0, 3))}. Ask the instructor, then open it in your plan and set “Counts for”.` : '';
+  const papers = [...new Map(all.filter((x) => x.paper && !jobs.get(x) && x.kind === 'class' && !x.req.includes('first')).map((x) => [x.title, x])).values()], hint = papers.length ? ` You have ${papers.length === 1 ? 'a paper course that' : `${papers.length} paper courses that`} may qualify: ${names(papers.slice(0, 3))}. Ask the professor, then open it in your plan and set “Counts for”.` : '';
   const mark = ' Once a professor agrees, open the paper in your plan and set “Counts for”.';
   const write = (id, title, need, l, what, note, source) => {
     if (credit[id]) return put(id, title, need, need, 0, `${told}${id === 'saw' && extraSaw.length ? ` Only one is allowed, so ${names(extraSaw)} cannot be another.` : ''}`, source);
@@ -351,7 +351,7 @@ function finalWord({ items, all, res, next, byTerm, blank, start, transfer, seco
   }
   if (!start || res.length < 2 || left.length > 2 || left.length === res.length) return null;
   const last = termLabel(res.at(-1));
-  const miss = [gap('units') && more(gap('units')), !gap('units') && gap('classroom') && `${gap('classroom')} more units in scheduled classes`, gap('graded') && `${gap('graded')} more graded ${gap('graded') === 1 ? 'unit' : 'units'}`, gap('exp') && `${gap('exp')} more experiential ${gap('exp') === 1 ? 'unit' : 'units'}`, !gap('units') && !gap('classroom') && gap('afterfirst') && `${gap('afterfirst')} more units after the first term`, ...Object.keys(SHORT_NAME).map((id) => gap(id) && (it(id).fit ? { torts: SHORT_NAME.torts, either: 'the second of Criminal Law and Torts' }[it(id).fit] : SHORT_NAME[id])), gap('terms') && `${gap('terms')} more ${gap('terms') === 1 ? 'term' : 'terms'} in residence`].filter(Boolean);
+  const miss = [gap('units') && more(gap('units')), !gap('units') && gap('classroom') && `${gap('classroom')} more units in regular classes`, gap('graded') && `${gap('graded')} more graded ${gap('graded') === 1 ? 'unit' : 'units'}`, gap('exp') && `${gap('exp')} more experiential ${gap('exp') === 1 ? 'unit' : 'units'}`, !gap('units') && !gap('classroom') && gap('afterfirst') && `${gap('afterfirst')} more units after the first term`, ...Object.keys(SHORT_NAME).map((id) => gap(id) && (it(id).fit ? { torts: SHORT_NAME.torts, either: 'the second of Criminal Law and Torts' }[it(id).fit] : SHORT_NAME[id])), gap('terms') && `${gap('terms')} more ${gap('terms') === 1 ? 'term' : 'terms'} in residence`].filter(Boolean);
   const slow = left.length === 1 && gap('saw') ? ' Many professors will not supervise a Supervised Analytic Writing paper that starts in the last term, so ask one now.' : '';
   const late = wd?.status !== 'short' ? '' : wd.pen <= next ? ` The first of your two papers was due by ${wd.due}, so ask the registrar about it.` : ` The first of your two papers is due by ${wd.due}, and nothing in your plan meets that yet.`;
   const reps = all.filter((x) => x.rep), tied = reps.length && it('units').have + it('units').planned - sum(reps) < R.units; // the total holds only if a repeated course counts twice

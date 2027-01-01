@@ -50,7 +50,7 @@ export const textOf = (o) => descNow(o.t)?.[o.crn];
 export function enrollHow(o, html = textOf(o)) {
   if (o.en !== 'clinic') return ENROLL[o.en] ?? '';
   if (html === undefined && !descNow(o.t)) return ENROLL.clinic;
-  const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'See YLS:Courses';
+  const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'Ask the clinic';
 }
 /** The other half of a clinic, in one word. */
 export const pairWord = (l) => (/fieldwork/i.test(l[0].title) ? 'fieldwork' : 'seminar');
@@ -87,9 +87,9 @@ export function nextFor(o, { id, dates }, how = enrollHow(o), own = null) {
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
   const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
   if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`} if a seat is free.`;
-  if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the instructor'} if a place is still free.`;
+  if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the professor'} if a place is still free.`;
   const permission = /permission/i.test(how), apply = /application/i.test(how);
-  return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} and rank it when you bid.` : 'Its description on YLS:Courses says how to apply.';
+  return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';
 }
 /** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes after an answer. */
 function askUnits(o, ctx, more, then) {
@@ -166,7 +166,7 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
   wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
   return h('ul.classes' + (seat ? '.has-seats' : ''), { role: 'list', 'aria-label': label }, asLines(list, D).map((o) => {
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
-    const how = [two && 'seminar and fieldwork', C?.wayOf(o, { D, state: store.get() })?.text, C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot drop once enrolled'].filter(Boolean).join(', ');
+    const how = [two && 'seminar and fieldwork', C?.wayOf(o, { D, state: store.get() })?.text, C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot be dropped'].filter(Boolean).join(', ');
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
       h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '' : ', no set time'), h('span.classes-crn', `. CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), how && h('p.classes-how', how[0].toUpperCase() + how.slice(1))),

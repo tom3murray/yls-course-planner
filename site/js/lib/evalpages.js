@@ -1,5 +1,5 @@
 // Where Yale shows the evaluations of one class. This site knows only which classes ran, so it can point to the right page and never says what is on it.
-// The address is the one that Yale's own list uses for each class (tools/evals-export.js). Nothing here opens it: a student presses the link and signs in there.
+// The address is the one that Yale's own list uses for each class. Nothing here opens it: a student presses the link and signs in there.
 import { yaleDay } from './format.js';
 import { partOfCourse } from './filters.js';
 import { fullName } from './planops.js';

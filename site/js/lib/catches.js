@@ -17,9 +17,9 @@ const on = (t, D, state) => picksOf(t, undefined, state).map((c) => D.offering.g
 export function wayOf(o, { D, state = get(), html = descNow(o.t)?.[o.crn], today = yaleDay() }) {
   if (o.en === 'open' && !o.yl || state.bids?.[o.t]?.status?.[o.crn] === 'in') return null;
   const from = o.yl && D.group.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t) && !wasIn(o, D, state)) return { k: 'only', text: `Only if you took it in ${from}` }; if (from && from !== seasonOf(o.t)) return null; // it goes on for those who began
-  if (o.en === 'limited') return { k: 'limited', soft: true, text: 'Limited enrollment' };
+  if (o.en === 'limited') return { k: 'limited', soft: true, text: 'Limited seats' };
   const tag = wayTag(o, html, today, { D, state }); if (tag) return { k: /^Only/.test(tag) ? 'only' : /^Apply/.test(tag) ? 'permission' : 'closed', text: tag };
-  if (tag === '') return null; const how = o.en === 'permission' ? 'Needs permission' : html === undefined ? 'May need an application' : howIn(html).replace('the instructor’s ', ''); // bidding is still ahead
+  if (tag === '') return null; const how = o.en === 'permission' ? 'Needs the professor’s permission' : html === undefined ? 'May need an application' : howIn(html).replace('the instructor’s ', ''); // bidding is still ahead
   return { k: 'permission', text: how };
 }
 /** Everything that speaks against a class, the weightiest first: [{k, text, soft?}]. swap: the class whose place it would take. Another section of the same course always makes room by itself, and a clinic is judged with its other half.

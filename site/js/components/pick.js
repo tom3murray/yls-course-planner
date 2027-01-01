@@ -19,6 +19,7 @@ import { KIND_LINE, ownMatches } from '../lib/own.js';
 import { teachers } from '../lib/profhist.js';
 import { historyGrid } from './history.js';
 import { cardLine } from './addplan.js';
+import { SAYS } from './term.js';
 import { nameOf, progress, reqsView, courseList, missing, fitsFor, gapText, covered, linedUp, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
 import { subscribe } from '../lib/store.js';
 export { FITS } from './reqs.js';
@@ -31,8 +32,7 @@ const WANT = P.ROOM, SEASON = { fall: 'Fall', spring: 'Spring', either: 'Fall or
 const ABOUT = { pr: /professional responsib|ethics|legal profession\b/i, crim: /^(criminal law|torts and)/i, torts: /^torts and/i, ccc: /cross-cultural|\brac(e|ism|ial)\b/i };
 const PAPER = { saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 // One plain line for a student who has never heard the word. The rules and their sources are in docs/REQUIREMENTS.md.
-const WHAT = { crim: 'Everyone takes one course in criminal law after the first term.', torts: 'Your class takes Torts after the first term.', pr: 'The ethics rules that lawyers must follow. One course of at least 2 units.', exp: 'Learning by doing: clinics, externships, and classes that practice lawyers’ work. 6 units in all.',
-  ccc: 'Learning to work with people of other cultures and backgrounds. Orientation was the first of two parts, and one course or clinic that counts is the second.',
+const WHAT = { ...SAYS,
   saw: 'A graded research paper of at least 3 units, closely supervised by one professor. Ask first: it counts only if the professor agrees.', sp: 'A second paper, of at least 2 units. Ask first: it counts only if the professor agrees.',
   graded2: 'Everyone takes at least 9 graded units in the second term. Credit/fail classes do not count.' };
 const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency', crim: 'the criminal law requirement', torts: 'the Torts requirement' };
@@ -97,7 +97,7 @@ export function whyNot(g, f, need, { next = '' } = {}) {
   if (['graded', 'graded2'].includes(need)) return 'Not graded'; if (need === 'classroom') return 'Not a scheduled class'; if (!PAPER_IDS.includes(need)) return `Does not count for ${ALSO[need]}`;
   const w = f.write[need]; return w.v === 'no' ? w.short : w.v === '' ? 'The catalog does not say that it has a paper, so ask the professor' : f.gm === 3 ? 'Credit/fail' : (f.year ?? f.hi) < RULES[need] ? `Under ${RULES[need]} units` : 'Does not count for this paper';
 }
-const access = (g) => ({ permission: 'Needs permission', clinic: 'May need an application' })[last(g).en] ?? '';
+const access = (g) => ({ permission: 'Needs the professor’s permission', clinic: 'May need an application' })[last(g).en] ?? '';
 
 // x: {term} from a term or from the list "Want to take" (term ROOM), or {need: requirement id, now: it is due next semester}. ctx comes from views/plan.js.
 export async function openPick(x, { D, store, search, open, list, ROOM, whole, change, openCustom, sayHits, say, move, mark, nextOpen, reopen }) {

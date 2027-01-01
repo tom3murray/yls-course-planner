@@ -46,7 +46,7 @@ export function mount(el, { D, params }) {
     if (held) [...box.querySelectorAll('a')].find((a) => a.getAttribute('href') === held)?.focus({ preventScroll: true });
   }
   ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
-  el.append(h('div.page.prof-page', back, h('h1', p.name),
+  el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
     box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D }), printedBy(D)));
   return { unmount: subscribe(again) };
 }

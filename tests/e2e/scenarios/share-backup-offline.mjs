@@ -83,26 +83,21 @@ export default {
     for (const s of [a, b]) { if (s === a) await s.goto('plan'); await s.page.setViewportSize({ width: 740, height: 1000 }); await s.page.emulateMedia({ media: 'print' }); const { years, wide, row } = await s.page.evaluate(() => { const y = [...document.querySelectorAll('.plan-year,.shared-year')]; return { years: y.map((e) => e.querySelector('h2').textContent), wide: document.documentElement.scrollWidth - innerWidth, row: y.every((e) => { const [p, q] = [...e.children].filter((x) => !x.matches('h2,header')); return !q || Math.abs(p.getBoundingClientRect().top - q.getBoundingClientRect().top) < 2; }) }; });
       assert.deepEqual(years, ['1L', '2L', '3L']); assert.ok(wide <= 0, 'nothing is cut off'); assert.ok(row, 'fall beside spring'); }
   },
-  async 'evaluations open Yale’s page of one class, and a saved page is read in this browser only'(t) {
+  async 'evaluations open Yale’s page of one class, and ratings loaded before still show until they are deleted'(t) {
     const past = data.offerings.find((x) => x.t < '202603' && x.ev && x.en === 'open' && x.prof.length === 1 && data.offerings.some((y) => y.t === next && y.g === x.g && y.prof[0] === x.prof[0] && !y.hid)), now = data.offerings.find((y) => y.t === next && y.g === past.g && y.prof[0] === past.prof[0] && !y.hid);
     const s = await t.open({ state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [now.crn] }] } } } }), p = s.page; let asked = 0; await s.context.route(/oce\.law\.yale\.edu/, (r) => { asked++; return r.abort(); });
     const page = (o) => `https://oce.law.yale.edu/CourseEvaluations_review.aspx?crn=${o.crn}&termCode=${o.t}`, hrefs = (sel) => p.locator(sel).evaluateAll((l) => l.map((a) => a.href)), isPast = (h) => data.offerings.some((o) => o.t < next && page(o) === h);
     await s.goto('evals'); const mine = await hrefs('.evals-row a'); assert.equal(mine.length, 1, 'the class on the schedule has its link before a search'); assert.ok(isPast(mine[0]));
-    assert.equal(await p.getByRole('button', { name: 'Choose the saved page' }).isVisible(), false, 'the rest is folded'); assert.doesNotMatch(await mainText(p), /script|console/i);
+    assert.match(await mainText(p), /Clinics and reading groups rarely have any/); assert.equal(await p.locator('main input[type=file], main details').count(), 0, 'no import'); assert.equal(await p.locator('.evals-have').isVisible(), false, 'and no word about it');
     await p.getByRole('searchbox').fill(past.prof[0]); await p.locator(`.evals-row a[href="${page(past)}"]`).waitFor(); for (const x of await hrefs('.evals-row a')) assert.ok(data.offerings.some((o) => page(o) === x && o.t < next && o.prof.includes(past.prof[0])), 'only finished classes of that professor');
     await p.getByRole('searchbox').fill('zzzzqq'); await p.getByText('No finished class since').waitFor();
     for (const r of ['course/' + past.g, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id]) { await t.nav(p, r); await p.locator(`[data-view=${r.split('/')[0]}] .evals-line a[target=_blank]`).first().waitFor(); const l = await hrefs('.evals-line a[target=_blank]'); assert.ok(l.length > 0 && l.length <= 3 && l.every(isPast), r); }
-    await t.nav(p, 'evals'); await p.locator('.evals-how summary').click(); assert.match(await mainText(p), /could not test this with a real page/); assert.match(await p.locator('.evals-sample').innerText(), /invented numbers/);
-    const table = (rows) => `<table><tr><th>Title</th></tr>${rows}</table><img src="https://oce.law.yale.edu/x.png"><script>window.ran = 1</script>`, file = (html, name = 'list.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(html) }), put = (f) => p.getByLabel('Evaluations file').setInputFiles(f);
-    const row = (o, n) => `<tr><td><a href="CourseEvaluations_review.aspx?crn=${o.crn}&amp;termCode=${o.t}">Invented</a></td><td>Invented</td><td>Fall</td><td>x</td><td>4.1</td><td>${n}</td><td>92%</td></tr>`;
-    await put(file(table(''))); await p.getByText('no list of classes that we can read').waitFor();
-    await put(file('From: saved', 'list.mhtml', 'multipart/related')); await p.getByText('saved the page as a single file').waitFor();
-    await put(file(table(row({ crn: '1', t: '201003' }, '4.6')))); await p.getByText('None of them is a class in this planner').waitFor();
-    await put(file(`bplist00\u0001\u0002WebMainResource<!DOCTYPE html><html><body>${table(row(past, '4.6'))}</body></html>\u0000\u0003text/html`, 'list.webarchive', '')); await p.getByText('Ratings of 2 classes are loaded').waitFor();
-    assert.equal(await p.locator('.evals-sample').isVisible(), false, 'no invented numbers beside real ones');
+    await p.evaluate((rows) => new Promise((ok) => { const o = indexedDB.open('yls-evals', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onsuccess = () => { const tx = o.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ v: 1, saved: true, rows }, 'data'); tx.oncomplete = () => { o.result.close(); ok(); }; }; }), [{ crn: past.crn, term: past.t, rating: 4.6, rec: 92, value: 4.1, work: null, n: 0, title: 'Invented', instr: 'Invented' }]);
+    await s.goto('evals'); await p.reload(); await t.ready(p); await p.getByText('You loaded ratings of 1 class.').waitFor();
     await p.getByRole('searchbox').fill(past.prof[0]); await p.locator('.evals-row').getByText('Professor 4.6 of 5, 92% recommend').waitFor();
-    assert.equal(await p.evaluate(() => window.ran), undefined); assert.equal(asked, 0, 'nothing is loaded from Yale'); assert.ok(!JSON.stringify(await stateOf(p)).includes('4.6'));
+    assert.equal(asked, 0, 'nothing is loaded from Yale'); assert.ok(!JSON.stringify(await stateOf(p)).includes('4.6'));
     await t.nav(p, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id); await p.getByRole('columnheader', { name: 'Rating' }).waitFor();
+    await t.nav(p, 'evals'); await p.getByRole('button', { name: 'Delete them' }).click(); await p.locator('.toast', { hasText: 'Ratings deleted.' }).waitFor(); assert.equal(await p.locator('.evals-have').isVisible(), false); await p.reload(); await t.ready(p); assert.equal(await p.locator('.evals-have').isVisible(), false, 'gone for good');
     assert.deepEqual(s.problems, []);
   },
   async 'a copy says when it is out of date, on its page and in My plan'(t) {

@@ -7,7 +7,7 @@ import { sound } from './catches.js';
 import { counts } from './filters.js';
 import { seasonOf, andList } from './format.js';
 
-const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, NAME = { crim: 'Criminal Law', torts: 'Torts', pr: 'professional responsibility', ccc: 'cross-cultural competency', saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
+const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, NAME = { crim: 'Criminal Law', torts: 'Torts', pr: 'professional responsibility (ethics)', ccc: 'cross-cultural competency', saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
 const PLAN = { before: '', text: 'See My plan', href: '#/plan' };
 /** The line in parts: [{before, text?, key?, href?}], where a part with a key or an href is a link (key: a list of its own on the Courses tab, #/next/key). [] when there is nothing to say.
  *  A part {ask} is the question for the year, which the page shows as buttons. met: good news, which stands only while nothing speaks against the schedule.
@@ -22,8 +22,8 @@ function loose(state, D) {
   return out;
 }
 const row = (l, lead, end) => l.map((x, i) => ({ ...x, before: i ? (i === l.length - 1 ? ' and ' : ', ') : lead })).concat(l.length ? { before: end } : []);
-// "cross-cultural competency for your first clinic": the rule that makes it due now stands with it.
-const withClinic = (i) => ` for your first ${/externship/i.test(i.byTitle ?? '') ? 'externship' : 'clinic'} this term`;
+// "cross-cultural competency (...), due with your first clinic": the rule that makes it due now stands with it.
+const withClinic = (i) => ` (a course on working across cultures), due with your first ${/externship/i.test(i.byTitle ?? '') ? 'externship' : 'clinic'} this term`;
 function degree(state, D) {
   const has = (k) => D.byTerm.get(D.next).some((o) => !o.hid && !o.req.includes('first') && counts(o, k)), link = (k, text = NAME[k]) => ({ text, ...(has(k) && { key: k }) });
   if (!state.profile?.start) {
@@ -34,9 +34,9 @@ function degree(state, D) {
   const span = termsOf(state); if (!span.includes(D.next)) return []; // not here next semester
   const a = audit(state, D); if (a.blank.length) return [{ before: 'To see what you still need, ', text: 'add what you took', href: '#/plan' }, { before: ' in your finished terms.' }];
   const own = term(state, D, 'You still need ', link, a); if (own) return own;
-  const open = new Map(a.items.filter((i) => i.status === 'short').map((i) => [i.id, i])), gap = (id) => { const i = open.get(id); return i ? i.need - i.have - i.planned : 0; }, exp = open.has('exp') && link('exp', n(gap('exp'), 'experiential unit')), papers = ['saw', 'sp'].filter((k) => open.has(k)), paper = papers.length > 0 && { key: 'writing', text: papers.length > 1 ? 'two papers' : NAME[papers[0]] }, req = ['crim', 'torts', 'pr'].filter((k) => open.has(k)).map((k) => link(k));
+  const open = new Map(a.items.filter((i) => i.status === 'short').map((i) => [i.id, i])), gap = (id) => { const i = open.get(id); return i ? i.need - i.have - i.planned : 0; }, exp = open.has('exp') && link('exp', `${n(gap('exp'), 'unit')} of hands-on (experiential) work`), papers = ['saw', 'sp'].filter((k) => open.has(k)), paper = papers.length > 0 && { key: 'writing', text: papers.length > 1 ? 'two papers' : NAME[papers[0]] }, req = ['crim', 'torts', 'pr'].filter((k) => open.has(k)).map((k) => link(k));
   if (a.headline && span.filter((t) => !isAway(state, t)).at(-1) === D.next) { // the last semester: everything that is missing, the units too, and whether it still fits
-    const l = [gap('units') > 0 && { text: n(gap('units'), 'more unit') }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in scheduled classes` }, gap('graded') > 0 && { text: n(gap('graded'), 'more graded unit') }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
+    const l = [gap('units') > 0 && { text: n(gap('units'), 'more unit') }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in regular classes` }, gap('graded') > 0 && { text: n(gap('graded'), 'more graded unit') }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
     return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? '. That is more than fits under the 16-unit limit. ' : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
   }
   const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && !i.end && i.pen > D.next), ccc = now.find((i) => i.id === 'ccc');
@@ -47,7 +47,7 @@ function degree(state, D) {
 function term(state, D, lead, link, a = audit(state, D)) {
   const { second, items, met, text } = dueNow(state, D, a); if (!second) return null; if (met) return [{ ...PLAN, before: `${text} `, met: true }];
   const open = items.filter((i) => i.status === 'short'), g = open.find((i) => i.id === 'graded2'), ccc = open.find((i) => i.id === 'ccc'), later = open.find((i) => ['crim', 'torts'].includes(i.id));
-  const l = [g && { text: n(g.need - g.have - g.planned, g.have + g.planned ? 'more graded unit' : 'graded unit') }, ccc && link('ccc')].filter(Boolean);
-  if (!l.length) return later ? [{ before: lead, ...link(later.id) }, { before: ', now or in a later term.' }] : [];
-  return [...row(l, lead, `${ccc ? withClinic(ccc) : ' this term'}.`), ...(later ? [{ before: ' ', ...link(later.id) }, { before: ' is required too, but it can wait.' }] : [])];
+  const l = [g && { text: `${n(g.need - g.have - g.planned, g.have + g.planned ? 'more graded unit' : 'graded unit')} (not credit/fail)` }, ccc && link('ccc')].filter(Boolean);
+  if (!l.length) return later ? [{ before: lead, ...link(later.id) }, { before: ', now or later.' }] : [];
+  return [...row(l, lead, `${ccc ? withClinic(ccc) : ' this term'}${later ? '' : '.'}`), ...(later ? [{ before: ', and ', ...link(later.id) }, { before: ' now or later.' }] : [])];
 }

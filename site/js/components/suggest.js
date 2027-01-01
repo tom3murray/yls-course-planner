@@ -1,4 +1,5 @@
 // The schedule builder's dialog (openScheduleBuilder), and the small week it shares with Compare.
+import { explain } from './term.js';
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, GRADE, lastName, meets, termLabel, time, yaleDay, units as unitText } from '../lib/format.js';
 import { buildSchedules, openWith, isFull, groupsOf, askWords, clock, leadOf, UNITS, LARGE, SMALL } from '../lib/suggest.js';
@@ -62,7 +63,7 @@ export function openScheduleBuilder({ D, store }) {
     ask('Units', UNITS.map((u) => [u, u.join() === ANY ? 'Any' : `${u[0]} to ${u[1]}`, `${u.join() === ANY ? 'Any, ' : ''}${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
     ask('Most exams', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [null, 'Any']], (v) => v === c.exams, (exams) => change({ exams })),
     ask('Size of graded classes', [[null, 'Any'], ['large', `${LARGE} or more`], ['small', `${SMALL} or fewer`], ['both', 'One of each']], (v) => v === c.size, (size) => change({ size })),
-    tick('noPerm', closed ? 'Only classes open to everyone' : 'Skip classes that need permission or an application')));
+    tick('noPerm', closed ? 'Only classes open to everyone' : 'Skip classes that need the professor’s permission or an application')));
   const questions = h('div.sg-ask',
     asks && ask('What year of law school are you in now?', years.map((y) => [y.start, y.label]), isYear, (v) => { setYear(v); again(); }),
     now.length > 0 && ask('Keep in every schedule', now.filter((x) => !half.has(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); swap.clear(); fresh = false; again(); }),
@@ -90,9 +91,9 @@ export function openScheduleBuilder({ D, store }) {
   const fact = (n, text) => h('div', h('strong', String(n)), ` ${text}`);
   function card(r, i, rs) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join());
-    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, r.label),
+    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
       h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), fact(r.exams || 'No', r.exams === 1 ? 'exam' : 'exams'), c.papers && fact(r.written, r.written === 1 ? 'paper' : 'papers'), r.sizes && fact(r.sizes[0] === r.sizes[1] ? r.sizes[0] : r.sizes.join(' to '), 'enrolled last time')),
-      r.line && h('p.sg-line', r.line)), miniWeek(os, { times: true, free: true, color }),
+      r.line && h('p.sg-line', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // Every class has its facts in the same places: units, exam or paper and grading on the right, the rest on the left.
       h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.map((o) => { const s = lastSize(o, D), own = mine.includes(o.crn); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', pair([title(o), ' ', h('span', who(o))], unitText(o).replace('–', ' to ')), pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper, by your choice' : day(o)),
@@ -109,7 +110,7 @@ export function openScheduleBuilder({ D, store }) {
     const key = (o) => now.find((x) => real(x) === o.crn), without = (o) => { keep = keep.filter((x) => x !== key(o)); again(); toLead(); }, nick = (o) => (twin ? `the section with ${who(o)}` : nickOf(o));
     return [h('p', { tabindex: '-1' }, h('strong', twin ? `You keep two sections of ${a.title}. Which one stays?` : `${a.title} and ${b.title} meet at the same time. Which one stays?`)),
       h('div.sg-pick', [[a, b], [b, a]].map(([o, other]) => h('div', h('button.btn', { type: 'button', onClick: () => without(other) }, `Keep ${nick(o)}`), h('p.small.muted', `${who(o)}. ${meets(o.m) || 'No set time'}`))),
-        both.map(({ from, to, ask }) => h('div', h('button.btn', { type: 'button', onClick: () => { swap.set(key(from), to.crn); again(); toLead(); } }, `Keep both, with ${nickOf(to)} taught by ${who(to)}`), h('p.small.muted', `${meets(to.m) || 'No set time'}${ask ? `. ${wayOf(to, { D })?.text ?? 'Limited enrollment'}` : ''}`))))];
+        both.map(({ from, to, ask }) => h('div', h('button.btn', { type: 'button', onClick: () => { swap.set(key(from), to.crn); again(); toLead(); } }, `Keep both, with ${nickOf(to)} taught by ${who(to)}`), h('p.small.muted', `${meets(to.m) || 'No set time'}${ask ? `. ${wayOf(to, { D })?.text ?? 'Limited seats'}` : ''}`))))];
   }
   const quoted = (l) => l.map((m) => `“${m.word}”`), cap = (t) => t[0].toUpperCase() + t.slice(1), inline = (o, text) => h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, look) }, text);
   function whys(topics) { // what keeps each class out: one line for a reason, with every class it is true of

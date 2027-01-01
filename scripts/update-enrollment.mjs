@@ -36,7 +36,7 @@ export function merge(rows, old, core, asOf) {
 }
 export async function readRows(buf) {
   if (buf[0] === 0x50 && buf[1] === 0x4b) {
-    const { readPlanner } = await import('../site/js/lib/evals-xlsx.js');
+    const { readPlanner } = await import('./xlsx.mjs');
     const rows = await readPlanner(new Uint8Array(buf).buffer, { term: 'Term Code', crn: 'CRN', n: 'Enr', cap: 'Cap' });
     return { rows: rows.filter((r) => r.term || r.crn).map((r) => [r.term, r.crn, r.n, r.cap]), asOf: null };
   }

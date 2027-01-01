@@ -9,8 +9,8 @@ export function meets(m) { // [[1,815,960],[3,815,960]] -> "Mon, Wed 1:35–4:00
   return [...by].map(([k, ds]) => [...new Set(ds)].map((d) => DAYS[d]).join(', ') + ' ' + k).join('; ');
 }
 export const units = (o) => (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units');
-export const ENROLL = { open: 'Open', limited: 'Limited', permission: 'Permission', clinic: 'Clinic' };
-export const REQ = { exp: 'Experiential', pr: 'Professional responsibility', ccc: 'Cross-cultural competency', crim: 'Criminal law', torts: 'Torts', nybar: 'NY bar ethics', nodrop: 'No-drop policy', first: 'First term', rg: 'Reading group', remote: 'Taught remotely' };
+export const ENROLL = { open: 'Open to anyone', limited: 'Limited seats', permission: 'Professor’s permission', clinic: 'Clinic' };
+export const REQ = { exp: 'Experiential units', pr: 'Professional responsibility', ccc: 'Cross-cultural competency', crim: 'Criminal Law', torts: 'Torts', nybar: 'New York bar ethics', nodrop: 'No-drop policy', first: 'First term', rg: 'Reading group', remote: 'Taught remotely' };
 export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail only' };
 /** "2026-10-29": the day it is at Yale, wherever the student is. Pass undefined as the zone for the day on this device. */
 export const dayIn = (at, timeZone) => { const [m, d, y] = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at).split('/'); return `${y}-${m}-${d}`; };

@@ -1,6 +1,5 @@
-// Reads the Courses tab of the planner spreadsheet without libraries. Loaded only when a student picks an .xlsx file.
+// Reads the Courses tab of a spreadsheet without libraries, for scripts/update-enrollment.mjs.
 const MAX_ENTRY = 80 * 1024 * 1024;
-const COLS = { term: 'Term Code', crn: 'CRN', title: 'Title', instr: 'Instructors', value: 'Eval: Class Time Value', rating: 'Eval: Prof Rating', rec: 'Eval: % Recommend', n: 'Eval: Responses', work: 'Eval Q2: Workload' };
 const bad = (m) => Object.assign(new Error(m), { friendly: true });
 
 function entries(buf) {
@@ -37,12 +36,12 @@ const unxml = (s) => s.replace(/&(#x?)?(\w+);/g, (m, num, x) => { if (!num) retu
 const texts = (s) => unxml([...s.matchAll(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g)].map((m) => m[1] ?? '').join(''));
 const attr = (s, k) => s.match(new RegExp('(?:^|\\s)' + k + '="([^"]*)"'))?.[1];
 
-// cols: {name: column heading}. scripts/update-enrollment.mjs reads other columns of the same tab.
-export async function readPlanner(buf, wanted = COLS) {
+// wanted: {name: column heading}.
+export async function readPlanner(buf, wanted) {
   const zip = entries(buf);
   const book = await read(buf, zip, 'xl/workbook.xml');
   const sheet = [...book.matchAll(/<sheet\b([^>]*)>/g)].find((m) => unxml(attr(m[1], 'name') ?? '') === 'Courses');
-  if (!sheet) throw bad('This spreadsheet has no tab named Courses. Choose the YLS Course Planner workbook.');
+  if (!sheet) throw bad('This spreadsheet has no tab named Courses.');
   const rels = await read(buf, zip, 'xl/_rels/workbook.xml.rels');
   const rel = [...rels.matchAll(/<Relationship\b([^>]*)>/g)].find((m) => attr(m[1], 'Id') === attr(sheet[1], 'r:id'));
   const target = attr(rel?.[1] ?? '', 'Target') ?? '';
@@ -62,8 +61,6 @@ export async function readPlanner(buf, wanted = COLS) {
       continue;
     }
     const r = {}; for (const [k, c] of cols) r[k] = cells[c];
-    // Stored numbers can carry float noise (4.599999999999); trim it before validating.
-    for (const k of ['value', 'rating', 'rec', 'work']) if (r[k] != null && Number.isFinite(+r[k])) r[k] = String(Math.round(+r[k] * 10000) / 10000);
     out.push(r);
   }
   if (!cols) throw bad('The Courses tab has no Term Code and CRN columns.');

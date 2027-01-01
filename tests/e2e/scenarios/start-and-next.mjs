@@ -119,7 +119,7 @@ export default {
     const [a, b] = [nextOfferings.find((o) => o.g === 'first-amendment'), nextOfferings.find((o) => o.g === 'criminal-law-and-administration' && o.en === 'open')]; if (!a || !b || !a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2]))) return;
     const s = await t.open({ state: { ...on([a.crn, b.crn]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog'); await s.goto(); await more(s.page, 'Build a schedule for me');
     assert.match(await d.locator('.sg-out p').first().innerText(), /First Amendment and Criminal Law and Administration meet at the same time\. Which one stays\?/); assert.equal(await d.locator('.sg-card').count(), 0);
-    assert.match(await d.locator('.sg-pick').innerText(), /Keep both, with Crim Law taught by \w+\n+.*(Needs permission|ask the instructor)/); await d.locator('.sg-pick button').first().click();
+    assert.match(await d.locator('.sg-pick').innerText(), /Keep both, with Crim Law taught by \w+\n+.*(Needs the professor’s permission|ask the professor)/); await d.locator('.sg-pick button').first().click();
     assert.match(await d.locator('.sg-warn').innerText(), /Criminal Law, which you need to graduate/); for (const c of await d.locator('.sg-card').allInnerTexts()) assert.match(c, /First Amendment/);
   },
   async 'bid page ranks the schedule until bidding closes, then asks for results'(t) {
@@ -135,7 +135,7 @@ export default {
     const down = s.page.locator('button.bid-down:not([disabled])').first();
     if (await down.count()) { await down.click(); await s.page.waitForTimeout(200); assert.notDeepEqual(await ranks(), before, 'moving a course changes the order'); await s.page.reload(); await t.ready(s.page); assert.notDeepEqual(await ranks(), before, 'order survives reload'); }
     await on(add.start); await s.page.reload(); await t.ready(s.page);
-    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^You can add .* classes with free seats until .*Bidding is over\.$/); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
+    assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^You can add .* classes with free seats until .*Bidding, when students rank the classes they want, is over\.$/); assert.doesNotMatch(await mainText(s.page), /Your results|If you missed/);
     assert.doesNotMatch(await mainText(s.page), /You are in/); await s.page.getByRole('button', { name: 'In', exact: true }).first().click(); assert.match(await mainText(s.page), /You are in \d/);
   },
   async '"Not in" takes a clinic and its fieldwork off the schedule, and a replacement can be added and undone'(t) {
@@ -212,7 +212,7 @@ export default {
   async 'my classes say what needs permission or has limited enrollment'(t) {
     const of = (en) => nextOfferings.find((o) => o.en === en && !o.req.includes('first')), l = ['permission', 'limited', 'open', 'clinic'].map(of), s = await t.open({ state: on(l.map((o) => o.crn)) }); await s.goto();
     const row = (o) => s.page.locator('.classes > li').filter({ has: s.page.locator(`[data-f="o${o.crn}"]`) });
-    assert.match(await row(l[0]).innerText(), /Needs permission|ask the instructor/); assert.match(await row(l[1]).innerText(), /Limited enrollment/); assert.doesNotMatch(await row(l[2]).innerText(), /permission|limited/i);
+    assert.match(await row(l[0]).innerText(), /Needs the professor’s permission|ask the professor/); assert.match(await row(l[1]).innerText(), /Limited seats/); assert.doesNotMatch(await row(l[2]).innerText(), /permission|limited/i);
     await row(l[3]).locator('.classes-do').getByText(/./).waitFor({ timeout: 8000 });
   },
   async 'a full schedule gets alternatives, another version starts from a copy, and a new page leaves nothing behind'(t) {
@@ -241,7 +241,7 @@ export default {
     const pick = (f) => nextOfferings.find((o) => !o.u2 && !o.req.includes('first') && f(o)), ask = pick((o) => o.en === 'permission'), half = pick((o) => o.pair?.length === 1 && /seminar/i.test(o.title)), open = pick((o) => o.en === 'open' && o.m.length);
     const s = await t.open({ state: on([]) }), toast = s.page.locator('.toast'); await s.page.clock.setFixedTime(new Date('2026-12-31T12:00:00')); await s.goto('next');
     const add = async (o) => { await s.page.getByRole('searchbox').fill(o.title); await s.page.locator(`[data-id="${o.id}"] .cadd`).click(); };
-    await add(ask); await toast.getByText(/^Added\. (Ask the instructor for permission|Bidding is over\. Ask the instructor if a place is still free)/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
+    await add(ask); await toast.getByText(/^Added\. (Ask the professor for permission|Bidding is over\. Ask the professor if a place is still free)/).waitFor(); assert.match(await s.page.locator('.cbar').innerText(), /units? of at least 12/);
     await add(half); await toast.getByText('Added. It is taken together with its fieldwork.').waitFor(); await toast.getByRole('button', { name: 'Add fieldwork' }).click(); assert.ok((await picks(s.page)).includes(half.pair[0]));
     if (data.offering.get(`${next}-${half.pair[0]}`).u2) await s.page.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: 'Decide later' }).click();
     await s.page.getByRole('searchbox').fill(open.title); await s.page.locator(`[data-id="${open.id}"] .offer-title`).click(); await s.page.locator('.offer-main').click(); await s.page.getByRole('button', { name: /^Remove from my schedule/ }).waitFor(); // the panel stays and says so

@@ -17,6 +17,6 @@ test('how it has run, plainly', () => {
   assert.equal(runsWords(g(...codes), D), 'Every fall and spring'); assert.equal(runsWords(g('202303', '202403', '202603'), D), '3 of 4 falls'); assert.equal(runsWords(g('202403'), D), 'Once, in Fall 2024'); assert.equal(runsWords(g('202501', '202701'), D), 'Spring 2025 and 2027'); assert.equal(runsWords(g('202303', '202403', '202501', '202701'), D), '2 of 4 falls, 2 of 4 springs');
 });
 test('how to enroll, short enough for a table', () => {
-  assert.equal(enrollHow({ en: 'limited' }), 'Limited'); assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required. Students should submit a brief statement of interest.'), 'Permission and application');
-  assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required.'), 'Permission'); assert.equal(enrollHow({ en: 'clinic' }, 'A clinic.'), 'See YLS:Courses'); assert.equal(enrollHow({ en: 'clinic' }), 'Clinic');
+  assert.equal(enrollHow({ en: 'limited' }), 'Limited seats'); assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required. Students should submit a brief statement of interest.'), 'Permission and application');
+  assert.equal(enrollHow({ en: 'clinic' }, 'Permission of the instructor required.'), 'Permission'); assert.equal(enrollHow({ en: 'clinic' }, 'A clinic.'), 'Ask the clinic'); assert.equal(enrollHow({ en: 'clinic' }), 'Clinic');
 });

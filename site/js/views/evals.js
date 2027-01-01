@@ -9,7 +9,7 @@ import { makeSearch } from '../lib/search.js';
 import { roomOf } from '../lib/planops.js';
 import { lastSize, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { picksOf } from '../lib/store.js';
-import { evalsLink, evalsPanel, pageLink, ratingWords } from '../components/evals.js';
+import { evalsKept, evalsLink, pageLink, ratingWords } from '../components/evals.js';
 
 const SHOWN = 8, view = { q: '' };
 
@@ -33,19 +33,19 @@ export function mount(el, { D, store, params }) {
     if (!q && !picksOf(D.next).length) { const [title, l] = others(); said.textContent = ''; return mountIn(box, l.length > 0 && [h('h2', title), l.map(([name, list]) => row(name, list))]); }
     if (!q) {
       const own = mine(), l = own.filter(([, x]) => x), none = own.filter(([, x]) => !x).map(([o]) => o.title); said.textContent = '';
-      return mountIn(box, own.length > 0 && [h('h2', `For your ${termLabel(D.next)} classes`), l.map(([o, x]) => h('div.evals-row', h('h3', o.title), h('ul', { role: 'list' }, h('li', pageLink(x), x.g !== o.g && h('small', `In ${x.title}`))))), none.length > 0 && h('p.muted.small', `We know of no past evaluations for ${andList(none)}.`)]);
+      return mountIn(box, own.length > 0 && [h('h2', `For your ${termLabel(D.next)} classes`), l.map(([o, x]) => h('div.evals-row', h('h3', o.title), h('ul', { role: 'list' }, h('li', pageLink(x), x.g !== o.g && h('small', `In ${x.title}`))))), none.length > 0 && h('p.muted.small', `None that we know of: ${andList(none)}.`)]);
     }
     const found = findPages(search, q, D), more = found.length - SHOWN;
     said.textContent = found.length ? `${found.length} ${found.length === 1 ? 'course' : 'courses'}` : '';
-    mountIn(box, found.length ? (all ? found : found.slice(0, SHOWN)).map((x) => row(x.title, x.list)) : h('p', { role: 'status' }, `No finished class since ${D.terms[0].label} matches. Clinics and reading groups are left out, because they rarely have evaluations.`),
+    mountIn(box, found.length ? (all ? found : found.slice(0, SHOWN)).map((x) => row(x.title, x.list)) : h('p', { role: 'status' }, `No finished class since ${D.terms[0].label} matches.`),
       !all && more > 0 && h('button.btn', { type: 'button', onClick: () => { all = true; draw(); const next = box.querySelectorAll('.evals-row')[SHOWN]; next?.querySelector('a')?.focus(); } }, `Show ${more} more`));
   }
   const input = h('input.input', { type: 'search', 'aria-label': 'Course or professor', placeholder: 'Course or professor', autocomplete: 'off', value: view.q, onInput: () => { view.q = input.value; all = false; draw(); } });
-  el.append(h('div.page.evals', h('h1', 'Course evaluations'),
-    h('p', 'Ratings and comments from past students are on Yale’s site, behind your Yale sign-in. Each link here opens the page of that class there.'),
+  el.append(h('div.page.evals', h('h1', { tabindex: '-1' }, 'Course evaluations'),
+    h('p', 'Each link opens a class’s evaluations on Yale’s site, after you sign in. Clinics and reading groups rarely have any.'),
     input, said, box,
-    h('p.muted.small.evals-after', 'If signing in leaves you on another page, come back and press the link again, or ', evalsLink('search on Yale’s site'), '.'),
-    evalsPanel()));
+    h('p.muted.small.evals-after', 'If signing in leads elsewhere, press the link again, or ', evalsLink('search Yale’s site'), '.'),
+    evalsKept()));
   draw(); if (!sizesLoaded()) loadSizes().then(draw, () => {}); loadEvals().then((ok) => ok && draw()); addEventListener('evals-changed', draw);
   return { unmount() { removeEventListener('evals-changed', draw); } };
 }

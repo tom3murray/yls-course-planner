@@ -1,4 +1,5 @@
 // Bidding and add/drop: what to do now and by when. Until bidding closes, a ranked list; after that, results and add/drop.
+import { term as term_ } from '../components/term.js';
 import * as dom from '../lib/dom.js';
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { loadChanges } from '../lib/changes.js';
@@ -41,7 +42,8 @@ export function mount(el, { D, store, params = [] }) {
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
   const edit = (what, fn) => store.update(what, (s) => { const b = bidsOf(s, term); fn(b); s.bids[term] = b; });
   const link = (o) => h('button.offer-title.bid-title', { type: 'button', 'data-key': 'open' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title);
-  const facts = (o, more) => [h('p', andList(o.prof) || 'Professor not posted'), h('p.small.muted', [meets(o.m), units(o), 'CRN ' + o.crn, o.req.includes('nodrop') && 'cannot be dropped', more].filter(Boolean).join(', '))];
+  let named = false; const crn = () => (named ? 'CRN' : ((named = true), term_('crn', 'CRN'))); // explained once, in the first row
+  const facts = (o, more) => [h('p', andList(o.prof) || 'Professor not posted'), h('p.small.muted', `${[meets(o.m), units(o)].join(', ')}, `, crn(), ` ${[o.crn, o.req.includes('nodrop') && 'cannot be dropped', more].filter(Boolean).join(', ')}`)];
   const warn = (text) => h('p.bid-warn', icon('warn'), h('span', text));
 
   // Move one choice, keep the keyboard where it was and say where the course landed.
@@ -104,7 +106,7 @@ export function mount(el, { D, store, params = [] }) {
           lost && !now && h('div.bid-alts', h('h3', st === 'wait' ? 'If you do not get in, these fit' : 'Replacements that still fit'),
             !alts.length ? h('p.small.muted', 'No open class or open waitlist fits with the rest of your schedule.')
               : h('ul', alts.map(({ o: a, also, counts, paper, liked: like }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
-                h('p.small.muted', [meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : (wayOf(a, { D, state: s })?.text ?? 'Limited enrollment').replace(/^./, (x) => x.toLowerCase()), counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), also.map(other)),
+                h('p.small.muted', [meets(a.m) || 'No set time', units(a), workOf(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : a.wl ? 'waitlist open' : (wayOf(a, { D, state: s })?.text ?? 'Limited seats').replace(/^./, (x) => x.toLowerCase()), counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`, paper && `could be your ${paper === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'} if the professor agrees`, like && `matches “${like}”`].filter(Boolean).join(', ')), also.map(other)),
                 h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))));
       })));
   }
@@ -119,6 +121,7 @@ export function mount(el, { D, store, params = [] }) {
     ];
   }
   function render() {
+    named = false;
     const s = store.get(), had = root.contains(document.activeElement), key = document.activeElement?.dataset?.key, lost = cancelled(D, s, term);
     const today = yaleDay(), phase = phaseFor(term, today), now = nowText(phase, name), early = ['before', 'bidding'].includes(phase.id), cases = situations(term, { notice: D.notice ?? '', today });
     const list = candidates(D, s, term).filter((o) => early || s.bids[term]?.status?.[o.crn] || store.picksOf(term, undefined, s).includes(String(o.crn))); // once bidding is over, a course one only wants to take is not one of “your classes”
@@ -135,7 +138,7 @@ export function mount(el, { D, store, params = [] }) {
         : early ? ranking(s, list) : results(s, list, phase.id !== 'review')),
       h('section.panel', h('h2', 'Later dates'), h('ul.bid-dates',
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),
-        !open && h('li', `Bidding for ${termLabel(follow)}: ${day(next)} to ${date(next.end, far)}`, guess())),
+        !open && h('li', `Bidding for ${termLabel(follow)}, clinics included: ${day(next)} to ${date(next.end, far)}`, guess())),
       h('p.small.muted.bid-end', phase.dates[0].source.startsWith('http') ? ['Before you act, check the Registrar’s ', h('a', { href: phase.dates[0].source, target: '_blank', rel: 'noopener' }, 'course selection slides'), '.'] : 'Before you act, check the dates with the Registrar.'))));
     if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }

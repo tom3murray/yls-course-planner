@@ -4,7 +4,7 @@ import { clashesWith, examIssues } from './schedule.js';
 import { halvesWith } from './relations.js';
 
 export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
-export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural', crim: 'Criminal law' };
+export const COUNTS = { exp: 'Experiential (hands-on)', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural competency', crim: 'Criminal Law' };
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'fit' ? { fit: true } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
@@ -39,7 +39,7 @@ export function wholeOf(o, D) {
 /** How one gets into a clinic, by its description. */
 export function howIn(html) {
   const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
-  return perm ? `Needs the instructor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'See YLS:Courses for how to enroll';
+  return perm ? `Needs the professor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'Ask the clinic how to enroll';
 }
 /** Days and hours to keep free: 1 to 7 is a day, 600 nothing that starts before 10 AM, 960 and 1080 nothing that ends after 4 or 6 PM. A class with no set time keeps every day free. */
 export const OFF = [1, 2, 3, 4, 5, 600, 960, 1080];

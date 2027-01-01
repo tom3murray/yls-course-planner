@@ -44,7 +44,7 @@ test('a finished second term asks for a class of that term, and nothing wanted c
 });
 test('an open line says what is missing in a few words', () => {
   const v = reqsView(state(), D), of = (x, id) => missing(x.rows.find((i) => i.id === id));
-  assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units of hands-on work', 'One more course', 'One graded paper, 3 units', 'One more paper, 2 units']);
+  assert.deepEqual(v.rows.map(missing), ['One course', 'One ethics course, 2 units or more', '6 more units of hands-on work', 'One course on working across cultures', 'One graded paper, 3 units', 'One more paper, 2 units']);
   const paper = (t, u) => state({ [t]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'saw', u }] });
   assert.equal(of(reqsView(paper(at(1) + '03', 2), D), 'saw'), '1 more unit'); assert.match(of(reqsView(paper(at(3) + '01', 3), D), 'writingdeadline'), /^Planned for Spring \d+, due by August 1, /);
   assert.equal(reqsView(paper(at(1) + '03', 3), D).papers, null, 'a paper in time ends the reminder');
@@ -83,7 +83,7 @@ test('a course without a section is called the same on both pages, and nothing o
   const on = state({ [D.next]: [{ g: crim, crn: two[0].crn }] }); assert.doesNotMatch(line(on), /section/);
 });
 test('the message after a change names what it opened again, and says why a date appeared', () => {
-  const items = (plan) => reqsView(state(plan), D).items, full = { [F2]: [{ g: clinic }] }; assert.match(reopened(items(full), items({})), /^Open again: Professional responsibility\./); assert.equal(reopened(items(full), items(full)), '');
+  const items = (plan) => reqsView(state(plan), D).items, full = { [F2]: [{ g: clinic }] }; assert.match(reopened(items(full), items({})), /^No longer met: Professional responsibility\./); assert.equal(reopened(items(full), items(full)), '');
   assert.match(reopened(items({}), items(full)), /^Cross-cultural competency is due by your first clinic in Fall \d{4}\.$/); assert.match(missing(reqsView(state(full), D).rows.find((i) => i.id === 'ccc')), /^One more course, by your first clinic in Fall/);
 });
 test('the sentence does not count what follows from the units as requirements of their own', () => {
