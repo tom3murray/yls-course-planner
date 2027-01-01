@@ -41,7 +41,7 @@ export function remind(api, issue, { who = TELL, wait = DAY, now = Date.now() } 
   const m = marks(issue.body), old = (t) => now - Date.parse(t), worse = m.told && m.grave && !m.toldgrave && old(m.grave) >= wait;
   const more = m.told && m.fresh && old(m.fresh) >= wait && old(m.told) >= 3 * DAY;
   if (!(m.told ? worse || more || old(m.told) >= (m.again ? 7 : 30) * DAY : old(m.since ?? issue.created_at) >= wait)) return false;
-  tell(api, issue.number, who, `${issue.title}. ${m.since ? `This began on ${m.since.slice(0, 10)}. ` : ''}${more ? 'There is something new since the last message. ' : ''}What to do is at the top of this issue.`);
+  tell(api, issue.number, who, `${issue.title}. ${m.since ? `This began on ${(m.grave ?? m.since).slice(0, 10)}. ` : ''}${more ? 'There is something new since the last message. ' : ''}What to do is at the top of this issue.`);
   api.edit(issue.number, { body: withMarks(issue.body, { ...m, again: '', told: new Date(now).toISOString(), toldgrave: m.grave && 1, knows: pack([...unpack(m.knows), ...unpack(m.about)]), fresh: '' }) }); // after the comment: if that fails, the next run tries again
   return true;
 }
@@ -60,7 +60,7 @@ export function alert(outcome, api, { run, closes = () => true, who = TELL, wait
   // is not announced again before that week is over; it gets an issue of its own, because GitHub sends an email when a known one reopens.
   const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
   if (p.told && p.cause === outcome.cause && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, knows: p.knows, again: 1 });
-  const about = outcome.about ?? [], knows = new Set(unpack(before.knows)), news = before.told && about.some((x) => !knows.has(x));
+  const about = [...(minor(outcome) ? [outcome.cause] : []), ...(outcome.about ?? [])], knows = new Set(unpack(before.knows)), news = before.told && about.some((x) => !knows.has(x));
   const body = withMarks(text(outcome, run), { ...before, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), fresh: news ? before.fresh ?? at : '' }), title = outcome.title;
   const issue = old ? api.edit(old.number, { title, body, state: 'open' }) : api.open(title, body);
   return remind(api, { ...issue, title, body }, { who, wait, now }) ? { did: 'told the maintainer', told: true } : { did: open ? 'kept current' : 'opened, silent for now' };
