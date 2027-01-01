@@ -165,7 +165,7 @@ function plan(el, { D, store, data }) {
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what.no-print', `${SITE}${canCopy ? ' You can change a copy as you like. Theirs will not change.' : ''}${low() ? '' : ' ' + YOURS}`),
-    h('div.row.shared-actions.no-print', printBtn(), canCopy && h('button.btn', { type: 'button', onClick: mine ? where : intoMine }, 'Copy into my plan'), view),
+    h('div.row.shared-actions.no-print', canCopy && h('button.btn.primary', { type: 'button', onClick: mine ? where : intoMine }, 'Copy into my plan'), view, printBtn()),
     terms[0] < next && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.'),
     h('div.shared-plan', panel, h('div.shared-terms', h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0]))), h('span.small.muted', [data.start && yearText(schoolYear(y.terms[0])), yearUnits(y)].filter(Boolean).join(', '))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet, first choices on top.'),

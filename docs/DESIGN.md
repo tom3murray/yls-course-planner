@@ -55,7 +55,9 @@ A student comes with one of two questions, months apart in mood: "What am I taki
 - A message covers no title, tab or fixed button: in the strip with the tabs on a computer, right above the bottom bar on a phone, at the bottom of the screen for a window. It says what was done, and only a conflict or a next step besides. After Undo the focus returns to where it was.
 - Space comes from one scale: 4, 8, 12, 16, 24, 40. Type: 28, 20, 16, 15, 14, 12. Corners: 6 for what sits inside something, 8 for controls, 12 for frames, 16 for dialogs.
 - One filled button per page. A mark such as the close button has no frame until it is reached for. Every control has a hover, a pressed and a focus state.
-- The chosen one of several is filled in the color of the place, everywhere. In a list, Add has an outline and Remove has none until it is reached for. An icon never repeats the word beside it. On a wide screen the tabs, Menu and buttons are words; the bar at the bottom of a phone keeps its icons.
+- What is chosen looks the same everywhere: a light tint of the place's color, its outline and its word in that color. Only the one main button is filled. An Add that repeats down a list has a light outline.
+- In My plan a finished term stands back (lighter titles), next semester is tinted, and the dots for dragging show in the term one points at. Every window of the plan starts at the same height and has one of two widths, except the one with two lists.
+- An icon never repeats the word beside it. On a wide screen the tabs, Menu and buttons are words; the bar at the bottom of a phone keeps its icons.
 - A class is a fill with a slim bar in its color, everywhere: the week, the exams, classes without a set time, the table.
 - In the dark, what floats is lighter than the page. The filled button and the chosen place are the only bright areas.
 - An empty page says what to do next. The schedule prints with its classes and exams, on one page for a usual load.

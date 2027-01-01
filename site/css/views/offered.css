@@ -6,7 +6,7 @@
 .past tbody th{color:var(--ink);font-size:15px;font-weight:600}.past:not(.past-by-class) tbody .past-term{font-weight:500}.past-term{white-space:nowrap}
 .past-with{display:block;font-size:14px;font-weight:400;color:var(--muted)}.past .past-with a{color:inherit}.past-class{min-width:200px}
 .past-sec{display:block;font-size:14px;font-weight:400;color:var(--muted)}
-.past :is(td,tbody th) a{color:var(--ink);text-decoration-color:var(--edge);text-underline-offset:3px}.past :is(td,tbody th) a:hover{color:var(--link);text-decoration-color:currentColor}
+.past :is(td,tbody th) a{color:var(--ink);text-decoration-color:var(--line);text-underline-offset:3px}.past :is(td,tbody th) a:hover{color:var(--link);text-decoration-color:currentColor}
 .past-prof{min-width:140px}.past-name{white-space:nowrap}.past-meets span,.past-work,.past-type,.past-limit,.past-n,.past-cap{white-space:nowrap}
 .past-card{display:none}
 .past :is(.past-units,.past-n,.past-cap,.past-rate){text-align:right}
