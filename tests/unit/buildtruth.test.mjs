@@ -1,7 +1,7 @@
 // Every sentence of the schedule builder is checked against the catalog itself, without the builder's own helpers, over many students, interests and wishes.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { makeSearch } from '../../site/js/lib/search.js'; import { lineOf } from '../../site/js/lib/filters.js';
-import { buildSchedules, goalFor, leadOf, openWith, CHOICES } from '../../site/js/lib/suggest.js'; import { replacements, setResult } from '../../site/js/lib/results.js';
+import { buildSchedules, goalFor, leadOf, openWith, CHOICES } from '../../site/js/lib/suggest.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, N = D.next, S = makeSearch(D), all = D.byTerm.get(N), y0 = +N.slice(0, 4) - (N.endsWith('01') ? 1 : 0);
 const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], crimG = 'criminal-law-and-administration';
 const exam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), choice = (o) => /^Exam with Paper Option/i.test(o.ev ?? ''), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), short = (t) => t.split(': ')[0].replace(/^\[(The|A)\] /, '');
@@ -158,13 +158,6 @@ test('Show others keeps an interest that the first ones had, or says that none h
   useSizes(E); for (const words of [['tax', 'business'], ['business', 'tax'], ['intellectual property'], ['clerkship']]) { const base = { D, state: student(1), choices: { closed: true }, topics: words.map(topic) }, a = buildSchedules(base), b = buildSchedules({ ...base, seen: a, never: a.map((r) => r.crns), shown: a.flatMap((r) => r.chosen), fixes: false });
     for (const [i, t] of base.topics.entries()) if (b.length && a.some((r) => r.top & (1 << i))) assert.ok(b.some((r) => r.top & (1 << i)) || b.missed.some((m) => m.word === t.word), `${t.word} is gone without a word`); assert.ok(b.some((r) => r.top), words.join()); }
 });
-test('a replacement knows what the lost class was for', { skip: N !== '202701' }, () => {
-  useSizes(E); const one = (re) => all.find((o) => re.test(o.title) && o.en === 'open'), lost = (o, rest, more = {}) => { const s = student(2, { [`${y0 - 1}03`]: [{ g: 'evidence' }] }); s.sched[N] = { active: 0, list: [{ name: 'A', picks: [o, ...rest].map((x) => x.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; setResult(s, D, o, 'out'); return replacements({ D, state: s, target: o, ...more }); };
-  const admin = one(/^Administrative Law$/), con = all.find((o) => /^Advanced Constitutional Law: Fed/.test(o.title)), crim = one(/^Criminal Law and/), plain = lost(con, [crim, admin], { max: 60 });
-  const tax = topic('tax'), first = lost(con, [crim, admin], { liked: new Map(tax.crns.map((k) => [k, 'tax'])) }); assert.ok(plain.length > 5); if (plain.some((x) => tax.crns.includes(x.o.crn) && x.o.en === 'open')) assert.ok(first.some((x) => tax.crns.includes(x.o.crn)), 'an interest is among the first');
-  const pr = one(/^Professional Responsibility/), evidence = one(/^Federal Income Tax/), state = student(2, { [`${y0 - 1}03`]: [{ g: crimG }] }), mine = [pr, admin, evidence, one(/^International Law$/)].filter(Boolean); state.sched[N] = { active: 0, list: [{ name: 'A', picks: mine.map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] };
-  const x = replacements({ D, state, target: pr, late: true })[0], open = all.some((o) => o !== pr && o.en === 'open' && o.req.includes('pr') && !mine.some((y) => y !== pr && hit(y, o))); assert.ok(x); if (open) assert.ok(x.o.req.includes('pr'), 'the requirement that was lost is met again');
-});
 test('the first schedule is one a sensible adviser would show a 1L: 12 to 15 units, Criminal Law, at most three exams', { skip: N !== '202701' }, () => {
   for (const sizes of [E, null]) { useSizes(sizes); for (const closed of [true, false]) for (const wish of [{}, { off: [5] }, { from: 600 }, ...(sizes ? [{ size: 'large' }] : []), { papers: true }, { units: [15, 16] }]) for (const words of [[], ['Parrillo'], ['corporate'], ['history']]) {
     const l = buildSchedules({ D, state: student(1), choices: { closed, ...wish }, topics: words.map(topic) }), [r, ...rest] = l, at = JSON.stringify({ closed, wish, words }); assert.ok(r, at);
@@ -176,12 +169,6 @@ test('a wish for credit/fail, papers or no exam is followed in every schedule, a
   useSizes(E); const go = (word) => buildSchedules({ D, state: student(1), choices: { closed: true }, topics: [{ word, work: true, crns: S.well(N, word).map((o) => o.crn) }] }).map((r) => r.crns.map(of)), cf = (l) => l.filter((o) => o.gm === 3).length;
   for (const word of ['credit/fail', 'pass/fail']) { const r = go(word); assert.equal(r.length, 3); for (const l of r) { assert.ok(cf(l) >= 2, l.map((o) => o.title).join()); assert.ok(l.reduce((k, o) => k + (o.gm === 3 ? 0 : o.u), 0) >= 9, 'the second term needs 9 graded units'); } }
   for (const l of go('no exam')) assert.ok(l.filter(exam).length <= 2); for (const l of go('not credit/fail')) assert.equal(cf(l), 0); assert.ok(!(S.well(N, 'no papers') ?? []).some((o) => /Paper Required/.test(o.ev)), 'not the opposite');
-});
-test('a replacement follows the answers in the builder, or says which one it breaks', { skip: N !== '202701' }, () => {
-  useSizes(E); const one = (re, p = /./) => all.find((o) => re.test(o.title) && p.test(o.prof.join())), elect = one(/^Election Law/), crim = one(/^Criminal Law and/, /Kahan/), state = student(1); state.sched[N] = { active: 0, list: [{ name: 'A', picks: [crim, one(/^Negotiating Prof/), elect].map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; setResult(state, D, elect, 'out');
-  const ask = { D, state, target: elect, near: S.alike([elect.g]) }, wishes = { exams: 1, papers: true, off: [5] }; assert.ok(replacements(ask).some((x) => exam(x.o) && !choice(x.o)), 'without the wish there is an exam');
-  for (const x of replacements({ ...ask, wishes })) { assert.ok(!exam(x.o) || choice(x.o), x.o.title); assert.ok(x.o.m.every((m) => m[0] !== 5)); assert.deepEqual(x.against, []); }
-  for (const x of replacements({ ...ask, wishes, max: 99 })) assert.equal(x.against.length > 0, (exam(x.o) && !choice(x.o)) || x.o.m.some((m) => m[0] === 5), x.o.title);
 });
 
 // Round 49

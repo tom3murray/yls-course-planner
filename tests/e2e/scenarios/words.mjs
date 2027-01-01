@@ -21,7 +21,7 @@ export default {
   },
   async 'a class that needs the professor’s permission says so in the same words everywhere'(t) {
     const s = await t.open(), p = s.page; await s.goto('next'); await p.getByRole('searchbox').fill(ask.title); await p.locator(`.crow[data-id="${ask.id}"] .c-way`).filter({ visible: true }).first().waitFor(); const seen = [await mainText(p)];
-    for (const r of ['course/' + encodeURIComponent(ask.g), 'prof/' + data.profs.find((x) => x.name === ask.prof[0]).id, 'courses', 'bid']) { await nav(p, r); seen.push(await mainText(p)); }
+    for (const r of ['course/' + encodeURIComponent(ask.g), 'prof/' + data.profs.find((x) => x.name === ask.prof[0]).id, 'courses']) { await nav(p, r); seen.push(await mainText(p)); }
     for (const x of seen) assert.doesNotMatch(x, /Applications closed, ask|need an application|Permission enrollment|limited enrollment|See YLS:Courses to/i); assert.match(seen[2], /Professor’s permission/);
   },
   async 'a professor page has a Print button'(t) {

@@ -3,7 +3,7 @@ import * as audit from '../audit.mjs';
 import { sample, seeded, data } from '../helpers.mjs';
 
 const { group, prof } = sample();
-const routes = { home: '', next: 'next', plan: 'plan', courses: 'courses', course: `course/${group}`, profs: 'profs', prof: `prof/${prof}`, bid: 'bid', changes: 'changes', data: 'data', evals: 'evals', about: 'about', shared: 's/not-a-real-link' };
+const routes = { home: '', next: 'next', plan: 'plan', courses: 'courses', course: `course/${group}`, profs: 'profs', prof: `prof/${prof}`, changes: 'changes', data: 'data', evals: 'evals', about: 'about', shared: 's/not-a-real-link' };
 const sizes = [[360, 740], [768, 1000], [1280, 800]];
 
 const check = (route, width, height, stateName) => async (t) => {
@@ -25,5 +25,5 @@ const check = (route, width, height, stateName) => async (t) => {
 
 const tests = {};
 for (const [name, route] of Object.entries(routes)) for (const [w, h] of sizes) tests[`${name} ${w} used`] = check(route, w, h, 'used');
-for (const name of ['home', 'next', 'plan', 'courses', 'bid', 'data']) tests[`${name} 360 first visit`] = check(routes[name], 360, 740, 'empty');
+for (const name of ['home', 'next', 'plan', 'courses', 'data']) tests[`${name} 360 first visit`] = check(routes[name], 360, 740, 'empty');
 export default tests;

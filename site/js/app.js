@@ -5,7 +5,7 @@ import * as store from './lib/store.js';
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
 const ROUTES = {
   '': () => import('./views/next.js'), next: () => import('./views/courses.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
-  course: () => import('./views/course.js'), profs: () => import('./views/profs.js'), prof: () => import('./views/prof.js'), bid: () => import('./views/bid.js'),
+  course: () => import('./views/course.js'), profs: () => import('./views/profs.js'), prof: () => import('./views/prof.js'),
   changes: () => import('./views/changes.js'), data: () => import('./views/mydata.js'), about: () => import('./views/about.js'), evals: () => import('./views/evals.js'), s: () => import('./views/shared.js'),
 };
 const LIKELY = { '': ['next', 'course'], next: ['course', ''], plan: ['course', 'courses'], courses: ['course', 'plan'], course: ['prof'], profs: ['prof'], prof: ['course'] };
@@ -99,7 +99,7 @@ async function route(again) {
 }
 const ahead = (name) => { if (!navigator.connection?.saveData) ROUTES[name]().catch(() => {}); };
 
-// How many changes to the student's own classes they have not seen yet, on the What changed tab.
+// How many changes to the student's own classes they have not seen yet, on the Catalog changes tab.
 function badge() {
   const tab = document.querySelector('[data-nav=changes]'); let last = 0;
   const count = async () => {

@@ -1,7 +1,7 @@
 // #/changes: did anything change for me? The answer first, then what changed with its old and new value, then by name what did not, the next date, and everyone else's changes in one fold.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
-import { stageLine, situations } from '../lib/bids.js';
+import { stageLine } from '../lib/bids.js';
 import { surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
@@ -11,7 +11,7 @@ import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWord
 
 const PAGE = 5, MANY = 25, n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 export async function mount(el, { D, store }) {
-  const term = termLabel(D.next), fresh = D.freshness, title = h('h1', `What changed in ${term}`);
+  const term = termLabel(D.next), fresh = D.freshness, title = [h('h1', `Changes to ${term} classes`), h('p.changes-lead', `When YLS adds, cancels or changes a ${term} class, it is listed here. Your own classes come first.`)];
   let all, logAt;
   try { [all, logAt] = await Promise.all([loadChanges(), logReadAt()]); } catch (e) {
     console.warn(e);
@@ -25,8 +25,7 @@ export async function mount(el, { D, store }) {
     fresh.note && h('p.changes-notice', fresh.note),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`))], notice = D.notice && ['Notice from YLS:Courses', D.notice];
   const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
-  const acts = all.length > 0 && situations(D.next).length > 0; // Bidding says what to do when a class changes
-  const next = !/^Add\/drop ended/.test(stage) && h('p', stage, !acts && [' ', h('a', { href: '#/bid' }, 'Bidding and add/drop')]);
+  const next = !/^Add\/drop ended/.test(stage) && h('p', stage);
   if (!all.length) {
     mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;
@@ -62,9 +61,9 @@ export async function mount(el, { D, store }) {
         on.length > 0 && line(`${still} your ${has.scheds > 1 ? `${has.scheds} schedules` : 'schedule'}`, names(on)),
         plan.length > 0 && line(mine.length ? 'Also in your plan' : 'In your plan', names(plan)),
         absent.length > 0 && line(`In your plan, not offered in ${term}`, names(absent)),
-        next && line('Next date', next), acts && line('If a class changes', h('p', h('a', { href: '#/bid/changed' }, 'What you can do, and by when'))), notice && line(...notice)),
+        next && line('Next date', next), notice && line(...notice)),
       notes,
-      any && h('p.muted', `We send no email. A number on the “What changed” tab means news for you${absent.length ? `, also when a course of your plan is added to ${term}` : ''}.`));
+      any && h('p.muted', `We send no email. A number on the “Catalog changes” tab means news for you${absent.length ? `, also when a course of your plan is added to ${term}` : ''}.`));
     const rest = all.filter((e) => !ours.has(e)); fold.hidden = !rest.length;
     sum.replaceChildren(h('h2', any ? 'Other classes' : 'All classes'), h('span', inShort(rest)));
     drawOthers(); return any;

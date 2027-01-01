@@ -1,4 +1,4 @@
-// How the What changed tab divides and words its list. Apart from lib/changes.js, which the first page loads too.
+// How the Catalog changes tab divides and words its list. Apart from lib/changes.js, which the first page loads too.
 import { latestAt } from './changes.js';
 import { termLabel } from './format.js';
 import { lineOf, wholeOf } from './filters.js';

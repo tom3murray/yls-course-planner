@@ -40,8 +40,8 @@ test('250 random students: units, classes, exams and requirements agree on every
       assert.equal(r('exams').lead, [must && `${must} exam${must === 1 ? '' : 's'}`, either && `${either} exam or paper`].filter(Boolean).join(', ') || 'No exams', at); assert.equal(workLine(c.os), r('exams').lead);
       assert.equal(r('exams').items.length, must + either, at); assert.equal(r('papers').items.length - either, workCount(c.os, true).find(([, w]) => /^papers?$/.test(w))?.[0] ?? 0, at);
       const ics = (makeICS(c.os, N) ?? '').replace(/\r\n /g, ''); assert.equal((ics.match(/SUMMARY:Exam.*or a paper/g) ?? []).length, c.os.filter((o) => o.ex && /option/i.test(o.ev)).length, at); }
-    // What changed, and the line of a backup.
-    const has = watched(s, D), filled = x.list.filter((l) => l.picks.length), now = os.length ? t.count : filled.length ? totals(filled[0].picks.map(of)).count : 0; if (filled.length < 2) assert.equal(has.classes.length, now, 'What changed: ' + at); assert.equal(has.classes.length, totals([...new Set(filled.flatMap((l) => l.picks))].map(of)).count, 'What changed, all schedules: ' + at); assert.equal(has.scheds, filled.length, at);
+    // Catalog changes, and the line of a backup.
+    const has = watched(s, D), filled = x.list.filter((l) => l.picks.length), now = os.length ? t.count : filled.length ? totals(filled[0].picks.map(of)).count : 0; if (filled.length < 2) assert.equal(has.classes.length, now, 'Catalog changes: ' + at); assert.equal(has.classes.length, totals([...new Set(filled.flatMap((l) => l.picks))].map(of)).count, 'Catalog changes, all schedules: ' + at); assert.equal(has.scheds, filled.length, at);
     const back = holds(s, D), crns = [...new Set(filled.flatMap((l) => l.picks))]; if (crns.length) assert.equal(num(back)[0], totals(crns.map(of)).count, back); if (filled.length === 1) assert.equal(num(back)[0], now, back);
     const planned = Object.keys(s.plan).filter((y) => y > N).reduce((k, y) => k + s.plan[y].filter((z, _, l) => !P.isTucked(z, l, D)).length, 0); assert.equal(+(/(\d+) courses? planned for later/.exec(back)?.[1] ?? 0), planned, back);
     // A shared schedule, and a shared plan with what its owner still needs. A waitlist stays private, so those students are left out.
@@ -53,7 +53,7 @@ test('250 random students: units, classes, exams and requirements agree on every
   }
   assert.ok(clinicsSeen > 50 && eithers > 100 && own > 30 && shared > 50, JSON.stringify({ clinicsSeen, eithers, own, shared }));
 });
-test('a first visit to What changed stays a first visit for the whole evening', () => {
+test('a first visit to Catalog changes stays a first visit for the whole evening', () => {
   store.replaceAll(store.blank()); const t0 = Date.parse('2027-01-02T20:00:00Z'), go = (min) => { visit(store, [], { checkedAt: '2027-01-02T00:00:00Z' }, t0 + min * 6e4); return store.get().prefs.changes.again; };
   assert.deepEqual([go(0), go(10), go(90), go(24 * 60), go(24 * 60 + 5)], [false, false, false, true, true]);
 });

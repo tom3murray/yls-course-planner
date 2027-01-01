@@ -43,7 +43,7 @@ export const isNew = (e, seen) => !seen || shownAt(e) > seen;
 /** The time up to which the student has seen changes once they have seen this list. */
 export const latestAt = (entries, D) => entries.reduce((a, e) => (shownAt(e) > a ? shownAt(e) : a), D.checkedAt ?? '');
 export const markSeen = (store, at) => store.update('changes seen', (s) => { const p = (s.prefs.changes ??= {}); if (!p.seen || p.seen < at) p.seen = at; });
-/** How many of the student's own changes are new since the last visit: the rows What changed marks as New. For a badge: never throws, and 0 when unsure. */
+/** How many of the student's own changes are new since the last visit: the rows that Catalog changes marks as New. For a badge: never throws, and 0 when unsure. */
 export async function newForMe(D, store) {
   try {
     const all = oneClass(await loadChanges(), D), seen = store.get().prefs.changes?.seen;

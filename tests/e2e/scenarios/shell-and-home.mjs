@@ -96,11 +96,11 @@ export default {
       const to = async (link, hash) => { await link.click(); await s.page.waitForFunction((x) => location.hash === x, hash); await t.ready(s.page); return seen(); };
       const tab = (name) => s.page.locator('.tabs').getByRole('link', { name, exact: true });
       await s.goto(); const home = await seen();
-      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'Bidding and add/drop', 'What changed']]);
+      assert.deepEqual([home.space, home.on, home.tab, home.tabs], ['next', ['Next semester'], 'Schedule', ['Schedule', 'Courses', 'Catalog changes']]);
       const far = await to(sw.getByRole('link', { name: 'Long term' }), '#/courses');
       assert.deepEqual([far.space, far.on, far.tab, far.tabs], ['long', ['Long term'], 'Courses', ['Courses', 'My plan']]); assert.notEqual(far.band, home.band, 'the colours change');
       assert.equal((await to(tab('My plan'), '#/plan')).tab, 'My plan'); assert.equal(await s.page.locator('h1').innerText(), 'My plan');
-      await to(sw.getByRole('link', { name: 'Next semester' }), '#/'); assert.equal((await to(tab('What changed'), '#/changes')).space, 'next');
+      await to(sw.getByRole('link', { name: 'Next semester' }), '#/'); assert.equal((await to(tab('Catalog changes'), '#/changes')).space, 'next');
       assert.equal((await to(sw.getByRole('link', { name: 'Long term' }), '#/plan')).tab, 'My plan', 'back on the last tab');
       // A course page belongs to the place it was opened from, also after a reload and after Back.
       await t.nav(s.page, 'course/' + group); assert.equal((await seen()).space, 'long'); await s.page.reload(); await t.ready(s.page); assert.equal((await seen()).space, 'long');
@@ -178,7 +178,7 @@ export default {
   },
   async 'every page has the same left edge and width'(t) {
     const s = await t.open({ width: 1680, state: seeded() }), { group, prof } = sample(), seen = {};
-    for (const r of ['', 'next', 'plan', 'courses', 'course/' + group, 'profs', 'prof/' + prof, 'bid', 'changes', 'data', 'evals', 'about']) {
+    for (const r of ['', 'next', 'plan', 'courses', 'course/' + group, 'profs', 'prof/' + prof, 'changes', 'data', 'evals', 'about']) {
       await s.goto(r); seen[r || 'home'] = await s.page.evaluate(() => { const b = document.querySelector('main .page').getBoundingClientRect(); return `${Math.round(b.left)} ${Math.round(b.width)}`; });
     }
     assert.equal(new Set(Object.values(seen)).size, 1, JSON.stringify(seen));

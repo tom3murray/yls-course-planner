@@ -1,5 +1,5 @@
 // Classes on next semester's schedule without a confirmed seat ("Waitlisted", or no answer while another class has one), and the student without them. Pure, no DOM.
-// The one answer for the Schedule page, Bidding, My plan and paper, so that none calls a rule met that rests on a seat nobody has.
+// The one answer for the Schedule page, My plan and paper, so that none calls a rule met that rests on a seat nobody has.
 import { isAway, effectiveTerm, maxUnits, totalUnits, LOW } from './planops.js';
 import { totals, withUnits, waitWords } from './schedule.js';
 import { lineOf } from './filters.js';

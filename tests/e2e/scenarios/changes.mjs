@@ -1,4 +1,4 @@
-// The What changed tab, on made-up entries for real classes.
+// The Catalog changes tab, on made-up entries for real classes.
 import { assert, next, nextOfferings, stateOf, data } from '../helpers.mjs';
 const [a, b, c] = nextOfferings.filter((o) => o.m.length && data.group.has(o.g)), at = (d) => new Date(Date.now() - d * 864e5).toISOString();
 const mk = (o, d, x) => ({ at: at(d), t: next, crn: o.crn, g: o.g, title: o.title, ...x });
@@ -22,8 +22,7 @@ export default {
     const late = data.nextTerm.season === 'fall' ? String(+next + 98) : String(+next + 2), quiet = [mk(b, 1, { kind: 'changed', field: 'units', was: '3', now: '4' }), mk(c, 3, { kind: 'changed', field: 'prof', add: ['Ann Able'] })];
     const s = await start(t, quiet, { width: 390, state: { ...state(at(0.5)), profile: { start: '202603', grad: '202901' }, plan: { [late]: [{ g: b.g }] } } }), fold = s.page.locator('.changes-others > summary'); await fold.focus(); await s.page.keyboard.press('Enter'); const text = await s.page.locator('main').innerText();
     assert.doesNotMatch(text, /last visit/, 'this page was never open before'); assert.match(text, /1 change in your plan since [A-Z][a-z]+ \d+/); assert.match(text, /Unchanged on your schedule\s+/); assert.match(await s.page.locator('.changes-mine li').innerText(), /is now 4 units[^]*In your plan for (Spring|Fall) \d{4}/); assert.match(text, /Other classes\s*1 change of professor\s+No class was canceled, added or moved to another time since/); assert.equal(await s.page.locator('.changes-list li').count(), 2);
-    const does = s.page.getByRole('link', { name: 'What you can do, and by when' }); // one link to Bidding: to the very answer once bidding is over, else to the page
-    if (await does.count()) { await does.click(); await s.page.waitForFunction(() => /^If a class changes/.test(document.activeElement.textContent)); } else await s.page.getByRole('link', { name: 'Bidding and add/drop' }).first().waitFor({ state: 'attached' });
+    assert.match(text, /^Changes to (Spring|Fall) \d{4} classes\s+When YLS adds, cancels or changes a .* class, it is listed here\. Your own classes come first\./); assert.equal(await s.page.locator('a[href^="#/bid"]').count(), 0);
     const back = await start(t, quiet, { state: { ...state(at(0.5)), prefs: { changes: { seen: at(0.5), on: 1 } } } }); assert.match(await back.page.locator('main').innerText(), /Nothing new since your last visit/, 'who comes back reads it');
   },
   async 'every schedule is looked after by name, a course that is not offered is flagged once it is, and the tab counts the same news'(t) {

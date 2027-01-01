@@ -1,6 +1,7 @@
 /* changes */
 .changes-page.changes-page > * { max-width: 1000px; }
-.changes-page .changes-asof { margin: calc(var(--s2) - var(--s4)) 0 var(--s4); }
+.changes-page .changes-lead { margin: calc(var(--s2) - var(--s4)) 0 var(--s2); max-width: 80ch; text-wrap: pretty; }
+.changes-page .changes-asof { margin: 0 0 var(--s4); }
 .changes-page .changes-list > :first-child > h2 { margin-top: 0; }
 .changes-notice { padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--panel); overflow-wrap: anywhere; }
 .changes-filters { margin-bottom: var(--s5); }

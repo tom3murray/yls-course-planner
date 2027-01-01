@@ -4,7 +4,7 @@ import { indexCore, loadDesc } from '../../site/js/lib/data.js'; import { blank 
 import { cannotTake, catchLine, catchesOf, courseCatches, notesOf, sound, wayOf, NO_EXP } from '../../site/js/lib/catches.js';
 import { wayIn, wayShort, wayTag } from '../../site/js/lib/bids.js'; import { dependsOn, dueNow, audit } from '../../site/js/lib/requirements.js'; import { openNeeds } from '../../site/js/lib/needs.js';
 import { compareRows } from '../../site/js/components/compare.js'; import { keeps, NONE, otherHalf } from '../../site/js/lib/filters.js'; import { buildSchedules, CHOICES } from '../../site/js/lib/suggest.js'; import { clashesWith, conflicts } from '../../site/js/lib/schedule.js';
-import { replacements } from '../../site/js/lib/results.js'; import { readNext, totalUnits } from '../../site/js/lib/planops.js';
+import { readNext, totalUnits } from '../../site/js/lib/planops.js';
 const file = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url), 'utf8')), D = indexCore(await file('core.json')), N = D.next, now = D.byTerm.get(N), texts = await file(`desc-${N}.json`), today = '2027-01-01';
 globalThis.fetch = async () => ({ ok: true, json: async () => texts }); await loadDesc(N);
 const y = +N.slice(0, 4), fall = `${y - 1}03`, year = (n) => ({ start: `${y - n}03`, grad: `${y - n + 3}01`, joint: false });
@@ -57,12 +57,11 @@ test('clinic work that does not count as experiential says so', () => {
   const l = now.filter((o) => o.en === 'clinic' && !o.req.includes('exp')); assert.ok(l.length);
   for (const o of l) { assert.ok(catchesOf(o, { D, state: blank() }).some((x) => x.text === NO_EXP)); const s = added(make(year(2)), o), exp = audit(s, D).items.find((i) => i.id === 'exp'); assert.equal(exp.planned, 0, o.title); }
 });
-test('the builder and the replacements never offer a class that the student cannot enter or has taken, and name what the rest ask', () => {
+test('the builder never offers a class that the student cannot enter or has taken, and name what the rest ask', () => {
   for (const [who, state] of Object.entries(STATES)) {
     const keep = on(state).slice(0, 2).map((o) => o.crn), r = buildSchedules({ D, state, choices: { ...CHOICES, noPerm: false, closed: true }, keep });
     for (const x of r) for (const c of x.crns) { const o = D.offering.get(`${N}-${c}`), l = catchesOf(o, { D, state }); if (keep.includes(c)) continue; const own = state.plan[N]?.some((e) => e.g === o.g); // a class that they planned themselves comes, with a word on what is wrong
       if (!own) assert.ok(!l.some((z) => ['only', 'taken'].includes(z.k)), `${who}: ${o.title}`); if (l.some((z) => ['taken', 'permission', 'closed', 'limited', 'pre'].includes(z.k))) assert.ok(x.notes.some((z) => z.text.includes(o.title.split(': ')[0].replace(/^\[(The|A)\] /, ''))), `${who}: ${o.title}`); }
-    for (const o of on(state)) for (const x of replacements({ D, state, target: o })) assert.ok(!catchesOf(x.o, { D, state }).some((z) => z.k === 'only'), x.o.title);
   }
 });
 

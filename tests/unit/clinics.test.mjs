@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js';
 import { audit } from '../../site/js/lib/requirements.js'; import { oneClinic } from '../../site/js/components/reqs.js'; import { catchesOf, sound } from '../../site/js/lib/catches.js'; import { cardNotes } from '../../site/js/lib/plannotes.js';
-import { situations, wayIn } from '../../site/js/lib/bids.js'; import { teachesNext } from '../../site/js/views/prof.js';
+import { wayIn, datesFor } from '../../site/js/lib/bids.js'; import { teachesNext } from '../../site/js/views/prof.js';
 const json = (f) => JSON.parse(readFileSync(new URL(`../../site/data/${f}.json`, import.meta.url), 'utf8')), D = indexCore(json('core')), descs = json('desc-202701');
 const CMI = 'challenging-mass-incarceration-clinic-seminar', CMIF = 'challenging-mass-incarceration-clinic-fieldwork', RE = 'legal-assistance-reentry-clinic', NEXT = '202701';
 const state = (x) => ({ ...blank(), profile: { start: '202603', grad: '202901' }, ...x }), of = (g, t = NEXT) => P.sections(g, t, D)[0], pair = (a, b, t = '202703', s = state()) => P.clinicPair(a, t, [b], s, D);
@@ -32,9 +32,9 @@ test('only beginning two clinics is forbidden: not its own halves, nor an advanc
   const rule = D.groups.find((g) => g.title === 'Rule of Law Clinic'); assert.equal(rule.yl.from, 'fall'); assert.equal(two(rule.id, picked(CMI, CMIF)), undefined); assert.equal(two(CMI, picked(rule.id)), undefined); assert.ok(pair(CMI, rule.id, '202703')); // its second half goes on for those who began it in fall
   assert.equal(pair('local-government-in-action-san-francisco-affirmative-litigation-project', RE)?.short.startsWith('Not advised'), true);
 });
-test('the Bidding page and each clinic give the same next dates', () => {
-  const text = Object.fromEntries(situations(NEXT, { today: '2027-01-01' }))['If you want a clinic']; let june = 0, october = 0;
-  for (const o of D.offerings.filter((x) => x.t === NEXT && x.en === 'clinic' && !x.hid)) { const m = /The next chance is normally bidding for ([^,]+), (about [^.]+)\./.exec(wayIn(o, { D, state: state(), html: descs[o.crn] ?? '', today: '2027-01-01' })); if (!m) continue; /^Fall/.test(m[1]) ? june++ : october++; assert.ok(text.includes(m[2]), `${o.title}: ${m[0]}`); }
+test('each clinic gives the dates of the next bidding as the calendar has them', () => {
+  const starts = ['202703', '202801'].map((t) => +datesFor(t).find((x) => x.id === 'bidding').start.slice(8)); let june = 0, october = 0;
+  for (const o of D.offerings.filter((x) => x.t === NEXT && x.en === 'clinic' && !x.hid)) { const m = /The next chance is normally bidding for ([^,]+), (about [^.]+)\./.exec(wayIn(o, { D, state: state(), html: descs[o.crn] ?? '', today: '2027-01-01' })); if (!m) continue; /^Fall/.test(m[1]) ? june++ : october++; assert.ok(starts.some((d) => m[2].includes(` ${d} to `)), `${o.title}: ${m[0]}`); }
   assert.ok(june && october, `${june} in June, ${october} in October`);
 });
 test('the externship whose places are arranged before bidding never sends one to bidding', () => {

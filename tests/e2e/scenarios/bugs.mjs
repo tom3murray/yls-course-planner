@@ -37,7 +37,7 @@ export default {
     await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(300); assert.equal(await s.page.locator('dialog[open]').count(), 0); await b.dblclick({ delay: 20 }); await s.page.waitForTimeout(400); assert.equal(await s.page.locator('dialog[open]').count(), 1);
   },
   async 'deadlines do not move with the time zone of the device'(t) {
-    const words = []; for (const timezoneId of ['Asia/Tokyo', 'America/New_York', 'Pacific/Honolulu']) { const s = await t.open({ timezoneId }); await s.page.clock.setFixedTime(new Date('2026-10-30T03:30:00Z')); await s.goto('bid'); words.push((await t.mainText(s.page)).match(/Submit your ranked list[^.]*/)?.[0]); }
+    const words = []; for (const timezoneId of ['Asia/Tokyo', 'America/New_York', 'Pacific/Honolulu']) { const s = await t.open({ timezoneId }); await s.page.clock.setFixedTime(new Date('2026-10-30T03:30:00Z')); await s.goto(); await s.page.locator('.next-step', { hasText: /./ }).waitFor(); words.push((await t.mainText(s.page)).match(/Submit your list[^.]*/)?.[0]); }
     assert.ok(words[0]); assert.equal(new Set(words).size, 1, words.join(' | '));
   },
   async 'the record of a finished term is the final schedule'(t) { // the reported steps, then the next course list

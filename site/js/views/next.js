@@ -33,8 +33,8 @@ export function mount(el, { D, store }) {
   const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);
   function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
   const versions = (k) => async () => (await import('../components/versions.js')).versions({ store, term, edit, label, shown })[k]();
-  let stage = ''; // what one can do now, with the way to the page that says how
-  const paintStep = () => keepFocus(step, () => mountIn(step, stage && [stage, ' ', h('a', { href: '#/bid', 'data-f': 'bid' }, 'Bidding and add/drop')]), () => heading);
+  let stage = ''; // what one can do now, and by when
+  const paintStep = () => keepFocus(step, () => mountIn(step, stage && stage), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null, good = '', met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. good: they are met. met, had: the requirements now and before the last change
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again

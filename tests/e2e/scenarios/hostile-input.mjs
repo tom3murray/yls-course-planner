@@ -1,7 +1,7 @@
 import { assert, KEY, next, data, sample, nav, mainText } from '../helpers.mjs';
 
 const bad = /Something went wrong here|did not load|\bundefined\b|\[object Object\]|\bNaN\b/;
-const routes = ['', 'next', 'plan', 'courses', 'bid', 'changes', 'data', `course/${sample().group}`, `prof/${sample().prof}`];
+const routes = ['', 'next', 'plan', 'courses', 'changes', 'data', `course/${sample().group}`, `prof/${sample().prof}`];
 async function sweep(t, s, label) {
   for (const r of routes) {
     await nav(s.page, r);

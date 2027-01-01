@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { clinicSays } from '../../site/js/lib/clinics.js';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, lateChances, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, situations } from '../../site/js/lib/bids.js';
+import { KEY_DATES, phaseFor, detectMaterials, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -11,19 +11,6 @@ test('phases for Spring 2027 and an estimated term', () => {
   assert.deepEqual(['2026-10-01', '2026-10-29', '2026-11-05', '2026-12-31', '2027-01-20', '2027-03-01'].map(p), ['before', 'bidding', 'review', 'results', 'adddrop', 'done']);
   assert.equal(phaseFor('202703', '2026-12-31').estimate, true);
   assert.ok(KEY_DATES.every((x) => x.term && x.id && x.label && x.start && x.source));
-});
-test('candidates, ordering and list text', () => {
-  const s = blank(); s.sched['202701'] = { active: 0, list: [{ picks: ['1', '2'] }] }; s.interest = { g4: 'must', g3: 'maybe' };
-  const c = candidates(D, s, '202701'); assert.deepEqual(c.map((x) => x.crn).sort(), ['1', '2', '3', '4']);
-  s.bids['202701'] = { order: { limited: ['2', '1'] } };
-  const plan = bidPlan(c, bidsOf(s, '202701'));
-  assert.deepEqual(plan[0].items.map((x) => x.crn), ['2', '1']);
-  assert.match(listText(plan, 'Spring 2027'), /1\. C2 .*CRN 2/);
-  assert.deepEqual(move([1, 2, 3], 2, 0), [3, 1, 2]); assert.deepEqual(move([1, 2], 0, -1), [1, 2]);
-});
-test('every class that still takes applications is named with its day, while that day is ahead', () => {
-  const o = { t: '202701', crn: '9', en: 'permission', title: 'Policy Lab' }, text = { 9: 'Interested students should submit a statement of interest by 5:00 pm on Monday, January 11th.' };
-  assert.deepEqual(lateChances([o], text, '2027-01-11'), [{ o, day: '2027-01-11' }]); assert.deepEqual(lateChances([o], text, '2027-01-12'), []); assert.deepEqual(lateChances([o], null, '2027-01-02'), []);
 });
 test('detects materials with a short quote', () => {
   const m = detectMaterials('About the course. Course Application Information: Students should submit a statement of interest and a CV by Friday.');
@@ -83,15 +70,6 @@ test('a row says in a few words how a clinic stands, and never more than its det
   const own = 'Interested students must submit an application by 5:00 p.m. on Monday, January 11th.'; assert.equal(tag({ en: 'permission' }, own), 'Apply by January 11'); assert.match(tag({ en: 'permission' }, own, '2027-01-12'), /^Bidding over, ask/);
   const first = 'Open only to students who were enrolled in Rule of Law Clinic in the previous fall term.'; assert.equal(tag({}, first), 'Only if you were in the clinic before'); assert.match(wayIn(o('9', { en: 'clinic' }), { html: first, today: '2027-01-01' }), /^Only if you were in the clinic before/);
   assert.equal(askNow('202701', '2026-10-25'), false); assert.equal(askNow('202701', '2026-11-05'), true);
-});
-test('after the results each way bidding can have ended has its own next step, with the dates of the calendar', () => {
-  const at = (today, notice) => Object.fromEntries(situations('202701', { today, notice })), jan = at('2027-01-01', 'Waiting list offers will resume in early January.'); assert.equal(Object.keys(jan).length, 5);
-  assert.match(jan['If a class is full, or you are on its waitlist'], /^Join its waitlist if it has one\. Then wait for an email that offers you a place\. You normally have 24 hours to answer\. YLS:Courses now says: “Waiting list offers will resume[^”]*” Clinics .*add another class with a free seat, by January 26\.$/); assert.match(jan['If you want a clinic'], /the Registrar if you can add it from January 14 to 26\. Some clinics settle their students before then\. First-year students can begin clinics in spring\. The next bidding is for Fall 2027, about June 25 to July 9\. Clinics that start only in spring have theirs about October 22 to 29\.$/);
-  assert.match(at('2027-01-01', 'Waiting list offers will resume with extended response times.')['If a class is full, or you are on its waitlist'], /response times\.” It does not say how long\./);
-  assert.match(jan['If you did not bid, or need more'], /^Add any class that is open to anyone and has a free seat\. Where you need permission, ask the professor now\. YLS:Courses is for bidding .*\. Yale Hub is for adding and dropping\./); // the two sites of the school, in the Registrar's words
-  const drop = 'If a class changes, or you want to drop it'; assert.match(jan[drop], /^Before January 14, email registrar\.law@yale\.edu\. From then on, drop it on Yale Hub\. The last day is January 26\..*cannot be dropped/); assert.match(at('2027-01-20')[drop], /^Drop it on Yale Hub\. The last day is January 26\./);
-  assert.doesNotMatch(jan['If you got classes'], /Confirm/); assert.match(at('2026-12-01')['If you got classes'], /Confirm .* by December 7\./); assert.match(at('2027-01-20')['If you want a clinic'], /until January 26/); assert.doesNotMatch(at('2027-01-01', 'The server is down on Friday.')['If a class is full, or you are on its waitlist'], /server/);
-  for (const d of ['2026-10-25', '2026-11-10', '2027-02-01']) assert.deepEqual(situations('202701', { today: d }), []);
 });
 test('one asks a professor by name, and a waitlisted class never reads as if one could simply add it', () => {
   assert.equal(askWho({ en: 'clinic', prof: [] }), 'the clinic'); assert.equal(askWho({ en: 'clinic', prof: ['Ann Lee', 'Bo Ray'] }), 'Ann Lee or Bo Ray'); assert.equal(askWho({ prof: ['A B', 'C D', 'E F'] }), 'A B, C D or another of its professors');

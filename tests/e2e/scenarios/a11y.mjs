@@ -7,7 +7,7 @@ import { encodeShare, makeBackup } from '../../../site/js/lib/share.js';
 
 const { group, prof } = sample(), used = seeded();
 const [a, b] = clashingPair(), L = termLabel(next), later = '202703';
-const routes = { home: '', next: 'next', courses: 'courses', plan: 'plan', changes: 'changes', course: `course/${group}`, 'course next term': `course/${a.g}`, prof: `prof/${prof}`, profs: 'profs', 'professors of a subject': 'profs/criminal-law', bid: 'bid', data: 'data', evals: 'evals', about: 'about' };
+const routes = { home: '', next: 'next', courses: 'courses', plan: 'plan', changes: 'changes', course: `course/${group}`, 'course next term': `course/${a.g}`, prof: `prof/${prof}`, profs: 'profs', 'professors of a subject': 'profs/criminal-law', data: 'data', evals: 'evals', about: 'about' };
 const links = async () => ({ 'shared schedule': 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [a.crn, b.crn], name: 'A' }), 'shared plan': 's/' + await encodeShare({ kind: 'plan', start: used.profile.start, grad: used.profile.grad, plan: used.plan, profile: used.profile }) });
 const focus = (page) => page.evaluate(() => { const e = document.activeElement; return `${e.localName}: ${(e.getAttribute('aria-label') ?? e.textContent).trim()}`; });
 const press = async (page, ...keys) => { for (const k of keys) await page.keyboard.press(k); };
@@ -75,7 +75,7 @@ export default {
   },
   async 'a new page takes the focus to its heading, and Back to the link that was left'(t) {
     const s = await t.open({ state: seeded() }), p = s.page; await s.goto('');
-    for (const [link, h1, title] of [['Courses', `${L} classes`], ['What changed', `What changed in ${L}`], ['Schedule', `${L} schedule`], ['Long term', 'All YLS courses'], ['My plan', 'My plan']]) {
+    for (const [link, h1, title] of [['Courses', `${L} classes`], ['Catalog changes', `Changes to ${L} classes`], ['Schedule', `${L} schedule`], ['Long term', 'All YLS courses'], ['My plan', 'My plan']]) {
       await p.locator('.top').getByRole('link', { name: link, exact: true }).focus(); await press(p, 'Enter'); await p.waitForFunction((x) => document.activeElement.localName === 'h1' && document.activeElement.textContent === x, h1);
       assert.match(await p.title(), new RegExp('^' + (title ?? h1))); assert.equal(await p.locator('.tabs a[aria-current=page]:visible').count(), 1, 'one tab is current');
     }
@@ -120,12 +120,6 @@ export default {
     await nav(p, 'courses'); await tabTo(p, /^button: Filters/); await press(p, 'Enter'); await press(p, 'Tab'); assert.match(await focus(p), /^button: .*Any domain/); await tabTo(p, /^button: .*Any requirement/); await press(p, 'Enter'); await press(p, 'Tab'); await press(p, 'Space'); assert.ok(await p.locator('#f-req').isVisible()); await press(p, 'Escape'); await p.waitForTimeout(200); assert.equal(await p.getByRole('button', { name: /^Remove filter/ }).count(), 1);
     await tabTo(p, /^button: Remove filter/); await press(p, 'Enter'); await p.waitForTimeout(150); assert.match(await focus(p), /^button: Filters/);
   },
-  async 'without a mouse: leave a class out of the bid list and put it back'(t) {
-    const s = await t.open({ state: seeded() }), p = s.page; await p.clock.setFixedTime(new Date(data.nextTerm.code.slice(0, 4) - 1 + '-10-01T16:00:00Z')); await s.goto('bid');
-    const out = p.getByRole('button', { name: /^Leave out of this list/ }), n = await out.count(); assert.ok(n > 1, 'the list is open for ranking'); await out.first().focus(); await press(p, 'Enter'); await p.waitForTimeout(150);
-    assert.equal(await out.count(), n - 1); assert.match(await focus(p), /^button: Leave out/); await tabTo(p, /^button: Put back/); await press(p, 'Enter'); await p.waitForTimeout(150); assert.equal(await out.count(), n); assert.match(await focus(p), /^button: Leave out/);
-    for (const m of await audit.semantics(p)) t.note(m);
-  },
   async 'high contrast: the current place, tab and choice stand out without our colors'(t) {
     const s = await t.open({ state: seeded(), forcedColors: 'active' }), p = s.page; await s.goto('next'); await p.getByRole('button', { name: /^Filters/ }).click(); await p.getByRole('button', { name: 'No class on Friday' }).click();
     const bg = (sel) => p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
@@ -138,9 +132,7 @@ export default {
   async 'a control that does its work and goes away hands the focus on'(t) { // found by tests/e2e/monkey.mjs
     const st = { ...seeded(), plans: { active: 0, list: [{ name: 'My plan', plan: null }, { name: 'Old idea', plan: {} }] } }, s = await t.open({ state: st }), p = s.page, mine = st.sched[next].list[0].picks, wide = nextOfferings.find((o) => o.u2 && o.m.length && !mine.includes(o.crn)), row = p.locator(`.crow[data-id="${next}-${wide.crn}"]`);
     const kept = async (what, re = /^(?!body)/) => { await p.waitForTimeout(200); assert.match(await focus(p), re, what); }, shut = async () => { await press(p, 'Escape'); await p.waitForFunction(() => !history.state?.dlg); };
-    let free; const texts = new Promise((r) => { free = r; }); await p.route(`**/desc-${next}.json`, async (r) => { await texts; await r.continue(); }); // slow descriptions
-    await s.goto('about'); await nav(p, 'bid'); assert.match(await focus(p), /^h1/); free(); await p.getByText('Reading course descriptions').waitFor({ state: 'detached' }); await kept('the bid list drawn again', /^h1: Bidding/);
-    await nav(p, 'next/q=' + wide.crn); await row.locator('.cadd').click(); const ask = p.getByRole('dialog'); await p.waitForTimeout(300); if (await ask.count()) { await p.keyboard.press('Escape'); await ask.waitFor({ state: 'detached' }); } await row.locator('.offer-title').click(); const d = p.getByRole('dialog'); await d.locator('.unit-pick').focus(); await d.locator('.unit-pick').selectOption({ index: 1 }); await kept('units in the details', /^select/); await shut();
+    await s.goto('about'); await nav(p, 'next/q=' + wide.crn); await row.locator('.cadd').click(); const ask = p.getByRole('dialog'); await p.waitForTimeout(300); if (await ask.count()) { await p.keyboard.press('Escape'); await ask.waitFor({ state: 'detached' }); } await row.locator('.offer-title').click(); const d = p.getByRole('dialog'); await d.locator('.unit-pick').focus(); await d.locator('.unit-pick').selectOption({ index: 1 }); await kept('units in the details', /^select/); await shut();
     await nav(p, 'plan'); await p.getByRole('button', { name: /^Add a course to Fall/ }).first().click(); await d.getByRole('button', { name: 'Show more' }).click(); await kept('Show more', /^button: Add /); await shut();
     await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('button', { name: 'Delete My plan' }).click(); await kept('Delete My plan', /^h1/);
     await nav(p, ''); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Try another version' }).click(); await d.getByRole('button', { name: 'Start empty' }).click(); await kept('Start empty'); await p.getByRole('button', { name: /^Schedule A, / }).click(); await kept('the empty schedule goes when another is opened');

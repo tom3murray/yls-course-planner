@@ -13,9 +13,9 @@ export function seats(ctx, { heading, says }) {
   const { D, store, term, left } = ctx, { id } = phaseFor(term, yaleDay()), late = id === 'results' || id === 'adddrop', marks = () => store.get().bids[term]?.status ?? {}, was = new Set(), missed = h('ul.next-missed', { role: 'list', 'aria-label': 'Not on this schedule' });
   const act = (fn, said) => { const undo = store.update('schedule', fn); toast(said + left(), { label: 'Undo', onClick: undo }); };
   function set(o, v) { was[marks()[o.crn] === 'wait' ? 'add' : 'delete'](o.crn); // was: waitlisted until now, and so again with "Put back"
-    // "Not in" takes the class off the schedule, and the line under My classes has the way to a replacement
+    // "Not in" takes the class off the schedule, and the line under My classes has the way back
     const change = (s) => setResult(s, D, o, v); if (v !== 'out') { store.update('schedule', change); return announce(says()); }
-    act(change, offText(o, store.get())); const next = missed.querySelector(`[data-f="mr${o.crn}"]`);
+    act(change, offText(o, store.get())); const next = missed.querySelector(`[data-f="mb${o.crn}"]`);
     next?.scrollIntoView({ block: 'center' }); (next ?? heading).focus({ preventScroll: true }); // in sight, and clear of the message
   }
   const back = (fn, said) => { act(fn, said); if (!missed.contains(document.activeElement)) (missed.querySelector('button,a') ?? heading).focus({ preventScroll: true }); };
@@ -35,9 +35,8 @@ export function seats(ctx, { heading, says }) {
     /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */
     foot(mine) {
       const x = store.schedOf(term), m = marks(), swap = store.get().bids[term]?.swap ?? {}, all = (x.list[x.active].out ?? []).map((c) => D.offering.get(term + '-' + c)).filter(Boolean), half = (o) => /fieldwork/i.test(o.title) && all.some((y) => halvesWith(y, all).includes(o));
-      const l = all.filter((o) => !half(o) && (m[o.crn] === 'wait' || !x.list[x.active].picks.includes(swap[o.crn]))); missed.hidden = !l.length; // one that was replaced and is lost stands under Bidding only
+      const l = all.filter((o) => !half(o) && (m[o.crn] === 'wait' || !x.list[x.active].picks.includes(swap[o.crn]))); missed.hidden = !l.length; // one that another class replaced needs no line
       mountIn(missed, l.map((o) => { return h('li', h('p', m[o.crn] === 'wait' ? 'Waitlisted: ' : 'Not in: ', h('button.offer-title', { type: 'button', 'data-f': 'm' + o.crn, onClick: () => openOffering(o, ctx) }, o.title), halvesWith(o, all).length > 0 && ' and its fieldwork'),
-        !x.list[x.active].picks.includes(swap[o.crn]) && h('a', { href: '#/bid/' + o.crn, 'data-f': 'mr' + o.crn, 'aria-label': `Find a replacement for ${o.title}` }, 'Find a replacement'),
         h('button.btn.link', { type: 'button', 'data-f': 'mb' + o.crn, 'aria-label': `Put back ${o.title}`, onClick: () => back((s) => setResult(s, D, o, m[o.crn] === 'wait' || was.has(o.crn) ? 'wait' : null), `${o.title} is back on your schedule`) }, 'Put back'), // still on its waitlist
         h('button.btn.icon-btn', { type: 'button', 'data-f': 'mx' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => back((s) => forget(s, D, o), `${o.title} removed`) }, icon('x'))); }));
       return [l.length > 0 && missed, late && mine.some((o) => !m[o.crn]) && h('p.next-held', 'We cannot see who has a seat. ', h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), ' shows yours after you sign in.'),

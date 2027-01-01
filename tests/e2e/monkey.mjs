@@ -26,7 +26,7 @@ function inPage(KEY) {
     name: (e) => `${e.localName} "${(e.getAttribute('aria-label') ?? (e.labels?.[0] ?? e).textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)}"`,
     controls: (sel = 'button,a[href],select,summary,input:not([type=file]),textarea,[role=button]') => [...top().querySelectorAll(sel)].filter((e) => seen(e) && !e.disabled && e.ariaDisabled !== 'true' && e.target !== '_blank' && !cut(e) && !e.closest('.skip,.data-wipe')),
     async load() { const [store, data, schedule, planops, nextterm, format, dom] = await Promise.all(['store', 'data', 'schedule', 'planops', 'nextterm', 'format', 'dom'].map((f) => import(new URL(`js/lib/${f}.js`, document.baseURI)))); m.lib = { store, data, schedule, planops, nextterm, format, dom }; },
-    // What is saved, without what is only bookkeeping: empty schedules, finished terms closed, the time of the last look at What changed, how one likes schedules to be built.
+    // What is saved, without what is only bookkeeping: empty schedules, finished terms closed, the time of the last look at Catalog changes, how one likes schedules to be built.
     saved() {
       const s = m.lib.store.migrate(JSON.parse(localStorage.getItem(KEY) ?? 'null')), { sched = {}, prefs = {}, plan, plans, ...rest } = s, board = (p) => Object.fromEntries(Object.entries(p ?? {}).filter(([, l]) => l.length)), { changes, suggest, share, ...own } = prefs;
       const terms = Object.entries(sched).filter(([, x]) => x.active || x.list.some((l, i) => l.picks.length || l.open || l.name !== 'ABC'[i])).map(([t, { g, c, done, ...x }]) => [t, x]);
@@ -88,7 +88,7 @@ function student(rnd) {
   return k === 4 ? { ...s, plans: { active: 0, list: [{ name: 'My plan', plan: null }, { name: 'Clerkship', plan: { [later[0]]: free.slice(2, 5).map((g) => ({ g })) } }] } } : s;
 }
 const WORDS = ['crim', 'con law', 'tax', 'clinic', 'antitrust', 'pr', 'zzzz', 'ip', 'smi', 'death penalty', 'law', 'é', '100%', "o'", 'property', 'a&b=c', '/'];
-const ROUTES = ['', 'next', 'plan', 'courses', 'changes', 'bid', 'profs', 'data', 'about', 'next/pr', 'next/small', 'courses/exp', 'courses/plan=in', 'courses/size=small&kind=clinic', 'nowhere'];
+const ROUTES = ['', 'next', 'plan', 'courses', 'changes', 'profs', 'data', 'about', 'next/pr', 'next/small', 'courses/exp', 'courses/plan=in', 'courses/size=small&kind=clinic', 'nowhere'];
 
 async function walk(browser, base, seed) {
   const rnd = random(seed * 7919), some = (l) => l[Math.floor(rnd() * l.length)], chance = (p) => rnd() < p;

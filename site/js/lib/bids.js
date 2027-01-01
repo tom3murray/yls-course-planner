@@ -1,15 +1,8 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
-import * as planops from './planops.js';
 import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
-import { get, picksOf } from './store.js';
+import { get } from './store.js';
 import { coursesIn, missingPre } from './relations.js';
 
-export const CATS = [
-  { id: 'limited', label: 'Limited seats', help: 'By default, filled by rank, then to final-year students first. A course description can set different rules.' },
-  { id: 'permission', label: 'Professor’s permission', help: 'The professor chooses. They may use your rank as a factor and may ask for extra materials.' },
-  { id: 'clinic', label: 'Clinics', help: 'If the clinic asks for materials, it chooses and may use your rank. Otherwise seats go by rank, then to final-year students first.' },
-  { id: 'open', label: 'Open to anyone', help: 'These may still have a cap. They are filled after permission and clinic results.' },
-];
 const S27 = 'https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf';
 const BULLETIN = 'https://law.yale.edu/study-law-yale/academic-calendar-resources/2026-2027-academic-calendar';
 const F26 = 'Office of the Registrar, Course Selection slides, Fall 2026';
@@ -71,8 +64,6 @@ function readDeadline(html, term) {
 }
 /** That day, while it is still ahead. */
 export const stillOpen = (o, html, today = yaleDay()) => { const d = ownDeadline(html, o.t); return d && d >= today ? d : null; };
-/** Every class of a term that takes applications after bidding, the first day first: [{o, day}]. texts: {crn: description}. */
-export const lateChances = (list, texts, today = yaleDay()) => list.filter((o) => !o.hid && texts?.[o.crn]).map((o) => ({ o, day: stillOpen(o, texts[o.crn], today) })).filter((x) => x.day).sort((a, b) => a.day.localeCompare(b.day));
 const ONLY_BEFORE = /\b(?:have (?:already )?completed|who completed|continuing|returning|prerequisite)\b/i, FOR_NEW = /\bnew (?:students|applicants)\b|\b(?:preference|priority) (?:is |will be )?given to [^.]*\bprevious(?:ly)?\b/i; // a preference for those who were in it shuts nobody out
 /** When a clinic that is closed now normally takes new students again: the next term whose season it ran in lately, and for a yearlong clinic the season it starts in. null when our record shows none. */
 function nextChance(o, D) {
@@ -91,18 +82,6 @@ export function gate(o, html) {
 export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the professor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };
 /** Does the description count coming to the first class when a place opens for someone on the waitlist? */
 export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
-/** Once results are out: what to do now, for each way bidding can have ended. [[who, what]], where "YLS:Courses" and "the Registrar" are links on the page. [] at any other time. */
-export function situations(term, { notice = '', today = yaleDay() } = {}) {
-  const { id, add } = stageOf(term, today); if (id !== 'results' && id !== 'adddrop') return [];
-  const confirm = datesFor(term).find((x) => x.id === 'confirm'), next = nextTermCode(term), after = nextTermCode(next), [again, later] = [next, after].map((t) => datesFor(t).find((x) => x.id === 'bidding')), now = id === 'results';
-  return [
-    ['If you got classes', `YLS:Courses shows them after you sign in. Put those on your schedule here first.${today <= confirm.start ? ` Confirm any marked “cannot be dropped” by ${dayOf(confirm)}.` : ''}`],
-    ['If a class is full, or you are on its waitlist', `Join its waitlist if it has one. Then wait for an email that offers you a place. You normally have 24 hours to answer.${/wait/i.test(notice) ? ` YLS:Courses now says: “${notice}”${/response time/i.test(notice) ? ' It does not say how long.' : ''}` : ''} Clinics and some classes with limited seats keep their own waitlists, so ask there. Until you get in, add another class with a free seat, by ${dayOf(add, add.end)}.`],
-    ['If you did not bid, or need more', 'Add any class that is open to anyone and has a free seat. Where you need permission, ask the professor now. YLS:Courses is for bidding and shows free seats. Yale Hub is for adding and dropping. This site cannot see seats.'],
-    ['If you want a clinic', `Ask its professors now if a place is still free, and the Registrar if you can add it ${now ? `from ${spanOf(add)}. Some clinics settle their students before then` : `until ${dayOf(add, add.end)}`}. First-year students can begin clinics in spring. The next bidding is for ${termLabel(next)}, ${spanOf(again)}. Clinics that start only in ${seasonOf(after)} have theirs ${spanOf(later)}.`],
-    ['If a class changes, or you want to drop it', `${now ? `Before ${dayOf(add)}, email registrar.law@yale.edu. From then on, drop it` : 'Drop it'} on Yale Hub. The last day is ${dayOf(add, add.end)}. Tell the professor and the Registrar too, unless the class is open to anyone. You cannot drop one marked “cannot be dropped”.`],
-  ];
-}
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
 /** Did the student take the first half of a yearlong course, or the clinic that an advanced one goes on from, in an earlier term? */
@@ -150,33 +129,6 @@ export function seatStep(o, id, status, how = '', html) {
   const apply = /application/i.test(how); return o.en === 'limited' ? 'Rank it when you bid' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
-const RANK = { must: 0, want: 0, maybe: 0 };
-const takenBy = (state, D) => planops.takenMap?.(state, D) ?? new Map();
-// Scheduled, planned or ranked sections that are no longer in the catalog.
-export function cancelled(D, state, term) {
-  const here = new Set((D.byTerm.get(term) ?? []).map((o) => String(o.crn)));
-  return [...new Set([...picksOf(term, undefined, state), ...Object.keys(bidsOf(state, term).status)].map(String))].filter((c) => !here.has(c));
-}
-// Picks from the active schedule, then courses marked must or want (first listed section).
-export function candidates(D, state, term) {
-  const all = (D.byTerm.get(term) ?? []).filter((o) => !o.hid), byCrn = new Map((D.byTerm.get(term) ?? []).map((o) => [o.crn, o]));
-  const out = picksOf(term, undefined, state).map((c) => byCrn.get(String(c))).filter(Boolean);
-  const have = new Set([...out.map((o) => o.g), ...takenBy(state, D).keys()]);
-  for (const [g] of Object.entries(state.interest).filter(([, v]) => v in RANK).sort((a, b) => RANK[a[1]] - RANK[b[1]])) {
-    const o = all.find((x) => x.g === g);
-    if (o && !have.has(g)) { out.push(o); have.add(g); }
-  }
-  // Courses the student added from a replacement list and then marked stay listed.
-  for (const c of Object.keys(bidsOf(state, term).status)) { const o = byCrn.get(c); if (o && !out.includes(o)) out.push(o); }
-  return out;
-}
-export function bidPlan(list, bids) {
-  return CATS.map((c) => {
-    const order = bids.order[c.id] ?? [], pos = (o) => { const i = order.indexOf(o.crn); return i < 0 ? Infinity : i; };
-    return { ...c, items: list.filter((o) => (o.en in { limited: 1, permission: 1, clinic: 1 } ? o.en : 'open') === c.id && !bids.skip[o.crn]).map((o, i) => [o, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map((x) => x[0]) };
-  });
-}
-export const move = (arr, from, to) => { const a = [...arr]; if (from < 0 || to < 0 || to >= a.length) return a; a.splice(to, 0, ...a.splice(from, 1)); return a; };
 const WANTS = [['statement', /statement|short paragraph|brief paragraph|paragraph (about|of|explaining)/i], ['resume or CV', /r[eé]sum[eé]|\bC\.?V\b\.?/i], ['application', /submit (an? )?application|application materials|\binterview\b/i], ['writing sample', /writing sample/i], ['transcript', /transcript/i]];
 // Looks for extra materials in a description. Returns {needs:[...], quote} or null. A detection, not a listing.
 export function detectMaterials(text) {
@@ -202,9 +154,4 @@ export function asksFor(html) {
     out.push((t.slice(0, end) + more).replace(/\b(?:their|your) (?:resumes|CVs)\b/gi, 'a resume').replace(/\b(?:their|your) /g, 'a ').replace('a copy of a resume', 'a resume'));
   }
   return out.join(', and ');
-}
-export function listText(plan, termName) {
-  const out = [`My YLS course selections, ${termName}`];
-  for (const c of plan) if (c.items.length) out.push('', c.label, ...c.items.map((o, i) => `${i + 1}. ${o.title} (${o.prof.join(', ') || 'professor not posted'}), section ${o.sec}, CRN ${o.crn}`));
-  return out.join('\n');
 }
