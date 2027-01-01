@@ -1,13 +1,14 @@
-// #/changes: what changed in next term's classes, newest first. The student's own classes come before the rest.
+// #/changes: what changed in next term's classes. The student's own classes and planned courses come first, then everyone's, the changes that matter most first.
 import { h, icon, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
+import { stageLine } from '../lib/bids.js';
 import { termLabel } from '../lib/format.js';
+import { ROOM, roomOf, whereInPlan } from '../lib/planops.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
-import { loadChanges, logReadAt, matcher, isNew, visit, describe, courseHref, kindOf, tagOf, dayOf, KINDS } from '../lib/changes.js';
+import { loadChanges, logReadAt, matcher, isNew, visit, describe, courseHref, kindOf, byWeight, tagOf, dayOf, quiet, KINDS } from '../lib/changes.js';
 
-const PAGE = 60, MANY = 25, noYear = (s) => s.replace(`, ${new Date().getFullYear()}`, '');
-
+const PAGE = 5, MANY = 25, n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 export async function mount(el, { D, store }) {
   const term = termLabel(D.next), fresh = D.freshness, title = h('h1', `What changed in ${term}`);
   let all, logAt;
@@ -15,61 +16,73 @@ export async function mount(el, { D, store }) {
     console.warn(e);
     mountIn(el, h('div.page.changes-page', title, h('p', 'The list of changes did not load. Check your connection, then reload.'))); return;
   }
-  const compared = ` We also compare the course list itself, last checked ${ago(D.checkedAt)}, so changes still appear here.`;
-  const seen = visit(store, all, D), oldest = all.at(-1);
+  const seen = visit(store, all, D), fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
-  const late = !logAt || Date.now() - Date.parse(logAt) > 864e5;
+  const late = !logAt || Date.now() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
   const notes = [
-    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'}${compared}`),
+    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} We also compare the course list itself, last checked ${ago(D.checkedAt)}, so changes still appear here.`),
     fresh.note && h('p.changes-notice', fresh.note),
-    ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${t.count} course${t.count === 1 ? '' : 's'} so far. You can plan with it here once most courses are listed.`)),
+    ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`)),
     D.notice && h('p.changes-notice', h('strong', 'Notice from YLS:Courses: '), D.notice)];
-  const short = (iso) => noYear(dayOf(iso)).replace(/^\w+, /, '');
-  // When YLS last changed something, and how fresh that is, before anything else.
-  const asOf = h('p.muted.changes-asof', all.length > 0 && `YLS last changed a class on ${noYear(dayOf(all[0].at))}.`, !late && ` We checked ${ago(logAt)}.`);
+  const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
+  const next = !/^Add\/drop ended/.test(stage) && h('p', stage, ' ', h('a', { href: '#/bid' }, 'Bidding and add/drop'));
   if (!all.length) {
-    mountIn(el, h('div.page.changes-page', title, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), asOf, h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), notes));
+    mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notes));
     return;
   }
 
-  // The student's schedules that hold classes, so that the page can say which ones it looked at.
-  const mySchedules = () => store.shownScheds(D.next).filter((i) => store.picksOf(D.next, i).length), many = () => store.shownScheds(D.next).length > 1, named = () => mySchedules().map((i) => store.schedLabel(D.next, i)).join(' and ').replace(/ and (?=.* and )/, ', ');
-  const holds = (e) => many() && mySchedules().filter((i) => store.picksOf(D.next, i).includes(String(e.crn))).map((i) => store.schedLabel(D.next, i)).join(', ');
-  let limit = PAGE; const someOld = seen && all.some((e) => !isNew(e, seen)); // when everything is new, a mark on each says nothing
+  // What is the student's: the classes on their schedules, then the courses of their plan, "Want to take" included.
+  const mySchedules = () => store.shownScheds(D.next).filter((i) => store.picksOf(D.next, i).length), many = () => mySchedules().length > 1;
+  const holds = (e) => mySchedules().filter((i) => store.picksOf(D.next, i).includes(String(e.crn))).map((i) => store.schedLabel(D.next, i)).join(', ');
   const classOf = (e) => (e.crn ? D.offering.get(`${e.t}-${e.crn}`) : null);
-  const text = new Map(all.map((e) => { const o = classOf(e); return [e, ' ' + norm([e.title, describe(e), tagOf(e), e.crn, o?.num, ...(o?.prof ?? [])].filter(Boolean).join(' '))]; }));
-  const redraw = () => { limit = PAGE; draw(); }, list = h('div.changes-list'), top = h('div.changes-list');
-  const count = (k) => all.filter((e) => !k || kindOf(e) === k).length;
-  const kind = h('select.input', { 'aria-label': 'Kind of change', onChange: redraw }, KINDS.filter(([k]) => count(k)).map(([value, label]) => h('option', { value }, `${label} (${count(value)})`)));
-  const query = h('input.input', { type: 'search', 'aria-label': 'Search the changes', placeholder: 'Search by class or professor', onInput: redraw });
-  const status = h('p.sr-only', { role: 'status' });
+  /** Each entry that is theirs -> {why, text}. */
+  function own() {
+    const why = matcher(store.get(), D), out = new Map();
+    for (const e of all) {
+      const w = why(e), at = w === 'pick' || w === 'section' ? null : e.g && whereInPlan(e.g);
+      if (w === 'pick') out.set(e, { why: w, text: many() ? holds(e) : 'On your schedule' });
+      else if (w === 'section') out.set(e, { why: w, text: 'Another section of a class on your schedule' });
+      else if (at?.want) out.set(e, { why: 'interest', text: `On your list “${ROOM}”` });
+      else if (at?.term > D.next && !at.taken) out.set(e, { why: 'plan', text: `In your plan for ${termLabel(at.term)}` });
+    }
+    return out;
+  }
+  function counts() {
+    const s = store.get(), picks = new Set(mySchedules().flatMap((i) => store.picksOf(D.next, i))), on = new Set([...picks].map((c) => D.offering.get(`${D.next}-${c}`)?.g)), plan = new Set([...Object.entries(s.plan).flatMap(([t, l]) => (t >= D.next ? l : [])), ...roomOf(s, D)].map((e) => e.g).filter((g) => g && !on.has(g)));
+    return { picks: picks.size, plan: plan.size };
+  }
+  const now = h('div.changes-now', next, notes), text = new Map(all.map((e) => { const o = classOf(e); return [e, ' ' + norm([e.title, describe(e), tagOf(e), e.crn, o?.num, ...(o?.prof ?? [])].filter(Boolean).join(' '))]; }));
+  const list = h('div'), whole = new Set(); // whole: the kinds shown to the end
+  const query = h('input.input', { type: 'search', 'aria-label': 'Search the changes', placeholder: 'Search by class or professor', onInput: () => draw() }), status = h('p.sr-only', { role: 'status' });
 
   function row(e, mine) {
     const o = classOf(e), href = courseHref(e, D);
     // A link, so that a long name wraps like text. It opens the class here; in a new tab it opens the course page.
     const show = (ev) => { if (!o || ev.metaKey || ev.ctrlKey || ev.shiftKey || (ev.type === 'click' && String(getSelection()))) return; ev.preventDefault(); openOffering(o, { D, store }); };
-    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), sub = [mine && short(e.at), e.t !== D.next && termLabel(e.t), mine && holds(e)].filter(Boolean).join(', ');
-    return h('li' + (o ? '.is-open' : ''), { onClick: show },
-      h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, ' ', describe(e)), sub && h('p.muted.small', sub));
+    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), sub = [mine?.text, e.t !== D.next && e.field !== 'term' && termLabel(e.t), dayOf(e.at)].filter(Boolean).join(', ');
+    return h('li' + (o ? '.is-open' : ''), { onClick: show }, h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, ' ', describe(e)), h('p.muted.small', sub));
   }
   function draw() {
-    const why = matcher(store.get(), D), words = norm(query.value).split(' ').filter(Boolean);
-    const found = all.filter((e) => (!kind.value || kindOf(e) === kind.value) && words.every((w) => text.get(e).includes(' ' + w)));
-    const mine = found.filter((e) => why(e) === 'pick'), rest = found.filter((e) => !mine.includes(e) && e.field !== 'desc'), texts = found.filter((e) => !mine.includes(e) && e.field === 'desc'), days = new Map();
-    for (const e of rest.slice(0, limit)) { const d = dayOf(e.at); if (!days.has(d)) days.set(d, []); days.get(d).push(e); }
-    status.textContent = `${found.length} ${found.length === 1 ? 'change' : 'changes'}`;
-    const chose = Object.values(store.get().sched[D.next]?.list ?? {}).some((l) => l.picks.length), plain = !kind.value && !words.length;
-    mountIn(top,
-      mine.length > 0 && h('section.changes-mine', h('h2', `On ${many() ? named() : 'your schedule'}`), h('ul', mine.map((e) => row(e, true)))),
-      !mine.length && chose && plain && h('p.changes-none', icon('check'), `None of the classes on ${many() ? named() : 'your schedule'} changed${oldest ? ` since ${short(oldest.at)}` : ''}.`));
+    const words = norm(query.value).split(' ').filter(Boolean), ours = own(), has = counts(), since = dayOf(all.at(-1).at);
+    const found = all.filter((e) => words.every((w) => text.get(e).includes(' ' + w))), mine = found.filter((e) => ours.has(e)).map((e) => ({ ...e, why: ours.get(e).why, e })).sort((a, b) => (a.field === 'desc') - (b.field === 'desc') || byWeight(a, b)).map((x) => x.e), rest = found.filter((e) => !ours.has(e));
+    const still = [has.picks && !mine.some((e) => ours.get(e).why === 'pick') && `your ${n(has.picks, 'class', 'classes')}`, has.plan && !mine.some((e) => /plan|interest/.test(ours.get(e).why)) && `the ${n(has.plan, 'course')} in your plan`].filter(Boolean).join(' or ');
+    status.textContent = words.length ? n(found.length, 'change') : '';
+    const kinds = KINDS.map(([k, label]) => [k, label, rest.filter((e) => (e.field === 'desc' ? 'desc' : kindOf(e)) === k)]).filter((x) => x[2].length);
+    const part = ([k, label, l]) => {
+      if (k === 'desc') return h('section', h('h3', label), h('p', [...new Map(l.map((e) => [e.title, e])).values()].map((e, i) => { const href = courseHref(e, D); return [i ? ', ' : '', href ? h('a', { href }, e.title) : e.title]; })));
+      const cut = !whole.has(k) && !words.length && l.length > PAGE + 2 ? PAGE : l.length, ul = h('ul', l.slice(0, cut).map((e) => row(e)));
+      return h('section', h('h3', label), h('div', ul, cut < l.length && h('button.btn.link', { type: 'button', 'aria-label': `Show all ${l.length}: ${label}`, onClick: (ev) => { whole.add(k); ev.currentTarget.remove(); ul.append(...l.slice(cut).map((e) => row(e))); const li = ul.children[cut]; li.tabIndex = -1; li.focus(); } }, `Show all ${l.length}`)));
+    };
     mountIn(list,
-      !found.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { kind.value = ''; query.value = ''; redraw(); query.focus(); } }, 'Show all changes')),
-      [...days].map(([d, l]) => h('section', h('h2', noYear(d)), h('ul', l.map((e) => row(e))))),
-      rest.length > limit && h('button.btn', { type: 'button', onClick: () => { const was = list.querySelectorAll('li').length; limit += PAGE; draw(); const li = list.querySelectorAll('li')[was]; if (li) { li.tabIndex = -1; li.focus(); } } }, `Show older changes (${rest.length - limit})`),
-      texts.length > 0 && h('section.changes-texts', h('h2', 'New descriptions'), h('p.muted', [...new Map(texts.map((e) => [e.title, e])).values()].map((e, i) => { const href = courseHref(e, D); return [i ? ', ' : '', href ? h('a', { href }, e.title) : e.title]; }))));
+      (has.picks > 0 || has.plan > 0) && (mine.length > 0 || !words.length) && h('section.changes-mine', h('h2', 'Your classes and plan'),
+        h('div', still && !words.length && h('p.changes-none', icon('check'), `No change to ${still} since ${since}.`), mine.length > 0 && h('ul', mine.map((e) => row(e, ours.get(e)))))),
+      !words.length && !has.picks && !has.plan && h('p', 'Changes to your own classes will stand here first, once you have some on your schedule or in your plan.'),
+      !words.length && now,
+      !found.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { query.value = ''; draw(); query.focus(); } }, 'Show all changes')),
+      found.length > 0 && (kinds.length > 0 || !words.length) && [h('h2', has.picks || has.plan ? 'All other classes' : 'All classes'), !words.length && quiet(all) && h('p', quiet(all)), kinds.map(part)]);
   }
-  mountIn(el, h('div.page.changes-page', title, asOf, top, notes, all.length >= MANY && h('div.changes-filters', query, kind), status, list));
-  draw();
-  const off = store.subscribe((_, what) => { if (/schedule|undo|import|other tab/.test(what)) draw(); });
+  mountIn(el, h('div.page.changes-page', title, asOf, all.length >= MANY && h('div.changes-filters', query), status, list));
+  list.className = 'changes-list'; draw();
+  const off = store.subscribe((_, what) => { if (what !== 'changes seen') draw(); });
   return { unmount: off };
 }

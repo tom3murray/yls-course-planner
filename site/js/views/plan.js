@@ -7,6 +7,7 @@ import * as N from '../lib/nextterm.js';
 import { teachers } from '../lib/profhist.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { sizeBrief, sizeIn } from '../lib/usual.js';
+import { keptLine } from '../lib/copied.js';
 import { missingPre, repeatOf, sameWords } from '../lib/relations.js';
 import { audit, ONE_OF, paperRecord } from '../lib/requirements.js';
 import { dragOn } from '../components/plandrag.js';
@@ -319,7 +320,7 @@ export function mount(el, { D, store }) {
       h('div.plan-actions.no-print', undoer, oldPlans(), !phone && [printIt(), share()])),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
     word && h('p.plan-word', { 'data-tone': word.tone }, icon(word.tone === 'ok' ? 'check' : 'warn'), h('div', word.lead ?? word.text, word.more && h('details', { open: wordOpen, onToggle: (e) => { wordOpen = e.currentTarget.open; } }, h('summary', { 'data-f': 'top|word' }, 'More about this'), word.more))),
-    h('div.plan-main', reqs.el, h('div.plan-terms', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, fold && h('button.btn.link.plan-past.no-print', { type: 'button', 'data-f': 'top|past', onClick: () => { past = true; render(); page.querySelector('.plan-board h2').focus(); } }, `Show ${count(gone.length, 'finished term')}`, icon('down')), years.map((y) => h('section.plan-year' + (fold && y.terms.every((t) => t < D.next) ? '.is-folded' : ''), h('h2', { tabindex: '-1' }, y.label), y.terms.map((t) => { const x = column(t, all, rows.get(t) ?? [], step); if (fold && t < D.next) x.classList.add('is-folded'); return x; })))), room(all), h('p.plan-kept.no-print', 'Saved only in this browser. ', h('a', { href: '#/data/backup', 'data-f': 'top|keep' }, 'Keep a copy')), phone && h('p.plan-share.no-print', share()))));
+    h('div.plan-main', reqs.el, h('div.plan-terms', h('div.plan-board', { style: { '--n': String(Math.min(4, years.length)) } }, fold && h('button.btn.link.plan-past.no-print', { type: 'button', 'data-f': 'top|past', onClick: () => { past = true; render(); page.querySelector('.plan-board h2').focus(); } }, `Show ${count(gone.length, 'finished term')}`, icon('down')), years.map((y) => h('section.plan-year' + (fold && y.terms.every((t) => t < D.next) ? '.is-folded' : ''), h('h2', { tabindex: '-1' }, y.label), y.terms.map((t) => { const x = column(t, all, rows.get(t) ?? [], step); if (fold && t < D.next) x.classList.add('is-folded'); return x; })))), room(all), h('p.plan-kept.no-print', keptLine()), phone && h('p.plan-share.no-print', share()))));
     const n = list(ROOM).length; if (asked && n) toast(`Your ${count(n, 'course')} ${n === 1 ? 'is' : 'are'} in ${P.ROOM}.`, { label: 'Show', onClick: () => { const x = page.querySelector('.plan-room h2'); x?.scrollIntoView({ block: 'start' }); x?.focus({ preventScroll: true }); } }); asked = false;
     if (had && !document.querySelector('dialog[open]')) (named(key) ?? page.querySelector('h1')).focus({ preventScroll: true }); // what was pressed may be gone, such as Delete this plan
   }

@@ -33,6 +33,13 @@ export function reopened(was, now) {
   const e = now.find((i) => i.id === 'exp'), e0 = old.get('exp'), less = e?.status === 'short' && e0?.status === 'short' && e.have + e.planned < e0.have + e0.planned && `${nameOf(e)}: ${e.need - e.have - e.planned} more needed.`; // open before, and now further away
   const names = lost.filter((i) => i !== ccc || !due).map(nameOf); return [names.length && `Open again: ${andList(names)}.`, less, due].filter(Boolean).join(' ');
 }
+/** A rule under "Other rules", in a few words: whether it is met, and by how much. "Met: 12 units, 9 needed". */
+export function ruleText(i) {
+  const n = i.have + i.planned, u = (k) => `${k} ${k === 1 ? 'unit' : 'units'}`, met = { done: 'Met', ontrack: 'Met by your plan' }[i.status];
+  if (i.status === 'info') return `${u(n)} so far, at most ${i.need} count`;
+  if (i.id === 'writingdeadline' && met) return i.due ? `${met}: a paper by ${i.due}` : met;
+  return !met ? missing(i) : ['terms', 'first'].includes(i.id) ? met : n < i.need ? 'Met if you keep enough units graded' : `${met}: ${u(n)}, ${i.need} needed`;
+}
 // What an open requirement still lacks, in a few words: "6 more units", "One ethics course, 2 units or more".
 export function missing(i) {
   const n = i.have + i.planned, gap = i.need - n, more = `${gap} more ${i.id === 'terms' ? 'term' : 'unit'}${gap === 1 ? '' : 's'}${i.id === 'exp' ? ' of hands-on work' : ''}`;
@@ -137,7 +144,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
   // stay: what was open when the page came up keeps its place once it is planned // shown: the whole list on a phone, where at first only what is urgent shows
   const by = (i) => { const l = [...new Set((i.courses ?? []).filter((c) => c.on).map((c) => clinicName(c.title)))]; return MAIN.includes(i.id) && settledRow(i) && l.length > 0 && `${progress(i)}: ${l.length > 2 ? `${l.length} courses` : andList(l)}`; }; // what meets it
   const says = (i) => i.note || missing(i) || ((i.check || i.word || i.ask || i.unsure) && progress(i)) || by(i);
-  const row = (i) => { const up = MAIN.includes(i.id) && linedText(i), odd = i.check || i.word === 'Check', says_ = !up && says(i), now = up || i.status + (i.by ?? ''), fresh = was.has(i.id) && was.get(i.id) !== now && (up || i.status === 'ontrack' || (i.status === 'short' && !!i.by) || was.get(i.id).startsWith('ontrack')); was.set(i.id, now); return h('li', { 'data-left': !settledRow(i) }, h('button.reqs-row' + (fresh ? '.is-new' : ''), { type: 'button', 'data-s': odd ? 'check' : (up && covered(i)) || (i.status === 'ontrack' && !settledRow(i)) ? 'lined' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
+  const row = (i, rule) => { const up = MAIN.includes(i.id) && linedText(i), odd = i.check || i.word === 'Check', says_ = rule ? ruleText(i) : !up && says(i), now = up || i.status + (i.by ?? ''), fresh = was.has(i.id) && was.get(i.id) !== now && (up || i.status === 'ontrack' || (i.status === 'short' && !!i.by) || was.get(i.id).startsWith('ontrack')); was.set(i.id, now); return h('li', { 'data-left': !settledRow(i) }, h('button.reqs-row' + (fresh ? '.is-new' : ''), { type: 'button', 'data-s': odd ? 'check' : (up && covered(i)) || (i.status === 'ontrack' && !settledRow(i)) ? 'lined' : i.status, 'data-urgent': i.urgent || i.status === 'over', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) },
     h('span.reqs-dot', { 'aria-hidden': 'true' }, odd ? '?' : i.status === 'done' && icon('check')), h('span.reqs-name', i.label ?? nameOf(i), up ? [' ', h('span.reqs-up', up)] : says_ && [' ', h('span' + (i.id === 'writingdeadline' ? '.is-late' : ''), says_)]), !up && !says_ && h('span.reqs-note', progress(i)), (odd || i.word || i.status === 'short') && icon('right'))); };
   function refresh() {
     const s = store.get(), key = JSON.stringify([s.plan, s.profile, s.sched, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
@@ -148,9 +155,9 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
     const list = rest.filter((i) => stay.has(i.id)).flatMap((i) => [row(i), i.id === 'sp' && papers && h('li.reqs-due', { 'data-urgent': !!i.urgent }, papers.text)]), folded = rest.filter((i) => !stay.has(i.id)), kinds = ['done', 'ontrack'].filter((k) => folded.some((i) => i.status === k)).join();
     el.toggleAttribute('data-open', open); el.toggleAttribute('data-near', near); // near the end a phone shows everything that is open without a press, and before that only the date of the paper
     mountIn(el,
-      due && (dueRows.length > 0 || due.text) && h('div.reqs-now', h('h2', due.title), (!due.term || !dueRows.length) && due.text && h('p', due.text), h('ul', dueRows.map(row))),
+      due && (dueRows.length > 0 || due.text) && h('div.reqs-now', h('h2', due.title), (!due.term || !dueRows.length) && due.text && h('p', due.text), h('ul', dueRows.map((i) => row(i)))),
       h('h2', { class: 'reqs-h' + (whole ? '' : ' has-peek') }, h('span', 'Degree requirements'), !whole && h('button.btn.link.reqs-peek.no-print', { type: 'button', 'data-f': 'req|peek', 'aria-expanded': String(open), onClick: () => { shown = !open; refresh(); el.querySelector('.reqs-peek').focus(); } }, 'Degree requirements', icon('down'))),
-      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all} of ${u.need} units`), u.planned > 0 && h('span', `${u.have} taken, ${u.planned} planned`)),
+      h('p.reqs-units', h('strong', `${u.hi > all ? `${all}–${u.hi}` : all}${all > u.need ? ` units, ${u.need} needed` : ` of ${u.need} units`}`), u.planned > 0 && h('span', `${u.have} taken, ${u.planned} planned`)),
       h('span.reqs-bar', { 'aria-hidden': 'true' }, h('span.reqs-have', { style: { width: pct(u.have, u.need) } }), h('span.reqs-plan', { style: { width: pct(Math.min(u.planned, u.need - u.have), u.need) } })),
       (!near || reader) && h('p.reqs-sum', sum),
       isTransfer(s) && h('p.reqs-blank', s.profile.credit?.units ? `Includes ${Math.min(28, s.profile.credit.units)} units from the first law school.` : 'Does not include units from the first law school yet.'),
@@ -159,7 +166,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
         folded.length > 0 && list.length > 0 && h('button.btn.link.reqs-fold.no-print', { type: 'button', 'data-f': 'req|met', 'aria-expanded': String(met), onClick: () => { met = !met; refresh(); el.querySelector('.reqs-fold').focus(); } }, h('span', { done: 'Done', ontrack: 'Planned' }[kinds] ?? 'Done and planned', !met && h('span.reqs-names', `: ${folded.map(nameOf).join(', ')}`)), icon('down')),
         folded.length > 0 && h('ul', { class: met || !list.length ? null : 'reqs-shut' }, folded.map((i) => row(i))),
         h('details', { open: fold, onToggle: (e) => { fold = e.currentTarget.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Other rules'), icon('down')),
-          h('ul.reqs-rules', others.map((i) => h('li', h('p', i.courses?.length ? h('button.btn.link', { type: 'button', 'data-f': 'req|' + i.id, 'aria-haspopup': 'dialog', onClick: () => onOpen(i.id) }, nameOf(i)) : h('strong', nameOf(i)), h('span.reqs-note', progress(i))), h('p', i.text))), notes.map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text)))),
+          h('ul.reqs-rules', others.map((i) => row(i, true)), notes.map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text)))),
           h('p.small.muted', 'Rules: ', link(SOURCES.bulletin, 'YLS Bulletin'), ' and ', link(SOURCES.writing, 'writing requirements'), '.')),
         h('p.small.muted.reqs-final', 'A planning aid. The registrar and ', link(SOURCES.degreeAudit), ' have the final word.')));
   }

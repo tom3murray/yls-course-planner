@@ -3,6 +3,7 @@ import { h, mountIn, toast } from '../lib/dom.js';
 import { date, dayIn, termLabel } from '../lib/format.js';
 import { decodeShare, makeBackup, readBackup } from '../lib/share.js';
 import { ROOM, roomOf } from '../lib/planops.js';
+import { lastCopy, markCopy } from '../lib/copied.js';
 import { removeEvals } from '../lib/evals.js';
 import { moveBox, saveFile } from '../components/share.js';
 
@@ -38,12 +39,12 @@ async function wipe(store) {
   location.hash = '#/data'; location.reload();
 }
 
-export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get())); toast('Backup downloaded.'); }
+export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get())); markCopy('file'); toast('Backup downloaded.'); }
 
 export async function mount(el, { D, store, params }) {
   const coming = params[0] && params[0] !== 'backup', data = coming ? await decodeShare(params[0]) : null; if (coming) history.replaceState(history.state, '', '#/data'); // the private link does not stay in the address or the history
   const title = h('h1'), incoming = h('div'), restoreSlot = h('div'), moveSlot = h('div', { role: 'status' }), wipeSlot = h('div'), kept = h('section'), rest = h('div');
-  const name = (text) => { title.textContent = text ?? 'Move to a new device, or back up'; document.title = `${title.textContent} · YLS Course Planner`; for (const x of rest.children) x.hidden = !!text && x !== kept; if (!text) mountIn(incoming); }; // text: a link has arrived, and nothing else asks for attention
+  const name = (text) => { title.textContent = text ?? 'New device or backup'; document.title = `${title.textContent} · YLS Course Planner`; for (const x of rest.children) x.hidden = !!text && x !== kept; if (!text) { mountIn(incoming); drawMove(); } }; // text: a link has arrived, and nothing else asks for attention
   const say = (slot, text) => mountIn(slot, h('p.tag.warn.data-wrap', { role: 'alert' }, text));
 
   function drawKept() {
@@ -54,14 +55,23 @@ export async function mount(el, { D, store, params }) {
   function load(state, said) { // false when it could not keep what is here, and then nothing changes
     const was = localStorage.getItem(BEFORE), mine = holds(store.get(), D);
     if ((mine || store.get().profile.start || Object.keys(store.get().bids).length) && !keepNow(store)) { toast('This browser has no room to keep what is here now. Download a backup first.'); return false; }
-    const undo = store.replaceAll(state); drawKept();
-    toast(said, { label: 'Undo', onClick: () => { undo(); name(); try { was === null ? localStorage.removeItem(BEFORE) : localStorage.setItem(BEFORE, was); } catch {} drawKept(); } });
+    const copies = localStorage.getItem('yls-planner.copied'), undo = store.replaceAll(state); markCopy('got'); drawKept(); drawMove();
+    toast(said, { label: 'Undo', onClick: () => { undo(); try { copies === null ? localStorage.removeItem('yls-planner.copied') : localStorage.setItem('yls-planner.copied', copies); } catch {} name(); try { was === null ? localStorage.removeItem(BEFORE) : localStorage.setItem(BEFORE, was); } catch {} drawKept(); } });
   }
   // The same question for a link and for a file: what arrives, what is here, what happens to it.
   function offer(slot, state, from, after, loaded) {
     const has = holds(state, D), mine = holds(store.get(), D); if (!has) { after?.(); return say(slot, `${from} has no classes, plan or notes in it, so there is nothing to load.`); }
     confirmBox(slot, h('dl.data-what', h('dt', from), h('dd', `${has}.`), h('dt', 'On this device now'), h('dd', mine ? `${mine}.` : 'Nothing yet.'), mine && [h('dt', 'If you load it'), h('dd', 'It takes the place of what is here. What is here now is kept, and this page can bring it back.')]),
       { text: mine ? 'Load it, and keep a copy of mine' : 'Load it on this device', calm: true, run: () => { if (load(state, 'Loaded.') === false) return false; if (loaded) { loaded(); slot.querySelector('a').focus({ preventScroll: true }); return false; } } }, mine ? 'Leave this device as it is' : 'Not now', after);
+  }
+
+  // What to do here, and whether the last copy still holds everything.
+  function drawMove() {
+    const c = lastCopy('link', 'got'), f = lastCopy('file'), make = h('button.btn.primary', { type: 'button', onClick: async () => { mountIn(moveSlot, h('div.data-move', await moveBox())); make.remove(); const to = moveSlot.querySelector('.btn'); to?.focus(); } }, c ? 'Make a new link' : 'Make my link');
+    if (!holds(store.get(), D) && !store.get().profile.start) mountIn(moveText, h('p', 'Nothing is saved on this device yet. To bring your planner here, open this page on the device that has it, make a link there, and open that link here.'));
+    else mountIn(moveText, h('p', !c ? 'Your planner is saved in this browser only. To have it on another device too, make a link here and open it there.'
+      : `${c.how === 'got' ? `This device got its copy on ${c.day}.` : `You made your last link on ${c.day}.`} ${c.same ? 'Nothing has changed here since.' : 'You have changed things here since. Make a new link to bring them to your other device.'}`), c?.same ? h('p', Object.assign(make, { className: 'btn' })) : make);
+    fileText.textContent = f ? `You downloaded your last backup on ${f.day}. ${f.same ? 'Nothing has changed since.' : 'You have changed things since, so download a new one.'}` : 'A file with everything you saved here, to keep in case this browser loses it.';
   }
 
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Backup file', onChange: async () => {
@@ -71,13 +81,12 @@ export async function mount(el, { D, store, params }) {
     b ? offer(restoreSlot, b.state, `In this backup${dayOf(b.saved) ? ` from ${dayOf(b.saved)}` : ''}`) : say(restoreSlot, 'That is not a planner backup file, or it is damaged. Choose the .json file you downloaded from this page.');
   } });
 
-  const move = h('h2', 'Move to another phone or laptop'), backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup file');
+  const move = h('h2', 'Use it on another device'), moveText = h('div'), fileText = h('p'), backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup file');
   mountIn(rest,
-    h('section', move, h('p', 'Your planner is saved in this browser only. To have it on another device too, make a link here and open it there.'),
-      h('button.btn.primary', { type: 'button', onClick: async () => mountIn(moveSlot, h('div.data-move', await moveBox())) }, 'Make my link'), moveSlot),
+    h('section', move, moveText, moveSlot),
     kept,
-    h('section', backup, h('p', 'A file with everything you saved here, to keep in case this browser loses it.'),
-      h('div.row', h('button.btn', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup')), file, restoreSlot),
+    h('section', backup, fileText,
+      h('div.row', h('button.btn', { type: 'button', onClick: () => { downloadBackup(store); drawMove(); } }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup')), file, restoreSlot),
     h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => { const all = [holds(store.get(), D) || 'everything saved here', before() && 'the copy of what was here before'].filter(Boolean).join(', and '); confirmBox(wipeSlot, h('p', `This deletes ${all}, and any evaluations. It cannot be undone.`), { text: 'Delete everything on this device', run: () => { wipe(store); } }); } }, 'Delete everything on this device')), wipeSlot);
   name(); mountIn(el, h('div.page.data', title, incoming, rest)); drawKept();
   if (!canSave()) dispatchEvent(new Event('store-full')); // app.js shows the warning, on every page

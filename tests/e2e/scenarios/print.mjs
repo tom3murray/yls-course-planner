@@ -16,6 +16,11 @@ export default {
       assert.ok(await top(p, '.reqs-units') < await top(p, '.plan-term')); assert.ok(await top(p, '.plan-term[data-term="202901"]') < await top(p, '.reqs-h')); assert.ok(await p.getByText('Supervised Analytic Writing').first().isVisible(), 'the checklist is there, folded or not');
       assert.equal(await p.locator('select:visible').count(), 0, 'no control on paper'); }
   },
+  async 'with Other rules open the paper names every rule, and no page is blank'(t) {
+    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state: full() }), p = s.page; await s.goto('plan'); if (width < 500) await p.locator('.reqs-peek').click(); await p.locator('.reqs details summary').click();
+      assert.ok(await pages(p) <= 2); await p.emulateMedia({ media: 'print' }); const rules = await p.locator('.reqs-rules .reqs-name').evaluateAll((l) => l.map((e) => [e.firstChild.textContent, e.getBoundingClientRect().height > 0])); assert.ok(rules.length >= 4); assert.ok(rules.every(([name, on]) => name && on));
+      const text = await p.locator('.reqs-rules').innerText(); assert.match(text, /Met by your plan: \d+ units, \d+ needed/); assert.doesNotMatch(text, /(\d+) of (\d+)/); }
+  },
   async 'a shared plan on paper is one page too, with the years under each other and the checklist last'(t) {
     const me = full(), s = await t.open(), p = s.page; await s.goto('s/' + await encodeShare({ kind: 'plan', start: me.profile.start, grad: me.profile.grad, plan: me.plan, by: 'Maya' })); assert.equal(await pages(p), 1);
     await p.emulateMedia({ media: 'print' }); const tops = await p.locator('.shared-year').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top)); assert.equal(tops.length, 3); assert.ok(tops[0] < tops[1] && tops[1] < tops[2]); assert.ok(tops[2] < await top(p, '.reqs-h'));

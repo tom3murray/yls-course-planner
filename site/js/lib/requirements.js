@@ -180,7 +180,7 @@ export function audit(state, D) {
   const goal = (id, title, need, list, what, extra = '', { source, plus = 0, open = 0 } = {}) => {
     const [x, b] = split(list), a = x + plus, t = a + b, gap = need - t;
     if (gap > 0 && open >= gap) return put(id, title, need, a, b, `${t} of ${need} ${what} so far. Keep ${gap} of your ${un(open)} without a chosen class graded.${extra ? ' ' + extra : ''}`, source, 'ontrack');
-    put(id, title, need, a, b, `${t} of ${need} ${what} ${a >= need ? 'taken' : a ? `taken or planned (${a} taken)` : 'planned'}. ${t < need ? `Add ${need - t} more.` : ''}${extra ? ' ' + extra : ''}`.replace(/ +/g, ' ').trim(), source);
+    put(id, title, need, a, b, `${t < need ? `${t} of ${need}` : t} ${what} ${a >= need ? 'taken' : a ? `taken or planned (${a} taken)` : 'planned'}${t < need ? `. Add ${need - t} more.` : `, and ${need} ${need === 1 ? 'is' : 'are'} needed.`}${extra ? ' ' + extra : ''}`.replace(/ +/g, ' ').trim(), source);
     items.at(-1).step = `Add ${more(gap)}.${extra ? ' ' + extra : ''}`;
   };
   const cap = (id, title, max, list, what, extra = '') => {

@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { findLog, findCourses, logEntry } from '../../scraper/shape.mjs';
 import { judgeLog, mergeLog } from '../../scraper/judge.mjs';
 import { publishedChanges, fieldOf } from '../../scripts/changes.mjs';
-import { describe, newForMe, visit, tagOf, kindOf, KINDS, matcher, dayOf } from '../../site/js/lib/changes.js';
+import { describe, newForMe, visit, tagOf, kindOf, KINDS, matcher, dayOf, quiet } from '../../site/js/lib/changes.js';
 const T = '202701', L = { badLogRows: 0.1 }, now = Date.parse('2027-01-10T00:00:00Z');
 const raw = (o = {}) => ({ Id: '0', ActionStatusId: 1, AttributeChanged: 'Exam Method', OldData: '', NewData: 'Paper Required', CreatedOn: '1900-01-01T00:00:00', UpdatedOn: '2027-01-05T15:00:00Z', CourseTitle: 'Evidence', CourseCRN: '100', TermCode: T, ...o });
 const course = (o = {}) => ({ crn: '100', title: 'Evidence', instructors: 'Ann Able', uLo: 3, uHi: 3, enroll: 'Open Enrollment', evalType: 'Paper Required', gradeMode: 1, honors: 1, cap: 0, status: 2, reqs: [], meets: [{ day: 'Tuesday', start: '10:10', end: '12:00' }], desc: '', ...o });
@@ -55,6 +55,11 @@ test('sentences', () => {
   assert.equal(s({ field: 'units', was: '3', now: '4' }), 'is now 4 units. It was 3.'); assert.equal(s({ field: 'exam', was: 'not posted', now: 'May 5' }), 'has an exam date: May 5.');
   assert.equal(describe({ kind: 'added', now: 'not named; no meeting time' }), 'is a new class.'); assert.equal(describe({ kind: 'removed', field: 'canceled', was: 'A One; Mon' }), 'was canceled. It was A One, Mon.');
   for (const field of ['title', 'prof', 'meets', 'units', 'cap', 'enroll', 'eval', 'exam', 'req', 'grading', 'honors', 'desc', 'room', 'other']) { const t = s({ field }); assert.doesNotMatch(t, /undefined|null|—/); assert.ok(KINDS.some(([k]) => k === kindOf({ kind: 'changed', field })) && tagOf({ kind: 'changed', field })); }
+});
+test('a quiet list says what did not happen, and never what did', () => {
+  const at = new Date(Date.now() - 864e5).toISOString(), e = (kind, field) => ({ at, kind, field });
+  assert.match(quiet([e('changed', 'prof')]), /^No class was canceled, added or moved to another time since \w+ \d+\.$/);
+  assert.match(quiet([e('added'), e('removed', 'canceled')]), /^No class was moved to another time since/); assert.equal(quiet([e('added'), e('removed'), e('changed', 'meets')]), '');
 });
 test('new since the last visit: only classes in a schedule, by when we first showed them, and an error is 0', async () => {
   const at = '2027-01-02T00:00:00.000Z', entries = [{ at, p: '2027-01-06T00:00:00.000Z', t: T, crn: '100', kind: 'changed', field: 'desc' }, { at, t: T, crn: '100', kind: 'changed', field: 'prof' }, { at: '2027-01-07T00:00:00Z', t: T, crn: '300', kind: 'added', g: 'x' }];

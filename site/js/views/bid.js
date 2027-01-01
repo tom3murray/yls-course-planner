@@ -9,7 +9,7 @@ import { descText } from '../lib/desc.js';
 import { conflicts, totals, withUnits } from '../lib/schedule.js';
 import { openOffering, openClash, wantSizes } from '../components/offer.js';
 import { setResult, forget, replace, replacements, halvesOf, standIn } from '../lib/results.js';
-import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alternatives, detectMaterials, listText } from '../lib/bids.js';
+import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, SEATS } from '../lib/bids.js';
 
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
 // "Tuesday, January 26", or "about January 26" when the date is not firm.
@@ -31,6 +31,7 @@ export function nowText(phase, name, today) {
     default: return { text: `Add/drop for ${name} has ended, so there is nothing to do now.`, used: ['adddrop'] };
   }
 }
+const linked = (text) => { const [a, ...b] = text.split('YLS:Courses'); return b.length ? [a, h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), b.join('YLS:Courses')] : text; };
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
@@ -118,18 +119,19 @@ export function mount(el, { D, store, params = [] }) {
     ];
   }
   function render() {
-    const s = store.get(), had = root.contains(document.activeElement), key = document.activeElement?.dataset?.key, list = candidates(D, s, term), lost = cancelled(D, s, term);
-    const today = yaleDay(), phase = phaseFor(term, today), now = nowText(phase, name, today);
+    const s = store.get(), had = root.contains(document.activeElement), key = document.activeElement?.dataset?.key, lost = cancelled(D, s, term);
+    const today = yaleDay(), phase = phaseFor(term, today), now = nowText(phase, name, today), early = ['before', 'bidding'].includes(phase.id);
+    const list = candidates(D, s, term).filter((o) => early || s.bids[term]?.status?.[o.crn] || store.picksOf(term, undefined, s).includes(String(o.crn))); // once bidding is over, a course one only wants to take is not one of “your classes”
     const follow = nextTermCode(term), next = datesFor(follow).find((x) => x.id === 'bidding'), open = phaseFor(follow, today).id === 'bidding';
     const guess = () => next.approx && [' ', h('span.tag.guess', 'Estimate')];
     const dates = phase.dates.filter((x) => (x.end ?? x.start) >= today && !now.used.includes(x.id)).sort((a, b) => a.start.localeCompare(b.start));
     mountIn(root,
       h('h1', { tabindex: '-1' }, 'Bidding and add/drop'),
       open && h('p.bid-now', `Bidding for ${termLabel(follow)} is open until ${day(next, next.end)}. `, h('a', { href: '#/plan' }, `Check your plan for ${termLabel(follow)}`), guess()),
-      h('div.bid-cols', h('div', h('p.bid-now', now.text), now.more && h('p', now.more),
+      h('div.bid-cols', h('div', h('p.bid-now', now.text), now.more && h('p', linked(now.more)), D.notice && h('p', h('strong', 'Notice from YLS:Courses: '), D.notice),
       lost.length > 0 && warn(`No longer in the catalog, so ${lost.length === 1 ? 'it is' : 'they are'} left off your list: ${lost.map((c) => gone.get(c) ?? 'CRN ' + c).join(', ')}. Check YLS:Courses.`),
       !list.length ? h('section', h('p', `You have no ${name} classes yet.`), h('a.btn.primary', { href: '#/next' }, `Choose ${name} classes`))
-        : ['before', 'bidding'].includes(phase.id) ? ranking(s, list) : results(s, list, phase.id !== 'review')),
+        : early ? ranking(s, list) : results(s, list, phase.id !== 'review')),
       h('section.panel', h('h2', 'Later dates'), h('ul.bid-dates',
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),
         !open && h('li', `Bidding for ${termLabel(follow)}, when you rank classes and apply to clinics: ${day(next)} to ${date(next.end, far)}`, guess())),

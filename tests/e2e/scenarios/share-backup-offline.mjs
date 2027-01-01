@@ -91,7 +91,7 @@ export default {
     assert.equal(await p.getByRole('button', { name: 'Choose the saved page' }).isVisible(), false, 'the rest is folded'); assert.doesNotMatch(await mainText(p), /script|console/i);
     await p.getByRole('searchbox').fill(past.prof[0]); await p.locator(`.evals-row a[href="${page(past)}"]`).waitFor(); for (const x of await hrefs('.evals-row a')) assert.ok(data.offerings.some((o) => page(o) === x && o.t < next && o.prof.includes(past.prof[0])), 'only finished classes of that professor');
     await p.getByRole('searchbox').fill('zzzzqq'); await p.getByText('No finished class since').waitFor();
-    for (const r of ['course/' + past.g, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id]) { await t.nav(p, r); const l = await hrefs('.evals-line a[target=_blank]'); assert.ok(l.length > 0 && l.length <= 3 && l.every(isPast), r); }
+    for (const r of ['course/' + past.g, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id]) { await t.nav(p, r); await p.locator(`[data-view=${r.split('/')[0]}] .evals-line a[target=_blank]`).first().waitFor(); const l = await hrefs('.evals-line a[target=_blank]'); assert.ok(l.length > 0 && l.length <= 3 && l.every(isPast), r); }
     await t.nav(p, 'evals'); await p.locator('.evals-how summary').click(); assert.match(await mainText(p), /could not test this with a real page/); assert.match(await p.locator('.evals-sample').innerText(), /invented numbers/);
     const table = (rows) => `<table><tr><th>Title</th></tr>${rows}</table><img src="https://oce.law.yale.edu/x.png"><script>window.ran = 1</script>`, file = (html, name = 'list.html', mimeType = 'text/html') => ({ name, mimeType, buffer: Buffer.from(html) }), put = (f) => p.getByLabel('Evaluations file').setInputFiles(f);
     const row = (o, n) => `<tr><td><a href="CourseEvaluations_review.aspx?crn=${o.crn}&amp;termCode=${o.t}">Invented</a></td><td>Invented</td><td>Fall</td><td>x</td><td>4.1</td><td>${n}</td><td>92%</td></tr>`;
@@ -104,6 +104,13 @@ export default {
     assert.equal(await p.evaluate(() => window.ran), undefined); assert.equal(asked, 0, 'nothing is loaded from Yale'); assert.ok(!JSON.stringify(await stateOf(p)).includes('4.6'));
     await t.nav(p, 'prof/' + data.profs.find((x) => x.name === past.prof[0]).id); await p.getByRole('columnheader', { name: 'Rating' }).waitFor();
     assert.deepEqual(s.problems, []);
+  },
+  async 'a copy says when it is out of date, on its page and in My plan'(t) {
+    const s = await t.open({ state: seeded() }), p = s.page, kept = p.locator('.plan-kept'); await s.goto('plan'); assert.match(await kept.innerText(), /^Saved only in this browser\. Keep a copy$/);
+    await t.nav(p, 'data'); await p.getByRole('button', { name: 'Make my link' }).click(); await p.locator('.data-move input').waitFor(); assert.doesNotMatch(await p.locator('.data-move input').inputValue(), /copied/); await t.nav(p, 'plan'); assert.match(await kept.innerText(), /is up to date/);
+    await p.evaluate(async () => { const m = await import(new URL('js/lib/store.js', location.origin + location.pathname)); m.setNote('evidence', 'Changed'); }); await p.getByText('lacks your latest changes').waitFor();
+    await p.getByRole('link', { name: 'Make a new copy' }).click(); await p.getByText('You have changed things here since').waitFor(); await p.getByRole('button', { name: 'Download backup' }).click(); await p.getByText('Nothing has changed since.').waitFor();
+    const n = await t.open({ width: 390, height: 844 }); await n.goto('data'); assert.match(await mainText(n.page), /Nothing is saved on this device yet/); assert.equal(await n.page.getByRole('button', { name: 'Make my link' }).count(), 0);
   },
   async 'backup file restores everything in another browser'(t) {
     const a = await t.open({ state: seeded() });
