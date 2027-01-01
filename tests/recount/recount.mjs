@@ -15,7 +15,7 @@ const seasonOf = (t) => ({ '01': 'spring', '03': 'fall' })[t.slice(4)] ?? 'summe
 export const label = (t) => `${{ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[t.slice(4)]} ${t.slice(0, 4)}`;
 
 // ---- which classes are one course: the title without what changes from year to year, then the tables
-const plainTitle = (title) => tidy(title).replace(/^\[the\] */i, 'The ').replace(/: *(group|section) +\w+$/i, '').replace(/^rdggrp: */i, 'Reading Group: ').replace(/^The +(?=[A-Z])/, '');
+const plainTitle = (title) => tidy(title).replace(/^\[the\] */i, 'The ').replace(/: *(group|section) +\w+$/i, '').replace(/^(the )?rdggrp *[:–—-] */i, 'Reading Group: ').replace(/^The +(?=[A-Z])/, '');
 const letters = (s) => tidy(s).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replace(/&/g, ' and ').replace(/['’.]/g, '').split(/[^a-z0-9]+/).filter(Boolean).join('-');
 const CUT = 90; // the tables hold ids of at most this length
 export const shortKey = (title) => letters(plainTitle(title)).slice(0, CUT);
@@ -44,6 +44,7 @@ export function recount({ raws, tables, auto = {}, posting = [], enrollment = {}
     const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, tables, auto), title: tidy(c.title), people: names(c.instructors), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo, hi: Math.max(c.uLo, c.uHi), n: past && row ? row[0] : null, seats: (c.showCap && c.cap) || row?.[1] || null };
     classes.set(id, x); push(by, x.key, x); for (const n of new Set(x.people)) push(people, n, x);
   }
+  for (const k of [...by.keys()]) { const long = k.length === CUT ? [...by.keys()].filter((x) => x !== k && shortened(x) === k) : []; if (long.length === 1) { by.set(long[0], [...by.get(k), ...by.get(long[0])].sort((a, b) => a.id.localeCompare(b.id))); by.delete(k); } } // a join leads to the cut id, and the same title also stands in full
   const courses = new Map(); for (const [key, list] of by) courses.set(key, course(key, list, by.get(tables.DIVIDED[shortened(key)]), terms));
   return { terms, newest, classes, courses, people };
 }
