@@ -20,9 +20,9 @@ const SAYS = {
 };
 /** {text: the rule, mine: the student's own number, why: what keeps it from being sure or met, met: whether it is kept}. i: an item of audit(), or termLoad(). */
 export function ruleOf(i) {
-  const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'Possible';
+  const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'Possible' && !(i.id === 'writingdeadline' && i.status === 'ontrack' && !i.sure);
   const text = SAYS[i.id]?.(i) ?? `${i.title}.`; if (i.id === 'load') return { text, mine: i.mine, why: i.why, met };
-  if (i.id === 'writingdeadline') return { text, mine: i.end ? termLabel(i.end) : met ? 'Done' : 'None yet', why: met || !i.end ? '' : i.status === 'short' ? 'Too late' : 'Not certain', met };
+  if (i.id === 'writingdeadline') return { text, mine: i.end ? termLabel(i.end) : met ? 'Done' : 'None yet', why: met || !i.end ? '' : i.status === 'short' ? 'Too late' : i.sure ? 'If the professor agrees' : 'Not certain', met };
   const open = i.status === 'ontrack' && n < i.need; // the units without a chosen class can still close the gap
   return { text, mine: `${n} ${i.status === 'done' ? 'taken' : i.status === 'ontrack' && !open ? 'planned' : 'so far'}`, why: i.unsure ?? (open ? 'Met if you keep enough units graded' : i.status === 'over' ? `${n - i.need} over the limit` : ''), met };
 }

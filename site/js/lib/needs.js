@@ -39,14 +39,14 @@ function degree(state, D) {
     const l = [gap('units') > 0 && { text: n(gap('units'), 'more unit') }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in regular classes` }, gap('graded') > 0 && { text: n(gap('graded'), 'more graded unit') }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
     return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? '. That is more than fits under the 16-unit limit. ' : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
   }
-  const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && !i.end && i.pen > D.next), ccc = now.find((i) => i.id === 'ccc');
+  const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && i.pen > D.next), ccc = now.find((i) => i.id === 'ccc' && i.status === 'short');
   const out = [...(ccc ? [{ before: 'You still need ', ...link('ccc') }, { before: `${withClinic(ccc)}.` }] : []), ...(due ? [{ before: `${ccc ? ' ' : ''}Finish `, key: 'writing', text: 'one of your two papers' }, { before: ` by ${due.due}.` }] : [])];
   return [...out, ...row([...req, exp, !ccc && open.has('ccc') && link('ccc')].filter((x) => x?.key).concat(paper && !due ? paper : []), out.length ? ' Your degree also needs ' : 'Your degree still needs ', '.')];
 }
 // For a student whose second term is next: its own rules, and once they are met that it is so. null for anyone else.
 function term(state, D, lead, link, a = audit(state, D)) {
-  const { second, items, met, text } = dueNow(state, D, a); if (!second) return null; if (met) return [{ ...PLAN, before: `${text} `, met: true }];
-  const open = items.filter((i) => i.status === 'short'), g = open.find((i) => i.id === 'graded2'), ccc = open.find((i) => i.id === 'ccc'), later = open.find((i) => ['crim', 'torts'].includes(i.id));
+  const { second, items, met, text } = dueNow(state, D, a); if (!second) return null; const later = a.items.find((i) => ['crim', 'torts'].includes(i.id) && i.status === 'short'); if (met && !later) return [{ ...PLAN, before: `${text} `, met: true }];
+  const open = items.filter((i) => i.status === 'short'), g = open.find((i) => i.id === 'graded2'), ccc = open.find((i) => i.id === 'ccc');
   const l = [g && { text: `${n(g.need - g.have - g.planned, g.have + g.planned ? 'more graded unit' : 'graded unit')} (not credit/fail)` }, ccc && link('ccc')].filter(Boolean);
   if (!l.length) return later ? [{ before: lead, ...link(later.id) }, { before: ', now or later.' }] : [];
   return [...row(l, lead, `${ccc ? withClinic(ccc) : ' this term'}${later ? '' : '.'}`), ...(later ? [{ before: ', and ', ...link(later.id) }, { before: ' now or later.' }] : [])];

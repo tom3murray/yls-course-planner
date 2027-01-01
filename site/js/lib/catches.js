@@ -4,6 +4,7 @@ import { andList, seasonOf, termLabel, yaleDay } from './format.js';
 import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, missingPre, preText, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
+import { clinicRule } from './requirements.js';
 import { HIGH, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
 import { descNow } from './data.js';
@@ -42,6 +43,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
       text: `Makes ${sum} units, over the maximum of ${HIGH}` },
     exam.length > 0 && { k: 'exam', soft: true, text: `Its exam is at the same time as the one for ${andList(exam.map((x) => x.title))}` },
     pair.length > 0 && { k: 'pair', soft: true, text: `Taken together with its ${/fieldwork/i.test(pair[0].title) ? 'fieldwork' : 'seminar'}${pair.length === 1 ? `, ${pair[0].title}` : ''}` },
+    ...[clinicRule(all.map((x) => x.g), o.t, state, D)].filter(Boolean).map((text) => ({ k: 'ccc', soft: true, text })),
     noExp(o) && { k: 'noexp', soft: true, text: NO_EXP },
     way?.k === 'limited' && way,
     o.yl && !D.group.get(o.g)?.yl && { k: 'yl', soft: true, text: YEARLONG },

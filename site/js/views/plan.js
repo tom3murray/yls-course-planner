@@ -220,6 +220,11 @@ export function mount(el, { D, store }) {
     (await import('../components/pick.js')).openPick(x, { D, store, search, open, list, ROOM, whole, later: x.need || term > D.next ? later() : free(), nextOpen: nextOpen(), dropIn, change, openCustom, sayHits, say, schedName, move, mark, reopen: openPicker });
   }
   const lacking = (n) => `#/next${n > 0 && n < 4 ? `/units=${n}` : ''}`; // the last semester lacks a unit or two: the classes that have as many
+  function firstPaper(i, shut) { // the first paper comes too late, or may fall through: move it, or write the other one first
+    if (i.pen <= D.next) return h('p', 'That date has passed. Ask the registrar before you register for more classes.');
+    const { lead } = i, other = ['saw', 'sp'].find((k) => reqsView(S(), D).items.some((x) => x.id === k && x.status === 'short')), go = (text, fn, first) => btn(first ? '.primary' : '', text, () => { shut(); fn(); });
+    return h('div.row', other && go('Choose an earlier paper', () => openPicker({ need: other }), true), lead?.i != null && i.status === 'short' && go(`Move ${lead.title}`, () => openCard(lead.term, lead.i), !other), !other && i.status !== 'short' && go('Find a surer course', () => openPicker({ need: ['saw', 'sp'].find((k) => list(lead.term)[lead.i]?.tag === k) ?? 'saw' }), true));
+  }
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
     const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item(), loose = was.status === 'ontrack' && was.courses?.find((c) => c.on && dependsOn(list(c.term)[c.i], c.term, S(), D)?.k === 'section'); if (loose) return openCard(loose.term, loose.i); // the line says to choose a section, so that is what opens
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
@@ -228,7 +233,7 @@ export function mount(el, { D, store }) {
     if (was.status === 'short' && can()) return openPicker({ need: id, now: nextOpen() && reqsView(S(), D).now?.term && ['graded2', 'crim', 'torts'].includes(id) }); // a rule of the second term: next semester's classes
     const body = h('div.stack'); let close;
     const draw = () => { const i = item(); if (!i) return; mountIn(body, h('p', i.help || (i.status === 'short' ? i.step ?? i.text : i.text)), mark(id, i), courseList(i, (c, to) => { move(c, to); body.closest('dialog').querySelector('.dialog-head button').focus(); }),
-      (i.status === 'short' || i.word === 'Possible' || (i.unsure && !i.ask)) && can() && h('p', btn(i.status !== 'short' ? '' : '.primary', i.status !== 'short' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
+      (i.status === 'short' || i.word === 'Possible' || (i.unsure && !i.ask)) && can() && h('p', btn(i.status !== 'short' ? '' : '.primary', i.status !== 'short' ? 'Find a surer course' : 'Find a course', () => { close(); openPicker({ need: id }); })), id === 'writingdeadline' && i.status !== 'done' && !i.sure && firstPaper(i, () => close()), id === 'terms' && btn('', 'Change my dates', () => { close(); openDates({ D, store }); })); };
     draw(); close = open(nameOf(was), body); const off = store.subscribe(draw); body.closest('dialog').addEventListener('close', off);
   }
   const missing = (term) => (firstTerm(term) ? P.requiredOf(term).filter((g) => D.group.has(g) && !list(term).some((e) => e.g === g)) : []);
