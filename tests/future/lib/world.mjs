@@ -31,22 +31,22 @@ export class World {
   set enrollment(x) { put(join(this.out, 'enrollment.json'), x); }
 
   /** One reading of one term, judged by the scraper's own rules as in scraper/scrape.mjs. Without a browser: what the page gives is the job of tests/chaos.
-   *  -> {verdict: 'ok' | 'held' | 'refused', why, notes, renamed}. A refused or held reading leaves the stored copy. */
+   *  -> {verdict: 'ok' | 'held' | 'refused', why, left: classes that were left out, renamed}. A refused or held reading leaves the stored copy. */
   read(next, at) {
-    const t = next.term, prev = this.stored(t), clean = tidy(next.courses, prev, LIMITS); if (clean.bad) return { verdict: 'refused', why: clean.bad, notes: [], renamed: [] };
-    const v = judge(prev, clean.courses, LIMITS); if (v.verdict === 'refuse') return { verdict: 'refused', why: v.why, notes: clean.notes, renamed: [] };
-    const ids = clean.courses.map((c) => c.crn), now = Date.parse(at); if (v.verdict === 'hold' && !agrees(this.held[t], ids, now, 60)) { this.held[t] = { at, crns: ids }; return { verdict: 'held', why: v.why, notes: clean.notes, renamed: [] }; }
+    const t = next.term, prev = this.stored(t), clean = tidy(next.courses, prev, LIMITS); if (clean.bad) return { verdict: 'refused', why: clean.bad, left: [], renamed: [] };
+    const left = clean.aside ?? clean.notes.filter((n) => /skipped/.test(n)), v = judge(prev, clean.courses, LIMITS); if (v.verdict === 'refuse') return { verdict: 'refused', why: v.why, left, renamed: [] };
+    const ids = clean.courses.map((c) => c.crn), now = Date.parse(at); if (v.verdict === 'hold' && !agrees(this.held[t], ids, now, 60)) { this.held[t] = { at, crns: ids }; return { verdict: 'held', why: v.why, left, renamed: [] }; }
     delete this.held[t]; this.aliases = json(join(this.dir, 'data/aliases.json')); setAutoAliases(this.aliases); const data = { ...next, courses: clean.courses }, listedIn = new Map(), renamed = [];
     for (const f of readdirSync(this.raw)) if (/^\d{6}\.json$/.test(f)) for (const c of json(join(this.raw, f)).courses) { const g = groupId(c.title); listedIn.set(g, (listedIn.get(g) ?? new Set()).add(f.slice(0, 6))); }
     if (prev) for (const [from, to] of renames(prev, data, groupId, (g) => [...(listedIn.get(g) ?? [])].some((x) => x !== t))) { addAlias(this.aliases, from, to); renamed.push([from, to]); }
     setAutoAliases(this.aliases); if (prev || this.labels.size) this.log.push(...diffTerm(prev, data, at).map((e) => ({ ...e, since: at })));
-    put(this.file(t), data); this.labels.set(t, next.label); this.save(); return { verdict: 'ok', why: v.why, notes: clean.notes, renamed };
+    put(this.file(t), data); this.labels.set(t, next.label); this.save(); return { verdict: 'ok', why: v.why, left, renamed };
   }
   /** Builds the site and runs tests/data-integrity.mjs. -> {ok, problems: [text], next, sizes: {core, next} in KB gzipped, ms} */
   async build(day) {
     const at = day + 'T16:00:00.000Z', from = Date.now(), status = { checkedAt: at, parts: Object.fromEntries(['courses', 'exams', 'log', 'calendar', 'rules'].map((k) => [k, { at }])), terms: [...this.labels].sort().reverse().map(([code, label]) => ({ code, label })) }; put(join(this.raw, '_status.json'), status);
     const env = { RAW_DIR: this.raw, OUT_DIR: this.out }, problems = [], b = await onDay(day, 'scripts/build-data.mjs', [], env); if (b.code) return { ok: false, problems: ['the build stopped: ' + b.out.trim().split('\n').filter((l) => /Error|error/.test(l))[0]], out: b.out };
-    for (const l of b.out.split('\n')) if (/^WARNING/.test(l)) problems.push('the build left something out: ' + l);
+    for (const l of b.out.split('\n')) if (/^(WARNING|SET ASIDE|NOT KNOWN ANY MORE)|was left out|were not (looked for|compared)|could not be written/.test(l)) problems.push('the build left something out: ' + l);
     const c = await onDay(day, 'tests/data-integrity.mjs', [], env); if (c.code) problems.push('data-integrity: ' + (c.out.split(/^(?=FAIL)/m).slice(1).map((x) => x.replace(/^data integrity:.*/m, '').trim().replace(/\s*\n\s*/g, ' ').slice(0, 400)).join(' // ') || c.out.slice(-400)));
     const gz = (f) => +(gzipSync(readFileSync(join(this.out, f))).length / 1024).toFixed(1), core = json(join(this.out, 'core.json')); this.last = core.next;
     return { ok: !problems.length, problems, next: core.next, posting: core.posting, terms: core.terms.map((t) => t.code), sizes: { core: gz('core.json'), next: gz('next.json') }, notes: (b.out + c.out).split('\n').filter((l) => /^(NOTE|warn)/.test(l)), ms: Date.now() - from };

@@ -20,9 +20,9 @@ function check(who, s) {
   for (const x of who.chose) {
     const g = today(x) ?? canon(x.g);
     if (x.kind === 'note' || x.kind === 'interest') { const m = x.kind === 'note' ? s.notes : s.interest; if (!Object.keys(m).some((k) => canon(k) === g)) bad('a saved ' + x.kind + ' is gone', x); continue; }
-    if (x.t === D.next && x.kind === 'pick') { if (!S.picksOf(x.t, x.at, s).includes(x.crn)) bad('a chosen class left the schedule', x); else if (!D.offering.has(`${x.t}-${x.crn}`)) notes.push('a chosen class was canceled'); else if (D.offering.get(`${x.t}-${x.crn}`).g !== canon(x.g)) bad('the number of a chosen class now stands for another class', x, `, now ${D.offering.get(`${x.t}-${x.crn}`).title}`); continue; }
-    const l = N.entriesOf(s, x.t, D), here = l.some((e) => e.g && canon(e.g) === g);
-    if (x.kind === 'pick' && x.t < D.next) { if (x.at) continue; if (!here) bad('a class that was taken is not in the finished term', x); else if (!s.sched[x.t]?.done) bad('a finished term is not marked as taken', x); continue; }
+    if (x.t === D.next && x.kind === 'pick') { if (!S.picksOf(x.t, x.at, s).includes(x.crn)) bad('a chosen class left the schedule', x); else if (!D.offering.has(`${x.t}-${x.crn}`)) notes.push('a chosen class was canceled'); else if (book.reused?.includes(`${x.t}-${x.crn}`)) bad('the number of a chosen class now stands for another class', x, `, now ${D.offering.get(`${x.t}-${x.crn}`).title}`); continue; }
+    const l = N.entriesOf(s, x.t, D), here = l.some((e) => e.g && (canon(e.g) === g || (x.crn && e.crn === x.crn))); // a class that got a new title is still the class that was chosen
+    if (x.kind === 'pick' && x.t < D.next) { if (x.at || book.reused?.includes(`${x.t}-${x.crn}`)) continue; if (!here) bad('a class that was taken is not in the finished term', x); else if (!s.sched[x.t]?.done) bad('a finished term is not marked as taken', x); continue; }
     if (x.kind === 'plan' && x.t < D.next) { if (!here && !S.picksOf(x.t, undefined, s).length) bad('a planned course is gone from a finished term without a schedule', x); continue; } // once there was a schedule, a planned course that was not on it was not taken
     if (x.kind === 'plan' && !here) { const on = S.onNext(s); if (!on.has(g)) bad('a planned course is gone', x); } // on next semester's schedule it leaves its later term, by design
   }

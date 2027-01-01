@@ -17,7 +17,9 @@ const bare = (list) => list.flatMap(names).sort(); // without degrees, which may
 export async function compareWorld({ raw, out }) {
   const core = json(join(out, 'core.json')), enrollment = json(join(out, 'enrollment.json'), { terms: {} }).terms;
   const raws = readdirSync(raw).filter((f) => /^\d{6}\.json$/.test(f)).map((f) => json(join(raw, f)));
-  const D = indexCore(core), R = recount({ raws, tables, auto: json(join(raw, '../aliases.json'), {}), posting: core.posting.map((p) => p.code), enrollment });
+  // A division that the build found by itself is taken as data, like the tables. Whether it is a true one is checked by tests/future/lib/identity.mjs.
+  const found = Object.fromEntries(core.groups.filter((g) => g.was).map((g) => [g.id, g.was])), joins = { ...tables, DIVIDED: { ...found, ...tables.DIVIDED } };
+  const D = indexCore(core), R = recount({ raws, tables: joins, auto: json(join(raw, '../aliases.json'), {}), posting: core.posting.map((p) => p.code), enrollment });
   useSizes(enrollment); return { ...compare(R, D, json(join(out, 'past.json'), { offerings: [] })), R, D };
 }
 
