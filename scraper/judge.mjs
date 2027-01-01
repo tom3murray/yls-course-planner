@@ -1,6 +1,6 @@
 // Decides whether a read of one term may replace the stored copy. Pure functions, no network.
 import { checkRow, goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
-import { namesOf } from './fields.mjs';
+import { namesOf, textOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
 
@@ -19,7 +19,7 @@ const sameValue = (f, a, b) => (f === 'instructors' ? people(a).sort().join() ==
  */
 export function tidy(rows, prev, L) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), seen = new Map(), notes = [], bad = [], issues = [];
-  common(rows);
+  common(rows); alike(rows, 'title', isPlaceholder); for (const c of rows) if (textOf(c.title) === undefined) c.title = undefined;
   for (const c of rows) {
     const why = !c.crn ? 'no usable CRN' : !goodTitle(c.title) ? 'no usable title' : null;
     if (why) { bad.push([c, why]); continue; }
@@ -42,6 +42,11 @@ export function tidy(rows, prev, L) {
   if (mended > few) issues.push({ field: 'crn', text: `${mended} of ${rows.length} classes have ${bad[0][1]}, so the stored one is shown` });
   return { courses: [...seen.values()].sort((a, b) => a.crn.localeCompare(b.crn)), notes, issues };
 }
+/** One and the same long text, professor or title in very many classes is a notice or a fault, not a fact about each of them. */
+function alike(rows, f, fine = () => false) {
+  const n = new Map(); for (const c of rows) if (!isBlank(c[f])) n.set(c[f], (n.get(c[f]) ?? 0) + 1);
+  for (const [v, k] of n) if (k >= 20 && k > rows.length * 0.3 && !fine(v)) for (const c of rows) if (c[f] === v) c[f] = undefined;
+}
 /** A course number in front of nearly every title, or one ending behind them, is decoration and not part of the name. */
 function common(rows) {
   if (rows.length < 20) return;
@@ -61,8 +66,7 @@ function common(rows) {
 export function mend(rows, prev, L, believe = () => false) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
-  // The same long text in most classes is a notice, not a description.
-  { const n = new Map(); for (const c of rows) if (!isBlank(c.desc)) n.set(c.desc, (n.get(c.desc) ?? 0) + 1); for (const [t, k] of n) if (k >= 20 && k > rows.length * 0.3) { for (const c of rows) if (c.desc === t) c.desc = undefined; } }
+  alike(rows, 'desc'); alike(rows, 'instructors');
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
   for (const c of rows) { if (c.uLo === undefined || c.uLo > 20 || c.uHi > 20) c.uLo = c.uHi = undefined; else if (c.uHi === undefined && !was(c)) c.uHi = 0; }

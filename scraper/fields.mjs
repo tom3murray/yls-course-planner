@@ -3,7 +3,8 @@
 const NAMED = { amp: '&', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—', lt: '<', gt: '>', eacute: 'é' };
 export const decode = (s) => String(s).replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,8}));/gi, (x, d, h, n) => { const c = d ? +d : h ? parseInt(h, 16) : 0; return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : NAMED[n?.toLowerCase()] ?? x; });
 const isJSON = (s) => /^\s*[{[]\s*["{[\]}]/.test(s); // a record written out as text is not a text
-export const textOf = (v) => (typeof v === 'string' ? (isJSON(v) ? undefined : v) : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined);
+const JUNK = /^\W*(undefined|null|nan|object object)\W*$/i; // what a program writes when it has nothing to say
+export const textOf = (v) => (typeof v === 'string' ? (isJSON(v) || JUNK.test(v) ? undefined : v) : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined);
 const squash = (s) => s.replace(/[\u00a0\s]+/g, ' ').trim();
 
 export function crnOf(v, term) {
@@ -16,7 +17,7 @@ const CANCELED = /^\W*cancell?ed\b\W+|\W+cancell?ed\W*$/i;
 /** {title, canceled}. */
 export function titleOf(v) {
   let s = textOf(v); if (s === undefined) return {};
-  if (/&#?\w+;/.test(s)) s = squash(decode(s));
+  for (let i = 0; i < 3 && /&#?\w+;/.test(s); i++) s = squash(decode(s)); // some are encoded twice
   if (/<\/?(i|b|em|strong|span|u|sup|sub|br)\b[^>]*>/i.test(s)) s = squash(s.replace(/<\/?(i|b|em|strong|span|u|sup|sub|br)\b[^>]*>/gi, ' '));
   const t = s.replace(CANCELED, ''); return t !== s && t.trim().length > 3 ? { title: t.trim(), canceled: true } : { title: s };
 }
@@ -70,7 +71,7 @@ const proper = (n) => (/[a-z]/.test(n) || !/\p{Lu}{3}.*\s|\s.*\p{Lu}{3}/u.test(n
 export function namesOf(v, known = new Map()) {
   if (Array.isArray(v)) v = v.map((x) => (x && typeof x === 'object' ? x.FullName ?? x.Name ?? x.Label : x)).filter((x) => typeof x === 'string').join('; ');
   let s = textOf(v); if (s === undefined || (s.trim() && !/\p{L}/u.test(s))) return undefined;
-  const given = s; s = squash(decode(s).replace(/<br\s*\/?>|[\r\n|]+/gi, '; ').replace(/<?[\w.+-]+@[\w.-]+>?/g, ' ').replace(/\((yale|yls|law school|primary|secondary|visiting|instructor|lead)\)/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+([,;])/g, '$1');
+  const given = s; s = squash(decode(s).replace(/<br\s*\/?>|[\r\n|]+/gi, '; ').replace(/<?[^\s<>,;@]+@[\w.-]+>?/g, ' ').replace(/\((yale|yls|law school|primary|secondary|visiting|instructor|lead)\)/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+([,;])/g, '$1');
   s = s.replace(DEGREE, '').replace(/(^|[,;/&]\s*|\band\s+)(prof(essor|\.)|dr\.)\s+/gi, '$1');
   const split = (t) => t.split(/\s*,\s*and\s+|\s+and\s+|\s*,\s*(?!(?:Jr|Sr|II|III|IV)\b)/i);
   let parts = s.split(/\s*[;/]\s*|\s+&\s+/).filter(Boolean); const sure = parts.length > 1;

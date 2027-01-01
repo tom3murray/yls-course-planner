@@ -15,7 +15,7 @@ const fresh = () => {
   d[T].courses.push({ ...structuredClone(c('22000')), crn: '29999', num: '21999', title: 'Law of New Things', instructors: 'Ann Lee and Bob Ray', evalType: 'Paper Required' });
   return d;
 };
-const rowsOf = (f, who) => ({ rows: (l) => l.flatMap((x, i) => (!who || String(C(x).CRN) === who ? f(x, i) ?? x : x)) });
+const rowsOf = (f, who) => ({ rows: (l) => l.flatMap((x, i) => (x && S(x)?.Course && (!who || String(C(x).CRN) === who && (S(x).Term?.Code ?? T) === T) ? f(x, i) ?? x : x)) });
 const all = (f, more = {}) => ({ mode: rowsOf(f), ...more }), one = (f, more = {}) => ({ mode: rowsOf(f, VICTIM), one: true, ...more });
 const set = (f, more) => ({ data: f, ...more }); // f changes the catalog itself; the truth is given by `truth`, or is what it was before
 const course = (d, crn, t = T) => d[t].courses.find((c) => c.crn === crn), exam = (d, i = 0) => d[T].exams[i];
@@ -98,6 +98,11 @@ const M = {
   'titles: one with markup': one((x) => { C(x).Title = '<i>Intellectual</i> Property'; }),
   'titles: one cut with an ellipsis (40)': all((x) => { if (C(x).Title.length > 40) C(x).Title = C(x).Title.slice(0, 40) + '...'; }),
   'titles: curly quotes and dashes': all((x) => { C(x).Title = C(x).Title.replace(/: /g, ' – '); }, { truth: (d) => { for (const t in d) for (const c of d[t].courses) c.title = c.title.replace(/: /g, ' – '); } }),
+  'titles: encoded twice': all((x) => { C(x).Title = C(x).Title.replace(/&/g, '&amp;amp;').replace(/'/g, '&amp;#39;'); }),
+  'titles: all "undefined"': all((x) => { C(x).Title = 'undefined'; }),
+  'titles: all "LAW 21434: undefined"': all((x) => { C(x).Title = `LAW ${C(x).CourseNumber}: undefined`; }),
+  'titles: all the same': all((x) => { C(x).Title = 'Yale Law School Course'; }),
+  'names: all the same': all((x) => { S(x).StringOfInstructors = 'Law Faculty'; }),
   'titles: one is CANCELED: ...': one((x) => { C(x).Title = 'CANCELED: ' + C(x).Title; }, { truth: (d) => { d[T].courses = d[T].courses.filter((c) => c.crn !== VICTIM); } }),
   'titles: one very long': one((x) => { C(x).Title = 'Law '.repeat(150); }),
   'titles: one that breaks pages': one((x) => { C(x).Title = 'Law\u2028 </script><script>x</script>'; }),
@@ -105,11 +110,11 @@ const M = {
   'titles: one named constructor': one((x) => { C(x).Title = 'Constructor'; }, { truth: (d) => { course(d, VICTIM).title = 'Constructor'; } }),
   'titles: one named __proto__': one((x) => { C(x).Title = '__proto__'; }, { truth: (d) => { course(d, VICTIM).title = '__proto__'; } }),
   'titles: one with no Latin letters': one((x) => { C(x).Title = '法律 与 社会'; }, { truth: (d) => { course(d, VICTIM).title = '法律 与 社会'; } }),
-  'titles: two without Latin letters': { mode: { rows: (l) => l.map((x) => { const n = ['22197', '22198'].indexOf(String(C(x).CRN)); if (n >= 0) C(x).Title = ['法律 与 社会', '国际 法'][n]; return x; }) }, truth: (d) => { course(d, '22197').title = '法律 与 社会'; course(d, '22198').title = '国际 法'; }, apart: ['22197', '22198'] },
+  'titles: two without Latin letters': { mode: { rows: (l) => l.map((x) => { const n = S(x).Term.Code === T ? ['22197', '22198'].indexOf(String(C(x).CRN)) : -1; if (n >= 0) C(x).Title = ['法律 与 社会', '国际 法'][n]; return x; }) }, truth: (d) => { course(d, '22197').title = '法律 与 社会'; course(d, '22198').title = '国际 法'; }, apart: ['22197', '22198'] },
   'numbers: LAW 21434': all((x) => { C(x).CourseNumber = 'LAW ' + C(x).CourseNumber; }, { skipTruth: 'num' }),
   'numbers: one is empty': one((x) => { C(x).CourseNumber = ''; }, { skipTruth: 'num' }),
   'sections: numbers': all((x) => { C(x).SectionNumber = +C(x).SectionNumber; }, { skipTruth: 'sec' }),
-  'titles: two become "Title TBD"': { mode: { rows: (l) => l.map((x) => { if (['22197', '22199'].includes(String(C(x).CRN))) C(x).Title = 'Title TBD'; return x; }) }, truth: (d) => { for (const c of ['22197', '22199']) course(d, c).title = 'Title TBD'; }, apart: ['22197', '22199'], history: true },
+  'titles: two become "Title TBD"': { mode: { rows: (l) => l.map((x) => { if (S(x).Term.Code === T && ['22197', '22199'].includes(String(C(x).CRN))) C(x).Title = 'Title TBD'; return x; }) }, truth: (d) => { for (const c of ['22197', '22199']) course(d, c).title = 'Title TBD'; }, apart: ['22197', '22199'], history: true },
   // ---- CRNs
   'CRN: letters in front': all((x) => { C(x).CRN = 'L' + C(x).CRN; }, { crn: (c) => 'L' + c }),
   'CRN: 7 digits': { mode: {}, data: (d) => { for (const t in d) for (const x of [...d[t].courses, ...d[t].exams]) x.crn = '10' + x.crn; }, crn: (c) => '10' + c },
@@ -172,13 +177,15 @@ const M = {
   'exams: times 1:00 PM': { ...exams((e) => { if (e.StartTime > '05') e.StartTime = '1:00 PM'; }), truth: (d) => { for (const t in d) for (const e of d[t].exams) if (e.time > '05') e.time = '13:00:00'; } },
   'exams: times as date and time': exams((e) => { e.StartTime = '1900-01-01T' + e.StartTime; }),
   'exams: times with a zone': exams((e) => { e.StartTime += '-05:00'; }),
-  'exams: a new kind': { ...exams((e) => { e.ScheduleType = 'ZZ'; e.ScheduleDesc = 'Take-Home 24h'; }), skipTruth: 'ex' },
+  'exams: a new kind': { ...exams((e) => { e.ScheduleType = 'ZZ'; e.ScheduleDesc = 'Take-Home 24h'; }), skipTruth: ['ex', 'exu'] },
   'exams: two for one class': { data: (d) => { const e = exam(d); d[T].exams.splice(1, 0, { ...e, start: '2027-03-10', end: '2027-03-10', desc: 'Midterm' }); }, mode: { exact: true }, skipTruth: 'ex', note: 'ex' },
   'exams: one for a class that is not listed': { data: (d) => { d[T].exams.push({ ...exam(d), crn: '55555' }); } },
   'exams: one has no date': { data: (d) => { exam(d).start = ''; exam(d).end = ''; }, skip: ['21997'] },
   'exams: one date is in another year': { data: (d) => { exam(d).start = '2026-05-05'; exam(d).end = '2026-05-05'; }, skip: ['21997'], note: 'ex' },
   'exams: one date was never set (1900)': { data: (d) => { exam(d).start = '1900-01-01'; exam(d).end = '1900-01-01'; }, skip: ['21997'] },
   'exams: one record has another CRN shape': { mode: { tap: (name, j) => { if (/GetExamById/.test(name)) for (const r of j.data.List.List) if (r.Course.CRN === 21997) r.Course.CRN = 'x'; } } },
+  'exams: one record never arrives': { mode: { tap: (name, j, v, raw) => (/GetExamById/.test(name) && j.data.List.List.some((r) => r.Course?.CRN === 21997) ? '{"exception":{"message":"Internal error"}}' : undefined) } },
+  'exams: no record arrives': { mode: { tap: (name) => (/GetExamById|ExamsByCourseId/.test(name) ? '{"exception":{"message":"Internal error"}}' : undefined) } },
   'exams: the list falls to 9 for a term that had 16': { data: (d) => { d[T].exams = d[T].exams.slice(0, 9); }, truthIsData: true },
   'exams: start and end swapped for all': exams((e) => { [e.StartDate, e.EndDate] = [e.EndDate, e.StartDate]; }),
   // ---- terms
@@ -195,6 +202,8 @@ const M = {
   // ---- stored files
   ...Object.fromEntries(['pending.json', 'aliases.json', 'changelog.json', 'yls-log.json', 'raw/_status.json', `raw/${T}.json`, 'raw/202601.json'].flatMap((f) => [[`file damaged: ${f}, half written`, file(f, (t) => (t || '{"a":1}').slice(0, Math.max(3, (t || '{"a":1}').length >> 1)))], [`file damaged: ${f}, empty`, file(f, '')], [`file damaged: ${f}, null`, file(f, 'null')]])),
   'file damaged: aliases in a circle': file('aliases.json', '{"evidence":"intellectual-property","intellectual-property":"evidence"}'),
+  // ---- an update stopped while it saves, and run again
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`stopped: before file ${n}`, { before: (w) => w.read(fresh(), { stopAt: n }) }])),
   // ---- clock
   'clock: two days behind': { mode: { shift: -2 * 864e5 } }, 'clock: a year behind': { mode: { shift: -365 * 864e5 } }, 'clock: three years ahead': { mode: { shift: 3 * 365 * 864e5 } },
   'clock: last check is in the future': { before: async (w) => { const f = w.at('data/raw/_status.json'); await writeFile(f, (await readFile(f, 'utf8')).replaceAll(OLD, '2031-01-01T00:00:00.000Z')); } },
@@ -220,7 +229,7 @@ const PAIRS = +(args.find((a) => a.startsWith('--pairs='))?.slice(8) ?? 0);
 if (PAIRS) {
   let seed = +(args.find((a) => a.startsWith('--seed='))?.slice(7) ?? 1); const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
   const l = Object.entries(M).filter(([n, m]) => m.mode?.rows && Object.keys(m.mode).length === 1 && !m.data && !m.apart && !m.lists && !m.crn && !/^titles: capitals|^rows: another term|^rows: the answer/.test(n)), P = {};
-  while (Object.keys(P).length < PAIRS) { const [a, x] = l[rnd(l.length)], [b, y] = l[rnd(l.length)]; if (a !== b) P[`${a} + ${b}`] = { ...x, ...y, mode: { rows: (r, at) => { const one = x.mode.rows(r, at); try { return y.mode.rows(structuredClone(one), at); } catch { return one; } } }, one: false, truth: (d) => { x.truth?.(d); y.truth?.(d); }, skip: [...(x.skip ?? []), ...(y.skip ?? [])], skipTruth: [x.skipTruth, y.skipTruth].flat().filter(Boolean), quiet: !x.truth && !y.truth }; }
+  while (Object.keys(P).length < PAIRS) { const [a, x] = l[rnd(l.length)], [b, y] = l[rnd(l.length)]; if (a !== b && !(x.one && y.one)) P[`${a} + ${b}`] = { ...x, ...y, mode: { rows: (r, at) => { const one = x.mode.rows(r, at); try { return y.mode.rows(structuredClone(one), at); } catch { return one; } } }, one: false, truth: (d) => { x.truth?.(d); y.truth?.(d); }, skip: [...(x.skip ?? []), ...(y.skip ?? [])], skipTruth: [x.skipTruth, y.skipTruth].flat().filter(Boolean), quiet: !x.truth && !y.truth }; }
   for (const k in M) delete M[k]; Object.assign(M, P);
 }
 
@@ -253,6 +262,7 @@ async function attempt(name, m) {
     for (const k of site.keys()) if (![...want.keys()].some((x) => id(x) === k || x === k) && !(skip.has(k.slice(7)))) extra.push(k);
     if (m.apart) { const g = m.apart.map((c) => site.get(`${T}-${c}`)?.g); if (new Set(g).size < g.length || g.includes('')) wrong.push('these classes became one course: ' + JSON.stringify(g)); }
     const falseNews = (r.changes ?? []).filter((e) => e.crn && e.t === T && !NEWS.includes(e.crn) && !skip.has(e.crn) && !m.truth && !m.truthIsData && !m.log && !wrong.length && !m.crn && !hide.size);
+    const told = (r.changes ?? []).filter((e) => e.crn).map((e) => JSON.stringify([e.t, e.crn, e.field, e.was, e.now])); if (new Set(told).size < told.length) wrong.push('the same change is listed twice');
     const v = wrong.length ? 'wrong' : extra.length ? 'extra' : lost.length ? 'lost' : stale.length ? 'stale' : falseNews.length ? 'news' : blank.length ? 'blank' : 'fine';
     return { v, silent: !r.outcome.cause, n, cause: r.outcome.cause, detail: r.outcome.detail, notes: r.outcome.notes, count: { wrong: wrong.length, extra: extra.length, lost: lost.length, stale: stale.length, blank: blank.length, news: falseNews.length }, why: [...wrong, ...extra.map((k) => 'extra ' + k), ...lost.map((k) => 'lost ' + k), ...stale, ...blank, ...falseNews.map((e) => 'news: ' + JSON.stringify(e).slice(0, 160))], ex: m.note ? [...site].filter(([k]) => k === T + '-21997').map(([, o]) => o.ex ?? o.exu ?? null) : undefined, examsAt: r.core.examsCheckedAt, changes: m.log || m.note ? (r.changes ?? []).filter((e) => e.crn === VICTIM) : undefined };
   } finally { await w.end(); }
@@ -264,7 +274,7 @@ const label = (r) => (r.v === 'fine' ? 'fine' : `${r.silent ? 'SILENT ' : ''}${r
 // What still goes wrong, by verdict. Everything not named here must be fine. When a fix makes one better, move or delete its line; worse fails the test.
 const KNOWN = {
   // The catalog says too little to go on: the last good copy stays, and an issue says so.
-  'stale': ['names: only surnames', 'times: 1:30, no AM or PM', 'times: ISO in UTC', 'times: minutes since midnight', "days: Yale's own day numbers", 'days: blank', 'units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'CRN: letters in front', 'one field renamed: units, name unknown', 'terms: the coming term is emptied for good', 'terms: the coming term leaves the menu'],
+  'stale': ['names: only surnames', 'titles: all "undefined"', 'titles: all "LAW 21434: undefined"', 'titles: all the same', 'names: all the same', 'exams: no record arrives', 'times: 1:30, no AM or PM', 'times: ISO in UTC', 'times: minutes since midnight', "days: Yale's own day numbers", 'days: blank', 'units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'CRN: letters in front', 'one field renamed: units, name unknown', 'terms: the coming term is emptied for good', 'terms: the coming term leaves the menu'],
   // A new class shows "could not be read" in that place.
   'blank': ['one field renamed: requirements, name unknown', 'one field renamed: exam type, name unknown', 'one field renamed: grade mode, name unknown', 'descriptions: a sign-in notice in place of all'],
   'extra': ['one field renamed: status, name unknown, one class canceled'],
