@@ -2,7 +2,7 @@
 import * as dom from '../lib/dom.js';
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { loadChanges } from '../lib/changes.js';
-import { meets, units, andList, date, termLabel, nextTermCode, yaleDay } from '../lib/format.js';
+import { meets, units, workWords, andList, date, termLabel, nextTermCode, yaleDay } from '../lib/format.js';
 import { lastSize, sizeWords } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
@@ -35,7 +35,7 @@ const linked = (text) => { const [a, ...b] = text.split('YLS:Courses'); return b
 export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
-  let desc = null, failed = false, drag = null;
+  let desc = null, failed = false, drag = null, read = null; // read: what the student typed under "Interested in" in the builder
   const gone = new Map(); // crn -> title of a section removed from the catalog
   const at = (key) => root.querySelector(`[data-key="${key}"]:not(:disabled)`);
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
@@ -97,14 +97,14 @@ export function mount(el, { D, store, params = [] }) {
       t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'If you bid for these, mark the result. “Not in” takes a class off your schedule and lists what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
-        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o }) : [], does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
+        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o, topics: read?.(s.prefs.suggest.own.about) }) : [], does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
         return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other),
           lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => undoable(`${o.title} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
           marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + o.title }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
           lost && !now && h('div.bid-alts', h('h3', 'Replacements that still fit'),
             !alts.length ? h('p.small.muted', 'No open class or open waitlist fits with the rest of your schedule.')
               : h('ul', alts.map(({ o: a, also, counts }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
-                h('p.small.muted', [meets(a.m) || 'No set time', units(a), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : a.en === 'clinic' ? 'ask the clinic if it has room' : a.en === 'permission' ? 'needs permission' : 'limited enrollment', counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
+                h('p.small.muted', [meets(a.m) || 'No set time', units(a), workWords(a) !== 'None' && workWords(a).toLowerCase(), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : a.en === 'clinic' ? 'ask the clinic if it has room' : a.en === 'permission' ? 'needs permission' : 'limited enrollment', counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
                 h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))));
       })));
   }
@@ -140,6 +140,7 @@ export function mount(el, { D, store, params = [] }) {
   }
   const off = store.subscribe(render); wantSizes(); addEventListener('sizes-changed', render); render();
   if (/^\d+$/.test(params[0] ?? '')) setTimeout(() => { const first = at('open' + params[0]); if (!first) return; first.closest('li').scrollIntoView({ block: 'start' }); first.focus({ preventScroll: true }); }, 60); // from a class on the schedule page
+  if (store.get().prefs.suggest?.own?.about) Promise.all([import('../lib/interests.js'), import('../lib/search.js')]).then(([a, b]) => { read = a.interests({ D, S: b.makeSearch(D), onRead: render }); render(); }).catch(() => {});
   loadChanges().then((all) => { for (const e of all) if (e.t === term && e.kind === 'removed') gone.set(String(e.crn), e.title); if (gone.size) render(); }, () => {});
   loadDesc(term).then((d) => { desc = d; render(); }, () => { failed = true; render(); });
   return { unmount() { off(); removeEventListener('sizes-changed', render); } };

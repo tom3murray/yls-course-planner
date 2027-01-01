@@ -3,6 +3,7 @@
 import { clashesWith, examIssues, withUnits } from './schedule.js';
 import { missingPre, missingPair, repeatOf, siblingOf, halvesWith } from './relations.js';
 import { COUNTS, counts, isClinic, partOfCourse, addOn } from './filters.js';
+import { workWords } from './format.js';
 import { isBlackLetter } from './blackletter.js';
 import { takenMap } from './planops.js';
 import { schedOf, picksOf } from './store.js';
@@ -50,12 +51,13 @@ export function replace(s, D, o, add) {
 const fits = (o, list) => !clashesWith(o, list).length && !examIssues([o, ...list]).some((e) => e.k === 'overlap' && (e.a === o || e.b === o));
 const NEEDS = { crim: 300, torts: 300, pr: 200, ccc: 100, exp: 100 }, MOST = 16, LEAST = 12;
 /** Classes that truly fit in the place of `target`: no class or exam at the same time as anything that stays, at most 16 units and, where the lost class made the 12, 12 again.
- *  The same course comes first, then what counts toward the same requirement, then the same kind of class. -> [{o, also: [its other half], counts: [words]}] */
-export function replacements({ D, state, target, max = 3 }) {
+ *  The same course comes first, then what counts toward the same requirement, then the student's interests (`topics`, from lib/interests.js), the subject of the lost class, a paper for a paper, and the same kind of class. -> [{o, also: [its other half], counts: [words]}] */
+const PLAIN = /^(and|the|for|from|with|into|law|laws|legal|advanced|seminar|clinic|american|united|states|introduction|workshop|policy|practice|topics|regulation)$/, wordsIn = (o) => o.title.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !PLAIN.test(w));
+export function replacements({ D, state, target, topics = [], max = 3 }) {
   const term = target.t, b = bidsOf(state, term), held = Object.keys(b.status).filter((c) => b.status[c] === 'in'), mine = [...new Set([...picksOf(term, undefined, state), ...held])].map(at(D, term)).filter(Boolean);
   const lost = [target, ...halvesOf(target, state, D)], kept = mine.filter((x) => !lost.some((y) => y.crn === x.crn)), load = (l, k = 'u') => withUnits(l, state.plan?.[term]).reduce((n, x) => n + (x[k] ?? x.u), 0);
   const base = load(kept), top = load(kept, 'u2'), floor = Math.min(LEAST, top + load(lost)), have = new Set([...takenMap(state, D).keys(), ...kept.map((x) => x.g)]), keys = Object.keys(NEEDS).filter((k) => lost.some((x) => counts(x, k)));
-  const part = (o) => partOfCourse(o.title, [o]), core = (o) => isBlackLetter(D.group.get(o.g) ?? { id: o.g, title: o.title, off: [o] }, state).v, clinic = lost.some(isClinic), kind = part(target), isCore = core(target), best = new Map();
+  const part = (o) => partOfCourse(o.title, [o]), core = (o) => isBlackLetter(D.group.get(o.g) ?? { id: o.g, title: o.title, off: [o] }, state).v, clinic = lost.some(isClinic), kind = part(target), subject = wordsIn(target), writes = (o) => /^paper|(or|and) paper/i.test(workWords(o)) && o.gm !== 3, paper = writes(target), liked = new Set(topics.flatMap((t) => t.crns)), isCore = core(target), best = new Map();
   for (const o of D.byTerm.get(term) ?? []) {
     const same = o.g === target.g, way = o.en === 'open' || o.wl || same || (clinic && o.en === 'clinic');
     if (!way || o.hid || lost.some((x) => x.crn === o.crn) || have.has(o.g) || b.status[o.crn] === 'out' || state.interest?.[o.g] === 'no' || !fits(o, kept)) continue;
@@ -63,7 +65,7 @@ export function replacements({ D, state, target, max = 3 }) {
     const halves = missingPair(o, [], D), half = halves.find((x) => fits(x, [...kept, o]) && !have.has(x.g)); if (halves.length && !half) continue;
     const add = half ? [o, half] : [o]; if (base + load(add) > MOST) continue;
     const met = keys.filter((k) => add.some((x) => counts(x, k)));
-    const s = (same ? 2000 : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + (state.interest?.[o.g] ? 30 : 0) + (isCore && core(o) ? 20 : 0) + (load(add) === load(lost) ? 3 : 0) + (clashesWith(o, lost).length ? 2 : 0);
+    const s = (same ? 2000 : 0) + met.reduce((n, k) => n + NEEDS[k], 0) + (part(o) === kind ? 150 : 0) + (liked.has(o.crn) ? 60 : 0) + (state.interest?.[o.g] ? 60 : 0) + (wordsIn(o).some((w) => subject.includes(w)) ? 50 : 0) + (paper && writes(o) ? 40 : 0) + (isCore && core(o) ? 20 : 0) + (load(add) === load(lost) ? 3 : 0) + (clashesWith(o, lost).length ? 2 : 0);
     const was = best.get(o.g); if (!was || was.s < s) best.set(o.g, { o, also: add.slice(1), counts: met.map((k) => COUNTS[k] ?? 'Torts'), s, full: top + load(add, 'u2') >= floor });
   }
   const all = [...best.values()].sort((x, y) => y.s - x.s || x.o.title.localeCompare(y.o.title)), l = all.some((x) => x.full) ? all.filter((x) => x.full) : all;
