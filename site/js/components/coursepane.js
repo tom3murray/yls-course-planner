@@ -1,5 +1,5 @@
 // One course across the years, opened from the long-term list: when it ran, with whom, at what size. On a computer a panel beside the list, on a phone a sheet.
-import { h, dialog, mountIn, toast, clearToast, ignoreSecond } from '../lib/dom.js';
+import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
 import { chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve } from '../lib/honors.js';
 import { loadDesc } from '../lib/data.js';
@@ -7,8 +7,10 @@ import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
 import { regularWords, yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
+import { stageLine } from '../lib/bids.js';
 import { historyGrid } from './history.js';
-import { openPlan, planned, planWords, whoThen } from './addplan.js';
+import { openPlan, planned, planWords, wayLine } from './addplan.js';
+import { YEARLONG } from '../lib/relations.js';
 import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
@@ -16,7 +18,7 @@ const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x)
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." */
 export function usualLine(g, D) {
   const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
-  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
   return [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
 }
 
@@ -34,15 +36,6 @@ export function aheadLine(g, D) {
   });
   return `Our estimate: ${parts.length ? parts.join(', and ') : `probably not offered in ${both.map(termLabel).join(' or ')}`}.`;
 }
-/** "Add to plan" from a row. A course that runs about as often in fall as in spring asks which, in the message: one press, and no answer leaves it under Either. */
-export function addToPlan(g, ctx) {
-  const { D } = ctx; ignoreSecond(); const undo = P.addToWant(g.id), at = P.whereInPlan(g.id); if (!at?.want) return;
-  const text = `${P.halfOf(g.id, D) ? `${P.fullName(g, D)}, seminar and fieldwork, added` : 'Added'} to ${P.ROOM}`;
-  if (at.season !== 'either') return toast(`${text}, ${P.SEASON[at.season]}. ${regularWords(g, D)}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
-  const pick = (s) => h('button.btn', { type: 'button', 'aria-label': `Take ${P.fullName(g, D)} in ${s}`, onClick: () => { ignoreSecond(); const back = P.addToWant(g.id, s); toast(`${P.ROOM} in ${s}.${whoThen(g, s, D)}`, { label: 'Undo', onClick: back }); } }, P.SEASON[s]);
-  toast([`${text}. Which semester? `, h('span.cask', pick('fall'), pick('spring'))], { label: 'Undo', onClick: undo });
-}
-
 // A double click: its second half lands on whatever stands there once the pane has opened, be it a button. It does nothing, and selects no text.
 let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now() - opened < 600) { e.preventDefault(); e.stopImmediatePropagation(); } };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
@@ -82,9 +75,11 @@ export function openCourse(g, ctx, stay) {
   const { D, store } = ctx, body = h('div.offer-full.course-pane'), from = document.activeElement;
   let now = g, foot, grid, line;
   // How to get in, and whether one can get out: for a clinic that decides more than who teaches it. Its description says how, and is read once the pane is open.
-  const rulesOf = (x) => { const o = x.off.at(-1), way = o.en === 'clinic' ? (texts.get(o.t) ? howIn(texts.get(o.t)[o.crn]) : '') : o.en === 'permission' ? 'Needs the instructor’s permission' : '', l = [P.halfOf(x.id, D) && 'The seminar and the fieldwork are taken together', way, o.req.includes('nodrop') && 'You cannot drop it once you enroll', sameNeed(x, D)].filter(Boolean); return l.length > 0 && h('p', l.join('. ') + '.'); };
+  const rulesOf = (x) => { const o = x.off.at(-1), way = o.en === 'clinic' ? (texts.get(o.t) ? howIn(texts.get(o.t)[o.crn]) : '') : o.en === 'permission' ? 'Needs the instructor’s permission' : '', l = [way, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !x.yl && YEARLONG, sameNeed(x, D)].filter(Boolean); return l.length > 0 && h('p', l.join('. ') + '.'); };
   const learn = (x) => { const o = x.off.at(-1); if (o.en === 'clinic' && !texts.has(o.t)) Promise.all([loadDesc(o.t), import('./offer.js')]).then(([m, x2]) => { howIn = x2.howIn; texts.set(o.t, m); if (body.isConnected) draw(); }).catch(() => {}); };
-  const draw = () => { mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), h('p', aheadLine(now, D))); };
+  const draw = () => { mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', usualLine(now, D)), rulesOf(now), nowLine(now), h('p', aheadLine(now, D))); };
+  // Listed for next semester: whether one can still get in, before the years after it.
+  const nowLine = (x) => { const l = x.off.filter((o) => o.t === D.next), at = `${termLabel(D.next)}: `; return l.length === 1 ? wayLine(l[0], ctx, 2, at) : l.length > 0 && h('p.way', at + stageLine(D.next)); };
   const fill = () => { grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, foot); draw(); };
   fill();
   const close = dialog(P.fullName(g, D), body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already

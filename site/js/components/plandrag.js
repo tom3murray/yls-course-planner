@@ -32,7 +32,8 @@ export function dragOn(page, { pick, aim, clear, bar, mark }) {
   }
   function end(drop) {
     if (!d) return; const { ghost, el, timer, frame, bar: b, unmark, moved, since, was } = d, now = performance.now();
-    const at = now - moved < HAND && now - since < HAND && was?.at ? was.at : d.at; d = null; // the page was moving and another place has just slid under the hand: the one the student saw when they decided to let go b?.remove(); unmark?.(); clearTimeout(timer); cancelAnimationFrame(frame);
+    const at = now - moved < HAND && now - since < HAND && was?.at ? was.at : d.at; d = null; // the page was moving and another place has just slid under the hand: the one the student saw when they decided to let go
+    b?.remove(); unmark?.(); clearTimeout(timer); cancelAnimationFrame(frame);
     for (const [k, f] of during) removeEventListener(k, f, true); if (!ghost) return;
     ghost.remove(); el.classList.remove('dragging'); document.documentElement.classList.remove('is-dragging'); clear();
     const eat = (e) => { if (e.detail) { e.stopPropagation(); e.preventDefault(); } }; addEventListener('click', eat, true); addEventListener('pointerdown', () => removeEventListener('click', eat, true), { once: true, capture: true }); // letting go is not a click

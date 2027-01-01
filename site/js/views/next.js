@@ -5,8 +5,9 @@ import { n, unitLine, conflicts, examIssues, examDays, totals, withUnits } from 
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { missingPair, repeatOf, halvesWith } from '../lib/relations.js';
+import { otherHalf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
-import { openOffering, openClash, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, textOf, examWhen, hasExam } from '../components/offer.js';
+import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, enrollHow, textOf, examWhen, hasExam } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
 
 const sharing = () => import('../components/share.js');
@@ -133,8 +134,8 @@ export function mount(el, { D, store }) {
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
-      const rows = byExam(mine), close = examDays(mine).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); paintMissed(); mineBox.hidden = !mine.length && missedBox.hidden; // exams at the same time are among the problems above
-      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }), held.hasChildNodes() && held], missedBox]);
+      const rows = asLines(byExam(mine), D), close = examDays(mine).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); paintMissed(); mineBox.hidden = !mine.length && missedBox.hidden; // exams at the same time are among the problems above
+      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } }), held.hasChildNodes() && held], missedBox]);
     }, () => heading);
     wk.set({ offerings: mine, empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }

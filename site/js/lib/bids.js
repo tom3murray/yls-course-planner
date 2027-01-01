@@ -94,6 +94,8 @@ export function wayIn(o, { D, html, today = yaleDay() } = {}) {
   if (asks) return `${over} Ask ${who} if a place is still free.${clinic ? later : ` You can add classes ${id === 'adddrop' ? `until ${dayOf(add, add.end)}` : `from ${spanOf(add)}`}.`}`;
   return `${over} You can add this class ${id === 'adddrop' ? `until ${dayOf(add, add.end)}` : `from ${spanOf(add)}`} if a seat is free${o.wl ? ', or join its waitlist' : ''}. YLS:Courses shows free seats after you sign in.`;
 }
+/** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
+export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^YLS:Courses/.test(x)).slice(0, n).join(' ');
 /** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: what they said under Bidding. how: enrollHow(o). */
 export function seatStep(o, id, status, how = '') {
   if (id === 'done' || id === 'review' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';

@@ -42,6 +42,12 @@ export function lastSize(o, D = coreD) {
   const top = past.find((y) => y.own && !y.other) ?? past[0], say = (y) => ({ n: y.n, cap: y.cap, term: y.x.t, prof: y.x.prof, sameProf: same(y.x), was: whole ? 'the class before it was split' : otherKind(y, o, D) }); if (!top) return null;
   const since = past.find((y) => !y.other && y.x.t > top.x.t); return { ...say(top), newer: since ? say(since) : null };
 }
+/** How many were in a class of next semester the last time, the one text for it on the schedule, in My plan and in a shared plan: "34 enrolled in Spring 2026", or its seats when it is new.
+ *  The professor is named only when none of today's had taught it then. */
+export function lastWords(o, D) {
+  const s = lastSize(o, D); if (!s) return o.cap ? `${o.cap} seat${o.cap === 1 ? '' : 's'}` : '';
+  return sizeWords({ ...s, was: '', newer: null, sameProf: s.prof.some((n) => o.prof.includes(n)) });
+}
 /** "73 enrolled in Fall 2025 with Romano", from lastSize(). The professor is named when it was someone else, or when someone else has taught it since. word: '' where a heading already says "Enrolled". */
 export function sizeWords(s, word = ' enrolled') {
   const over = s.cap && s.n > s.cap, names = s.sameProf && !s.newer ? '' : surnames(s.prof);

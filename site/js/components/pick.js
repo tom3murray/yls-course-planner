@@ -6,9 +6,9 @@ import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { regularity, seasonChance } from '../lib/regular.js';
 import { paperRecord, resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
-import { comparable, sizeRange, sizeWith } from '../lib/usual.js';
+import { comparable, sizeRange } from '../lib/usual.js';
 import { clashesWith } from '../lib/schedule.js';
-import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
 import { historyGrid } from './history.js';
 import { nameOf, progress, reqsView, courseList, missing, fitsFor, gapText, covered, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
@@ -148,7 +148,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       if (!need || need === 'graded2' || out(v)) return ''; const open = view().rows.filter((i) => (need === 'ccc' ? ['pr', 'exp'] : ['ccc']).includes(i.id) && i.status === 'short' && !i.missed && (!covered(i) || P.roomOf(store.get(), D).some((e) => e.g === g.id)) && halves.some((k) => fitsFor(i)(facts(k.id))) && reach(hist, ahead.filter((t) => inTime(i, t)), D, r));
       return open.length ? `Also counts for ${open.map((i) => ALSO[i.id]).join(' or ')}` : ''; };
     const counts = () => { const l = unmet.filter((i) => halves.some((k) => fitsFor(i)(facts(k.id)))), sure = l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || halves.some((k) => steady(k, i.id))); return l.length ? `${sure ? 'Counts' : 'May count'} for ${l.map((i) => ALSO[i.id]).join(' or ')}` : ''; };
-    const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && sizeWith(g, secs[0].prof, D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', '')].filter(Boolean).join(', ');
+    const line1 = () => [...(only ? [secs.length > 1 ? `${secs.length} sections` : [surnames(secs[0].prof), secs[0].m.length && meets(secs[0].m)].filter(Boolean).join(', ')] : [oftenWords(hist, D)]), units, only ? secs.length === 1 && secs[0].prof.length > 0 && lastWords(secs[0], D) : sizeOfAll(hist, toWant ? ['fall', 'spring'] : [season], D).replace(r.fall.ran + r.spring.ran === 1 ? / in \w+ \d+$/ : '', '')].filter(Boolean).join(', ');
     const paint = (focus) => {
       const on = status(g, r); if (v.sec && on.here && !list(D.next).some((e) => e.g === g.id && e.crn === v.sec.crn)) Object.assign(on, { here: false, done: false, text: '' }); // the other section is the one chosen
       const again = () => { const box = li.closest('dialog'), y = li.getBoundingClientRect().top; refresh(); paint(true); box.scrollTop += li.getBoundingClientRect().top - y; }; // the row stays where it was pressed, and its choices open below it

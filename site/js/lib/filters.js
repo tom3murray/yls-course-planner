@@ -26,9 +26,9 @@ export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)
 const wholes = new WeakMap();
 /** The other half of a class next term: the fieldwork of a seminar, or the seminar of a fieldwork. Null unless the catalog ties exactly these two to each other. */
 export function otherHalf(o, D) {
-  if (!wholes.has(D)) wholes.set(D, new Map()); const m = wholes.get(D); if (m.has(o.id)) return m.get(o.id);
+  if (!wholes.has(D)) wholes.set(D, new Map()); const m = wholes.get(D), of = (id) => (id ? D.offering.get(id) : null); if (m.has(o.id)) return of(m.get(o.id)); // kept by id: the list is read again when the earlier terms arrive
   const to = (x) => (x?.pair?.length === 1 ? D.offering.get(`${x.t}-${x.pair[0]}`) : null), x = to(o), field = (y) => /fieldwork/i.test(y.title);
-  m.set(o.id, x && to(x) === o && field(x) !== field(o) ? x : null); return m.get(o.id);
+  m.set(o.id, x && to(x)?.id === o.id && field(x) !== field(o) ? x.id : null); return of(m.get(o.id));
 }
 /** The class that stands in the list for this one: a fieldwork stands on its seminar's line. */
 export const lineOf = (o, D) => (/fieldwork/i.test(o.title) ? otherHalf(o, D) : null) ?? o;

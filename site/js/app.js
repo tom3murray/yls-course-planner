@@ -149,7 +149,7 @@ function offline() {
   });
 }
 
-// Undo from the keyboard: the change that a message last offered to undo, also once the message is gone, until something else changes.
+// Undo from the keyboard: the changes that messages on this page offered to undo, the last one first, also once the message is gone, until something else changes.
 addEventListener('keydown', (e) => {
   if (e.key !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
   if (undoLast()) e.preventDefault();
@@ -169,7 +169,7 @@ addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
 try {
-  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe(forgetUndo); document.documentElement.classList.add('ready');
+  await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));

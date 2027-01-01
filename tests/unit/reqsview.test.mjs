@@ -63,14 +63,16 @@ test('only what can run in time meets a requirement', () => {
 
 // ---- planned, and how sure it is (the real catalog of the fixture)
 import { dependsOn, progress, reopened } from '../../site/js/components/reqs.js';
+import { paperRecord } from '../../site/js/lib/requirements.js';
 import { openNeeds } from '../../site/js/lib/needs.js';
 import { sections } from '../../site/js/lib/planops.js';
 const id = (ok) => D.groups.find((g) => g.off?.length && !/fieldwork|advanced/i.test(g.title) && ok(g, g.off.at(-1)))?.id, every = (g) => [1, 2].every((k) => g.off.some((o) => o.t === at(1 - k) + '03') && g.off.some((o) => o.t === at(1 - k) + '01'));
 const say = (plan, k, p) => progress(reqsView(state(plan, p), D).rows.find((i) => i.id === k));
-const clinic = id((g, o) => o.en === 'clinic' && o.req.includes('pr') && (o.u ?? 0) >= 2 && !o.pair?.length && every(g)), open = id((g, o) => o.en === 'open' && /^Evidence$/.test(g.title)), F2 = at(1) + '03';
+const F2 = at(1) + '03';
+const clinic = id((g, o) => o.en === 'clinic' && o.req.includes('pr') && (o.u ?? 0) >= 2 && !o.pair?.length && every(g)), open = id((g, o) => o.en === 'open' && /^Evidence$/.test(g.title)), paper = id((g, o) => o.en === 'open' && !g.yl && every(g) && paperRecord(g.id, 'saw', D, { term: F2 }).v === 'yes');
 test('a requirement that rests on an application, or on a course that may not run, does not say Planned alone', () => {
   assert.equal(dependsOn({ g: open }, F2, state(), D), null, 'a course everyone can take'); assert.equal(dependsOn({ g: clinic }, F2, state(), D).k, 'in');
-  assert.equal(say({ [F2]: [{ g: clinic }] }, 'pr'), 'Planned, if you get in'); assert.equal(say({ [F2]: [{ g: open, tag: 'saw', u: 4 }] }, 'saw'), 'Planned, if the professor agrees');
+  assert.equal(say({ [F2]: [{ g: clinic }] }, 'pr'), 'Planned, if you get in'); assert.equal(say({ [F2]: [{ g: paper, tag: 'saw', u: 4 }] }, 'saw'), 'Planned, if the professor agrees');
   assert.equal(say({ [F2]: [{ g: 'criminal-law-and-administration' }] }, 'crim'), 'Planned'); const v = reqsView(state({ [F2]: [{ g: clinic }] }), D); assert.match(v.sum, /still needed$/);
   const once = id((g, o) => new Set(g.off.map((x) => x.t)).size === 1 && o.t < D.next && /paper/i.test(o.ev) && o.gm !== 3 && (o.u2 ?? o.u) >= 2); assert.match(say({ [at(2) + o1(once)]: [{ g: once, tag: 'sp', u: 2 }] }, 'sp'), /^Planned, if the course runs and the professor agrees$/);
 });

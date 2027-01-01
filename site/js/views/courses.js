@@ -14,7 +14,7 @@ import { profId } from '../lib/profhist.js';
 import { standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords, sayEnrolled } from '../components/addplan.js';
-import { addToPlan, openCourse, follow, markOpen, sameNeed } from '../components/coursepane.js';
+import { openCourse, follow, markOpen, sameNeed } from '../components/coursepane.js';
 import { ticks } from '../components/ticks.js';
 import { loadDesc } from '../lib/data.js';
 
@@ -66,8 +66,8 @@ function startFresh() { kept.q.next = ''; kept.next = { ...NONE }; kept.sort.nex
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
-  const { openOffering, nameOf, notesOf, paintAdd, picksIn, toggle, track, workOf, enrollHow, nextFor } = await offer;
-  const term = D.next, name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, add: addToPlan, both: (o) => { if (!otherHalf(o, D)) return false; wholeToggle(lineOf(o, D), !store.picksOf(term).includes(o.crn)); return true; }, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
+  const { openOffering, nameOf, notesOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow } = await offer;
+  const term = D.next, name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const lines = next ? all.filter((o) => lineOf(o, D) === o) : [], hitsFor = (q) => { const l = search.offerings(term, q); return l && [...new Set(l.map((o) => lineOf(o, D)))]; }; // a clinic with its fieldwork is one line
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
   const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, SORTS = next ? [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', 'Most popular first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']], sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
@@ -159,7 +159,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // In the place of the button, for a course already taken. Taking it again starts from its details, where the button is.
   function tookIt() { const when = h('span'), el = h('span.ctaken', { hidden: true }, 'Taken', h('small', sr(' in '), when)); el.say = (btn, t) => { btn.hidden = !!t; el.hidden = !t; when.textContent = t ? termLabel(t) : ''; }; return el; }
   function classRow(o) {
-    const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) && !swapping() ? wholeToggle(o, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', wk ? wk.toLowerCase() : !f && 'no exam or paper'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
+    const btn = h('button.btn.cadd', { type: 'button', onClick: () => (otherHalf(o, D) && !swapping() ? wholeToggle(o, ctx, true) : toggle(o, ctx)) }), note = h('p.cnote'), plan = h('p.c-plan'), took = tookIt(), onIt = sr(''), size = cell('c-size'), facts = h('p.c-facts'), why = h('p.cwhy'), wk = workOf(o), line = wholeOf(o, D), f = line.half, name = f ? line.title : nameOf(o, D), what = [units(line).replace('–', ' to '), f && 'seminar and fieldwork', wk ? wk.toLowerCase() : !f && 'no exam or paper'].filter(Boolean).join(', '), times = line.m.length ? meets(line.m).split('; ') : [];
     const row = h('article.crow', { 'data-id': o.id, tabindex: '-1', 'aria-label': name, onClick: opens(() => openOffering(o, ctx)) },
       cell('c-title', h('h2', { 'aria-level': '3' }, h('button.offer-title', { type: 'button', onClick: () => openOffering(o, ctx) }, line.title), onIt), h('p.c-prof', profLinks(o, D)), why, plan, note),
       cell('c-when' + (times.length > 1 ? '.is-two' : ''), times.length ? times.map((x) => { const [, d, t] = /^(.*?) (\d.*)$/.exec(x); return h('span', h('span', d), ' ', h('span', t)); }) : 'No set time', h('small', what)),
@@ -176,14 +176,6 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
       mountIn(facts, h('span', [past ? `${past.replace(' in ', ' enrolled in ')}` : sizesLoaded() && 'No past enrollment', cap].filter(Boolean).join('. ')), h('span', [what, entry && entry.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())].filter(Boolean).join(', ')));
     };
     row.refresh(); track(row, ctx); return row;
-  }
-  /** Adds both halves of a clinic, or takes both out. add: a half that is there already stays, and the other joins it. */
-  function wholeToggle(o, add) {
-    const both = [o, otherHalf(o, D)].map((x) => x.crn), have = store.picksOf(term), on = both.every((c) => have.includes(c)), out = on || !add, name = wholeOf(o, D).title;
-    const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)), l = x.list[x.active]; l.picks = out ? l.picks.filter((c) => !both.includes(c)) : [...new Set([...l.picks, ...both])]; });
-    if (out) toast(`${name} removed, seminar and fieldwork`, { label: 'Undo', onClick: undo });
-    else import('../lib/bids.js').then((m) => nextFor(o, m.phaseFor(term, yaleDay()), enrollHow(o))).catch(() => '').then((text) => { if (alive && store.picksOf(term).includes(o.crn)) toast(`Added, seminar and fieldwork.${text ? ` ${text}` : ''}`, { label: 'Undo', onClick: undo }); });
-    ctx.onChange(o, !out);
   }
   // ---- long view: its button opens the terms of the plan (components/addplan.js)
   function taughtWords(g) { // why a search for a professor found this course, unless the row names them already
