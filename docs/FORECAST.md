@@ -53,6 +53,9 @@ A course that is only Possible in a later term says so on its card in My plan to
 The number does not follow the pattern of every other year. We tried it, and it forecasts worse: of the courses that had run every other year for three terms of a season, those not due ran in 53% of cases (n = 76) and those due in 17% (n = 234).
 On these cases the rule scores 0.169, and one that says 0.32 for the due year and 0.14 for the other scores 0.221. Over all forecasts it would go from 0.147 to 0.151. So Spring 2028 and Spring 2029 have one estimate, and the years stand beside it for the student to judge.
 
+**A warning follows the pattern where the number does not** (`offYear`). Of the 25 courses that ran, skipped a year, and ran again in one semester and never in the other, 10 (40%) ran in the next year they were due to skip, so three in five did skip it. Of the 13 that also run in the other semester, 10 ran, so they get no warning. The card then says "May skip Fall 2028: ran in fall 2023 and 2025", and the window calls it a pattern, not a promise. The numbers are small, and the warning says "may".
+A course that ran most years of a semester but not the last time (`leftOut`) says so in place of a plain "Likely": "Not offered in Fall 2026". Such courses ran again the next year in 16 of 53 cases (run, run, skipped).
+
 The filter "When to expect it" passes a course for a season when it is at least Possible there.
 
 ### Backtest (`node scripts/backtest.mjs`, after `npm run build`)
@@ -97,10 +100,14 @@ The one answer behind every warning: cards, the sheet's choices, drag hints, mes
 | `unlikely` | At most 1 of 4 in this season, and more in the other | "Usually in fall", "Rarely in spring", "Only in fall so far", "Offered once, in fall" |
 | `year` | A yearlong course that starts in the other season, or has no second term in the plan | "Starts in fall", or "Yearlong since 2025, starts in fall" where the record shows one-term classes before |
 | `prof` | The professor hoped for taught it only in the other season; or once in this one, not the last time it ran, and more often in the other | "Carter teaches it in spring", "Kahan mostly teaches it in spring" |
+| `off` | A course of every other year, in the year between | "May skip Fall 2028: ran in fall 2023 and 2025" |
 
-It never speaks against the semester where the site itself puts a course, nor against a professor the pages name for that season. `better` is the nearest open term without a conflict of its own, or nothing: a course offered
+Apart from the off years it never speaks against the semester where the site itself puts a course, nor against a professor the pages name for that season. `better` is the nearest open term without a conflict of its own, or nothing: a course offered
 once has none. The caller passes the open terms, without leaves, the assigned first term and terms after graduation. `rareIn` covers the rest: thin in both seasons, so no other semester would help.
 `tests/unit/conflict.test.mjs` checks every course, season and professor against the offerings themselves.
+
+### Did two planned courses meet at the same time? (`metTogether` in `site/js/lib/plannotes.js`)
+Times of a later term are not known. But of 1120 pairs of courses that overlapped in one year, 505 (45%) overlapped again the year after, and 436 of 794 (55%) when both kept their professors. Of any two courses 1 in 13 does. So the later of two cards warns "Same time as Professional Responsibility in Fall 2026", and its window gives both times and says that times can change. It speaks only when every class the student could expect of one overlaps every class of the other.
 
 ## Class sizes (`site/js/lib/usual.js`)
 One rule, wherever a range of class sizes is shown (list of courses, course page, table of professors, My plan): **the smallest and the largest of all the

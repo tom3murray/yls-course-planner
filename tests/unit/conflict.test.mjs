@@ -5,17 +5,29 @@ const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json',
 const season = (t) => (t.endsWith('3') ? 'fall' : 'spring'),
   rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; }, // a divided class also ran while it was whole
   ran = (g, s, who) => new Set(rec(g).filter((o) => season(o.t) === s && (!who || o.prof.includes(who))).map((o) => o.t)).size;
+import { aheadLine } from '../../site/js/components/coursepane.js';
 const open = Array.from({ length: 5 }, (_, i) => P.addTerms(D.next, i + 1)), termsIn = (s) => open.filter((t) => season(t) === s);
 const gid = (title) => D.groups.find((g) => g.title === title).id, at = (g, t, prof) => { const c = P.conflict(g, t, prof, D, open); return c && [c.level, c.short, c.better]; };
 
+// Every other year: twice, two years apart, in one semester and never in the other. Such a course skips the years between.
+const off = (g, t) => { const on = [...new Set(rec(g).map((o) => o.t))].sort(); return !g.yl && on.length === 2 && season(on[0]) === season(on[1]) && season(t) === season(on[0]) && +on[1].slice(0, 4) - +on[0].slice(0, 4) === 2 && (+t.slice(0, 4) - +on[1].slice(0, 4)) % 2 === 1; };
+test('a course of every other year: its own year has no warning, the year between has one, and the way out is its own year', () => {
+  const f = 'federal-criminal-law', o = 'constitutional-originalism'; assert.deepEqual(at(f, '202803'), ['off', 'May skip Fall 2028: ran in fall 2023 and 2025', '202903']); assert.equal(P.conflict(f, '202803', null, D, open.slice(0, 4)).better, '202703', 'a 1L graduates before Fall 2029'); assert.equal(at(f, '202703'), null); assert.equal(P.unsureIn(f, '202703', D).short, 'Every other fall so far: 2023 and 2025');
+  assert.deepEqual(at(o, '202801'), ['off', 'May skip Spring 2028: ran in spring 2025 and 2027', '202901']); assert.equal(at(o, '202901'), null); assert.match(P.conflict(f, '202803', null, D).long, /a pattern, not a promise/);
+  assert.equal(aheadLine(D.group.get(o), D), 'Our estimate: may skip Spring 2028 and run again in Spring 2029. Every other spring so far: 2025 and 2027.'); assert.match(aheadLine(D.group.get(f), D), /^Our estimate: possible in Fall 2027/);
+  for (const g of D.groups) for (const t of open) assert.equal(P.conflict(g.id, t, null, D, open)?.level === 'off', off(g, t), `${g.id} ${t}`);
+});
+test('left out the last time: a course that ran most falls but not this one is said to be uncertain', () => {
+  const e = 'environmental-protection-clinic-policy-and-advocacy'; assert.equal(P.unsureIn(e, '202703', D).short, 'Not offered in Fall 2026'); assert.match(P.unsureIn(e, '202703', D).long, /^Offered 3 of the last 4 falls, not in Fall 2026\. It may not run in Fall 2027\.$/); assert.equal(P.unsureIn('evidence', '202801', D), null);
+});
 test('never a warning where the site itself puts a course, nor for the professors it names there', () => {
-  let asked = 0, warned = 0, named = 0;
+  let asked = 0, warned = 0, named = 0, skipped = 0;
   for (const g of D.groups) {
     const own = P.seasonFor(g.id, D); if (P.conflict(g.id, own, null, D)) warned++; 
-    for (const s of SIDES) { if (own === s) for (const t of termsIn(s)) { asked++; if (P.conflict(g.id, t, null, D, open)) warned++; }
+    for (const s of SIDES) { if (own === s) for (const t of termsIn(s)) { asked++; if (off(g, t)) { assert.match(P.conflict(g.id, t, null, D, open).short, /^May skip/); skipped++; } else if (P.conflict(g.id, t, null, D, open)) warned++; }
       for (const t of [s, ...termsIn(s)]) for (const x of whoIn(g, s, D, t)?.people ?? []) for (const n of x.names) { named++; assert.notEqual(P.conflict(g.id, t, n, D)?.level, 'prof', `${g.id}, ${t}, ${n}`); } }
   }
-  assert.ok(asked > 700 && named > 1000); assert.equal(warned, 0);
+  assert.ok(asked > 700 && named > 1000); assert.equal(warned, 0); assert.ok(skipped > 20, String(skipped));
 });
 test('every course, both seasons: a warning means the record is thinner here than there, and a course of every fall and spring has none', () => {
   let n = 0;

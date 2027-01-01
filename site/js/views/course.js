@@ -22,7 +22,7 @@ import { gradeWords } from '../lib/grading.js';
 import { loadSizes, sizesLoaded, sizeOf, smallGroup } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { OTHERS, sizeRange, whoIn } from '../lib/usual.js';
-import { someYears, yearWords } from '../lib/regular.js';
+import { offYear, someYears, yearWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 /** The courses that a divided one has become. */
@@ -44,7 +44,7 @@ function classFacts(o, D, usual) {
 export function laterWords(g, t, D) {
   const p = g.fc?.[seasonOf(t)] ?? 0, some = someYears(g, seasonOf(t), D); if (p < 0.25) return { chance: chance(p), who: '', size: '', some };
   const w = whoIn(g, seasonOf(t), D, t), l = w ? w.people : [], small = w?.kind === 'many' ? sizeRange(g.off.filter((o) => seasonOf(o.t) === seasonOf(t) && smallGroup(o, D)), D).replace(/ enrolled.*/, '') : '';
-  return { chance: chance(p), some, small, grade: gradeWords(g.id, D, { term: t }), each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
+  return { chance: offYear(g, t, D) ? 'May skip this year' : chance(p), some, small, grade: gradeWords(g.id, D, { term: t }), each: l.length > 1 && l.every((x) => x.size) ? l.map(({ text, size }) => ({ text, size })) : null, size: l.length || w?.kind === 'many' ? w.size : '', who: w?.kind === 'many' ? 'Several professors' : l.length === 1 ? `${w.word} ${l[0].text}` : l.length ? l.map((x) => x.text).join(' or ') : 'Professor not clear yet' };
 }
 const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 

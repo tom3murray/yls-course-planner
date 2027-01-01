@@ -2,6 +2,7 @@
 import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
 import { andList, brief, date, lastName, termLabel, timeRange, DAYS_LONG } from '../lib/format.js';
 import * as P from '../lib/planops.js';
+import { examsOf } from '../lib/usual.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { cardLine } from '../components/addplan.js';
 import { audit } from '../lib/requirements.js';
@@ -164,11 +165,11 @@ function plan(el, { D, store, data }) {
   const termSays = (t, l) => { const n = P.totalUnits(l, t, D); return [t >= next && !first(t) && n > P.HIGH && `${n} units is over the ${P.HIGH}-unit maximum.`, ...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
   const column = (t) => { const l = data.plan[t] ?? [], cls = '.is-' + ({ '02': 'summer', '03': 'fall' }[t.slice(4)] ?? 'spring');
     if (!l.length) return h('section.panel.is-none' + cls, h('header', h('h3', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
-    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of at least ${P.LOW}` : ''}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
+    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of at least ${P.LOW}` : ''}${t < next || first(t) ? '' : examsOf(l, t, D).replace(/^./, ', $&')}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
-      room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet. In each semester, the first choice is on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
+      room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
   draw(); const again = () => el.contains(board) && draw(); if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),

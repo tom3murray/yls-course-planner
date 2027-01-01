@@ -21,7 +21,7 @@ export default {
   async 'a move says what was given up, a card says when its course may not run, and Undo stays on the page once the message is gone'(t) {
     const hist = data.groups.find((x) => x.id === 'american-legal-history');
     const s = await t.open({ state: student({ 202703: [{ g: 'evidence' }], 202801: [{ g: hist.id }] }), width: 1440, height: 900 }), p = s.page, undo = p.locator('.plan-undo'); await s.goto('plan'); assert.equal(await undo.isVisible(), false);
-    assert.match(await p.locator('.plan-card').filter({ hasText: hist.title }).innerText(), /Every other spring so far|Ran in spring/);
+    assert.match(await p.locator('.plan-card').filter({ hasText: hist.title }).innerText(), /May skip Spring 2028: ran in spring 2025 and 2027/);
     await drag(p, 'Evidence', '202801'); const toast = p.locator('.toast'); await toast.getByText(/enrolled, instead of .*\d+\./).waitFor(); assert.equal(await undo.isVisible(), true, 'it stands still while the message comes and goes');
     await p.mouse.move(5, 5); await toast.waitFor({ state: 'detached', timeout: 15000 }); await p.getByRole('button', { name: 'Undo: Moved Evidence to Spring 2028' }).click(); assert.equal(await termOf(p, 'evidence'), '202703');
     await toast.getByText('Undone. Evidence is back in Fall 2027.').waitFor(); assert.equal(await undo.isVisible(), false); assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H1');
