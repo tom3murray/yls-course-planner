@@ -211,7 +211,7 @@ export default {
     for (const width of [1280, 390]) {
       const s = await t.open({ width, height: 844, state: state(0) }), p = s.page; await s.goto(); assert.equal(await p.locator('.week-loose').innerText(), `No set time: ${field.title}`); await p.getByRole('button', { name: 'Schedule A, 4 classes' }).waitFor();
       await p.getByRole('button', { name: 'Compare', exact: true }).click(); assert.equal(await p.locator('[data-row=exams] .cmp-lead').first().innerText(), '1 exam, 2 exam or paper'); assert.equal(await p.locator('[data-row=classes] td').first().locator('li').count(), 4); await p.keyboard.press('Escape');
-      await p.getByRole('button', { name: 'More' }).first().click(); await p.getByText('Add to calendar').click(); const d = p.getByRole('dialog', { name: 'Add Schedule A to calendar' }); assert.ok((await d.innerText()).includes(`no time is set: ${field.title}.`));
+      await p.getByRole('button', { name: 'More' }).first().click(); await p.getByText('Add to calendar').click(); const d = p.getByRole('dialog', { name: 'Add Schedule A to calendar' }); assert.ok((await d.innerText()).includes(`${field.title}, no set time`));
       const [file] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]); assert.match(file.suggestedFilename(), /^yls-(spring|fall)-\d{4}-schedule-a\.ics$/); await p.keyboard.press('Escape');
       await s.goto('changes'); assert.match(await p.locator('main').innerText(), /on your 2 schedules|your 2 schedules|changes? to your schedules/i); await s.goto(''); await s.goto('changes'); assert.doesNotMatch(await p.locator('main').innerText(), /last visit/, 'still the first visit');
     }

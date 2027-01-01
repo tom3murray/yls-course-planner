@@ -54,6 +54,12 @@ export default {
     const paper = async () => { await p.emulateMedia({ media: 'print' }); assert.equal(await p.locator('button:visible:not(.offer-title):not(.week-block), .top:visible, .foot:visible').count(), 0); assert.ok(await p.locator('.next-issues p').first().isVisible()); for (const x of await p.locator('p:has(> .classes-crn)').allInnerTexts()) assert.match(x, /\d (AM|PM)\s*\. CRN \d+/); assert.equal(await pages(p), 1); await p.emulateMedia({ media: null }); }; await paper();
     await s.goto('s/' + await encodeShare({ kind: 'schedule', term: next, crns: picks.map((o) => o.crn), by: 'Maya' })); await p.waitForTimeout(400); assert.deepEqual(await facts(), mine); await paper();
   },
+  async 'a schedule on paper has every clash, the dates, what is still needed and the waitlist, on one page'(t) {
+    const five = ['22426', '22317', '22242', '22030', '22518'], s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: {}, bids: { [next]: { status: { 22030: 'wait' } } }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: five, paper: ['22426'] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } } }), p = s.page;
+    await s.goto(); await p.getByRole('button', { name: '1 more' }).waitFor(); assert.equal(await p.locator('.next-issues li:visible').count(), 3, 'two and the button'); await p.getByText('You still need').waitFor(); for (const f of ['Letter', 'A4']) assert.equal(await pages(p, f), 1, f);
+    await p.emulateMedia({ media: 'print' }); await p.evaluate(() => dispatchEvent(new Event('beforeprint'))); assert.equal(await p.locator('.next-issues li:visible').count(), 3, 'three clashes'); const all = await p.locator('body').innerText();
+    for (const x of [/Classes run January 19 to April 26\. Add or drop January 14 to 26, on Yale Hub\./, /You still need\s+Criminal Law/, /Waitlisted|4 of them waitlisted/, /Choose the paper, not the exam/, /Credit\/fail/]) assert.match(all, x); assert.doesNotMatch(all, /1 more/);
+  },
   async 'a shared plan on paper is one page too, with the years under each other and the checklist last'(t) {
     const me = full(), s = await t.open(), p = s.page; await s.goto('s/' + await encodeShare({ kind: 'plan', start: me.profile.start, grad: me.profile.grad, plan: me.plan, by: 'Maya' })); assert.equal(await pages(p), 1);
     await p.emulateMedia({ media: 'print' }); const tops = await p.locator('.shared-year').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top)); assert.equal(tops.length, 3); assert.ok(tops[0] < tops[1] && tops[1] < tops[2]); assert.ok(tops[2] < await top(p, '.sheet-reqs'));
@@ -66,7 +72,7 @@ export default {
   },
   async 'a shared schedule keeps the units the sender chose, also in the copy, and a choice the reader made stays'(t) {
     const a = await t.open({ state: full() }); await a.goto(); const said = (await a.page.locator('.next-sum strong').innerText()).trim(); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click();
-    const box = a.page.locator('dialog input[readonly]'); await box.waitFor(); await a.page.getByLabel(/^Your name/).fill('Maya'); await a.page.waitForTimeout(300); const url = await box.inputValue();
+    const box = a.page.locator('dialog input[readonly]'); await box.waitFor({ state: 'attached' }); await a.page.getByLabel(/^Your name/).fill('Maya'); await a.page.waitForTimeout(300); const url = await box.inputValue();
     await a.page.keyboard.press('Escape'); await a.page.locator('.next-more > button').click(); await a.page.getByRole('button', { name: 'Share', exact: true }).click(); assert.equal(await a.page.getByLabel(/^Your name/).inputValue(), 'Maya', 'the name is not asked twice');
     const b = await t.open({ width: 390, height: 844 }), p = b.page; await p.goto(url); await t.ready(p); assert.equal((await p.locator('.next-sum strong').innerText()).trim(), said); assert.match(await p.locator('.shared-what').innerText(), /To plan around Maya, add the classes you want/);
     await p.getByRole('button', { name: 'Copy all to my schedule' }).click(); await p.locator('main').getByRole('link', { name: 'Open my schedule' }).waitFor(); assert.equal((await stateOf(p)).plan[next].find((e) => e.crn === range.crn).u, range.u2);

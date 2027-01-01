@@ -68,7 +68,12 @@ export function compareRows(cols, { D, state, term, texts }) {
 }
 
 // The styles come with this file, so that the first page does not carry them.
-let styles; const styled = () => (styles ??= new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../../css/views/compare.css', import.meta.url); l.onload = l.onerror = ok; document.head.append(l); }));
+let styles; export const styled = () => (styles ??= new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../../css/views/compare.css', import.meta.url); l.onload = l.onerror = ok; document.head.append(l); }));
+
+const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ enrolled|(?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a number and a term are never cut in two
+/** One cell of a row, for the plans too (components/compareplans.js). */
+export const cell = (c, tone) => [c.lead && h('p.cmp-lead', c.lead), c.bad.map((t) => h('p.cmp-bad', t)),
+    c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, ''), it.note && h('p.cmp-note', it.note)))), c.notes.map((t) => h('p.cmp-note', t))];
 
 /** onUse(i): the student chose schedule i. */
 export async function openCompare({ D, store, term, onUse }) {
@@ -77,9 +82,6 @@ export async function openCompare({ D, store, term, onUse }) {
   const all = x.list.map((l, i) => { const os = l.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean); return { i, os, lost: l.picks.length - os.length }; }).filter((c) => x.list[c.i].picks.length);
   const pairs = all.flatMap((a, k) => all.slice(k + 1).map((b) => [a, b])); let pair = pairs.find((p) => p.some((c) => c.i === x.active)) ?? pairs[0], open = false, texts = null, close;
   const box = h('div.cmp'), short = (i) => x.list[i].name;
-  const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ enrolled|(?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a number and a term are never cut in two
-  const cell = (c, tone) => [c.lead && h('p.cmp-lead', c.lead), c.bad.map((t) => h('p.cmp-bad', t)),
-    c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, ''), it.note && h('p.cmp-note', it.note)))), c.notes.map((t) => h('p.cmp-note', t))];
   function paint() {
     const two = narrow.matches && all.length > 2, cols = two ? pair : all, rows = compareRows(cols, { D, state: store.get(), term, texts }), diff = rows.filter((r) => !r.same), same = rows.filter((r) => r.same), both = cols.length > 2 ? 'all three' : 'both';
     const act = box.contains(document.activeElement) && document.activeElement.dataset.f, colors = cols.map((c) => tones(c.os)), others = cols.filter((c) => c.i !== x.active).length; box.style.setProperty('--cols', String(cols.length));

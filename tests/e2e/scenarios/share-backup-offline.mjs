@@ -4,7 +4,7 @@ import { encodeShare } from '../../../site/js/lib/share.js';
 
 async function shareLink(s) {
   const input = s.page.getByRole('dialog').locator('input[readonly]').first();
-  await input.waitFor();
+  await input.waitFor({ state: 'attached' }); // the address is not on screen, the button copies it
   await s.page.waitForFunction(() => document.querySelector('dialog input[readonly]')?.value.includes('#/s/'));
   return input.inputValue();
 }
@@ -93,6 +93,37 @@ export default {
     for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state }); await s.goto(link); await s.page.getByRole('button', { name: 'Compare' }).click(); const d = s.page.getByRole('dialog', { name: 'Compare with my schedule' });
       assert.equal(await d.locator('.sg-week').count(), 2); assert.equal(await d.locator('.shared-same').innerText(), `You share ${x.title}.`); assert.equal(await d.getByText('Both', { exact: true }).count(), 2); assert.match(await d.innerText(), /Maya’s[^]*Mine[^]*When you are both free/);
       const dots = await d.locator('li:has(strong) .classes-dot').evaluateAll((l) => l.map((e) => e.className)); assert.equal(dots[0], dots[1], 'one color for the class both have'); assert.ok(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)); await s.close(); }
+  },
+  async 'whoever opens a link loses nothing: their own classes are marked, and a copied plan never touches their schedule'(t) {
+    const open = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.pair && !o.yl && !o.u2), uniq = [...new Map(open.map((o) => [o.g, o])).values()], [x, y, z] = uniq, later = { 202703: [{ g: 'evidence' }], 202801: [{ g: 'antitrust' }] };
+    const own = { v: 1, profile: { start: '202603', grad: '202901' }, plan: later, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [x.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } };
+    for (const width of [1280, 390]) {
+      const s = await t.open({ width, height: 844, state: own }), p = s.page; await s.goto(); const raw = () => p.evaluate(() => localStorage.getItem('yls-planner.v1')), was = await raw();
+      await t.nav(p, 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [x.crn, y.crn], by: 'Maya', on: '2027-01-02' })); await p.getByText('As shared on January 2, 2027.').waitFor();
+      assert.equal(await p.getByText('Yours too').count(), 2); assert.equal(await p.getByText('Yours too').locator('visible=true').count(), 1); assert.equal(await p.locator(`[data-f="add${x.crn}"]`).isVisible(), false, 'nothing here takes away what was theirs'); assert.equal(await p.locator('.shared-add:visible').count(), 1);
+      await p.getByRole('button', { name: 'Compare' }).click(); await p.getByRole('dialog').waitFor(); await p.keyboard.press('Escape');
+      await t.nav(p, 's/' + await encodeShare({ kind: 'plan', start: '202603', grad: '202901', by: 'Maya', plan: { [next]: [{ g: y.g, crn: y.crn }, { g: z.g, crn: z.crn }], 202703: [{ g: 'federal-courts' }] } })); const copy = p.getByRole('button', { name: 'Copy into my plan' }); await copy.click();
+      const d = p.getByRole('dialog', { name: 'Copy into my plan' }); assert.match(await d.innerText(), /1 course you do not have yet will be added\. Their Spring 2027 classes go into Schedule B, and your own schedule stays as it is\./); assert.equal(await raw(), was, 'nothing is saved before the press');
+      await d.getByRole('button', { name: 'Add to my plan' }).click(); await p.getByText('Spring 2027 is in Schedule B.').waitFor(); const now = await stateOf(p); assert.equal(now.sched[next].active, 0); assert.deepEqual(now.sched[next].list.map((l) => l.picks), [[x.crn], [y.crn, z.crn], []]); assert.ok(now.plan['202703'].some((e) => e.g === 'federal-courts'));
+      await p.reload(); await t.ready(p); await p.getByText('Your plan already has all of these.').waitFor(); assert.equal(await copy.count(), 0, 'nothing is left to copy'); assert.deepEqual(s.problems, []);
+    }
+  },
+  async 'the sender sees what the link shows, and that what they said about seats is left out'(t) {
+    const state = seeded(), crn = state.sched[next].list[0].picks[0]; state.bids = { [next]: { status: { [crn]: 'wait' } } }; const s = await t.open({ state }), p = s.page; await s.goto(); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); const url = await shareLink(s), d = p.getByRole('dialog');
+    assert.match(await d.innerText(), /Your notes and what you said under “Got a seat\?” are left out/); assert.equal(await d.locator('input[readonly]').isVisible(), false); assert.equal(await d.getByRole('link', { name: 'See what they see' }).getAttribute('href'), url);
+    await t.nav(p, url.split('#/')[1]); await p.getByText('These are the classes of your own schedule.').waitFor(); assert.equal(await p.locator('.shared-add').count(), 0); assert.doesNotMatch(await mainText(p), /waitlisted/i);
+  },
+  async 'the calendar window names every exam in the file and out of it, and the file holds the same'(t) {
+    const of = (f) => nextOfferings.find((o) => f(o) && o.m.length && !o.pair && !o.yl), a = of((o) => o.ex?.at >= 360 && /^Exam Required/.test(o.ev)), b = of((o) => o.exu && !o.ex), c = of((o) => o.ex && /Paper Option/.test(o.ev) && o.g !== a.g), list = [{ name: 'A', picks: [a.crn, b.crn, c.crn], paper: [c.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }];
+    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state: { v: 1, sched: { [next]: { active: 0, list } } } }), p = s.page; await s.goto(); await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Add to calendar' }).click(); const d = p.getByRole('dialog'), text = await d.innerText(), [inside, out] = text.split('Not in the file');
+      assert.match(inside, /3 classes, January 19 to April 26/); assert.match(inside, /First and last day of add\/drop, January 14 and 26/); assert.equal(inside.match(/Exam in/g).length, 1); assert.match(out, /no date posted yet/); assert.match(out, /because you chose the paper/); assert.match(out, /download it again/, 'before the press');
+      const [f] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]), ics = await readFile(await f.path(), 'utf8'); assert.equal(ics.match(/^UID:.*-exam@/gm).length, 1); assert.match(ics, /DTSTART;VALUE=DATE:20270114/); assert.match(ics, /SUMMARY:Last day to add or drop/); assert.match(ics, /DTSTART;VALUE=DATE:20270126/); await s.close(); }
+  },
+  async 'two versions of a plan stand side by side, and the other one is used with one press'(t) {
+    const state = { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }, { g: 'antitrust' }], 202801: [{ g: 'federal-courts' }] }, plans: { active: 0, list: [{ name: 'My plan', id: 'a' }, { name: 'Other way', id: 'b', plan: { 202703: [{ g: 'evidence' }], 202801: [{ g: 'federal-courts' }] } }] } };
+    for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state }), p = s.page; await s.goto('plan'); await p.getByRole('button', { name: 'Compare', exact: true }).click(); const d = p.getByRole('dialog', { name: 'Compare plans' }); await d.waitFor();
+      assert.deepEqual(await d.locator('tbody tr').evaluateAll((l) => l.map((e) => e.dataset.row)), ['needs', '202703']); assert.deepEqual(await d.locator('[data-row="202703"] li:not(.is-same)').allInnerTexts(), ['Antitrust']); assert.match(await d.innerText(), /The same in both: Spring 2028/); assert.ok(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+      const said = (await d.locator('[data-row=needs] .cmp-lead').allInnerTexts())[1]; await d.getByRole('button', { name: 'Use this one' }).click(); assert.match((await p.locator('.reqs-units').innerText()).replace(/\s+/g, ' '), new RegExp(said.replace(' units', '')), 'the number of My plan'); assert.equal((await stateOf(p)).plans.active, 1); assert.deepEqual(s.problems, []); await s.close(); }
   },
   async 'My plan, a shared plan and a schedule print from a button, and paper has a heading for every year'(t) {
     const printed = (s) => s.page.evaluate(() => { window.prints = 0; window.print = () => { window.prints += document.querySelector('dialog[open]') ? 100 : 1; }; }), count = (s) => s.page.waitForFunction(() => window.prints).then((x) => x.jsonValue());

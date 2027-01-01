@@ -50,8 +50,11 @@ const unrow = (l) => (Array.isArray(l) ? l.map((e) => (Array.isArray(e) ? { g: e
 const by = (x) => str(x, 200).replace(/[\s\p{C}]+/gu, ' ').trim().slice(0, 40).trim(); // whose it is, if the sender said so. It stands in the link and nowhere else
 // How many units the sender takes a class for, where the catalog gives a range: {crn: units}. A link without it is from before, or has nothing to say.
 const chosen = (u, crns) => { const l = isObj(u) ? Object.entries(u).filter(([c, n]) => crns.includes(c) && Number.isFinite(n) && n > 0 && n <= 30) : []; return l.length ? Object.fromEntries(l) : undefined; };
+const written = (l, crns) => (Array.isArray(l) ? crns.filter((c) => l.includes(c)) : []); // the classes the sender takes with the paper in place of the exam
+const day = (x) => typeof x === 'string' && /^20\d\d-[01]\d-[0-3]\d$/.test(x) && !Number.isNaN(Date.parse(x)); // when the link was made. One from before January 2027 does not say
 function pack(o) {
-  if (o.kind === 'schedule') { const u = chosen(o.units, o.crns); return ['s', o.term, o.crns, o.name ?? '', ...(by(o.by) || u ? [by(o.by)] : []), ...(u ? [u] : [])]; }
+  if (o.kind === 'schedule') { const p = written(o.paper, o.crns), a = ['s', o.term, o.crns, o.name ?? '', by(o.by), chosen(o.units, o.crns) ?? 0, p.length ? p : 0, day(o.on) ? o.on : 0]; while (a.length > 4 && !a.at(-1)) a.pop(); return a; }
+  if (o.kind === 'plan' && day(o.on)) { const a = pack({ ...o, on: '' }); for (const x of ['', 0, 0, ''].slice(a.length - 4)) a.push(x); return [...a, o.on]; }
   if (o.kind === 'plan' && by(o.by)) { const a = pack({ ...o, by: '' }); for (const x of ['', 0, 0].slice(a.length - 4)) a.push(x); return [...a, by(o.by)]; }
   if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.slice(0, 60).map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT, ...(o.at ? [o.at] : [])];
@@ -61,13 +64,13 @@ function unpack(a) {
   if (!Array.isArray(a)) return null;
   if (a[0] === 's') {
     if (!term(a[1]) || !Array.isArray(a[2]) || !a[2].length || a[2].length > MAX_CLASSES || !a[2].every(crn)) return null;
-    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40), ...(by(a[4]) && { by: by(a[4]) }), ...(chosen(a[5], a[2]) && { units: chosen(a[5], a[2]) }) };
+    return { kind: 'schedule', term: a[1], crns: [...new Set(a[2])], name: str(a[3], 40), ...(by(a[4]) && { by: by(a[4]) }), ...(chosen(a[5], a[2]) && { units: chosen(a[5], a[2]) }), ...(written(a[6], a[2]).length && { paper: written(a[6], a[2]) }), ...(day(a[7]) && { on: a[7] }) };
   }
   if (a[0] === 'p') {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
     const plan = cleanPlan(raw), room = (Array.isArray(a[6]) ? a[6] : []).slice(0, 60).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
-    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }) } : null;
+    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }) } : null;
   }
   if (a[0] === 'b') { const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
   return null;
