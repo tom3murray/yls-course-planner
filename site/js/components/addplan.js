@@ -41,7 +41,7 @@ function addToPlan(g, ctx) {
 }
 /** How to get into a class of next semester now, in a line (wayIn in lib/bids.js). Empty once the student has said that they are in. A class that one must ask for waits for its description. n: how many sentences. */
 export function wayLine(o, { D, store }, n = 2, before = '') {
-  const el = h('p.small.way', { hidden: true }), put = (html) => { const text = bidsOf(store.get(), o.t).status[o.crn] === 'in' ? '' : wayShort(o, { D, html }, n); el.textContent = text && before + text; el.hidden = !text; };
+  const el = h('p.small.way', { hidden: true }), put = (html) => { const text = wayShort(o, { D, html, status: bidsOf(store.get(), o.t).status[o.crn] }, n); el.textContent = text && before + text; el.hidden = !text; };
   if (['open', 'limited'].includes(o.en)) put(); else loadDesc(o.t).then((m) => put(m[o.crn]), () => put()); return el;
 }
 /** Who teaches it in a fall or a spring, and how many enroll with them: lib/usual.js whoIn(), which every page asks. term: a year later than the catalog. */

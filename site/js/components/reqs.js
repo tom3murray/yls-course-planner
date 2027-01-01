@@ -1,6 +1,7 @@
 // The degree as a short checklist: the units, then what is still open, each with what is missing in a few words. What is done or planned
 // waits in a fold. A line opens what counts for it (components/pick.js). The rules that follow from ordinary course loads sit in one fold until one needs attention.
 import { h, icon, mountIn } from '../lib/dom.js';
+import { ifNotIn } from '../lib/waiting.js';
 import { audit, dependsOn, dueNow, wantedFor, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
 import { clinicName, effectiveTerm, isTransfer, isAway, LOW, rangeText, WEAK } from '../lib/planops.js';
@@ -123,7 +124,7 @@ export function reqsView(state, D) {
   const left = short.filter((i) => !hide(i)).map(dress), over = rest.filter((i) => i.status === 'over');
   // What is due now stands apart from what the degree needs by graduation: {title, text, rows, term}, or null. In the second term those are its own rules, and once they are met one line says so.
   const paperRows = told && due.items.includes(quiet) ? rest.filter((i) => paper(i) && i.status === 'short') : [], nowRows = [...due.items.filter((i) => i !== quiet), ...paperRows].map((i) => ({ ...dress(i), ...nowWords(i, due.second) }));
-  const now = nowRows.length ? { title: `For ${termLabel(D.next)}`, text: paperRows.length ? paperText : due.text, rows: nowRows, term: due.second } : null; // term: these are rules of the second term
+  const now = nowRows.length ? { title: `For ${termLabel(D.next)}`, text: paperRows.length ? paperText : (due.second && ifNotIn(state, D)) || due.text, rows: nowRows, term: due.second } : null; // term: these are rules of the second term
   const open_ = new Set([...left.filter((i) => !(TOTALS.includes(i.id) && units.status === 'short')), ...nowRows.filter((i) => i.status === 'short')].map((i) => i.id)), low = terms.find((t) => t.code >= D.next && !t.away && t.hi < LOW && t.code !== state.profile.start)?.code;
   return { units, items, totals, sum: summary({ units, open: [...open_], rest, low }), left, now, papers: told ? { late: !!gone, text: paperText } : null, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
      over, near, settled: rest.filter((i) => i.status === 'done' || i.status === 'ontrack' || (i.status === 'info' && i.have + i.planned > 0)), headline,

@@ -60,7 +60,7 @@ globalThis.addEventListener?.('sizes-changed', () => redraw?.()); // enrollment 
 
 export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   const el = h('div.week'), probe = h('span.week-probe', { 'aria-hidden': 'true' }, '0');
-  let state = { offerings, fill, empty }, color = new Map(), zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
+  let state = { offerings, fill, empty, wait: new Set() }, color = new Map(), zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
 
   function block(b, lo, ppm, colW) {
     const real = ppm; ppm /= zoom; colW /= zoom;
@@ -80,8 +80,8 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       label = known(); if (showProf && !one && (!label || (inner > 80 && label !== names[0]))) { const was = lines; lines = linesIn(room); const more = known(); if (more && (!label || more.length > label.length)) { label = more; showProf = false; } else lines = was; } // the name comes before the professor
       label ??= names.slice(3).map(broken).find(holds) ?? namesOf(o.title, true).slice(3).map(broken).find(holds) ?? broken(names.at(-1));
     }
-    const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
-    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : '') + (snug ? '.is-snug' : ''), {
+    const detail = [` ${DAYS_LONG[b.day]} ${timeRange(start, end).replace('–', ' to ')}`, o.prof?.length && ` ${o.prof.join(', ')}`, size && ` ${size}`, state.wait.has(o) && ' waitlisted'].filter(Boolean).join(',') + (clash ? `. Clashes with ${[...new Set(b.clash.map((x) => x.o.title))].join(' and ')}` : '');
+    return h('button.week-block.week-t' + color.get(o.g) + (clash ? '.week-clash' : state.wait.has(o) ? '.is-wait' : '') + (tall ? '.is-tall' : '') + (slim ? '.is-slim' : '') + (snug ? '.is-snug' : ''), {
       type: 'button', 'aria-label': `${o.title},${detail}`, onPointerenter: (e) => { e.currentTarget.title = `${o.title},${detail}`; }, onPointerleave: (e) => e.currentTarget.removeAttribute('title'), 'data-title': o.title, 'data-detail': detail, 'data-key': `${o.id}/${b.day}/${start}`, 'data-f': `${o.id}/${b.day}/${start}`,
       style: { top: (start - lo) * real + 'px', height: (end - start) * real - 1 + 'px', left: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 2 * var(--gap))`, '--lines': String(Math.min(lines, 5)) },
       onClick: onPick && (() => onPick(o)),

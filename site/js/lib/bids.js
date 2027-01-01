@@ -86,6 +86,21 @@ function gate(o, html) {
     only: clinic && (/^Advanced\b/.test(o.title) && ONLY_BEFORE.test(text) && !FOR_NEW.test(text) || /open only to students who were enrolled in/i.test(text)) };
   gates.set(o, r); return r;
 }
+/** Whom to ask for a place, by name. We hold no addresses. */
+export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the instructor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };
+/** Does the description count coming to the first class when a place opens for someone on the waitlist? */
+export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
+/** Once results are out: what to do now, for each way bidding can have ended. [[who, what]], where "YLS:Courses" and "the Registrar" are links on the page. [] at any other time. */
+export function situations(term, { notice = '', today = yaleDay() } = {}) {
+  const { id, add } = stageOf(term, today); if (id !== 'results' && id !== 'adddrop') return [];
+  const confirm = datesFor(term).find((x) => x.id === 'confirm'), next = nextTermCode(term), again = datesFor(next).find((x) => x.id === 'bidding'), now = id === 'results';
+  return [
+    ['If you got classes', `YLS:Courses shows them after you sign in. Put those on your schedule here first.${today <= confirm.start ? ` Confirm any marked “cannot be dropped” by ${dayOf(confirm)}.` : ''}`],
+    ['If you are on a waitlist', `Answer any offer you get.${/wait/i.test(notice) ? ` YLS:Courses says: “${notice}”` : ''}`],
+    ['If you did not bid, or need more', 'Add any class with a free seat on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.'],
+    ['If you want a clinic', `Ask its professors now if a place is still free.${now ? ` Some clinics settle their students before ${dayOf(add)}.` : ''} We do not know which ones you can add ${now ? `from ${spanOf(add)}` : `until ${dayOf(add, add.end)}`}, so check with the Registrar. The next time to apply is normally bidding for ${termLabel(next)}, ${spanOf(again)}.`],
+  ];
+}
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
 /** Did the student take the first half of a yearlong course, or the clinic that an advanced one goes on from, in an earlier term? */
@@ -101,12 +116,14 @@ export function wayTag(o, html, today = yaleDay(), { D, state } = {}) {
   return `${applied || own ? 'Applications closed' : 'Bidding is over'}${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'instructor'}`}`;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
-export function wayIn(o, { D, html, state, today = yaleDay() } = {}) {
-  const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = clinic ? 'the clinic' : 'the instructor';
+export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.[o.crn], today = yaleDay() } = {}) {
+  if (status === 'in') return '';
+  const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = askWho(o);
+  if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, because it counts for the waitlist.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
   if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding. Ask the clinic when it ${early ? '' : 'next '}takes applications.`;
-  if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ' Bidding is over, so ask the clinic if you can still join.'}`;
+  if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ` Bidding is over, so ask ${who} if you can still join.`}`;
   if (early) {
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';
     const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid, bid.end)}.`;
@@ -120,10 +137,13 @@ export function wayIn(o, { D, html, state, today = yaleDay() } = {}) {
 }
 /** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
 export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^YLS:Courses/.test(x)).slice(0, n).join(' ');
-/** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: what they said under Bidding. how: enrollHow(o). */
-export function seatStep(o, id, status, how = '') {
+/** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: the student's own answer (In, Waitlisted, Not in). how: enrollHow(o). html: its description. */
+export function seatStep(o, id, status, how = '', html) {
+  if (id === 'results' || id === 'adddrop') {
+    if (status) return status === 'wait' && firstClass(html) ? 'Go to the first class. It counts for the waitlist' : '';
+    const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
+  }
   if (id === 'done' || id === 'review' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
-  if (id === 'results' || id === 'adddrop') return status === 'wait' ? 'On the waitlist' : status === 'out' ? 'Not in: choose a replacement' : o.en === 'clinic' ? 'Bidding for clinics is over' : o.en === 'permission' ? 'Ask if a place is still free' : '';
   const apply = /application/i.test(how); return o.en === 'limited' ? 'Rank it when you bid' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });

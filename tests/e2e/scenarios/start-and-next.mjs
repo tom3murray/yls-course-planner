@@ -140,6 +140,17 @@ export default {
     await p.locator('.bid-alts button', { hasText: 'Add' }).first().click(); assert.ok((await picks(p)).length > 1); assert.equal(await p.locator('.bid-alts').count(), 0); await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [crim.crn]);
     await p.getByRole('button', { name: 'Remove ' + clinic.title }).click(); await t.nav(p, ''); assert.equal(await p.locator('.next-missed').isVisible(), false);
   },
+  async 'each class on the schedule asks "Got a seat?" once results are out, and a waitlisted one is never counted as sure'(t) {
+    const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), ev = pick(/^Evidence$/), admin = pick(/^Administrative Law$/), crim = pick(/^Criminal Law and Admin/), day = (id) => new Date(datesFor(next).find((x) => x.id === id).start + 'T12:00:00');
+    const s = await t.open({ state: { ...on([ev.crn, admin.crn, crim.crn]), profile: { start: '202603', grad: '202901' } } }), p = s.page, seat = p.getByLabel('Your seat in Evidence'), needs = p.locator('.next-needs');
+    await p.clock.setFixedTime(day('bidding')); await s.goto(); await p.locator('.next-step a').waitFor(); assert.equal(await p.locator('.seat-pick').count(), 0, 'not while bidding is open');
+    await p.clock.setFixedTime(day('adddrop')); await p.reload(); await t.ready(p); await seat.waitFor(); assert.equal(await p.locator('.seat-pick').count(), 3); await needs.getByText('meet the rules').waitFor();
+    await seat.focus(); await seat.selectOption({ label: 'Waitlisted' }); await needs.getByText(/^Without Evidence, you need 4 more units/).waitFor(); assert.match(await p.locator('.next-sum').innerText(), /^12 units, 4 of them waitlisted/); assert.equal(await seat.evaluate((e) => e === document.activeElement), true); assert.equal(await p.locator('.week-block.is-wait').count(), ev.m.length);
+    await t.nav(p, 'next'); assert.match(await mainText(p), /12 units, 4 of them waitlisted/); await t.nav(p, 'plan'); assert.match(await mainText(p), /12 units, 4 of them waitlisted/); assert.doesNotMatch(await mainText(p), /meet the rules for this term/);
+    await t.nav(p, 'bid'); assert.match(await mainText(p), /You are waitlisted for 4 units/); await t.nav(p, ''); await p.reload(); await t.ready(p); await seat.waitFor(); assert.equal(await seat.inputValue(), 'wait', 'kept');
+    await seat.selectOption({ label: 'Not in' }); await p.getByText('Evidence is off your schedule').first().waitFor(); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Find a replacement'); assert.ok(!(await picks(p)).includes(ev.crn));
+    await p.getByRole('button', { name: 'Undo' }).click(); assert.ok((await picks(p)).includes(ev.crn)); assert.equal(await seat.inputValue(), 'wait');
+  },
   async 'another class at this time is a swap, without a clash note, and can be undone'(t) {
     const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), ev = pick(/^Evidence$/), crim = pick(/^Criminal Law and Admin/), s = await t.open({ state: on([ev.crn, crim.crn]) }), p = s.page;
     await s.goto('next/at-' + crim.crn); const row = p.locator('.crow').first(); assert.deepEqual([...new Set(await p.locator('.crow .cadd').allTextContents())], ['Swap']); assert.doesNotMatch(await p.locator('.cnote').allTextContents().then((l) => l.join()), /Clash/);

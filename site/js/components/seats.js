@@ -1,0 +1,38 @@
+// Where the student stands with each class on the Schedule page: what it still needs, the one question "Got a seat?" once results are out, and the classes that are not on the schedule. Loaded after the first screen.
+import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
+import { date, yaleDay, catalogURL } from '../lib/format.js';
+import { halvesWith } from '../lib/relations.js';
+import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
+import { setResult, forget } from '../lib/results.js';
+import { openOffering, enrollHow, textOf } from './offer.js';
+
+const ANSWERS = [['', 'Got a seat?'], ['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']];
+/** says: () -> what the top of the page now says. */
+export function seats(ctx, { heading, says }) {
+  const { D, store, term, left } = ctx, { id } = phaseFor(term, yaleDay()), late = id === 'results' || id === 'adddrop', marks = () => store.get().bids[term]?.status ?? {}, missed = h('ul.next-missed', { role: 'list', 'aria-label': 'Not on this schedule' });
+  const act = (fn, said) => { const undo = store.update('schedule', fn); toast(said + left(), { label: 'Undo', onClick: undo }); };
+  function set(o, v) { // "Not in" takes the class off the schedule, and the line under My classes has the way to a replacement
+    const change = (s) => setResult(s, D, o, v); if (v !== 'out') { store.update('schedule', change); return announce(says()); }
+    act(change, `${o.title} is off your schedule`); (missed.querySelector(`[data-f="mr${o.crn}"]`) ?? heading).focus({ preventScroll: true });
+  }
+  const back = (fn, said) => { act(fn, said); if (!missed.contains(document.activeElement)) (missed.querySelector('button,a') ?? heading).focus({ preventScroll: true }); };
+  return {
+    stage: () => stageLine(term),
+    step(o) {
+      const said = marks()[o.crn], open = !said && stillOpen(o, textOf(o)); if (open) return `Apply by ${date(open, { month: 'long', day: 'numeric' })}`; const text = seatStep(o, id, said, enrollHow(o), textOf(o));
+      return /^(See|Ask if)/.test(text) ? h('a', { href: catalogURL(o), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text;
+    },
+    pick: late && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }),
+    /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */
+    foot(mine) {
+      const x = store.schedOf(term), m = marks(), swap = store.get().bids[term]?.swap ?? {}, all = (x.list[x.active].out ?? []).map((c) => D.offering.get(term + '-' + c)).filter(Boolean), half = (o) => /fieldwork/i.test(o.title) && all.some((y) => halvesWith(y, all).includes(o));
+      const l = all.filter((o) => !half(o) && !x.list[x.active].picks.includes(swap[o.crn])); missed.hidden = !l.length; // one that was replaced stands under Bidding only
+      mountIn(missed, l.map((o) => h('li', h('p', m[o.crn] === 'wait' ? 'Waitlisted: ' : 'Not in: ', h('button.offer-title', { type: 'button', 'data-f': 'm' + o.crn, onClick: () => openOffering(o, ctx) }, o.title), halvesWith(o, all).length > 0 && ' and its fieldwork'),
+        h('a', { href: '#/bid/' + o.crn, 'data-f': 'mr' + o.crn, 'aria-label': `Find a replacement for ${o.title}` }, 'Find a replacement'),
+        h('button.btn.link', { type: 'button', 'data-f': 'mb' + o.crn, 'aria-label': `Put back ${o.title}`, onClick: () => back((s) => setResult(s, D, o, m[o.crn] === 'wait' ? 'wait' : null), `${o.title} is back on your schedule`) }, 'Put back'), // still on its waitlist
+        h('button.btn.icon-btn', { type: 'button', 'data-f': 'mx' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => back((s) => forget(s, D, o), `${o.title} removed`) }, icon('x')))));
+      return [l.length > 0 && missed, late && mine.length > 0 && h('p.next-held', 'We cannot see who has a seat. ', h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, 'YLS:Courses'), ' shows yours after you sign in.'),
+        late && /wait/i.test(D.notice) && mine.some((o) => m[o.crn] === 'wait') && h('p.next-held', `YLS:Courses says: “${D.notice}”`)].filter(Boolean);
+    },
+  };
+}

@@ -44,6 +44,7 @@
 .week-t7{--fill:light-dark(#eaf1d4,#31380f);--edge:light-dark(#6f7c2d,#a4b55d);--text:light-dark(#292f07,#e9eedb)}
 /* A clash keeps the color of its class, so that the class is known again on its other days. */
 .week-block.week-clash{border:2px solid var(--accent);padding-block:2px}.week-block.week-more{--fill:var(--accent-bg);border-color:var(--accent);padding:4px 0 0;text-align:center;font-weight:600}.week-more::before{display:none}
+.week-block.is-wait{border:1.5px dashed color-mix(in srgb,var(--text),transparent 35%)}
 .week-clash .week-flag{color:var(--accent)}
 /* Class size and exam, at the foot of a block with room for them */
 .week-foot{margin-top:auto;padding-bottom:4px}.week-foot b{font-weight:600}@container (max-width:117px){.week-foot{display:none}}

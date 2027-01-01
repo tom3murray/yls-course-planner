@@ -1,5 +1,6 @@
 // The one quiet line on the Schedule page: the year while it is not known, then what is due this term, and only then what the degree needs over the years. Pure, no DOM.
 import { audit, dueNow } from './requirements.js';
+import { ifNotIn } from './waiting.js';
 import { classChoices, offeringOf, readNext, sections, titleOf, isAway, totalUnits, maxUnits, HIGH } from './planops.js';
 import { termsOf } from './store.js';
 import { sound } from './catches.js';
@@ -11,7 +12,7 @@ const PLAN = { before: '', text: 'See My plan', href: '#/plan' };
 /** The line in parts: [{before, text?, key?, href?}], where a part with a key or an href is a link (key: a list of its own on the Courses tab, #/next/key). [] when there is nothing to say.
  *  A part {ask} is the question for the year, which the page shows as buttons. met: good news, which stands only while nothing speaks against the schedule.
  *  It counts with audit(), like My plan, its windows and a shared plan. A student who has not said their year, but has classes, is also told what a 1L needs. */
-export function openNeeds(state, D) { const a = loose(state, D), b = degree(state, D); return a.length && b[0]?.before ? [...a, { ...b[0], before: ` ${b[0].before}` }, ...b.slice(1)] : [...a, ...b]; }
+export function openNeeds(state, D) { const a = loose(state, D), wait = ifNotIn(state, D), l = degree(state, D), b = !wait ? l : [{ before: `${wait} ` }, ...l.filter((x) => !x.met)]; return a.length && b[0]?.before ? [...a, { ...b[0], before: ` ${b[0].before}` }, ...b.slice(1)] : [...a, ...b]; }
 // What My plan holds for this term and the schedule cannot show, so that the two never disagree in silence: a course without a section, and one that is not listed after all.
 function loose(state, D) {
   if (isAway(state, D.next)) return []; const l = readNext(state, D).filter((e) => e.g && D.group.has(e.g) && !offeringOf(e, D.next, D)), pick = l.filter((e) => sections(e.g, D.next, D).length), gone = l.filter((e) => !pick.includes(e)), it = (x) => (x.length > 1 ? 'them' : 'it');
