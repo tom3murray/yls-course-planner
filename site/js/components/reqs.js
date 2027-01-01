@@ -26,8 +26,8 @@ export function missing(i) {
   return { crim: i.fit === 'either' ? 'The one you have not taken' : 'One course', torts: 'One course', pr: 'One ethics course, 2 units or more', saw: !n && 'One graded paper, 3 units', sp: !n && 'One more paper, 2 units' }[i.id] || more;
 }
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
-const has = (k) => (x) => x.req.includes(k), paper = (u) => (x) => x.paper && x.gm !== 3 && x.kind !== 'outside' && x.hi >= u, isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
-export const FITS = { crim: (x) => x.crim, torts: (x) => x.torts, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper(RULES.saw), sp: paper(RULES.sp), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
+const has = (k) => (x) => x.req.includes(k), paper = (id) => (x) => ['yes', 'some'].includes(x.write?.[id].v) && x.gm !== 3 && x.kind !== 'outside' && (x.year ?? x.hi) >= RULES[id], isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
+export const FITS = { crim: (x) => x.crim, torts: (x) => x.torts, pr: (x) => x.req.includes('pr') && x.hi >= RULES.pr, exp: has('exp'), ccc: has('ccc'), saw: paper('saw'), sp: paper('sp'), graded: isGraded, graded2: isGraded, classroom: (x) => x.kind === 'class', afterfirst: () => true };
 export const fitsFor = (i, id = i?.id) => (i?.fit ? (x) => x.torts || (i.fit === 'either' && x.crim) : FITS[id] ?? (() => true));
 export const PAPER_IDS = ['saw', 'sp'];
 // ---- can a course still meet a requirement in time?
@@ -46,6 +46,7 @@ export const clinicKey = (title) => title.toLowerCase().replace(/^advanced /, ''
 export function linedUp(wanted, i) {
   const out = new Map(), fits = fitsFor(i), id = i.id;
   for (const [r, job] of wanted) {
+    if (r.no === id) continue; // marked for a paper it cannot have
     if (ONE_OF[id] ? job !== id || (r.tag !== id && !fits(r)) || (id === 'exp' && r.alone) : !r.g || !fits(r)) continue;
     const k = r.clinic || /fieldwork/i.test(r.title) ? clinicKey(r.title) : r.g ?? r.title, x = out.get(k);
     x ? Object.assign(x, { u: x.u + r.u, hi: x.hi + r.hi, title: x.title.replace(/:? *\b(fieldwork|seminar)$/i, '') }) : out.set(k, { title: !r.g && PAPER_IDS.includes(r.tag) ? 'a paper without a course' : r.title, u: r.u, hi: r.hi });

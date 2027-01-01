@@ -104,11 +104,11 @@ function plan(el, { D, store, data }) {
   const sized = (o, t) => { const n = t < next ? sizeOf(o, D)?.n : 0, s = t < next ? n ? `${n} enrolled` : '' : o.prof.length ? sizeWith(D.group.get(o.g), o.prof, D) : ''; return s && `, ${s}`; }; // a finished class: how many it had. Next semester's: how many this professor usually has
   const hope = (e) => { const g = e.prof && D.group.get(e.g), n = g ? sizeWith(g, [e.prof], D).replace(/ enrolled.*/, '') : ''; return P.hopeText(e) + (n && `, ${n}`); };
   const likely = (e, t) => { const g = D.group.get(e.g); return !g ? '' : t === 'room' ? whoLine(g, e.season, D).map(sayEnrolled).join(' ') : t > next ? whoLine(g, seasonOf(t), D, t).map(sayEnrolled).join(' ') : ''; }; // who, and how many enroll, as on the cards of My plan
-  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D) ?? P.rareIn(e.g, t, D)); // as on the cards of My plan
+  const clash = (e, t) => (!e.g || (t === data.start && !data.profile?.transfer) ? null : P.conflict(e.g, t === 'room' ? e.season : t, e.prof, D, [], theirs) ?? P.rareIn(e.g, t, D, theirs)); // as on the cards of My plan
   const warn = (text, sr) => h('div.plan-clash', icon('warn'), h('span', sr && h('span.sr-only', sr), text));
   const flag = (e, t) => { // what a later term still has to settle, as on the cards of My plan: the semester, a repeat, a course that must come first
     const c = clash(e, t); if (c) return warn(c.short, 'Check the semester: '); if (!e.g || t === 'room' || t <= next || !D.group.has(e.g) || t === data.start) return null;
-    const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D)[0]; return rep ? warn(`Repeats ${termLabel(rep)}`) : pre ? warn(`Needs ${pre.title} first`) : null;
+    const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D)[0]; return rep && !D.group.get(e.g).yl ? warn(`Repeats ${termLabel(rep)}`) : pre ? warn(`Needs ${pre.title} first`) : null;
   };
   const later = [], line = (e, t, more) => { const el = h('div.small.muted'), fill = () => mountIn(el, words(e, t), more); fill(); later.push(fill); return el; };
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});

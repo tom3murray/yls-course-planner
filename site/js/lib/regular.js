@@ -1,5 +1,5 @@
 // How regularly a course runs, by the catalog alone: in how many of the falls and springs we cover it was listed. Counts, not estimates.
-import { seasonOf, termLabel } from './format.js';
+import { nextTermCode, seasonOf, termLabel } from './format.js';
 const year = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // Fall 2025 and Spring 2026 are one school year
 /** THE RULE for a coming fall or spring, as a number from 0 to 1: only how many of that season's past terms had the course, so no word can contradict the record beside it.
  *  More terms never give less. One past term alone counts as one of two. The build stores it as g.fc; the curve is fitted to what past terms led to (docs/FORECAST.md). */
@@ -16,8 +16,26 @@ export function regularity(g, D) {
   // Regular: every school year, or the same semester three times or both of the last two times, which is all that a newer course can show.
   const lately = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s).slice(-2); return l.length > 1 && l.every((t) => ran.has(t.code)); };
   const regular = all.length > 1 && years === all.length || fall.ran >= 3 || spring.ran >= 3 || lately('fall') || lately('spring');
-  const season = !spring.ran || fall.ran - spring.ran >= 2 ? (fall.ran ? 'fall' : 'either') : !fall.ran || spring.ran - fall.ran >= 2 ? 'spring' : 'either';
+  const season = g.yl?.from ? g.yl.from : !spring.ran || fall.ran - spring.ran >= 2 ? (fall.ran ? 'fall' : 'either') : !fall.ran || spring.ran - fall.ran >= 2 ? 'spring' : 'either';
   return { fall, spring, years, of: all.length, last: [...ran].sort().at(-1) ?? '', regular, season };
+}
+// ---- yearlong courses. The build reads them from the descriptions (scripts/relations.mjs): group.yl {from?, u?}.
+/** Can a new student start it in this season? Most courses: yes. */
+export const startsIn = (g, season) => !g?.yl?.from || g.yl.from === season;
+/** "Yearlong, starts in fall", or ''. */
+export const yearWords = (g) => (!g?.yl ? '' : `Yearlong${g.yl.from ? `, starts in ${g.yl.from}` : ''}`);
+/** The units one half counts when the student has not divided them: half of the total, and the larger part in spring. null when the catalog gives no total. */
+export const halfUnits = (g, term) => (g?.yl?.u ? (seasonOf(term) === 'fall' ? Math.floor : Math.ceil)(g.yl.u / 2) : null);
+
+// ---- units of a class that is not listed yet
+const same = (o) => `${o.u}|${o.u2 ?? ''}`;
+/** THE RULE for the units of a course in a term without a listing. With a professor hoped for whose last two terms of it carried the same units: those. Else the units most of its classes in its
+ *  last four terms carried, and of equals the latest. Returns the past class that stands for it, or null. */
+export function usualClass(g, D, prof) {
+  const all = (g?.off ?? []).filter((o) => o.u != null), rec = g?.yl ? all.filter((o) => o.yl) : all, last = (l, n) => { const t = [...new Set(l.map((o) => o.t))].slice(-n); return l.filter((o) => t.includes(o.t)); };
+  const mine = prof ? last(rec.filter((o) => o.prof.includes(prof)), 2) : []; if (mine.length && mine.every((o) => same(o) === same(mine[0]))) return mine.at(-1);
+  const l = last(rec, 4), n = new Map(); for (const o of l) n.set(same(o), (n.get(same(o)) ?? 0) + 1);
+  const top = Math.max(0, ...n.values()); return l.findLast((o) => n.get(same(o)) === top) ?? null;
 }
 /** "Offered 2 of the last 4 springs", for a course that skips years in this season. '' when it ran every time, or never. */
 export function someYears(g, s, D) { const r = regularity(g, D)[s]; return r?.ran && r.ran < r.of ? `Offered ${r.ran} of the last ${r.of} ${s}s` : ''; }

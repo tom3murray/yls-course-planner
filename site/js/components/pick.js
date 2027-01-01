@@ -5,7 +5,7 @@ import { termLabel, seasonOf, surnames, meets, nextTermCode, andList } from '../
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { regularity, seasonChance } from '../lib/regular.js';
-import { resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
+import { paperRecord, resolve, steady, RULES, ONE_OF } from '../lib/requirements.js';
 import { comparable, sizeRange, sizeWith } from '../lib/usual.js';
 import { clashesWith } from '../lib/schedule.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
@@ -54,7 +54,7 @@ export const inOrder = (l) => [...l].sort((a, b) => a.rank[0] - b.rank[0] || a.r
 
 /** Does a term fit a line? null, or what does not in a few words: {course: true, short: "Usually spring only"}, or {short: "Carter teaches it in spring"}. hope: the professor hoped for; else the one who has taught it most. */
 export function misfit({ g, r }, term, D, hope) {
-  const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (c) return seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
+  const s = seasonOf(term), c = P.conflict(g.id, term, null, D); if (c) return c.level !== 'year' && seasonChance(r[s].ran, r[s].of) >= P.WEAK ? null : { course: true, short: c.short }; // a renamed clinic has the record of its older names
   const [a, b] = teachers(g, D), prof = hope ?? (a?.times > 1 && a.times > (b?.times ?? 0) ? a.name : null), p = prof && P.conflict(g.id, term, prof, D); return p ? { short: p.short } : null;
 }
 /** Can I count on it? In two or three words: "Every fall", "Most springs", "Some falls and springs". The full record opens from the title. */
@@ -84,7 +84,8 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   const fit = () => itemOf() ?? item, first = () => (asPaper ? ahead.filter((t) => inTime(fit(), t)) : ahead), split = () => asPaper && first().length > 0 && first().length < ahead.length;
   const hard = () => (asPaper ? ahead : ahead.filter((t) => inTime(fit(), t))), out = (v) => !!need && !reach(v.hist, hard(), D, v.r), late = (v) => split() && reach(v.hist, first(), D, v.r) < (v.regular ? 2 : 1);
   const outText = () => { const i = fit(), l = hard(); return !asPaper && i.by ? lateText(i) : l.length === 1 ? `Not ${D.term.has(l[0]) ? 'listed for' : 'expected in'} ${termLabel(l[0])}${ahead.length === 1 ? ', your last term' : ''}` : 'Not expected in the terms you have left'; };
-  const enough = (g) => { const u = P.unitsOf({ g }, at, D), n = RULES[need]; return [...PAPER_IDS, 'pr'].includes(need) && fits(facts(g)) && n > u.lo && n <= u.hi ? { u: n } : {}; }; // a class of 2 to 3 units counts only when it is taken for enough of them
+  const enough = (g) => { if (D.group.get(g)?.yl) return {}; const u = P.unitsOf({ g }, at, D), n = RULES[need]; return [...PAPER_IDS, 'pr'].includes(need) && fits(facts(g)) && n > u.lo && n <= u.hi ? { u: n } : {}; }; // a class of 2 to 3 units counts only when it is taken for enough of them
+  const paperOf = (v) => (asPaper ? paperRecord(v.g.id, need, D, { term: at, prof: hopes.get(v.g.id), crn: v.sec?.crn }) : {}), unsure = (v) => !!someCount(v.halves, need) || paperOf(v).v === 'some';
   const wasWanted = new Set(P.roomOf(store.get(), D).map((e) => e.g)); // the order stays as it was when the dialog opened
   let shown = 30, close, unfolded = null; const folds = new Set(); // unfolded: the course whose history stands under its row, one at a time
   const hopes = new Map(P.roomOf(store.get(), D).map((e) => [e.g, e.prof])), fits_ = new Map(), fitOf = (v) => { if (toWant) return null; const k = v.g.id; if (!fits_.has(k)) fits_.set(k, misfit(v, term, D, hopes.get(k))); return fits_.get(k); };
@@ -109,14 +110,14 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
 
   // ---- where a course goes. x: { is(entry), entry, g?, crn? }, one for each half of a clinic. to: 'fall', 'spring', 'either', a term, or null to take it out. What the student noted about it goes along.
   const mine = new Set(), home = new Map(), places = toWant ? ahead : [term]; // mine: what was chosen while this window is open. home: where it was before, when it goes to the schedule from here
-  const place = (l, to) => store.update('plan', (s) => {
+  const place = (l, to) => store.update('plan', P.bothTerms(D, (s) => {
     for (const x of l) {
       let was = null; const take = (y) => { const i = y.findIndex(x.is); if (i >= 0) [was] = y.splice(i, 1); };
       if (x.g) was = P.leaveRoom(s, x.g, D); else P.editRoom(s, D, take); for (const t of places) if (entriesOf(s, t, D).some(x.is)) edit(s, t, D, take);
       const { crn, live, again, season: _, ...e } = { ...x.entry, ...was }; if (!to) continue;
-      if (/^\d/.test(to)) edit(s, to, D, (y) => { y.push({ ...e, ...(e.g && P.makeEntry(e.g, to, D)), ...(x.crn && { crn: x.crn }) }); }); else P.editRoom(s, D, (y) => P.putIn(y, e, to));
+      if (/^\d/.test(to)) edit(s, to, D, (y) => { y.push({ ...e, ...(e.g && P.makeEntry(e.g, to, D)), ...(x.crn && { crn: x.crn }), start: 1 }); }); else P.editRoom(s, D, (y) => P.putIn(y, e, to));
     }
-  });
+  }, edit));
   // The row of a chosen course says where it goes and offers the other places: any year of its semester, each year, the other semester.
   const early = need && first().length ? first() : ahead, IN = { fall: 'Any fall', spring: 'Any spring' };
   function choices(title, now, { ran = () => true, listed = () => true, clash = () => null, terms = early }, go) {
@@ -141,7 +142,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     const { g, halves, title, r, hist } = v, id = g.id + (v.sec?.crn ?? ''), cutAt = title.lastIndexOf(' ') + 1, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(id, li); name.focus({ preventScroll: true }); } }),
       name = h('button.pick-name', { type: 'button' }, title.slice(0, cutAt), h('span', title.slice(cutAt), icon('down'))), record = h('div.pick-hist'), bad = fitOf(v), secs = v.sec ? [v.sec] : only ? classes(g.id) : [],
       history = () => { const on = unfolded === id; name.setAttribute('aria-expanded', String(on)); record.hidden = !on; mountIn(record, on && historyGrid(hist, D)); if (on && !sizesLoaded()) loadSizes().then((ok) => ok && li.isConnected && history()); }, us = halves.map((k) => P.unitsOf({ g: k.id, crn: v.sec?.crn }, at, D)), sum = (l, k) => l.reduce((n, u) => n + u[k], 0), counted = us.filter((_, i) => fits(facts(halves[i].id)));
-    const units = (halves.length > 1 ? 'seminar and fieldwork, ' : '') + P.rangeText(sum(us, 'lo'), sum(us, 'hi')) + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} of them experiential` : '');
+    const units = (halves.length > 1 ? 'seminar and fieldwork, ' : '') + (g.yl?.u ? P.rangeText(g.yl.u) : P.rangeText(sum(us, 'lo'), sum(us, 'hi'))) + (g.yl ? (g.yl.u ? ' over two terms' : ' in each of two terms') : '') + (need === 'exp' && counted.length < us.length ? `, ${sum(counted, 'lo')} of them experiential` : '');
     const tooLate = () => (!need ? '' : out(v) ? outText() : q.value.trim() && late(v) ? lateText(fit()) : ''); // in the list, the heading says it
     const also = () => { // one class can meet this and a requirement that is still open
       if (!need || need === 'graded2' || out(v)) return ''; const open = view().rows.filter((i) => (need === 'ccc' ? ['pr', 'exp'] : ['ccc']).includes(i.id) && i.status === 'short' && !i.missed && (!covered(i) || P.roomOf(store.get(), D).some((e) => e.g === g.id)) && halves.some((k) => fitsFor(i)(facts(k.id))) && reach(hist, ahead.filter((t) => inTime(i, t)), D, r));
@@ -159,7 +160,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       const no = only && !on.here && secs.length === 1 ? clashing(secs[0]) : [], c = !toWant ? bad : on.here && P.conflict(g.id, on.term ?? on.season, hopes.get(g.id), D), warn = no.length ? `Clashes with ${andList(no.map((o) => o.title))}` : c ? c.short : on.term === D.next && on.here && !v.sec && P.sections(g.id, D.next, D).length > 1 ? `Choose a section on your ${termLabel(D.next)} schedule` : tooLate();
       const when = toWant && !only && on.here && choices(title, on, { ran: (k) => hist.off.some((o) => seasonOf(o.t) === k), listed: () => P.sections(g.id, D.next, D).length > 0, clash: (k) => P.conflict(g.id, k, hopes.get(g.id), D), terms: late(v) ? ahead : early }, (k) => { go(k); li.querySelector(`[data-k="${k}"]`)?.focus(); });
       mountIn(li, h('div.grow', h('strong', name), on.text && (toWant || !on.want || q.value.trim()) && [' ', h('span.tag' + (on.here || on.want ? '.pick-in' : ''), (on.here || on.want) && icon('check'), on.text)],
-        h('span.small', line1()), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [someCount(halves, need), also(), access(v.sec ? { off: [v.sec] } : g)].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when, record);
+        h('span.small', line1()), counts() && h('span.small.pick-counts', counts()), h('span.muted.small', [paperOf(v).short, someCount(halves, need), also(), access(v.sec ? { off: [v.sec] } : g)].filter(Boolean).join('. ')), warn && h('span.small.pick-misfit', warn)), act, when, record);
       if (focus) (li.querySelector(':scope>.btn') ?? name).focus();
     };
     paint(); history(); rows.push(Object.assign(() => li.isConnected && paint(), { id, li, title: name, history })); return li;
@@ -175,7 +176,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
       mountIn(body, part('', reg.slice(0, shown)), more(reg), part('Not offered regularly', rare.slice(0, 30)), !n && h('p.pick-none', need ? `No course that counts for ${nameOf(item)} matches. Try fewer letters.` : 'No course matches. Try fewer letters.'));
     } else {
       const wanted = (v) => !toWant && wasWanted.has(v.g.id), l = inOrder(pick(lines(pool.filter((g) => { const y = w(g.id); return !y || mine.has(g.id) || (y.room && !(asPaper && wasWanted.has(g.id) && used.get(g.id) !== need)) || (!toWant && y.term === term) || (x.now && !y.taken && y.term !== D.next); }), D, opt))); n = l.length;
-      const all = l.filter((v) => !wanted(v)), tooLate = all.filter(late), rest = all.filter((v) => !tooLate.includes(v)), regular = (v) => v.regular && (!need || reach(v.hist, hard(), D, v.r) > 1), listed = toWant && nextOpen ? rest.filter((v) => !regular(v) && v.listed) : [], rare = rest.filter((v) => !regular(v) && !listed.includes(v)), reg = rest.filter(regular).sort((a, b) => !!someCount(a.halves, need) - !!someCount(b.halves, need)); // the surer ones first
+      const all = l.filter((v) => !wanted(v)), tooLate = all.filter(late), rest = all.filter((v) => !tooLate.includes(v)), regular = (v) => v.regular && (!need || reach(v.hist, hard(), D, v.r) > 1), listed = toWant && nextOpen ? rest.filter((v) => !regular(v) && v.listed) : [], rare = rest.filter((v) => !regular(v) && !listed.includes(v)), reg = rest.filter(regular).sort((a, b) => unsure(a) - unsure(b)); // the surer ones first
       if (only) { const no = (v) => { const c = v.sec ? [v.sec] : classes(v.g.id); return c.every((o) => clashing(o).length); }, first_ = need === 'graded2' && unmet.find((i) => ['crim', 'torts'].includes(i.id)), two = (v) => !!first_ && fitsFor(first_)(facts(v.g.id)), rows_ = each(l).map((v) => [v, no(v) * 2 - two(v)]).sort((a, b) => a[1] - b[1]).map(([v]) => v), N = termLabel(D.next); // what clashes comes last, and what also meets the term's other rule comes first
         mountIn(body, part(asPaper ? `${N} classes with a paper` : need === 'graded2' ? `Graded classes in ${N}` : `${N} classes`, rows_.slice(0, shown)), more(rows_), x.now && need !== 'graded2' && h('p', btn('.link', 'Take it in a later term', () => { close(); reopen({ need }); }))); q.hidden = l.length < 9; refresh(); return n; }
       const suits = (v) => toWant || ((v.r.season === season || (v.r.season === 'either' && v.r[season].ran > 0)) && !fitOf(v)?.course), rank = (v) => { const x = fitOf(v); return !x ? 0 : x.course ? 2 : 1; }, here = reg.filter(suits), other = reg.filter((v) => !suits(v)), name = season === 'fall' ? 'spring' : 'fall';
@@ -200,12 +201,12 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
 
   function ready() { // a paper is written for a professor, not chosen from a catalog: first the courses the student has, then a paper of its own
     if (!asPaper) return; const v = view(), s = store.get(), taken = (t, i, e) => ['pr', 'exp', 'saw', 'sp'].find((k) => k !== need && (t === ROOM ? v.wanted[i]?.[1] === k : e.tag === k || v.rows.find((r) => r.id === k)?.courses?.some((c) => c.on && c.term === t && c.i === i)));
-    const mine = [...Object.entries(whole().plan), [ROOM, P.roomOf(s, D)]].flatMap(([t, l]) => l.map((e, i) => ({ t, i, e, r: resolve(e, t === ROOM ? at : t, D) }))).filter(({ e, r }) => e.g && e.tag !== need && fits(r)).map((x) => ({ ...x, late: x.t === ROOM ? late({ hist: D.group.get(x.e.g) }) : !inTime(fit(), x.t) })).sort((a, b) => a.late - b.late || (a.t < b.t ? -1 : 1));
+    const mine = [...Object.entries(whole().plan), [ROOM, P.roomOf(s, D)]].flatMap(([t, l]) => l.map((e, i) => ({ t, i, e, r: resolve(e, t === ROOM ? at : t, D) }))).filter(({ t, e, r }) => e.g && e.tag !== need && fits(r) && !(t !== ROOM && P.startOf(s, e.g, t, D))).map((x) => ({ ...x, late: x.t === ROOM ? late({ hist: D.group.get(x.e.g) }) : !inTime(fit(), x.t) })).sort((a, b) => a.late - b.late || (a.t < b.t ? -1 : 1));
     const u = RULES[need], isOwn = (e) => !e.g && e.tag === need, kept = P.roomOf(s, D).find(isOwn), own = kept ? { season: kept.season } : { term: ahead.find((t) => list(t).some(isOwn)) }, x = [{ is: isOwn, entry: { g: null, custom: PAPER[need], kind: 'research', u, tag: need } }], title = 'a paper without a course';
     const put = (to, word) => { pressed = performance.now(); place(x, to); refresh(); ready(); announce(to ? `${word} ${title} to ${/^\d/.test(to) ? termLabel(to) : `${WANT}, ${SEASON[to]}`}.` : `Removed ${title}.`); (have.querySelector(`[data-k="${to}"]`) ?? have.querySelector('.pick-own>.btn')).focus(); };
     const alone = h('li.pick-own', h('div.grow', h('strong', 'A paper without a course'), (kept || own.term) && [' ', h('span.tag.pick-in', icon('check'), kept ? WANT : `In ${termLabel(own.term)}`)], h('span.small', `Supervised research, ${count(u, 'unit')}`)),
       kept || own.term ? btn('', 'Remove', () => put(null), { 'aria-label': `Remove ${title}` }) : btn('', 'Add', () => put(only ? D.next : 'either', 'Added'), { 'aria-label': 'Add A paper without a course' }), !only && (kept || own.term) && choices(title, own, {}, (k) => put(k, 'Moved')));
-    mountIn(have, h('h3', mine.length ? 'Write it in a course you have, or on its own' : 'Write it on its own, or in one of the courses below'), h('ul.plan-pick.plan-have', mine.map(({ t, i, e, r, late }) => { const to = taken(t, i, e), paper = PAPER_IDS.includes(to); return h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${t === ROOM ? WANT : termLabel(t)}, ${P.rangeText(r.u, r.hi)}, has a paper${to ? `. Counts for ${ONE_OF[to]}${paper ? ', and one paper meets one requirement' : ' now, and can meet only one'}` : ''}`), late && !paper && h('span.small.pick-misfit', lateText(fit()))), !paper && btn('', 'Count it', () => {
+    mountIn(have, h('h3', mine.length ? 'Write it in a course you have, or on its own' : 'Write it on its own, or in one of the courses below'), h('ul.plan-pick.plan-have', mine.map(({ t, i, e, r, late }) => { const to = taken(t, i, e), paper = PAPER_IDS.includes(to); return h('li', h('div.grow', h('strong', r.title), h('span.muted.small', `${t === ROOM ? WANT : termLabel(t)}, ${r.year ? P.yearUnits(D.group.get(r.g), D) : P.rangeText(r.u, r.hi)}, ${r.write[need].short ? r.write[need].short.replace(/^./, (c) => c.toLowerCase()) : 'has a paper'}${to ? `. Counts for ${ONE_OF[to]}${paper ? ', and one paper meets one requirement' : ' now, and can meet only one'}` : ''}`), late && !paper && h('span.small.pick-misfit', lateText(fit()))), !paper && btn('', 'Count it', () => {
       const undo = change(t, i, (e) => { e.tag = need; if (e.u == null) Object.assign(e, enough(e.g)); }); finish(`${r.title} counts as your ${PAPER[need]}${t === ROOM || t >= D.next ? ', if the professor agrees' : ''}.`, undo); }, { 'aria-label': `Count ${r.title}` })); }), alone));
   }
   draw(); ready();

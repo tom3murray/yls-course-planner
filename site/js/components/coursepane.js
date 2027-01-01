@@ -4,7 +4,8 @@ import { chance, nextTermCode, seasonOf, surnames, termLabel, units, workWords }
 import { curve } from '../lib/honors.js';
 import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
-import { regularWords } from '../lib/regular.js';
+import { regularWords, yearWords } from '../lib/regular.js';
+import { paperRecord } from '../lib/requirements.js';
 import { whoIn } from '../lib/usual.js';
 import { historyGrid } from './history.js';
 import { openPlan, planned, planWords, whoThen } from './addplan.js';
@@ -15,8 +16,8 @@ const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x)
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." */
 export function usualLine(g, D) {
   const l = [...g.off].reverse(), o = l[0], work = most(l.map(workWords)), cap = curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: lastSize(o, D) }).short, often = l.length > 1;
-  const u = P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
-  return [often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') : most(l.filter((x) => x.u != null).map(units)), text = [u?.replace('–', ' to '), work === 'None' ? 'no exam or paper' : work, work === 'Exam' && some.v === 'some' && some.short, cap === 'Credit/fail' && cap].filter(Boolean).map((x) => x[0].toLowerCase() + x.slice(1)).join(', ');
+  return [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.';
 }
 
 /** Torts and Regulation beside Torts and Regulation I: the catalog says that the first also satisfies the "Torts and Regulation graduation requirement", which the second is the first-term class for. '' for any other course. */

@@ -396,8 +396,8 @@ export default {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202603', grad: '202901' } } }), dlg = s.page.getByRole('dialog'), q = dlg.getByRole('searchbox'), total = dlg.locator('.pick-total'); await s.goto('plan'); await s.page.getByRole('button', { name: 'Add a course to Fall 2027' }).click();
       assert.match(await total.innerText(), /No courses yet, at most 16 units/); await q.fill('professional responsibility'); await dlg.getByText('Counts for professional responsibility').first().waitFor();
-      for (const n of ['Professional Responsibility', 'Federal Courts', 'Antitrust', 'Administrative Law']) { await q.fill(n); await dlg.getByRole('button', { name: `Add ${n}`, exact: true }).click(); } assert.match(await total.innerText(), /^14 of at most 16 units/);
-      await q.fill('Evidence'); await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); assert.match(await total.innerText(), /^18 units, over the maximum of 16/); await dlg.getByRole('button', { name: 'Remove Evidence', exact: true }).click(); assert.match(await total.innerText(), /^14 of/); assert.equal((await stateOf(s.page)).plan['202703'].length, 4);
+      for (const n of ['Professional Responsibility', 'Federal Courts', 'Antitrust', 'Administrative Law']) { await q.fill(n); await dlg.getByRole('button', { name: `Add ${n}`, exact: true }).click(); } assert.match(await total.innerText(), /^15 of at most 16 units/); // Professional Responsibility usually carries 3, though one class next semester has 2
+      await q.fill('Evidence'); await dlg.getByRole('button', { name: 'Add Evidence', exact: true }).click(); assert.match(await total.innerText(), /^19 units, over the maximum of 16/); await dlg.getByRole('button', { name: 'Remove Evidence', exact: true }).click(); assert.match(await total.innerText(), /^15 of/); assert.equal((await stateOf(s.page)).plan['202703'].length, 4);
     }
   },
   async 'on a phone the folded requirements show no part of a list'(t) {

@@ -20,6 +20,7 @@ test('never a warning where the site itself puts a course, nor for the professor
 test('every course, both seasons: a warning means the record is thinner here than there, and a course of every fall and spring has none', () => {
   let n = 0;
   for (const g of D.groups) for (const s of SIDES) {
+    if (g.yl) continue; // yearlong courses have rules of their own (yearlong.test.mjs)
     const c = P.conflict(g.id, s, null, D), here = ran(g, s), there = ran(g, other[s]), at = `${g.id}, ${s}: ${here} and ${there}`;
     assert.equal(!!c, here < 2 && there > here, at); if (!c) continue; n++; assert.equal(c.level, 'unlikely', at); assert.ok(c.long.includes(' may not run '), at);
     assert.ok(c.short.includes(s) ? /^Rarely/.test(c.short) && here === 1 : c.short.includes(other[s]), at);
@@ -33,7 +34,7 @@ test('every professor of every course: a warning whenever they teach it only or 
     const c = P.conflict(g.id, t, who, D, open), at = `${g.id}, ${who}, ${t}`, here = ran(g, s, who), there = ran(g, other[s], who);
     const lately = rec(g).filter((o) => season(o.t) === s).map((o) => o.t).sort().at(-1), last = rec(g).some((o) => o.t === lately && o.prof.includes(who)), named = whoIn(g, s, D, t)?.people.some((x) => x.names.includes(who));
     const want = there > 0 && (!here || (here === 1 && there > 1 && !last)) && !named; // four falls and four springs: once is rarely
-    if (c?.level !== 'unlikely') assert.equal(c?.level === 'prof', want, `${at}: ${here} here, ${there} there`);
+    if (!['unlikely', 'year'].includes(c?.level)) assert.equal(c?.level === 'prof', want, `${at}: ${here} here, ${there} there`);
     if (c?.level === 'prof') { kinds[here ? 'mostly' : 'only']++; assert.ok(c.long.startsWith(who), at); assert.equal(/mostly/.test(c.short), here > 0, at); const counts = [...c.long.matchAll(/(\d+) of the last \d+ (fall|spring)s/g)]; for (const [, n, x] of counts) assert.equal(+n, ran(g, x, who), at); if (!counts.length) assert.equal(there, 1, at);
       const rest = new Set(rec(g).filter((o) => season(o.t) === s).flatMap((o) => o.prof).filter((p) => p !== who)); assert.equal(/taught by/.test(c.long), rest.size > 0, at); const more = c.long.match(/ and (\d+) others\.$/); if (rest.size > 3) assert.equal(+more[1], rest.size - 2, at); }
     if (c?.better) assert.equal(P.conflict(g.id, c.better, who, D), null, at);
@@ -55,7 +56,7 @@ test('two professors of one course with the same last name are told apart, and a
   for (const k of ['either', 'room', '', null, undefined, '202603', '202702']) assert.equal(P.conflict('x', k, 'Claire Priest', T), null, String(k)); for (const g of D.groups) assert.equal(P.rareIn(g.id, 'room', D), null);
 });
 test('next semester: only what the catalog says', () => {
-  for (const g of D.groups) { const here = g.off.filter((o) => o.t === D.next), c = P.conflict(g.id, D.next, null, D); assert.equal(c?.level ?? null, here.length ? null : 'no', g.id); for (const o of here) for (const p of o.prof) assert.equal(P.conflict(g.id, D.next, p, D), null, g.id); }
+  for (const g of D.groups) { const here = g.off.filter((o) => o.t === D.next), c = P.conflict(g.id, D.next, null, D); assert.equal(c?.level ?? null, !here.length ? 'no' : g.yl?.from === other[season(D.next)] ? 'year' : null, g.id); if (!c) for (const o of here) for (const p of o.prof) assert.equal(P.conflict(g.id, D.next, p, D), null, g.id); }
 });
 test('real courses', { skip: D.next !== '202701' && 'written for Spring 2027' }, () => {
   assert.deepEqual(at(gid('Evidence'), '202703', 'Stephen Carter'), ['prof', 'Carter teaches it in spring', '202801']); assert.equal(at(gid('Evidence'), '202703'), null); assert.equal(at(gid('Evidence'), '202801', 'Stephen Carter'), null);

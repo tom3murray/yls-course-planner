@@ -5,6 +5,7 @@ import { meets, units, chance, termLabel, nextTermCode, seasonOf, workWords, ENR
 import { backLink } from '../components/back.js';
 import { historyGrid } from '../components/history.js';
 import { usualLine } from '../components/coursepane.js';
+import { yearUnits } from '../lib/planops.js';
 import { planButton, planWords } from '../components/addplan.js';
 import { notesOf, limitOf, toggle, howIn } from '../components/offer.js';
 import { loadOld } from '../lib/old.js';
@@ -15,7 +16,7 @@ import { honorsWords } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { whoIn } from '../lib/usual.js';
-import { someYears } from '../lib/regular.js';
+import { someYears, yearWords } from '../lib/regular.js';
 import { setNote, togglePick, picksOf } from '../lib/store.js';
 
 /** The courses that a divided one has become. */
@@ -47,6 +48,7 @@ export async function mount(el, { D, store, params }) {
   // ---- short facts
   const pre = (g.pre ?? []).map((id) => D.group.get(id)).filter(Boolean), paired = (latest.pair ?? []).map((c) => D.offering.get(latest.t + '-' + c)).filter(Boolean), pairs = [...new Map(paired.map((o) => [o.g, o])).values()];
   const tracks = tracksOf(g, D), facts = [
+    g.yl && listed.length > 0 && h('p', `${yearWords(g)}. ${yearUnits(g, D)}.`),
     pre.length > 0 && h('p', `Prerequisite${pre.length > 1 ? 's' : ''}: `, pre.map((x, i) => [i ? (g.preAny ? ' or ' : ', ') : '', courseLink(x)])),
     pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];

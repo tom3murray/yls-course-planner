@@ -5,7 +5,9 @@
 //   group.rec  [gid]  recommended only
 //   group.base gid    advanced clinic -> the first clinic (its seminar where seminar and fieldwork are listed apart)
 //   offering.pair [crn]  sections to take in the same term. Several entries are alternatives (tracks): any one is enough.
-//   offering.yl 1     yearlong
+//   offering.yl 1     yearlong: it goes on for a second term
+//   group.yl {from?: 'fall'|'spring', u?}  yearlong when it last ran. from: new students start only in this season. u: the units of both terms together, where the student divides them
+//   offering.saw, offering.sp 1|0  the description says that this paper can, or cannot, be written in the class
 import { pathToFileURL } from 'node:url';
 
 const plain = (html) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&mdash;|[–—]/g, '-').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
@@ -20,7 +22,15 @@ const PRE = [
   /(?:students )?must (?:either )?have (?:previously )?(?:taken|completed) (.+)/i,
 ];
 const REC = /\brecommended\b/i;
-const YEAR = /\b(?:yearlong|year-long|full-year)\b[^.]{0,60}\b(?:course|offering|class|seminar|clinic|enroll|commit|and students)|\b(?:course|offering|class|clinic|seminar)(?: is| will be)?(?: a)? (?:yearlong|year-long|full-year)\b|two-term offering|must (?:be enrolled|enroll) (?:in|for) (?:both|two consecutive) (?:terms|semesters)|expected to (?:participate|enroll) for two semesters|continuation of the fall|enrolled in [^.]* in the previous fall term|simultaneously in both terms/i;
+const YEAR = /\b(?:yearlong|year-long|full-year|all-year)\b[^.]{0,60}\b(?:course|offering|class|seminar|clinic|enroll|commit|and students)|\b(?:course|offering|class|clinic|seminar)(?: is| will be)?(?: a)? (?:yearlong|year-long|full-year)\b|two-term offering|must (?:be enrolled|enroll) (?:in|for) (?:both|two consecutive) (?:terms|semesters)|expected to (?:participate|enroll) for two semesters|two-semester requirement|begins in the fall and culminates in (?:the )?spring|continuation of the fall|enrolled in [^.]* in the previous fall term|simultaneously in both terms/i;
+// In which season a yearlong course takes new students. Only what the description says: that one term is closed to them, or that the other one begins it or is carried over.
+const FROM = { fall: /new students will not be (?:permitted|accepted|able)[^.]*\bspring|no new students[^.]*\bspring|continuation of the fall|in the previous fall term|(?:first \w+ weeks|start|beginning) of the fall|fall term section is open to new students|begins in the fall|enrolled in the fall (?:term )?will be added/i, spring: /new students will not be (?:permitted|accepted|able)[^.]*\bfall|no new students[^.]*\bfall|beginning in the spring/i };
+const TOTAL = /earn a total of (\d+) units/i;
+// Whether a paper of each kind can be written in a class. A "no" in the sentence is about every paper it names.
+const SAW = /supervised analytic|\bSAW\b/i, SP = /substantial (?:paper|writing credit|or (?:supervised|SAW))/i, NO_CREDIT = /\bneither\b|credit will not be available/i, CREDIT = /credit (?:is |will be )?available|satisf(?:y|action)|fulfill the|qualify for|eligible for|for substantial|as either|substantial paper or saw|papers and saws will earn|for a substantial paper|writing a substantial paper/i, APART = /supervised research|associated directed research|applicants should indicate|already completed|into their/i;
+export function papersIn(all) { // {saw?: 1|0, sp?: 1|0} from the sentences of a description
+  const out = {}; for (const s of all) { const no = NO_CREDIT.test(s), yes = CREDIT.test(s) && !APART.test(s); if (no || yes) for (const [k, re] of [['saw', SAW], ['sp', SP]]) if (re.test(s) && out[k] !== 0) out[k] = no ? 0 : 1; } return out;
+}
 const TOGETHER = /must be taken (?:simultaneously|together|in conjunction|concurrently)|must (?:also )?enroll (?:simultaneously )?in (?:both )?the (?:advanced )?seminar and|must (?:also )?be enrolled in (?:both )?(?:the )?|must also enroll in (?:a|the) fieldwork|is a co-?requisite|accepted[^.]*will be enrolled in both the seminar and|will (?:automatically be enrolled|be enrolled automatically) in the fieldwork|returning students who are also enrolled in/i;
 
 // Words that say which half of a clinic a listing is, or which track, but not which clinic.
@@ -86,10 +96,11 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     const r = [...rec].filter((x) => !pre.has(x) && x !== g.base); if (r.length) g.rec = r;
   }
 
-  const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
+  const byTerm = new Map(); for (const o of offerings) { delete o.pair; delete o.yl; delete o.saw; delete o.sp; byTerm.has(o.t) ? byTerm.get(o.t).push(o) : byTerm.set(o.t, [o]); }
   const link = (o, l, s) => { const c = l.map((x) => x.crn).filter((x) => x !== o.crn && !o.pair?.includes(x)); if (c.length) { (o.pair ??= []).push(...c); log('pair', `${o.t} ${o.g}`, l.map((x) => x.g).join(' | '), s); } };
   for (const o of offerings) {
     const all = sentences(text(o)), y = all.find((s) => YEAR.test(s)); if (y) { o.yl = 1; log('yl', `${o.t} ${o.g}`, '', y); }
+    const w = papersIn(all); if (Object.keys(w).length) { Object.assign(o, w); log('paper', `${o.t} ${o.g}`, JSON.stringify(w), all.filter((x) => SAW.test(x) || SP.test(x)).join(' ')); }
     const s = all.find((x) => TOGETHER.test(x) && !/experiential credit/i.test(x)); if (!s) continue;
     const adv = /^advanced/i.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) continue;
     const mates = byTerm.get(o.t).filter((x) => x.g !== o.g && !/evidence law/i.test(x.title + o.title) && stem(x.title) === st && /^advanced/i.test(x.title) === adv && /seminar|fieldwork|clinic/i.test(x.title) && half(x.title) !== h);
@@ -98,6 +109,12 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
   }
   // Two halves of one clinic share the yearlong commitment.
   for (const o of offerings) if (o.yl && half(o.title)) for (const x of byTerm.get(o.t)) if (o.pair?.includes(x.crn) && x.pair?.includes(o.crn)) x.yl = 1;
+  for (const g of groups) { // what its last two yearlong terms say, when it was still yearlong the last time it ran
+    delete g.yl; const mine = offs.get(g.id), last = mine.at(-1)?.t; if (!mine.some((o) => o.t === last && o.yl)) continue;
+    const ran = [...new Set(mine.filter((o) => o.yl).map((o) => o.t))].slice(-2), l = mine.filter((o) => ran.includes(o.t)), both = l.flatMap((o) => [o, ...byTerm.get(o.t).filter((x) => x.yl && half(o.title + x.title) && o.pair?.includes(x.crn))]), said = both.flatMap((o) => sentences(text(o)));
+    const from = ['fall', 'spring'].filter((k) => said.some((s) => FROM[k].test(s))), total = l.flatMap((o) => sentences(text(o))).map((s) => TOTAL.exec(s)?.[1]).findLast(Boolean);
+    g.yl = { ...(from.length === 1 && { from: from[0] }), ...(total && { u: +total }) }; log('year', g.id, JSON.stringify(g.yl), said.filter((s) => FROM.fall.test(s) || FROM.spring.test(s))[0] ?? '');
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

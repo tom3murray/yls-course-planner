@@ -2,7 +2,7 @@
 import { isBlackLetter } from './blackletter.js';
 import { bucket, COUNTS, counts, UNITS, inUnits, works } from './filters.js';
 import { seasonOf } from './format.js';
-import { expectedIn, regularity } from './regular.js';
+import { expectedIn, regularity, startsIn } from './regular.js';
 import { recentSizes } from './usual.js';
 import { halfOf } from './planops.js';
 
@@ -28,7 +28,7 @@ export const countsFor = (g, k) => (!latestOf(g).some((o) => counts(o, k)) ? '' 
 // Each filter gives the answers a course fits. With null among them our record does not say it all, so the course might fit another one too.
 // r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan()}.
 const OF = {
-  when: (r, { D }) => [r.terms.has(D.next) && 'next', expectedIn(r.g, 'fall') && 'fall', expectedIn(r.g, 'spring') && 'spring'],
+  when: (r, { D }) => [r.terms.has(D.next) && 'next', ...['fall', 'spring'].filter((s) => expectedIn(r.g, s) && startsIn(r.g, s))],
   reg: (r, { D }) => [regularity(r.g, D).regular && 'yes'],
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
   kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl'],

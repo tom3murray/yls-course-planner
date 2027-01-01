@@ -5,6 +5,8 @@ import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
 import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
+import { yearWords } from '../lib/regular.js';
+import { yearUnits } from '../lib/planops.js';
 import { missingPair } from '../lib/relations.js';
 import { wayIn, bidsOf } from '../lib/bids.js';
 import { clashesWith, examIssues } from '../lib/schedule.js';
@@ -44,7 +46,7 @@ export function openOffering(o, ctx) {
     const paint = () => {
       if (add) paintAdd(add, o, store, nameOf(o, D), true, ctx.swap);
       const mine = next && !look && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
-      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...notesOf(o, ctx, true).filter((n) => !look || !['clash', 'twin'].includes(n.k)), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
+      const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...(o.yl && g?.yl ? [{ soft: true, text: `${yearWords(g)}. ${yearUnits(g, D)}` }] : []), ...notesOf(o, ctx, true).filter((n) => !look || !['clash', 'twin'].includes(n.k)), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
       const typing = when.contains(document.activeElement); mountIn(when, h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx), mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time')); if (typing) when.querySelector('select,a')?.focus();

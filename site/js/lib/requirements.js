@@ -1,7 +1,7 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf, AGAIN } from './store.js';
 import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf } from './planops.js';
-import { termLabel, seasonOf, nextTermCode } from './format.js';
+import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
 export const SOURCES = {
@@ -37,6 +37,29 @@ export function kindOf(entry, o, title = '') {
   if (/externship|field placement/i.test(title)) return 'field';
   return 'class';
 }
+// ---- can this paper be written in this course? By the record of each past class: an exam, a paper, a choice, and what its description says about the two requirements.
+/** One class: 'yes' a paper is required, 'pick' there is a paper if the student chooses it, 'no' an exam only, or the catalog rules this paper out, '' the catalog does not say. id: 'saw' or 'sp'. */
+export const paperIn = (o, id) => { const ev = o.ev ?? ''; return o[id] === 0 || /short response/i.test(ev) && !o[id] ? 'no' : /^(exam and )?paper/i.test(ev) ? 'yes' : /paper option/i.test(ev) || o[id] === 1 ? 'pick' : /exam/i.test(ev) ? 'no' : ''; };
+const papers = new WeakMap();
+/** THE ONE ANSWER to "can I write this paper in this course?": {v, short, long}. v: 'yes', 'some' it depends on the professor or the year, 'no', or '' when the record does not say. short: a few words, '' when there is nothing to add.
+ *  A listed term answers for itself. Later it goes by the last two terms of the professor hoped for, and without one by the last two of each professor. where: {term, prof, crn}. */
+export function paperRecord(gid, id, D, { term, prof, crn } = {}) {
+  const g = D.group.get(gid), none = { v: '', short: '', long: '' }; if (!g?.off?.length) return none;
+  const real = D.term.has(term) ? sections(gid, term, D) : [], key = [g.id, id, real.length ? term + (crn ?? '') : '', prof ?? ''].join('|'); let m = papers.get(D); if (!m || m.n !== D.offering.size) papers.set(D, (m = Object.assign(new Map(), { n: D.offering.size })));
+  if (!m.has(key)) m.set(key, judge(g, id, real.filter((o) => !crn || o.crn === crn), prof, real.length > 0)); return m.get(key);
+}
+function judge(g, id, real, prof, listed) {
+  const his = (l) => (prof && l.some((o) => o.prof?.includes(prof)) ? l.filter((o) => o.prof?.includes(prof)) : l), off = his(listed ? real : g.off), mine = !!prof && off.some((o) => o.prof?.includes(prof)), by = new Map(), PAPER = ONE_OF[id];
+  for (const o of off) { const ps = o.prof ?? [], k = mine ? prof : ps.length > 2 ? `${surnames(ps.slice(0, 1))} and others` : surnames(ps); by.has(k) ? by.get(k).push(o) : by.set(k, [o]); }
+  const all = [...by].map(([name, every]) => { const l = every.filter((o) => paperIn(o, id)), t = [...new Set(l.map((o) => o.t))].slice(-2), said = l.filter((o) => t.includes(o.t)).map((o) => paperIn(o, id)).filter(Boolean); return { name: mine ? surnames([prof]) : name, v: !said.length ? '' : said.every((x) => x === 'no') ? 'no' : !said.includes('no') ? (said.every((x) => x === 'pick') ? 'pick' : 'yes') : 'some', denied: l.some((o) => t.includes(o.t) && o[id] === 0), exam: l.every((o) => !t.includes(o.t) || /exam/i.test(o.ev ?? '')) }; }).filter((x) => x.v);
+  if (!all.length) return { v: '', short: '', long: '' };
+  const only = all.length === by.size ? ' only' : ''; // no word about a professor whose classes the catalog says nothing of
+  const no = all.filter((x) => x.v === 'no'), yes = all.filter((x) => ['yes', 'pick'].includes(x.v)), names = (l) => l.map((x) => x.name).join(' or '), ok = (l) => l.length > 0 && l.length < 3 && l.every((x) => x.name);
+  if (no.length === all.length) { const denied = no.every((x) => x.denied), who = mine ? ` with ${no[0].name}` : ''; return { v: 'no', short: denied ? `Not open for this paper${who}` : no.every((x) => x.exam) ? `Exam only${who}` : `No long paper${who}`, long: denied ? `The catalog says that ${PAPER} cannot be written in this class${who}.` : `${no.every((x) => x.exam) ? 'There is only an exam' : 'There is no long paper'} in this class${who}. If a professor agrees to supervise one, add it as a paper without a course.` }; }
+  if (yes.length === all.length) return { v: 'yes', short: all.every((x) => x.v === 'pick') ? 'Exam or paper, you choose' : '', long: '' };
+  const short = all.length === 1 || !yes.length ? 'A paper in some years only' : ok(yes) ? `Paper${only} with ${names(yes)}` : ok(no) ? `No paper with ${names(no)}` : 'A paper with some professors only';
+  return { v: 'some', short, long: `${short}. It can count for ${PAPER} only in a class that has a paper, so check again when the class is listed${mine || listed ? '' : ', or choose the professor you hope for'}.` };
+}
 const SIMULATION = /trial practice|pretrial|negotiating|advocacy in|crisis management/i; // enrolled like a clinic, but no clients
 export function resolve(entry, term, D) {
   const g = D.group.get(entry.g);
@@ -45,14 +68,17 @@ export function resolve(entry, term, D) {
   const u = n.v, kind = kindOf(entry, o, title), req = o?.req ?? [];
   let gm = o?.gm ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'research' ? 2 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
   if (gm === 3 && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it
+  const write = Object.fromEntries(['saw', 'sp'].map((id) => [id, entry.g && kind !== 'group' ? paperRecord(entry.g, id, D, { term, prof: entry.prof, crn: entry.crn }) : { v: '', short: '', long: '' }])), mark = write[entry.tag], ahead = !D.term.has(term) || term >= D.next;
   return { term, g: entry.g ? canonical(entry.g, D) : null, title, o, u, hi: n.max, kind,
     open: !entry.g && kind === 'class' && !gm, // an own entry that names no listed class, so its grading is not known yet
     req, gm, tag: entry.tag, settled: !!o && o.t === term && !!offeringOf(entry, term, D), intensive: kind === 'research' && /intensive semester/i.test(title),
     torts: req.includes('torts') || /^torts and regulation/i.test(title),
-    crim: req.includes('crim') || /^criminal law and administration/i.test(title), clinic: kind === 'field' || /clinic|externship/i.test(title) || (o?.en === 'clinic' && !SIMULATION.test(title)), paper: /paper/i.test(o?.ev ?? '') && !/short response/i.test(o?.ev ?? '') };
+    crim: req.includes('crim') || /^criminal law and administration/i.test(title), clinic: kind === 'field' || /clinic|externship/i.test(title) || (o?.en === 'clinic' && !SIMULATION.test(title)), write, paper: ['saw', 'sp'].some((id) => ['yes', 'some'].includes(write[id].v)),
+    no: mark?.v === 'no' && ahead ? entry.tag : null, may: mark?.v === 'some' && ahead, // the student marked it for a paper that cannot, or may not, be written in it
+    ...(g?.yl && { year: g.yl.u ?? 2 * n.max }) }; // the units of both terms of a yearlong course
 }
 // Does a course itself count for a requirement? Clinic fieldwork without its seminar (`alone`) is not experiential.
-const fits = (x, id) => (x.tag === id || x.req.includes(id)) && !(id === 'exp' && x.alone);
+const fits = (x, id) => ((x.tag === id && x.no !== id) || x.req.includes(id)) && !(id === 'exp' && x.alone);
 const both = (x) => fits(x, 'pr') && fits(x, 'exp'), leadOf = (l) => l.find(both) ?? l[0]; // the half of a clinic that decides for both halves
 // Which of the four one-per-course requirements each course counts for. A student's `tag` always wins. The others are placed so that the fewest
 // of the two (PR, experiential) stay unmet, and then so that the fewest units are still needed. prior: {pr: already met, exp: (list) => earlier units}.
@@ -90,7 +116,7 @@ function join(l, D) {
  *  what those already meet (items: from audit). A paper counts only when the student said which requirement it is for. */
 export function wantedFor(state, D, items) {
   const at = nextTermCode(D.next), room = roomOf(state, D), get = (id) => items.find((i) => i.id === id), exp = get('exp');
-  const l = join(room.map((e) => ({ ...resolve(e, at, D), alone: isFieldwork(e, at, D) && partners(e, at, D, room).length > 0 })), D);
+  const l = join(room.map((e) => ({ ...resolve(e, at, D), alone: isFieldwork(e, at, D) && partners(e, at, D, room).length > 0 })).map((x) => (x.year ? { ...x, u: x.year, hi: x.year } : x)), D); // without a term yet, a yearlong course stands for both of its terms
   const jobs = assign(l, D.next, { pr: get('pr').status !== 'short', exp: () => exp.have + exp.planned });
   return l.map((x) => [x, jobs.get(x)]);
 }
@@ -101,7 +127,7 @@ export const steady = (g, id) => { const ran = [...new Set(g.off.map((o) => o.t)
 const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.g, x.term, D), g = D.group.get(x.g); return x.term > D.next && !here.length && g ? steady(g, id) : (x.settled ? [x.o] : here.length ? here : g?.off ?? [x.o]).every((o) => o.req.includes(id)); };
 
 // Listed twice in one term is a slip, so it counts once (`again`). In two terms it may be a repeat for credit, so both count and the student is told to ask (`rep`).
-const markRepeats = (list) => { const seen = new Map(); for (const x of list) { if (!x.g || x.o?.yl || x.kind !== 'class' || AGAIN.test(x.title)) continue; const t = seen.get(x.g); if (!t) seen.set(x.g, x.term); else if (t === x.term) x.again = t; else if (!x.clinic) x.rep = t; } };
+const markRepeats = (list) => { const seen = new Map(); for (const x of list) { if (!x.g || x.o?.yl || x.year || x.kind !== 'class' || AGAIN.test(x.title)) continue; const t = seen.get(x.g); if (!t) seen.set(x.g, x.term); else if (t === x.term) x.again = t; else if (!x.clinic) x.rep = t; } };
 // Work that is not a paper supervised at the Law School.
 const NO_PAPER = { outside: 'Work outside the Law School cannot count', group: 'A reading group cannot count', student: 'Journal and competition work cannot count' };
 
@@ -203,6 +229,9 @@ export function audit(state, D) {
     if (credit[id]) return put(id, title, need, need, 0, `${told}${id === 'saw' && extraSaw.length ? ` Only one is allowed, so ${names(extraSaw)} cannot be another.` : ''}`, source);
     const [x, y] = split(l), a = Math.min(x, need), b = Math.min(y, need - a), t = a + b;
     put(id, title, need, a, b, t >= need ? a >= need ? `Taken: ${names(l)}. ${note} Confirm that it was certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it was graded'}.` : `Planned: ${names(l)}. ${note} It counts only if the professor agrees, so ask before you rely on it. It must be certified${id === 'saw' ? ' with a grade of Pass or higher' : ', with a Pass or higher if it is graded'}.` : t ? `${t} of ${need} units marked. Add ${need - t} more. ${note}` : `Nothing marked yet. ${what}${note}`, source);
+    const sure = sum(l.filter((x) => !x.may)), maybe = l.filter((x) => x.may), lost = all.filter((x) => x.no === id); // a course whose professor may give only an exam
+    if (t >= need && a < need && sure < need && maybe.length) { items.at(-1).word = 'Possible'; items.at(-1).text = `Planned: ${names(l)}. ${maybe[0].write[id].long} It also counts only if the professor agrees.`; }
+    if (lost.length) items.at(-1).text = `${names(lost)} does not count. ${lost[0].write[id].long} ${items.at(-1).text}`;
     if (!t) items.at(-1).step = `${what}${note}`;
     if (t >= need && a < need) items.at(-1).ask = true; // planned, but it counts only if the professor agrees
   };
@@ -214,6 +243,7 @@ export function audit(state, D) {
     const y = +pen.slice(0, 4), due = seasonOf(pen) === 'fall' ? `August 1, ${y}` : EXAMS_END[y - 1] ?? `the last day of Fall ${y - 1} exams`;
     const ends = [finish(saw, R.saw), finish(sp, R.sp)].filter(Boolean).sort(), end = ends[0], s = credit.saw || credit.sp ? 'done' : end && end < pen ? (end < next ? 'done' : 'ontrack') : 'short';
     put('writingdeadline', 'First writing requirement on time', 1, +(s === 'done'), +(s === 'ontrack'), credit.saw || credit.sp ? told : `Finish one of the two papers, with a final grade, by ${due}.${s === 'short' ? (end ? ` Your plan finishes the first in ${termLabel(end)}, which is too late.` : '') : ` Your plan finishes one in ${termLabel(end)}.`}`, SOURCES.writing, s);
+    const firm = [finish(saw.filter((x) => !x.may), R.saw), finish(sp.filter((x) => !x.may), R.sp)].filter(Boolean).sort()[0]; if (s === 'ontrack' && !(firm && firm < pen)) items.at(-1).word = 'Possible';
     Object.assign(items.at(-1), { due, pen, end }); // pen: the term one may not register for until the first paper is done
   }
   const least = (x) => (x.intensive && x.u > R.intensiveGraded ? { ...x, u: R.intensiveGraded, hi: R.intensiveGraded } : x), graded = later.filter((x) => x.gm === 1 || x.gm === 2).map(least), opt = sum(graded.filter((x) => x.gm === 2));
@@ -232,7 +262,7 @@ export function audit(state, D) {
   // Which courses count for what, and why the others do not.
   const twice = every.filter((x) => x.again), lateOnes = twice.filter((x) => later.some((y) => y.term === x.term) || x.term > (start ?? ''));
   const row = (id, x, why = '') => { const now = jobs.get(x), can = [x.req.includes('pr') && x.u >= R.pr && 'pr', x.req.includes('exp') && !x.alone && 'exp'].filter(Boolean);
-    return { term: x.term, i: x.i, title: x.title, u: x.u, hi: x.hi, on: !why, why: why || (x.tag === id && ['pr', 'exp'].includes(id) && !x.req.includes(id) ? 'You chose this. YLS:Courses does not list it for this.' : x.rep ? `Repeats ${termLabel(x.rep)}. Ask the registrar whether both count` : ''), tag: x.tag, to: x.i == null || x.again || !ONE_OF[id] || (x.set && x !== leadOf([...x.set])) ? [] : !why ? can.filter((k) => k !== id) : now !== id && can.includes(id) ? [id] : [] }; };
+    return { term: x.term, i: x.i, title: x.title, u: x.u, hi: x.hi, on: !why, why: why || (x.tag === id && ['pr', 'exp'].includes(id) && !x.req.includes(id) ? 'You chose this. YLS:Courses does not list it for this.' : x.may && x.tag === id ? x.write[id].short : x.rep ? `Repeats ${termLabel(x.rep)}. Ask the registrar whether both count` : ''), tag: x.tag, to: x.i == null || x.again || !ONE_OF[id] || (x.set && x !== leadOf([...x.set])) ? [] : !why ? can.filter((k) => k !== id) : now !== id && can.includes(id) ? [id] : [] }; };
   const again = () => 'Listed twice, so it counts once', other = (x) => (fits(x, jobs.get(x)) ? `Counts for ${ONE_OF[jobs.get(x)]} instead` : `Its other half counts for ${ONE_OF[jobs.get(x)]}, and a clinic meets one requirement a term`);
   const show = (id, on, off = [], rep = () => false) => { const it = items.find((i) => i.id === id); if (it) it.courses = [...inOrder(on).map((x) => row(id, x)), ...inOrder(off.map(([x]) => x)).map((x) => row(id, x, off.find(([y]) => y === x)[1])), ...twice.filter(rep).map((x) => row(id, x, again(x)))]; };
   const is = (k) => (x) => x.req.includes(k), cccOf = items.find((i) => i.id === 'ccc');
@@ -240,8 +270,9 @@ export function audit(state, D) {
   show('pr', pr && !credit.pr ? [pr] : [], all.filter((x) => (is('pr')(x) || x.tag === 'pr') && (x !== pr || credit.pr)).map((x) => [x, x.u < R.pr ? (x.hi >= R.pr ? `Choose at least ${R.pr} units for it to count` : `Only ${un(x.u)}, and this needs ${R.pr}`) : jobs.get(x) !== 'pr' ? other(x) : credit.pr ? 'You marked this as done' : 'One course is enough']), is('pr'));
   show('exp', job('exp'), all.filter((x) => (is('exp')(x) || x.tag === 'exp') && (x.alone || jobs.get(x) !== 'exp')).map((x) => [x, x.alone ? 'Clinic fieldwork counts only with its seminar in the same term' : other(x)]), is('exp'));
   if (cccOf) { const u = cccOf.uses; delete cccOf.uses; show('ccc', u && !credit.ccc && (cccOf.status !== 'short') ? [u] : [], u && cccOf.status === 'short' ? [[u, 'After your first clinic or placement']] : []); }
-  show('saw', saw, sawAll.filter((x) => !saw.includes(x)).map((x) => [x, x.kind === 'outside' ? NO_PAPER.outside : x.gm === 3 ? 'Ungraded work cannot count' : credit.saw ? 'You marked this as done, and only one counts' : 'Only one can count']));
-  show('sp', credit.sp ? [] : sp, job('sp').filter((x) => credit.sp || !sp.includes(x)).map((x) => [x, credit.sp ? 'You marked this as done' : NO_PAPER[x.kind]]));
+  const cannot = (id) => all.filter((x) => x.no === id).map((x) => [x, x.write[id].short]);
+  show('saw', saw, [...cannot('saw'), ...sawAll.filter((x) => !saw.includes(x)).map((x) => [x, x.kind === 'outside' ? NO_PAPER.outside : x.gm === 3 ? 'Ungraded work cannot count' : credit.saw ? 'You marked this as done, and only one counts' : 'Only one can count'])]);
+  show('sp', credit.sp ? [] : sp, [...cannot('sp'), ...job('sp').filter((x) => credit.sp || !sp.includes(x)).map((x) => [x, credit.sp ? 'You marked this as done' : NO_PAPER[x.kind]])]);
   const ungraded = (l) => l.filter((x) => !(x.gm === 1 || x.gm === 2)).map((x) => [x, x.open ? 'Not known until you choose a class' : x.gm === 3 ? 'Credit/fail' : 'Grading not listed']);
   show('graded', graded, ungraded(later), (x) => lateOnes.includes(x)); if (second) show('graded2', g2, ungraded(later.filter((x) => x.term === second)), (x) => x.term === second);
   show('classroom', all.filter((x) => x.kind === 'class'), all.filter((x) => x.kind !== 'class').map((x) => [x, ['research', 'reading', 'group'].includes(x.kind) ? 'The Bulletin does not say whether this counts, so we leave it out' : `${KINDS[x.kind]} does not count here`]), () => true); show('afterfirst', later, [], (x) => lateOnes.includes(x));

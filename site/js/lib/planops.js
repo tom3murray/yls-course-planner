@@ -2,7 +2,7 @@
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance, lastName, surnames, andList } from './format.js';
 import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
-import { recordOf, regularity, regularWords, seasonChance } from './regular.js';
+import { halfUnits, recordOf, regularity, regularWords, seasonChance, startsIn, usualClass } from './regular.js';
 import { teachers } from './profhist.js';
 import { whoIn } from './usual.js';
 import { sizeOf } from './sizes.js';
@@ -48,9 +48,10 @@ export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sectio
 // The only unit math in the site. v is what we count; max is higher while a variable-unit course (or a choice of sections) is still open.
 export function unitsOf(e, term, D) { // {v, lo, hi, max}
   if (!e.g) { const v = Math.max(0, Number(e.u) || 0); return { v, lo: 0, hi: 8, max: v }; }
-  const s = sections(e.g, term, D), one = offeringOf(e, term, D), from = one ? [one] : s.length ? s : [listingOf(e, term, D)];
-  const lo = Math.min(...from.map((o) => (o ?? D.old?.get(e.g))?.u ?? 3)), hi = Math.max(lo, ...from.map((o) => o?.u2 ?? o?.u ?? lo)), set = e.u != null && Number.isFinite(+e.u), v = set ? Math.min(hi, Math.max(lo, +e.u)) : lo;
-  return { v, lo, hi, max: set ? v : hi };
+  const g = D.group.get(e.g), total = g?.yl?.u; if (total && !/^\d/.test(term)) return { v: total, lo: total, hi: total, max: total }; // on the list: both terms of a yearlong course together
+  const s = sections(e.g, term, D), one = offeringOf(e, term, D), his = e.prof ? s.filter((o) => o.prof.includes(e.prof)) : [], from = one ? [one] : his.length ? his : s.length ? s : [usualClass(g, D, e.prof) ?? listingOf(e, term, D)];
+  const lo = Math.min(...from.map((o) => (o ?? D.old?.get(e.g))?.u ?? 3)), hi = Math.max(lo, ...from.map((o) => o?.u2 ?? o?.u ?? lo)), set = e.u != null && Number.isFinite(+e.u), fit = (n) => Math.min(hi, Math.max(lo, n)), half = !set && term > D.next && lo !== hi ? halfUnits(g, term) : null, v = set ? fit(+e.u) : half ? fit(half) : lo;
+  return { v, lo, hi, max: set || half ? v : hi };
 }
 export const rangeText = (lo, hi = lo) => `${lo === hi ? lo : `${lo}–${hi}`} ${lo === 1 && hi === 1 ? 'unit' : 'units'}`; // "8–9 units", the one way we write a range
 export const makeEntry = (g, term, D) => { const s = sections(g, term, D); return s.length === 1 ? { g, crn: s[0].crn } : { g }; };
@@ -77,6 +78,22 @@ export function termUnits(state, term, D) { const { entries, origin } = effectiv
 export const canonical = (g, D) => D.group.get(g)?.id ?? g; // an old id of a renamed course gives the current one
 // Every term that can hold something: the student's own span, or any term with data while we do not know the start.
 export const termCodes = (state, D) => { const span = termsOf(state); return span.length ? span : [...new Set([...Object.keys(state.plan), ...Object.keys(state.sched).filter((t) => t <= D.next)])].sort(); };
+// ---- yearlong courses hold two terms in a row
+/** Every stay of a yearlong course in a plan: [{start, end}], end null when the second term is missing. [] for any other course. */
+export function staysOf(state, gid, D) {
+  const g = D.group.get(gid), out = []; if (!g?.yl) return out;
+  const l = termCodes(state, D).filter((t) => effectiveTerm(state, t, D).entries.some((e) => e.g && canonical(e.g, D) === g.id));
+  for (let i = 0; i < l.length; i++) { const on = startsIn(g, seasonOf(l[i])) && l[i + 1] === nextTermCode(l[i]); out.push({ start: l[i], end: on ? l[++i] : null }); }
+  return out;
+}
+/** The term a yearlong course started in, when `term` is its second one. Else null. */
+export const startOf = (state, gid, term, D) => staysOf(state, gid, D).find((x) => x.end === term)?.start ?? null;
+/** Can a student be enrolled in this term? Yes too when we do not know their years. */
+const hasTerm = (state, t) => { const span = termsOf(state); return !isAway(state, t) && (!span.length || span.includes(t)); };
+/** The second term that a yearlong course in `term` still lacks in the plan, or null. */
+export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
+/** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */
+export const spanLabel = (gid, term, D) => { const g = D.group.get(gid); return g?.yl && startsIn(g, seasonOf(term)) ? `${termLabel(term)} and ${termLabel(nextTermCode(term))}` : termLabel(term); };
 // Courses already taken: Map(group id -> the first term it was taken). Only terms before D.next.
 export function takenMap(state, D) {
   const m = new Map(), { start } = state.profile;
@@ -95,22 +112,26 @@ const people = (l) => (l.length > 3 ? surnames(l) : andList(l)), OTHER = { fall:
 /** THE ONE ANSWER to "does this semester fit?". when: a term, or 'fall', 'spring', 'either'. prof: the professor hoped for. open: the terms it could move to.
  *  null when it fits or we cannot tell, else {level, short, long, better}. level: 'no', a fact of the posted catalog; 'unlikely', never or rarely in this season while the other one is better;
  *  'prof', the course runs but this professor has taught it only, or mostly and last, in the other season. better: the nearest open term (or the other season, for a season) that has no conflict, or null.
+ *  'year', a yearlong course that cannot start then, or that would have no second term. state: whose plan it is; the second term of a course that started before never conflicts.
  *  It counts the same classes the history shows (lib/regular.js, lib/usual.js), and never speaks against the semester that seasonFor() suggests. */
-export function conflict(gid, when, prof, D, open = []) {
-  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next)) return null;
+export function conflict(gid, when, prof, D, open = [], state = get()) {
+  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && startOf(state, gid, term, D))) return null;
   const r = regularity(g, D), o = OTHER[s], L = term ? termLabel(term) : s,
     all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && (all.some((x) => x.name !== prof && lastName(x.name) === lastName(prof)) ? prof : lastName(prof));
-  const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : likely(r, seasonOf(t)) >= WEAK) && !conflict(gid, t, prof, D);
+  const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : likely(r, seasonOf(t)) >= WEAK) && !conflict(gid, t, prof, D, [], state);
   const at = (t) => +t.slice(0, 4) * 2 + (seasonOf(t) === 'fall'), far = (t) => Math.abs(at(t) - at(term));
   const answer = (level, short, long) => ({ level, short, long, get better() { // near ties go to the later term
     if (!term && open.length && ![D.next, ...open].some((t) => seasonOf(t) === o)) return null; // no such semester is left
-    return term ? open.filter((t) => t !== term && t >= D.next && OTHER[seasonOf(t)] && fits(t)).sort((x, y) => far(x) - far(y) || (x < y ? 1 : -1))[0] ?? null : likely(r, o) >= WEAK && !conflict(gid, o, prof, D) ? o : null; } });
+    return term ? open.filter((t) => t !== term && t >= D.next && OTHER[seasonOf(t)] && fits(t)).sort((x, y) => far(x) - far(y) || (x < y ? 1 : -1))[0] ?? null : likely(r, o) >= WEAK && !conflict(gid, o, prof, D, [], state) ? o : null; } });
+  const year = () => (!g.yl ? null : !startsIn(g, s) ? answer('year', `Starts in ${o}`, `This is a yearlong course. It starts in ${o}, and those students go on with it in ${s}, so a start in ${L} may not be possible.`)
+    : term && !hasTerm(state, nextTermCode(term)) ? answer('year', 'Takes two terms', `This is a yearlong course, and your plan has no ${termLabel(nextTermCode(term))} for its second term.`) : null);
   if (term && D.term.has(term)) {
     const l = sections(gid, term, D); if (!l.length) return answer('no', `Not listed in ${L}`, `The catalog does not list this course for ${L}.`);
+    const y = year(); if (y) return y;
     if (!prof || l.some((x) => !x.prof.length || x.prof.includes(prof))) return null;
     return answer('no', `${name} is not listed in ${L}`, `The catalog lists this course for ${L} with ${people([...new Set(l.flatMap((x) => x.prof))])}, not with ${prof}.`);
   }
-  const here = r[s].ran, there = r[o].ran;
+  const y = year(); if (y) return y; const here = r[s].ran, there = r[o].ran;
   if (likely(r, s) < WEAK && likely(r, o) > likely(r, s)) return answer('unlikely', here ? (there > 2 ? `Usually in ${o}` : `Rarely in ${s}`) : there > 1 ? `Only in ${o} so far` : `Offered once, in ${o}`, `${regularWords(g, D)}. It may not run in ${L}.`);
   const mine = all.find((x) => x.name === prof), last = recordOf(g, D).filter((x) => seasonOf(x.t) === s).at(-1)?.t; if (!mine?.[o]) return null;
   if (mine[s] && (seasonChance(mine[s], r[s].of) >= WEAK || mine[o] <= mine[s] || mine.terms.includes(last))) return null; // once in this season is enough when it was the last time, or as often as in the other
@@ -119,8 +140,8 @@ export function conflict(gid, when, prof, D, open = []) {
   return answer('prof', `${name} ${mine[s] ? 'mostly teaches' : late ? 'teaches' : 'taught'} it in ${o}`, `${mine[s] ? `${prof} has taught it in ${often(s)} and ${often(o)}` : mine[o] > 1 ? `${prof} has taught it only in ${o}, in ${often(o)}` : mine.last === D.next ? `${prof} is listed for ${termLabel(D.next)} and for no other term` : `${prof} taught it once, in ${termLabel(mine.last)}`}.${others.length ? ` In ${s} it was ${mine[s] ? 'also ' : ''}taught by ${surnames(others.map((x) => x.name))}.` : ''}`);
 }
 /** For a coming term when neither season is a good bet: {short, long}, else null. Not a conflict, since no other semester would be better. */
-export function rareIn(gid, term, D) {
-  const g = D.group.get(gid); if (!g || !/^\d/.test(term) || D.term.has(term) || term < D.next || !OTHER[seasonOf(term)] || conflict(gid, term, null, D)) return null;
+export function rareIn(gid, term, D, state = get()) {
+  const g = D.group.get(gid); if (!g || !/^\d/.test(term) || D.term.has(term) || term < D.next || !OTHER[seasonOf(term)] || (g.yl && startOf(state, gid, term, D)) || conflict(gid, term, null, D, [], state)) return null;
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; return likely(r, seasonOf(term)) >= WEAK ? null : { short: n > 1 ? 'Rarely offered' : 'Offered only once', long: `${regularWords(g, D)}. It may not run in ${termLabel(term)}.` };
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
@@ -214,6 +235,8 @@ export const clinicName = (title) => title.replace(/:? *\b(seminar|fieldwork)$/i
 export const fullName = (g, D) => (halfOf(g.id, D) ? clinicName(g.title) : g.title);
 /** Units of a course, with those of its other half. */
 export const fullUnits = (g, D) => { const l = [g, halfOf(g.id, D)].filter(Boolean).map((x) => x.off.at(-1)), lo = l.reduce((n, o) => n + (o.u ?? 0), 0), hi = l.reduce((n, o) => n + (o.u2 ?? o.u ?? 0), 0); return l.some((o) => o.u == null) ? '' : rangeText(lo, hi); };
+/** Units of a yearlong course, both terms in view: "4 units over two terms", "4 units in each of two terms". */
+export const yearUnits = (g, D) => (g.yl?.u ? `${rangeText(g.yl.u)} over two terms` : `${fullUnits(g, D)} in each of two terms`);
 const sameHalf = (f, s) => f.g !== s.g && f.season === s.season && !f.tag && (!f.prof || f.prof === s.prof);
 /** The fieldwork that shares the card of its seminar `e` in the list `l`, or null. It has a card of its own once the student has noted something else about it. */
 export const halfWith = (e, l, D) => { const o = e.g && !/fieldwork/i.test(titleOf(e, D)) && halfOf(e.g, D); return (o && l.find((x) => x.g === o.id && sameHalf(x, e))) || null; };
@@ -222,8 +245,8 @@ export const isTucked = (e, l, D) => { const o = e.g && /fieldwork/i.test(titleO
 const spots = (s, D) => { const { placed, shown } = roomParts(s, D), m = new Map(); for (const e of shown) if (e.g) m.set(e.g, e.season); for (const [g, x] of placed) if (!m.has(g)) m.set(g, x.taken ? 'taken' : x.term); return (g) => m.get(g) ?? ''; };
 /** Wraps a change to the plan: when one half of a clinic is added, moved or taken out, the other half goes along, unless it stands somewhere else by the student's own choice.
  *  editTerm: nextterm.js edit(), for changes that reach a term. */
-export const together = (D, fn, editTerm) => (s) => {
-  const was = spots(s, D); fn(s); const now = spots(s, D), done = new Set();
+export const together = (D, fn, editTerm) => bothTerms(D, (s, settle) => {
+  const was = spots(s, D); fn(s); settle(); const now = spots(s, D), done = new Set();
   for (const e of roomOf(s, D)) { const l = roomOf(s, D), o = halfWith(e, l, D); if (o && was(o.g) === was(e.g) && l.indexOf(o) !== l.findIndex((x) => x.g === e.g) + 1) editRoom(s, D, (r) => { const [x] = r.splice(r.findIndex((y) => y.g === o.g), 1); r.splice(r.findIndex((y) => y.g === e.g) + 1, 0, x); }); } // ranked together
 
   for (const g of D.groups) {
@@ -236,6 +259,38 @@ export const together = (D, fn, editTerm) => (s) => {
     if (term(to)) editTerm(s, to, D, (l) => { const i = l.findIndex((e) => e.g === g.id); l.splice(i + 1, 0, { ...kept, ...makeEntry(o.id, to, D) }); });
     else if (to) editRoom(s, D, (l) => { const n = l.filter((e) => e.season === to).findIndex((e) => e.g === g.id); putIn(l, { ...kept, g: o.id }, to, n + 1); });
   }
+}, editTerm);
+/** Wraps a change to the plan: a yearlong course that gets a term also gets the one after it, its two terms move and leave together, and what the student noted in one (the professor, a paper, its part of
+ *  the units) holds for the other. An entry with start: 1 is where it is to start, whatever stood there. fn(s, settle): settle() does this at once, for a change that comes in steps. */
+export const bothTerms = (D, fn, editTerm) => (s) => {
+  const year = D.groups.filter((g) => g.yl), at = (x = s) => { const m = new Map(year.map((g) => [g.id, new Map()])); if (year.length) for (const t of termCodes(x, D)) for (const e of effectiveTerm(x, t, D).entries) if (e.g) m.get(canonical(e.g, D))?.set(t, { ...e }); return m; };
+  if (!editTerm || !year.length) return fn(s, () => {});
+  const was = at(), stays = new Map(year.map((g) => [g.id, staysOf(s, g.id, D)])), done = new Set(), before = (t) => (seasonOf(t) === 'fall' ? t.slice(0, 4) + '01' : +t.slice(0, 4) - 1 + '03');
+  const settle = () => {
+    const now = at();
+    for (const g of year) {
+      if (done.has(g.id)) continue; const a = was.get(g.id), b = now.get(g.id), here = (t) => t >= D.next, out = (t) => editTerm(s, t, D, (l) => { const i = l.findIndex((e) => e.g && canonical(e.g, D) === g.id); if (i >= 0) l.splice(i, 1); });
+      const set = (t, v) => editTerm(s, t, D, (l) => { const i = l.findIndex((e) => e.g && canonical(e.g, D) === g.id), { crn, live, from, start, ...e } = { ...v }, x = { ...e, ...makeEntry(g.id, t, D) }; if (i < 0) l.push(x); else l[i] = { ...x, ...(l[i].crn && { crn: l[i].crn }) }; });
+      const added = [...b.keys()].filter((t) => !a.has(t)), gone = [...a.keys()].filter((t) => !b.has(t)), told = [...b].find(([, e]) => e.start)?.[0], all = stays.get(g.id);
+      const split = (first, second, u, lead = first) => { const T = g.yl.u, other = lead === first ? second : first, n = unitsOf({ g: g.id }, lead, D); if (!T || n.lo === n.hi) return; const k = Math.min(n.hi, Math.max(n.lo, u ?? halfUnits(g, lead))); set(lead, { ...at().get(g.id).get(lead), u: k }); set(other, { ...at().get(g.id).get(other), u: T - k }); };
+      if (!added.length && !gone.length && !told) { // only what is noted about it may have changed
+        for (const { start, end } of all) {
+          if (!end || !here(start)) continue; const lead = [start, end].find((t) => JSON.stringify(a.get(t)) !== JSON.stringify(b.get(t))); if (!lead) continue; const other = lead === start ? end : start, x = b.get(lead), y = { ...b.get(other) };
+          for (const k of ['prof', 'tag']) if (x[k] !== a.get(lead)[k] && (k === 'prof' || [x.tag, a.get(lead).tag].some((v) => ['saw', 'sp'].includes(v)))) { if (x[k]) y[k] = x[k]; else delete y[k]; }
+          set(other, y); if (x.u !== a.get(lead).u) split(start, end, x.u, lead); done.add(g.id);
+        }
+        continue;
+      }
+      done.add(g.id); let start = told ?? added[0];
+      if (!start) { for (const t of gone) { const x = all.find((y) => y.start === t || y.end === t), o = x && (x.start === t ? x.end : x.start); if (o && here(o) && b.has(o)) out(o); } continue; } // one of its terms left, so the other does too
+      if (!here(start)) continue; const own = b.get(start);
+      if (!told) { const second = gone.some((t) => all.some((x) => x.end === t)), p = before(start); if ((second && here(p) && hasTerm(s, p) && p !== s.profile.start) || (b.has(p) && !all.some((x) => x.end === p) && startsIn(g, seasonOf(p)))) start = p; } // its second term was moved, or the one that was missing was added
+      const end = nextTermCode(start), two = startsIn(g, seasonOf(start)) && hasTerm(s, end);
+      for (const t of b.keys()) if (here(t) && t !== start && !(two && t === end)) out(t);
+      if (here(start)) set(start, { ...own }); if (!two) continue; const { u, ...rest } = own; set(end, rest); if (here(start)) split(start, end, u); else if (g.yl.u && b.get(start)?.u != null) set(end, { ...rest, u: g.yl.u - b.get(start).u });
+    }
+  };
+  fn(s, settle); settle(); for (const l of Object.values(s.plan)) for (const e of l ?? []) delete e.start;
 };
 
 /** Puts a course on "Want to take", at the end of the group for `season`, or of the one the catalog suggests. A course that has a term ahead stays there. Returns Undo. */
