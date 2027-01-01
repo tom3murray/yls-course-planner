@@ -44,6 +44,7 @@ export function mount(el, { D, store }) {
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
+  let kept = null;
   let pal = null; import('../lib/friend.js').then((m) => { pal = m.friend(term); }).catch(() => {}); // a friend's schedule that was opened here
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
@@ -102,7 +103,7 @@ export function mount(el, { D, store }) {
       mountIn(issues, bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
       const rows = asLines(byExam(mine), D), close = examDays(mine.filter((o) => !cur.paper?.includes(o.crn))).filter((x) => !/same time/.test(x)), when = [mine.length > 0 && seat?.work(mine), examPeriod(mine, cur.paper), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
-      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot]);
+      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot, mine.length > 0 && kept && ((line) => line && h('p.muted.small.no-print', line))(kept(true))]);
     }, () => heading);
     const m = marks(), said = mine.some((o) => m[o.crn] === 'in'), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one is In, only In is solid, as in unsure() of lib/waiting.js
       empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
@@ -118,6 +119,7 @@ export function mount(el, { D, store }) {
     seat = m.seats(ctx, { heading, says: () => `${sum.textContent}. ${needs.textContent}` }); stage = seat.stage();
     if (alive) { paint(); fit(); }
   }).catch(() => step.remove());
+  import('../lib/copied.js').then((m) => { if (!m.forgets()) return; kept = m.keptLine; if (alive) paint(); }).catch(() => {}); // Safari may clear what is saved, and some students never open My plan
   changeBanner({ D, store }).then((x) => { if (alive && x) { banner.append(x); fit(); x.addEventListener('click', () => setTimeout(fit)); } }).catch(() => {});
   let width = innerWidth; const turned = () => { if (!wide.matches && innerWidth === width) return; width = innerWidth; fit(); }, again = () => paint(); // sizes and earlier terms change what the table says
   addEventListener('resize', turned); addEventListener('sizes-changed', again); document.fonts?.ready.then(() => alive && fit());

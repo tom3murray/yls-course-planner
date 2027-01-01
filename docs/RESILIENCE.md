@@ -27,10 +27,16 @@ Courses and exams have separate check times (`parts` in `data/raw/_status.json`)
 ## In the browser (site/sw.js)
 A course list saved within the last day opens the page at once while the newest is downloaded. If that says something else, or was checked later, it takes its place, or, once the student has touched the page, a note offers a reload when classes changed. The page always shows the check time of the list it is showing. An older saved list waits up to 2.5 seconds for the network first. A broken answer is never saved.
 
+Code is saved as one complete version and checked against the server after each page opens. A check goes through only when every file is there, twice in a row the same, so a deploy that is half done or lacks a file is not saved. **After a week without a check that went through, the server comes first** and the saved version only when the server does not answer within 2.5 seconds, or when a script that the page starts with is missing there. So nobody is held on old code: not by a missing font, not by a move, not after a year away. The same rule holds when the browser threw part of the saved version away, and when a page says that it could not open (`failed()` in `app.js`), as old code may with a list of a new shape. Such a page also reloads itself, at most once a day, if nobody has touched it. Offline, the saved version opens however old it is. On a network that answers every address with its own sign-in page, the saved version opens for a week, then the sign-in page shows; it is never saved.
+
+A tab that stays open compares the coming term with the server when it is looked at again and every hour while on screen, with or without a worker. An untouched page takes the new list, and one in use gets the note with a reload button. Nothing reloads a page in use, except the switch below.
+
+**If the worker itself does harm**, copy `scripts/sw-off.js` over `site/sw.js` and publish. It removes the offline copy and itself, and loads the open pages once more. Saved plans stay. Never just delete `site/sw.js`, because browsers keep a worker whose file is gone.
+
 ## Alerts
 One GitHub issue labelled `catalog-update` opens on failure, gets a comment only if the cause changes, and closes on recovery. Causes and advice are in `scraper/causes.mjs`. A failed read does not mark the run red. `health.yml` checks the live site weekly.
 
 GitHub disables schedules in public repositories after 60 days without repository activity ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). The docs do not say whether a workflow's own commits count, so besides a heartbeat commit after 25 quiet days, `health.yml` switches both schedules on again every week.
 
 ## Tests
-`node tests/chaos/run.mjs` runs the real reader against a fake catalog in every failure listed there. `node tests/chaos/offline.mjs` checks the offline copy across a deploy.
+`node tests/chaos/run.mjs` runs the real reader against a fake catalog in every failure listed there. `node tests/chaos/offline.mjs` checks the offline copy across deploys, long absences and the switch; add part of a name to run only those cases.
