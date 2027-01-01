@@ -75,7 +75,7 @@ export function season(name, ran, first, terms) {
 /** Who taught a course in the last 4 falls (or springs), newest first, without anyone the catalog has not listed in its last 4 falls and springs: [{name, terms, onlyFirst}].
  *  onlyFirst: they only taught its assigned first-term classes, which a page may leave out, since nobody chooses those. */
 export function taughtLately(R, c, name) {
-  const window = c[name].window, here = new Set(R.terms.slice(-4).flatMap((t) => [...R.classes.values()].filter((x) => x.t === t).flatMap((x) => x.people)));
+  const window = c[name].window, here = R.here ??= new Set(R.terms.slice(-4).flatMap((t) => [...R.classes.values()].filter((x) => x.t === t).flatMap((x) => x.people)));
   const by = new Map(); for (const x of c.all) if (window.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
   return [...by].map(([who, l]) => ({ name: who, terms: uniq(l.map((x) => x.t)).reverse(), onlyFirst: l.every((x) => x.first) })).sort((a, b) => b.terms[0].localeCompare(a.terms[0]) || a.name.localeCompare(b.name));
 }

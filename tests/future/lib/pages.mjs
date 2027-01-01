@@ -17,7 +17,7 @@ export async function pages({ dir, day, students, say = () => {}, shots = proces
   const port = process.env.FUTURE_PORT ?? 8112, live = spawn(process.execPath, [join(dir, 'scripts/serve.mjs'), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((ok, no) => { live.stdout.once('data', ok); live.once('exit', () => no(new Error(`port ${port} is taken`))); });
   const base = `http://127.0.0.1:${port}/`, browser = await launch({ local: true }), who = students.list.filter((s) => s.start < core.next && s.raw).at(-1); let opened = 0;
   try {
-    for (const [name, raw] of [['a new student', undefined], [who.name, who.raw]]) for (const width of [390, 1440]) {
+    await Promise.all([['a new student', undefined], [who.name, who.raw]].flatMap(([name, raw]) => [390, 1440].map(async (width) => { // side by side: most of the time goes into waiting
       const s = await open(browser, base, { raw, width, height: width < 500 ? 844 : 900 }), p = s.page; await p.clock.setFixedTime(new Date(day + 'T17:00:00Z'));
       for (const route of ROUTES) {
         opened++; const at = `${day}, ${name}, ${width} wide, #/${route}`; await p.goto('about:blank'); await p.goto(base + '#/' + route); await p.waitForFunction(() => document.querySelector('main h1') && !/Loading the course list/.test(document.querySelector('main').textContent), null, { timeout: 15000 }).catch(() => {}); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(150);
@@ -30,7 +30,7 @@ export async function pages({ dir, day, students, say = () => {}, shots = proces
         if (shots) { mkdirSync(shots, { recursive: true }); const f = join(shots, `${day}-${raw ? 'old' : 'new'}-${width}-${route.replace(/\W+/g, '_').slice(0, 30) || 'schedule'}`); await p.screenshot({ path: f + '.png' }); writeFileSync(f + '.txt', text); }
       }
       await s.close();
-    }
+    })));
   } finally { await browser.close(); live.kill(); await new Promise((ok) => live.once('exit', ok)); }
   say(`${day} ${opened} pages opened in the browser, ${problems.length} problems`); return problems;
 }

@@ -61,6 +61,9 @@ The site does not forecast. For each course and each of fall and spring it says 
 
 **Every other year.** A course of every other year reads "Some falls (2 of 4)", with the years in its window. We do not say which year it may skip: of courses with that pattern, those not due ran more often than those due.
 
+### Courses that stopped
+`gone` in the record: no class in the last four school years. Long-term Courses lists them last, under "Not offered in the last four years", and leaves them out of every count. A search still finds them. "Usually" on a course page speaks of the last four terms in which it ran.
+
 ### How often each word was followed by a class (`node scripts/backtest.mjs`)
 Each term with two earlier ones of its season was held out, and the record made from the terms before it. Fall 2025 to Spring 2027, in January 2027. These figures are for us, and no page shows them.
 
@@ -77,7 +80,7 @@ Each term with two earlier ones of its season was held out, and the record made 
 Limits: no held out term had four of its season before it, so "3 of 4" and "4 of 4" are not tested yet. "Most falls" here means 2 of 3. Run it again when more terms are in.
 
 ### Who taught it, and how many enrolled (`site/js/lib/usual.js`)
-Everyone who taught the course in the window, newest first, each with the year: "Jolls in 2026, 46 enrolled". Nobody is named who taught nothing here in the last four terms. A number is from the latest class of that person, with its year. If they have none, it is the latest class of someone else, who is then named. Where nothing in the window has a number, an older class stands with its year. Special sections for clerks and first-year small groups are left out where there are others. The size filter and the orders by size go by the numbers that the row shows, those of whoever taught it the last time.
+Everyone who taught the course in the window, newest first, each with the year: "Jolls in 2026, 46 enrolled". Nobody is named who taught nothing here in the last four terms (`teachesHere` in `lib/profhist.js`, the one test for lists, warnings, grading and the professor hoped for). A number is from the latest class of that person, with its year. If they have none, it is the latest class of someone else, who is then named. Where nothing in the window has a number, an older class stands with its year. Special sections for clerks and first-year small groups are left out where there are others. The size filter and the orders by size go by the numbers that the row shows, those of whoever taught it the last time.
 
 ### Did two planned courses meet at the same time? (`metTogether` in `site/js/lib/plannotes.js`)
 The later of two cards says "Same time as Professional Responsibility in Fall 2026" when every class of one overlapped every class of the other the last time that fall or spring was held. The window gives both times and says that times can change.
