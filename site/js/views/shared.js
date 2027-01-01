@@ -1,17 +1,18 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
 import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
-import { andList, termLabel, seasonOf, timeRange, DAYS_LONG, meets } from '../lib/format.js';
+import { andList, brief, termLabel, seasonOf, timeRange, DAYS_LONG, meets } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
 import { cardLine } from '../components/addplan.js';
 import { ONE_OF } from '../lib/requirements.js';
-import { edit } from '../lib/nextterm.js';
+import { edit, entriesOf } from '../lib/nextterm.js';
 import { decodeShare } from '../lib/share.js';
 import { loadOld } from '../lib/old.js';
+import { keepFriend } from '../lib/friend.js';
 import { blank } from '../lib/store.js';
 import { schoolYear, yearText } from '../components/history.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
-import { totals, conflicts } from '../lib/schedule.js';
+import { totals, conflicts, withUnits } from '../lib/schedule.js';
 import { week, tones, shortTitle } from '../components/week.js';
 import { openOffering, classTable, byExam } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
@@ -31,10 +32,9 @@ function freeTime(list) {
 const isNew = (store) => { const s = store.get(); return !s.profile.start && !Object.values(s.plan).some((l) => l.length) && !Object.values(s.sched).some((x) => x.list.some((l) => l.picks.length)); };
 const SITE = 'YLS Course Planner is a free, unofficial site, run by students, for planning Yale Law School classes.';
 const whose = (n) => `${n}’s`;
-const YOURS = 'Yours, from another device? This link has only this. To bring everything, press Share there and choose “My other device”.';
+const copyWords = (n, by) => h('span', ` A copy of ${n === 1 ? 'this class' : 'these classes'} is yours to change, and ${by ? whose(by) : 'the one you were sent'} stays as it is.`); // gone once it is copied
+const YOURS = 'Is this yours, from another device? To bring everything, press Share there and choose “My other device”.';
 const printBtn = () => h('button.btn.shared-print', { type: 'button', onClick: () => print() }, 'Print');
-// On a phone the schedule comes first, and this line stands under it.
-const low = () => matchMedia('(max-width:760px)').matches;
 const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 
 export async function mount(el, { D, store, params }) {
@@ -44,22 +44,22 @@ export async function mount(el, { D, store, params }) {
     return;
   }
   if (data.plan) await loadOld(D, Object.values(data.plan).flat().map((e) => !e.custom && e.g));
-  return data.kind === 'schedule' ? schedule(el, { D, store, data }) : plan(el, { D, store, data });
+  return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0] }) : plan(el, { D, store, data });
 }
 
-function schedule(el, { D, store, data }) {
+function schedule(el, { D, store, data, link }) {
   const { term, crns } = data, L = termLabel(term), over = term < D.next; // a finished term is a record of what the student took, so nothing is copied into it
   const list = crns.map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
   const gone = crns.length - list.length;
   if (!list.length) { mountIn(el, h('div.page.shared', h('h1', 'These classes are not in the catalog'), h('p', `The link lists classes for ${L} that the planner does not have. They may have been cancelled.`), h('a.btn', { href: '#/' }, 'Open my schedule'))); return; }
-  const t = totals(list), clashes = conflicts(list), wide = matchMedia('(min-width:1000px)');
+  const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), clashes = conflicts(list), wide = matchMedia('(min-width:1000px)');
   const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store }) });
   const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
-  const table = h('div'), drawTable = () => mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), label: 'Classes' }));
-  const head = h('div.next-acts');
+  const table = h('div'), drawTable = () => mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, label: 'Classes' }));
+  const head = h('div.next-acts'), tells = copyWords(list.length, data.by);
   const same = () => { const l = store.schedOf(term).list, key = (c) => [...c].sort().join(); return l.findIndex((x) => key(x.picks) === key(list.map((o) => o.crn))); };
   function drawActs() { // once it is among the student's own schedules, the way there takes the place of the copy
-    const own = store.picksOf(term).length > 0, at = same(), had = head.contains(document.activeElement);
+    const own = store.picksOf(term).length > 0, at = same(), had = head.contains(document.activeElement); tells.hidden = at >= 0;
     mountIn(head, over ? h('a.btn', { href: '#/' }, 'Open my schedule') : at >= 0 ? h('a.btn.primary', { href: '#/', onClick: () => { if (store.schedOf(term).active !== at) store.update('schedule', (s) => { if (s.sched[term]) s.sched[term].active = at; }); } }, 'Open my schedule')
       : [printBtn(), own ? h('button.btn', { type: 'button', onClick: compare }, 'Compare') : h('a.btn', { href: '#/' }, 'Start my own'), h('button.btn.primary', { type: 'button', onClick: choose }, own && store.schedOf(term).list.some((x) => !x.picks.length) ? 'Copy as a new schedule' : 'Copy to my schedule')]);
     if (had) head.querySelector('.primary')?.focus();
@@ -68,7 +68,7 @@ function schedule(el, { D, store, data }) {
     const x = store.schedOf(term), cur = x.list[x.active], mine = cur.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean), who = data.by ? whose(data.by) : 'Theirs';
     const has = (l) => new Set(l.map((o) => o.g)), a = has(mine), b = has(list), both = mine.filter((o, i) => b.has(o.g) && mine.findIndex((y) => y.g === o.g) === i), apart = (o) => !both.length || ![...mine, ...list].some((y) => y.g === o.g && y.crn === o.crn && mine.includes(y) && list.includes(y));
     const first = (l, other) => [...l].sort((p, q) => other.has(q.g) - other.has(p.g) || p.title.localeCompare(q.title)); // what both have comes first, in one order, so it has one color in both weeks
-    const side = (title, l, other) => { l = first(l, other); const color = tones(l, false), t = totals(l);
+    const side = (title, l, other) => { l = first(l, other); const color = tones(l), t = totals(withUnits(l, l.every((o) => list.includes(o)) && title === who ? chosen : store.get().plan[term]));
       return h('section', h('h3', title), h('p.small.muted', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), miniWeek(l), h('ul', l.map((o) => h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('span', other.has(o.g) ? h('strong', shortTitle(o.title)) : shortTitle(o.title), other.has(o.g) && h('span.shared-both', apart(o) ? 'Both, other section' : 'Both')))))); };
     dialog('Compare with my schedule', h('div.stack.shared-cmp',
       h('p.shared-same', both.length ? ['You share ', h('strong', andList(both.map((o) => o.title))), '.'] : 'You have no class in common.'),
@@ -79,9 +79,10 @@ function schedule(el, { D, store, data }) {
   }
   const shownName = () => store.schedLabel(term).replace(/^my schedule$/, 'Mine');
   function copy(i) {
-    const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)); x.list[i].picks = list.map((o) => o.crn); x.active = i; });
+    const was = store.schedOf(term).list[i].picks.length === 0; // nothing of theirs gave way
+    const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)); x.list[i].picks = list.map((o) => o.crn); x.active = i; if (chosen.length) edit(s, term, D, (l) => { for (const e of l) { const c = e.u == null && chosen.find((y) => y.crn === e.crn); if (c) e.u = c.u; } }); });
     const kept = store.schedOf(term).list.some((x, k) => k !== i && x.picks.length);
-    toast(kept ? `Copied to ${store.schedLabel(term, i)}.` : 'Copied to your schedule.', { label: 'Undo', onClick: undo });
+    toast(kept ? `Copied to ${store.schedLabel(term, i)}.${was ? ' Yours has not changed.' : ''}` : 'Copied to your schedule.', { label: 'Undo', onClick: undo });
   }
   function choose() { // an empty schedule is used without asking
     const l = store.schedOf(term).list, i = l.findIndex((x) => !x.picks.length); if (i >= 0) return copy(i);
@@ -90,10 +91,11 @@ function schedule(el, { D, store, data }) {
   mountIn(el, h('div.page.shared.next',
     h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), ` in ${list.length} ${list.length === 1 ? 'class' : 'classes'}`)),
       head),
-    isNew(store) && h('p.shared-what', `${SITE}${over ? '' : ' You can change a copy as you like. Theirs will not change.'}${low() ? '' : ' ' + YOURS}`),
+    isNew(store) && h('p.shared-what.no-print', SITE, !over && tells),
     over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} is over, so this schedule can be read but not copied.`),
-    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${a.title} and ${b.title} meet at the same time.`)))),
-    wk.el, h('section.next-mine', h('h2', 'Classes'), table), isNew(store) && low() && h('p.muted.no-print', YOURS)));
+    (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`)), clashes.map(([a, b]) => h('li', icon('warn'), h('p', `${brief(a.title)} and ${brief(b.title)} meet at the same time.`)))),
+    wk.el, h('section.next-mine', h('h2', 'Classes'), table), isNew(store) && h('p.muted.no-print', YOURS)));
+  if (term === D.next && same() < 0) keepFriend({ term, by: data.by, link });
   drawTable(); drawActs(); const off = store.subscribe(drawActs);
   fit(); addEventListener('resize', fit); addEventListener('sizes-changed', drawTable); document.fonts?.ready.then(() => el.isConnected && fit());
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
@@ -112,7 +114,7 @@ function plan(el, { D, store, data }) {
     const c = clash(e, t); if (c) return warn(c.short, 'Check the semester: '); if (!e.g || t === 'room' || t <= next || !D.group.has(e.g) || t === data.start) return null;
     const as = { ...P.listingOf(e, t, D), t }, rep = repeatOf(as, theirs, D), pre = missingPre(as, theirs, D)[0]; return rep && !D.group.get(e.g).yl ? warn(`Repeats ${termLabel(rep)}`) : pre ? warn(`Needs ${pre.title} first`) : null;
   };
-  const later = [], line = (e, t, more, half) => { const el = h('div.small.muted'), fill = () => mountIn(el, words(e, t, half), more); fill(); later.push(fill); return el; };
+  const later = [], line = (e, t, more, half) => { const el = h('div.small.muted'), fill = () => { const w = words(e, t, half); el.classList.toggle('is-bare', !w.includes(' · ') && !more); mountIn(el, w, more); }; fill(); later.push(fill); return el; };
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok) for (const f of later) f(); }).catch(() => {});
   // The same checklist the student sees, worked out from what the link holds. Read only.
   const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan;
@@ -125,14 +127,14 @@ function plan(el, { D, store, data }) {
   const copyRoom = (s) => { let n = 0; if (room.length) P.editRoom(s, D, (l) => { const at = P.whereIn(s, D); for (const e of room) if (!has(l, e) && !(e.g && at(e.g))) { l.push({ ...e }); n++; } }); return n; };
   const listed = (n) => (n ? ` ${n} ${n === 1 ? 'course' : 'courses'} joined your list “${P.ROOM}”.` : '');
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
-  const fresh = isNew(store), view = h('a.btn', { href: '#/plan' }, fresh && canCopy ? 'Start my own' : 'Open my plan'), show = () => { view.textContent = 'Open my plan'; view.focus(); };
+  const tells = copyWords(2, data.by), fresh = isNew(store), view = h('a.btn', { href: '#/plan' }), copyBtn = canCopy && h('button.btn.primary', { type: 'button', onClick: () => (mine ? where() : intoMine()) }, 'Copy into my plan'), drawActs = (on) => { if (copyBtn) copyBtn.hidden = on; tells.hidden = on; view.classList.toggle('primary', on); view.textContent = fresh && canCopy && !on ? 'Start my own' : 'Open my plan'; }, show = () => { drawActs(true); view.focus(); }, back = () => { drawActs(false); copyBtn.focus(); }; // once it is copied, the way there takes the place of the button
   const intoMine = () => {
     let added = 0, listed_ = 0;
     const undo = store.update('plan', (s) => {
       for (const t of open) edit(s, t, D, (mine) => { for (const e of data.plan[t]) if (!has(mine, e)) { mine.push({ ...e }); added++; } });
       listed_ = copyRoom(s);
     });
-    toast(added || listed_ ? `${added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : ''}${listed(listed_)}`.trim() : 'Your plan already has all of these.', added || listed_ ? { label: 'Undo', onClick: undo } : undefined); show();
+    toast(added || listed_ ? `${added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : ''}${listed(listed_)}`.trim() : 'Your plan already has all of these.', added || listed_ ? { label: 'Undo', onClick: () => { undo(); back(); } } : undefined); show();
   };
   // A separate plan gets their later terms. Finished terms and next semester belong to the student and are the same in every plan.
   const intoNew = () => {
@@ -145,13 +147,16 @@ function plan(el, { D, store, data }) {
       if (crns.length && slot >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[slot].picks = crns;
       n = copyRoom(s);
     });
-    toast(`Saved as ${name}.${crns.length && slot >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
+    toast(`Saved as ${name}.${crns.length && slot >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); back(); } }); show();
   };
-  const where = () => dialog('Copy into my plan', (close) => h('div.stack', // asked only of someone who has a plan already
-    h('p', 'Add the courses that you do not have yet? Nothing of yours is removed.', room.length > 0 && ` Their list “${P.ROOM}” goes to the end of yours.`),
-    h('div.row', h('button.btn.primary', { type: 'button', onClick: () => { close(); intoMine(); } }, 'Add to my plan'), h('button.btn', { type: 'button', onClick: () => { close(); intoNew(); } }, 'Keep it as a second plan'))));
+  const where = () => { // asked only of someone who has courses already: how many arrive, and what becomes of their own
+    const s = store.get(), at = P.whereIn(s, D), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !P.isTucked(e, all, D)).length; }, all = open.reduce((n, t) => n + count(t), 0), soon = data.plan[next] ? count(next) : 0, listed = room.filter((e) => !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, many = (n) => `${n} ${n === 1 ? 'course' : 'courses'}`;
+    if (!all && !listed) return intoMine();
+    dialog('Copy into my plan', (close) => h('div.stack',
+    h('p', [all && `${many(all)} you do not have yet will be added${soon ? `, ${soon === all ? '' : `${soon} of them `}to your ${termLabel(next)} schedule` : ''}.`, listed && `${many(listed)} will join your list “${P.ROOM}”.`, 'Nothing of yours is removed.'].filter(Boolean).join(' ')),
+    h('div.row', h('button.btn.primary', { type: 'button', onClick: () => { close(); intoMine(); } }, 'Add to my plan'), store.get().profile.start && open.some((t) => t > next) && h('button.btn', { type: 'button', onClick: () => { close(); intoNew(); } }, 'Keep it as a second plan')))); };
   const every = data.start ? [...new Set([...P.termCodes(theirs, D), ...terms])].filter((t) => !P.isAway(theirs, t) || data.plan[t]?.length).sort() : terms; // a term with nothing in it is said to be empty, never left out
-  const mine = open.length > 0 && own() && store.get().profile.start;
+  const mine = canCopy && own(); drawActs(false);
   const years = P.yearsOf(every, data.profile?.transfer), sure = (t) => !(t === data.start && !data.profile?.transfer && P.asksEither(t, data.plan[t] ?? []));
   const unitsIn = (t) => P.rangeText(P.totalUnits(data.plan[t], t, D), P.maxUnits(data.plan[t], t, D));
   const yearUnits = (y) => { const l = y.terms.filter((t) => data.plan[t]?.length); return l.length > 1 && l.every(sure) && P.rangeText(...[P.totalUnits, P.maxUnits].map((f) => l.reduce((n, t) => n + f(data.plan[t], t, D), 0))); };
@@ -164,12 +169,12 @@ function plan(el, { D, store, data }) {
   mountIn(el, h('div.page.shared',
     h('h1', data.by ? `${whose(data.by)} law school plan` : 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'A copy to read, as it was when it was shared.'),
-    fresh && h('p.shared-what.no-print', `${SITE}${canCopy ? ' You can change a copy as you like. Theirs will not change.' : ''}${low() ? '' : ' ' + YOURS}`),
-    h('div.row.shared-actions.no-print', canCopy && h('button.btn.primary', { type: 'button', onClick: mine ? where : intoMine }, 'Copy into my plan'), view, printBtn()),
+    fresh && h('p.shared-what.no-print', SITE, canCopy && tells),
+    h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
     terms[0] < next && h('p.small.muted.no-print', canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.'),
     h('div.shared-plan', panel, h('div.shared-terms', h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0]))), h('span.small.muted', [data.start && yearText(schoolYear(y.terms[0])), yearUnits(y)].filter(Boolean).join(', '))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Courses without a year yet, first choices on top.'),
       h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))) ),
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && low() && h('p.muted.no-print', YOURS)));
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.'), fresh && h('p.muted.no-print', YOURS)));
   return { space: 'long' };
 }

@@ -7,7 +7,7 @@ import { meets, units, termLabel, ENROLL, workWords } from '../lib/format.js';
 import { loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 
-const SHOWN = 10, SPARE = 2; // more rows than this wait behind one button, unless there are only a couple more
+const SHOWN = 10, SPARE = 2; // on screen, more rows than this wait behind one button (paper has them all), unless there are only a couple more
 
 const cell = (cls, ...kids) => h('td.' + cls, { role: 'cell' }, ...kids);
 // Words that only the card layout needs, because it has no column headings.
@@ -60,7 +60,7 @@ function table(offerings, { D, label, prof }) {
     mountIn(el,
       h('table', { role: 'table', 'aria-label': label },
         h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map(([t, c, title]) => h('th', { role: 'columnheader', scope: 'col', class: c, title }, t)))),
-        h('tbody', { role: 'rowgroup' }, (all ? list : list.slice(0, SHOWN)).map((o) => row(o, { D, multi: secs.get(key(o)).size > 1, rated, slugs, loading: !sizesLoaded() && !el.gaveUp, prof })))),
+        h('tbody', { role: 'rowgroup' }, list.map((o, i) => { const tr = row(o, { D, multi: secs.get(key(o)).size > 1, rated, slugs, loading: !sizesLoaded() && !el.gaveUp, prof }); if (!all && i >= SHOWN) tr.classList.add('is-rest'); return tr; }))),
       !all && h('button.btn.past-more', { type: 'button', onClick: () => { all = true; el.draw(); el.querySelectorAll('tbody tr')[SHOWN]?.querySelector('a')?.focus(); } }, `Show all ${list.length}`));
     if (focus && !el.contains(document.activeElement)) el.querySelector('a,button')?.focus({ preventScroll: true });
   };

@@ -173,14 +173,15 @@ export function examPeriod(list) { const [a, b] = (list.some(hasExam) && TERM_DA
 /** The classes of a schedule as they stand in a list: a clinic whose seminar and fieldwork are both there is one. */
 export const asLines = (list, D) => list.filter((o) => { const s = lineOf(o, D); return s === o || !list.includes(s); });
 // The classes on a schedule, a calm row each: what the week above does not say. step: (o) -> what it still needs, if anything.
-export function classTable(list, { D, store, tones, onRemove, step, label = 'My classes' }) {
+export function classTable(list, { D, store, tones, onRemove, step, chosen, label = 'My classes' }) { // chosen: [{crn, u}], the units someone else takes them for
   wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
   return h('ul.classes', { role: 'list', 'aria-label': label }, asLines(list, D).map((o) => {
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
     const how = [two && 'Seminar and fieldwork', ['permission', 'limited'].includes(o.en) && needWords(o), whole.req.includes('nodrop') && 'cannot drop once enrolled'].filter(Boolean).join(', ');
+    const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
-      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '' : ', no set time')), how && h('p.classes-how', how[0].toUpperCase() + how.slice(1))),
-      h('div.classes-u', open.length ? open.map((x) => unitPick(x, { D, store }, { 'data-f': 'u' + x.crn })) : units(whole).replace('–', ' to ')),
+      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '' : ', no set time'), h('span.classes-crn', `. CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), how && h('p.classes-how', how[0].toUpperCase() + how.slice(1))),
+      h('div.classes-u', open.length ? open.map((x) => unitPick(x, { D, store }, { 'data-f': 'u' + x.crn })) : said(o, two && f, whole)),
       h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o))),
       h('div.classes-size', h('span', lastWords(o, D) || seats(o)), todo && h('p.classes-do', todo)), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + (two ? whole.title : nameOf(o, D)), onClick: () => onRemove(o) }, icon('x'))));
   }));

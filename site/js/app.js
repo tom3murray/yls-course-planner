@@ -167,7 +167,7 @@ addEventListener('store-full', () => {
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
 addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
-offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
+idle(() => import('./lib/paper.js').catch(() => {})); offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
 try {
   await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.

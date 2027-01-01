@@ -73,11 +73,12 @@ export function mount(el, { D, store }) {
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
+  let pal = null; import('../lib/friend.js').then((m) => { pal = m.friend(term); }).catch(() => {}); // a friend's schedule that was opened here
   const shareIt = async () => (await sharing()).openShare({ D, store, kind: 'schedule', term });
   const more = menu('More', () => {
     // What cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [full && shown().length < 3 && ['Try another version', another], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+    return [full && shown().length < 3 && ['Try another version', another], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
       many && ['Rename', rename],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });

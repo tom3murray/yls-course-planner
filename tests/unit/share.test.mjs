@@ -65,3 +65,12 @@ test('the sender’s name travels in the link, short and on one line, and links 
     assert.equal((await decodeShare(await encodeShare({ ...o, by: 'x'.repeat(99) }))).by.length, 40);
   }
 });
+
+test('a schedule link carries the units the sender chose, and a link without them reads as before', async () => {
+  const o = { kind: 'schedule', term: '202701', crns: ['22242', '26179'], name: 'A', units: { 26179: 3 } };
+  assert.deepEqual(await decodeShare(await encodeShare(o)), o); assert.deepEqual(await decodeShare(await encodeShare({ ...o, by: 'Maya' })), { ...o, by: 'Maya' });
+  const { units, ...plain } = o; assert.deepEqual(await decodeShare(await encodeShare({ ...plain, units: {} })), plain);
+  const made = (a) => '0' + Buffer.from(JSON.stringify(a)).toString('base64url');
+  assert.deepEqual(await decodeShare(made(['s', '202701', ['22242', '26179'], 'A'])), plain, 'a link made before units were in it');
+  for (const bad of [{ 11111: 3 }, { 26179: 'x' }, { 26179: -1 }, [3], 'x', null]) assert.deepEqual(await decodeShare(made(['s', '202701', ['22242', '26179'], 'A', '', bad])), plain, 'units that are not those of a class in the link are ignored');
+});
