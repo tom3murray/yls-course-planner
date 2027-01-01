@@ -32,8 +32,13 @@ export function byWhat(i) {
 }
 const FIRST = (i) => `your first ${/externship/i.test(i.byTitle ?? '') ? 'externship' : 'clinic'} in ${termLabel(i.by)}`; // the rule: before or with it
 const OTHER_OF = { pr: 'exp', exp: 'pr' };
-/** What a change did to the requirements: {open: names of those that are open again, due: a sentence}. was, now: items of reqsView(). */
+/** What a change did to the degree, for the message after it, from every page: requirements that are open again, credit/fail units past what is left, and units over a limit. Only what it broke or made worse. */
 export function reopened(was, now) {
+  const old = new Map(was.map((i) => [i.id, i])), g = now.find((i) => i.id === 'graded'), g0 = old.get('graded'), worse = g?.free < Math.min(0, g0?.free ?? 0) && (g.unsure ? `At least ${g.need} units must be graded: ${g.unsure[0].toLowerCase()}${g.unsure.slice(1)}.` : `${-g.free} credit/fail ${g.free === -1 ? 'unit' : 'units'} too many. At least ${g.need} units must be graded.`);
+  return [openAgain(was, now), worse, ...now.filter((i) => i.status === 'over' && i.have + i.planned > Math.max(i.need, (old.get(i.id)?.have ?? 0) + (old.get(i.id)?.planned ?? 0))).map((i) => i.text)].filter(Boolean).join(' ');
+}
+/** What a change did to the requirements: {open: names of those that are open again, due: a sentence}. was, now: items of reqsView(). */
+function openAgain(was, now) {
   const old = new Map(was.map((i) => [i.id, i])), lost = now.filter((i) => MAIN.concat('graded2').includes(i.id) && i.status === 'short' && !['short', undefined].includes(old.get(i.id)?.status)), ccc = now.find((i) => i.id === 'ccc'), wd = now.find((i) => i.id === 'writingdeadline');
   const sooner = ccc?.by && ccc.by < (old.get('ccc')?.by ?? '9'), again = lost.includes(ccc) && !sooner; // again: the date stood already, so what came back is the requirement itself
   const due = ccc?.status === 'short' && ccc.by && (lost.includes(ccc) || sooner) ? (ccc.courses?.length ? `${missing(ccc)}.` : again ? `It is due by ${FIRST(ccc)}.` : `${nameOf(ccc)} is due by ${FIRST(ccc)}.`) : wd?.status === 'short' && wd.end && old.get(wd.id)?.status !== 'short' ? `The paper you have left, in ${termLabel(wd.end)}, is too late to be your first. That one is due by ${wd.due}.` : '';

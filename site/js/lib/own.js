@@ -3,21 +3,22 @@
 import { audit, RULES as R } from './requirements.js';
 import { edit } from './nextterm.js';
 import { termLabel } from './format.js';
+import { UNDECIDED } from './store.js';
 
-// kind: a key of KINDS in planops.js. words: what a student types. line: what it is. u: units to start with. rule: what counts at most, said before anything is added.
-/** The name of units whose classes the student has not chosen yet. */
-export const UNDECIDED = 'Electives, not chosen yet';
+// kind: a key of KINDS in planops.js, or 'away'. words: what a student types. line: what it is. u: units to start with. rule: what counts at most, said before anything is added.
+export { UNDECIDED };
 const SUPERVISED = `At most ${R.research} units of supervised work and reading groups count, and ${R.researchTerm} of supervised work in a term. More than ${R.oneProf} with one professor needs the registrar’s permission.`;
 const ELSEWHERE = `At most ${R.outside} units from outside the Law School count, ordinarily one course a term. None can be one of your two papers.`;
 export const OWN = {
   research: { title: 'Supervised research', line: 'A paper with a professor of your choice', u: 3, rule: SUPERVISED, words: ['supervised research', 'supervised writing', 'supervised paper', 'supervised analytic writing', 'independent research', 'independent study', 'independent writing', 'independent paper', 'research with a professor', 'paper with a professor', 'research paper', 'substantial paper'] },
   reading: { title: 'Supervised reading', line: 'Readings with a professor of your choice', u: 2, rule: `At most ${R.readingTerm} units of supervised reading in a term. At most ${R.research} units of supervised work and reading groups count.`, words: ['supervised reading', 'independent reading', 'independent study'] },
   student: { title: '', line: 'Student activity', u: 1, rule: `At most ${R.student} ungraded units of journals, moot court and other student activities count.`, words: ['moot court', 'mock trial', 'trial competition', 'journal', 'law journal', 'law review'] },
-  field: { title: 'Externship', line: 'One that is not in our list', u: 3, rule: `It does not count toward the ${R.classroom} units in regular classes.`, words: ['externship', 'field placement', 'fieldwork'] },
+  field: { title: 'Externship', line: 'One that is not in our list', u: 3, rule: `It does not count toward the ${R.classroom} units in regular classes. We found no public rule on how many units it can have or how it is graded, so ask the registrar. Until you know, we count it as credit/fail.`, words: ['externship', 'field placement', 'fieldwork'] },
   outside: { title: '', line: 'In another school or department', u: 3, rule: ELSEWHERE, words: ['outside the law school', 'outside course', 'course outside the law school', 'non law course', 'another school', 'graduate school', 'business school', 'school of management', 'som course', 'yale college', 'cross registration'] },
   language: { title: '', line: 'Outside the Law School', u: 3, rule: `At most ${R.language} units of language study count. ${ELSEWHERE}`, words: ['foreign language', 'language class', 'language course'] },
   group: { title: '', line: '', u: 1, rule: `At most ${R.groups} units of reading groups count.`, words: [] },
   class: { title: '', line: 'Hold the units until you choose classes', u: 3, rule: '', words: ['electives', 'undecided', 'not decided yet', 'not chosen yet', 'any course', 'any class', 'placeholder'] },
+  away: { title: 'A term away', line: 'Leave a term empty, and see when you would graduate', words: ['away', 'semester away', 'term away', 'year away', 'abroad', 'study abroad', 'semester abroad', 'leave of absence', 'semester off'] }, // no work: components/dates.js asks which term
 };
 /** One line about it in a list of search results. */
 export const KIND_LINE = (kind) => OWN[kind].line;

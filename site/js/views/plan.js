@@ -264,13 +264,14 @@ export function mount(el, { D, store }) {
   const firstText = (term) => { const n = missing(term).length; return n === P.requiredOf(term).length ? `Add the ${n === 5 ? 'five' : 'four'} required classes` : `Add ${n} required ${n === 1 ? 'class' : 'classes'}`; };
   const needOpen = (id) => reqsView(S(), D).items.find((i) => i.id === id)?.status === 'short';
   async function openCustom(term, preset = { kind: 'research' }) { // work that is not a class in the catalog
+    if (preset.kind === 'away') return openDates({ D, store, preset: { leave: term } });
     (await import('../components/own.js')).openOwn(term, preset, { D, store, open, places: free(), opens: needOpen, add: (entry, to) => act(`Added ${entry.custom} to ${placeName(to)}.`, dropIn(to, entry)) });
   }
 
   // ---- terms
   function column(term, all, warns, step) { // step: the term whose button is the filled one, because it comes first
     const l = all.plan[term] ?? [], ph = P.phase(term, D), name = termLabel(term), first = firstTerm(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D), head = (...x) => h('header', h('h3', name), x);
-    if (P.isAway(S(), term)) return h('section.plan-term.away' + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'aria-label': name }, head(h('span.plan-sum', 'At your other school')));
+    if (P.isAway(S(), term)) return h('section.plan-term.away' + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'aria-label': name, 'data-open': true, 'data-empty': true }, head(h('span.plan-sum', S().profile.joint ? 'At your other school' : 'Away')), S().plan[term]?.length > 0 && h('p.muted.small.plan-low', `${count(S().plan[term].length, 'course')} saved here ${S().plan[term].length === 1 ? 'does' : 'do'} not count.`), btn('.link.plan-add.no-print', 'Change', () => openDates({ D, store, preset: { leave: '' } }), { 'data-f': term + '|away', 'aria-label': `Change ${name}, a term away` }));
     const need = !first && l.length > 0 && hi < P.LOW, over = ph !== 'taken' && !first && lo > P.HIGH, low = ph === 'taken' && need;
     const msgs = ph === 'next' ? [] : [...warns.map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w) && !(ph === 'taken' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats
     const ask = either(term); if (ph === 'taken' && (lo !== hi || (ask && l.length)) && !offered.has(term)) { offered.add(term); opened.add(term); } // a choice of units is waiting there
@@ -355,7 +356,7 @@ export function mount(el, { D, store }) {
     const gone = ts.filter((t) => t < D.next && !P.isAway(st, t)), bare = gone.filter((t) => !list(t).length), step = bare[0] ?? (nextOpen() && !list(D.next).length ? D.next : null); // what to do first: say what was taken, then choose next semester
     if (bare.length || gone.some((t) => either(t) || missing(t).length || P.totalUnits(list(t), t, D) !== P.maxUnits(list(t), t, D))) past ??= true; const fold = phone && gone.length > 1 && !past;
     const lost = Object.entries(st.plan).filter(([t, l]) => !ts.includes(t) && l.length).reduce((n, [, l]) => n + l.length, 0);
-    const head = pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', 'Change my year', () => openDates({ D, store }), { 'data-f': 'top|dates', 'aria-label': 'Change my year or dates' })),
+    const head = pageHead(h('p.muted', `${termLabel(ts[0])} to ${termLabel(ts.at(-1))} `, btn('.link.no-print', later().length ? 'Change my year or a term away' : 'Change my year', () => openDates({ D, store }), { 'data-f': 'top|dates' })),
       h('div.plan-actions.no-print', undoer, !phone && btn('', 'Share plan', share, { 'data-f': 'top|share' }), more.el)); if (versions().length > 1) head.querySelector('h1').dataset.name = nowName(); // on paper
     mountIn(page, head, switcher(),
     lost > 0 && h('p.plan-lost', `${count(lost, 'course is', 'courses are')} saved in terms outside your dates. `, btn('.link', 'Change my dates', () => openDates({ D, store }), { 'data-f': 'top|lost' })),
