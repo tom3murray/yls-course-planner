@@ -28,6 +28,7 @@ Sources, all public, read December 31, 2026:
 | Substantial Paper: 2 units, graded (Pass or higher) or credit/fail. Written in a seminar or course, supervised research, or the Intensive Semester, so not in a reading group or on a journal | B 62-63, W |
 | One of the two certified with a final grade before registering for the penultimate term: August 1 for a fall penultimate term, last day of fall exams for a spring one (December 22 in 2026 and in 2027, K). Usually the fifth term, the fourth for joint-degree students | B, W |
 | 51 graded units after the first term, 9 of them in the second term | B |
+| Credit/fail: all first-term required classes and "certain advanced courses" are offered only that way (G). A student may request a change of grading basis, by a "firm deadline" (S27 slides under C; [form](https://law.yale.edu/about-yale-law-school/offices-services/registrar/forms-policies)). [Important dates](https://law.yale.edu/about-yale-law-school/offices-services/registrar/important-dates), read January 1, 2027: October 9, 2026 and March 12, 2027, "for any course or clinic". Some descriptions say that a class is not available credit/fail. `lib/creditfail.js` has the dates: add each new term | C, G |
 | One course meets at most one of PR, SAW, Substantial Paper, experiential | B 60, M |
 | The seminar and fieldwork of one clinic meet only one of these in a semester | M |
 | Up to 5 ungraded units in student-directed programs | B |
@@ -71,6 +72,7 @@ Sources, all public, read December 31, 2026:
 - **"Can it fit"** near the end is a rough count: up to 16 units a term, plus slots with no class chosen.
 
 ## Not confirmed
+- Which classes allow a change to credit/fail, and whether the professor must agree: the request form needs a Yale sign-in. Nor is anything public on how employers see it.
 - Whether study at a law school abroad, or a program abroad, counts. The Bulletin speaks only of "another law school". The planner says so and leads to the dean.
 - Whether a term at another law school can be the penultimate term, and then moves the date of the first paper. We keep the date.
 - Which appointments may supervise a SAW or Substantial Paper. W says only instructors with particular appointments may, and the list is on a page that needs a Yale sign-in.

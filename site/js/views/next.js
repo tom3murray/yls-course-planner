@@ -88,11 +88,11 @@ export function mount(el, { D, store }) {
     wk.set({ fill: Math.min(wide.matches ? 1e4 : 640, innerHeight - bar - top - (wide.matches ? (picks().length ? 170 : 66) : 54)) });
   }
   function toUnits(o) { const e = mineBox.querySelector(`[data-f="u${o.crn}"]`); if (!e) return; e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); } // to the one open question
-  const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), loadAll(), loadDesc(term).catch(() => {})]).then(([a, b]) => { rules = { ...a, ...b }; if (alive) { count(); paint(); } }).catch(() => {});
+  const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), import('../components/term.js'), loadAll(), loadDesc(term).catch(() => {})]).then((m) => { rules = Object.assign({}, ...m.slice(0, 3)); if (alive) { count(); paint(); } }).catch(() => {});
   function paintNeeds() {
     // The question stands there from the start. The rules, which most of a first visit does without, follow.
     const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]); good = l.find((x) => x.met)?.before.trim() ?? ''; needs.hidden = good !== '' || !l.length;
-    keepFocus(needs, () => mountIn(needs, good ? [] : l.map((x) => [x.before, x.ask ? askYear(x.ask) : x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
+    keepFocus(needs, () => mountIn(needs, good ? [] : l.map((x) => [x.before, x.ask ? askYear(x.ask) : x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text && rules.explain(x.text)])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
     return l.some((x) => !x.ask && !x.met);
   }
   let asked = false, at = null; // at: the schedule on screen

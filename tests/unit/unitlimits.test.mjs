@@ -10,7 +10,7 @@ const five = (...u) => Object.fromEntries(['202701', '202703', '202801', '202803
 test('how much may be credit/fail is one line of its own, from an empty plan to a full one', () => {
   assert.equal(missing(graded(me({}))), '15 left. At least 51 units must be graded');
   const full = me(five([e(10, 'outside'), e(3)], [e(13)], [e(13)], [e(14)], [e(14)])), i = graded(full); assert.equal(i.free, 16, '67 units after the first term, 51 of them graded'); assert.match(missing(i), /^16 left/, 'it does not go away when the plan is full');
-  assert.match(creditFail(i).long, /^Of your 67 units after the first term, at least 51 must be graded\. That leaves room for 16 credit\/fail\. Your 57 units without a chosen class are not counted as either yet\.$/);
+  assert.match(creditFail(i).long, /^Of your 67 units after the first term, at least 51 must be graded, 9 of them in the second term\. That leaves room for 16 credit\/fail\. Your 57 units without a chosen class are not counted as either yet\.$/);
   assert.match(sheetRows(full, D).rules.find((r) => r.id === 'graded').text, /Met if no more than 16 units are credit\/fail$/, 'on paper too');
 });
 test('what is left and what is missing always agree: left is never claimed where the rule cannot be met', () => {

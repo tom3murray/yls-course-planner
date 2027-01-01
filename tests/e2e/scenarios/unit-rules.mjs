@@ -11,6 +11,15 @@ export default {
       await row(p, 'graded').click(); await dlg(p).getByText(/That leaves room for 15 credit\/fail/).waitFor(); await dlg(p).getByRole('link', { name: 'See credit/fail courses' }).click(); await p.waitForFunction(() => location.hash.startsWith('#/courses')); await p.getByRole('button', { name: /Credit\/fail/ }).first().waitFor(); assert.deepEqual(s.problems, []); await s.close();
     }
   },
+  async 'unit rules: the word credit/fail explains itself on the schedule, in a class and in My plan, in the same words'(t) {
+    if (data.nextTerm.code !== '202701') return;
+    for (const width of [1366, 390]) {
+      const s = await t.open({ state: me({}), width, height: 844 }), p = s.page, tip = p.locator('.term-tip:popover-open'), says = /^You pass or fail, without a grade\..*ask the registrar.*51 units must be graded, 9 of them/;
+      await s.goto(''); await p.locator('.next-needs .term', { hasText: 'credit/fail' }).click(); assert.match(await tip.innerText(), says); await p.keyboard.press('Escape');
+      await s.goto('next'); await p.getByRole('searchbox').first().fill('First Amendment'); await p.locator('.offer-title', { hasText: /^First Amendment$/ }).first().click(); const word = p.locator('.offer-facts .term', { hasText: 'Credit/fail' }); await word.focus(); await p.keyboard.press('Enter'); assert.match(await tip.innerText(), says); await p.keyboard.press('Escape'); assert.equal(await p.locator('.offer-facts').count(), 1, 'only the sentence closes');
+      await s.goto('plan'); await row(p, 'graded').click(); assert.match(await dlg(p).innerText(), /You pass or fail, without a grade\.[\s\S]*That leaves room for 15/); assert.deepEqual(s.problems, []); await s.close();
+    }
+  },
   async 'unit rules: electives not chosen yet hold the units, and a class that is added takes their place'(t) {
     if (data.nextTerm.code !== '202701') return;
     for (const width of [1366, 390]) {
