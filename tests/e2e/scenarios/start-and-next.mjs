@@ -95,6 +95,12 @@ export default {
       await d.getByRole('button', { name: 'Use this schedule' }).first().click(); await t.nav(p, 'plan'); assert.doesNotMatch(await mainText(p), /What year of law school/); await p.close();
     }
   },
+  async 'an interest names every class and why it is left out, and exam or paper counts as no exam'(t) {
+    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, prefs: { suggest: { own: { about: 'history' } } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click(); await d.locator('.sg-card').first().waitFor();
+    const all = nextOfferings.filter((o) => /history/i.test(o.title)), text = await d.locator('.sg-right').innerText(); for (const o of all) assert.ok(text.includes(o.title), o.title);
+    await d.getByText('Units, exams, class size').click(); await d.getByRole('group', { name: 'Most exams' }).getByRole('button', { name: '0', exact: true }).click(); await d.getByText(/with no exams/).waitFor();
+    for (const x of await d.locator('.sg-picks li').allInnerTexts()) assert.doesNotMatch(x, /Exam [A-Z]/, x);
+  },
   async 'classes that are not open to everyone are named, used at a press, and the first schedules come back'(t) {
     const s = await t.open({ width: 390, height: 844, state: { ...on([]), profile: { start: '202603', grad: '202901' } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await s.page.getByRole('button', { name: 'Build a schedule for me' }).click();
     await d.getByLabel(/^Interested in/).fill('immigration clinic'); const box = d.locator('.sg-asks'); await box.waitFor(); await s.page.waitForTimeout(800); const names = await box.locator('.offer-title').allInnerTexts(); assert.ok(names.length); const before = await d.locator('.sg-card h3').allInnerTexts();

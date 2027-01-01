@@ -73,15 +73,16 @@ test('300 random choices: every suggestion obeys every choice, has no clash, mee
     const keep = []; for (let k = any([0, 0, 0, 1, 2]); k > 0; k--) { const o = any(all); if (!conflicts([...keep, o]).length && !keep.some((x) => x.g === o.g)) keep.push(o); }
     const topics = rnd() < 0.5 ? [] : [0, 1].map((k) => ({ word: 't' + k, crns: [any(all).crn, any(all).crn] }));
     const r = buildSchedules({ D: real, state, choices: c, topics, keep: keep.map((o) => o.crn) }), say = JSON.stringify({ i, c, year, keep: keep.map((o) => o.title) }); r.length ? found++ : none++;
-    for (const x of r) {
+    for (const x of r) { // with a limit on exams, a paper may take the place of an exam, and then the schedule says so
+      const write = x.notes.some((n) => /choose the paper, not the exam/.test(n.text)), sat = (o) => exam(o) && !(write && /paper option/i.test(o.ev)); assert.ok(!write || c.exams != null, 'only when exams are limited');
       const l = os(real, x), units = l.reduce((k, o) => k + o.u, 0), added = l.filter((o) => !keep.includes(o));
       assert.equal(units, x.units, say); assert.ok(units >= c.units[0] && units <= c.units[1], say); assert.equal(conflicts(l).length, 0, say); assert.equal(new Set(l.map((o) => o.g)).size, l.length, say); assert.ok(keep.every((o) => l.includes(o)), say); assert.ok(added.length, say);
-      assert.equal(l.filter(exam).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]) && m[1] >= (c.from ?? 0))), say);
+      assert.equal(l.filter(sat).length, x.exams, say); assert.ok(c.exams == null || x.exams <= c.exams, say); assert.ok(l.every((o) => o.m.every((m) => !c.off.includes(m[0]) && m[1] >= (c.from ?? 0))), say);
       if (c.noPerm) assert.ok(added.every((o) => o.en === 'open' || (o.en === 'limited' && !c.closed)), say); for (const o of added.filter((o) => o.en !== 'open')) assert.ok(x.notes.some((n) => /permission|application|limited seats|dropped/.test(n.text)), say);
       topics.forEach((t, k) => { if (x.top & (1 << k)) assert.ok(l.some((o) => t.crns.includes(o.crn)) && x.line.includes(`“${t.word}”`), say); });
       if (c.size === 'both') assert.deepEqual([...new Set(l.filter((o) => o.gm !== 3).map((o) => sizeClass(o, real)).filter(Boolean))].sort(), ['large', 'small'], say);
       for (const o of c.size && c.size !== 'both' ? added.filter((o) => o.gm !== 3) : []) { const last = lastSize(o, real)?.n; assert.ok(c.size === 'large' ? last >= 30 && !(o.cap < 30) : o.cap <= 15 || last <= 15, `${o.title} ${say}`); }
-      assert.ok(x.label && typeof x.line === 'string', say); { const l2 = l.map((o) => lastSize(o, real)?.n).filter(Boolean); assert.deepEqual(x.sizes, l2.length > 1 ? [Math.min(...l2), Math.max(...l2)] : null, say); } assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l).length, say);
+      assert.ok(x.label && typeof x.line === 'string', say); { const l2 = l.map((o) => lastSize(o, real)?.n).filter(Boolean); assert.deepEqual(x.sizes, l2.length > 1 ? [Math.min(...l2), Math.max(...l2)] : null, say); } assert.equal(x.notes.filter((n) => n.exam).length, examIssues(l.filter((o) => !(write && /paper option/i.test(o.ev)))).length, say);
     }
     r.forEach((a, k) => r.slice(k + 1).forEach((b) => { // what was asked for by name may be in all of them, and nothing else twice
       assert.ok(a.open.filter((g) => b.open.includes(g)).length <= 1, 'near copies ' + say); if (!topics.length) assert.deepEqual(a.open, a.chosen); assert.ok(a.chosen.filter((g) => !b.chosen.includes(g)).length >= Math.min(2, a.chosen.length, b.chosen.length), 'one class apart ' + say); })); assert.equal(new Set(r.map((x) => x.label)).size, r.length, say);
