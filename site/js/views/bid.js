@@ -12,6 +12,7 @@ import { conflicts, totals, withUnits } from '../lib/schedule.js';
 import { openOffering, openClash, wantSizes, workOf } from '../components/offer.js';
 import { setResult, forget, replace, replacements, whyNone, halvesOf, standIn, askFor } from '../lib/results.js';
 import { wayOf } from '../lib/catches.js';
+import { unsure } from '../lib/waiting.js';
 import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, lateChances, detectMaterials, listText, seatStep, situations, SEATS } from '../lib/bids.js';
 
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
@@ -91,13 +92,13 @@ export function mount(el, { D, store, params = [] }) {
     const b = bidsOf(s, term), all = list.filter((o) => !b.skip[o.crn]), halves = new Map(all.map((o) => [o, halvesOf(o, s, D).filter((x) => all.includes(x))])), under = new Set(all.filter((o) => !/fieldwork/i.test(titleOf(o))).flatMap((o) => halves.get(o))); // a clinic is one row
     for (const o of all) if (!places.includes(o.crn)) places.push(o.crn);
     const live = all.filter((o) => !under.has(o)).sort((x, y) => places.indexOf(x.crn) - places.indexOf(y.crn)), on = new Set(store.picksOf(term, undefined, s)), mine = all.filter((o) => on.has(o.crn));
-    const got = (v) => totals(withUnits(mine.filter((o) => b.status[o.crn] === v), s.plan[term])), t = got('in'), w = got('wait');
+    const open = new Set(unsure(s, D)), unsaid = live.filter((o) => open.has(o) && !b.status[o.crn]), got = (v) => totals(withUnits(mine.filter((o) => b.status[o.crn] === v), s.plan[term])), t = got('in'), w = got('wait');
     const set = (o, v) => { const off = b.status[o.crn] === v; store.update('schedule', (x) => setResult(x, D, o, off ? null : v));
       const n = v !== 'in' && !off ? at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length : 0, text = [v === 'out' && !off && `${titleOf(o)} is off your schedule.`, n && `${n} replacement${n === 1 ? '' : 's'} listed below.`].filter(Boolean).join(' '); if (text) dom.announce(text); }; // they appear without a word otherwise
     const undoable = (text, fn, next) => { const undo = store.update('schedule', fn); toast(text, { label: 'Undo', onClick: undo }); if (!root.contains(document.activeElement) || document.activeElement.localName === 'h1') (at(next) ?? root.querySelector('h1')).focus({ preventScroll: true }); };
     const other = (x) => h('p.small.muted', `${/fieldwork/i.test(x.title) ? 'With its fieldwork' : 'With its seminar'}, ${[x.m.length && meets(x.m), units(x)].filter(Boolean).join(', ')}`);
     return h('section', h('h2', `Your ${name} classes`),
-      t.count + w.count > 0 ? h('p', `You are ${[t.count && `in ${span(t)} ${word(t)}`, w.count && `waitlisted for ${span(w)}${t.count ? '' : ` ${word(w)}`}`].filter(Boolean).join(' and ')}.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark what you got. “Not in” takes a class off your schedule and lists what still fits.'),
+      t.count + w.count > 0 ? h('p', `You are ${[t.count && `in ${span(t)} ${word(t)}`, w.count && `waitlisted for ${span(w)}${t.count ? '' : ` ${word(w)}`}`].filter(Boolean).join(' and ')}${marks && unsaid.length ? `, with no confirmed seat yet in ${andList(unsaid.map(titleOf))}` : ''}.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark what you got. “Not in” takes a class off your schedule and lists what still fits.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
         const ask = askFor(o, { D, state: s, read, search }), { topics } = ask, st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements(ask) : [], none = topics.filter((t) => !t.wait && !alts.some((x) => t.crns.includes(x.o.crn))), step = marks && wayOf(o, { D, state: s })?.k !== 'only' && seatStep(o, phaseFor(term, yaleDay()).id, st, '', desc ? desc[o.crn] ?? '' : undefined), does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';

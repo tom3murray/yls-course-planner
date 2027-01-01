@@ -1,7 +1,6 @@
-// Classes on next semester's schedule that the student has only a place in line for (marked "Waitlisted"), and what the term would lack without them. Pure, no DOM.
-// The one answer for the Schedule page and My plan, so that neither calls a rule met that rests on a waitlist.
-import { audit } from './requirements.js';
-import { isAway, effectiveTerm, maxUnits, LOW } from './planops.js';
+// Classes on next semester's schedule without a confirmed seat ("Waitlisted", or no answer while another class has one), and the student without them. Pure, no DOM.
+// The one answer for the Schedule page, Bidding, My plan and paper, so that none calls a rule met that rests on a seat nobody has.
+import { isAway, effectiveTerm, maxUnits, totalUnits, LOW } from './planops.js';
 import { totals, withUnits, waitWords } from './schedule.js';
 import { lineOf } from './filters.js';
 import { picksOf, schedOf } from './store.js';
@@ -19,13 +18,20 @@ function without(state, D, gone) {
   return { ...state, sched: { ...state.sched, [t]: { ...x, list: x.list.map((l, i) => (i === x.active ? { ...l, picks: l.picks.filter((c) => !crns.has(c)) } : l)) } },
     plan: { ...state.plan, [t]: (state.plan[t] ?? []).filter((e) => !crns.has(e.crn) && !(gs.has(e.g) && !e.crn)) } };
 }
-/** "Without Evidence, you need 4 more units this term." '' when nothing waits, or when the term holds without it. */
-export function ifNotIn(state, D) {
-  const gone = waitlisted(state, D); if (!gone.length || isAway(state, D.next)) return '';
-  const s = without(state, D, gone), units = (x) => maxUnits(effectiveTerm(x, D.next, D).entries, D.next, D), all = units(state), sure = units(s), short = all >= LOW ? Math.max(0, LOW - sure) : 0;
-  const name = `Without ${andList(gone.filter((o) => { const l = lineOf(o, D); return l === o || !gone.includes(l); }).map((o) => o.title.replace(/: seminar$/i, '')))}, `;
-  const a = state.profile?.start ? audit(state, D) : null, b = a && audit(s, D), at = (x) => x.items.find((i) => i.id === 'graded2' && i.term === D.next), lack = a && at(a) && at(a).status !== 'short' && at(b)?.status === 'short' ? at(b).need - at(b).have - at(b).planned : 0;
-  const more = (k, kind = '') => `${k} more ${kind}unit${k === 1 ? '' : 's'}`;
-  if (short || lack) return lack >= short ? `${name}you need ${more(lack, 'graded ')} this term.` : `${name}you need ${more(short)} this term${lack ? `, at least ${lack} of them graded` : ''}.`;
-  return a?.headline?.tone === 'ok' && b.headline?.tone !== 'ok' ? `${name}something you need to graduate is missing.` : '';
+/** The classes without a confirmed seat, from the first answer under "Got a seat?" on: whatever is not marked In. Before it nobody knows, so nothing is called unsure. */
+export function unsure(state, D) {
+  const t = D.next, mark = state.bids?.[t]?.status ?? {}, l = picksOf(t, undefined, state); if (!l.some((c) => mark[c])) return [];
+  return l.filter((c) => mark[c] !== 'in').map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean);
 }
+/** The student with the confirmed seats alone, {state, short, text}: what the needs of the term are counted by. text: "Your confirmed seats make 4 of at least 12 units." null while nothing is unsure. */
+export function confirmed(state, D) {
+  const t = D.next, gone = unsure(state, D); if (!gone.length || isAway(state, t)) return null;
+  const s = without(state, D, gone), of = (x) => { const e = effectiveTerm(x, t, D).entries; return [totalUnits(e, t, D), maxUnits(e, t, D)]; }, [lo, hi] = of(s), short = hi < LOW, own = (s.plan[t] ?? []).some((e) => !e.g && e.u);
+  return { state: s, short, text: !picksOf(t, undefined, s).length && !own ? 'You have no confirmed seat yet.' : `Your confirmed seats${own ? ' and other work' : ''} make ${lo === hi ? lo : `${lo} to ${hi}`}${short && of(state)[1] >= LOW ? ` of at least ${LOW} units` : hi === 1 ? ' unit' : ' units'}.` };
+}
+// A clinic once.
+const names = (l, D) => l.filter((o) => { const x = lineOf(o, D); return x === o || !l.includes(x); }).map((o) => o.title.replace(/:? *\bseminar$/i, ''));
+/** For whoever reads a schedule on paper or from a link, and might take it for an enrollment. */
+export const PLAN_ONLY = 'A plan, not proof of a seat in any class.';
+/** The same for the student's own page on paper, which knows their answers. '' when every seat is confirmed. */
+export const seatNote = (state, D) => { const t = D.next, l = picksOf(t, undefined, state), mark = state.bids?.[t]?.status ?? {}, open = names(unsure(state, D), D), all = names(l.map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean), D).length; return !all ? '' : open.length ? `No confirmed seat yet in ${open.length === all ? 'any class' : open.length < 3 ? andList(open) : `${open.length} of ${all} classes`}.` : l.some((c) => mark[c]) ? '' : PLAN_ONLY; };

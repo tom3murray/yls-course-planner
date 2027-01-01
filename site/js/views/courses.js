@@ -267,6 +267,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   let clash = null; if (next) { const now = clashing(); clash = kept.clash = kept.clash ? new Set([...kept.clash].filter((id) => now.has(id))) : now; }
   const kinds = new Map(), kindOf = (o) => { if (!kinds.has(o)) kinds.set(o, partOfCourse(o.title, [o])); return kinds.get(o); };
   const partOf = (o) => (atTop(o.id) ? -1 : advanced(o) && kept.sort.next !== 'name' ? (F.part ? 9 : 2.5) : bySizes() && !F.part && kindOf(o) ? 1 + kindOf(o) : kept.sort.next !== 'name' && !swapping() && clash.has(o.id) ? 1 : 0);
+  const planned = (o) => { const mine = picks().filter((x) => x.g === o.g); return mine.length ? mine.some((x) => x.crn === o.crn) : inPlan(o); }; // once a section is on the schedule, the others are not in the plan
   const inPlan = (o) => { const at = whereInPlan(o.g); return !!at && !at.taken; };
   // How to get into a clinic stands in its description only, which its row and details go by. ways: null while that is not known.
   let needed = false; const learnNeed = () => { if (next && store.get().profile?.start) import('../lib/requirements.js').then(({ audit }) => { const was = needed; needed = audit(store.get(), D).items.some((i) => i.id === 'crim' && i.status === 'short'); if (alive && was !== needed) for (const r of drawnRows.values()) r.refresh(); }, () => {}); }; // the one course every student has to take, for who has not
@@ -274,7 +275,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const shut = new Map(), barred = (o) => { if (!shut.has(o.crn)) shut.set(o.crn, cannotTake(o, { D, state: store.get() })); return shut.get(o.crn); };
   const needDescs = () => { if (!descs && !asking) { asking = true; loadDesc(term).then((m) => { descs = m; if (alive) paint(); }, () => { asking = false; }); } };
   const full = new Map(), unfit = (o) => { if (!full.has(o.crn)) full.set(o.crn, catchesOf(o, { D, state: store.get() }).some((c) => ['units', 'exam'].includes(c.k))); return full.get(o.crn); };
-  const fits = (l, f, out = barred) => { if (countFilters(f)) needDescs(); /* who may take a clinic stands there too */ const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned: inPlan, ways: (o) => ways(o, !out), barred: out, over: unfit }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
+  const fits = (l, f, out = barred) => { if (countFilters(f)) needDescs(); /* who may take a clinic stands there too */ const mine = picks(), c = { size: usualSize, swap: swapFor(f.at), planned, ways: (o) => ways(o, !out), barred: out, over: unfit }; return l.filter((o) => { const x = wholeOf(o, D); return keeps(x, f, { ...c, picks: x.half ? mine.filter((p) => p !== x.half) : mine }); }); };
   // Clinics that do not say how to get in: the filter "How to enroll" cannot judge them, so they are shown apart.
   const unsaid = (f) => (f.en.some((v) => v !== 'open') && descs ? fits((hitsFor(f.q) ?? inOrder(lines)).filter((o) => !ways(o) && !barred(o)), { ...f, en: [] }) : []);
   // First the clinics anyone may choose, then those for students who took the first one.

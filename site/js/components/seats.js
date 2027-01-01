@@ -4,7 +4,7 @@ import { date, yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
 import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
 import { setResult, forget, replace, backupOf, backupName } from '../lib/results.js';
-import { workLine } from '../lib/exams.js';
+import { paperOf, workLine } from '../lib/exams.js';
 import { openOffering, enrollHow, textOf } from './offer.js';
 
 const ANSWERS = [['', 'Got a seat?'], ['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']];
@@ -23,7 +23,9 @@ export function seats(ctx, { heading, says }) {
   };
   return {
     stage: () => stageLine(term),
-    work: (mine) => workLine(mine, true),
+    work: (mine) => workLine(mine, true, paperOf(store.get(), term)),
+    /** From the top of the page to the first question, which stands below the week. null once one is answered. */
+    first: (mine) => late && mine.length > 0 && !mine.some((o) => marks()[o.crn]) && h('button.btn.link', { type: 'button', 'data-f': 'seats', onClick: () => { const e = document.querySelector('.seat-pick'); e?.scrollIntoView({ block: 'center' }); e?.focus({ preventScroll: true }); } }, 'Got a seat?'),
     step(o) { // a backup built on writing the paper keeps that advice
       const x = store.schedOf(term), plan = marks()[o.crn] !== 'in' && backupOf(o, store.get(), D), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), l = [ask(o), paper, plan && h('span.is-advice', `Backup: ${backupName(plan.o, D)}`)].filter(Boolean); return l.length ? l.flatMap((y, i) => (i ? ['. ', y] : [y])) : '';
     },

@@ -13,9 +13,9 @@ const tests = {
   async 'the dates and the way to backups on the schedule never catch each other’s taps'(t) {
     const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open').crn, picks = [/^Evidence$/, /^Criminal Law and Admin/, /^Property and Reg/, /^Federal Income/].map(pick), state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks }] } } };
     for (const width of [360, 390]) {
-      const s = await t.open({ width, height: 664, state }), p = s.page; await s.goto(); await p.locator('.next-step button').waitFor();
+      const s = await t.open({ width, height: 664, state }), p = s.page; await s.goto(); await p.locator('.next-step [data-f=backup]').waitFor();
       const hits = await p.evaluate(() => [...document.querySelectorAll('.next-step>*')].map((e) => { const r = e.getBoundingClientRect(); let wrong = 0; for (let y = r.top + 1; y < r.bottom; y += 3) for (const x of [0.1, 0.5, 0.9]) if (document.elementFromPoint(r.left + r.width * x, y) !== e) wrong++; return [wrong, r.height]; }));
-      assert.equal(hits.length, 2); for (const [wrong, height] of hits) { assert.equal(wrong, 0, `${width} px`); assert.ok(height >= 44); } await s.close();
+      assert.equal(hits.length, 3, 'the dates, Got a seat? and Find backups'); for (const [wrong, height] of hits) { assert.equal(wrong, 0, `${width} px`); assert.ok(height >= 44); } await s.close();
     }
   },
   async 'filters open in a sheet, and the list below keeps its place unless a filter changed'(t) {

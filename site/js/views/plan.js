@@ -8,6 +8,7 @@ import * as N from '../lib/nextterm.js';
 import { teachers } from '../lib/profhist.js';
 import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
+import { paperOf } from '../lib/exams.js';
 import { examsOf, sizeBrief, sizeIn } from '../lib/usual.js';
 import { keptLine } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
@@ -277,7 +278,7 @@ export function mount(el, { D, store }) {
     const ask = either(term); if (ph === 'taken' && (lo !== hi || (ask && l.length)) && !offered.has(term)) { offered.add(term); opened.add(term); } // a choice of units is waiting there
     const adds = need ? `Add ${P.LOW - hi} or more units` : 'Add a course', props = (label) => ({ 'data-f': term + '|add', 'aria-label': `${label} ${name}` });
     return h('section.plan-term.' + ph + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'data-term': term, 'data-empty': !l.length, 'data-open': ph !== 'taken' || opened.has(term), 'aria-label': name },
-      head(h('span.plan-sum' + (over ? '.is-over' : ''), !l.length && ph !== 'taken' && !first && `At least ${P.LOW} units`, l.length > 0 && [either(term) ? 'One class to confirm' : P.rangeText(lo, hi), need && ph !== 'taken' && ` of at least ${P.LOW}`, ph === 'next' && waitText(S(), D, { lo, hi }), over && `, over the maximum of ${P.HIGH}`, ph !== 'taken' && !first && examsOf(l, term, D).replace(/^./, ', $&')])),
+      head(h('span.plan-sum' + (over ? '.is-over' : ''), !l.length && ph !== 'taken' && !first && `At least ${P.LOW} units`, l.length > 0 && [either(term) ? 'One class to confirm' : P.rangeText(lo, hi), need && ph !== 'taken' && ` of at least ${P.LOW}`, ph === 'next' && waitText(S(), D, { lo, hi }), over && `, over the maximum of ${P.HIGH}`, ph !== 'taken' && !first && examsOf(l, term, D, paperOf(S(), term)).replace(/^./, ', $&')])),
       ph === 'taken' && l.length > 0 && btn('.link.plan-peek.no-print', opened.has(term) ? 'Hide courses' : `Show ${count(P.courseCount(l, D), 'course')}`, () => { opened.has(term) ? opened.delete(term) : opened.add(term); render(); }, { 'data-f': term + '|peek', 'aria-expanded': String(opened.has(term)) }),
       l.length > 0 && h('ul.plan-cards', l.map((e, i) => (term >= D.next && P.isTucked(e, l, D) ? null : card(e, i, term, all)))),
       l.length > 0 && ask,
