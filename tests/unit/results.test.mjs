@@ -138,3 +138,30 @@ test('a backup with fewer units says what is left when a waitlisted class fails 
   const [intl, kahan, admin, elect] = [one(/^International Law$/), pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Election Law/)], social = one(/^Social Movements/), s = student([intl, kahan, admin, elect].map((o) => o.crn), { bids: { [T]: { status: { [intl.crn]: 'wait' } } } });
   assert.match(R.instead(elect, [social], { D, state: s }).says.join('. '), /^14 units in all, not 15\. Only 10 if you do not get International Law either/); assert.doesNotMatch(R.instead(intl, [social], { D, state: s }).says.join('. '), /Only/, 'the lost class is not counted twice');
 });
+// ---- round 53: the first answer is the one a student would take
+test('a class with a paper is replaced by one with a paper, and the same days come before a longer week', { skip: !known }, async () => {
+  const { search } = await with51(), [kahan, admin, prop, found, hist, elect] = [pro(CRIM, 'Kahan'), one(/^Administrative Law$/), one(/^Property and Regulation/), one(/^Foundations of American/), one(/^American Legal History/), one(/^Election Law/)], ask = (l, target, more = {}) => R.replacements({ ...R.askFor(target, { D, state: student(l.map((o) => o.crn), more), search }), late: true, max: 5 });
+  const writes = (o) => /paper/i.test(o.ev); for (const [l, o] of [[[kahan, prop, found], found], [[hist, kahan, admin], hist], [[elect, kahan, admin], elect]]) assert.ok(writes(ask(l, o)[0].o), `${ask(l, o)[0].o.title} for ${o.title}`);
+  assert.ok(writes(ask([hist, kahan, admin], admin, { prefs: { suggest: { own: { papers: true } } } })[0].o), 'also for an exam, when the student asked for papers');
+  const week = ask([kahan, prop, found], prop); assert.ok(!week[0].o.m.some(([d]) => d > 3), 'no Thursday for a student who has none');
+});
+test('a class that clashes with a backup kept for another class is not the first answer', { skip: !known }, async () => {
+  const { search } = await with51(), l = [pro(CRIM, 'Kahan'), one(/^Property and Regulation/), one(/^Foundations of American/)], hit = (a, b) => meet(a, b) || exams(a, b); let moved = 0;
+  for (const o of l) for (const other of l) if (o !== other) { const s = student(l.map((x) => x.crn)), first = (x) => R.replacements({ ...R.askFor(x, { D, state: s, search }), late: true, max: 99 }), was = first(other).find((x) => x.o.g !== other.g).o;
+    for (const k of first(o).filter((x) => x.o.g !== was.g && hit(x.o, was)).slice(0, 5)) { R.keepBackup(s, o, k.o); const now = first(other); if (now[0].o.g === other.g) continue; moved++; assert.ok(!hit(now[0].o, k.o) || now.every((x) => hit(x.o, k.o)), `${now[0].o.title} beside ${k.o.title}`); } }
+  assert.ok(moved > 3);
+});
+test('when another section fits after one change, the change is named with what it costs', { skip: !known }, () => {
+  const [kahan, bell, romano, tax] = [pro(CRIM, 'Kahan'), pro(CRIM, 'Bell'), pro(/^Business Organizations/, 'Romano'), one(/^Federal Income Tax/)], says = (l, more) => R.sectionsOut({ D, state: student(l.map((o) => o.crn), more), target: kahan });
+  const ok = 'The section with Bell clashes with Business Organizations. Business Organizations with Sanga leaves room for it', perm = '. The section with Bell needs the professor’s permission'; assert.equal(bell.en, 'permission');
+  assert.deepEqual(says([kahan, romano]), [ok + perm]); assert.deepEqual(says([kahan, romano, tax]), [`${ok}, but clashes with Federal Income Taxation${perm}`]);
+  assert.deepEqual(says([kahan, romano], { bids: { [T]: { status: { [romano.crn]: 'in' } } } }), ['The section with Bell clashes with Business Organizations'], 'a seat one has is not given up');
+});
+test('"Not in" says when a class leaves more than one schedule, and the seats stand beside the last enrollment', { skip: !known }, async () => {
+  await with51(); const { roomWords } = await import('../../site/js/lib/sizes.js'), kahan = pro(CRIM, 'Kahan'), s = student([kahan.crn]); assert.match(R.offText(kahan, s), / is off your schedule$/); s.sched[T].list[1].picks = [kahan.crn]; assert.match(R.offText(kahan, s), / is off all your schedules$/);
+  assert.equal(roomWords(kahan, D), '34 enrolled in Spring 2026, now 150 seats');
+});
+test('a class that waits beside the schedule is no replacement for another one', { skip: !known }, () => {
+  const [kahan, romano, tax] = [pro(CRIM, 'Kahan'), pro(/^Business Organizations/, 'Romano'), one(/^Federal Income Tax/)], s = student([kahan, romano, tax].map((o) => o.crn)); R.setResult(s, D, tax, 'wait'); R.replace(s, D, tax, [one(/^Federal Courts/)]); R.setResult(s, D, kahan, 'out');
+  const l = R.replacements({ D, state: s, target: kahan, max: 99 }); assert.ok(l.length > 3 && !l.some((x) => x.o === tax));
+});
