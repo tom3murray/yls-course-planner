@@ -33,7 +33,7 @@ const readJSON = async (f, fallback = null, ok = isMap) => {
 };
 const writeJSON = async (f, text) => { const tmp = new URL(f.href + '.tmp'); await writeFile(tmp, text + '\n'); await rename(tmp, f); };
 const lacks = (f) => !existsSync(f) || damaged.includes(f.href.split('/').at(-1)); // a file to write anew
-const stored = (code) => readJSON(new URL(code + '.json', OUT), null, (x) => isMap(x) && Array.isArray(x.courses) && Array.isArray(x.exams));
+const stored = (code) => readJSON(new URL(code + '.json', OUT), null, (x) => isMap(x) && Array.isArray(x.courses) && Array.isArray(x.exams) && x.courses.every((c) => isMap(c) && typeof c.crn === 'string' && typeof c.title === 'string') && x.exams.every((e) => isMap(e) && typeof e.crn === 'string'));
 
 let site; // closed at the end, whatever happens
 async function main() {
@@ -123,14 +123,15 @@ async function main() {
 
     let exams = null;
     if (site.hasApi) try {
-      const read = [...await site.exams(t)], odd = read.odd, have = new Set(read.map((e) => e.crn));
+      const given = await site.exams(t), read = [...given], odd = given.odd, have = new Set(read.map((e) => e.crn));
       // One page at a time, and only for the few courses that must have an exam but are not in the list.
       for (const c of courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn)).slice(0, 10)) {
         const e = await site.examOf(t, c.crn).catch((x) => { log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return prev?.exams.find((y) => y.crn === c.crn); });
         if (e) read.push(e);
       }
       const here = new Set(courses.map((c) => c.crn)), before = prev?.exams.filter((e) => here.has(e.crn)) ?? [], read_ = new Set(got.courses.map((c) => c.crn)); // exams of removed courses are not missing
-      for (const e of before) if (!read_.has(e.crn)) read.push(e); // that of a class we hold on to stays
+      for (const e of before) if (!read_.has(e.crn) || (odd && !read.some((x) => x.crn === e.crn))) read.push(e); // that of a class we hold on to stays, and so does one that may be the unreadable record
+      if (odd) notes.push(`${t.label}: ${odd} exam record${odd === 1 ? '' : 's'} could not be read.`);
       for (const x of mendExams(read, prev?.exams ?? [], L)) issues.field.push(`${t.label}: ${x}`);
       const inside = examsIn(t.code, read, prev?.exams); for (const e of inside.odd) notes.push(`${t.label}: the exam of CRN ${e.crn} is dated ${e.start}, outside the semester; not used.`);
       if (inside.odd.length) issues.field.push(`${t.label}: ${inside.odd.length} exam date${inside.odd.length === 1 ? ' is' : 's are'} outside the semester, for example ${inside.odd[0].start} for CRN ${inside.odd[0].crn}`);
@@ -143,7 +144,8 @@ async function main() {
     return { prev, held: isHeld, kept, exams: !!exams, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [] } };
   };
   // Terms we hold go first: what their classes teach about new words then helps to read a new term.
-  const all = [...await pool(wanted.filter((t) => past.has(t.code)), 3, readTerm), ...await pool(wanted.filter((t) => !past.has(t.code)), 3, readTerm)].filter(Boolean), results = all.filter((r) => r.data);
+  const safely = (t) => readTerm(t).catch((e) => { console.error(e); problems.push(say('unknown', `${t.label}: ${e.message.split('\n')[0]}`)); return null; }); // one term must not stop the others
+  const all = [...await pool(wanted.filter((t) => past.has(t.code)), 3, safely), ...await pool(wanted.filter((t) => !past.has(t.code)), 3, safely)].filter(Boolean), results = all.filter((r) => r.data);
 
   // Renames: the same CRN in the same term with a new title.
   const others = new Map(); // course id -> terms that list it
@@ -161,7 +163,8 @@ async function main() {
 
   // Older terms read for the first time (a fresh clone) are not news; a newer term is.
   const newestStored = files[0];
-  const found = results.filter((r) => r.prev || (newestStored && r.data.term > newestStored)).flatMap((r) => diffTerm(r.prev, r.data, at)).map((e) => ({ ...e, since: status.parts?.courses.at ?? status.checkedAt })); // it changed after `since` and before `at`
+  const found = results.filter((r) => r.prev || (newestStored && r.data.term > newestStored)).flatMap((r) => diffTerm(r.prev, r.data, at)).map((e) => ({ ...e, since: status.parts?.courses.at ?? status.checkedAt })) // it changed after `since` and before `at`
+    .filter((e) => !history.some((h) => h && ['t', 'crn', 'kind', 'field', 'was', 'now', 'since'].every((k) => JSON.stringify(h[k]) === JSON.stringify(e[k])))); // noted by an update that was stopped before it saved the classes
 
   await mkdir(OUT, { recursive: true });
   // The change log goes first: if a later write fails, the next run records the change again rather than losing it.
@@ -174,18 +177,19 @@ async function main() {
   // The catalog's own change log. An extra: the course files above are already saved, and a failure here is only reported.
   let logAt = status.parts?.log?.at ?? null, logBad = null;
   const readLog = async () => {
-    const newest = terms.filter((t) => t.id && !t.code.endsWith('02'))[1]?.code ?? '', before = (await readJSON(YLSLOG, null, (x) => Array.isArray(x?.entries)))?.entries ?? [], fresh = [];
+    const newest = terms.filter((t) => t.id && !t.code.endsWith('02'))[1]?.code ?? '', before = (await readJSON(YLSLOG, null, (x) => Array.isArray(x?.entries)))?.entries ?? [], fresh = []; let bad = null;
     for (const r of await site.changeLog(terms.filter((t) => t.id && t.code >= newest))) {
       const crns = new Set((await stored(r.term.code))?.courses.map((c) => c.crn)); if (!crns.size && r.rows.length) continue; // that term is not on the site yet
-      const j = judgeLog(r, r.term.code, crns, now, L); if (j.bad) throw new ReadError('log', `${r.term.label}: ${j.bad}`);
+      const j = judgeLog(r, r.term.code, crns, now, L); if (j.bad) { bad ??= `${r.term.label}: ${j.bad}`; continue; }
       fresh.push(...j.entries); notes.push(...j.notes);
     }
-    return { before, all: mergeLog(before, fresh, at), n: fresh.length };
+    return { before, all: mergeLog(before, fresh, at), n: fresh.length, bad };
   };
   let timer; const late = new Promise((_, no) => { timer = setTimeout(no, cfg.logMs, new ReadError('log', 'reading the change log took too long')); });
   try {
-    const { before, all, n } = await Promise.race([readLog(), late]);
+    const { before, all, n, bad } = await Promise.race([readLog(), late]);
     if (JSON.stringify(all) !== JSON.stringify(before) || lacks(YLSLOG)) await writeJSON(YLSLOG, '{"entries":[\n' + all.map((e) => JSON.stringify(e)).join(',\n') + '\n]}');
+    if (bad) throw new ReadError('log', bad);
     logAt = at; log('change log:', n, 'entries,', all.length, 'kept');
   } catch (e) { logBad = e.message.split('\n')[0]; notes.push(`Change log not read: ${logBad}.`); log('WARNING: keeping the stored change log -', logBad); } finally { clearTimeout(timer); }
 

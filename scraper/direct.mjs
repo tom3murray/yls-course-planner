@@ -98,12 +98,13 @@ export function reader({ send, cfg, tries = cfg.attempts, cat, need, rows: seen 
     const { list, det } = await need.exams(), j = await post(list, forTerm(list.req, term, 0, 1000)), ids = idsIn(j) ?? [];
     const total = declared(j); if (total != null && ids.length < total) throw new ReadError('exams', `${ids.length} of ${total} exams`);
     if (ids.length && !det) throw new ReadError('exams', 'the page shows a term without exams, so other terms were not read');
-    const out = await pool(ids, 6, async (id) => {
+    let failed = null, fails = 0; const out = await pool(ids, 6, async (id) => {
+      if (fails > Math.max(3, ids.length * 0.1)) return null; // the requests do not arrive at all
       const b = JSON.parse(det.req);
       (function walk(o) { for (const [k, v] of Object.entries(o)) if (/^exam_?id$/i.test(k)) o[k] = typeof v === 'number' ? +id : String(id); else if (v && typeof v === 'object') walk(v); })(b);
-      return looseExam(await post(det, b));
+      try { return looseExam(await post(det, b)); } catch (e) { failed = e; fails++; return null; } // one record the catalog cannot give must not hold back the rest
     });
-    const odd = out.filter((e) => !e).length; if (odd > Math.max(1, out.length * 0.1)) throw new ReadError('exams', `${odd} of ${out.length} exam records changed shape`);
+    const odd = out.filter((e) => !e).length; if (odd > Math.max(1, out.length * 0.1)) throw new ReadError('exams', failed ? `exam records did not arrive: ${failed.message}` : `${odd} of ${out.length} exam records changed shape`);
     const ok = out.filter(Boolean); if (odd) ok.odd = odd; // one odd record must not hold back the rest
     if (ok.length > 3 && new Set(ok.map((e) => e.crn)).size === 1) throw new ReadError('exams', 'every exam record is about the same course');
     return ok;
