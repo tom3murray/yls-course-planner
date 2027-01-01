@@ -48,6 +48,10 @@ Code is saved as one complete version and checked against the server after each 
 
 A tab that stays open compares the coming term with the server when it is looked at again and every hour while on screen, with or without a worker. An untouched page takes the new list, and one in use gets the note with a reload button. Nothing reloads a page in use, except the switch below.
 
+**Never put an older `site/data/` back.** Going back to older code is safe, but with a list whose coming semester is over again, students cannot change the semester that they have finished since. Publish a new list instead.
+
+**Publish nothing else under the same `github.io` address.** All sites of one GitHub account share the browser's storage, so another one could read or clear the saved plans.
+
 **If the worker itself does harm**, copy `scripts/sw-off.js` over `site/sw.js` and publish. It removes the offline copy and itself, and loads the open pages once more. Saved plans stay. Never just delete `site/sw.js`, because browsers keep a worker whose file is gone.
 
 ## Alerts

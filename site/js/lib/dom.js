@@ -38,7 +38,9 @@ const top = () => stack.findLast((x) => !x.side)?.layer ?? base(); // a panel be
 if (typeof document !== 'undefined' && document.body) base();
 let speaking;
 // Tells screen readers something that the page shows without words. Not visible.
+let refused = false; globalThis.addEventListener?.('store-newer', () => { refused = true; setTimeout(() => { refused = false; }); }); // the change was not made (lib/store.js), so nothing says that it was
 export function announce(text) {
+  if (refused) return;
   const { say } = top(); say.textContent = ''; clearTimeout(speaking); speaking = setTimeout(() => { say.textContent = text; }, 60);
 }
 // On a phone, and for a window, a message stands at the bottom of the screen (css/base.css). Buttons that are fixed there stay in sight: it stands above them.
@@ -65,7 +67,7 @@ export const undoLast = () => { const f = ready && steps.at(-1), was = hideToast
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
 globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(true); while (stack.at(-1)?.side) stack.at(-1).close(); });
 export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo. undo: it undoes under another name, such as "Back to Spring 2028"
-  hideToast?.(); let timer, held = 0; if (action?.onClick?.also) msg = `${msg.replace(/\.?$/, '.')} ${action.onClick.also}`;
+  hideToast?.(); if (refused) return; let timer, held = 0; if (action?.onClick?.also) msg = `${msg.replace(/\.?$/, '.')} ${action.onClick.also}`;
   const undo = action?.undo || action?.label === 'Undo', act = (quiet) => { const i = steps.indexOf(act); if (i >= 0) steps.splice(i, 1); action.onClick(); hide(); if (undo) { ready = true; if (quiet !== true) announce('Undone.'); noted(); } }, hint = undo && !hinted; if (undo) { act.what = [msg].flat().map((x) => x?.textContent ?? x).join('').replace(/([^A-Z])\. .*$/, '$1').replace(/\.$/, ''); act.undone = action.undone; act.of = action.undos ?? [action.onClick]; steps = [...steps.slice(-19), act]; ready = hinted = true; }
   let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) { hideToast = null; } if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };

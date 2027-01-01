@@ -111,7 +111,8 @@ const unzip = async (bytes) => { try { return await pipe(bytes, new Decompressio
 // -> object, {kind: 'newer'}, or null for anything damaged, oversized or unrecognised.
 export async function decodeShare(s) {
   try {
-    if (typeof s !== 'string' || s.length > MAX_BACKUP || !/^\d[\w-]+$/.test(s)) return null;
+    s = typeof s === 'string' && s.replace(/(%3E|[^\w-])+$/i, ''); // what a mail program or a sentence put behind the link
+    if (!s || s.length > MAX_BACKUP || !/^\d[\w-]+$/.test(s)) return null;
     if (s[0] > '1') return NEWER;
     let bytes = unb64(s.slice(1));
     if (s[0] === '1') bytes = await unzip(bytes);

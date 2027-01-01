@@ -1,7 +1,7 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, finish, follow, get, isAway, plansOf } from './store.js';
+import { AT, catalog, due, finish, follow, get, plansOf } from './store.js';
 import { date, dayIn } from './format.js';
 
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
@@ -9,10 +9,7 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
   follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
-  for (const [t, x] of Object.entries(s.sched)) {
-    if (t >= next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
-    finish(s, t, D);
-  }
+  for (const t in s.sched) if (due(s, t, next)) finish(s, t, D);
   return s;
 }
 const sorted = (o) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -22,7 +19,7 @@ export const untouched = () => read().got?.whole === hash(JSON.stringify(get()))
 /** A short number for what the student chose. What the site fills in or tidies by itself is left out, so it never counts as a change. */
 export function sumOf(s) {
   const entry = (e) => [e.g ?? e.custom, e.u, e.prof, e.tag, e.kind], filled = ([, v]) => String(v) !== '';
-  const { active, list } = plansOf(s), own = list.some((p) => p.want) && list.map((p, i) => (i === active ? [sorted(s.interest), sorted(s.prefs?.season)] : [sorted(p.want?.interest), sorted(p.want?.season)]).map((l) => l.filter(([, v]) => v !== 'no'))), dated = list.some((p) => p.want?.dates), OWN = ['grad', 'joint', 'away', 'solo'], when = (d) => [d?.grad, !!d?.joint, (d?.away ?? []).join(), d?.solo]; // each version's "Want to take", whichever is on screen
+  const { active, list } = plansOf(s), own = list.some((p) => p.want) && list.map((p, i) => (i === active ? [sorted(s.interest), sorted(s.prefs?.season)] : [sorted(p.want?.interest), sorted(p.want?.season)]).map((l) => l.filter(([, v]) => v !== 'no'))), dated = list.some((p) => p.want?.dates), OWN = ['grad', 'joint', 'away', 'solo'], when = (d) => [d?.grad, !!d?.joint, String(d?.away ?? ''), d?.solo]; // each version's "Want to take", whichever is on screen
   const text = JSON.stringify([...(own ? [own] : []), ...(dated ? [list.map((p, i) => when(i === active ? s.profile : p.want?.dates ?? s.profile))] : []), sorted(s.sched).map(([t, x]) => [t, (x.list ?? []).map((l) => [l.name, [...l.picks].sort(), l.out])]), list.map((p) => sorted(p.plan).map(([t, l]) => [t, l.filter((e) => !e.live).map(entry)]).filter((x) => x[1].length)),
     own ? sorted(s.interest).filter(([, v]) => v === 'no') : sorted(s.interest), sorted(s.notes), sorted(s.bids).map(([t, b]) => [t, sorted(b.status), sorted(b.order), sorted(b.skip)]).filter((x) => x.slice(1).some((l) => l.length)), own ? [] : sorted(s.prefs?.season), sorted(s.profile).filter(([k, v]) => v && !(dated && OWN.includes(k))).filter(filled)]);
   const noted = (l) => l.filter((e) => e.gr || (e.live && [e.u, e.prof, e.tag].some((v) => v != null))).map((e) => [...entry(e), e.gr]), more = [list.map((p) => sorted(p.plan).map(([t, l]) => [t, noted(l)]).filter((x) => x[1].length)), sorted(s.sched).flatMap(([t, x]) => (x.list ?? []).flatMap((l, i) => (l.paper?.length || isObj(l.backup) ? [[t, i, l.paper, sorted(l.backup)]] : []))), sorted(s.prefs?.blackletter), list.length > 1 ? list.map((p) => p.name) : [], (Array.isArray(s.prefs?.room) ? s.prefs.room : []).filter((e) => e && [e.u, e.prof, e.tag].some((v) => v != null)).map(entry)]; // came later, so it counts only where there is some, and the number of an older copy stays right

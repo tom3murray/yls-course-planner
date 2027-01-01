@@ -68,9 +68,9 @@ export async function mount(el, { D, store, params }) {
   }
   function load(state, said, at, { back, safe } = {}) { // at: when it was last changed. back: it was here before, so it is no copy from elsewhere. safe: see keepNow. false when it could not keep what is here, and then nothing changes
     if (store.get().v > 1) { toast(newer('What is saved on this device')); return false; }
-    const was = localStorage.getItem(BEFORE), mine = holds(store.get(), D);
+    const had = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, was = had(BEFORE), mine = holds(store.get(), D);
     if ((mine || Object.keys(store.get().bids).length) && !keepNow(store, safe)) { toast('This browser has no room to keep what is here now. Download a backup first.'); return false; }
-    const copies = localStorage.getItem('yls-planner.copied'), then = changedAt(), undo = store.replaceAll(state); setChanged(at); back ? dropCopy('got') : markCopy('got'); drawKept(); drawMove();
+    const copies = had('yls-planner.copied'), then = changedAt(), undo = store.replaceAll(state); setChanged(at); back ? dropCopy('got') : markCopy('got'); drawKept(); drawMove();
     toast(said, { label: 'Undo', onClick: () => { undo(); setChanged(then); try { copies === null ? localStorage.removeItem('yls-planner.copied') : localStorage.setItem('yls-planner.copied', copies); } catch {} name(); try { was === null ? localStorage.removeItem(BEFORE) : localStorage.setItem(BEFORE, was); } catch {} drawKept(); } });
   }
   // The same question for a link and for a file: which copy is newer, and what only one of them has. The main button is the one that costs nothing.

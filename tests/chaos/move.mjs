@@ -91,9 +91,9 @@ const cases = {
   'no JavaScript, and an address that never was': async ({ a, b, move }) => { move(); const c = await browser.newContext({ javaScriptEnabled: false }), q = await c.newPage(); try { for (const x of ['', 'some/old/page']) { await q.goto(a.url + x); assert.equal(await q.innerText('h1'), MOVED); await q.locator('a').click(); await at(q, b); } } finally { await c.close(); } },
   'an old browser that cannot compress': async ({ a, b, c, p, move }) => { await seed(p, a, student()); move(); await c.addInitScript(() => { delete window.CompressionStream; }); await p.goto(a.url); await at(p, b); await h1(p, BRING); },
 };
-let failed = 0;
+let failed = 0; const off = (await readFile(join(site, 'sw.js'))).equals(await readFile(new URL('../../scripts/sw-off.js', import.meta.url))); // the switch must be publishable
 for (const [name, fn] of Object.entries(cases)) {
-  if (!name.includes(only)) continue; const a = await host(before), b = await host(site), dir = await mkdtemp(join(tmpdir(), 'moved-')), c = await browser.newContext(), p = await c.newPage(); await writeMoved(b.url, dir);
+  if (!name.includes(only) || (off && /offline copy|without pressing/.test(name))) continue; const a = await host(before), b = await host(site), dir = await mkdtemp(join(tmpdir(), 'moved-')), c = await browser.newContext(), p = await c.newPage(); await writeMoved(b.url, dir);
   const errors = []; c.on('page', (q) => q.on('pageerror', (e) => errors.push(e.message))); p.on('pageerror', (e) => errors.push(e.message));
   try { await fn({ a, b, c, p, move: () => { a.st.folder = dir; } }); assert.deepEqual(errors, []); console.log('ok   ', name); } catch (e) { failed++; console.log('FAIL ', name, e.message.slice(0, 700), p.isClosed() ? '' : p.url().slice(0, 120)); } finally { await c.close(); a.stop(); b.stop(); await rm(dir, { recursive: true }); }
 }

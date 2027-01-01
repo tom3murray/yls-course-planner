@@ -32,8 +32,9 @@ export function lacks(a, b, D) {
   const sets = (s) => (s.sched[D.next]?.list ?? []).map((l) => [...l.picks].sort().join()), had = new Set(sets(b)), all = new Set(sets(b).join().split(','));
   for (const [i, k] of sets(a).entries()) if (k && !had.has(k) && k.split(',').every((c) => all.has(c))) out.push(shownScheds(D.next, a).length > 1 ? schedLabel(D.next, i, a) : `your ${termLabel(D.next)} schedule as it is`);
   for (const [g, text] of Object.entries(a.notes)) if (b.notes[g] !== text) out.push(`your note on ${titleOf({ g }, D)}`);
-  const pa = plansOf(a).list, pb = plansOf(b).list, text = (p) => JSON.stringify(Object.entries(p.plan).filter(([, l]) => l.length).sort().map(([t, l]) => [t, l.map((e) => e.g ?? e.custom)]));
-  if (pa.length > 1) for (const [i, p] of pa.entries()) if (i !== plansOf(a).active && !pb.some((q) => text(q) === text(p))) out.push(`the plan “${p.name}”`);
+  const pa = plansOf(a).list, pb = plansOf(b).list, wants = (p) => JSON.stringify(Object.entries(p.want?.interest ?? {}).sort()), text = (p) => JSON.stringify(Object.entries(p.plan).filter(([, l]) => l.length).sort().map(([t, l]) => [t, l.map((e) => e.g ?? e.custom)]));
+  if (pa.length > 1) for (const [i, p] of pa.entries()) if (i !== plansOf(a).active && !pb.some((q) => text(q) === text(p) && wants(q) === wants(p))) out.push(`the plan “${p.name}”`);
+  const paper = (s) => (s.sched[D.next]?.list ?? []).flatMap((l, i) => (l.paper ?? []).map((c) => i + c)); if (paper(a).some((x) => !paper(b).includes(x))) out.push('your choices of a paper');
   const said = (s) => s.bids[D.next]?.status ?? {}; if (Object.entries(said(a)).some(([c, v]) => said(b)[c] !== v)) out.push('your answers on seats');
   if (a.profile.start && (a.profile.start !== b.profile.start || a.profile.grad !== b.profile.grad)) out.push('your class year');
   const only = (f) => { const has = f(b).map(String); return f(a).some((x) => x && !has.includes(String(x))); };
