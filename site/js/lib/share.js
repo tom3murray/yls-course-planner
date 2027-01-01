@@ -13,8 +13,8 @@ const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field', 'language', 'visit'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
-function entry(e, own) { // own: the student's own backup, which also keeps `live` (lib/nextterm.js)
-  if (!isObj(e)) return null;
+function entry(e, own) { // own: the student's own backup, which also keeps `live` (lib/nextterm.js) and `ask`
+  if (!isObj(e) || (e.ask && !own)) return null; // `ask`: planned for a term that has begun, and not said to be taken
   const out = {};
   if (gid(e.g)) out.g = e.g;
   if (crn(e.crn)) out.crn = e.crn;
@@ -24,7 +24,7 @@ function entry(e, own) { // own: the student's own backup, which also keeps `liv
   if (KINDS.includes(e.kind)) out.kind = e.kind;
   if (str(e.custom, 120).trim()) out.custom = str(e.custom, 120);
   if (str(e.prof, 80).trim()) out.prof = str(e.prof, 80);
-  if (own && e.live && out.crn) out.live = 1;
+  if (own && e.live && out.crn) out.live = 1; if (own && e.ask) out.ask = 1;
   return out.g || out.custom ? out : null;
 }
 const want = (e) => { const x = entry(e); return x && ['fall', 'spring', 'either'].includes(e.season) ? { ...x, season: e.season } : x; }; // a course without a year
@@ -41,7 +41,7 @@ export function cleanPlan(plan, own) {
 
 // What the checklist needs besides the courses. Nothing else of the profile is read. undefined when there is nothing to say.
 function facts(p) {
-  const out = {}, c = cleanCredit(p?.credit), away = Array.isArray(p?.away) ? p.away.filter(term).slice(0, 12) : [];
+  const out = {}, c = cleanCredit(p?.credit), away = Array.isArray(p?.away) ? p.away.filter(term).slice(0, 20) : [];
   if (p?.transfer === true) out.transfer = true; if (p?.joint === true) out.joint = true; if (away.length) out.away = away; if (Object.keys(c).length) out.credit = c;
   return Object.keys(out).length ? out : undefined;
 }
@@ -137,8 +137,8 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   for (const [t, v] of each(s.bids)) if (term(t) && isObj(v)) out.bids[t] = plain(v);
   out.plan = cleanPlan(s.plan, true);
   // Terms away, earlier credit and alternative plans. `plan` is always the active alternative.
-  if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 12);
-  if (isObj(p.solo) && term(p.solo.grad) && Array.isArray(p.solo.away)) out.profile.solo = { grad: p.solo.grad, away: p.solo.away.filter(term).slice(0, 12) };
+  if (Array.isArray(p.away)) out.profile.away = p.away.filter(term).slice(0, 20);
+  if (isObj(p.solo) && term(p.solo.grad) && Array.isArray(p.solo.away)) out.profile.solo = { grad: p.solo.grad, away: p.solo.away.filter(term).slice(0, 20) };
   if (isObj(p.credit)) out.profile.credit = plain(p.credit);
   if (Array.isArray(s.plans?.list) && s.plans.list.length) {
     const list = s.plans.list.slice(0, 6).map((x, i) => ({ name: str(x?.name, 40) || `Plan ${i + 1}`, ...(str(x?.id, 40) && { id: str(x.id, 40) }), plan: cleanPlan(x?.plan, true), ...Object.fromEntries(['want', 'seen'].filter((k) => isObj(x?.[k])).map((k) => [k, plain(x[k])])) }));

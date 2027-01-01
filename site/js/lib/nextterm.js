@@ -28,11 +28,21 @@ function hold(l, had, term, D) {
   const key = (e) => e.g ?? e.custom, more = l.filter((e) => !is(e) && !had.some((x) => key(x) === key(e))).length > 0, was = of(had), now = of(l), u = was && now === was && more ? Math.max(0, was - Math.max(0, units(l) - units(had))) : now;
   l.splice(0, l.length, ...l.filter((e) => !is(e) || (e === block && u > 0))); block.u = u;
 }
-// Change the entries of one term. Finished terms are facts, so they change in every alternative plan.
+// Change the entries of one term. What a term held that has begun is a fact, so it changes in every alternative plan. What My plan still asks about it stays asked, unless it is on the list now.
 export function edit(s, term, D, fn) {
   const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); if (term > D.next) hold(l, had, term, D);
   if (term === D.next) return writeNext(s, D, l);
-  s.plan[term] = l; if (term < D.next && s.sched[term]) s.sched[term].done = 1;
-  if (term < D.next) (s.plans?.list ?? []).forEach((p, i) => { if (i !== s.plans.active && p.plan) p.plan[term] = structuredClone(l); });
+  if (term > D.next) return void (s.plan[term] = l);
+  const open = (e) => !l.some((x) => same(x, e)), asks = P.askedIn(s, term, D).filter(open).map((e) => ({ ...e, ask: 1 })), rest = (p) => (p[term] ?? []).filter((e) => e.ask && open(e));
+  const x = (s.sched[term] ??= schedOf(term, s)), slot = x.list[x.active], crns = l.filter((e) => e.crn && D.offering.has(`${term}-${e.crn}`)).map((e) => e.crn), held = [...crns, ...asks.map((e) => e.crn)];
+  if (x.list.some((y) => y.picks.length)) slot.picks = [...new Set([...slot.picks.filter((c) => !D.offering.has(`${term}-${c}`) || held.includes(c)), ...crns])]; // its week shows what was taken
+  s.plan[term] = [...l, ...asks]; x.done = 1;
+  (s.plans?.list ?? []).forEach((p, i) => { if (i !== s.plans.active && p.plan) p.plan[term] = structuredClone([...l, ...rest(p.plan)]); });
+}
+const same = (a, b) => (b.g ? a.g === b.g : !a.g && a.custom === b.custom && a.kind === b.kind);
+/** The answer to "Which did you take?" for some of what was asked. It holds in every plan. */
+export function answer(s, term, D, list, yes) {
+  const was = P.askedIn(s, term, D).filter((e) => list.some((x) => same(x, e))); edit(s, term, D, (l) => { if (yes) l.push(...was.map(({ ask, ...e }) => e)); });
+  if (!yes) for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].filter((e) => !(e.ask && list.some((x) => same(x, e))));
 }
 export const whole = (s, terms, D) => ({ ...s, plan: { ...s.plan, ...Object.fromEntries(terms.map((t) => [t, entriesOf(s, t, D)])) } }); // for helpers that read state.plan

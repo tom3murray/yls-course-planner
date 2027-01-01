@@ -5,7 +5,7 @@ import { stageLine } from '../lib/bids.js';
 import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
-import { loadChanges, logReadAt, matcher, isNew, byWeight, oneClass } from '../lib/changes.js';
+import { loadChanges, logReadAt, matcher, newsFor, isNew, byWeight, oneClass } from '../lib/changes.js';
 import { describe } from '../lib/changewords.js';
 import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWords, answer, inShort } from '../lib/changelist.js';
 
@@ -17,7 +17,7 @@ export async function mount(el, { D, store }) {
     console.warn(e);
     mountIn(el, h('div.page.changes-page', title, h('p', 'The list of changes did not load. Check your connection, then reload.'))); return;
   }
-  all = oneClass(all, D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
+  all = newsFor(oneClass(all, D), store.get(), D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
   const late = D.freshness.old ? false : !logAt || clock() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
   const notes = [
@@ -48,8 +48,8 @@ export async function mount(el, { D, store }) {
   const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`]);
   const line = (label, ...kids) => h('div', h('dt', label), h('dd', kids));
   function draw() {
-    const s = store.get(), has = watched(s, D), why = matcher(s, D), any = has.classes.length + has.plan.length + has.absent.length > 0;
-    ours = new Map(all.flatMap((e) => { const w = why(e); return w ? [[e, w]] : []; }));
+    const s = store.get(), has = watched(s, D), why = matcher(s, D); let any = has.classes.length + has.plan.length + has.absent.length > 0;
+    ours = new Map(all.flatMap((e) => { const w = why(e); return w ? [[e, w]] : []; })); any ||= ours.size > 0;
     plans = new Map(has.plan.flatMap((x) => (x.t > D.next ? [[x.g, x.t]] : [])));
     const mine = [...ours].map(([e, w]) => ({ ...e, why: w, e })).sort((a, b) => (a.field === 'desc') - (b.field === 'desc') || byWeight(a, b)).map((x) => x.e);
     const hit = new Set(mine.flatMap((e) => (ours.get(e) === 'pick' ? [e.crn] : ours.get(e) === 'section' ? [] : [e.g]))), same = (l) => l.filter((x) => !hit.has(x.o ? x.o.crn : x.g)), on = same(has.classes), plan = same(has.plan), absent = same(has.absent), still = mine.length ? 'Unchanged on' : 'On';

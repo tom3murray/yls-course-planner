@@ -1,14 +1,19 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from './format.js';
-import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
+import { get, update, isTransfer, isAway, termsOf, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
+import { termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
 import { counted, lately, notIn, OTHER, record, recordOf, windowOf, withYears } from './record.js';
 import { teachers } from './profhist.js';
 import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
 import { coursesIn } from './relations.js';
-export { isTransfer, isAway };
+export { isTransfer, isAway, JOINT };
+/** A term is over when its exams are (lib/dates.js). Between the day the site moves on and that day it is running: no longer planned, not finished either. */
+export const isOver = (t, D) => t < D.next && termOver(t), isRunning = (t, D) => t < D.next && !termOver(t);
+/** What a term held that was only planned or waitlisted: My plan asks which of it was taken. */
+export const askedIn = (s, t, D) => (t < D.next && !(s.profile.start && t < s.profile.start) ? sorted(s, t, D).ask : []);
 
 export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
 // Classes that started earlier had other first-term courses (lib/requirements.js, cohort). For Fall 2024 it was Criminal Law or Torts: only the student knows which.
@@ -26,7 +31,7 @@ export const setRange = (lo, hi) => { LOW = lo; HIGH = hi; };
 /** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */
 export const isVisit = (s, term) => !!s.plan[term]?.some((e) => e.kind === 'visit');
 /** Units from the other school of a joint degree, as one entry of a term there. They count like other work outside the Law School (Bulletin, Joint Degrees), and nothing else in such a term does. */
-export const JOINT = 'Credit from your other degree', creditThere = (s, term) => (s.profile.joint ? (s.plan[term] ?? []).filter((e) => e.custom === JOINT) : []);
+export const creditThere = (s, term) => (s.profile.joint ? (s.plan[term] ?? []).filter((e) => e.custom === JOINT && !e.ask) : []);
 /** The terms a student spends here. */
 export const isHere = (s, term) => !isAway(s, term) && !isVisit(s, term);
 

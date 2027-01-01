@@ -65,10 +65,12 @@ export function useCatalog(D) { cat = D; applyAliases(D); update('catalog', () =
 /** The name of units that stand for classes not chosen yet, in a later term. Once the term is next, its real classes are chosen, so they count no more. */
 export const UNDECIDED = 'Electives, not chosen yet';
 const real = (l) => l.filter((e) => e.custom !== UNDECIDED);
+/** Units from the other school of a joint degree, as one entry of a term there. */
+export const JOINT = 'Credit from your other degree';
 /** The entries of a term that has a schedule: its active picks, with what the plan knows about them, then the plan's own items. live: 1 has been on the schedule, so if its section is gone the student took it out. */
-export function scheduled(s, t, D, plan = s.plan[t] ?? [], past) {
+export function scheduled(s, t, D, plan = s.plan[t] ?? [], past, picks = picksOf(t, undefined, s)) {
   plan = real(plan);
-  const picks = picksOf(t, undefined, s), left = plan.filter((e) => !(e.live && e.crn && !picks.includes(e.crn))), out = [];
+  const left = plan.filter((e) => !(e.live && e.crn && !picks.includes(e.crn))), out = [];
   for (const crn of picks) {
     let g = D.offering.get(`${t}-${crn}`)?.g; if (!g && past) g = s.sched[t].g?.[crn]; if (!g) continue;
     let i = left.findIndex((e) => e.g === g && e.crn === crn); if (i < 0) i = left.findIndex((e) => e.g === g && !picks.includes(e.crn));
@@ -76,20 +78,31 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past) {
   }
   return [...out, ...left.filter((e) => !e.g || !out.some((x) => x.g === e.g))];
 }
-/** What the student took in a finished term: the schedule and their own items, or a later record. */
-export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
-  const x = s.sched[t], picks = picksOf(t, undefined, s); plan = real(plan); if (!x || x.done || (!plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn)))) return plan;
-  const all = scheduled(s, t, D, plan, true), first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
-  return (all.some((e) => e.live) && !first ? all.filter((e) => e.live || !e.g) : all).map(({ live, ...e }) => e);
+const FIRST = '202701'; // the first term this site planned: what a saved plan holds for an earlier one was entered as taken
+/** A term the site has moved on from, {took, ask}. took: its record, which is what the student entered, the classes on the schedule (those marked In, on whichever schedule, once one is) and the assigned first term.
+ *  ask: what was only planned or waitlisted. It counts for nothing, and My plan asks about it. Once the term is settled (`done`), such entries carry `ask: 1`. */
+export function sorted(s, t, D, plan = s.plan[t] ?? []) {
+  const x = s.sched[t], picks = picksOf(t, undefined, s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
+  if (isAway(s, t)) return t < FIRST ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
+  if (!x && (t < FIRST || (t === s.profile.start && !isTransfer(s)))) return yes(plan);
+  if (x && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
+  const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [], first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
+  const all = x ? scheduled(s, t, D, plan, true, [...new Set([...picks, ...got])]) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) out[first || (live && (got.length ? mark[e.crn] === 'in' : mark[e.crn] !== 'wait')) ? 'took' : 'ask'].push(e); return out;
 }
+export const tookIn = (s, t, D, plan) => sorted(s, t, D, plan).took;
 function tend(s) {
   if (!cat) return;
   for (const [t, x] of Object.entries(s.sched)) {
     const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
     Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
-    if (t >= cat.next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
-    const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {}, now = plans.map((p) => tookIn(s, t, cat, p[t]).filter((e) => !(e.crn && off[e.crn] === 'wait'))); // still waitlisted when the site moved on, after add/drop: not taken (components/turn.js says so)
-    plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); x.done = 1;
+  }
+  // The site has moved on: each such term is settled once, whether or not it had a schedule.
+  const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
+  for (const t of new Set([...Object.keys(s.sched), ...plans.flatMap(Object.keys)])) {
+    const x = s.sched[t]; if (t >= cat.next || x?.done || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
+    const now = plans.map((p) => { const { took, ask } = sorted(s, t, cat, p[t]); return [...took, ...ask.map((e) => ({ ...e, ask: 1 }))]; }), m = s.bids[t]?.status ?? {}, got = (l) => l.picks.filter((c) => m[c] === 'in').length;
+    plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
+    if (x) { const best = x.list.reduce((a, l, i) => (got(l) > got(x.list[a]) ? i : a), x.active); x.active = best; } (s.sched[t] ??= emptySched()).done = 1; // the schedule that was enrolled in is the one to look back at
   }
 }
 // A course is in the plan once: on next semester's schedule it leaves its later term (`from`), and returns there when taken off it, unless that was done in My plan. A later copy added meanwhile is a repeat on purpose.
@@ -204,10 +217,10 @@ export const togglePick = (term, crn, i) => { const undo = update('schedule', (s
   undo.from = get().plan[term]?.find((e) => e.crn === crn)?.from; return undo; };
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });
 export const setNote = (g, t) => update('note', (s) => { t.trim() ? (s.notes[g] = t) : delete s.notes[g]; });
-// Without a graduation term: four terms for a transfer, six for others, and terms away on top.
+// At most 20 terms: a joint degree with terms away. Without a graduation term: four terms for a transfer, six for others, and terms away on top.
 export const isTransfer = (s = get()) => (typeof s.profile.transfer === 'boolean' ? s.profile.transfer : !!s.prefs?.plan?.transfer);
 export const isAway = (s, term) => !!s.profile.away?.includes(term);
 export const termsOf = (s = get()) => {
   const { start, grad } = s.profile; if (!start) return []; const out = [start], want = isTransfer(s) ? 4 : 6, here = () => out.filter((t) => !isAway(s, t)).length;
-  while (out.length < 12 && out.at(-1) !== grad && (grad || here() < want)) out.push(nextTermCode(out.at(-1))); return out;
+  while (out.length < 20 && out.at(-1) !== grad && (grad || here() < want)) out.push(nextTermCode(out.at(-1))); return out;
 };
