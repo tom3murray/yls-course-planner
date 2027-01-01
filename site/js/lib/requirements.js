@@ -1,6 +1,6 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf, AGAIN } from './store.js';
-import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, rareIn } from './planops.js';
+import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn } from './planops.js';
 import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 
 const BULLETIN = 'https://catalog.yale.edu/law/academic-requirements-options/';
@@ -82,7 +82,7 @@ export function resolve(entry, term, D) {
 export function dependsOn(e, term, state, D) {
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
   if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: `Not listed in ${termLabel(term)}` };
-  const c = conflict(e.g, term, null, D) ?? rareIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
+  const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
   return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs permission' } }[o?.en] ?? null;
 }

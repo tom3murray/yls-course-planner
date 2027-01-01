@@ -2,7 +2,7 @@
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, chance, lastName, surnames, andList } from './format.js';
 import { get, update, isTransfer, isAway, termsOf, scheduled, tookIn, catalog, subscribe } from './store.js';
-import { halfUnits, recordOf, regularity, regularWords, seasonChance, startsIn, usualClass } from './regular.js';
+import { halfUnits, recordOf, regularity, regularWords, seasonChance, someYears, startsIn, usualClass, yearSince } from './regular.js';
 import { teachers } from './profhist.js';
 import { whoIn } from './usual.js';
 import { sizeOf } from './sizes.js';
@@ -123,7 +123,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
   const answer = (level, short, long) => ({ level, short, long, get better() { // near ties go to the later term
     if (!term && open.length && ![D.next, ...open].some((t) => seasonOf(t) === o)) return null; // no such semester is left
     return term ? open.filter((t) => t !== term && t >= D.next && OTHER[seasonOf(t)] && fits(t)).sort((x, y) => far(x) - far(y) || (x < y ? 1 : -1))[0] ?? null : likely(r, o) >= WEAK && !conflict(gid, o, prof, D, [], state) ? o : null; } });
-  const year = () => (!g.yl ? null : !startsIn(g, s) ? answer('year', `Starts in ${o}`, `This is a yearlong course. It starts in ${o}, and those students go on with it in ${s}, so a start in ${L} may not be possible.`)
+  const year = () => (!g.yl ? null : !startsIn(g, s) ? answer('year', yearSince(g) ? `Yearlong since ${yearSince(g).slice(-4)}, starts in ${o}` : `Starts in ${o}`, `This ${yearSince(g) ? `has been a yearlong course since ${yearSince(g)}` : 'is a yearlong course'}. It starts in ${o}, and those students go on with it in ${s}, so a start in ${L} may not be possible.`)
     : term && !hasTerm(state, nextTermCode(term)) ? answer('year', 'Takes two terms', `This is a yearlong course, and your plan has no ${termLabel(nextTermCode(term))} for its second term.`) : null);
   if (term && D.term.has(term)) {
     const l = sections(gid, term, D); if (!l.length) return answer('no', `Not listed in ${L}`, `The catalog does not list this course for ${L}.`);
@@ -139,11 +139,14 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
   const often = (k) => `${mine[k]} of the last ${r[k].of} ${k}s`, late = mine[o] > 1 || mine.last === D.next, others = all.filter((x) => x[s] && x !== mine).sort((x, y) => y[s] - x[s]);
   return answer('prof', `${name} ${mine[s] ? 'mostly teaches' : late ? 'teaches' : 'taught'} it in ${o}`, `${mine[s] ? `${prof} has taught it in ${often(s)} and ${often(o)}` : mine[o] > 1 ? `${prof} has taught it only in ${o}, in ${often(o)}` : mine.last === D.next ? `${prof} is listed for ${termLabel(D.next)} and for no other term` : `${prof} taught it once, in ${termLabel(mine.last)}`}.${others.length ? ` In ${s} it was ${mine[s] ? 'also ' : ''}taught by ${surnames(others.map((x) => x.name))}.` : ''}`);
 }
-/** For a coming term when neither season is a good bet: {short, long}, else null. Not a conflict, since no other semester would be better. */
-export function rareIn(gid, term, D, state = get()) {
+/** For a coming term in which the course is not Likely, and no other semester would be better: {rare, short, long}, else null. rare: thin in both seasons. Otherwise it is Possible here, and short says when it ran:
+ *  "Every other spring so far: 2025 and 2027". */
+export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid); if (!g || !/^\d/.test(term) || D.term.has(term) || term < D.next || !OTHER[seasonOf(term)] || (g.yl && startOf(state, gid, term, D)) || conflict(gid, term, null, D, [], state)) return null;
-  const r = regularity(g, D), n = r.fall.ran + r.spring.ran; return likely(r, seasonOf(term)) >= WEAK ? null : { short: n > 1 ? 'Rarely offered' : 'Offered only once', long: `${regularWords(g, D)}. It may not run in ${termLabel(term)}.` };
+  const r = regularity(g, D), s = seasonOf(term), p = likely(r, s), rare = p < WEAK; return p >= 0.5 ? null : { rare, short: !rare ? someYears(g, s, D) : r.fall.ran + r.spring.ran > 1 ? 'Rarely offered' : 'Offered only once', long: `${rare ? regularWords(g, D) : someYears(g, s, D)}. It may not run in ${termLabel(term)}.` };
 }
+/** Only the rare ones, which the sheet calls Unlikely. */
+export const rareIn = (...a) => { const c = unsureIn(...a); return c?.rare ? c : null; };
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
 
 // ---- "Want to take": every course without a year, in three groups by semester, first choice on top.

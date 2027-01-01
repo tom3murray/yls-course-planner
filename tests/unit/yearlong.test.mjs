@@ -16,8 +16,8 @@ test('a yearlong course takes both terms with the units of each, moves and leave
   run(s, drop(S8, ELL)); assert.deepEqual(where(s, ELL), []); for (const l of Object.values(s.plan)) for (const e of l) assert.ok(!('start' in e));
 });
 test('a start in the wrong semester, or with no second term, is said, and a plan from before is asked to add it', () => {
-  const s = run(mk(), push(S8, ELL)), c = P.conflict(ELL, S8, null, D, [F7, F8], s); assert.deepEqual(where(s, ELL), [S8]); assert.deepEqual([c.level, c.short, c.better], ['year', 'Starts in fall', F8]);
-  const ok = run(mk(), push(F7, ELL)); assert.equal(P.conflict(ELL, S8, null, D, [], ok), null, 'the second term fits'); assert.equal(P.startOf(ok, ELL, S8, D), F7); assert.equal(P.conflict(ELL, 'spring', null, D, [], ok).short, 'Starts in fall'); assert.equal(P.seasonFor(ELL, D), 'fall');
+  const s = run(mk(), push(S8, ELL)), c = P.conflict(ELL, S8, null, D, [F7, F8], s); assert.deepEqual(where(s, ELL), [S8]); assert.deepEqual([c.level, c.short, c.better], ['year', 'Yearlong since 2025, starts in fall', F8]);
+  const ok = run(mk(), push(F7, ELL)); assert.equal(P.conflict(ELL, S8, null, D, [], ok), null, 'the second term fits'); assert.equal(P.startOf(ok, ELL, S8, D), F7); assert.equal(P.conflict(ELL, 'spring', null, D, [], ok).short, 'Yearlong since 2025, starts in fall'); assert.equal(P.seasonFor(ELL, D), 'fall');
   const old = mk({ [F7]: [{ g: ELL }] }); assert.equal(P.lacksTerm(old, ELL, F7, D), S8); run(old, push(S8, ELL)); assert.deepEqual(where(old, ELL), [F7, S8]); assert.equal(P.lacksTerm(old, ELL, F7, D), null); assert.equal(entry(old, F7, ELL).u + entry(old, S8, ELL).u, 4);
   const lone = run(mk(), push(S9, SF)); assert.deepEqual(where(lone, SF), [S9]); assert.equal(P.conflict(SF, S9, null, D, [F7, S8, F8], lone).short, 'Takes two terms');
   assert.ok(!audit(ok, D).terms.some((t) => t.warnings.some((w) => /already have|listed twice/.test(w))));

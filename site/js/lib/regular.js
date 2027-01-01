@@ -1,5 +1,5 @@
 // How regularly a course runs, by the catalog alone: in how many of the falls and springs we cover it was listed. Counts, not estimates.
-import { nextTermCode, seasonOf, termLabel } from './format.js';
+import { andList, seasonOf, termLabel } from './format.js';
 const year = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0); // Fall 2025 and Spring 2026 are one school year
 /** THE RULE for a coming fall or spring, as a number from 0 to 1: only how many of that season's past terms had the course, so no word can contradict the record beside it.
  *  More terms never give less. One past term alone counts as one of two. The build stores it as g.fc; the curve is fitted to what past terms led to (docs/FORECAST.md). */
@@ -22,8 +22,10 @@ export function regularity(g, D) {
 // ---- yearlong courses. The build reads them from the descriptions (scripts/relations.mjs): group.yl {from?, u?}.
 /** Can a new student start it in this season? Most courses: yes. */
 export const startsIn = (g, season) => !g?.yl?.from || g.yl.from === season;
-/** "Yearlong, starts in fall", or ''. */
-export const yearWords = (g) => (!g?.yl ? '' : `Yearlong${g.yl.from ? `, starts in ${g.yl.from}` : ''}`);
+/** The first term in which it ran yearlong, for a course that took one term before: "Fall 2025". '' for any other, because its record then shows terms that the rule of today does not fit. */
+export const yearSince = (g) => { const l = g?.yl ? g.off : [], i = l.findLastIndex((o) => !o.yl); return i < 0 || !l[i + 1] ? '' : termLabel(l[i + 1].t); };
+/** "Yearlong, starts in fall", "Yearlong since Fall 2025, starts in fall", or ''. */
+export const yearWords = (g) => (!g?.yl ? '' : `Yearlong${yearSince(g) && ` since ${yearSince(g)}`}${g.yl.from ? `, starts in ${g.yl.from}` : ''}`);
 /** The units one half counts when the student has not divided them: half of the total, and the larger part in spring. null when the catalog gives no total. */
 export const halfUnits = (g, term) => (g?.yl?.u ? (seasonOf(term) === 'fall' ? Math.floor : Math.ceil)(g.yl.u / 2) : null);
 
@@ -37,12 +39,20 @@ export function usualClass(g, D, prof) {
   const l = last(rec, 4), n = new Map(); for (const o of l) n.set(same(o), (n.get(same(o)) ?? 0) + 1);
   const top = Math.max(0, ...n.values()); return l.findLast((o) => n.get(same(o)) === top) ?? null;
 }
-/** "Offered 2 of the last 4 springs", for a course that skips years in this season. '' when it ran every time, or never. */
-export function someYears(g, s, D) { const r = regularity(g, D)[s]; return r?.ran && r.ran < r.of ? `Offered ${r.ran} of the last ${r.of} ${s}s` : ''; }
-/** "Offered 3 of the last 4 falls", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
+/** The years of the falls or springs in which it ran: "2025 and 2027". */
+const ranIn = (g, s, D) => { const ran = new Set(recordOf(g, D).map((o) => o.t)); return D.terms.map((t) => t.code).filter((t) => seasonOf(t) === s).sort().map((t) => ran.has(t) && t.slice(0, 4)); }, yearsIn = (g, s, D) => andList(ranIn(g, s, D).filter(Boolean));
+/** For a course that skips years in this season, what happened and no promise: "Every other spring so far: 2025 and 2027", "Ran in spring 2024 and 2025", "Offered 3 of the last 4 springs". '' when it ran every time, or never.
+ *  The words alone carry the pattern. A number that follows it forecasts worse (docs/FORECAST.md), so both coming years have the same estimate. */
+export function someYears(g, s, D) {
+  const r = regularity(g, D)[s]; if (!r?.ran || r.ran === r.of) return ''; const l = ranIn(g, s, D);
+  if (r.ran > 1 && r.of > 3 && l.every((x, i) => !i || !x !== !l[i - 1])) return `Every other ${s} so far: ${yearsIn(g, s, D)}`;
+  return r.ran < 3 ? `Ran in ${s} ${yearsIn(g, s, D)}` : `Offered ${r.ran} of the last ${r.of} ${s}s`;
+}
+/** "Offered 3 of the last 4 falls", "Offered in spring 2025 and 2027", "Offered every fall and 2 of the last 4 springs", "Offered once, in Fall 2024". */
 export function regularWords(g, D) {
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';
   if (n === 1) return `Offered once, in ${termLabel(r.last)}`;
+  for (const [s, x, other] of [['fall', r.fall, r.spring], ['spring', r.spring, r.fall]]) if (x.ran === 2 && x.of > 2 && !x.late && !other.ran) return `Offered in ${s} ${yearsIn(g, s, D)}`; // twice, and nothing else: the years themselves say it best
   const say = (x, s) => x.ran && (x.ran === x.of ? `every ${s}` : x.late ? `the last 2 ${s}s` : `${x.ran} of the last ${x.of} ${s}s`), f = say(r.fall, 'fall'), s = say(r.spring, 'spring'); // late: only the two most recent, which is why it counts as regular
   return 'Offered ' + [f, s].filter(Boolean).join(' and ');
 }
