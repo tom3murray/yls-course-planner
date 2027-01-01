@@ -19,18 +19,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MAINTAINERS: ${{ vars.MAINTAINERS }}
+          SITE_URL: ${{ vars.SITE_URL }}
           WHAT: ${{ inputs.test && '--test' || '--health' }}
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
-          node scripts/alert.mjs "$WHAT" "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+          node scripts/alert.mjs "$WHAT" "${SITE_URL:-https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}}"
   # The spare for clock.yml. Also, GitHub turns off schedules in a public repository after 60 days without activity. The monthly
   # heartbeat commit is that activity; this switches a schedule on again if it was turned off all the same. One that is on is left
   # alone: GitHub sends emails about failed runs to whoever switched a workflow on last, and that must stay a person.
   keep-going:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { contents: read, actions: write }
+    permissions: { contents: read, actions: write, issues: read }
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |

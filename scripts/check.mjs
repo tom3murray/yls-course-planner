@@ -64,6 +64,7 @@ const all = {
   unit: () => run(['--import', './tests/clock.mjs', '--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
   data: () => run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
   chaos: () => run(['tests/chaos/run.mjs']),
+  machine: () => run(['tests/chaos/machine.mjs']),
   mutations: () => run(['tests/chaos/mutations.mjs']),
   years: () => run(['tests/chaos/years.mjs']),
   offline: () => run(['tests/chaos/offline.mjs']),

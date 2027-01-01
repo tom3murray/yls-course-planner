@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { alert, remind, health, trial, verdict, issues } from '../../scripts/alert.mjs'; import { say, CAUSES } from '../../scraper/causes.mjs';
+import { alert, remind, health, names, text, trial, verdict, issues } from '../../scripts/alert.mjs'; import { say, CAUSES } from '../../scraper/causes.mjs';
 const H = 3600e3, T0 = Date.parse('2030-01-01T00:00:00Z');
 // A small GitHub: answers the requests of `gh api` and remembers what would have been sent to people.
 const fake = ({ org } = {}) => {
@@ -67,4 +67,8 @@ test('the self-check sees an old, damaged, undated or missing course list', asyn
   const core = { checkedAt: '2027-01-01T00:00:00Z', next: '202701', terms: [{ code: '202701' }], offerings: [{}] }, get = (b, ok = true) => async () => ({ ok, status: ok ? 200 : 404, json: async () => b }), at = Date.parse('2027-01-02T00:00:00Z');
   assert.equal((await health('https://x.test/', at, get(core))).cause, null); assert.equal((await health('https://x.test/', at + 9e8, get(core))).cause, 'stale'); assert.equal((await health('https://x.test/', at, get({ ...core, checkedAt: undefined }))).cause, 'stale');
   assert.equal((await health('https://x.test/', at, get({}))).cause, 'site'); assert.equal((await health('https://x.test/', at, get(core, false))).cause, 'site');
+});
+test('who is told, and everything else that is wrong is in the same text', () => {
+  assert.deepEqual(names('ann, @ben  cat-2;'), ['ann', 'ben', 'cat-2']); assert.deepEqual(names(undefined), []); assert.deepEqual(names('a@yale.edu <x>'), []);
+  const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a degree rule\.\*\*[^]*Also: The dates of the coming term/);
 });

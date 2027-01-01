@@ -2,14 +2,14 @@
 # Commits a checked data/ folder to main (or $GITHUB_REF_NAME).  scripts/save-data.sh <folder> <commit the reading started from>
 # It never merges: each try starts from the newest main and lays the new files on top, so conflict markers cannot appear.
 # Only files that the reading changed are saved. If somebody changed one of them on main meanwhile, or a newer reading was saved, this
-# one is dropped: the next reading starts from there.
+# one is dropped: the next reading starts from there. degree-rules.json belongs to people: no reading ever writes it.
 set -euo pipefail
 new="$1"; base="$2"; main="${GITHUB_REF_NAME:-main}"
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 meaning() { jq -S 'del(.checkedAt, .parts)'; } # check times alone are published with the site, not committed
 git fetch -q --depth 1 origin "$base"
-read_changed() { (cd "$new" && find . -type f -printf "%P\n") | sort | while read -r f; do git show "$base:data/$f" 2>/dev/null | cmp -s - "$new/$f" || echo "$f"; done; }
+read_changed() { (cd "$new" && find . -type f ! -name degree-rules.json -printf "%P\n") | sort | while read -r f; do git show "$base:data/$f" 2>/dev/null | cmp -s - "$new/$f" || echo "$f"; done; }
 mapfile -t files < <(read_changed)
 for try in 1 2 3 4 5; do
   git fetch -q origin "$main"

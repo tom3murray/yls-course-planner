@@ -29,3 +29,7 @@ test('code on main that cannot build does not hold back the data', (t) => {
 test('after 25 quiet days a commit keeps the schedules alive', (t) => {
   const r = repo(t), base = r.first(new Date(Date.now() - 26 * 864e5).toISOString()); assert.match(r.save(base, { 'raw/_status.json': '{"checkedAt":"2","terms":[]}' }), /heartbeat/); assert.equal(r.count(), 2);
 });
+test('the rules file belongs to people: a reading never writes it', (t) => {
+  const r = repo(t), base = r.first(); r.commit({ 'data/degree-rules.json': 'with a mistake' }); const now = r.commit({ 'note.md': 'x' });
+  assert.match(r.save(now, { 'degree-rules.json': 'an older one', 'raw/1.json': 'new' }), /Saved/); assert.equal(r.shows('data/degree-rules.json'), 'with a mistake'); assert.ok(base);
+});

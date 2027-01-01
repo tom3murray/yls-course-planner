@@ -9,7 +9,7 @@ npm test
 echo "== What happens when the catalog breaks"
 node tests/chaos/run.mjs
 node tests/chaos/offline.mjs
-for f in mutations years; do if [ -f "tests/chaos/$f.mjs" ]; then node "tests/chaos/$f.mjs"; fi; done
+for f in machine mutations years; do if [ -f "tests/chaos/$f.mjs" ]; then node "tests/chaos/$f.mjs"; fi; done
 echo "== Every page opens, in a browser, on the site as it will be published"
 git checkout -q -- site/data/core.json
 command -v google-chrome || npx playwright install --with-deps chromium
