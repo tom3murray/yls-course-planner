@@ -38,7 +38,7 @@ export function openScheduleBuilder({ D, store }) {
   const questions = h('div.sg-ask',
     asks && ask('Which class are you in?', years.map((y) => [y.start, y.label]), (v) => v === year, (v) => { year = v; asked = true; reopen(); again(); }),
     now.length > 0 && ask('Keep from my schedule', now.map((x) => { const { title } = of(x), s = shortTitle(title); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v) !== keep.includes(x)); fresh = false; again(); }),
-    ask('Units', UNITS.map((u) => [u, u.join() === '12,16' ? 'Any' : `${u[0]} to ${u[1]}`, `${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
+    ask('Units', UNITS.map((u) => [u, u.join() === '12,16' ? 'Any' : `${u[0]} to ${u[1]}`, `${u.join() === '12,16' ? 'Any, ' : ''}${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
     ask('Most exams', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [null, 'Any']], (v) => v === c.exams, (exams) => change({ exams })),
     ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })),
     ask('Size of graded classes', [[null, 'Any'], ['large', `${LARGE} or more`], ['small', `${SMALL} or fewer`], ['both', 'One of each']], (v) => v === c.size, (size) => change({ size })),

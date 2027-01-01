@@ -83,7 +83,7 @@ export async function openCompare({ D, store, term, onUse }) {
   const all = x.list.map((l, i) => { const os = l.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean); return { i, os, lost: l.picks.length - os.length }; }).filter((c) => x.list[c.i].picks.length);
   const pairs = all.flatMap((a, k) => all.slice(k + 1).map((b) => [a, b])); let pair = pairs.find((p) => p.some((c) => c.i === x.active)) ?? pairs[0], open = false, texts = null, close;
   const box = h('div.cmp'), short = (i) => x.list[i].name;
-  const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ in (?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a size and its term stay on one line
+  const line = (t, cls) => h('p' + cls, String(t).split(/(\d+ enrolled|(?:Spring|Summer|Fall) \d{4})/).map((s, k) => (k % 2 ? h('span.cmp-size', s) : s))); // a number and a term are never cut in two
   const cell = (c, tone) => [c.lead && h('p.cmp-lead', c.lead), c.bad.map((t) => h('p.cmp-bad', t)),
     c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, '')))), c.notes.map((t) => h('p.cmp-note', t))];
   function paint() {
