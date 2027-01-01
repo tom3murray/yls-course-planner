@@ -38,7 +38,8 @@ const FIRST = (i) => `your first ${/externship/i.test(i.byTitle ?? '') ? 'extern
 export function reopened(was, now) {
   const old = new Map(was.map((i) => [i.id, i])), lost = now.filter((i) => MAIN.concat('graded2').includes(i.id) && i.status === 'short' && !['short', undefined].includes(old.get(i.id)?.status)), ccc = now.find((i) => i.id === 'ccc'), wd = now.find((i) => i.id === 'writingdeadline');
   const due = ccc?.status === 'short' && ccc.by && (lost.includes(ccc) || ccc.by < (old.get('ccc')?.by ?? '9')) ? `${nameOf(ccc)} is due by ${FIRST(ccc)}.` : wd?.status === 'short' && wd.end && old.get(wd.id)?.status !== 'short' ? `Your first paper is due by ${wd.due}.` : '';
-  const names = lost.filter((i) => i !== ccc || !due).map(nameOf); return [names.length && `Open again: ${andList(names)}.`, due].filter(Boolean).join(' ');
+  const names = lost.filter((i) => i !== ccc || !due).map(nameOf); const gap = (i) => i.need - i.have - i.planned, exp = now.find((i) => i.id === 'exp' && i.status === 'short' && old.get('exp')?.status === 'short' && gap(i) > gap(old.get('exp'))); // it was open already, and now lacks more
+  return [names.length && `Open again: ${andList(names)}.`, exp && `${nameOf(exp)}: ${gap(exp)} more needed.`, due].filter(Boolean).join(' ');
 }
 // What an open requirement still lacks, in a few words: "6 more units", "One ethics course, 2 units or more".
 export function missing(i) {

@@ -3,7 +3,7 @@
 import { h, icon, toast, dialog, mountIn, ignoreSecond, announce } from '../lib/dom.js';
 import { catalog, get as read } from '../lib/store.js';
 import { chance, nextTermCode, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
-import { recordOf, regularWords, someYears } from '../lib/regular.js';
+import { recordOf, regularity, regularWords, someYears } from '../lib/regular.js';
 import { YEARLONG } from '../lib/relations.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
@@ -67,11 +67,15 @@ export function whoLine(g, season, D, term, full) {
 }
 /** "Probably Amar, 30 to 81, or 102 with Smith" -> "Probably Amar, 30 to 81 enrolled, or 102 with Smith": the first number on a line says what it counts. */
 export const sayEnrolled = (t) => (/enroll/.test(t) ? t : t.replace(/(^|, |: )(\d+(?: to \d+)?)(?=$|[,.;]| with )/, '$1$2 enrolled'));
-/** Said after a course moved to a year or a semester: who will probably teach it then, and who it is instead of when the semester changed: " Jolls, 46 to 73 enrolled, instead of Parrillo, 82 to 109.". '' for next semester, which is in the catalog, and for Either. from: where it was. */
+/** "May not run: offered 2 of 4 springs", for a term that we only call possible. '' where a warning says more, and for the second term of a yearlong course. */
+export const mayNot = (g, term, D) => { const s = seasonOf(term), r = regularity(g, D)[s]; return skips(g, s, D, term) && chance(P.chanceIn(g.id, term, D)) === 'Possible' && !P.startOf(read(), g.id, term, D) ? `May not run: offered ${r.ran} of ${r.of} ${s}s` : ''; };
+/** Said after a course moved to a year or a semester: that it may not run then, or else who will probably teach it, and whom and what size the student gave up: " Jolls, 46 to 73 enrolled, instead of Parrillo, 82 to 109.".
+ *  '' for next semester, which is in the catalog, for Either, and for another year of the same semester, where nothing changes. from: where it was. */
 export const whoThen = (g, when, D, from) => {
-  const at = (x) => (/^\d/.test(x) ? seasonOf(x) : x), season = /^\d/.test(when) && when <= D.next ? '' : at(when), was = at(from ?? ''), line = (s) => (['fall', 'spring'].includes(s) ? (whoLine(g, s, D, D.next + 1)[0] ?? '').replace(/\.$/, '').replace(OTHERS, '') : '');
-  const t = line(season), old = was === season ? '' : line(was).replace(/^(Probably|Usually|Last taught by) /, ''); if (!t) return '';
-  return ` ${sayEnrolled(t)}${old && !/^No |^Professor not|^Several|;| or |up to|depending/.test(old) && old !== t.replace(/^(Probably|Usually|Last taught by) /, '') ? `, instead of ${old}` : ''}.`;
+  const may = /^\d/.test(when) && when > D.next && mayNot(g, when, D);   const at = (x) => (/^\d/.test(x) ? seasonOf(x) : x), season = /^\d/.test(when) && when <= D.next ? '' : at(when), was = at(from ?? ''), line = (s) => (['fall', 'spring'].includes(s) ? (whoLine(g, s, D, D.next + 1)[0] ?? '').replace(/\.$/, '').replace(OTHERS, '') : '');
+  if (was === season && /^\d/.test(from ?? '')) return ''; if (may) return ` ${may}.`;
+  const bare = (x) => x.replace(/^(Probably|Usually|Last taught by|Maybe) /, '').replace(/^Several/, 'several'), t = line(season), l = was === season ? '' : bare(line(was)), old = /up to|depending/.test(l) ? `${sizeBrief(l)} in ${was}` : /^No |^Professor not|;/.test(l) ? '' : l; if (!t) return '';
+  return ` ${sayEnrolled(t)}${old && old !== bare(t) ? `, instead of ${old}` : ''}.`;
 };
 /** The one line under a course in My plan and in a shared plan: who, and how many enroll. e: the entry. term: its term, or 'room' for "Want to take". Next semester: its class, with the number of the last time, as on the schedule.
  *  Later: the professor hoped for or expected, with the range of whoIn(). only: next semester is the last one. first: wraps the first names, which a narrow card keeps for paper; without it names are whole. */
@@ -107,14 +111,14 @@ export function doubt(g, when, prof, D, open, state = read()) {
 export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], crn, any, put, years: later, hope, now, note }) {
   const now_ = read(), fresh = g.yl ? { ...now_, plan: Object.fromEntries(Object.entries(now_.plan).filter(([t]) => t < D.next)) } : now_; // each choice is a start, so what the plan holds now does not count
   const no = (when) => doubt(g, when, hope?.name, D, undefined, fresh), one = (k, text, is, onClick, small, c = no(k)) => h('button.hg-opt', { type: 'button', 'aria-pressed': String(is), 'data-k': k, class: c ? 'is-conflict' : '', onClick }, h('i', { 'aria-hidden': 'true' }), h('span', text, small && h('span.small', small), c && (is ? h('span.small.hg-why', c.short) : h('span.sr-only', `. ${c.short}`))), c && icon('warn'));
-  const names = (o) => (o.prof.length > 2 ? `${lastName(o.prof[0])} and others` : o.prof.join(' and ') || `Section ${o.sec}`), seats = (o) => [names(o), o.cap && `${o.cap} seats`].filter(Boolean).join(', '), next = termLabel(D.next);
-  const listed = () => (!secs.length ? null : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), `Listed: ${seats(o)}`, no(D.next))) : one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections listed`));
+  const names = (o) => (o.prof.length > 2 ? `With ${lastName(o.prof[0])} and others` : o.prof.length ? `With ${o.prof.map(lastName).join(' and ')}` : `Section ${o.sec}`), whose = (o) => names(o) + (o.prof.length && secs.some((x) => x !== o && names(x) === names(o)) ? `, section ${o.sec}` : ''), next = termLabel(D.next);
+  const listed = () => (!secs.length ? null : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), whose(o), no(D.next))) : one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections`));
   const cls = (y) => P.yearsOf(span, transfer).find((x) => schoolYear(x.terms[0]) === y)?.label, years = new Map(); // one row for each school year ahead
   for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : one(t, termLabel(t), on === t, () => put(t), P.spanLabel(g.id, t, D) !== termLabel(t) && `and ${termLabel(nextTermCode(t))}`); if (b) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }
   const expect = (s) => { const c = no(s), who = (whoLine(g, s, D, D.next + 1, true)[0] ?? '').replace(/\.$/, '').replace(OTHERS, ''); return h('td', c?.level !== 'prof' && !c ? h('b', SAYS[chance(g.fc?.[s] ?? 0)]) : h('span.is-conflict', icon('warn'), c.short), who && c?.level !== 'unlikely' && h('span.hg-n', sayEnrolled(who))); };
   const row = (th, ...td) => h('tr', h('th', { scope: 'row' }, th), td), wide = (...x) => h('td', { colspan: 2 }, x), season = (k, text) => one(k, text, on === k, () => any(k));
-  return h('div.hg-both', h('h3', 'When do you want to take it?'), historyWith(g, D, { hope: hope?.name, ahead: [h('tr.hg-expect', h('th', { scope: 'row' }, 'Our estimate'), expect('fall'), expect('spring')), h('tr', h('th', { scope: 'rowgroup', rowspan: 2 }, 'Any year'), h('td', season('fall', 'Any fall')), h('td', season('spring', 'Any spring'))), h('tr', wide(season('either', 'Either'))),
-    [...years].map(([y, r]) => row([h('span.hg-y', yearText(y)), cls(y) && h('span.hg-yr', cls(y))], h('td', r.fall), h('td', r.spring))), later, g.off.at(-1)?.yl && h('tr', h('td', { colspan: 3 }, h('p.small', `${YEARLONG}.`))), note && h('tr', h('td', { colspan: 3 }, note)), (hope || now) && h('tr.hg-hope', h('th', { scope: 'row' }, 'Professor'), wide(hope ? hopeFor(g, D, hope) : now))] }), recordLink(g));
+  return h('div.hg-both', h('div.hg-ask-when', h('h3', 'When do you want to take it?'), recordLink(g)), historyWith(g, D, { hope: hope?.name, ahead: [h('tr.hg-expect', h('th', { scope: 'row' }, 'Our estimate'), expect('fall'), expect('spring')), h('tr', h('th', { scope: 'rowgroup', rowspan: 2 }, 'Any year'), h('td', season('fall', 'Any fall')), h('td', season('spring', 'Any spring'))), h('tr', wide(season('either', 'Either'))),
+    [...years].map(([y, r]) => row([h('span.hg-y', yearText(y)), cls(y) && h('span.hg-yr', cls(y))], h('td', r.fall), h('td', r.spring))), later, g.off.at(-1)?.yl && h('tr', h('td', { colspan: 3 }, h('p.small', `${YEARLONG}.`))), note && h('tr', h('td', { colspan: 3 }, note)), (hope || now) && h('tr.hg-hope', h('th', { scope: 'row' }, 'Professor'), wide(hope ? hopeFor(g, D, hope) : now))] }));
 }
 /** Whom the student hopes for, with the semesters each professor has taught it. */
 function hopeFor(g, D, { name = '', pick }) {
@@ -122,8 +126,8 @@ function hopeFor(g, D, { name = '', pick }) {
   return h('select.input', { 'aria-label': 'Professor you hope for', 'data-k': 'hope', onChange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'No preference'),
     name && !l.some((x) => x.name === name) && h('option', { value: name, selected: true }, name), l.map((x) => h('option', { value: x.name, selected: x.name === name }, `${x.name} (${said(x)})`)));
 }
-/** The way to everything else about its past classes, unless that page is already below the sheet. */
-export const recordLink = (g) => { const to = '#/course/' + encodeURIComponent(g.id); return location.hash.split('?')[0] !== to && h('p.small', h('a', { href: to }, 'Meeting times, exams and papers of every class')); };
+/** The way to its description and everything else about its classes, unless that page is already below the sheet. */
+export const recordLink = (g) => { const to = '#/course/' + encodeURIComponent(g.id); return location.hash.split('?')[0] !== to && h('p.small', h('a', { href: to }, 'About this course')); };
 
 /** The class chosen for next semester, in the sheet: who teaches it, when it meets, and how to get in now. */
 export const classNow = (o, more) => h('div.hg-now', h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && h('span.small', meets(o.m)), more, o && wayLine(o, { D: catalog(), store: { get: read } }));
@@ -138,11 +142,11 @@ export function standing(g, { D, store }, open) {
 /** Said once, when the sheet has closed after a change. Undo takes back all that was done in it, and also the move to the better semester offered here. go(better) makes that move and adds its undo to undos. */
 export function saidAfter(g, ctx, open, undos, go) {
   const { text, c } = standing(g, ctx, open());
-  toast(`${text} ${ctx.also?.() ?? ''}`.trim(), { label: 'Undo', onClick: () => { for (const u of undos.splice(0).reverse()) u(); }, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { go(c.better); saidAfter(g, ctx, open, undos, go); } } }) });
+  toast(`${text} ${ctx.also?.(c) ?? ''}`.trim(), { label: 'Undo', undone: () => standing(g, ctx, open()).text, onClick: () => { for (const u of undos.splice(0).reverse()) u(); }, ...(c?.better && { more: { label: `Move to ${P.SEASON[c.better] ?? termLabel(c.better)}`, onClick: () => { go(c.better); saidAfter(g, ctx, open, undos, go); } } }) });
 }
 /** extra: { undos, low(redraw), closed() }, what My plan adds to the sheet. */
 export function openPlan(g, { D, store, extra }) {
-  const ctx = { D, store };
+  const spot = () => { const a = planned(g.id, { D, store }); return a.room ? a.season : a.terms[0]; }, began = spot(), ctx = { D, store, also: (c) => (!c && began && spot() && !hoped() ? whoThen(g, spot(), D, began) : '') };
   if (opening) return; opening = true;
   const title = P.fullName(g, D); // a clinic goes with its fieldwork
   const S = () => store.get(), body = h('div.stack.plan-edit'), undos = extra?.undos ?? []; let close;
@@ -173,10 +177,11 @@ export function openPlan(g, { D, store, extra }) {
   const askYear = () => {
     const pick = async (i) => { const m = await import('./dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); ignoreSecond(); span = { text: `Your plan: ${termLabel(x.start)} to ${termLabel(x.grad)}. `, undo }; answered(); announce(span.text); }; // said in the sheet, because a message would cover what comes next
     const b = (text, onClick, label) => h('button.btn', { type: 'button', 'data-k': text, 'aria-label': label, onClick }, text);
-    return h('tr', h('th', { scope: 'row' }, 'Later years'), h('td', { colspan: 2 }, h('p.hg-ask', 'What year of law school are you in now?'), h('div.hg-any', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, P.classChoices(D.next).map((x, i) => b(x.label, () => pick(i))), b('Other', dates, 'Other: transfer, joint degree or not started yet'))));
+    return h('tr', h('th', { scope: 'row' }, 'Your year now'), h('td', { colspan: 2 }, h('p.hg-ask', 'What year of law school are you in now?'), h('div.hg-any', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, P.classChoices(D.next).map((x, i) => b(x.label, () => pick(i))), b('Other', dates, 'Other: transfer, joint degree or not started yet'))));
   };
+  const hoped = () => noted(S()).prof ?? S().prefs.room?.find((e) => e.g === g.id)?.prof;
   // The professor hoped for, wherever the sheet is opened.
-  const hopeIn = (at) => teachers(g, D).length > 0 && ({ name: noted(S()).prof ?? S().prefs.room?.find((e) => e.g === g.id)?.prof, pick: (v) => {
+  const hopeIn = (at) => teachers(g, D).length > 0 && ({ name: hoped(), pick: (v) => {
     const set = (l) => { const e = l.find((x) => x.g === g.id); if (e) v ? (e.prof = v) : delete e.prof; }; undos.push(store.update('plan', (x) => (at.room ? P.editRoom(x, D, set) : N.edit(x, at.terms[0], D, set)))); draw(); } });
   function draw() {
     const key = document.activeElement?.dataset?.k, s = S(), at = planned(g.id, { D, store });

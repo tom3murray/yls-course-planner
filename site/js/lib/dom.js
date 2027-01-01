@@ -50,21 +50,24 @@ function place() {
 }
 let hideToast = null, hinted = false;
 // Every change a message offered to undo, newest last, so that Control Z goes back one at a time. ready: nothing was changed since without such a message.
-let steps = [], ready = false;
-export const forgetUndo = (all) => { ready = false; if (all) steps = []; }, undoLast = () => { const f = ready && steps.at(-1); if (f) f(); return !!f; };
+let steps = [], ready = false, showing = null; const noted = () => globalThis.dispatchEvent?.(new Event('undo-noted'));
+export const forgetUndo = (all) => { ready = false; if (all) steps = []; noted(); };
+// What can be undone once its message is gone, in words, or ''.
+export const undoable = () => (ready && steps.at(-1) !== showing && steps.at(-1)?.what) || '';
+export const undoLast = () => { const f = ready && steps.at(-1), was = hideToast; if (!f) return false; f(true); if (!hideToast || hideToast === was) toast(f.undone ? `Undone. ${f.undone()}` : `Undone: ${f.what}.`); return true; };
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
 globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(true); while (stack.at(-1)?.side) stack.at(-1).close(); });
 export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo. undo: it undoes under another name, such as "Back to Spring 2028"
   hideToast?.(); let timer, held = 0;
-  const undo = action?.undo || action?.label === 'Undo', act = () => { const i = steps.indexOf(act); if (i >= 0) steps.splice(i, 1); action.onClick(); hide(); if (undo) { ready = true; announce('Undone.'); } }, hint = undo && !hinted; if (undo) { steps = [...steps.slice(-19), act]; ready = hinted = true; }
+  const undo = action?.undo || action?.label === 'Undo', act = (quiet) => { const i = steps.indexOf(act); if (i >= 0) steps.splice(i, 1); action.onClick(); hide(); if (undo) { ready = true; if (quiet !== true) announce('Undone.'); noted(); } }, hint = undo && !hinted; if (undo) { act.what = [msg].flat().map((x) => x?.textContent ?? x).join('').replace(/([^A-Z])\. .*$/, '$1').replace(/\.$/, ''); act.undone = action.undone; steps = [...steps.slice(-19), act]; ready = hinted = true; }
   let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
-  const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };
+  const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) { hideToast = showing = null; noted(); } if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };
   const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
   t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
   t.addEventListener('focusin', (e) => { if (e.relatedTarget && !t.contains(e.relatedTarget)) came = twinOf(e.relatedTarget); }); // where the focus goes back to
   t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));
-  hideToast = hide; top().box.append(t); place(); requestAnimationFrame(place); run(); // again once the page has drawn what was changed
+  hideToast = hide; showing = undo ? act : null; noted(); top().box.append(t); place(); requestAnimationFrame(place); run(); // again once the page has drawn what was changed
 }
 
 // ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
