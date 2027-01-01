@@ -321,12 +321,18 @@ export default {
     await d.getByText(/also runs in .* but is in your plan for/).waitFor(); await d.getByRole('button', { name: 'Build schedules with it' }).first().click(); await d.getByRole('button', { name: 'Use this schedule' }).first().click(); await s.page.waitForTimeout(400);
     assert.ok((await picks(s.page)).includes(o.crn)); assert.equal((await stateOf(s.page)).plan[late]?.length ?? 0, 0, 'it is in the plan once');
   },
+  async 'with three schedules in use, the builder asks which one to replace'(t) {
+    const one = (k) => data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && o.u >= 3)[k].crn, mine = [one(0), one(3), one(6)];
+    const s = await t.open({ state: { ...on([]), profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 2, list: mine.map((c, i) => ({ name: i === 1 ? 'Without Evidence' : 'ABC'[i], picks: [c] })) } } } }), d = s.page.getByRole('dialog', { name: /^Build a schedule/ });
+    await s.goto(); await more(s.page, 'Build a schedule for me'); await d.getByRole('button', { name: 'Replace a schedule with this' }).first().click(); const ask = d.getByRole('group', { name: 'Replace which one?' }); assert.equal(await ask.getByRole('button').count(), 3); assert.deepEqual((await stateOf(s.page)).sched[next].list.map((l) => l.picks[0]), mine, 'nothing is replaced yet');
+    await ask.getByRole('button', { name: 'Without Evidence' }).click(); const { active, list } = (await stateOf(s.page)).sched[next]; assert.equal(active, 1); assert.deepEqual([list[0].picks, list[2].picks], [[mine[0]], [mine[2]]], 'the others are untouched'); assert.ok(list[1].picks.length > 1);
+  },
   async 'a full schedule gets alternatives, another version starts from a copy, and a new page leaves nothing behind'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length && o.en === 'open' && !o.u2 && o.u >= 3), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), full = [];
     for (const o of l) if (full.reduce((k, x) => k + x.u, 0) + o.u <= 16 && !full.some((x) => x.g === o.g || hit(x, o))) full.push(o);
     const s = await t.open({ state: on(full.map((o) => o.crn)) });
     await s.goto(); assert.match(await s.page.locator('.classes').innerText(), /\d+ enrolled(, \d+ seats)? in (Fall|Spring) 20\d\d/, 'enrollment shows on the first load');
-    assert.equal(await s.page.getByText('Bidding is over').count(), 0, 'its place is taken'); await s.page.locator('.next-more > button').click(); assert.equal(await s.page.getByRole('button', { name: 'Build a schedule for me' }).count(), 0, 'one way to it'); await s.page.keyboard.press('Escape');
+    assert.equal(await s.page.getByText('Bidding is over').count(), 0, 'its place is taken'); await s.page.locator('.next-more > button').click(); assert.equal(await s.page.getByRole('button', { name: 'Build a schedule for me' }).count(), 1, 'the way back to the builder stays'); await s.page.keyboard.press('Escape');
     await s.page.getByRole('button', { name: BACKUPS }).click(); const d = s.page.getByRole('dialog', { name: /^Backups for / }); await d.locator('.bk').waitFor(); assert.equal(await d.locator('.bk-list > li').count(), full.length, 'an answer for every class'); assert.match(await d.locator('h3').first().innerText(), /^If you do not get /); await s.page.keyboard.press('Escape');
     await more(s.page, 'Try another version');
     await s.page.getByRole('button', { name: 'Start from a copy' }).click(); assert.deepEqual(await picks(s.page, 1), full.map((o) => o.crn).sort());

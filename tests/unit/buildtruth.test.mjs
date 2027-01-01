@@ -53,6 +53,7 @@ function checkLead(out, x, at) {
   eat(/ It meets at the same time as ([^.]+)\./, ([, t]) => { const without = l.filter((os) => !os.some(isCrim)), its = l.flat().filter(isCrim); return without.length > 0 && its.length > 0 && without[0].some((o) => [o.title, short(o.title)].includes(t) && without.every((os) => os.includes(o)) && its.every((x) => hit(x, o))); });
   const last = (o) => E ? Object.keys(E).filter((t) => t < N && D.byTerm.get(t)?.some((x) => x.g === o.g && E[t][x.crn]?.[0])).length : 0;
   eat(/ We have no class size for ([^.]+), which you keep\./, ([, t]) => named(t).length > 0 && named(t).every((o) => !last(o))); eat(/ ([^.]+), which you keep, (?:is|are) not (large|small)\./, ([, t, s]) => c.size === s && named(t).length > 0 && named(t).every((o) => last(o) && (s === 'small' ? !(o.cap <= 15) : true)));
+  { const early = l.flatMap((os, i) => os.filter((o) => exam(o) && o.ex?.at >= 360 && o.ex.at < c.from && !out[i].papers.includes(o.crn)).map((o) => o.ex.at)); assert.equal(/ Some exams start at/.test(left), early.length > 0, `an exam before the hour they asked for is said: ${say}`); eat(/ Some exams start at (\d+)(?::(\d\d))? AM\./, ([, h, m]) => +h * 60 + +(m ?? 0) === Math.min(...early)); }
   if (!k) { eat(/ [^.]+ (?:meets on|starts at|ends at) [^.]+\./, () => out.kept.length > 0); left = left.replace(/ [^.]+ (?:meets on|starts at|ends at) [^.]+\./g, ''); eat(/ (?:Any one of these changes is|This change is) enough:/, () => out.fixes.length > 0); }
   assert.match(left, /^[ ]*$/, `a sentence nobody checked, “${left}”: ${say}`);
 }
@@ -144,6 +145,25 @@ test('two courses never share one name, in a line, a label or a reason', { skip:
 test('words without a comma are divided where that makes sense, and only there', () => {
   const desc = J(`desc-${N}.json`), split = (t) => splitInterests(t, { D, S, about: (x) => aboutWords(x, all, desc).length });
   for (const [t, want] of [['tax climate', ['tax', 'climate']], ['immigration housing', ['immigration', 'housing']], ['first amendment religion', ['first amendment', 'religion']], ['corporate finance', ['corporate finance']], ['corporate tax', ['corporate tax']], ['criminal justice', ['criminal justice']], ['tax, climate', ['tax', 'climate']], ['law of war', ['law of war']], ['done by 4pm', ['done by 4pm']]]) assert.deepEqual(split(t), want);
+});
+test('"and" divides two interests, a name that has it stays whole, and the words around an interest fall away', { skip: N !== '202701' }, () => {
+  const desc = J(`desc-${N}.json`), split = (t) => splitInterests(t, { D, S, about: (x) => aboutWords(x, all, desc).length });
+  for (const [t, want] of [['tax and business law', ['tax', 'business law']], ['tax business law', ['tax', 'business law']], ['tax & business', ['tax', 'business']], ['business, and tax', ['business', 'tax']], ['health and human rights', ['health', 'human rights']], ['Property and Housing', ['Property and Housing']], ['Law and Economics', ['Law and Economics']], ['trusts and estates', ['trusts and estates']], ['labor and employment', ['labor and employment']], ['law and technology', ['law and technology']], ['mergers and acquisitions', ['mergers and acquisitions']], ['helping families', ['families']], ['something with tech', ['tech']], ['I like tax and business', ['tax', 'business']], ['helping people', ['helping people']]]) assert.deepEqual(split(t), want, t);
+  for (const g of D.groups.filter((x) => / and /.test(x.title) && S.well(N, x.title)?.length)) assert.deepEqual(split(g.title.replace(/[,;]/g, '')), [g.title.replace(/[,;]/g, '')], 'the title of a course is one interest');
+});
+test('schedules with the classes asked for: no two are the same, and none fails, for 40 students', () => {
+  useSizes(E); let built = 0; const words = ['tax', 'business', 'technology', 'civil rights', 'immigration', 'criminal', 'history', 'health'], open = all.filter((o) => o.en === 'open' && o.m.length && o.u > 1 && !o.yl);
+  for (let i = 0; i < 40; i++) { const s = student([1, 1, 2, 3, 0][i % 5]), topics = [topic(words[i % 8]), topic(words[(i * 3 + 1) % 8])], keep = i % 3 ? [] : [open[i % open.length].crn], base = { D, state: s, keep, topics, choices: { closed: true, ...WISHES[i % WISHES.length] } }, r = buildSchedules(base);
+    for (const l of [r.asks, ...[...r.missed, ...(r.more ?? [])].map((m) => (m.left ?? []).filter((y) => y.why === 'would fit too').slice(0, 3))]) { if (!l.length) continue; const u = buildSchedules({ ...base, use: l.map((y) => y.o.crn), fixes: false }); leadOf(u, { D, state: s, c: { ...CHOICES, ...base.choices }, use: true }); built += u.length; assert.equal(new Set(u.map((x) => [...x.crns].sort().join())).size, u.length, `the same classes twice: ${i}`); } }
+  assert.ok(built > 20);
+});
+test('a professor whose section no schedule has is answered with that section', { skip: N !== '202701' }, () => {
+  useSizes(E); const r = buildSchedules({ D, state: student(1), choices: { closed: true }, topics: [topic('Bell')] }), bell = all.find((o) => isCrim(o) && /Bell/.test(o.prof.join()));
+  assert.ok(r.asks.some((y) => y.o === bell)); assert.ok(r.missed[0].asked); assert.ok(buildSchedules({ D, state: student(1), choices: { closed: true }, use: [bell.crn] })[0].crns.includes(bell.crn));
+});
+test('Show others keeps an interest that the first ones had, or says that none has it', { skip: N !== '202701' }, () => {
+  useSizes(E); for (const words of [['tax', 'business'], ['business', 'tax'], ['intellectual property'], ['clerkship']]) { const base = { D, state: student(1), choices: { closed: true }, topics: words.map(topic) }, a = buildSchedules(base), b = buildSchedules({ ...base, seen: a, never: a.map((r) => r.crns), shown: a.flatMap((r) => r.chosen), fixes: false });
+    for (const [i, t] of base.topics.entries()) if (b.length && a.some((r) => r.top & (1 << i))) assert.ok(b.some((r) => r.top & (1 << i)) || b.missed.some((m) => m.word === t.word), `${t.word} is gone without a word`); assert.ok(b.some((r) => r.top), words.join()); }
 });
 test('a replacement knows what the lost class was for', { skip: N !== '202701' }, () => {
   useSizes(E); const one = (re) => all.find((o) => re.test(o.title) && o.en === 'open'), lost = (o, rest, more = {}) => { const s = student(2, { [`${y0 - 1}03`]: [{ g: 'evidence' }] }); s.sched[N] = { active: 0, list: [{ name: 'A', picks: [o, ...rest].map((x) => x.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] }; setResult(s, D, o, 'out'); return replacements({ D, state: s, target: o, ...more }); };
