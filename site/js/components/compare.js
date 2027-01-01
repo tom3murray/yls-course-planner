@@ -1,8 +1,8 @@
 // Two or three of the student's own schedules side by side (openCompare): a small week for each, a row for each fact that differs,
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
-import { DAYS_LONG, workWords, date } from '../lib/format.js';
-import { n, totals, withUnits, conflicts, examList, examIssues, freeDays } from '../lib/schedule.js';
+import { DAYS_LONG, workWords } from '../lib/format.js';
+import { n, totals, withUnits, conflicts, examDays, freeDays } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
@@ -20,19 +20,6 @@ export function unitNote({ lo, hi, count }) {
   if (hi < MIN) return `${n(MIN - hi, 'unit')} short of the minimum of ${MIN}`;
   if (lo > MAX) return `${n(lo - MAX, 'unit')} over the maximum of ${MAX}`;
   return [lo < MIN && `Short of the minimum of ${MIN} unless you choose more units`, hi > MAX && `Over the maximum of ${MAX} if you choose the most units`].filter(Boolean).join('. ');
-}
-const far = (iso) => date(iso, { month: 'long', day: 'numeric' }), dayOf = (iso) => Math.round(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 864e5), NUM = ['', '', 'Two', 'Three', 'Four', 'Five'];
-/** Exams on one day or on days in a row, in words. Exams whose day the student chooses, or that have no date yet, are left out. */
-export function examDays(list) {
-  const by = new Map(), hit = new Set(examIssues(list).filter((x) => x.k === 'overlap').map((x) => x.a.ex.s.slice(0, 10))), out = [];
-  for (const x of examList(list)) if (!x.window) { const k = x.date.slice(0, 10); by.set(k, (by.get(k) ?? 0) + 1); }
-  for (const [k, c] of by) if (c > 1) out.push(hit.has(k) ? `Exams at the same time on ${far(k)}` : `${NUM[c] ?? c} exams on the same day, ${far(k)}`);
-  let run = []; for (const k of [...by.keys(), null]) {
-    if (k && run.length && dayOf(k) - dayOf(run.at(-1)) === 1) { run.push(k); continue; }
-    if (run.length > 1) out.push(run.length === 2 ? `Exams on consecutive days, ${far(run[0])} and ${far(run[1])}` : `Exams on ${run.length} days in a row, ${far(run[0])} to ${far(run.at(-1))}`);
-    run = [k];
-  }
-  return out;
 }
 const REQS = ['crim', 'torts', 'pr', 'exp', 'ccc', 'saw', 'sp', 'graded2'];
 /** What a schedule does for the degree, by the same count as My plan: [{key, text, sub}]. */
@@ -88,7 +75,7 @@ export async function openCompare({ D, store, term, onUse }) {
     c.items.length > 0 && h('ul', c.items.map((it) => h('li' + (it.same && !tone?.all ? '.is-same' : ''), it.g && tone?.color && h('i.classes-dot.week-t' + tone.color.get(it.g)), h('span.cmp-text', it.text), it.sub && line(it.sub, '')))), c.notes.map((t) => h('p.cmp-note', t))];
   function paint() {
     const two = narrow.matches && all.length > 2, cols = two ? pair : all, rows = compareRows(cols, { D, state: store.get(), term, texts }), diff = rows.filter((r) => !r.same), same = rows.filter((r) => r.same), both = cols.length > 2 ? 'all three' : 'both';
-    const act = box.contains(document.activeElement) && document.activeElement.dataset.f, colors = cols.map((c) => tones(c.os, false)), others = cols.filter((c) => c.i !== x.active).length; box.style.setProperty('--cols', String(cols.length));
+    const act = box.contains(document.activeElement) && document.activeElement.dataset.f, colors = cols.map((c) => tones(c.os)), others = cols.filter((c) => c.i !== x.active).length; box.style.setProperty('--cols', String(cols.length));
     mountIn(box,
       two && h('div.cmp-pairs', { role: 'group', 'aria-label': 'Schedules to compare' }, pairs.map((p, k) => h('button.btn', { type: 'button', 'data-f': 'p' + k, 'aria-pressed': String(p === pair), onClick: () => { pair = p; paint(); } }, `${short(p[0].i)} and ${short(p[1].i)}`))),
       h('table', { role: 'table', 'aria-label': 'What differs' },

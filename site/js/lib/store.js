@@ -1,13 +1,14 @@
 // The student's own data. Lives only in this browser (localStorage). Every change goes through update().
 import { nextTermCode } from './format.js';
+import { assignTones } from './tones.js';
 export const KEY = 'yls-planner.v1';
 export const blank = () => { const plan = {}; return {
   v: 1,
   profile: { start: null, grad: null, joint: false },  // term codes; null until the student says. Optional: transfer: true, away: [termCode], credit: {units, crim, pr, exp, saw, sp, ccc, graded, asOf}
   interest: {},   // groupId -> 'must' | 'want' | 'maybe' | 'no'
   notes: {},      // groupId -> text
-  sched: {},      // termCode -> { active: 0, list: [{ name: 'A', picks: [crn...] }, B, C], g: { crn: groupId }, done: 1 once the term is over and `plan` holds its record }
-  bids: {},       // termCode -> { crn: rank or category data } (owned by views/bid.js)
+  sched: {},      // termCode -> { active: 0, list: [{ name: 'A', picks: [crn...], out?: [crn...] }, B, C], g: { crn: groupId }, c: { groupId: color }, done: 1 once the term is over and `plan` holds its record }
+  bids: {},       // termCode -> { order, done, skip, status: { crn: 'in' | 'wait' | 'out' }, swap } (views/bid.js, lib/results.js)
   plan,           // termCode -> [{ g: groupId, crn?, u?: units, tag?: 'saw'|'sp'|'pr'|'exp', custom?: title }]. Always the ACTIVE plan
   plans: { active: 0, list: [{ name: 'My plan', plan }] }, // alternative plans. The active one's entries are in `plan`; use plansOf()
   prefs: {},      // free-form per-view preferences, keyed by view name
@@ -34,17 +35,28 @@ export function migrate(s) {
   b.interest = keep(s.interest, (v) => ['must', 'want', 'maybe', 'no'].includes(v));
   b.notes = keep(s.notes, (v) => typeof v === 'string');
   for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
-    const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).slice(0, 3).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i], picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{4,6}$/.test(c)) }));
+    const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).slice(0, 3).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i], picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{4,6}$/.test(c)), ...(l.out && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{4,6}$/.test(c)) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    b.sched[t] = { ...x, active: [0, 1, 2].includes(x.active) ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }) };
+    b.sched[t] = { ...x, active: [0, 1, 2].includes(x.active) ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
   }
   b.bids = keep(s.bids, (v, k) => isObj(v) && isTerm(k));
   const list = []; for (const x of (Array.isArray(s.plans?.list) ? s.plans.list : []).filter(isObj).slice(0, MAX_PLANS)) list.push({ name: freeName(planName(x.name) || (list.length ? `Plan ${list.length + 1}` : 'My plan'), list), plan: planTerms(x.plan) });
   if (!list.length) list.push(b.plans.list[0]);
   const active = Number.isInteger(s.plans?.active) && list[s.plans.active] ? s.plans.active : 0;
   b.plan = isObj(s.plan) ? planTerms(s.plan) : list[active].plan ?? {}; list[active].plan = b.plan; b.plans = { active, list };
-  b.prefs = keep(s.prefs, (v) => v != null);
+  b.prefs = keep(s.prefs, (v) => v != null); settle(b, true);
   return b;
+}
+/** A class marked "Not in" is never in `picks`: it waits in `out`, as does one on a waitlist whose place another class took. One whose mark is gone returns.
+ *  old: data as saved, where the mark may be older than `out` and wins. After a change the schedule wins: whoever adds the class again has a seat after all. */
+function settle(s, old) {
+  for (const [t, x] of Object.entries(s.sched)) {
+    if (x.done) continue; const mark = isObj(s.bids[t]?.status) ? s.bids[t].status : {};
+    for (const l of x.list) for (const c of [...l.picks]) if (mark[c] === 'out') { if (old) { l.picks = l.picks.filter((y) => y !== c); l.out = [...(l.out ?? []), c]; } else delete mark[c]; }
+    for (const l of x.list) { if (!l.out) continue;
+      const off = [...new Set(l.out)].filter((c) => !l.picks.includes(c)), stay = off.filter((c) => mark[c] === 'out' || mark[c] === 'wait');
+      l.picks.push(...off.filter((c) => !stay.includes(c))); if (stay.length) l.out = stay; else delete l.out; }
+  }
 }
 // ---- the catalog, once it has loaded. Every change goes through tend(), so the saved data stays right when a term ends or a class disappears.
 let cat = null;
@@ -70,8 +82,8 @@ export function tookIn(s, t, D, plan = s.plan[t] ?? []) {
 function tend(s) {
   if (!cat) return;
   for (const [t, x] of Object.entries(s.sched)) {
-    const g = {}; for (const c of new Set(x.list.flatMap((l) => l.picks))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
-    Object.keys(g).length ? (x.g = g) : delete x.g;
+    const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g ?? x.g?.[c]; if (id) g[c] = id; } // which course a pick was, should its class leave the catalog
+    Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
     if (t >= cat.next || x.done || isAway(s, t) || (s.profile.start && t < s.profile.start)) continue;
     const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), now = plans.map((p) => tookIn(s, t, cat, p[t]));
     plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; }); x.done = 1;
@@ -136,7 +148,7 @@ function change(before, after, what) {
 }
 // update('what changed', (s) => { mutate s }). Returns an undo function. Views re-render through subscribe().
 export function update(what, fn) {
-  const reread = fresh(), before = snap(); try { fn(mem); sync(mem); tend(mem); } catch (e) { mem = parse(before); throw e; } const after = snap();
+  const reread = fresh(), before = snap(); try { fn(mem); settle(mem); sync(mem); tend(mem); } catch (e) { mem = parse(before); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   const back = change(before, after, what); commit(what); return back;
 }
@@ -165,10 +177,10 @@ if (typeof addEventListener === 'function' && typeof document !== 'undefined') {
 // ---- shared selectors and actions
 export const schedOf = (term, s = get()) => s.sched[term] ?? emptySched();
 // Every term has room for three schedules, but a student sees only those in use. One on its own needs no letter.
-export const shownScheds = (term, s = get()) => { const x = schedOf(term, s); return x.list.flatMap((l, i) => (i === x.active || l.picks.length || l.open || l.name !== 'ABC'[i] ? [i] : [])); };
+export const shownScheds = (term, s = get()) => { const x = schedOf(term, s); return x.list.flatMap((l, i) => (i === x.active || l.picks.length || l.out?.length || l.open || l.name !== 'ABC'[i] ? [i] : [])); };
 export const schedLabel = (term, i, s = get()) => { const x = schedOf(term, s), n = x.list[i ?? x.active].name; return shownScheds(term, s).length < 2 ? 'my schedule' : n.length === 1 ? `Schedule ${n}` : n; };
 export const picksOf = (term, i, s = get()) => { const x = schedOf(term, s); return x.list[i ?? x.active]?.picks ?? []; };
-export const togglePick = (term, crn, i) => update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); k < 0 ? l.push(crn) : l.splice(k, 1); });
+export const togglePick = (term, crn, i) => update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); if (k < 0) return l.push(crn); l.splice(k, 1); const m = s.bids[term]?.status; if (m?.[crn] === 'in' && !x.list.some((y) => y.picks.includes(crn))) delete m[crn]; });
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });
 export const setInterest = (g, v) => update('interest', (s) => { v ? (s.interest[g] = v) : delete s.interest[g]; });
 export const setNote = (g, t) => update('note', (s) => { t.trim() ? (s.notes[g] = t) : delete s.notes[g]; });

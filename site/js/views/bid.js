@@ -3,11 +3,12 @@ import * as dom from '../lib/dom.js';
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { loadChanges } from '../lib/changes.js';
 import { meets, units, andList, date, termLabel, nextTermCode, yaleDay } from '../lib/format.js';
-import { togglePick } from '../lib/store.js';
+import { lastSize, sizeWords } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
 import { descText } from '../lib/desc.js';
-import { conflicts, totals } from '../lib/schedule.js';
-import { openOffering } from '../components/offer.js';
+import { conflicts, totals, withUnits } from '../lib/schedule.js';
+import { openOffering, openClash, wantSizes } from '../components/offer.js';
+import { setResult, forget, replace, replacements, halvesOf, standIn } from '../lib/results.js';
 import { phaseFor, datesFor, candidates, cancelled, bidPlan, bidsOf, move, alternatives, detectMaterials, listText } from '../lib/bids.js';
 
 const near = { weekday: 'long', month: 'long', day: 'numeric' }, far = { month: 'long', day: 'numeric' };
@@ -44,7 +45,7 @@ export function nextStep(term, today = yaleDay()) {
   }
 }
 
-export function mount(el, { D, store }) {
+export function mount(el, { D, store, params = [] }) {
   const term = D.next, name = D.nextTerm.label;
   const root = h('div.page.bid'); el.append(root);
   let desc = null, failed = false, drag = null;
@@ -94,23 +95,30 @@ export function mount(el, { D, store }) {
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast('Copied your list.'); } catch { dialog('Copy your list', h('textarea.input', { rows: 14, readonly: true, 'aria-label': 'Your list' }, text)); }
   }
+  const places = []; // a class keeps its place on this page when it leaves the schedule and when it returns
+  /** Each class with what the student heard. "Not in" takes it off the schedule (lib/results.js) and lists what truly fits in its place. */
   function results(s, list, marks) {
-    const b = bidsOf(s, term), live = list.filter((o) => !b.skip[o.crn]);
-    const held = live.filter((o) => b.status[o.crn] === 'in'), t = totals(held);
-    const set = (o, v) => { edit('result', (x) => { x.status = { ...x.status }; if (x.status[o.crn] === v) delete x.status[o.crn]; else x.status[o.crn] = v; });
-      const n = v !== 'in' && at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length; if (n) dom.announce(`${n} replacement${n === 1 ? '' : 's'} listed below.`); }; // they appear without a word otherwise
+    const b = bidsOf(s, term), all = list.filter((o) => !b.skip[o.crn]), halves = new Map(all.map((o) => [o, halvesOf(o, s, D).filter((x) => all.includes(x))])), under = new Set(all.filter((o) => !/fieldwork/i.test(o.title)).flatMap((o) => halves.get(o))); // a clinic is one row
+    for (const o of all) if (!places.includes(o.crn)) places.push(o.crn);
+    const live = all.filter((o) => !under.has(o)).sort((x, y) => places.indexOf(x.crn) - places.indexOf(y.crn)), on = new Set(store.picksOf(term, undefined, s)), mine = all.filter((o) => on.has(o.crn));
+    const t = totals(withUnits(mine.filter((o) => b.status[o.crn] === 'in'), s.plan[term]));
+    const set = (o, v) => { const off = b.status[o.crn] === v; store.update('schedule', (x) => setResult(x, D, o, off ? null : v));
+      const n = v !== 'in' && !off ? at(v + o.crn)?.closest('li').querySelectorAll('.bid-alts li').length : 0, text = [v === 'out' && !off && `${o.title} is off your schedule.`, n && `${n} replacement${n === 1 ? '' : 's'} listed below.`].filter(Boolean).join(' '); if (text) dom.announce(text); }; // they appear without a word otherwise
+    const undoable = (text, fn, next) => { const undo = store.update('schedule', fn); toast(text, { label: 'Undo', onClick: undo }); if (!root.contains(document.activeElement) || document.activeElement.localName === 'h1') (at(next) ?? root.querySelector('h1')).focus({ preventScroll: true }); };
+    const other = (x) => h('p.small.muted', `${/fieldwork/i.test(x.title) ? 'With its fieldwork' : 'With its seminar'}, ${[x.m.length && meets(x.m), units(x)].filter(Boolean).join(', ')}`);
     return h('section', h('h2', marks ? 'Your results' : `Your ${name} classes`),
-      held.length > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark where you got in. For a class you missed, we list what still fits.'),
-      conflicts(held).map(([x, y]) => warn(`You are in both ${x.title} and ${y.title}, which meet at the same time.`)),
+      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'Mark where you got in. For a class you missed, we list what still fits.'),
+      marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
-        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out';
-        const alts = lost ? alternatives({ D, state: s, term, target: o, keep: held, listed: live, after: true, max: 4 }) : [];
-        return h('li.bid-item.bid-result', h('div.bid-body', link(o), facts(o)),
+        const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o }) : [], does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
+        return h('li.bid-item.bid-result' + (lost && !on.has(o.crn) ? '.is-off' : ''), h('div.bid-body', link(o), facts(o), halves.get(o).map(other),
+          lost && !on.has(o.crn) && h('p.bid-off', now ? `${now.title} has its place on your schedule. ` : 'Not on your schedule. ', h('button.btn.link', { type: 'button', 'data-key': 'forget' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => undoable(`${o.title} removed`, (x) => forget(x, D, o)) }, 'Remove'))),
           marks && h('div.seg', { role: 'group', 'aria-label': 'Result for ' + o.title }, [['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(st === v), 'data-key': v + o.crn, onClick: () => set(o, v) }, l))),
-          lost && h('div.bid-alts', h('h3', 'Replacements that still fit'),
-            !alts.length ? h('p.small.muted', 'Nothing with open enrollment or an open waitlist fits around the classes you are in.')
-              : h('ul', alts.map((a) => h('li', h('div.grow', link(a), facts(a, a.en === 'open' ? 'open enrollment' : 'waitlist open')),
-                h('button.btn', { type: 'button', 'aria-label': 'Add ' + a.title + ' to my schedule', onClick: () => { if (!store.picksOf(term).includes(a.crn)) togglePick(term, a.crn); toast('Added to your schedule.'); } }, 'Add'))))));
+          lost && !now && h('div.bid-alts', h('h3', 'Replacements that still fit'),
+            !alts.length ? h('p.small.muted', 'No open class or open waitlist fits with the rest of your schedule.')
+              : h('ul', alts.map(({ o: a, also, counts }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
+                h('p.small.muted', [meets(a.m) || 'No set time', units(a), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : a.en === 'clinic' ? 'ask the clinic if it has room' : a.en === 'permission' ? 'needs permission' : 'limited enrollment', counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
+                h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))));
       })));
   }
   function ranking(s, list) {
@@ -143,8 +151,9 @@ export function mount(el, { D, store }) {
       h('p.small.muted.bid-end', phase.dates[0].source.startsWith('http') ? ['Before you act, check the Registrar’s ', h('a', { href: phase.dates[0].source, target: '_blank', rel: 'noopener' }, 'course selection slides'), '.'] : 'Before you act, check the dates with the Registrar.'))));
     if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }
-  const off = store.subscribe(render); render();
+  const off = store.subscribe(render); wantSizes(); addEventListener('sizes-changed', render); render();
+  if (/^\d+$/.test(params[0] ?? '')) setTimeout(() => { const first = at('open' + params[0]); if (!first) return; first.closest('li').scrollIntoView({ block: 'start' }); first.focus({ preventScroll: true }); }, 60); // from a class on the schedule page
   loadChanges().then((all) => { for (const e of all) if (e.t === term && e.kind === 'removed') gone.set(String(e.crn), e.title); if (gone.size) render(); }, () => {});
   loadDesc(term).then((d) => { desc = d; render(); }, () => { failed = true; render(); });
-  return { unmount: off };
+  return { unmount() { off(); removeEventListener('sizes-changed', render); } };
 }

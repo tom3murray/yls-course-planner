@@ -123,7 +123,7 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   for (const [k, v] of each(s.notes)) if (gid(k) && typeof v === 'string') out.notes[k] = v.slice(0, 5000);
   for (const [t, x] of each(s.sched)) {
     if (!term(t) || !Array.isArray(x?.list)) continue;
-    const list = x.list.slice(0, 6).map((l, i) => ({ name: str(l?.name, 40) || 'ABCDEF'[i], picks: Array.isArray(l?.picks) ? l.picks.filter(crn).slice(0, MAX_CLASSES) : [], ...(l?.open && { open: true }) }));
+    const list = x.list.slice(0, 6).map((l, i) => ({ name: str(l?.name, 40) || 'ABCDEF'[i], picks: Array.isArray(l?.picks) ? l.picks.filter(crn).slice(0, MAX_CLASSES) : [], ...(l?.open && { open: true }), ...(Array.isArray(l?.out) && { out: l.out.filter(crn).slice(0, MAX_CLASSES) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
     out.sched[t] = { active: Number.isInteger(x.active) && x.active >= 0 && x.active < list.length ? x.active : 0, list, ...(isObj(x.g) && { g: Object.fromEntries(each(x.g).filter(([c, g]) => crn(c) && gid(g))) }), ...(x.done && { done: 1 }) };
   }

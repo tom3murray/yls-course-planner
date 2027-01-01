@@ -19,5 +19,6 @@
 @media(min-width:701px){.bid .bid-result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s2) var(--s3)}.bid .bid-result>.bid-alts{grid-column:1/-1}}
 @media(max-width:700px){.bid .bid-result{flex-direction:column}}
 .bid .bid-result .seg{justify-self:start;align-self:flex-start}.bid .bid-result .seg button+button{border-left:1px solid var(--line)}
+.bid .is-off>.bid-body>.bid-title,.bid .is-off>.bid-body>p{color:var(--muted)}.bid .bid-body .bid-off{font-size:14px;margin-top:2px}.bid :is(.bid-off,.bid-warn) .btn.btn.link{display:inline;min-height:0!important;padding:0;font-size:inherit}.bid .bid-item{scroll-margin-top:calc(var(--s6)*3)}
 /* Large text on a small phone */
 html[data-big] .bid .seg button{padding-inline:6px}

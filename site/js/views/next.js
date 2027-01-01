@@ -1,10 +1,10 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS_LONG, termLabel, date, yaleDay, catalogURL } from '../lib/format.js';
-import { n, unitLine, conflicts, examIssues, totals, withUnits } from '../lib/schedule.js';
+import { n, unitLine, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
-import { missingPair, repeatOf } from '../lib/relations.js';
+import { missingPair, repeatOf, halvesWith } from '../lib/relations.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, openClash, addPair, pairWord, pairAction, classTable, byExam, examPeriod, enrollHow, examWhen, hasExam } from '../components/offer.js';
 import { changeBanner } from '../components/changes.js';
@@ -53,7 +53,7 @@ export function mount(el, { D, store }) {
   }
   function another() { // a second or third schedule, beside the one on screen
     const x = store.schedOf(term), was = x.active, i = [0, 1, 2].find((k) => !shown().includes(k));
-    const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { y.list[was].open = true; Object.assign(y.list[i], { picks: [...picks], open: true }); y.active = i; });
+    const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { y.list[was].open = true; Object.assign(y.list[i], { picks: [...picks], open: true, ...(picks.length && y.list[was].out && { out: [...y.list[was].out] }) }); y.active = i; });
       toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo }); };
     dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is. You can switch between the two and compare them.'),
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
@@ -68,7 +68,7 @@ export function mount(el, { D, store }) {
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null; const needs = h('p.next-needs', { hidden: true }); // for a student with a long-term plan: what the degree still needs, once the rules are loaded
   const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'A semester takes 12 to 16 units, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
-  function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
+  function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; delete y.list[y.active].out; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
@@ -80,6 +80,17 @@ export function mount(el, { D, store }) {
       many && ['Rename', rename],
       many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
   });
+  // Classes marked "Not in" under Bidding count nowhere. They wait here, in one quiet line each, until the student replaces them or puts them back.
+  const missedBox = h('ul.next-missed', { role: 'list', 'aria-label': 'Not on this schedule' });
+  const mark = async (o, how, said) => { const r = await import('../lib/results.js'), undo = store.update('schedule', (s) => r[how](s, D, o, null)); toast(said, { label: 'Undo', onClick: undo }); if (!missedBox.contains(document.activeElement)) (missedBox.querySelector('button,a') ?? heading).focus({ preventScroll: true }); };
+  function paintMissed() {
+    const s = store.get(), x = store.schedOf(term), b = s.bids[term] ?? {}, all = (x.list[x.active].out ?? []).map((c) => D.offering.get(term + '-' + c)).filter(Boolean), half = (o) => /fieldwork/i.test(o.title) && all.some((y) => halvesWith(y, all).includes(o));
+    const l = all.filter((o) => !half(o) && !x.list[x.active].picks.includes(b.swap?.[o.crn])); missedBox.hidden = !l.length; // one that was replaced stands under Bidding only
+    mountIn(missedBox, l.map((o) => h('li', h('p', b.status?.[o.crn] === 'wait' ? 'Waitlisted: ' : 'Not in: ', h('button.offer-title', { type: 'button', 'data-f': 'm' + o.crn, onClick: () => openOffering(o, ctx) }, o.title), halvesWith(o, all).length > 0 && ' and its fieldwork'),
+      h('a', { href: '#/bid/' + o.crn, 'data-f': 'mr' + o.crn, 'aria-label': `Find a replacement for ${o.title}` }, 'Find a replacement'),
+      h('button.btn.link', { type: 'button', 'data-f': 'mb' + o.crn, 'aria-label': `Put back ${o.title}`, onClick: () => mark(o, 'setResult', `${o.title} is back on your schedule`) }, 'Put back'),
+      h('button.btn.icon-btn', { type: 'button', 'data-f': 'mx' + o.crn, 'aria-label': `Remove ${o.title} from this list`, onClick: () => mark(o, 'forget', `${o.title} removed`) }, icon('x')))));
+  }
   const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
   let allBad = false;
   function problems(mine, lost) { // only what is wrong and can be fixed here
@@ -122,9 +133,8 @@ export function mount(el, { D, store }) {
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length;
       mountIn(issues, rest > 0 ? bad.slice(0, 2) : bad, rest > 0 && h('li.is-more', h('button.btn.link', { type: 'button', onClick: () => { allBad = true; paint(); issues.querySelectorAll('li')[2].focus(); } }, `${rest} more`)));
       issues.querySelectorAll('li')[2]?.setAttribute('tabindex', '-1');
-      mineBox.hidden = !mine.length;
-      const rows = byExam(mine), when = examPeriod(mine);
-      mountIn(mineBox, mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })]);
+      const rows = byExam(mine), close = examDays(mine).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); paintMissed(); mineBox.hidden = !mine.length && missedBox.hidden; // exams at the same time are among the problems above
+      mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(rows, { D, store, tones: tones(mine), step: seat, onRemove: (o) => { const i = rows.indexOf(o); drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], missedBox]);
     }, () => heading);
     wk.set({ offerings: mine, empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }

@@ -37,10 +37,10 @@ export function openOffering(o, ctx) {
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach
     })
       .catch(() => mountIn(desc, h('p', 'The description did not load. ', h('button.btn.link', { type: 'button', onClick: () => { desc.tabIndex = -1; desc.focus({ preventScroll: true }); load(); } }, 'Try again'))));
-    const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
+    const add = next && h('button.btn.offer-main', { type: 'button', onClick: () => { if (side && !ctx.swap) return toggle(o, ctx); save(); close(); toggle(o, { ...ctx, said: true }); } }); // the panel stays, and its button says what happened
     const notes = h('ul.offer-notes'), who = h('p.offer-who', profLinks(o, D)), when = h('div.offer-when'), facts = h('ul.offer-facts', { role: 'list' }), past = h('section');
     const paint = () => {
-      if (add) paintAdd(add, o, store, nameOf(o, D), true);
+      if (add) paintAdd(add, o, store, nameOf(o, D), true, ctx.swap);
       const mine = next && picksIn(o, D, store).includes(o), pair = next ? missingPair(o, [...picksIn(o, D, store), o], D) : [], size = sizeOf(o, D), last = next && lastSize(o, D), badge = evals?.evalBadge(o), counts = (o.req ?? []).filter((r) => REQ[r] && !['nodrop', 'first', 'rg', 'remote'].includes(r)).map((r) => REQ[r]);
       const clash = mine ? picksIn(o, D, store).find((x) => x !== o && (x.g === o.g || clashesWith(o, [x]).length)) : null, list = [...notesOf(o, ctx, true), ...(pair.length ? [{ soft: true, text: `Taken together with its ${pairWord(pair)}${pair.length === 1 ? `, ${pair[0].title}` : ''}` }] : [])], many = units(o).replace('–', ' to '), at = o.m.length ? meets(o.m) : 'No set time';
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus

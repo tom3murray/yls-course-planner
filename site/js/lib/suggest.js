@@ -76,7 +76,7 @@ const wordsOf = (t) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >
 
 function problem(ctx) { // every class that may be used, as groups of sections: kept, planned, needed, on the student's list, or added by us
   const { D, term, state, keep, skip, c, who } = ctx, byG = new Map(), need = (k) => who.needs.some((x) => x.key === k), prefs = state.prefs?.profs ?? {};
-  for (const o of D.byTerm.get(term) ?? []) byG.has(o.g) ? byG.get(o.g).push(o) : byG.set(o.g, [o]);
+  for (const o of D.byTerm.get(term) ?? []) if (state.bids?.[term]?.status?.[o.crn] !== 'out') byG.has(o.g) ? byG.get(o.g).push(o) : byG.set(o.g, [o]);
   const make = (os, role, base, why) => { // one candidate: a section, with the other half of a clinic where there is one
     const o = os[0], us = withUnits(os, state.plan?.[term]), ids = os.flatMap((x) => x.prof.map((p) => profId(p, D))), sum = (f) => us.reduce((k, x) => k + f(x), 0), ev = evaluation(o, D), last = lastSize(o, D)?.n ?? 0, like = ids.some((x) => prefs[x] === 'like'), avoid = ids.some((x) => prefs[x] === 'avoid');
     const score = base + (ev ? Math.max(-10, Math.min(10, (ev.rating - 3.9) * 9)) - ((ev.work ?? 3) - 3) * 1.5 : 0) + (like ? 12 : 0) - (avoid ? 30 : 0) + ({ open: 2, limited: -1, permission: -14, clinic: -4 }[o.en] ?? 0) + Math.min(last, 120) / 40;

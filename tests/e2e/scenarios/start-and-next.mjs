@@ -98,6 +98,23 @@ export default {
     assert.equal((await ranks()).length, 0, 'no ranking after bidding'); assert.match(await s.page.locator('.bid-now').innerText(), /^Bidding is closed\. If you missed it, you can still add classes with open seats until /);
     assert.doesNotMatch(await mainText(s.page), /You are in/); await s.page.getByRole('button', { name: 'In', exact: true }).first().click(); assert.match(await mainText(s.page), /You are in \d/);
   },
+  async '"Not in" takes a clinic and its fieldwork off the schedule, and a replacement can be added and undone'(t) {
+    const clinic = nextOfferings.find((o) => o.en === 'clinic' && o.pair?.length === 1 && o.m.length && !/^Advanced/.test(o.title)), crim = nextOfferings.find((o) => /^Criminal Law and Admin/.test(o.title) && o.en === 'open'), s = await t.open({ state: on([clinic.crn, clinic.pair[0], crim.crn]) }), p = s.page;
+    await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto('bid'); assert.equal(await p.locator('.bid-result').count(), 2, 'a clinic is one row');
+    await p.getByRole('group', { name: 'Result for ' + clinic.title }).getByRole('button', { name: 'Not in' }).click(); assert.deepEqual(await picks(p), [crim.crn]); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Not in');
+    await t.nav(p, ''); assert.match(await p.locator('.next-sum').innerText(), new RegExp(`^${crim.u} units`)); assert.equal(await p.locator('.week-block').count(), crim.m.length); assert.match(await p.locator('.next-missed').innerText(), /Not in: .* and its fieldwork/);
+    await p.getByRole('button', { name: 'Put back' }).click(); await p.getByText('is back on your schedule').first().waitFor(); assert.equal((await picks(p)).length, 3); await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [crim.crn]);
+    await p.getByRole('link', { name: 'Find a replacement' }).click(); await t.ready(p); await p.waitForFunction((x) => document.activeElement?.textContent === x, clinic.title);
+    await p.locator('.bid-alts button', { hasText: 'Add' }).first().click(); assert.ok((await picks(p)).length > 1); assert.equal(await p.locator('.bid-alts').count(), 0); await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [crim.crn]);
+    await p.getByRole('button', { name: 'Remove ' + clinic.title }).click(); await t.nav(p, ''); assert.equal(await p.locator('.next-missed').isVisible(), false);
+  },
+  async 'another class at this time is a swap, without a clash note, and can be undone'(t) {
+    const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), ev = pick(/^Evidence$/), crim = pick(/^Criminal Law and Admin/), s = await t.open({ state: on([ev.crn, crim.crn]) }), p = s.page;
+    await s.goto('next/at-' + crim.crn); const row = p.locator('.crow').first(); assert.deepEqual([...new Set(await p.locator('.crow .cadd').allTextContents())], ['Swap']); assert.doesNotMatch(await p.locator('.cnote').allTextContents().then((l) => l.join()), /Clash/);
+    const color = async (x) => { await p.locator('.week-block').first().waitFor(); return p.locator(`.week-block[data-title="${x.title}"]`).first().evaluate((e) => e.className.match(/week-t\d/)[0]); };
+    await row.locator('.cadd').click(); await t.ready(p); assert.equal(new URL(p.url()).hash, '#/'); const now = await picks(p); assert.ok(now.length === 2 && now.includes(ev.crn) && !now.includes(crim.crn)); const was = await color(ev);
+    await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [ev.crn, crim.crn].sort()); await p.reload(); await t.ready(p); assert.equal(await color(ev), was, 'the same color after a reload');
+  },
   async 'two of my schedules can be compared and opened'(t) {
     const l = data.offerings.filter((o) => o.t === next && o.m.length), pick = (g) => l.find((o) => o.g === g).crn;
     const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [pick('evidence')] }, { name: 'B', picks: [pick('administrative-law')] }, { name: 'C', picks: [] }] } } } });

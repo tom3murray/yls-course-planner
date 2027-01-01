@@ -73,7 +73,7 @@ export default {
     if (await confirm.count()) await confirm.click();
     await b.page.waitForTimeout(300);
     const got = await stateOf(b.page), want = seeded();
-    for (const [term, x] of Object.entries(want.sched)) { const { g, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
+    for (const [term, x] of Object.entries(want.sched)) { const { g, c, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
     for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
   },
   async 'second visit works with the server gone'(t) {

@@ -36,6 +36,11 @@ export function missingPair(o, picks, D) {
   if (!o.pair?.length) return []; const have = new Set((picks ?? []).map((x) => x?.crn ?? x));
   return o.pair.some((c) => have.has(c)) ? [] : o.pair.map((c) => D.offering.get(`${o.t}-${c}`)).filter(Boolean);
 }
+/** The other half of o that is in `list` only because of it, so that it goes where o goes. */
+export function halvesWith(o, list) {
+  const pair = (a, b) => !!(a.pair?.includes(b.crn) || b.pair?.includes(a.crn));
+  return list.filter((x) => x.crn !== o.crn && pair(o, x) && !list.some((y) => y.crn !== o.crn && y.crn !== x.crn && pair(y, x)));
+}
 // Courses that change every time, and clinics that run on for more terms, may be taken again.
 const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)|workshop/i;
 const topic = (t) => t.toLowerCase().replace(/ (i|ii)$/, '').replace(/^(u\.s\.|the) /, '');
