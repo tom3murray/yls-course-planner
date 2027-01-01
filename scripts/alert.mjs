@@ -7,7 +7,8 @@
 // of two tests landed in spam, so the self-check, a timed run, also turns red: GitHub's emails about that reached the inbox each time. Updates are
 // started by a bot, and nobody gets an email about those, so they speak up only if the self-check has not for three days.
 // The issue itself is the memory. Marks in its text hold: cause, since (the problem began), grave (updates stand still since), told,
-// toldgrave, and again (the message was about the same problem a few days earlier, in an issue that was closed since).
+// toldgrave, about (what it concerns, if the reader says so), knows (what the messages so far were about), fresh (since when there is
+// something they were not about), and again (the message was about the same problem a few days earlier, in an issue that was closed since).
 // Uses the `gh` command with the workflow's own token (GH_TOKEN, GITHUB_REPOSITORY). RUN_URL links to the run.
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -17,6 +18,7 @@ import { say } from '../scraper/causes.mjs';
 export const TELL = [];
 const LABEL = 'catalog-update', DAY = 864e5, MARK = /\n*<!-- (\w+):(\S+) -->/g;
 const minor = (o) => o.ok || o.cause === 'tests'; // the course list itself is still updated
+const pack = (list) => [...new Set(list)].slice(-300).map(encodeURIComponent).join(','), unpack = (s) => (s ? s.split(',').map(decodeURIComponent) : []);
 const marks = (body) => Object.fromEntries([...(body ?? '').matchAll(MARK)].map((m) => [m[1], m[2]]));
 const withMarks = (body, m) => (body ?? '').replace(MARK, '') + '\n\n' + Object.entries(m).filter(([, v]) => v).map(([k, v]) => `<!-- ${k}:${v} -->`).join('\n');
 
@@ -33,12 +35,14 @@ export const issues = (gh, repo) => {
   };
 };
 const tell = (api, n, who, words) => { api.assign(n, who); api.comment(n, `${who.map((w) => '@' + w).join(' ')} ${words}`); };
-/** Tells the maintainer about the open issue if it is time: after `wait`, again when a minor problem has become a grave one, then monthly. */
+/** Tells the maintainer about the open issue if it is time: after `wait`, again when a minor problem has become a grave one or concerns
+ * something new, then monthly. */
 export function remind(api, issue, { who = TELL, wait = DAY, now = Date.now() } = {}) {
   const m = marks(issue.body), old = (t) => now - Date.parse(t), worse = m.told && m.grave && !m.toldgrave && old(m.grave) >= wait;
-  if (!(m.told ? worse || old(m.told) >= (m.again ? 7 : 30) * DAY : old(m.since ?? issue.created_at) >= wait)) return false;
-  tell(api, issue.number, who, `${issue.title}. ${m.since ? `This began on ${m.since.slice(0, 10)}. ` : ''}What to do is at the top of this issue.`);
-  api.edit(issue.number, { body: withMarks(issue.body, { ...m, again: '', told: new Date(now).toISOString(), toldgrave: m.grave && 1 }) }); // after the comment: if that fails, the next run tries again
+  const more = m.told && m.fresh && old(m.fresh) >= wait && old(m.told) >= 3 * DAY;
+  if (!(m.told ? worse || more || old(m.told) >= (m.again ? 7 : 30) * DAY : old(m.since ?? issue.created_at) >= wait)) return false;
+  tell(api, issue.number, who, `${issue.title}. ${m.since ? `This began on ${m.since.slice(0, 10)}. ` : ''}${more ? 'There is something new since the last message. ' : ''}What to do is at the top of this issue.`);
+  api.edit(issue.number, { body: withMarks(issue.body, { ...m, again: '', told: new Date(now).toISOString(), toldgrave: m.grave && 1, knows: pack([...unpack(m.knows), ...unpack(m.about)]), fresh: '' }) }); // after the comment: if that fails, the next run tries again
   return true;
 }
 /** outcome: {ok, cause, ...}; closes(cause): may this caller close it; wait: how long it stays silent. Returns what it did, and whether somebody was told. */
@@ -55,8 +59,9 @@ export function alert(outcome, api, { run, closes = () => true, who = TELL, wait
   // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the message about it
   // is not announced again before that week is over; it gets an issue of its own, because GitHub sends an email when a known one reopens.
   const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
-  if (p.told && p.cause === outcome.cause && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, again: 1 });
-  const body = withMarks(text(outcome, run), { ...before, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at }), title = outcome.title;
+  if (p.told && p.cause === outcome.cause && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, knows: p.knows, again: 1 });
+  const about = outcome.about ?? [], knows = new Set(unpack(before.knows)), news = before.told && about.some((x) => !knows.has(x));
+  const body = withMarks(text(outcome, run), { ...before, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), fresh: news ? before.fresh ?? at : '' }), title = outcome.title;
   const issue = old ? api.edit(old.number, { title, body, state: 'open' }) : api.open(title, body);
   return remind(api, { ...issue, title, body }, { who, wait, now }) ? { did: 'told the maintainer', told: true } : { did: open ? 'kept current' : 'opened, silent for now' };
 }
