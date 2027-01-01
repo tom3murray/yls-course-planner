@@ -5,10 +5,10 @@ import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
 import { picksOf } from './store.js';
 
 export const CATS = [
-  { id: 'limited', label: 'Limited enrollment', help: 'By default, filled by rank, then to final-year students first. A course description can set different rules.' },
-  { id: 'permission', label: 'Permission of the instructor', help: 'The instructor chooses. They may use your rank as a factor and may ask for extra materials.' },
-  { id: 'clinic', label: 'Clinic or practicum', help: 'If the instructor asks for materials, they choose and may use your rank. Otherwise seats go by rank, then to final-year students first.' },
-  { id: 'open', label: 'Open enrollment', help: 'These may still have a cap. They are filled after permission and clinic results.' },
+  { id: 'limited', label: 'Limited seats', help: 'By default, filled by rank, then to final-year students first. A course description can set different rules.' },
+  { id: 'permission', label: 'Professor’s permission', help: 'The professor chooses. They may use your rank as a factor and may ask for extra materials.' },
+  { id: 'clinic', label: 'Clinics', help: 'If the clinic asks for materials, it chooses and may use your rank. Otherwise seats go by rank, then to final-year students first.' },
+  { id: 'open', label: 'Open to anyone', help: 'These may still have a cap. They are filled after permission and clinic results.' },
 ];
 const S27 = 'https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf';
 const BULLETIN = 'https://law.yale.edu/study-law-yale/academic-calendar-resources/2026-2027-academic-calendar';
@@ -83,16 +83,16 @@ function gate(o, html) {
 }
 /** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
-/** wayIn in a few words, for a row of a list: "Applications closed, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
+/** wayIn in a few words, for a row of a list: "Bidding is over, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
 export function wayTag(o, html, today = yaleDay()) {
   if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id, early } = stageOf(o.t, today);
   if (open) return `Apply by ${date(open, FAR)}`; if (only) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
   if (early) return null; if (!asks) return ''; const own = ownDeadline(html, o.t);
-  return `${applied || own ? 'Applications closed' : 'Bidding is over'}${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'instructor'}`}`;
+  return `Bidding is over${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'professor'}`}`;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, today = yaleDay() } = {}) {
-  const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = clinic ? 'the clinic' : 'the instructor';
+  const { id, bid, add, results, early } = stageOf(o.t, today), own = ownDeadline(html, o.t), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = clinic ? 'the clinic' : 'the professor';
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return `Only for students who took the first half in ${from}.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
   if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding. Ask the clinic when it ${early ? '' : 'next '}takes applications.`;
@@ -100,12 +100,12 @@ export function wayIn(o, { D, html, today = yaleDay() } = {}) {
   if (early) {
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';
     const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid, bid.end)}.`;
-    return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Seats go mostly by the rank you give a class.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The instructor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The instructor chooses.'}`}`;
+    return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Seats go mostly by the rank you give a class.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
   }
   const over = own && own >= bid.end ? `Applications closed ${date(own, FAR)}.` : asks && applied ? `Applications closed with bidding, ${about(bid) ? '' : 'on '}${dayOf(bid, bid.end)}.` : id === 'review' ? `Bidding is over, and results come out ${results.approx ? '' : 'on '}${dayOf(results)}.` : 'Bidding is over.';
   const next = clinic && asks && nextChance(o, D), again = next && datesFor(next).find((x) => x.id === 'bidding'), later = !clinic || !asks || !D?.group?.get(o.g) ? '' : again ? ` The next chance is normally bidding for ${termLabel(next)}, ${spanOf(again)}.` : ' Ask the clinic when it next takes students.';
   if (id === 'done') return `Add/drop ended ${dayOf(add, add.end)}.${later}`;
-  if (asks) return `${over} Ask ${who} if a place is still free.${clinic ? later : ` You can add classes ${id === 'adddrop' ? `until ${dayOf(add, add.end)}` : `from ${spanOf(add)}`}.`}`;
+  if (asks) return `${over} Ask ${who} if a place is still free${clinic ? `.${later}` : `, then add it ${id === 'adddrop' ? `by ${dayOf(add, add.end)}` : `from ${spanOf(add)}`}.`}`;
   return `${over} You can add this class ${id === 'adddrop' ? `until ${dayOf(add, add.end)}` : `from ${spanOf(add)}`} if a seat is free${o.wl ? ', or join its waitlist' : ''}. YLS:Courses shows free seats after you sign in.`;
 }
 /** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
@@ -168,6 +168,6 @@ export function detectMaterials(text) {
 }
 export function listText(plan, termName) {
   const out = [`My YLS course selections, ${termName}`];
-  for (const c of plan) if (c.items.length) out.push('', c.label, ...c.items.map((o, i) => `${i + 1}. ${o.title} (${o.prof.join(', ') || 'instructor not posted'}), section ${o.sec}, CRN ${o.crn}`));
+  for (const c of plan) if (c.items.length) out.push('', c.label, ...c.items.map((o, i) => `${i + 1}. ${o.title} (${o.prof.join(', ') || 'professor not posted'}), section ${o.sec}, CRN ${o.crn}`));
   return out.join('\n');
 }

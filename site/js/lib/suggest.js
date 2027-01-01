@@ -43,7 +43,7 @@ export function aboutWords(word, offs, desc) {
     return n.every(Boolean) && side && n.reduce((a, b) => a + b) + side > 3 ? [{ o, n: side * 3 + n.reduce((a, b) => a + Math.min(b, 4), 0) }] : []; }).sort((a, b) => b.n - a.n).slice(0, 8).map((x) => x.o.crn);
 }
 /** Why a class cannot simply be added, in a few words. */
-export const askWords = (o) => (o.en === 'clinic' ? 'needs an application' : o.en === 'permission' ? 'needs permission' : 'has limited seats, and bidding is over');
+export const askWords = (o) => (o.en === 'clinic' ? 'needs an application' : o.en === 'permission' ? 'needs the professor’s permission' : 'has limited seats, and bidding is over');
 export const clock = (m) => (m === 720 ? 'noon' : time(m).replace(':00', ''));
 const overlap = (a, b) => (a.m ?? []).some((x) => (b.m ?? []).some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2]));
 const sideWork = /reading group|rdggrp|directed (research|reading)|supervised|fieldwork|workshop|independent|externship/i;
@@ -233,8 +233,8 @@ function report({ s, l }, ctx) {
   if (who.second && s.gr < 9) note(`Only ${n(s.gr, 'unit')} here can be graded, and your second term needs at least 9.`);
   for (const x of of(() => true)) for (const o of x.os) {
     const pre = x.role === 'plan' ? missingPre(o, state, D) : []; if (pre.length) note(`${o.title} usually needs ${D.group.get(o.g).preAny ? pre.map((g) => g.title).join(' or ') : list(pre.map((g) => g.title))} first.`);
-    if (o.en === 'limited') note(c.closed ? `${short(o)} has limited seats, and bidding is over. Look for a free seat.` : `${short(o)} has limited seats, given by bid rank, so keep a backup.`);
-    else if (o.en === 'permission') note(`${short(o)} needs permission, so keep a backup.`); else if (o.en === 'clinic' && o === x.o) note(c.closed ? `${short(o)} fills by application. Ask the clinic if you can still join.` : `${short(o)} fills by application, so keep a backup.`);
+    if (o.en === 'limited') note(c.closed ? `${short(o)} has limited seats, and bidding is over. Look for a free seat.` : `${short(o)} has limited seats, filled mostly by your rank in bidding, so keep a backup.`);
+    else if (o.en === 'permission') note(`${short(o)} needs the professor’s permission, so keep a backup.`); else if (o.en === 'clinic' && o === x.o) note(c.closed ? `${short(o)} fills by application. Ask the clinic if you can still join.` : `${short(o)} fills by application, so keep a backup.`);
     if (o === x.o && x.os.some((y) => y.req.includes('nodrop'))) note(`${short(o)} cannot be dropped once you enroll.`);
   }
   return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, exams: write ? s.ex : all, papers: write ? either.map((o) => o.crn) : [], free: freeDays(os), covers: meets.length, meets, line: says.join(' '), sizes: sizes.length > 1 ? [sizes[0], sizes.at(-1)] : null, top: s.top, core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
@@ -258,7 +258,7 @@ function tries(ctx) {
 const FROM = [660, 600, 540, null], dropLabel = (o) => `Do not keep ${short(o)}`;
 // Nothing fits: which single choice, changed as little as possible, is enough. Two together when no single one is.
 function loosen(ctx) {
-  const { c } = ctx, works = tries(ctx), ask = c.closed ? 'Include classes that are not open to everyone' : 'Include classes that need permission';
+  const { c } = ctx, works = tries(ctx), ask = c.closed ? 'Include classes that are not open to everyone' : 'Include classes that need the professor’s permission';
   const out = [], put = (label, patch, drop) => out.push({ label, ...(patch && { patch }), ...(drop && { drop }) });
   if (c.exams != null) for (const k of [1, 2, 3].map((x) => c.exams + x).filter((x) => x < 4).concat(null)) if (works({ exams: k })) { put(k == null ? 'Allow any number of exams' : `Allow ${n(k, 'exam')}`, { exams: k }); break; }
   for (const d of c.off) { const off = c.off.filter((x) => x !== d); if (works({ off })) put(`Allow classes on ${DAYS_LONG[d]}`, { off }); }
@@ -272,7 +272,7 @@ function loosen(ctx) {
   if (c.noPerm && works({ noPerm: false })) put(ask, { noPerm: false });
   for (const o of ctx.keep) if (out.length < 5 && works({}, [o.crn])) put(dropLabel(o), null, [o.crn]);
   if (!out.length) {
-    const all = [c.exams != null && [{ exams: null }, 'any number of exams'], c.off.length && [{ off: [] }, 'classes on any day'], c.from && [{ from: null }, 'classes at any hour'], (c.units[0] > 12 || c.units[1] < 16) && [{ units: [12, 16] }, '12 to 16 units'], c.size && [{ size: null }, 'graded classes of any size'], c.noPerm && [{ noPerm: false }, c.closed ? 'classes that are not open to everyone' : 'classes that need permission']].filter(Boolean);
+    const all = [c.exams != null && [{ exams: null }, 'any number of exams'], c.off.length && [{ off: [] }, 'classes on any day'], c.from && [{ from: null }, 'classes at any hour'], (c.units[0] > 12 || c.units[1] < 16) && [{ units: [12, 16] }, '12 to 16 units'], c.size && [{ size: null }, 'graded classes of any size'], c.noPerm && [{ noPerm: false }, c.closed ? 'classes that are not open to everyone' : 'classes that need the professor’s permission']].filter(Boolean);
     all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (out.length < 2 && works({ ...a[0], ...b[0] })) put(`Allow ${a[1]} and ${b[1]}`, { ...a[0], ...b[0] }); }));
   }
   if (!out.length) { const open = { units: [12, 16], exams: null, off: [], from: null, size: null, noPerm: false }; works(open) ? put('Clear these wishes', open) : ctx.keep.length && put('Start without the classes I have', open, ctx.keep.map((o) => o.crn)); }

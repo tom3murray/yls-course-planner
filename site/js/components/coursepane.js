@@ -17,8 +17,8 @@ import * as P from '../lib/planops.js';
 
 const NAMES = { ...P.SEASON, either: 'Fall or spring' };
 const most = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; }; // of equals the first, so lists go newest first
-/** "open enrollment", and the seats of a class. */
-export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en] ? `${ENROLL[en].toLowerCase()} enrollment` : ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
+/** "open to anyone", and the seats of a class. */
+export const enrollWords = (en) => (en === 'clinic' ? '' : ENROLL[en]?.toLowerCase() ?? ''), seatsOf = (o, D) => sizeOf(o, D)?.cap ?? null;
 /** What the course usually is, in a line or two: "Usually 4 units, exam. At most 40% get Honors." full: with how one enrolls and the seats, for the course page, whose past classes then say only what was different. */
 export const usualLine = (g, D) => usualOf(g, D).text;
 export function usualOf(g, D, full) { // -> {text, units, work, en, cap, honors}
@@ -28,9 +28,9 @@ export function usualOf(g, D, full) { // -> {text, units, work, en, cap, honors}
   return { units: u?.replace('–', ' to '), work, en, seats, honors: cap, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), cap !== 'Credit/fail' && cap].filter(Boolean).join('. ') + '.' };
 }
 
-/** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the instructor’s permission. You cannot drop it once you enroll." '' when nothing is special.
+/** How to get into a class, and whether one can get out again, for the pane and the course page: "Needs the professor’s permission. You cannot drop it once you enroll." '' when nothing is special.
  *  how: what a clinic's description says of it (howIn in components/offer.js). */
-export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permission' ? 'Needs the instructor’s permission' : o.en === 'clinic' && how, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !g.yl && YEARLONG, sameNeed(g, D)].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
+export const rulesLine = (o, g, D, how = '') => { const l = [o.en === 'permission' ? 'Needs the professor’s permission' : o.en === 'clinic' && how, o.req.includes('nodrop') && 'You cannot drop it once you enroll', o.yl && !g.yl && YEARLONG, sameNeed(g, D)].filter(Boolean); return l.length ? l.join('. ') + '.' : ''; };
 /** Torts and Regulation beside Torts and Regulation I: needWords() in lib/relations.js. */
 export const sameNeed = (g, D) => needWords(g, read(), D);
 /** What to expect of the next fall and spring that the catalog does not reach, in one line: "Our estimate: likely in Fall 2027 with Jolls, and in Spring 2028 with Parrillo." '' for a course that was divided, since its parts go on. */

@@ -47,8 +47,8 @@ test('what to do next for a class that is not open to all, by the time of year',
   const at = (id) => ({ id, dates: [{ id: 'adddrop', start: '2027-01-14', end: '2027-01-26' }] }), say = (en, id, how) => nextFor(o({ crn: '1', en }), at(id), how);
   assert.equal(say('open', 'bidding'), ''); assert.equal(say('limited', 'done'), ''); assert.equal(say('limited', 'bidding'), 'Seats are limited, so rank it high when you bid.');
   assert.equal(say('limited', 'results'), 'Bidding is over. Add it on Yale Hub from January 14 if a seat is free.');
-  assert.equal(say('permission', 'results'), 'Bidding is over. Ask the instructor if a place is still free.'); assert.equal(say('permission', 'before'), 'Ask the instructor for permission and rank it when you bid.');
-  assert.equal(say('clinic', 'bidding', 'Permission and application'), 'Ask the instructor for permission, with an application, and rank it when you bid.'); assert.equal(say('clinic', 'adddrop', 'Application'), 'Bidding is over. Ask the clinic if a place is still free.'); assert.equal(say('clinic', 'bidding', 'See YLS:Courses'), 'Its description on YLS:Courses says how to apply.');
+  assert.equal(say('permission', 'results'), 'Bidding is over. Ask the professor if a place is still free.'); assert.equal(say('permission', 'before'), 'Ask the professor for permission and rank it when you bid.');
+  assert.equal(say('clinic', 'bidding', 'Permission and application'), 'Ask the professor for permission, with an application, and rank it when you bid.'); assert.equal(say('clinic', 'adddrop', 'Application'), 'Bidding is over. Ask the clinic if a place is still free.'); assert.equal(say('clinic', 'bidding', 'Ask the clinic'), 'Its description says how to apply.');
 });
 test('a link can ask for one filter', () => {
   assert.deepEqual(askedFor('pr'), { req: ['pr'] }); assert.deepEqual(askedFor('writing'), { work: ['noexam'] }); assert.equal(askedFor('junk'), null); assert.equal(askedFor(undefined), null);
@@ -56,8 +56,8 @@ test('a link can ask for one filter', () => {
 test('titles sort without a leading article', () => assert.deepEqual(byTitle([o({ crn: '1', title: 'The Zoo' }), o({ crn: '2', title: 'A Bar' }), o({ crn: '3', title: 'Cat' })]).map((x) => x.crn), ['2', '3', '1']));
 test('add-on listings come after ordinary classes', () => assert.deepEqual(byTitle([o({ crn: '1', title: 'Aid Clinic: Fieldwork' }), o({ crn: '2', title: 'Bail: Directed Research' }), o({ crn: '3', title: 'Zoning' }), o({ crn: '4', title: 'Advanced Aid Clinic', m: [] })]).map((x) => x.crn), ['3', '4', '1', '2']));
 test('how to get into a clinic, from its description', () => {
-  assert.equal(howIn('Permission of the instructors required.'), 'Needs the instructor’s permission'); assert.equal(howIn('Permission of the instructors is not required.'), 'See YLS:Courses for how to enroll');
-  assert.equal(howIn('Permission of the instructor required. Students should submit a brief statement of interest.'), 'Needs the instructor’s permission and an application'); assert.equal(howIn(undefined), 'See YLS:Courses for how to enroll');
+  assert.equal(howIn('Permission of the instructors required.'), 'Needs the professor’s permission'); assert.equal(howIn('Permission of the instructors is not required.'), 'Ask the clinic how to enroll');
+  assert.equal(howIn('Permission of the instructor required. Students should submit a brief statement of interest.'), 'Needs the professor’s permission and an application'); assert.equal(howIn(undefined), 'Ask the clinic how to enroll');
 });
 test('Honors limit in the shared words', () => {
   const w = (x, s) => honorsWords(o({ crn: '1', ...x }), s);
@@ -114,5 +114,5 @@ test('a clinic with its fieldwork is one line, with both halves added up', () =>
 test('how to enroll: a clinic is judged by the words its row shows', () => {
   const c = { id: 'c', en: 'clinic', title: 'X Clinic', u: 4, m: [], req: [] }, f = (...en) => ({ ...NONE, en }), by = (how) => ({ ways: (o) => waysIn(o, how) });
   assert.equal(keeps(c, f('permission'), by('Permission and application')), true); assert.equal(keeps(c, f('application'), by('Permission and application')), true); assert.equal(keeps(c, f('permission'), by('Application')), false);
-  assert.equal(waysIn(c, 'See YLS:Courses'), null); assert.equal(keeps(c, f('open', 'limited', 'permission', 'application'), by('See YLS:Courses')), false); assert.deepEqual(waysIn({ en: 'limited' }), ['limited']);
+  assert.equal(waysIn(c, 'Ask the clinic'), null); assert.equal(keeps(c, f('open', 'limited', 'permission', 'application'), by('Ask the clinic')), false); assert.deepEqual(waysIn({ en: 'limited' }), ['limited']);
 });

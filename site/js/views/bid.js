@@ -1,4 +1,5 @@
 // Bidding and add/drop: what to do now and by when. Until bidding closes, a ranked list; after that, results and add/drop.
+import { term as term_ } from '../components/term.js';
 import * as dom from '../lib/dom.js';
 import { h, icon, toast, dialog, mountIn } from '../lib/dom.js';
 import { loadChanges } from '../lib/changes.js';
@@ -18,8 +19,8 @@ const day = (x, iso = x.start) => (x.approx ? 'about ' + date(iso, far) : date(i
 /** What to do now and by when: {text, more, used: ids of the dates it already gives}. */
 export function nowText(phase, name, today) {
   const at = (id) => phase.dates.find((x) => x.id === id), bid = at('bidding'), add = at('adddrop'), confirm = at('confirm');
-  const rules = 'You add and drop classes on Yale Hub. YLS:Courses shows free seats after you sign in. This site cannot.', waitlist = 'If you are on a waitlist, answer any offer you get.';
-  const closed = `You can add ${name} classes with free seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}. Bidding is over.`;
+  const rules = 'You add and drop classes on Yale Hub. YLS:Courses, the official catalog, shows free seats after you sign in.', waitlist = 'On a waitlist, answer any offer you get.';
+  const closed = `You can add ${name} classes with free seats ${phase.id === 'adddrop' ? 'until' : `from ${day(add)} to`} ${day(add, add.end)}. Bidding, when students rank the classes they want, is over.`;
   switch (phase.id) {
     case 'before': return { text: `Put your ${name} classes in order, then submit them on YLS:Courses from ${day(bid)} to ${day(bid, bid.end)}.`, more: 'That is bidding: you rank the classes you want, and where seats are limited your rank counts.', used: ['bidding'] };
     case 'bidding': return { text: `Submit your ranked list on YLS:Courses by ${day(bid, bid.end)}.`, more: 'You cannot change your cart after you submit it, and a cart you do not submit is not considered.', used: ['bidding'] };
@@ -41,7 +42,8 @@ export function mount(el, { D, store, params = [] }) {
   const span = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`), word = (t) => (t.hi === 1 ? 'unit' : 'units');
   const edit = (what, fn) => store.update(what, (s) => { const b = bidsOf(s, term); fn(b); s.bids[term] = b; });
   const link = (o) => h('button.offer-title.bid-title', { type: 'button', 'data-key': 'open' + o.crn, onClick: () => openOffering(o, { D, store }) }, o.title);
-  const facts = (o, more) => [h('p', andList(o.prof) || 'Professor not posted'), h('p.small.muted', [meets(o.m), units(o), 'CRN ' + o.crn, o.req.includes('nodrop') && 'cannot be dropped', more].filter(Boolean).join(', '))];
+  let named = false; const crn = () => (named ? 'CRN' : ((named = true), term_('crn', 'CRN'))); // explained once, in the first row
+  const facts = (o, more) => [h('p', andList(o.prof) || 'Professor not posted'), h('p.small.muted', `${[meets(o.m), units(o)].join(', ')}, `, crn(), ` ${[o.crn, o.req.includes('nodrop') && 'cannot be dropped', more].filter(Boolean).join(', ')}`)];
   const warn = (text) => h('p.bid-warn', icon('warn'), h('span', text));
 
   // Move one choice, keep the keyboard where it was and say where the course landed.
@@ -94,7 +96,7 @@ export function mount(el, { D, store, params = [] }) {
     const undoable = (text, fn, next) => { const undo = store.update('schedule', fn); toast(text, { label: 'Undo', onClick: undo }); if (!root.contains(document.activeElement) || document.activeElement.localName === 'h1') (at(next) ?? root.querySelector('h1')).focus({ preventScroll: true }); };
     const other = (x) => h('p.small.muted', `${/fieldwork/i.test(x.title) ? 'With its fieldwork' : 'With its seminar'}, ${[x.m.length && meets(x.m), units(x)].filter(Boolean).join(', ')}`);
     return h('section', h('h2', `Your ${name} classes`),
-      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'If you bid for these, mark the result. “Not in” takes a class off your schedule and lists what still fits.'),
+      t.count > 0 ? h('p', `You are in ${span(t)} ${word(t)} so far.`) : marks && !live.some((o) => b.status[o.crn]) && h('p', 'If you bid for these, mark the result. “Not in” shows what still fits instead.'),
       marks && conflicts(mine).map(([x, y]) => h('p.bid-warn', icon('warn'), h('span', `${x.title} and ${y.title} meet at the same time. `, h('button.btn.link', { type: 'button', 'data-key': `clash${x.crn}/${y.crn}`, onClick: () => openClash(x, y, { D, store, term }) }, 'Choose one')))),
       h('ul.bid-list', live.map((o) => {
         const st = marks && b.status[o.crn], lost = st === 'wait' || st === 'out', now = lost && standIn(o, s, D), alts = lost && !now ? replacements({ D, state: s, target: o }) : [], does = st === 'wait' && on.has(o.crn) ? 'Swap' : 'Add';
@@ -104,7 +106,7 @@ export function mount(el, { D, store, params = [] }) {
           lost && !now && h('div.bid-alts', h('h3', 'Replacements that still fit'),
             !alts.length ? h('p.small.muted', 'No open class or open waitlist fits with the rest of your schedule.')
               : h('ul', alts.map(({ o: a, also, counts }) => h('li', h('div.grow', link(a), h('p', andList(a.prof) || 'Professor not posted'),
-                h('p.small.muted', [meets(a.m) || 'No set time', units(a), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open enrollment' : a.wl ? 'waitlist open' : a.en === 'clinic' ? 'ask the clinic if it has room' : a.en === 'permission' ? 'needs permission' : 'limited enrollment', counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
+                h('p.small.muted', [meets(a.m) || 'No set time', units(a), ((l) => l && sizeWords({ ...l, was: '', newer: null }))(lastSize(a, D)), a.en === 'open' ? 'open to anyone' : a.wl ? 'waitlist open' : a.en === 'clinic' ? 'ask the clinic if it has room' : a.en === 'permission' ? 'needs the professor’s permission' : 'limited seats', counts.length && `counts toward ${andList(counts.map((x) => x[0].toLowerCase() + x.slice(1).replace(/ \(.*/, '')))}`].filter(Boolean).join(', ')), also.map(other)),
                 h('button.btn', { type: 'button', 'data-key': 'add' + a.crn, 'aria-label': does === 'Swap' ? `Swap ${o.title} for ${a.title}` : `Add ${a.title} to my schedule`, onClick: () => undoable(does === 'Swap' ? `${o.title} swapped for ${a.title}` : `${a.title} added to your schedule`, (x) => replace(x, D, o, [a, ...also]), st + o.crn) }, does))))));
       })));
   }
@@ -119,6 +121,7 @@ export function mount(el, { D, store, params = [] }) {
     ];
   }
   function render() {
+    named = false;
     const s = store.get(), had = root.contains(document.activeElement), key = document.activeElement?.dataset?.key, lost = cancelled(D, s, term);
     const today = yaleDay(), phase = phaseFor(term, today), now = nowText(phase, name, today), early = ['before', 'bidding'].includes(phase.id);
     const list = candidates(D, s, term).filter((o) => early || s.bids[term]?.status?.[o.crn] || store.picksOf(term, undefined, s).includes(String(o.crn))); // once bidding is over, a course one only wants to take is not one of “your classes”
@@ -134,7 +137,7 @@ export function mount(el, { D, store, params = [] }) {
         : early ? ranking(s, list) : results(s, list, phase.id !== 'review')),
       h('section.panel', h('h2', 'Later dates'), h('ul.bid-dates',
         dates.map((x) => h('li', `${x.label}: ${day(x)}${x.end ? ` to ${date(x.end, x.approx ? far : near)}` : ''}`)),
-        !open && h('li', `Bidding for ${termLabel(follow)}, when you rank classes and apply to clinics: ${day(next)} to ${date(next.end, far)}`, guess())),
+        !open && h('li', `Bidding for ${termLabel(follow)}, clinics included: ${day(next)} to ${date(next.end, far)}`, guess())),
       h('p.small.muted.bid-end', phase.dates[0].source.startsWith('http') ? ['Before you act, check the Registrar’s ', h('a', { href: phase.dates[0].source, target: '_blank', rel: 'noopener' }, 'course selection slides'), '.'] : 'Before you act, check the dates with the Registrar.'))));
     if (had) (root.querySelector(`[data-key="${key}"]:not(:disabled)`) ?? root.querySelector('h1')).focus({ preventScroll: true }); // the heading has it when the page opens, and the descriptions arrive after that
   }

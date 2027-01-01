@@ -45,18 +45,18 @@ function wantTexts(D) {
 export const textOf = (o) => texts?.[o.crn];
 export function howIn(html) {
   const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
-  return perm ? `Needs the instructor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'See YLS:Courses for how to enroll';
+  return perm ? `Needs the professor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'Ask the clinic how to enroll';
 }
-/** How to enroll, short enough for a table: "Limited", "Permission and application". */
+/** How to enroll, short enough for a table: "Limited seats", "Permission and application". */
 export function enrollHow(o, html = texts?.[o.crn]) {
   if (o.en !== 'clinic') return ENROLL[o.en] ?? '';
   if (html === undefined && !texts) return ENROLL.clinic;
-  const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'See YLS:Courses';
+  const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'Ask the clinic';
 }
 /** What stands between a student and a seat, for the classes on a schedule. '' when the class is open to all, or while a clinic's description is still loading. */
 export function needWords(o, html = texts?.[o.crn]) {
-  if (o.en === 'permission') return 'Needs permission'; if (o.en === 'limited') return 'Limited enrollment'; if (o.en !== 'clinic' || (html === undefined && !texts)) return '';
-  const how = howIn(html); return /^See/.test(how) ? how : how.replace('the instructor’s ', '');
+  if (o.en === 'permission') return 'Needs the professor’s permission'; if (o.en === 'limited') return 'Limited seats'; if (o.en !== 'clinic' || (html === undefined && !texts)) return '';
+  return howIn(html);
 }
 
 export const preText = (o, l, D) => `Usually needs ${(D.group.get(o.g)?.preAny ? l.map((g) => g.title).join(' or ') : andList(l.map((g) => g.title)))} first`;
@@ -113,9 +113,9 @@ export function nextFor(o, { id, dates }, how = enrollHow(o), own = null) {
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
   const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
   if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`} if a seat is free.`;
-  if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the instructor'} if a place is still free.`;
+  if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the professor'} if a place is still free.`;
   const permission = /permission/i.test(how), apply = /application/i.test(how);
-  return permission || apply ? `${permission ? `Ask the instructor for permission${apply ? ', with an application,' : ''}` : 'Send the instructor an application'} and rank it when you bid.` : 'Its description on YLS:Courses says how to apply.';
+  return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';
 }
 /** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes after an answer. */
 function askUnits(o, ctx, more, then) {
@@ -190,7 +190,7 @@ export function classTable(list, { D, store, tones, onRemove, step, chosen, labe
   wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
   return h('ul.classes', { role: 'list', 'aria-label': label }, asLines(list, D).map((o) => {
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
-    const how = [two && 'Seminar and fieldwork', ['permission', 'limited'].includes(o.en) && needWords(o), whole.req.includes('nodrop') && 'cannot drop once enrolled'].filter(Boolean).join(', ');
+    const how = [two && 'Seminar and fieldwork', ['permission', 'limited'].includes(o.en) && needWords(o), whole.req.includes('nodrop') && 'cannot be dropped'].filter(Boolean).join(', ');
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
       h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '' : ', no set time'), h('span.classes-crn', `. CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), how && h('p.classes-how', how[0].toUpperCase() + how.slice(1))),

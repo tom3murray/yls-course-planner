@@ -43,6 +43,6 @@ export function mount(el, { D, params }) {
     if (held) [...box.querySelectorAll('a')].find((a) => a.getAttribute('href') === held)?.focus({ preventScroll: true });
   }
   ahead(); loadSizes().then((ok) => { if (ok && box.isConnected) ahead(); }).catch(() => {});
-  el.append(h('div.page.prof-page', back, h('h1', p.name),
+  el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
     box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), profTable(p, { D }), printedBy(D)));
 }

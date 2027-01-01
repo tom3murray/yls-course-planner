@@ -31,7 +31,7 @@ export function reopened(was, now) {
   const old = new Map(was.map((i) => [i.id, i])), lost = now.filter((i) => MAIN.concat('graded2').includes(i.id) && i.status === 'short' && !['short', undefined].includes(old.get(i.id)?.status)), ccc = now.find((i) => i.id === 'ccc'), wd = now.find((i) => i.id === 'writingdeadline');
   const due = ccc?.status === 'short' && ccc.by && (lost.includes(ccc) || ccc.by < (old.get('ccc')?.by ?? '9')) ? `${nameOf(ccc)} is due by ${FIRST(ccc)}.` : wd?.status === 'short' && wd.end && old.get(wd.id)?.status !== 'short' ? `Your first paper is due by ${wd.due}.` : '';
   const e = now.find((i) => i.id === 'exp'), e0 = old.get('exp'), less = e?.status === 'short' && e0?.status === 'short' && e.have + e.planned < e0.have + e0.planned && `${nameOf(e)}: ${e.need - e.have - e.planned} more needed.`; // open before, and now further away
-  const names = lost.filter((i) => i !== ccc || !due).map(nameOf); return [names.length && `Open again: ${andList(names)}.`, less, due].filter(Boolean).join(' ');
+  const names = lost.filter((i) => i !== ccc || !due).map(nameOf); return [names.length && `No longer met: ${andList(names)}.`, less, due].filter(Boolean).join(' ');
 }
 /** A rule under "Other rules", in a few words: whether it is met, and by how much. "Met: 12 units, 9 needed". */
 export function ruleText(i) {
@@ -46,7 +46,7 @@ export function missing(i) {
   if (i.status === 'over') return `${n} units, only ${i.need} count`; if (i.status !== 'short') return '';
   if (i.id === 'writingdeadline') return i.end ? `Planned for ${termLabel(i.end)}, due by ${i.due}` : `Due by ${i.due}`;
   if (i.id === 'graded2' && i.over) return `Add another ${termLabel(i.term)} course`;
-  if (i.id === 'ccc') return i.missed ? 'Was due by your first clinic' : !i.by ? 'One more course' : i.courses?.length ? `Planned after ${FIRST(i)}, and due by then` : `One more course, by ${FIRST(i)}`;
+  if (i.id === 'ccc') return i.missed ? 'Was due by your first clinic' : !i.by ? 'One course on working across cultures' : i.courses?.length ? `Planned after ${FIRST(i)}, and due by then` : `One more course, by ${FIRST(i)}`;
   return { crim: i.fit === 'either' ? 'The one you have not taken' : 'One course', torts: 'One course', pr: 'One ethics course, 2 units or more', saw: !n && `One graded paper, 3 units${i.until ? `, by the end of ${i.until}` : ''}`, sp: !n && `One more paper, 2 units${i.until ? `, by the end of ${i.until}` : ''}` }[i.id] || more;
 }
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
@@ -99,7 +99,7 @@ export function summary({ units: u, open, rest, low }) {
 const settledRow = (i) => ['done', 'ontrack'].includes(i.status) && !i.check && !i.word && !i.ask && !i.unsure;
 
 // A rule of this term in its own words: how many graded units there are so far, and that the required course can wait.
-const nowWords = (i, second) => { const n = i.have + i.planned, open = i.status === 'short'; return !second ? {} : i.id === 'graded2' ? { label: `At least ${i.need} graded units`, note: !open ? '' : n ? `${n} so far, ${i.need - n} more` : 'Not credit/fail' } : ['crim', 'torts'].includes(i.id) && open ? { note: 'Now or in a later term' } : {}; };
+const nowWords = (i, second) => { const n = i.have + i.planned, open = i.status === 'short'; return !second ? {} : i.id === 'graded2' ? { label: `At least ${i.need} graded units`, note: !open ? '' : n ? `${n} so far, ${i.need - n} more` : 'Not credit/fail' } : ['crim', 'torts'].includes(i.id) && open ? { note: 'Now or later' } : {}; };
 // What to show for a state. rows: the checklist, in order; `sub` is the date a paper must meet and `urgent` marks a missing item with little time left.
 // papers: {text, late}, the same date in one line for under the two papers, which stand together. Null when no date is ahead, or one is met.
 // left, totals, over, settled: every item is in exactly one. Pure, so tests can read it.

@@ -27,7 +27,7 @@ function row(x, { D, multi, rated, slugs, loading, prof }) {
     cell('past-units', units(o).replace(/ units?$/, ''), extra(o.u === 1 && !o.u2 ? ' unit' : ' units')),
     cell('past-meets', o.m.length ? meets(o.m).split('; ').map((p, i, l) => [i ? ' ' : '', h('span', p + (i < l.length - 1 ? ';' : ''))]) : quiet('No set time')),
     cell('past-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None')] : workWords(o)),
-    cell('past-type', ENROLL[o.en] ?? o.en, o.en !== 'clinic' && extra(' enrollment')),
+    cell('past-type', ENROLL[o.en] ?? o.en),
     cell('past-limit', extra('Honors limit: '), /^(Not |None|Credit)/.test(limit) ? quiet(limit) : limit),
     n != null || wait ? h('td.past-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('past-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
     cell('past-cap' + (cap || (n == null && !wait) ? '' : '.is-none'), wait && !cap ? '' : cap ? [String(cap), extra(cap === 1 ? ' seat' : ' seats')] : [extra('Seats: '), quiet('Not posted')]),
@@ -58,7 +58,7 @@ function table(offerings, { D, label, prof }) {
   const el = h('course-offered.past' + (prof ? '.past-by-class' : '')); let all = list.length <= SHOWN + SPARE;
   el.draw = () => {
     const rated = evalsLoaded() && list.some((o) => evalFor(o)?.rating != null), focus = el.contains(document.activeElement);
-    const heads = [...(prof ? [['Class'], ['Term']] : [['Term'], ['Professor']]), ['Units', 'past-units'], ['Meets'], ['Exam or paper'], ['Enrollment type'], ['Honors limit'], ['Enrolled', 'past-n'], ['Seats', 'past-cap'], rated && ['Rating', 'past-rate', 'Professor rating from student evaluations, out of 5']].filter(Boolean);
+    const heads = [...(prof ? [['Class'], ['Term']] : [['Term'], ['Professor']]), ['Units', 'past-units'], ['Meets'], ['Exam or paper'], ['How to enroll'], ['Honors limit'], ['Enrolled', 'past-n'], ['Seats', 'past-cap'], rated && ['Rating', 'past-rate', 'Professor rating from student evaluations, out of 5']].filter(Boolean);
     mountIn(el,
       h('table', { role: 'table', 'aria-label': label },
         h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map(([t, c, title]) => h('th', { role: 'columnheader', scope: 'col', class: c, title }, t)))),

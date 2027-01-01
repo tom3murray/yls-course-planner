@@ -4,7 +4,7 @@ import { clashesWith, examIssues } from './schedule.js';
 import { halvesWith } from './relations.js';
 
 export const NONE = { q: '', fit: false, plan: false, off: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
-export const COUNTS = { exp: 'Experiential', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural', crim: 'Criminal law' };
+export const COUNTS = { exp: 'Experiential (hands-on)', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural competency', crim: 'Criminal Law' };
 // A link from another page can ask for one thing, such as #/next/pr.
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));

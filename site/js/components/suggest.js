@@ -1,4 +1,5 @@
 // The schedule builder's dialog (openScheduleBuilder), and the small week it shares with Compare.
+import { explain } from './term.js';
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
 import { DAYS, DAYS_LONG, GRADE, lastName, meets, termLabel, time, yaleDay, units as unitText } from '../lib/format.js';
 import { buildSchedules, openWith, isFull, goalFor, aboutWords, groupsOf, askWords, clock, sizeClass, UNITS, LARGE, SMALL } from '../lib/suggest.js';
@@ -93,14 +94,14 @@ export function openScheduleBuilder({ D, store }) {
   const fact = (n, text) => h('div', h('strong', String(n)), ` ${text}`);
   function card(r, i, rs) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join());
-    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, r.label),
+    return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
       h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), fact(r.exams || 'No', r.exams === 1 ? 'exam' : 'exams'), r.sizes && fact(r.sizes[0] === r.sizes[1] ? r.sizes[0] : r.sizes.join(' to '), 'enrolled last time')),
-      r.line && h('p.sg-line', r.line)), miniWeek(os, { times: true, free: true, color }),
+      r.line && h('p.sg-line', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // Every class has its facts in the same places: units, exam or paper and grading on the right, the rest on the left.
       h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.map((o) => { const s = lastSize(o, D), own = mine.includes(o.crn); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', pair([title(o), ' ', h('span', who(o))], unitText(o).replace('–', ' to ')), pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper, by your choice' : day(o)),
         pair(s ? [h('span', sizeWords({ ...s, was: '', newer: null })), o.cap && h('span', `${n(o.cap, 'seat')} in ${termLabel(term)}`)] : sizeText(o, D) || 'Class size not known', now.includes(o.crn) ? 'Your class' : GRADE[o.gm]?.replace(' only', '') ?? 'Grading not stated'),
-        o.u2 && pair(`Counted as ${n(withUnits([o], chosen)[0].u, 'unit')}`), own && !now.includes(o.crn) && pair(`Another section than on your schedule${o.en === 'permission' ? '. Needs permission' : ''}`))); })),
+        o.u2 && pair(`Counted as ${n(withUnits([o], chosen)[0].u, 'unit')}`), own && !now.includes(o.crn) && pair(`Another section than on your schedule${o.en === 'permission' ? '. Needs the professor’s permission' : ''}`))); })),
       r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
       h('div.sg-use', saved != null ? h('p.sg-saved', { tabindex: '-1', 'data-f': 'use' + i }, icon('check'), `Saved as ${label(saved)}`) : h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${label(at)} with this` : at === x.active ? 'Use this schedule' : `Save as ${label(at)}`))));
   }

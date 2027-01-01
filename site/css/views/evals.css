@@ -1,9 +1,8 @@
-/* Ratings, and the evaluations panel (components/evals.js) */
+/* Ratings and links to evaluations (components/evals.js) */
 .evals-badge{white-space:normal;position:relative}
 .evals-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .data section{margin-top:var(--s6)}.data section:empty{display:none}.data h1{margin-bottom:0}.data h2:focus{outline:0}
 .data-wipe{margin:var(--s5) 0 0}.data-wipe .btn.link{padding:0;color:var(--muted)}
-.evals-say{color:var(--accent);margin:0 0 var(--s3)}.evals-say.is-busy{color:var(--muted)}.evals-say[hidden]{display:none}
 /* Links to Yale's page of one class */
 .evals-line{color:var(--muted);margin:0}.course .evals-line{font-size:15px;margin:var(--s4) 0 0;max-width:none}.offer-facts .evals-line{max-width:none}
 .evals>.input{max-width:520px;margin:var(--s2) 0 var(--s3)}.evals-found h2{font-size:16px;margin:var(--s4) 0 var(--s1)}.evals-row{padding:var(--s3) 0;border-top:1px solid var(--line)}.evals-row h3{font-size:16px;margin:0}
@@ -11,6 +10,4 @@
 @media(min-width:761px){.evals-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:var(--s5)}.evals-row h3{padding-top:4px}}
 @media(max-width:760px),(pointer:coarse){.evals-row ul{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.evals-row li{padding:0}.evals .evals-row.evals-row li a{margin-block:0}.evals-row small{margin:-10px 0 8px}}
 .evals-after{margin-top:var(--s4)}
-.evals-how{margin-top:var(--s4);max-width:68ch}.evals-how summary{cursor:pointer;color:var(--link);min-height:44px;padding-block:10px}
-.evals-how ol{margin:0 0 var(--s3);padding-left:22px;display:grid;gap:var(--s2)}
-.evals-sample{margin:0 0 var(--s4);padding:var(--s3) var(--s4);border:1px dashed var(--edge);border-radius:var(--r)}.evals-sample[hidden]{display:none}.evals-sample figcaption{font-size:14px;color:var(--muted);margin-bottom:var(--s1)}.evals-sample p{margin:0 0 var(--s1)}
+.evals-have{margin-top:var(--s4)}.evals-have .btn.link{min-height:0;padding:0;display:inline}

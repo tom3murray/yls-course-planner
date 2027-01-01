@@ -1,6 +1,6 @@
-import { h, mountIn, toast } from '../lib/dom.js';
-import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, importFiles, removeEvals, average } from '../lib/evals.js';
-import { EVALS_URL, evalPage, pagesOfCourse, pagesOfProf, pageFor } from '../lib/evalpages.js';
+import { h, toast } from '../lib/dom.js';
+import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, removeEvals, average } from '../lib/evals.js';
+import { EVALS_URL, evalPage, hasPage, pagesOfCourse, pagesOfProf, pageFor } from '../lib/evalpages.js';
 import { surnames, termLabel } from '../lib/format.js';
 
 loadEvals(); // fires `evals-changed` if this browser already holds evaluations
@@ -31,9 +31,9 @@ export const evalsLink = (text) => away(EVALS_URL, text);
 export const pageLink = (o, text = `${surnames(o.prof)}, ${termLabel(o.t)}`) => away(evalPage(o), text, { 'aria-label': `${text}: evaluations of ${o.title} on Yale’s site, opens in a new tab` });
 
 const SHOWN = 3;
-const line = (list, text, q) => list.length > 0 && h('p.evals-line.no-print', 'Student evaluations (Yale sign-in): ', list.slice(0, SHOWN).map((o, i) => [i ? '; ' : '', pageLink(o, text(o))]), list.length > SHOWN && ['; ', h('a', { href: '#/evals/' + encodeURIComponent(q), 'aria-label': `More classes: evaluations of ${q}` }, 'more classes')]);
+const line = (list, text, q, more) => list.length > 0 && h('p.evals-line.no-print', 'Student evaluations (Yale sign-in): ', list.slice(0, SHOWN).map((o, i) => [i ? '; ' : '', pageLink(o, text(o))]), list.length > SHOWN && ['; ', h('a', { href: '#/evals/' + encodeURIComponent(q), 'aria-label': `More classes: evaluations of ${q}` }, 'more classes')], more);
 export const courseEvals = (g, D) => line(pagesOfCourse(g, D), (o) => `${surnames(o.prof)}, ${termLabel(o.t)}`, g.title);
-export const profEvals = (p, D) => line(pagesOfProf(p, D), (o) => `${o.title}, ${termLabel(o.t)}`, p.name);
+export const profEvals = (p, D) => line(pagesOfProf(p, D), (o) => `${o.title}, ${termLabel(o.t)}`, p.name, p.off.some((o) => o.t < D.next && o.prof.length && !hasPage(o, D)) && '. Clinics and reading groups rarely have any.');
 /** For one class of next semester or the past: its professor's latest evaluations, in this course if there are any. */
 export function classEvals(o, D) {
   const x = pageFor(o, D); if (!x) return null;
@@ -41,31 +41,8 @@ export function classEvals(o, D) {
   return line([x], () => `${who}${x.g === o.g ? '' : ` in ${x.title}`}, ${termLabel(x.t)}`);
 }
 
-export function evalsPanel() {
-  const what = h('p.evals-have'), say = h('p.evals-say', { role: 'alert', hidden: true }), row = h('div.row');
-  const tell = (msg, busy) => { say.textContent = msg; say.hidden = !msg; say.classList.toggle('is-busy', !!busy); };
-  const input = h('input', { type: 'file', multiple: true, accept: '.html,.htm,text/html,.webarchive,.mhtml,.xlsx,.json,application/json', hidden: true, 'aria-label': 'Evaluations file', onChange: async () => {
-    const files = [...input.files]; input.value = ''; if (!files.length) return;
-    tell('Reading.', true); pick.disabled = true;
-    try { await importFiles(files); tell(''); toast('Ratings loaded.'); } catch (e) { tell(e.friendly ? e.message : 'That file could not be read. Try again.'); }
-    pick.disabled = false; render();
-  } });
-  const pick = h('button.btn', { type: 'button', onClick: () => input.click() });
-  const remove = h('button.btn.link', { type: 'button', onClick: async () => { await removeEvals(); toast('Ratings removed.'); render(); pick.focus(); } }, 'Remove');
-  const sample = h('figure.evals-sample', h('figcaption', 'Example with invented numbers'), h('p', h('strong', 'Law of Teapots'), ', Professor Example'), h('span.tag', parts({ rating: 4.5, rec: 90 })));
-  function render() {
-    const i = evalsInfo(), hits = i && i.matched + i.older; what.hidden = !i; sample.hidden = !!i;
-    what.textContent = i ? `Ratings of ${i.total.toLocaleString('en-US')} ${i.total === 1 ? 'class' : 'classes'} are loaded, in this browser only.${hits ? '' : ' None of them is a class in this planner, so nothing shows yet.'}${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}` : '';
-    pick.textContent = i ? 'Add another page' : 'Choose the saved page'; if (i) fold.open = true;
-    if (!!i !== remove.isConnected || !pick.isConnected) mountIn(row, pick, i && remove);
-  }
-  const fold = h('details.evals-how', h('summary', 'Show ratings in this planner (not tested yet)'),
-    h('p', 'Save a list of classes from Yale’s site, choose the file here, and those classes show their ratings in this planner. The file stays in this browser.'), sample,
-    h('ol', h('li', 'On a computer, ', evalsLink('open Yale’s site'), ', sign in and search, until you see a list of classes.'),
-      h('li', 'Save that page with Control and S, or Command and S on a Mac.'),
-      h('li', 'Choose the saved file here. If the list has more pages, add each one.')),
-    h('p.muted.small', 'We could not test this with a real page from Yale, so it may find nothing. The links above work without it.'),
-    what, say, row, input);
-  render(); loadEvals().then(render);
-  return fold;
+/** Ratings that a student loaded before 2027, when this site still took them: how many, and the way to delete them. Empty for everyone else. */
+export function evalsKept() {
+  const el = h('p.evals-have'), draw = () => { const i = evalsInfo(); el.hidden = !i; if (i) el.replaceChildren(`You loaded ratings of ${i.total.toLocaleString('en-US')} ${i.total === 1 ? 'class' : 'classes'}. They show here, in this browser only. `, h('button.btn.link', { type: 'button', onClick: async () => { await removeEvals(); toast('Ratings deleted.'); draw(); document.querySelector('.evals h1')?.focus(); } }, 'Delete them')); };
+  draw(); loadEvals().then(draw); return el;
 }
