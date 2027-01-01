@@ -79,3 +79,10 @@ test('a copy carries the time of its last change, and one from before still open
   assert.equal((await decodeShare(await encodeShare({ kind: 'backup', state, at }))).at, at); assert.equal((await decodeShare(await encodeShare({ kind: 'backup', state }))).at, undefined);
   assert.equal(readBackup(makeBackup(state, new Date(), at)).at, at); const raw = '0' + Buffer.from(JSON.stringify(['b', state, 2, 'x'])).toString('base64url'); assert.deepEqual([(await decodeShare(raw)).kind, (await decodeShare(raw)).at], ['backup', undefined]);
 });
+
+test('a link says when it was made and which classes are taken with the paper, and older links still open', async () => {
+  const s = { kind: 'schedule', term: '202701', crns: ['11111', '22222'], paper: ['22222', '33333'], on: '2027-01-02' }, got = await decodeShare(await encodeShare(s)); assert.deepEqual(got.paper, ['22222']); assert.equal(got.on, s.on); assert.equal(got.by, undefined);
+  const p = await decodeShare(await encodeShare({ kind: 'plan', start: '202603', grad: '202901', plan: { 202703: [{ g: 'evidence' }] }, on: '2027-01-02' })); assert.equal(p.on, '2027-01-02'); assert.deepEqual(Object.keys(p).sort(), ['grad', 'kind', 'on', 'plan', 'start']);
+  for (const on of ['soon', '2027-13-45', 5]) assert.equal((await decodeShare(await encodeShare({ ...s, on }))).on, undefined);
+  const old = '0' + Buffer.from(JSON.stringify(['s', '202701', ['11111'], 'A', 'Maya'])).toString('base64url'); assert.deepEqual(await decodeShare(old), { kind: 'schedule', term: '202701', crns: ['11111'], name: 'A', by: 'Maya' });
+});

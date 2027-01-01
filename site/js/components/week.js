@@ -138,7 +138,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const days = [1, 2, 3, 4, 5, 6, 7].filter((d) => d < 6 || byDay[d].length);
     zoom = letters(); el.toggleAttribute('data-big', zoom > 1);
     const hoursW = el.clientWidth <= 520 ? 38 : 54 * zoom;
-    const ppm = printing ? 370 / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : narrow() ? 0.56 : 0.7) * zoom, state.fill ? (state.fill - (loose.length && !narrow() && 32)) / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
+    const ppm = printing ? (all.length > 4 ? 300 : 370) / (hi - lo) : Math.floor(60 * Math.max((zoom > 1 && all.length ? 1.1 : narrow() ? 0.56 : 0.7) * zoom, state.fill ? (state.fill - (loose.length && !narrow() && 32)) / (hi - lo) : 1)) / 60, height = (hi - lo) * ppm;
     for (const d of days) layout(byDay[d]);
     const colW = printing ? 130 : (el.clientWidth - hoursW) / days.length;
     const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);

@@ -1,9 +1,11 @@
 import { h, dialog, toast, icon } from '../lib/dom.js';
-import { termLabel, date } from '../lib/format.js';
+import { termLabel, date, brief, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
 import { changedAt, markCopy } from '../lib/copied.js';
+import { datesFor } from '../lib/bids.js';
+import { eitherWay } from '../lib/exams.js';
 import { hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
@@ -15,11 +17,11 @@ export function saveFile(name, type, text) {
 }
 export async function copyText(text, input) {
   try { await navigator.clipboard.writeText(text); toast('Link copied'); }
-  catch { input?.select(); toast('Select the link, then copy it.'); }
+  catch { if (input) { input.hidden = false; input.select(); } toast('Select the link, then copy it.'); }
 }
-// Link field with Copy and, where the device has one, the system share sheet. link(url) on the node puts another link in it.
-export function linkBox(url, title) {
-  const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, onFocus: (e) => e.target.select() });
+// Copy link and, where the device has one, the system share sheet. The address itself shows only where the browser does not let us copy it, or when `shown`. link(url) on the node puts another link in it.
+export function linkBox(url, title, shown = true) {
+  const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
   const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
   const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share'),
     h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: () => copyText(url, input) }, 'Copy link'),
@@ -42,7 +44,7 @@ function calendarBox(term, list, store, name) {
   const known = TERM_DATES[term];
   const saved = store.get().prefs.share?.dates?.[term] ?? {};
   const start = h('input.input', { type: 'date', value: saved.start ?? '' }), end = h('input.input', { type: 'date', value: saved.end ?? '' });
-  const msg = h('p.small', { role: 'status' });
+  const msg = h('p', { role: 'status' }), x = schedOf(term), paper = list.filter((o) => x.list[x.active].paper?.includes(o.crn) && eitherWay(o)), add = datesFor(term).find((d) => d.id === 'adddrop' && !d.approx); // what the week and Bidding say of the same days
   const go = () => {
     let dates = known;
     if (!known) {
@@ -50,19 +52,24 @@ function calendarBox(term, list, store, name) {
       dates = { start: start.value, end: end.value };
       update('share', (s) => { ((s.prefs.share ??= {}).dates ??= {})[term] = dates; });
     }
-    const text = makeICS(list, term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'));
+    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : o)), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
+      add ? [{ on: add.start, title: `Add/drop opens, ${termLabel(term)}` }, { on: add.end, title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
-    msg.textContent = 'Downloaded. Open the file to add your classes to Apple Calendar or Outlook. In Google Calendar on a computer, go to Settings, then Import.';
+    msg.textContent = 'Downloaded. Open the file to add it to Apple Calendar or Outlook. Google Calendar takes it on a computer: Settings, then Import.';
   };
-  const late = list.filter((o) => hasExam(o) && !o.ex?.s).map((o) => o.title);
-  const loose = list.filter((o) => !o.m.length && !o.ex).map((o) => o.title);
+  const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
+  const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = sat.filter((o) => o.ex?.s).sort((a, b) => a.ex.s.localeCompare(b.ex.s)), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
+  const part = (title, l) => { const rows = l.filter(Boolean); return rows.length > 0 && h('div', h('h3', title), h('ul', rows.map((x) => h('li', x)))); };
   return h('section.share-cal',
-    known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. ${late.length ? '' : 'Exams are included. '}`, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
-      : h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
-        h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
-    late.length > 0 && h('p.small', `Not in the file yet, because no exam date is posted: the ${late.length === 1 ? 'exam' : 'exams'} in ${late.join('; ')}.`),
-    loose.length > 0 && h('p.small.muted', `Not in the file, because no time is set: ${loose.join(', ')}.`),
+    !known && h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
+      h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
+    part('In the file', [
+      timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
+      ...dated.map((o) => `Exam in ${short(o)}, ${o.ex.e ? `${span(o.ex.s, o.ex.e)}, you choose the day` : far(o.ex.s)}${eitherWay(o) ? ', or a paper' : ''}`),
+      add && `First and last day of add/drop, ${span(add.start, add.end).replace(' to ', ' and ')}`]),
+    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`)]),
+    h('p', 'The file does not follow later changes. If a class changes, download it again.'),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
 }
 /** With more than one schedule, the window and the file say which one it is. */
@@ -75,20 +82,21 @@ export async function openShare({ D, store, kind, term }) {
     list = picksOf(term, undefined, s).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
     if (!list.length) return toast('Add a class first, then share.');
     const x = schedOf(term, s); if (shownScheds(term, s).length > 1) which = schedLabel(term, undefined, s);
-    obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '', units: Object.fromEntries(withUnits(list, s.plan[term]).flatMap((o, i) => (o === list[i] ? [] : [[o.crn, o.u]]))) };
+    obj = { kind, term, crns: list.map((o) => o.crn), name: x.list[x.active]?.name ?? '', paper: x.list[x.active]?.paper, units: Object.fromEntries(withUnits(list, s.plan[term]).flatMap((o, i) => (o === list[i] ? [] : [[o.crn, o.u]]))) };
   } else {
     const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
     obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
   }
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
-  const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by }), box = linkBox(await make(lastName), title);
-  let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, value: lastName, autocomplete: 'given-name', onInput: async () => { document.documentElement.dataset.by = lastName = name.value; const n = ++turn, url = await make(name.value); if (n === turn) box.link(url); } });
+  const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), see = h('a', { href: first, target: '_blank', rel: 'noopener' }, 'See what they see');
+  let turn = 0; const name = h('input.input', { type: 'text', maxlength: 40, value: lastName, autocomplete: 'given-name', onInput: async () => { document.documentElement.dataset.by = lastName = name.value; const n = ++turn, url = await make(name.value); if (n === turn) { box.link(url); see.href = url; } } });
+  const seats = picksOf(kind === 'schedule' ? term : D.next, undefined, s).some((c) => s.bids[term ?? D.next]?.status?.[c]); // the reader sees every class alike
   const mine = s.profile.transfer ? 'your units with those you transferred' : s.profile.credit?.units ? 'your units with those you finished earlier' : 'your units';
   const others = h('div.stack',
-    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${((n) => (n === 1 ? 'one class' : `${n} classes`))(totals(list).count)}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${kind === 'schedule' && which ? 'Your notes and other schedules are' : 'Your notes are'} left out.`),
+    h('p', `Nothing is public. Only people with this link see ${kind === 'schedule' ? `${which || 'your schedule'}, ${((n) => (n === 1 ? 'one class' : `${n} classes`))(totals(list).count)}` : `your plan: courses, the professors you hope for, ${obj.room?.length ? `“${ROOM}”, ` : ''}${mine} and the degree checklist`}. It is a copy, so what you change later does not show. ${((l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]))(['Your notes', kind === 'schedule' && which && 'other schedules', seats && 'what you said under “Got a seat?”'].filter(Boolean))} are left out.`),
     h('label.share-by', h('span', 'Your name (optional) ', h('span.muted.small', 'Kept only in the link')), name),
-    box, h('p', h('button.btn.link.share-print', { type: 'button', onClick: () => printPage(close) }, 'Print or save as PDF')));
+    box, h('p.share-also', see, h('button.btn.link.share-print', { type: 'button', onClick: () => printPage(close) }, 'Print or save as PDF')));
   const own = h('div', { hidden: true }), tabs = [['Someone else', others], ['My other device', own]].map(([text, part], i) => h('button', { type: 'button', 'aria-pressed': String(!i), onClick: async (e) => {
     tabs.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); others.hidden = part !== others; own.hidden = part !== own; if (part === own && !own.firstChild) own.append(await moveBox());
   } }, text));

@@ -79,11 +79,12 @@ function examEvent(o, stamp) {
   return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary(e.h ? '' : ' (length not posted)'),
     text(examWords(e), long + (e.h ? '' : ' This entry holds three hours as a placeholder.')), 'END:VEVENT'];
 }
-// wait: the numbers of the classes the student is only on the waitlist of. dates: {start,end,noClass?,swaps?,recess?}; defaults to the official table. Returns null when the dates are unknown.
-export function makeICS(offerings, term, dates = TERM_DATES[term], now = new Date(), wait = []) {
+// wait: the numbers of the classes the student is only on the waitlist of. days: [{on, title}], single days of the school's calendar. dates: {start,end,noClass?,swaps?,recess?}; defaults to the official table. Returns null when the dates are unknown.
+export function makeICS(offerings, term, dates = TERM_DATES[term], now = new Date(), wait = [], days = []) {
   if (!dates || !isoDate(dates.start) || !isoDate(dates.end) || dates.end < dates.start || utc(dates.end) - utc(dates.start) > 250 * DAY) return null;
   const stamp = now.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YLS Course Planner//EN', 'CALSCALE:GREGORIAN', ...VTIMEZONE,
-    ...offerings.flatMap((o) => [...classEvents(o, dates, stamp, wait.includes(o.crn)), ...examEvent(o, stamp)]), 'END:VCALENDAR'];
+    ...offerings.flatMap((o) => [...classEvents(o, dates, stamp, wait.includes(o.crn)), ...examEvent(o, stamp)]),
+    ...days.flatMap((x) => ['BEGIN:VEVENT', `UID:${term}-${x.on}@yls-course-planner`, 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(utc(x.on)), 'DTEND;VALUE=DATE:' + ymd(utc(x.on) + DAY), 'SUMMARY:' + escapeText(x.title), 'TRANSP:TRANSPARENT', 'END:VEVENT']), 'END:VCALENDAR'];
   return lines.map(fold).join('\r\n') + '\r\n';
 }

@@ -2,7 +2,7 @@
 // Each version has its own later terms and its own "Want to take". Next semester is one schedule, the same in all of them, and so are the finished terms.
 // state.plan, state.interest and state.prefs.room belong to the plan on screen. The others wait in state.plans.list[i]: { id, name, plan,
 //   want: its "Want to take" ({ interest, room, season }), seen: { groupId: crn }, next semester's classes as it last knew them }.
-import { catalog, freeName, gidOf, isAway, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, update } from './store.js';
+import { catalog, freeName, get, gidOf, isAway, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, update } from './store.js';
 
 // "Not interested" is a fact about the student, the same in every plan. Every other mark puts a course on the list.
 const marks = (s) => Object.fromEntries(Object.entries(s.interest).filter(([, v]) => v !== 'no'));
@@ -26,6 +26,8 @@ function bring(s, i) { // puts plan i on screen
   align(s); const seen = new Map(Object.entries(x.seen ?? {}).map(([g, crn]) => [gidOf(g), crn])); delete x.want; delete x.seen;
   if (next && !isAway(s, next)) once(s, seen, laterOf(s), 'plans'); // a class that went on the schedule meanwhile leaves the later term it had here, and one that was taken off goes back
 }
+/** The student as they would be with plan i on screen. Nothing is saved. For Compare. */
+export function withPlan(i) { const s = structuredClone(get()); sync(s); if (i !== s.plans.active) { putAway(s); bring(s, i); } return s; }
 /** A copy of the plan on screen, which takes its place there. fill(s): changes it at once, such as to a classmate's plan. Returns Undo, or null when there is no room. */
 export function addPlan(name, fill) {
   if (plansOf().list.length >= MAX_PLANS) return null;
