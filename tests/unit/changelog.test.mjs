@@ -33,11 +33,11 @@ test('the same change from both sides is one entry with their date and our old v
   const l = pub([{ AttributeChanged: 'Instructor', NewData: 'Ann Able' }], [own()]); assert.equal(l.length, 1); assert.equal(l[0].at, '2027-01-05T15:00:00.000Z'); assert.equal(l[0].p, '2027-01-05T17:00:00.000Z'); assert.equal(l[0].was, 'Bo Baker');
   assert.equal(pub([{ AttributeChanged: 'Instructor', NewData: 'Ann Able', UpdatedOn: '2027-01-02T00:00:00Z' }], [own()]).length, 2, 'an earlier change stands by itself');
   assert.equal(pub([{ AttributeChanged: 'Units' }], [own()]).length, 2);
-  const gone = pub([{ ActionStatusId: 2 }], [own({ kind: 'removed', field: null, was: 'Ann Able; no meeting time', now: null })], []); assert.equal(gone.length, 1); assert.equal(gone[0].field, 'canceled');
+  const gone = pub([{ AttributeChanged: 'Course Status', ActionStatusId: 2 }], [own({ kind: 'removed', field: null, was: 'Ann Able; no meeting time', now: null })], []); assert.equal(gone.length, 1); assert.equal(gone[0].field, 'canceled');
 });
 test('the course list decides what is offered, and a posted term is one entry', () => {
-  assert.equal(pub([{ ActionStatusId: 2 }]).length, 0); assert.equal(pub([{ ActionStatusId: 3 }], [], []).length, 0); assert.match(pub([{ ActionStatusId: 3 }])[0].now, /Ann Able; Tue/);
-  const many = Array.from({ length: 40 }, (_, i) => String(200 + i)), l = pub(many.map((c) => ({ CourseCRN: c, ActionStatusId: 3 })), [], many.map((crn) => course({ crn }))); assert.equal(l.length, 1); assert.equal(l[0].now, '40 classes');
+  assert.equal(pub([{ AttributeChanged: 'Course Status', ActionStatusId: 2 }]).length, 0); assert.equal(pub([{ AttributeChanged: 'Course Status', ActionStatusId: 3 }], [], []).length, 0); assert.match(pub([{ AttributeChanged: 'Course Status', ActionStatusId: 3 }])[0].now, /Ann Able; Tue/);
+  const many = Array.from({ length: 40 }, (_, i) => String(200 + i)), l = pub(many.map((c) => ({ CourseCRN: c, AttributeChanged: 'Course Status', ActionStatusId: 3 })), [], many.map((crn) => course({ crn }))); assert.equal(l.length, 1); assert.equal(l[0].now, '40 classes');
 });
 test('their fields are ours, and codes are never shown', () => {
   assert.deepEqual(['Exam Sched Type', 'Exam Method', 'Additional instructors', 'Location', 'Exam Notes', 'Low Units', 'Start Time', 'Enrollment Type', 'Course Title', 'Colour'].map(fieldOf), ['exam', 'eval', 'prof', 'room', 'other', 'units', 'meets', 'enroll', 'title', 'other']);

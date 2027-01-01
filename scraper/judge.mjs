@@ -1,5 +1,5 @@
 // Decides whether a read of one term may replace the stored copy. Pure functions, no network.
-import { checkRow, goodTitle, listed, people } from '../scripts/diff.mjs';
+import { checkRow, goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
 import { namesOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
@@ -89,6 +89,21 @@ export function mend(rows, prev, L, believe = () => false) {
   return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept] };
 }
 
+const EXAM = { kind: ['kinds', (e) => !e.kind], desc: ['descriptions', (e) => !e.desc], start: ['dates', (e) => !(e.start > '2000')], end: ['last days', (e, was) => was && !(e.end > e.start) && was.end > was.start && e.start === was.start], time: ['times', (e) => !realTime(e.time)], endTime: ['end times', () => false], hours: ['lengths', (e) => !(+e.hours)] };
+/** As mend(), for exam records: what most of them lost at once stays as stored. In place. Returns a list of issues. */
+export function mendExams(list, stored, L) {
+  const old = new Map(stored.map((e) => [e.crn, e])), out = [];
+  for (const [f, [name, none]] of Object.entries(EXAM)) {
+    const had = list.filter((e) => { const o = old.get(e.crn); return o && (f === 'end' ? o.end > o.start : !none(o)); }), lost = had.filter((e) => e[f] === undefined || none(e, old.get(e.crn))), all = lost.length >= 4 && lost.length > had.length * L.shareFall;
+    const unread = list.filter((e) => e[f] === undefined).length; if (all || (unread >= 4 && unread > list.length * L.shareFall)) out.push(`the exam ${name} of ${Math.max(lost.length, unread)} classes could not be read`);
+    for (const e of list) {
+      const o = old.get(e.crn); if (e[f] !== undefined && !(all && lost.includes(e))) continue;
+      if (f === 'start' && o) Object.assign(e, { start: o.start, end: o.end }); else if (f === 'end' && !o) Object.assign(e, { start: '1900-01-01', end: '1900-01-01' }); // without its last day a date would say too much
+      else e[f] = o?.[f] ?? (/time/i.test(f) ? '00:00:00' : '');
+    }
+  }
+  return out;
+}
 /** Exam dates outside their own semester are typing errors or another format. Returns {list, odd}: those keep the stored record, or none. */
 export function examsIn(code, list, stored = []) {
   const y = +code.slice(0, 4), [lo, hi] = { '01': [`${y}-01`, `${y}-08`], '02': [`${y}-05`, `${y}-10`], '03': [`${y}-08`, `${y + 1}-02`] }[code.slice(4)], ok = (e) => !(e.start > '2000') || (e.start.slice(0, 7) >= lo && (e.end || e.start).slice(0, 7) <= hi), odd = list.filter((e) => !ok(e));

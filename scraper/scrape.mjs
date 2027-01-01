@@ -10,9 +10,10 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
-import { tidy, mend, examsIn, whose, judge, similar, isOver, withPast, renames, judgeLog, mergeLog } from './judge.mjs';
+import { tidy, mend, mendExams, examsIn, whose, judge, similar, isOver, withPast, renames, judgeLog, mergeLog } from './judge.mjs';
 import { translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
+import { key } from '../scripts/labels.mjs';
 import { inRecord, goodLink, labelOf } from './terms.mjs';
 import { collapsed, diffTerm, listed, people } from '../scripts/diff.mjs';
 import { groupId, setAutoAliases, addAlias, slug, baseTitle } from '../scripts/titles.mjs';
@@ -76,6 +77,8 @@ async function main() {
   };
   const daysHeld = (key) => (now - Date.parse(held[key]?.first ?? at)) / 864e5;
 
+  /** title -> the same course in the newest term before this one that had it. */
+  const sameBefore = (code) => new Map([...past.values()].filter((o) => o.term < code).sort((a, b) => a.term.localeCompare(b.term)).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c])));
   const readTerm = async (t) => {
     const prev = past.get(t.code) ?? null, over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
     // Try each way of reading until one gives a list that holds up. A doubtful one is used only if no other way does better.
@@ -90,7 +93,7 @@ async function main() {
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', id.why]; continue; }
-      const means = translate(clean.courses, prev, lists, mem, now), marks = {}, mended = mend(clean.courses, prev, L, (f, ids) => { marks[f] = ids; const h = held[`${t.code}-${f}`]; return ACCEPT || (h && similar(h.crns ?? [], ids) && now - Date.parse(h.at) >= L.holdLong * 864e5); });
+      const means = translate(clean.courses, prev, lists, mem, now, over ? undefined : sameBefore(t.code)), marks = {}, mended = mend(clean.courses, prev, L, (f, ids) => { marks[f] = ids; const h = held[`${t.code}-${f}`]; return ACCEPT || (h && similar(h.crns ?? [], ids) && now - Date.parse(h.at) >= L.holdLong * 864e5); });
       const v = id ?? judge(prev, mended.courses, L, { over, others, short: r.short });
       if (v.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', v.why]; continue; }
       const now_ = { courses: mended.courses, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
@@ -128,6 +131,7 @@ async function main() {
       }
       const here = new Set(courses.map((c) => c.crn)), before = prev?.exams.filter((e) => here.has(e.crn)) ?? [], read_ = new Set(got.courses.map((c) => c.crn)); // exams of removed courses are not missing
       for (const e of before) if (!read_.has(e.crn)) read.push(e); // that of a class we hold on to stays
+      for (const x of mendExams(read, prev?.exams ?? [], L)) issues.field.push(`${t.label}: ${x}`);
       const inside = examsIn(t.code, read, prev?.exams); for (const e of inside.odd) notes.push(`${t.label}: the exam of CRN ${e.crn} is dated ${e.start}, outside the semester; not used.`);
       if (inside.odd.length) issues.field.push(`${t.label}: ${inside.odd.length} exam date${inside.odd.length === 1 ? ' is' : 's are'} outside the semester, for example ${inside.odd[0].start} for CRN ${inside.odd[0].crn}`);
       const list = inside.list.sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = list.map((e) => e.crn);

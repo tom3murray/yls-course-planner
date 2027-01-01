@@ -211,6 +211,17 @@ if (ALL) {
   const where = { ...Object.fromEntries(['CRN', 'Title', 'ShortTitle', 'Description', 'CourseNumber', 'SectionNumber', 'LowUnits_New', 'HighUnits_New', 'MaxCapacity', 'IsToDisplayCapacity', 'GradeModeId', 'HonorsGradeLimitId', 'CourseStatusId', 'WaitingListAcceptanceStatus', 'IsWaitingListOpenToStudents', 'IsHideCourseFromBidding', 'UpdatedOn'].map((k) => [k, C])), ...Object.fromEntries(['StringOfInstructors', 'EnrollmentType', 'ExamType', 'STR_MeetingInfoList', 'RequirementsList', 'HasLotteryRun', 'Term'].map((k) => [k, S])) };
   const hurt = { missing: (o, k) => { delete o[k]; }, null: (o, k) => { o[k] = null; }, empty: (o, k) => { o[k] = ''; }, record: (o, k) => { o[k] = { Value: o[k] }; }, list: (o, k) => { o[k] = [o[k]]; }, text: (o, k) => { o[k] = typeof o[k] === 'object' ? JSON.stringify(o[k]) : typeof o[k] === 'string' ? Number(o[k]) || 7 : String(o[k]); } };
   for (const [k, at] of Object.entries(where)) for (const [h, f] of Object.entries(hurt)) { M[`field ${k} ${h}`] = all((x) => f(at(x), k)); M[`field ${k} ${h}, one class`] = one((x) => f(at(x), k)); }
+  for (const k of ['ScheduleType', 'ScheduleDesc', 'StartDate', 'StartTime', 'EndDate', 'EndTime', 'Lenght', 'Notes']) for (const [h, f] of Object.entries(hurt)) { M[`field exam ${k} ${h}`] = exams((e) => f(e, k)); M[`field exam ${k} ${h}, one class`] = exams((e, r) => { if (String(r.Course?.CRN) === '21997') f(e, k); }); }
+  for (const [h, f] of Object.entries(hurt)) M[`field exam CRN ${h}`] = exams((e, r) => { if (r.Course) f(r.Course, 'CRN'); });
+}
+
+// --pairs=60: that many random pairs of the changes above, both at once. Only what would be false without an alert is a failure. --seed=2: other pairs.
+const PAIRS = +(args.find((a) => a.startsWith('--pairs='))?.slice(8) ?? 0);
+if (PAIRS) {
+  let seed = +(args.find((a) => a.startsWith('--seed='))?.slice(7) ?? 1); const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const l = Object.entries(M).filter(([n, m]) => m.mode?.rows && Object.keys(m.mode).length === 1 && !m.data && !m.apart && !m.lists && !m.crn && !/^titles: capitals|^rows: another term|^rows: the answer/.test(n)), P = {};
+  while (Object.keys(P).length < PAIRS) { const [a, x] = l[rnd(l.length)], [b, y] = l[rnd(l.length)]; if (a !== b) P[`${a} + ${b}`] = { ...x, ...y, mode: { rows: (r, at) => { const one = x.mode.rows(r, at); try { return y.mode.rows(structuredClone(one), at); } catch { return one; } } }, one: false, truth: (d) => { x.truth?.(d); y.truth?.(d); }, skip: [...(x.skip ?? []), ...(y.skip ?? [])], skipTruth: [x.skipTruth, y.skipTruth].flat().filter(Boolean), quiet: !x.truth && !y.truth }; }
+  for (const k in M) delete M[k]; Object.assign(M, P);
 }
 
 // ---- judging
@@ -263,11 +274,11 @@ const KNOWN = {
 const RANK = ['fine', 'blank', 'news', 'stale', 'lost', 'crash', 'extra', 'wrong'], rank = (l) => (/harness/.test(l) ? 99 : RANK.indexOf(l.replace('SILENT ', '')) + (/^SILENT (?!blank)/.test(l) ? 10 : 0));
 const due = (n) => Object.keys(KNOWN).find((v) => KNOWN[v].includes(n)) ?? 'fine';
 // Damage to one field: nothing false, nothing lost. A whole term must raise an issue; one class that goes blank is ordinary news.
-// "text" makes a number of a field, which for these three is a value the catalog could really mean.
-const allowed = (n, l) => (/^field (Description|HighUnits_New|ShortTitle) text, one class$/.test(n) ? true : n.endsWith('one class') ? /^(fine|(SILENT )?(blank|news)|stale)$/.test(l) : /^(fine|blank|stale)$|^SILENT blank$/.test(l) && (l !== 'SILENT blank' || n.includes('SectionNumber')));
+// "text" makes a number of a field, which for these is a value the catalog could really mean. One exam without a date, time or kind is a fact as well.
+const allowed = (n, l) => (/^field (Description|HighUnits_New|ShortTitle) text, one class$/.test(n) || /^field exam (\w+ empty, one class|Lenght (text|text, one class|empty))$/.test(n) ? true : n.endsWith('one class') ? /^(fine|(SILENT )?(blank|news)|stale)$/.test(l) : /^(fine|blank|stale)$|^SILENT blank$/.test(l) && (l !== 'SILENT blank' || n.includes('SectionNumber')));
 let worse = 0, better = 0;
 for (const n of names_) {
-  const r = got.get(n), l = label(r), d = ALL && n.startsWith('field ') ? (allowed(n, l) ? 0 : 1) : rank(l) - rank(due(n)), mark = d > 0 ? ' WORSE than ' + due(n) : d < 0 ? ' better than ' + due(n) : ''; if (d > 0) worse++; if (d < 0) better++;
+  const r = got.get(n), l = label(r), d = PAIRS ? (/^SILENT (wrong|lost|extra|crash|stale)|^(crash|harness)/.test(l) ? 1 : 0) : ALL && n.startsWith('field ') ? (allowed(n, l) ? 0 : 1) : rank(l) - rank(due(n)), mark = d > 0 ? ' WORSE than ' + due(n) : d < 0 ? ' better than ' + due(n) : ''; if (d > 0) worse++; if (d < 0) better++;
   if (d > 0 || V || filter || ALL || args.includes('--list')) console.log(l.padEnd(14), n.padEnd(62), (r.v === 'fine' && !r.cause ? (r.n > 1 ? `after ${r.n} reads` : '') : `${r.cause ?? '-'} ${r.detail?.slice(0, 110) ?? ''} ${r.v === 'fine' ? '' : JSON.stringify(r.count ?? '')}`) + mark);
   if (r.v !== 'fine' && (V || d > 0)) for (const x of r.why.slice(0, 4)) console.log('      ', x);
   if (V) { if (r.changes) console.log('       changes', JSON.stringify(r.changes)); if (r.ex) console.log('       exam', JSON.stringify(r.ex)); if (r.notes?.length) console.log('       notes', r.notes.slice(0, 3).join(' / ').slice(0, 300)); }

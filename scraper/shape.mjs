@@ -129,7 +129,8 @@ const ACT = (v) => ({ 1: 'changed', 2: 'canceled', 3: 'added' }[v] ?? (/cancel|r
 export function logEntry(x) {
   const f = flat(x), get = (k) => plain(pick(f, F[k])), act = get('act'), what = get('what'), iso = String(pick(f, F.at) ?? ''), ms = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + 'Z');
   const quiet = /desc|location|building|room|syllabus|note/i.test(what), val = (k) => { const v = quiet ? '' : get(k); return v && v.length <= 200 ? v : null; };
-  return { at: ms > 0 ? new Date(ms).toISOString() : '', t: termOf(x), crn: get('crn'), title: get('title'), act: act ? ACT(act) : what ? 'changed' : '', what, was: val('from'), now: val('to') };
+  return { at: ms > 0 ? new Date(ms).toISOString() : '', t: termOf(x), crn: get('crn'), title: get('title'), act: what && !/status/i.test(what) ? 'changed' : act ? ACT(act) : what ? 'changed' : '', what, // only a change of status adds or cancels a class
+    was: val('from'), now: val('to') };
 }
 
 /** The term menu: the list that names the most different semesters. [{id, code, label, yale?}], with `unknown` and `notes` from placeTerms() on the array. */
@@ -152,17 +153,17 @@ function termRow(r) {
   const label = texts.find((v) => placeLabel(v)) ?? (season && /^20\d\d$/.test(String(year ?? '')) ? `${season} ${year}` : texts.find(termLike)), code = own !== undefined && own !== '' ? String(own).trim() : f.map(([, v]) => String(v)).find(isCode);
   return label || isCode(code) ? { id: String(id ?? code ?? ''), label, yale: code } : null;
 }
-/** One exam record, or null. crn: for an answer about one course, which does not repeat its CRN. */
+/** One exam record, or null. Apart from the date, what could not be read is undefined: see mendExams() in judge.mjs. crn: for an answer about one course, which does not repeat its CRN. */
 export function looseExam(json, known) {
   for (const a of arrays(json)) for (const r of a) {
     if (!isRec(r)) continue;
-    const f = flat(r), g = (...n) => String(pick(f, n) ?? ''), crn = crnOf(pick(f, F.crn)) ?? known, t = (...n) => { const v = g(...n); return v === '' ? '00:00:00' : timeOf(v) && (/^\d\d:\d\d:\d\d$/.test(v) ? v : timeOf(v) + ':00'); };
+    const f = flat(r), g = (...n) => textOf(pick(f, n)), word = (...n) => { const v = g(...n); return v && !/\p{L}/u.test(v) ? undefined : v; }, crn = crnOf(pick(f, F.crn)) ?? known, t = (...n) => { const v = g(...n); return v === undefined ? undefined : v === '' ? '00:00:00' : timeOf(v) && (/^\d\d:\d\d:\d\d$/.test(v) ? v : timeOf(v) + ':00'); };
     if (!crn) continue;
     const start = pick(f, ['startdate', 'examstartdate', 'examdate', 'datestart']); if (typeof start !== 'string') continue;
-    let from = start === '' ? '1900-01-01' : dateOf(start), to = g('enddate') === '' ? from : dateOf(g('enddate')), time = t('starttime'), endTime = t('endtime');
-    if (!from || !to || !time || !endTime) continue; // a date we cannot read is not a date
+    let from = start === '' ? '1900-01-01' : dateOf(start), to = g('enddate') === undefined ? undefined : g('enddate') === '' ? from : dateOf(g('enddate')), time = t('starttime'), endTime = t('endtime');
+    if (!from || (g('enddate') !== undefined && !to) || (g('starttime') !== undefined && !time)) continue; // a date we cannot read is not a date
     if (to < from) [from, to] = [to, from];
-    return { crn: String(crn), kind: g('scheduletype', 'schedulecode', 'examscheduletype'), desc: g('scheduledesc', 'scheduledescription', 'schedulelabel'), start: from, time, end: to, endTime, hours: g('lenght', 'length', 'hours', 'duration'), building: g('exam.building', 'building'), room: g('exam.room', 'room'), notes: g('exam.notes', 'notes') };
+    return { crn: String(crn), kind: word('scheduletype', 'schedulecode', 'examscheduletype'), desc: word('scheduledesc', 'scheduledescription', 'schedulelabel'), start: from, time, end: to, endTime, hours: g('lenght', 'length', 'hours', 'duration'), building: g('exam.building', 'building') ?? '', room: g('exam.room', 'room') ?? '', notes: g('exam.notes', 'notes') ?? '' };
   }
   return null;
 }

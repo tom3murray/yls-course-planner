@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { textOf, crnOf, titleOf, unitsOf, timeOf, daysOf, meetsOf, namesOf, reqsOf, dateOf } from '../../scraper/fields.mjs';
-import { tidy, mend, whose, judge, withPast, renames, isOver } from '../../scraper/judge.mjs';
+import { tidy, mend, mendExams, examsIn, whose, judge, withPast, renames, isOver } from '../../scraper/judge.mjs';
 import { translate, successors, blank, sound } from '../../scraper/meaning.mjs';
 import { tagOf, REQS } from '../../scripts/labels.mjs';
 import { groupId, isPlaceholder } from '../../scripts/titles.mjs';
@@ -56,6 +56,12 @@ test('whose courses are these, and may they replace ours', () => {
   assert.equal(cut(n).verdict, 'ok'); assert.equal(cut(Math.round(n * 0.9)).verdict, 'ok'); assert.deepEqual([cut(Math.round(n * 0.7)).days, cut(Math.round(n * 0.45)).days, cut(Math.round(n * 0.2)).days], [1, 7, 28]); assert.equal(judge(T, [], L).verdict, 'refuse');
   assert.equal(judge(T, copy().courses.slice(0, 5), L, { over: true }).verdict, 'ok'); assert.equal(withPast(T, copy().courses.slice(0, 5)).length, n, 'a finished term loses nothing');
   assert.ok(isOver('202603', Date.parse('2027-02-01'))); assert.ok(!isOver('202603', Date.parse('2027-01-31'))); assert.ok(!isOver('202701', Date.parse('2027-06-30')));
+});
+test('exam records keep what the catalog stopped showing for most of them, and no date outside the semester', () => {
+  const l = structuredClone(T.exams); for (const e of l) e.time = undefined; l.push({ ...l[0], crn: '29998', end: undefined }); const said = mendExams(l, T.exams, L); assert.equal(said.length, 1); assert.match(said[0], /exam times/);
+  assert.deepEqual(l.slice(0, -1).map((e) => e.time), T.exams.map((e) => e.time)); assert.equal(l.at(-1).start, '1900-01-01', 'a new exam without its last day has no date yet');
+  const one = structuredClone(T.exams); one[0].time = '00:00:00'; assert.deepEqual(mendExams(one, T.exams, L), []); assert.equal(one[0].time, '00:00:00', 'one exam that loses its time is news');
+  const odd = structuredClone(T.exams); odd[0].start = odd[0].end = '2026-05-05'; const r = examsIn('202701', odd, T.exams); assert.equal(r.odd.length, 1); assert.deepEqual(r.list, T.exams); assert.equal(examsIn('202701', odd.slice(0, 1)).list.length, 0);
 });
 test('classes without a name are not one course', () => {
   assert.ok(isPlaceholder('Title TBD')); assert.ok(isPlaceholder('Course To Be Announced')); assert.ok(!isPlaceholder('Forthcoming Law of the Sea')); assert.ok(!isPlaceholder('Property'));

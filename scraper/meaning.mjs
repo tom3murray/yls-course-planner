@@ -41,9 +41,10 @@ export function successors(pairs, know, { least = 5, sure = 0.9 } = {}) {
 
 /**
  * Translates the classes of one term, in place. prev: the stored term or null. lists: the catalog's own, as read now. mem: sound().
+ * past: title -> the same course in the newest earlier term. A new name may begin with a new term, where no class has an earlier copy of itself.
  * Returns {notes, issues}: a note is worth a line in the log, an issue is reported to the maintainer.
  */
-export function translate(rows, prev, lists, mem, now = Date.now()) {
+export function translate(rows, prev, lists, mem, now = Date.now(), past = new Map()) {
   const notes = [], issues = [], old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn));
   for (const [kind, K] of Object.entries(KINDS)) {
     const text = K.none === '', list = lists?.[kind], f = K.field, learned = mem[kind];
@@ -54,6 +55,7 @@ export function translate(rows, prev, lists, mem, now = Date.now()) {
     const base = (t) => (t === 0 || t === '' ? K.none : K.words.get(key(t)) ?? learned[t] ?? (typeof t === 'string' && t[0] === '#' ? (list ? undefined : K.words.get(key(mem.lists[kind]?.[t.slice(1)])) ?? (K.values?.includes(+t.slice(1)) ? +t.slice(1) : undefined)) : undefined));
     const said = new Map(rows.map((c) => [c, label(c)])), pairs = both.filter((c) => said.get(c) !== undefined && old.get(c.crn)[f]).map((c) => [[old.get(c.crn)[f]], said.get(c) ? [said.get(c)] : []]);
     const { learned: found, gone } = successors(pairs, base);
+    if (kind !== 'status') for (const [t, v] of successors(rows.filter((c) => said.get(c) && past.get(key(c.title))?.[f]).map((c) => [[past.get(key(c.title))[f]], [said.get(c)]]), base).learned) if (!found.has(t)) found.set(t, v);
     for (const [t, v] of found) { learned[t] = v; notes.push(`${K.name}: ${t} now stands where ${show(kind, v)} stood, in the same classes. It is read as that.`); }
     // Without the catalog's list a number is only a number. Values that trade places all at once were renumbered; one that moves alone may be real.
     if (!text && !list && kind !== 'status') {
@@ -80,6 +82,10 @@ export function translate(rows, prev, lists, mem, now = Date.now()) {
   if (bare.length >= 8 && bare.length > had.length / 2) { for (const c of rows) if (c.reqs && !c.reqs.length) c.reqs = undefined; issues.push({ kind: 'req', token: 'gone all', n: bare.length, text: `${bare.length} of ${had.length} classes lost all their requirement labels` }); }
   const base = (l) => tagOf(l) ?? tagOf(mem.req[l]), pairs = both.filter((c) => c.reqs).map((c) => [(old.get(c.crn).reqs ?? []).map(tagOf).filter(Boolean), c.reqs]);
   const { learned, gone } = successors(pairs, base); const strange = new Map();
+  // Judged by the same courses in earlier terms, a new name can be learned, but what a class had then is not put on it now.
+  const again = rows.filter((c) => c.reqs && past.has(key(c.title))).map((c) => [(past.get(key(c.title)).reqs ?? []).map(tagOf).filter(Boolean), c.reqs]), before = successors(again, base);
+  for (const [l, tag] of before.learned) if (!learned.has(l)) learned.set(l, tag);
+  if (again.length >= 20) for (const tag of before.gone) if (!gone.has(tag) && ![...learned.values()].includes(tag)) issues.push({ kind: 'req', token: 'gone before ' + tag, n: 0, text: `no class is marked "${STORED.get(tag)}", though the same courses were in earlier terms` });
   for (const [l, tag] of learned) { mem.req[l] = STORED.get(tag); notes.push(`Requirement "${l}" now stands where "${STORED.get(tag)}" stood, on the same classes. It is read as that.`); issues.push({ kind: 'req', token: l, n: 0, text: `requirement "${l}" took the place of "${STORED.get(tag)}" on the same classes and is counted as that` }); }
   const denied = new Set(); // requirements whose classes now carry a label that takes something back
   for (const tag of gone) { const l = pairs.filter(([o]) => o.includes(tag)); if (l.filter(([, n]) => n.some((x) => negates(x))).length > l.length / 2) denied.add(tag); }

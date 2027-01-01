@@ -12,7 +12,7 @@ To try one way on the real catalog: `CATALOG_FORCE=direct|browser|page DATA_DIR=
 
 **Each field is read on its own** (`readRow` in `shape.mjs`): from its place today, or else from wherever it sits, by the names in `F`. `scraper/fields.mjs` turns every format we could think of into ours ("1:30 PM", "MW", "Last, First"). A value it cannot read is `undefined`, never a guess.
 
-**What numbers and labels mean** (`scraper/meaning.mjs`): the reader takes it from the catalog's own lists ("2 = Published"), matched word for word with `scripts/labels.mjs`. If a value vanishes and at least 90% of its classes now carry one new value, that is its new name, kept in `data/meanings.json`. A label that says "not" is never taken for a new name. What nothing explains is reported: a class keeps its stored value, and a new label is shown in the catalog's own words.
+**What numbers and labels mean** (`scraper/meaning.mjs`): the reader takes it from the catalog's own lists ("2 = Published"), matched word for word with `scripts/labels.mjs`. If a value vanishes and at least 90% of its classes now carry one new value, that is its new name, kept in `data/meanings.json`. A new name that begins with a new semester is recognized by the same courses in earlier ones. A label that says "not" is never taken for a new name. What nothing explains is reported: a class keeps its stored value, and a new label is shown in the catalog's own words.
 
 **Which semester** (`scraper/terms.mjs`): the label decides ("Spring 2027"), so the catalog's codes may take any form. They are used only to ask the catalog and to link to it.
 
@@ -26,6 +26,7 @@ In this order, for each term on its own:
 - **Whose courses** (`whose`): the courses of another term are refused, and so is a finished term with under 80% of its CRNs. New CRNs for a coming term are believed after a day.
 - **Fields** (`mend`): when over 25% of a term's classes lose a field, or change their professors, units, times or titles at once, the stored values stay, the rest of the read is used, and the site says from which day those values are. A new class without readable times or units is held back. Times and titles that changed everywhere are believed after a week; units and professors never are, because that is a new format.
 - **Size** (`judge`): 15% to 50% fewer courses are believed after the catalog has said the same for a day, a list that is shorter than its own count or over 50% smaller after a week, over 60% smaller after four weeks. Until then nothing is taken away, and what was read is used (`data/pending.json`).
+- **Exams** (`mendExams`, `examsIn`): the same per field. A date outside its semester is not used.
 - A finished term never loses classes or exams.
 - A person who has compared the catalog can run "Update and publish" with **accept** ticked.
 
@@ -43,4 +44,4 @@ One GitHub issue labelled `catalog-update` opens on failure, gets a comment only
 GitHub disables schedules in public repositories after 60 days without repository activity ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). The docs do not say whether a workflow's own commits count, so besides a heartbeat commit after 25 quiet days, `health.yml` switches both schedules on again every week.
 
 ## Tests
-`node tests/chaos/run.mjs` runs the real reader against a fake catalog in every failure listed there. `node tests/chaos/mutations.mjs` alters the catalog in 186 ways (with `--all`, every field in every kind of damage too) and compares each published fact with the truth; what still goes wrong is listed in `KNOWN`. `node tests/chaos/offline.mjs` checks the offline copy across a deploy.
+`node tests/chaos/run.mjs` runs the real reader against a fake catalog in every failure listed there. `node tests/chaos/mutations.mjs` alters the catalog in 186 ways (with `--all`, every field in every kind of damage too) and compares each published fact with the truth; what still goes wrong is listed in `KNOWN`. `--pairs=200` tries random pairs of changes at once. `node tests/chaos/years.mjs` plays ten years of semesters in which Yale changes something in eight of them, and checks every class. `node tests/chaos/offline.mjs` checks the offline copy across a deploy.
