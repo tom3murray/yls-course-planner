@@ -17,7 +17,7 @@ import { classChoices } from '../lib/planops.js';
 import { loadEvals } from '../lib/evals.js';
 import { withUnits } from '../lib/schedule.js';
 import { workCount } from '../lib/exams.js';
-import { schedOf, schedLabel, picksOf, freeName } from '../lib/store.js';
+import { schedOf, schedLabel, picksOf } from '../lib/store.js';
 import { openOffering, nameOf, wantSizes, examLine } from './offer.js';
 import { tones, shortTitle } from './week.js';
 import { assignTones } from '../lib/tones.js';
@@ -41,7 +41,7 @@ export function openScheduleBuilder({ D, store }) {
   if (!store.get().profile.start && saved.year) setYear(saved.year); const asks = !store.get().profile.start;
   // Only what the student chose is remembered, and nothing else is ever changed. An older version saved its settings in `c`.
   const own = { ...(saved.own ?? (saved.c?.off?.length ? { off: saved.c.off } : {})) };
-  const chose = { ...saved.kept }, isIn = (x) => markOf(of(x), store.get()) === 'in'; // chose: crn -> whether the student wants it in every backup. One they are in always stays
+  const chose = { ...saved.kept }, isIn = (x) => markOf(of(x), store.get()) === 'in'; // chose: crn -> whether the student wants it in every schedule. One they are in always stays
   let { keep, choices: c, fresh, beyond } = openWith({ D, state: store.get(), keep: now, own, kept: chose, closed }), seen = [], use = [], out = [], desc = null, close, asked = false, shown = 0; const swap = new Map(), real = (x) => swap.get(x) ?? x; // swap: another section the student took instead, so that two classes can stay
   const save = () => { if (asked) store.update('suggest settings', (s) => { const { year, ...rest } = s.prefs.suggest ?? {}; s.prefs.suggest = { ...rest, own, ...(Object.keys(chose).length && { kept: chose }) }; }); };
 
@@ -54,7 +54,6 @@ export function openScheduleBuilder({ D, store }) {
   const later = (word) => { const g = S.groups(word)?.slice(0, 6).find((g) => !g.off.some((o) => o.t === term || o.en === 'clinic') && /^Offered every/.test(regularWords(g, D))); return g ? `${g.title} was offered ${regularWords(g, D).slice(8)}.` : ''; }; // the class to wait for
 
   // ---- the wishes
-  const alone = () => isFull(now.map(of), store.get()) && now.filter((x) => !half.has(x) && !isIn(x)).length < 2; // one class in doubt: there is nothing to choose
   const syncs = [], change = (patch) => { c = { ...c, ...patch }; Object.assign(own, patch); asked = true; beyond = false; if ('about' in patch) use = []; again(); };
   const ask = (label, opts, isOn, onPick) => { // opts: [value, text, spoken text?]
     const bs = opts.map(([v, text, spoken]) => h('button', { type: 'button', 'aria-label': spoken, onClick: () => onPick(v) }, text)); syncs.push(() => bs.forEach((b, i) => b.setAttribute('aria-pressed', String(isOn(opts[i][0])))));
@@ -70,25 +69,23 @@ export function openScheduleBuilder({ D, store }) {
     tick('noPerm', closed ? 'Only classes open to everyone' : 'Skip classes that need the professor’s permission or an application')));
   const questions = h('div.sg-ask',
     asks && ask('What year of law school are you in now?', years.map((y) => [y.start, y.label]), isYear, (v) => { setYear(v); again(); }),
-    !alone() && now.some((x) => !isIn(x)) && ask('Keep in every schedule', now.filter((x) => !half.has(x) && !isIn(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); if (isFull(now.map(of), store.get())) { for (const x of now) if (x === v || half.get(x) === v) chose[x] = keep.includes(x); asked = true; } swap.clear(); fresh = false; again(); }),
+    now.some((x) => !isIn(x)) && ask('Keep in every schedule', now.filter((x) => !half.has(x) && !isIn(x)).map((x) => { const { title } = of(x), s = nickOf(of(x)); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v || half.get(x) === v) !== keep.includes(x)); if (isWhole()) { for (const x of now) if (x === v || half.get(x) === v) chose[x] = keep.includes(x); asked = true; } swap.clear(); fresh = false; again(); }),
     h('div.sg-q', h('label', { for: 'sg-about' }, 'Interested in ', h('span.muted', '(optional)')), about),
     h('div.sg-hours', hour('No class before', 'from', [540, 600, 720]), hour('No class after', 'until', LATEST)),
     ask('Days without class', [1, 2, 3, 4, 5].map((d) => [d, DAYS[d], DAYS_LONG[d]]), (d) => c.off.includes(d), (d) => change({ off: c.off.includes(d) ? c.off.filter((x) => x !== d) : [...c.off, d].sort() })), more);
 
   // ---- the schedules
   const results = h('div.sg-out'), back = h('button.btn.sg-back', { type: 'button', hidden: true, onClick: () => { questions.scrollIntoView({ block: 'start' }); questions.querySelector('button,input').focus({ preventScroll: true }); } }, 'Change my answers'), body = h('div.sg', questions, h('div.sg-right', results, back));
-  const backup = () => (isFull(now.map(of), store.get()) ? now.filter((x) => !keep.includes(x)) : []), made = new Map(); // made: backups saved in this visit
+  const isWhole = () => isFull(now.map(of), store.get());
   const label = (i) => schedLabel(term, i, { sched: { [term]: { ...schedOf(term, store.get()), list: schedOf(term, store.get()).list.map((l) => ({ ...l, open: true })) } } }); // also names one that is still empty
-  const called = (r) => { const list = schedOf(term, store.get()).list, { at } = place(), name = r.name && r.name.length <= 32 ? r.name : 'ABC'[at]; return backup().length ? freeName(name, list.filter((_, i) => i !== at)) : list[at].name; }, said = (name) => (name.length === 1 ? `Schedule ${name}` : `“${name}”`);
   // A class is asked for by name: it goes beside all the classes the student has, whenever that fits.
   const withThese = (l) => { use = l; if (keep.length < now.length && !swap.size && buildSchedules({ D, state: store.get(), choices: c, keep: now, use, fixes: false }).length) { keep = [...now]; fresh = false; } };
-  const place = () => { // an empty schedule is used first, so nothing is lost. A backup never takes the place of the schedule in use
-    const x = schedOf(term, store.get()), empty = !x.list[x.active].picks.length ? x.active : x.list.findIndex((l) => !l.picks.length); return { x, at: empty >= 0 ? empty : !backup().length ? x.active : x.active === 2 ? 1 : 2, full: empty < 0 };
+  const place = () => { // an empty schedule is used first, so nothing is lost
+    const x = schedOf(term, store.get()), empty = !x.list[x.active].picks.length ? x.active : x.list.findIndex((l) => !l.picks.length); return { x, at: empty >= 0 ? empty : x.active, full: empty < 0 };
   };
   function use_(r) {
-    save(); const { at, x, full } = place(), was = x.active, plan = backup().length > 0, name = called(r); if (!plan) close();
-    const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)); y.list[at].picks = [...r.crns]; delete y.list[at].out; delete y.list[at].paper; if (r.papers.length) y.list[at].paper = [...r.papers]; if (plan) y.list[at].name = name; else y.active = at; });
-    if (plan) { for (const [k, i] of made) if (i === at) made.delete(k); made.set(r.crns.join(), at); paint(); if (full) toast(`${said(x.list[at].name)} replaced.`, { label: 'Undo', onClick: () => { undo(); made.delete(r.crns.join()); paint(); } }); return; } // the schedule in use stays, and more than one backup can be saved
+    save(); const { at, x, full } = place(), was = x.active; close();
+    const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)); y.list[at].picks = [...r.crns]; delete y.list[at].out; delete y.list[at].paper; if (r.papers.length) y.list[at].paper = [...r.papers]; y.active = at; });
     toast(full ? `${schedLabel(term, at)} replaced.` : at === was ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}.`, { label: 'Undo', onClick: undo });
   }
   const title = (o) => h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(of(o.crn), look) }, (lineOf(o, D) === o ? wholeOf(o, D) : o).title), who = (o) => o.prof.map(lastName).join(', ') || 'Professor not posted';
@@ -99,7 +96,7 @@ export function openScheduleBuilder({ D, store }) {
   const pair = (left, right) => h('div', h('span', left), ' ', right && h('span', right));
   const fact = (n, text) => h('div', h('strong', String(n)), ` ${text}`);
   function card(r, i, rs) {
-    const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join()), plan = backup().length > 0;
+    const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)];
     return h('li' + (i === shown ? '.is-on' : ''), h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
       h('div.sg-sum', fact(r.units, (r.units === 1 ? 'unit' : 'units') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : '')), workCount(os, c.papers).map((x) => fact(...x))),
       (r.pick || r.line) && h('p.sg-line', r.pick && h('strong', r.pick), ' ', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
@@ -109,16 +106,16 @@ export function openScheduleBuilder({ D, store }) {
         pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper' : day(o)), pair(sizeLines(o).map((t) => h('span', t)), now.includes(o.crn) ? (mark === 'in' ? 'You are in' : mark === 'wait' ? 'Waitlisted' : 'Your class') : o.gm === 3 && 'Credit/fail'),
         o.u2 && pair(`Counted as ${n(withUnits(o.half ? [x, o.half] : [x], chosen).reduce((k, y) => k + y.u, 0), 'unit')}`), twin && pair(`Another section than ${lost ? 'the one you did not get' : 'on your schedule'}${((w) => (w ? `. ${w.text}` : ''))(wayOf(o, { D }))}`))); })),
       r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
-      h('div.sg-use', saved != null ? h('p.sg-saved', { tabindex: '-1', 'data-f': 'use' + i }, icon('check'), `Saved as ${said(x.list[saved].name)}`) : h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${plan ? said(x.list[at].name) : label(at)} with this` : at === x.active ? 'Use this schedule' : plan ? `Save as ${said(called(r))}` : `Use as ${label(at)}`))));
+      h('div.sg-use', h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${label(at)} with this` : at === x.active ? 'Use this schedule' : `Use as ${label(at)}`))));
   }
   // On a phone the schedules stand side by side as small weeks, and the one that is pressed stands under them.
   const tabs = (rs) => rs.length > 1 && h('div.sg-tabs', { role: 'group', 'aria-label': 'Schedule to show' }, rs.map((r, i) => { const os = r.crns.map(of), all = colorsOf(rs);
     return h('button', { type: 'button', 'data-f': 't' + i, 'aria-pressed': String(i === shown), onClick: (e) => { shown = i; [...e.currentTarget.parentNode.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); [...results.querySelector('.sg-list').children].forEach((l, k) => l.classList.toggle('is-on', k === i)); } },
       h('strong', r.label), miniWeek(os, { color: new Map(os.map((o) => [o.g, all[o.g]])) }), h('span', [n(r.units, 'unit') + (r.waiting ? `, ${r.waiting === r.units ? 'all' : r.waiting} waitlisted` : ''), ...workCount(os, c.papers).map((x) => x.join(' '))].map((t) => h('span', t)))); }));
   const toLead = () => results.querySelector('p').focus({ preventScroll: true });
-  function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(real(x))); fresh = false; } seen = []; made.clear(); f.patch ? change(f.patch) : paint(true); toLead(); }
+  function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(real(x))); fresh = false; } seen = []; f.patch ? change(f.patch) : paint(true); toLead(); }
   const fixes = (l, more) => (l.length > 0 || more) && h('div.row', l.map((f) => h('button.btn', { type: 'button', onClick: () => fix(f) }, f.label)), more);
-  function again() { seen = []; made.clear(); paint(true); }
+  function again() { seen = []; paint(true); }
   function choose({ a, b, twin, both }) { // two kept classes at the same time: the student decides, we never do
     const key = (o) => now.find((x) => real(x) === o.crn), without = (o) => { keep = keep.filter((x) => x !== key(o)); again(); toLead(); }, nick = (o) => (twin ? `the section with ${who(o)}` : nickOf(o));
     return [h('p', { tabindex: '-1' }, h('strong', twin ? `You keep two sections of ${a.title}. Which one stays?` : `${a.title} and ${b.title} meet at the same time. Which one stays?`)),
@@ -153,16 +150,14 @@ export function openScheduleBuilder({ D, store }) {
     const met = list.filter((t) => !t.work && !out.missed.some((m) => m.word === t.word)), mine = out.asks.some(({ o }) => !list.some((t) => t.crns.includes(o.crn)));
     return mine && asks ? [asks, others && h('details.sg-more', h('summary', `Other classes on ${joined(quoted(out.more))}`), others)] : h('details.sg-more', h('summary', met.length ? `Other classes on ${joined(quoted(met))}` : 'Other classes'), asks, others);
   }
-  function paint(speak) { // after a save nothing is built anew: the cards stay where they are
-    const kept = !speak && made.size > 0 && out.length > 0;
+  function paint(speak) {
     for (const f of syncs) f(); const at = results.contains(document.activeElement) && document.activeElement.dataset.f, list = read(own.about), lists = schedOf(term, store.get()).list.map((l) => l.picks).filter((l) => l.length);
-    const gone = groupsOf(now, D).filter((g) => !groupsOf(keep, D).includes(g)), plan = backup();
-    if (!kept) { if (speak) shown = 0; out = buildSchedules({ D, state: store.get(), choices: c, keep: keep.map(real), skip: plan.length ? [] : gone, shown: [...new Set(seen.flatMap((r) => r.chosen))], never: [...lists, ...seen.map((r) => r.crns)], topics: list, fixes: !seen.length && !use.length, seen, backup: use.length ? [] : plan, use, nick: nickOf }); shown = Math.min(shown, Math.max(0, out.length - 1)); }
+    const gone = groupsOf(now, D).filter((g) => !groupsOf(keep, D).includes(g) && (!isWhole() || now.some((x) => of(x).g === g && chose[x] === false))); // of a full schedule only what the student let go stays away
+    if (speak) shown = 0; out = buildSchedules({ D, state: store.get(), choices: c, keep: keep.map(real), skip: gone, shown: [...new Set(seen.flatMap((r) => r.chosen))], never: [...lists, ...seen.map((r) => r.crns)], topics: list, fixes: !seen.length && !use.length, seen, use, nick: nickOf }); shown = Math.min(shown, Math.max(0, out.length - 1));
     if (!desc && (out.asks.length || out.some((r) => r.crns.some((x) => of(x).en !== 'open')))) loadDesc(term).then((d) => { desc = d; if (body.isConnected) paint(); }).catch(() => {}); // the way into a clinic stands in its description
     if (out.clash) { mountIn(results, choose(out.clash)); if (speak) announce(results.querySelector('p').textContent); return; }
-    const held = keep.map((x) => of(real(x))), { lead, then } = leadOf(out, { D, state: store.get(), c, held, use: use.length > 0, fresh, full: isFull(now.map(of), store.get()), own: now.map(of), others: seen.length > 0, beyond, alone: alone(), nick: plan.length ? nickOf : undefined });
-    if (out.length && !plan.length && asks && !store.get().profile.start) then.push('Say your year, and they also cover what your degree needs.');
-    const box = body.closest('dialog'); if (box) { box.querySelector('h2').textContent = titleFor(plan.length); box.setAttribute('aria-label', titleFor(plan.length)); }
+    const held = keep.map((x) => of(real(x))), { lead, then } = leadOf(out, { D, state: store.get(), c, held, use: use.length > 0, fresh, full: isWhole(), own: now.map(of), others: seen.length > 0, beyond });
+    if (out.length && asks && !store.get().profile.start) then.push('Say your year, and they also cover what your degree needs.');
     const first = (seen.length > 0 || use.length > 0) && h('button.btn', { type: 'button', 'data-f': 'first', onClick: () => { use = []; again(); toLead(); } }, 'Back to the first ones');
     mountIn(results, h('p', { tabindex: '-1' }, h('strong', lead), then.map((t) => ' ' + t)),
       out.crim && h('div.sg-warn', h('p', icon('warn'), h('span', `${out.length > 1 ? 'None of these has' : 'This one does not have'} Criminal Law, which you need to graduate: ${out.crim.why.replace(/^(?!you )/, 'it ')}.${out.other ? ` The section with ${who(out.other.o)} fits: ${low(wayOf(out.other.o, { D })?.text ?? out.other.why)}.` : ''}`)), fixes(out.crim.fixes, !use.length && out.other && h('button.btn', { type: 'button', onClick: () => { withThese([out.other.o.crn]); again(); toLead(); } }, `Build with ${who(out.other.o)}’s section`))),
@@ -173,12 +168,11 @@ export function openScheduleBuilder({ D, store }) {
       out.length ? [tabs(out), h('ol.sg-list', out.map((r, i) => card(r, i, out)))] : fixes(out.fixes),
       out.out.length > 0 && out.length > 0 && h('p.small.muted', `Not in any of these: ${out.out.slice(0, 5).map((x) => `${x.title} (${x.why})`).join('; ')}.`),
       !use.length && rest(list),
-      (out.length === 3 || first) && h('div.row', out.length === 3 && h('button.btn', { type: 'button', 'data-f': 'others', onClick: () => { seen = [...seen, ...out]; made.clear(); paint(true); toLead(); results.scrollIntoView({ block: 'start' }); } }, 'Show others'), first));
+      (out.length === 3 || first) && h('div.row', out.length === 3 && h('button.btn', { type: 'button', 'data-f': 'others', onClick: () => { seen = [...seen, ...out]; paint(true); toLead(); results.scrollIntoView({ block: 'start' }); } }, 'Show others'), first));
     if (at) results.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); if (speak) announce(results.querySelector('p').textContent);
   }
-  import('../lib/bids.js').then((m) => { body.prepend(h('p.sg-stage', m.stageLine(term))); if (backup().length && matchMedia('(max-width:760px)').matches) results.scrollIntoView({ block: 'start' }); }).catch(() => {}); // who asks for backups on a phone sees them first
-  const titleFor = (plans) => `${plans ? 'Backups' : 'Build a schedule'} for ${termLabel(term)}`;
-  paint(); close = dialog(titleFor(backup().length), body, { wide: true });
+  import('../lib/bids.js').then((m) => { body.prepend(h('p.sg-stage', m.stageLine(term))); }).catch(() => {});
+  paint(); close = dialog(`Build a schedule for ${termLabel(term)}`, body, { wide: true });
   const watch = new IntersectionObserver(([e]) => { back.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }, { rootMargin: '-100px 0px 0px' }); watch.observe(questions); // the way back to the wishes, where they are out of sight
   const sized = () => body.isConnected && paint(); wantSizes(); addEventListener('sizes-changed', sized); loadEvals().then((ok) => ok && sized()).catch(() => {});
   body.closest('dialog').addEventListener('close', (e) => { if (e.target !== e.currentTarget) return; clearTimeout(typing); watch.disconnect(); removeEventListener('sizes-changed', sized); save(); });
