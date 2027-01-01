@@ -42,7 +42,7 @@ test('a word too wide for its block ends like an abbreviation', () => {
 test('what to do next for a class that is not open to all, by the time of year', () => {
   const at = (id) => ({ id, dates: [{ id: 'adddrop', start: '2027-01-14', end: '2027-01-26' }] }), say = (en, id, how) => nextFor(o({ crn: '1', en }), at(id), how);
   assert.equal(say('open', 'bidding'), ''); assert.equal(say('limited', 'done'), ''); assert.equal(say('limited', 'bidding'), 'Seats are limited, so rank it high when you bid.');
-  assert.equal(say('limited', 'results'), 'Seats are limited. Unless you have one, look for an open seat on Yale Hub from January 14.');
+  assert.equal(say('limited', 'results'), 'If you have no seat yet, look on Yale Hub from January 14.');
   assert.equal(say('permission', 'results'), 'Ask the instructor for permission before January 14.'); assert.equal(say('permission', 'before'), 'Ask the instructor for permission and rank it when you bid.');
   assert.equal(say('clinic', 'adddrop', 'Permission and application'), 'Ask the instructor for permission, with an application, now.'); assert.equal(say('clinic', 'adddrop', 'See YLS:Courses'), 'Its description on YLS:Courses says how to apply.');
 });

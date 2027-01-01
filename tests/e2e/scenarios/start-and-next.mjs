@@ -108,7 +108,7 @@ export default {
     await same.locator('summary').click(); assert.match(await same.locator('[data-row=papers]').innerText(), /None/);
     assert.match(await d.locator('.cmp-foot').innerText(), /In use now/);
     await d.getByRole('button', { name: 'Use this one' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 1);
-    await s.page.locator('.toast').getByText('Schedule B is in use. Schedule A has not changed.').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 0);
+    await s.page.locator('.toast').getByText('Now on Schedule B.').waitFor(); await s.page.getByRole('button', { name: 'Undo' }).click(); assert.equal((await stateOf(s.page)).sched[next].active, 0);
   },
   async 'three schedules are compared at once on a computer, and two at a time on a phone'(t) {
     const l = nextOfferings.filter((o) => o.gm === 1 && o.m.length && !o.req.includes('first')).filter((o, i, a) => a.findIndex((x) => x.g === o.g) === i), state = on([l[0].crn, l[1].crn], [l[1].crn, l[2].crn, l[3].crn], [l[4].crn]);

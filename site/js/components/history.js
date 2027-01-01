@@ -32,7 +32,7 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
   const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, which open on demand. titles: two classes of a term that are not the same
   const line = (o, k) => {
     const n = sizeOf(o)?.n;
-    return h('div.hg-class', h('span.hg-who', people(o, hope)), o.g !== g.id && !whole ? h('span.hg-n', 'Before the split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `Listed, ${o.cap} seats` : 'Listed')
+    return h('div.hg-class', { 'data-id': o.id }, h('span.hg-who', people(o, hope)), o.g !== g.id && !whole ? h('span.hg-n', 'Before the split') : titles && o.title !== g.title && h('span.hg-n', o.title), c.next ? h('span.hg-n', o.cap ? `Listed, ${o.cap} seats` : 'Listed')
       : n != null ? [h('span.hg-n', h('b', n), ' enrolled'), k !== 'in' && h('span.hg-bar', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, (n / FULL) * 100)}%` }))] : sizesLoaded() && h('span.hg-n', 'Enrollment not known'), k !== 'in' && one && o.crn === crn && mine);
   };
   if (!many) return h('td', { class: cls }, c.off.map(line), !one && mine);

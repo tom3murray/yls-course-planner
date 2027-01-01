@@ -163,7 +163,7 @@ export default {
       }
       assert.equal(JSON.stringify((await stateOf(p)).interest ?? {}), before, 'the second click added nothing');
       await search(s).fill('evidence'); const ev = p.locator('article[data-gid="evidence"]'); await ev.locator('.c-soon').dblclick(); await d.getByText(who).first().waitFor(); await d.getByText(/enrolled/).first().waitFor(); await d.getByText('Not offered').first().waitFor(); await d.getByText(/^(Usually )?\d.* units?, .*\.$/i).waitFor();
-      await d.getByRole('button', { name: /^Add to plan/ }).click(); await d.getByText('Want to take').first().waitFor(); assert.ok((await stateOf(p)).interest.evidence); await d.getByRole('link', { name: 'Full record and description' }).click(); await p.getByRole('heading', { level: 1, name: 'Evidence' }).waitFor(); await p.getByRole('table', { name: 'Past offerings' }).waitFor(); await p.goBack(); await ev.waitFor();
+      await d.getByRole('button', { name: /^Add to plan/ }).click(); await d.getByText('Want to take').first().waitFor(); assert.ok((await stateOf(p)).interest.evidence); await d.getByRole('link', { name: 'Full record and description' }).click(); await p.getByRole('heading', { level: 1, name: 'Evidence' }).waitFor(); await p.locator('.course-record .course-facts').first().waitFor(); await p.goBack(); await ev.waitFor();
       const [tab] = await Promise.all([s.context.waitForEvent('page'), ev.locator('h2 a').click({ modifiers: ['ControlOrMeta'] })]); await tab.getByRole('heading', { level: 1, name: 'Evidence' }).waitFor(); assert.equal(await d.count(), 0); assert.deepEqual(s.problems, []); await s.close();
     }
   },

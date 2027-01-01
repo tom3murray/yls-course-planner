@@ -28,9 +28,9 @@ export function icon(name, label) {
   p.setAttribute('d', ICONS[name] ?? ''); s.append(p); return s;
 }
 // ---- messages. Each layer (the page, and every open dialog, which blocks the page beneath it) has one permanent live area.
-function layer(host, head = host) {
+function layer(host) {
   const say = h('p.sr-only', { role: 'status', 'aria-live': 'polite' }), box = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
-  host.append(say); head.append(box); return { say, box };
+  host.append(say, box); return { say, box };
 }
 let page = null;
 const base = () => (page?.box.isConnected ? page : (page = layer(document.body)));
@@ -41,6 +41,13 @@ let speaking;
 export function announce(text) {
   const { say } = top(); say.textContent = ''; clearTimeout(speaking); speaking = setTimeout(() => { say.textContent = text; }, 60);
 }
+// On a phone, and for a window, a message stands at the bottom of the screen (css/base.css). Buttons that are fixed there stay in sight: it stands above them.
+const FEET = '.offer-foot,.plan-pickfoot,.plan-edit-foot,.cmp-foot,.hg-choice,.cdone,.cbar,.update-note';
+function place() {
+  const { box } = top(), d = box.closest('dialog'), phone = matchMedia('(max-width:760px)').matches; if (!box.firstChild) return;
+  const tops = (d && !phone && innerHeight - d.getBoundingClientRect().bottom >= 46) || (!d && !phone) ? [] : [...(d ?? document).querySelectorAll(FEET)].filter((e) => /sticky|fixed/.test(getComputedStyle(e).position) && (d || !e.closest('dialog'))).map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top < innerHeight && r.bottom > innerHeight / 2).map((r) => r.top);
+  box.style.setProperty('--feet', `${tops.length ? Math.round(innerHeight - Math.min(...tops)) : 0}px`);
+}
 let hideToast = null, last = null, hinted = false;
 export const forgetUndo = () => { last = null; }, undoLast = () => { const f = last; last = null; f?.(); return !!f; };
 export const clearToast = () => hideToast?.(); // the page it speaks about is no longer on screen
@@ -48,13 +55,14 @@ globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(); 
 export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo
   hideToast?.(); let timer, held = 0;
   const undo = action?.label === 'Undo', act = () => { action.onClick(); hide(); if (undo) announce('Undone.'); }, hint = undo && !hinted; if (undo) { last = act; hinted = true; }
-  const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', onClick: act }, action.label));
-  const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (had) refocus(null); };
+  let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
+  const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) hideToast = null; if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };
   const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it
   t.addEventListener('pointerenter', hold(1, true)); t.addEventListener('pointerleave', hold(1, false));
+  t.addEventListener('focusin', (e) => { if (e.relatedTarget && !t.contains(e.relatedTarget)) came = twinOf(e.relatedTarget); }); // where the focus goes back to
   t.addEventListener('focusin', hold(2, true)); t.addEventListener('focusout', hold(2, false));
-  hideToast = hide; top().box.append(t); run();
+  hideToast = hide; top().box.append(t); place(); requestAnimationFrame(place); run(); // again once the page has drawn what was changed
 }
 
 // ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
@@ -100,6 +108,7 @@ export function navigate(path) {
 
 // The control that opened a dialog may have been drawn again meanwhile. Find its twin, or else use the page heading.
 export const nameOf = (e) => e.getAttribute('aria-label') ?? e.textContent;
+const twinOf = (e) => (e && e !== document.body ? { el: e, tag: e.localName, id: e.id, f: e.dataset.f, name: nameOf(e) } : null);
 function refocus(opener) {
   requestAnimationFrame(() => {
     const shown = (e) => e.checkVisibility?.() ?? e.getClientRects().length > 0, now = document.activeElement; if (now && now !== document.body && shown(now)) return; // a control that has just been hidden loses the focus a moment later
@@ -126,12 +135,12 @@ function lock(from) { // the page beneath stays still, and keeps the width of it
 export function dialog(title, body, { wide, side, key = title } = {}) {
   side &&= matchMedia('(min-width:1100px) and (min-height:481px)').matches;
   const now = performance.now(), last = stack.at(-1); if (last?.key === key && (last.side || now - last.at < 600)) return last.close; // a double click asks twice while the first dialog is still loading
-  const from = document.activeElement, opener = from && from !== document.body ? { el: from, tag: from.localName, id: from.id, f: from.dataset.f, name: nameOf(from) } : null; clearToast(); if (side) while (stack.at(-1)?.side) stack.at(-1).close();
+  const from = document.activeElement, opener = twinOf(from); clearToast(); if (side) while (stack.at(-1)?.side) stack.at(-1).close();
   const d = h('dialog.dialog' + (side ? '.side' : wide ? '.wide' : ''), { 'aria-label': title }), me = { d, close, layer: null, key, side, at: now };
   function gone() { // runs once, however the dialog was closed
     const i = stack.indexOf(me); if (i < 0) return;
     stack.splice(i, 1); lock(); setTimeout(settle); ignoreSecond();
-    if (me.layer.box.firstChild) top().box.append(...me.layer.box.childNodes);
+    if (me.layer.box.firstChild) { top().box.append(...me.layer.box.childNodes); place(); }
   }
   function close() { gone(); d.close(); }
   d.append(h('header.dialog-head', h('h2', title), h('button.btn.icon-btn', { type: 'button', 'aria-label': 'Close', onClick: close }, icon('x'))), h('div.dialog-body', typeof body === 'function' ? body(close, side) : body));
@@ -139,7 +148,7 @@ export function dialog(title, body, { wide, side, key = title } = {}) {
   d.addEventListener('pointerdown', (e) => { down = e.target; });
   d.addEventListener('click', (e) => { if (!side && e.target === d && down === d && performance.now() - now > 400) close(); }); // not on the second half of a double click
   d.addEventListener('close', (e) => { if (e.target !== d) return; gone(); d.remove(); refocus(opener); });
-  me.layer = layer(d, d.firstChild); document.body.append(d);
+  me.layer = layer(d); document.body.append(d);
   if (matchMedia('(max-width:760px) and (pointer:coarse)').matches) for (const e of d.querySelectorAll('input[autofocus]')) { e.removeAttribute('autofocus'); const t = d.querySelector('h2'); t.tabIndex = -1; t.setAttribute('autofocus', ''); } // the keyboard waits until it is asked for
   side ? d.show() : d.showModal(); stack.push(me); lock(from); settle(); ignoreSecond(); return close;
 }

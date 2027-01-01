@@ -18,12 +18,12 @@ export const KEY_DATES = [
   d('202603', 'bidding', 'Submit ranked selections', '2026-06-25', '2026-07-09', F26),
   d('202603', 'review', 'Faculty review and lotteries', '2026-07-13', '2026-07-17', F26, true),
   d('202603', 'results', 'Results and waitlist offers', '2026-07-27', null, F26, true),
-  d('202603', 'confirm', 'Confirm clinics with late-drop policies', '2026-08-07', null, F26, true),
+  d('202603', 'confirm', 'Confirm clinics that cannot be dropped', '2026-08-07', null, F26, true),
   d('202603', 'adddrop', 'Add/drop period, on Yale Hub', '2026-08-24', '2026-09-03', BULLETIN),
   d('202701', 'bidding', 'Submit ranked selections', '2026-10-22', '2026-10-29', S27),
   d('202701', 'review', 'Faculty review and lotteries', '2026-11-09', '2026-11-20', S27, true),
   d('202701', 'results', 'Results and waitlist offers', '2026-11-23', null, S27, true),
-  d('202701', 'confirm', 'Confirm courses with late-drop policies', '2026-12-07', null, S27),
+  d('202701', 'confirm', 'Confirm classes that cannot be dropped', '2026-12-07', null, S27),
   d('202701', 'classes', 'Classes begin', '2027-01-19', null, S27),
   d('202701', 'adddrop', 'Add/drop period, on Yale Hub', '2027-01-14', '2027-01-26', BULLETIN),
 ];
@@ -32,8 +32,8 @@ export function datesFor(term) {
   if (known.length) return known;
   const y = +term.slice(0, 4), src = 'Usual timing in past cycles';
   const rows = term.endsWith('03')
-    ? [['bidding', 'Submit ranked selections', `${y}-06-25`, `${y}-07-09`], ['results', 'Results and waitlist offers', `${y}-07-27`], ['confirm', 'Confirm courses with late-drop policies', `${y}-08-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-08-24`, `${y}-09-03`]]
-    : [['bidding', 'Submit ranked selections', `${y - 1}-10-22`, `${y - 1}-10-29`], ['results', 'Results and waitlist offers', `${y - 1}-11-23`], ['confirm', 'Confirm courses with late-drop policies', `${y - 1}-12-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-01-14`, `${y}-01-26`]];
+    ? [['bidding', 'Submit ranked selections', `${y}-06-25`, `${y}-07-09`], ['results', 'Results and waitlist offers', `${y}-07-27`], ['confirm', 'Confirm classes that cannot be dropped', `${y}-08-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-08-24`, `${y}-09-03`]]
+    : [['bidding', 'Submit ranked selections', `${y - 1}-10-22`, `${y - 1}-10-29`], ['results', 'Results and waitlist offers', `${y - 1}-11-23`], ['confirm', 'Confirm classes that cannot be dropped', `${y - 1}-12-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-01-14`, `${y}-01-26`]];
   return rows.map(([id, label, start, end]) => d(term, id, label, start, end, src, true));
 }
 const iso = (t) => (typeof t === 'string' ? t.slice(0, 10) : yaleDay(t));

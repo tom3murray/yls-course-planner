@@ -33,10 +33,10 @@ async function wipe(store) {
   location.hash = '#/data'; location.reload();
 }
 
-export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get())); toast('Backup downloaded'); }
+export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new Date())}.json`, 'application/json', makeBackup(store.get())); toast('Backup downloaded.'); }
 
 export async function mount(el, { store, params }) {
-  const load = (state) => { const undo = store.replaceAll(state); toast('Your data was loaded', { label: 'Undo', onClick: undo }); };
+  const load = (state) => { const undo = store.replaceAll(state); toast('Backup loaded.', { label: 'Undo', onClick: undo }); };
   const incoming = h('div'), restoreSlot = h('div'), moveSlot = h('div'), wipeSlot = h('div');
 
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Backup file', onChange: async () => {
@@ -54,7 +54,7 @@ export async function mount(el, { store, params }) {
 
   const backup = h('h2', { id: 'backup', tabindex: '-1' }, 'Backup');
   mountIn(el, h('div.page.data',
-    h('h1', 'Backup and evaluations'), incoming,
+    h('h1', 'Backup and course evaluations'), incoming,
     h('section', backup,
       h('p', 'Your schedule, plan and notes are saved in this browser only. New laptop? Choose “Move to another device”, or load a backup there. Evaluations are not included.'),
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => downloadBackup(store) }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup'), h('button.btn', { type: 'button', onClick: makeLink }, 'Move to another device')),

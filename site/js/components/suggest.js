@@ -52,7 +52,7 @@ export function openScheduleBuilder({ D, store }) {
       const x = (s.sched[term] ??= schedOf(term, s)), empty = x.list.findIndex((l) => !l.picks.length), i = !x.list[x.active].picks.length ? x.active : empty < 0 ? x.active : empty;
       if (i !== x.active) was = x.active; x.list[i].picks = [...r.crns]; x.active = i; at = i;
     });
-    toast(was == null ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}. ${schedLabel(term, was)} is still there.`, { label: 'Undo', onClick: undo });
+    toast(was == null ? 'Schedule saved' : `Saved as ${schedLabel(term, at)}.`, { label: 'Undo', onClick: undo });
   }
   function card(r) {
     const os = r.crns.map(of), hid = 'sg' + ++uid, color = tones(os, false), chosen = store.get().plan[term];

@@ -3,7 +3,7 @@
 import { h, icon, toast, dialog, mountIn, ignoreSecond, announce } from '../lib/dom.js';
 import { get as read } from '../lib/store.js';
 import { chance, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
-import { recordOf, regularWords, someYears } from '../lib/regular.js';
+import { recordOf, someYears } from '../lib/regular.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
 import { comparable, OTHERS, sizeRange, whoIn } from '../lib/usual.js';
@@ -30,7 +30,7 @@ export const planButton = (g, ctx, cls = '', inPlan = 'In plan') => {
 function addNow(g, ctx) {
   const { D } = ctx;
   ignoreSecond(); const undo = P.addToWant(g.id), at = P.whereInPlan(g.id); if (!at?.want) return;
-  toast(`${P.halfOf(g.id, D) ? `${P.fullName(g, D)}, seminar and fieldwork, added` : 'Added'} to ${P.ROOM}, ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]}. ${regularWords(g, D)}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
+  toast(`${P.halfOf(g.id, D) ? 'Seminar and fieldwork added' : 'Added'} to ${P.ROOM}, ${at.season === 'either' ? 'Fall or spring' : P.SEASON[at.season]}.`, { label: 'Undo', onClick: undo, more: { label: 'Change', onClick: () => openPlan(g, ctx) } });
 }
 
 /** Who teaches it in a fall or a spring, and how many enroll with them: lib/usual.js whoIn(), which every page asks. term: a year later than the catalog. */
@@ -138,7 +138,7 @@ export function openPlan(g, { D, store, extra }) {
   const answered = () => { draw(); (body.querySelector(`.hg-pick [data-k="${openTerms().find((t) => t > D.next)}"]`) ?? body.querySelector('.hg-pick button'))?.focus({ preventScroll: true }); };
   // Asked once, where the years would stand, and the answer puts them there.
   const askYear = () => {
-    const pick = async (i) => { const m = await import('./dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); ignoreSecond(); answered(); toast(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`, { label: 'Undo', onClick: () => { undo(); if (body.isConnected) draw(); } }); };
+    const pick = async (i) => { const m = await import('./dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); ignoreSecond(); answered(); toast(`Your plan: ${termLabel(x.start)} to ${termLabel(x.grad)}.`, { label: 'Undo', onClick: () => { undo(); if (body.isConnected) draw(); } }); };
     const b = (text, onClick, label) => h('button.btn', { type: 'button', 'data-k': text, 'aria-label': label, onClick }, text);
     return h('tr', h('th', { scope: 'row' }, 'Later years'), h('td', { colspan: 2 }, h('p.hg-ask', 'What year of law school are you in now?'), h('div.hg-any', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, P.classChoices(D.next).map((x, i) => b(x.label, () => pick(i))), b('Other', dates, 'Other: transfer, joint degree or not started yet'))));
   };

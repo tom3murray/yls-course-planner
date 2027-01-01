@@ -38,8 +38,8 @@ export function evalsPanel() {
   const remove = h('button.btn.link', { type: 'button', onClick: async () => { await removeEvals(); toast('Evaluations removed.'); render(); pick.focus(); } }, 'Remove');
   function render() {
     const i = evalsInfo();
-    what.textContent = !i ? 'Yale does not make course evaluations public, so this site does not have them. If you have a file of evaluations, choose it here to see ratings beside each class. It stays in this browser.'
-      : `Evaluations of ${i.total.toLocaleString('en-US')} classes are loaded.${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}`;
+    what.textContent = !i ? 'Yale keeps course evaluations private, so this site has none. Add your own copy from Yale to see ratings beside each class. Only you will see them: the file stays in this browser, and no backup or shared link includes it.'
+      : `Evaluations of ${i.total.toLocaleString('en-US')} classes are loaded, in this browser only.${i.saved ? '' : ' This browser would not save them, so they will be gone when you close this tab.'}`;
     pick.textContent = i ? 'Choose another file' : 'Choose a file';
     if (!!i !== remove.isConnected || !pick.isConnected) mountIn(row, pick, i && remove);
   }
@@ -49,8 +49,8 @@ export function evalsPanel() {
     problem.hidden = true; let t; try { t = await script(); } catch { return fail('The script did not download. Check your connection and try again.'); }
     try { await navigator.clipboard.writeText(t); toast('Script copied.'); } catch { box.value = t; box.hidden = false; box.focus(); box.select(); fail('Your browser did not allow copying. The script is selected below, so copy it yourself.'); }
   } }, 'Copy script');
-  const el = h('section', h('h2', 'Evaluations'), what, say, row, input,
-    h('details.evals-how', h('summary', 'How to get the file from Yale'),
+  const el = h('section', h('h2', 'Course evaluations'), what, say, row, input,
+    h('details.evals-how', h('summary', 'How to get your copy from Yale'),
       h('ol',
         h('li', 'On a computer, open ', h('a', { href: 'https://oce.law.yale.edu/', target: '_blank', rel: 'noopener' }, 'oce.law.yale.edu'), ' in Chrome and sign in until you see the search page.'),
         h('li', 'Copy this script, which collects the evaluations you can already see there.', copy, problem, box),

@@ -169,7 +169,7 @@ async function walk(browser, base, seed) {
       let bad = await page.evaluate(() => window.monkey.check()); for (let i = 0; bad.length && i < 6; i++) { await wait(120); bad = await page.evaluate(() => window.monkey.check()); } bad.forEach(report); // what is still wrong after a moment
       // Undo gives back exactly what was there. A dialog that offers it on closing takes back all that was done in it.
       const text = await canUndo(), now = await ask('saved'); if (known && text && now !== was && /^(press|drag|load|space)/.test(did) && chance(0.6)) {
-        const want = /^Saved your changes/.test(text) ? opened : was; if (chance(0.5)) { const b = page.locator('.toast button', { hasText: 'Undo' }).last(); await press(await b.elementHandle({ timeout: 1000 })); } else { await page.evaluate(() => document.activeElement?.matches('input,textarea,select') && document.activeElement.blur()); await page.keyboard.press('Control+z'); }
+        const want = / saved\./.test(text) ? opened : was; if (chance(0.5)) { const b = page.locator('.toast button', { hasText: 'Undo' }).last(); await press(await b.elementHandle({ timeout: 1000 })); } else { await page.evaluate(() => document.activeElement?.matches('input,textarea,select') && document.activeElement.blur()); await page.keyboard.press('Control+z'); }
         await wait(60); const back = await ask('saved'); trail.push('Undo'); if (LOG) console.log('   Undo');
         if (back !== want) { let i = 0; while (back?.[i] === want?.[i]) i++; report(`Undo of "${text.slice(0, 60)}" (${did}) did not restore: had ${want?.slice(Math.max(0, i - 50), i + 60)} | has ${back?.slice(Math.max(0, i - 50), i + 60)}`); }
         heard++;
