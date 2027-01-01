@@ -22,7 +22,7 @@
 /* Large text: the heading and its line take the whole width, and the buttons stand under them. */
 html[data-big] .page .next-head.next-head:has(.next-more){display:flex;flex-wrap:wrap;& h1,& .next-line{flex:1 0 100%}& .next-line{order:1}& .next-open.btn,& .next-more,& .next-ver{order:2;margin-right:0}& .next-tabs{order:3;flex:1 0 100%}}
 /* The hours have a narrow column beside the week. */
-html[data-big] .week .week-hours.week-hours span{font-size:7px}
+html[data-big] .week .week-hours.week-hours span{font-size:calc(12px/var(--big,2));letter-spacing:-.05em}
 }
 @media screen and (max-width:760px){@container (max-width:520px){.week .week-grid{grid-template-columns:32px repeat(var(--days),minmax(0,1fr));padding-inline:0}.week .week-hours span{font-size:12px;letter-spacing:-.05em}}
 /* Long term rows: the button is as slim as next semester's, and clear of the professor's line. */
@@ -30,3 +30,22 @@ html[data-big] .week .week-hours.week-hours span{font-size:7px}
 }
 @media screen and (min-width:351px) and (max-width:380px){.switch a{padding-inline:9px}}
 @media screen and (max-width:380px){.next-step a{letter-spacing:-.02em}}
+/* ---- by thumb (tests/e2e/scenarios/phone.mjs) */
+@media screen and (max-width:760px){
+.tabs a,.tabs a:first-child{font-size:min(14px,3.9vw)}html[data-big] .tabs a{font-size:calc(min(14px,3.9vw)/var(--big,2))}
+/* Small links in a line of text: 44px to hit, and nothing moves. */
+:is(.foot,.about p,.next-held,.reqs-final,.changes-page p) a:not(.btn),main .view .page.page>p a:not(.btn){display:inline;position:relative;padding-block:13px;margin:0}
+.bid .bid-result .btn.link.btn{display:inline-flex;align-items:center;min-height:44px!important;margin-block:-13px;vertical-align:baseline}
+main .view .crow.crow h2 :is(.offer-title,a:not(.btn)){padding-top:20px;margin-top:-20px}main .view .crow.crow :is(.c-prof,.c-side) a:not(.btn){padding-bottom:21px;margin-bottom:-21px}
+/* The cross in a search field */
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;width:44px;height:42px;margin-right:-10px;background:var(--muted);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E") center/20px no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E") center/20px no-repeat}
+/* The way back to the wishes stands under the schedules, not on top of their words. */
+.sg .sg-back.btn:not([hidden]){justify-self:stretch;bottom:0;min-height:52px;margin:0 -16px -20px;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--bg)}
+.foot div{padding-bottom:24px}
+.toast{touch-action:none}
+html[data-kb]:root:root{scroll-padding-top:8px}/* or the browser puts a search back under the top row at each letter */
+html[data-big] .courses.courses :is(.cbar,.cbar .btn){font-size:max(10.5px,calc(15px/var(--big,2)))}html[data-big] .brand.brand{font-size:max(11.5px,calc(16px/var(--big,2)))}html[data-big] .dialog .cfilters.is-grid .tick-btn.input{height:auto;min-height:44px;padding-block:4px}html[data-big] .tick-btn .tick-words.tick-words{max-height:none}html[data-big] .next-more .next-menu{left:0;right:auto;width:min(300px,100vw - 32px)}
+}
+@media screen and (max-width:380px){.switch{grid-template-columns:auto auto}.switch a{white-space:nowrap}html[data-big] .switch a{white-space:normal}}
+/* On its side: the foot of a window takes one row. */
+@media screen and (max-height:480px) and (pointer:coarse){.dialog .offer-foot.offer-foot{flex-wrap:nowrap;padding-block:6px}.tabs>div>a{min-height:46px}.dialog .offer-foot.offer-foot .offer-main{flex:1 1 auto}.dialog .offer-foot.offer-foot>p{flex:1 1 0;margin:0}}

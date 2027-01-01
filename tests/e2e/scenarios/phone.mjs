@@ -50,5 +50,25 @@ const tests = {
     const state = seeded(); const s = await t.open({ width: 390, height: 844, state }), p = s.page, d = p.locator('dialog[open]'), still = async (what) => { await d.waitFor(); await p.waitForTimeout(250); assert.deepEqual(await d.evaluate((e) => { e.scrollLeft = 50; return [e.scrollLeft, e.scrollWidth - e.clientWidth]; }), [0, 0], what); await p.keyboard.press('Escape'); await p.waitForFunction(() => !history.state?.dlg); };
     await s.goto('plan'); await p.locator('.plan-card').last().tap(); await still('a course'); await p.getByRole('button', { name: /^Add a course to/ }).first().tap(); await still('the picker'); await nav(p, 'next'); await p.locator('.crow .offer-title').first().tap(); await still('a class');
   },
+  async 'a search goes to the top of the screen when the keyboard opens, and stays there at each letter'(t) {
+    for (const view of ['next', 'courses']) {
+      const s = await t.open({ width: 390, height: 664 }), p = s.page;
+      await p.addInitScript(() => { const v = new EventTarget(); let h = null; for (const [k, f] of Object.entries({ height: () => h ?? innerHeight, width: () => innerWidth, offsetTop: () => 0, scale: () => 1 })) Object.defineProperty(v, k, { get: f }); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (px) => { h = innerHeight - px; v.dispatchEvent(new Event('resize')); }; });
+      await s.goto(view); await p.locator('.crow .cadd').first().tap(); await p.locator('.toast').waitFor(); const f = p.locator('main input[type=search]'), top = async () => Math.round((await f.boundingBox()).y);
+      await f.tap(); await p.evaluate(() => window.keyboard(270)); await p.waitForTimeout(200); assert.equal(await top(), 8, view); assert.equal(await p.locator('.toast').count(), 0, 'the message does not cover the results');
+      await p.keyboard.type('crim pro', { delay: 20 }); await p.waitForTimeout(300); assert.equal(await top(), 8, view); assert.ok((await p.locator('.crow').first().boundingBox()).y < 260, 'the first result is above the keyboard');
+      await p.evaluate(() => window.keyboard(0)); await p.waitForTimeout(200); assert.equal(await top(), 8, 'and nothing jumps when it closes'); await s.close();
+    }
+  },
+  async 'a message leaves when it is pushed down, or after a scroll, unless it asks something'(t) {
+    const s = await t.open({ width: 390, height: 664 }), p = s.page, send = await touch(p), box = p.locator('body>.toasts .toast'), pull = async (x, y, by) => { await send('touchStart', x, y); for (let i = 1; i <= 8; i++) { await send('touchMove', x, y + (by * i) / 8); await p.waitForTimeout(20); } await send('touchEnd'); await p.waitForTimeout(200); };
+    await s.goto('next'); await p.locator('.cadd', { hasText: 'Add' }).first().tap(); let r = await box.boundingBox(); await pull(120, r.y + 20, 10); assert.equal(await box.count(), 1, 'a small push springs back'); await pull(120, r.y + 20, 50); assert.equal(await box.count(), 0);
+    await p.locator('.cadd', { hasText: 'Add' }).first().tap(); await box.waitFor(); for (let i = 0; i < 2; i++) await pull(195, 430, -260); assert.equal(await box.count(), 0);
+    await nav(p, 'courses'); await p.locator('.crow', { hasText: 'Business Organizations' }).first().locator('.cadd').tap(); await p.locator('.toast .cask').waitFor(); for (let i = 0; i < 2; i++) await pull(195, 400, -260); assert.equal(await box.count(), 1, 'the question waits');
+  },
+  async 'letters set larger in the browser are larger here, and the menu of the schedule stays on the screen'(t) {
+    const s = await t.open({ width: 390, height: 664, state: seeded() }), p = s.page; await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '20px'; }));
+    await s.goto(''); await p.locator('html[data-big]').waitFor(); await p.locator('.next-more button').first().tap(); const r = await p.locator('.next-menu').boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= 390, `${r.x}, ${r.width} wide`); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
+  },
 };
 export default tests;
