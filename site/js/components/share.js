@@ -4,7 +4,7 @@ import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, roomOf } from '../lib/planops.js';
 import { changedAt, markCopy } from '../lib/copied.js';
-import { totals, withUnits } from '../lib/schedule.js';
+import { hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
 export const siteBase = () => location.origin + location.pathname;
@@ -50,16 +50,18 @@ function calendarBox(term, list, store, name) {
       dates = { start: start.value, end: end.value };
       update('share', (s) => { ((s.prefs.share ??= {}).dates ??= {})[term] = dates; });
     }
-    const text = makeICS(list, term, dates);
+    const text = makeICS(list, term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'));
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
     msg.textContent = 'Downloaded. Open the file to add your classes to Apple Calendar or Outlook. In Google Calendar on a computer, go to Settings, then Import.';
   };
+  const late = list.filter((o) => hasExam(o) && !o.ex?.s).map((o) => o.title);
   const loose = list.filter((o) => !o.m.length && !o.ex).map((o) => o.title);
   return h('section.share-cal',
-    known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. Exams are included when their dates are posted. `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
+    known ? h('p.small.muted', `Classes run ${date(known.start)} to ${date(known.end)}, with breaks left out. ${late.length ? '' : 'Exams are included. '}`, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'Official YLS calendar'))
       : h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
         h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
+    late.length > 0 && h('p.small', `Not in the file yet, because no exam date is posted: the ${late.length === 1 ? 'exam' : 'exams'} in ${late.join('; ')}.`),
     loose.length > 0 && h('p.small.muted', `Not in the file, because no time is set: ${loose.join(', ')}.`),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
 }

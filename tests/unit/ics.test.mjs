@@ -8,6 +8,7 @@ test('escaping and folding', () => {
   assert.equal(escapeText('a,b;c\\d\ne'), 'a\\,b\\;c\\\\d\\ne');
   for (const l of fold('X:' + 'é'.repeat(100)).split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75);
 });
+test("a class one only waits for says so", () => { const t = makeICS([o], "202603", undefined, new Date(0), ["11111"]); assert.match(t, /SUMMARY:Law.*things \(waitlisted\)/); assert.doesNotMatch(makeICS([o], "202603"), /waitlisted/); });
 test('weekly events use New York time, UTC until, holidays and schedule swaps', () => {
   const t = makeICS([o], '202603').replace(/\r\n /g, '');
   assert.match(t, /DTSTART;TZID=America\/New_York:20260826T100000/);

@@ -70,7 +70,8 @@ export function mount(el, { D, store }) {
     const both = new Map(), pairOf = (a, b) => { const k = [a.id, b.id].sort().join(), x = both.get(k) ?? { a, b }; both.set(k, x); return x; };
     for (const [a, b] of conflicts(mine)) if (a.g !== b.g) pairOf(a, b).meet = true;
     for (const { k, a, b } of examIssues(mine)) if (k === 'overlap' && a.g !== b.g) pairOf(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });
-    for (const { a, b, meet, exam } of both.values()) add(`${brief(a.title)} and ${brief(b.title)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
+    const say = ({ title: t }) => (mine.some((x) => x.title !== t && x.title.startsWith(brief(t))) ? t : brief(t)); // two with one short name have their full titles
+    for (const { a, b, meet, exam } of both.values()) add(`${say(a)} and ${say(b)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
     for (const o of mine) {
       const pair = missingPair(o, mine, D);

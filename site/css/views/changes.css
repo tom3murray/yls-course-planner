@@ -25,6 +25,7 @@
 .changes-new { color: var(--link); }
 .changes-page .changes-none { display: flex; gap: 8px; margin: 0; padding: var(--s1) 0; font-weight: 600; }
 .changes-none .icon { color: var(--ok); flex: none; margin-top: 2px; }
+.changes-mine h2 .icon { color: var(--ok); margin-right: 8px; vertical-align: -3px; }
 .changes-empty { margin-top: var(--s5); }
 /* With room, the kind of change stands beside the classes, and the day at the end of the line. */
 @media (min-width: 761px) {

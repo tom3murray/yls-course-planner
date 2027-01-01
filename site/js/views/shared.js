@@ -19,7 +19,7 @@ import { addPlan } from '../lib/plans.js';
 import { schoolYear, yearText } from '../components/history.js';
 import { reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '../lib/schedule.js';
-import { week, tones, shortTitle } from '../components/week.js';
+import { week, tones, nicks } from '../components/week.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
 
@@ -88,8 +88,8 @@ function schedule(el, { D, store, data, link }) {
     const vs = rival(), all = store.picksOf(term, vs).map((c) => D.offering.get(term + '-' + c)).filter(Boolean), mine = lines(all), theirs = lines(list), entries = store.get().plan[term], who = data.by ? whose(data.by) : 'Theirs';
     const has = (l) => new Set(l.map((o) => o.g)), a = has(mine), b = has(theirs), both = mine.filter((o, i) => b.has(o.g) && mine.findIndex((y) => y.g === o.g) === i), apart = (o) => !both.length || !mine.some((y) => y.g === o.g && theirs.some((z) => z.crn === y.crn));
     const first = (l, other) => [...l].sort((p, q) => other.has(q.g) - other.has(p.g) || p.title.localeCompare(q.title)); // what both have comes first, in one order, so it has one color in both weeks
-    const side = (title, l, other, t) => { l = first(l, other); const color = tones(l), name = (o) => { const s = shortTitle(o.title); return l.some((x) => x !== o && shortTitle(x.title) === s) && o.prof.length ? `${s} (${surnames(o.prof)})` : s; };
-      return h('section', h('h3', title), h('p.small.muted', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), miniWeek(l), h('ul', l.map((o) => h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('span', other.has(o.g) ? h('strong', name(o)) : name(o), other.has(o.g) && ' ', other.has(o.g) && h('span.shared-both', apart(o) ? 'Both, other section' : 'Both')))))); };
+    const called = nicks([...mine, ...theirs]), side = (title, l, other, t) => { l = first(l, other); const color = tones(l);
+      return h('section', h('h3', title), h('p.small.muted', `${unitText(t)} ${t.hi === 1 ? 'unit' : 'units'}`), miniWeek(l), h('ul', l.map((o) => h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('span', other.has(o.g) ? h('strong', called.get(o)) : called.get(o), other.has(o.g) && ' ', other.has(o.g) && h('span.shared-both', apart(o) ? 'Both, other section' : 'Both')))))); };
     dialog('Compare with my schedule', h('div.stack.shared-cmp',
       h('p.shared-same', both.length ? ['You share ', h('strong', andList(both.map((o) => o.title))), '.'] : 'You have no class in common.'),
       h('div.shared-two', side(who, theirs, a, t), side(store.schedLabel(term, vs).replace(/^my schedule$/, 'Mine'), mine, b, totals(withUnits(all, entries), entries))),

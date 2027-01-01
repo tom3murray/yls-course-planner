@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js';
-import { unitNote, compareRows } from '../../site/js/components/compare.js'; import { examDays } from '../../site/js/lib/schedule.js'; import { wayOf } from '../../site/js/lib/catches.js';
+import { unitNote, compareRows } from '../../site/js/components/compare.js'; import { nicks } from '../../site/js/components/week.js'; import { lineOf, wholeOf } from '../../site/js/lib/filters.js'; import { examDays } from '../../site/js/lib/schedule.js'; import { wayOf } from '../../site/js/lib/catches.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), term = D.next, now = D.byTerm.get(term);
 test('a shortfall or an excess of units, in words', () => {
   const w = (lo, hi = lo) => unitNote({ lo, hi, count: 3 });
@@ -30,4 +30,10 @@ test('what stands before a seat', () => {
   const way = (en, html) => wayOf({ t: term, crn: '1', g: 'x', title: 'X', req: [], en }, { D, state: blank(), html, today: '2026-10-25' })?.text ?? ''; // while bidding is open
   assert.deepEqual([way('open'), way('limited'), way('permission'), way('clinic'), way('clinic', 'Permission of the instructor required. Submit a statement.'), way('clinic', 'About law.')],
     ['', 'Limited seats', 'Needs the professor’s permission', 'May need an application', 'Needs the professor’s permission and an application', 'Ask the clinic how to enroll']);
+});
+test('no two classes of next semester read the same, and the professor tells them apart', () => {
+  const l = now.filter((o) => lineOf(o, D) === o).map((o) => ({ crn: o.crn, prof: o.prof, title: wholeOf(o, D).title })), by = new Map(); for (const [o, name] of nicks(l)) by.set(name, [...(by.get(name) ?? []), o]);
+  for (const [name, x] of by) assert.ok(x.length === 1, name + ' ' + x.map((o) => o.crn));
+  const con = l.filter((o) => /^Advanced Constitutional Law: (Fed|A Sec)/.test(o.title)); assert.deepEqual([...nicks(con).values()].sort(), ['Adv. Con Law (Amar)', 'Adv. Con Law (Whittington)']); assert.deepEqual([...nicks(con.slice(0, 1)).values()], ['Adv. Con Law'], 'alone it needs no professor');
+  const os = con.map((o) => D.offering.get(`${term}-${o.crn}`)), state = blank(); state.sched[term] = { active: 0, list: [os, os.slice(0, 1), []].map((x, i) => ({ name: 'ABC'[i], picks: x.map((o) => o.crn) })) }; const rows = compareRows([{ i: 0, os, lost: 0 }, { i: 1, os: os.slice(0, 1), lost: 0 }], { D, state, term }), text = JSON.stringify(rows.filter((r) => r.id !== 'classes')); assert.match(text, /Adv\. Con Law \(Amar\)/); assert.doesNotMatch(text, /Adv\. Con Law(?! \()/, 'the same name in both columns'); assert.deepEqual(rows[0].cells[0].items.map((x) => x.sub).sort(), ['Amar', 'Whittington']);
 });

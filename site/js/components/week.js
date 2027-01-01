@@ -15,6 +15,8 @@ export function shortTitle(title) {
   let t = head(title); for (const [re, name] of KNOWN) t = t.replace(re, name);
   return t.split(/\s+/).map((w) => SHORT[w.toLowerCase()] ?? w).join(' ');
 }
+/** What to call each class of a list: the name students use, and with its professor where two classes share that name, "Adv. Con Law (Amar)". Where the professors are the same too, the full title. */
+export const nicks = (list) => new Map(list.map((o) => { const k = shortTitle(o.title), two = list.filter((x) => x.crn !== o.crn && shortTitle(x.title) === k), who = surnames(o.prof); return [o, !two.length ? k : who && two.every((x) => surnames(x.prof) !== who) ? `${k} (${who})` : o.title]; }));
 const HANGS = /(al|ive|ing|ary|able|\.|'l)$|^(US|Mass|Consumer|Private|Foreign|Immigrant|Worker|Civ|Crim|Con|Fed|Biz|Free|First|Third|White|Supreme|San|Francisco|Common|Human|World)$/; // waits for the next word
 /** The names of a class, fullest first: the title, without what follows the colon, the name students use, and that name less its last words. */
 export function namesOf(title, loose = false) { // loose: any word may be the last
@@ -60,7 +62,7 @@ globalThis.addEventListener?.('sizes-changed', () => redraw?.()); // enrollment 
 
 export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   const el = h('div.week'), probe = h('span.week-probe', { 'aria-hidden': 'true' }, '0');
-  let state = { offerings, fill, empty, wait: new Set(), ask: new Set() }, color = new Map(), zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
+  let state = { offerings, fill, empty, wait: new Set(), ask: new Set() }, color = new Map(), called = color, zoom = 1; // zoom: how much larger than usual the reader has set the letters. Everything below is measured in letters of the usual size
 
   function block(b, lo, ppm, colW) {
     const real = ppm; ppm /= zoom; colW /= zoom;
@@ -72,7 +74,8 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const foot = size && w >= 126 && lineH === 17 && height >= (o.prof?.length ? 69 : 55) + flag + 17 * Math.ceil((o.title.length * 7.4) / (w - 22)); // how many were in it, where the title and the professor leave room
     const room = height - (lineH < 15 ? 7 : 9) - flag - (showTime ? 16 : 0) - (foot ? 16 : 0), needs = Math.ceil((o.title.length * 7.2) / (w - 24)), linesIn = (x) => Math.max(1, Math.floor((x + 1) / lineH));
     const one = showTime && showProf && lineH === 17 && w > 200 && linesIn(room - 16) < needs; let lines = linesIn(room - (showProf && !one ? 16 : 0)); // a long title gets the professor's line, who then stands beside the time
-    const names = namesOf(o.title), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, pt, space) <= Math.min(lines, 5);
+    const names = namesOf(o.title), nick = called.get(o), twin = /\)$/.test(nick), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, pt, space) <= Math.min(lines, 5);
+    if (twin) names.splice(1, 9, nick, nick, nick.replace('Adv. ', ''), profs(o)); // a class that shares its short name never goes without its professor
     const among = (l) => l.find(holds), known = () => among(names.slice(0, 3)) ?? among([broken(names[2])]); let label, snug = false, mark = clash;
     if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)), word = () => names[2].split(' ').find((x) => /\w/.test(x) && !HANGS.test(x) && runs(x, height)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= word() ?? names.at(-1); } // the frame still shows the clash
     else {
@@ -80,6 +83,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
       label = known(); if (showProf && !one && (!label || (inner > 80 && label !== names[0]))) { const was = lines; lines = linesIn(room); const more = known(); if (more && (!label || more.length > label.length)) { label = more; showProf = false; } else lines = was; } // the name comes before the professor
       label ??= names.slice(3).map(broken).find(holds) ?? namesOf(o.title, true).slice(3).map(broken).find(holds) ?? broken(names.at(-1));
     }
+    if (twin && !showProf && label === o.title) label = nick;
     // A narrow column: start and end on one line, without AM and PM if need be; else on two, where there is room; else the start.
     const ends = timeRange(start, end), cut = ends.replace(/ [AP]M/g, ''), slip = (x) => wide(x, inner <= 80 && !big ? 11 : 12) - (inner <= 80 && !big ? x.length * 0.22 : 0) <= space - 2, both = [ends, cut].find(slip) ?? (height >= 21 + flag + rowsOf(label, pt, space) * lineH + 15 * (showProf + 1) && [...cut.split('–')].map((x, i) => (i ? [h('br'), x] : x + '–')));
     const mine = state.wait.has(o) ? 'Waitlisted' : state.ask.has(o) ? 'Not confirmed' : ''; // no seat yet: a dashed frame, and the word in the place of last time's size
@@ -92,7 +96,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     mark && h('span.week-flag', icon('warn'), h('span.week-word', 'Clash')),
     h('span.week-title', label),
     showTime && [h('span.week-meta.week-time', timeRange(start, end), one && `, ${profs(o)}`), h('span.week-meta.week-start', both || time(start))],
-    showProf && !one && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', mine || size));
+    showProf && !one && !label.includes(profs(o)) && h('span.week-meta.week-prof', profs(o)), foot && h('span.week-meta.week-foot', mine || size));
   }
 
   const letters = () => { el.append(probe); const k = probe.offsetHeight / 20; probe.remove(); return !printing && k > 1.15 ? k : 1; };
@@ -122,7 +126,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
   }
 
   function render() {
-    const all = state.offerings ?? []; color = tones(all);
+    const all = state.offerings ?? []; color = tones(all); called = nicks(all);
     const byDay = [[], [], [], [], [], [], [], []];
     let lo = 540, hi = 1080; const loose = all.filter((o) => !o.m?.length); // the fieldwork of a clinic, as a rule
     for (const o of all) {
