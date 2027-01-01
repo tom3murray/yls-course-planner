@@ -92,7 +92,7 @@ export function sizeIn(g, names, s, D) {
 }
 /** THE ONE ANSWER to "who teaches it in this season, and how many enroll with them". Every page takes its names, its words and its numbers from here.
  *  null when it has not run in that season, else {kind, listed, word, people: [{names, text, size, short, off}], size, short, off, varies}.
- *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Usually" (the same people every time, three times or more) and "Taught by";
+ *  kind: 'listed' next semester's own professors; 'many' several at once, each with a class; 'likely' one name or team after `word`, which is "Probably" or, for the past only, "Usually" (the same people every time, three times or more) and "Last taught by";
  *  'unclear' the two likeliest of several. size, short and off speak of all the people together, or of every class when no one is named or a new professor has no class yet.
  *  A name leads with its own numbers, and classes of other professors far from them are added: "30 to 81, 102 with others". varies: several could teach it and the size depends on whom,
  *  so the words are the range of every class of the semester: "10 to 91, depends on professor".
@@ -116,10 +116,10 @@ export function whoIn(g, s, D, later) {
   const l = !rare && likelyTeacher(like, s, D), team = l && teams(pool); // the one team of this semester stays whole, whoever else taught in the other
   if (l) return answer('likely', [team.length === 1 && l.names.every((n) => team[0].includes(n)) ? one(team[0]) : one(l.names, l.name)], { word: likelyWord(l) });
   const past = teams(rare ? pool.filter((o) => o.t === pool.filter((x) => x.prof.length).at(-1)?.t) : pool); if (!past.length) return answer('unclear');
-  if (past.length === 1) return answer('likely', [one(past[0])], { word: !rare && new Set(pool.map((o) => o.t)).size > 2 ? 'Usually' : 'Taught by' }); // the same people every time, three times or more
+  if (past.length === 1) return answer('likely', [one(past[0])], { word: !rare && new Set(pool.map((o) => o.t)).size > 2 ? 'Usually' : 'Last taught by' }); // the same people every time, three times or more
   // Several: the two likeliest, where people who only ever taught it together are one.
   const units = new Map(); for (const { name } of recentTeachers(like, s, D)) { const k = pool.filter((o) => o.prof.includes(name) && past.some((t) => t.includes(name))).map((o) => o.id).join(); if (k) units.get(k)?.push(name) ?? units.set(k, [name]); }
-  const people = [...units.values()].slice(0, 2).map((x) => one(x)); return people.length > 1 ? answer('unclear', people) : answer('likely', people, { word: 'Taught by' });
+  const people = [...units.values()].slice(0, 2).map((x) => one(x)); return people.length > 1 ? answer('unclear', people) : answer('likely', people, { word: 'Last taught by' });
 }
 /** "Fall 2023": the first term of a season that we have, for "No fall class on record (since Fall 2023)". */
 export const neverRan = (s, D) => { const t = D.terms.map((x) => x.code).filter((c) => seasonOf(c) === s).sort()[0]; return `No ${s} class on record${t ? ` (since ${termLabel(t)})` : ''}`; };

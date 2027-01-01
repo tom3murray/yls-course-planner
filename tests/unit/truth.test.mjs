@@ -33,7 +33,7 @@ test('every course: plan card, sheet and requirement picker say the same names a
     const split = two && (w.listed || (w.varies && !/depends/.test(card[0]))); assert.deepEqual(nums(card[0]), split ? apart : nums(w.size), `${at}: ${card}`);
     if (split && !w.listed) assert.deepEqual([Math.min(...apart), Math.max(...apart)], span(kind(g, s)), at); // two names stand for the whole range only when they cover it
     for (const x of w.people) for (const t of /depends/.test(card[0]) ? [pick] : [card[0], pick]) assert.ok(t.includes(lastName(x.names[0])), `${at}: ${t}`);
-    assert.equal(/taught by/.test(pick), w.word === 'Taught by', at); assert.equal(/^Taught by/.test(card[0]), w.word === 'Taught by', at); assert.equal(/^Usually/.test(card[0]), w.word === 'Usually', at); assert.equal(/^Probably/.test(card[0]), w.word === 'Probably', at); assert.equal(/probably/.test(pick), w.word === 'Probably', at);
+    assert.equal(/last taught by/.test(pick), w.word === 'Last taught by', at); assert.equal(/^Last taught by/.test(card[0]), w.word === 'Last taught by', at); assert.equal(/^Usually/.test(card[0]), w.word === 'Usually', at); assert.equal(/^Probably/.test(card[0]), w.word === 'Probably', at); assert.equal(/probably/.test(pick), w.word === 'Probably', at);
   });
 });
 test('every course: Probably only where we expect the course and the person still teaches here; one team is never "varies"', () => {

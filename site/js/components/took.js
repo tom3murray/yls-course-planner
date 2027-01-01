@@ -44,7 +44,7 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
   function draw() {
     const l = list(term), text = q.value.trim(); hits = text ? (search.offerings(term, text) ?? []).filter((o) => D.group.has(o.g)) : [...top, ...pool.filter((o) => !top.includes(o))]; common = text ? 0 : top.length;
     mountIn(mine, l.length ? l.map(taken) : h('li.muted', 'Nothing yet. Add your classes from the list.')); say(total, P.rangeText(P.totalUnits(l, term, D), P.maxUnits(l, term, D)));
-    mountIn(req, missing(term).length > 0 && btn('', firstText(term), () => { addFirst(term); draw(); q.focus(); })); instead.hidden = !hadNone || l.length > 0 || firstTerm;
+    mountIn(req, missing(term).length > 0 && btn('', firstText(term), () => { addFirst(term); draw(); q.focus(); })); instead.hidden = !hadNone || firstTerm; instead.style.visibility = l.length ? 'hidden' : ''; // its line stays, so that the list does not move after the first class
     ul.replaceChildren(...hits.slice(0, shown).map(row)); if (common) { ul.children[common]?.before(h('li.plan-sep', h('h3', 'All other classes'))); ul.prepend(h('li.plan-sep', h('h3', spring1 ? 'Common in the first-year spring' : 'Largest classes that term'))); } if (!hits.length) ul.append(h('li.plan-none', `No class in ${name} matches. Try fewer letters.`));
     mountIn(more, hits.length > shown && btn('', `Show all ${hits.length} classes`, () => { const was = ul.children.length; shown = hits.length; draw(); (ul.children[was]?.querySelector('button') ?? q).focus(); }), btn('.link', 'Add something not listed, such as a journal', () => { close(); openCustom(term); }));
   }

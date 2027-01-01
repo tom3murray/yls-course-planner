@@ -85,11 +85,11 @@ export default {
     await dlg.getByRole('searchbox').fill('critical race theory'); await dlg.locator('.pick-body').getByText(/^Too late for your first paper, due by/).first().waitFor();
     await dlg.getByRole('button', { name: `Count ${g.title}` }).click(); await closed(s.page); await s.page.getByRole('button', { name: new RegExp(`^First writing requirement on time Planned for Spring ${y + 1}, due by August 1, ${y}`) }).waitFor();
   },
-  async 'in the last term only what is listed for it is offered'(t) {
-    const s = await t.open({ state: { v: 1, profile: { start: `${+next.slice(0, 4) - 3}03`, grad: next } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
-    await s.page.getByRole('button', { name: /^Cross-cultural competency/ }).click(); await dlg.getByRole('button', { name: /^Add / }).first().waitFor(); const names = await dlg.getByRole('button', { name: /^Add / }).evaluateAll((l) => l.map((e) => e.getAttribute('aria-label').slice(4)));
-    for (const n of names) assert.ok(data.byTerm.get(next).some((o) => o.title.startsWith(n.split(':')[0].replace(/ Clinic$/, ''))), `${n} is listed`);
-    await dlg.getByRole('searchbox').fill('critical race theory'); await dlg.getByText(/^Not listed for .*, your last term$/).first().waitFor(); assert.equal(await dlg.getByRole('button', { name: 'Add Critical Race Theory' }).count(), 0);
+  async 'in the last term a requirement leads to the classes listed for it'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: `${+next.slice(0, 4) - 3}03`, grad: next } } }), p = s.page; await s.goto('plan');
+    await p.getByRole('button', { name: /^Cross-cultural competency/ }).click(); await p.waitForFunction(() => location.hash === '#/next/req=ccc'); await p.locator('article[data-crn], .crow').first().waitFor();
+    const want = data.byTerm.get(next).filter((o) => o.req.includes('ccc')).length; assert.ok(want > 5); assert.match(await p.getByRole('button', { name: /^All \d+/ }).innerText(), new RegExp(`\\b${want}\\b`));
+    await p.goBack(); await p.getByRole('button', { name: /^Cross-cultural competency/ }).waitFor();
   },
   async 'a third-year student moves a clinic, marks a requirement as done and chooses units on the term'(t) {
     const o = (term, re) => { const x = data.byTerm.get(term).find((y) => re.test(y.title)); return { g: x.g, crn: x.crn }; };
@@ -359,5 +359,12 @@ export default {
     const five = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'].map((g) => ({ g })), first = (s, y) => s.page.getByRole('region', { name: `Fall ${y}` });
     const a = await t.open({ state: { v: 1, profile: { start: '202303', grad: '202801' }, plan: { 202303: five } } }); await a.goto('plan'); assert.match(await first(a, 2023).innerText(), /16 units[^]*Criminal Law/); assert.doesNotMatch(await first(a, 2023).innerText(), /Torts/);
     for (const width of [1280, 390]) { const b = await t.open({ width, height: 844, state: { v: 1, profile: { start: '202403', grad: next }, plan: { 202403: five } } }); await b.goto('plan'); await first(b, 2024).getByRole('button', { name: 'Torts', exact: true }).click(); assert.match(await first(b, 2024).innerText(), /17 units/); await b.page.reload(); await t.ready(b.page); assert.equal((await stateOf(b.page)).plan['202403'].length, 5, 'the choice stays'); assert.equal(await first(b, 2024).getByRole('button', { name: 'Criminal Law', exact: true }).count(), 0); }
+  },
+  async 'in the last semester an open requirement leads to real classes, and the course page has the professor to hope for'(t) {
+    const s = await t.open({ width: 1280, height: 760, state: { v: 1, profile: { start: '202403', grad: '202701' }, plan: { 202501: [{ g: 'evidence' }] } } }), p = s.page;
+    await s.goto('plan'); await p.getByRole('button', { name: /^Experiential units/ }).click(); await p.waitForFunction(() => location.hash === '#/next/req=exp'); await p.getByRole('button', { name: 'Remove filter Experiential' }).or(p.getByRole('button', { name: /Experiential/ })).first().waitFor();
+    const r = await t.open({ width: 1280, height: 760, state: { v: 1, profile: { start: '202503', grad: '202801' }, plan: { 202801: [{ g: 'business-organizations' }] } } }), q = r.page;
+    await r.goto('course/business-organizations'); await q.getByRole('button', { name: /Change my plan|In plan/ }).first().click(); await q.locator('[data-k=hope]').selectOption('Roberta Romano'); await q.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+    assert.equal(await q.evaluate(() => JSON.parse(localStorage['yls-planner.v1']).plan['202801'][0].prof), 'Roberta Romano');
   },
 };

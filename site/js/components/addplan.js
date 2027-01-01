@@ -48,18 +48,20 @@ export function whoLine(g, season, D, term, full) {
     if (!w.varies) return add(l.map(last).join(' or '), w.short);
     return !brief && sizeRange(l.flatMap((x) => x.off), D) === sizeRange(comparable(g, s, D), D) ? each.join(', or ') : w.short; // two people who are not the whole story are in the record, and the range is the answer
   };
+  // Without a term, next semester's own professors come first. Where a later year probably has others, the line names its term.
+  const who = (w) => w?.people.flatMap((x) => x.names).sort().join(), name = (s) => { const w = !term && whoTeaches(g, s, D); return w?.kind === 'listed' && who(w) !== who(whoTeaches(g, s, D, D.next + 1)) ? termLabel(D.next) : ''; };
   const text = (l) => l.filter(Boolean).map((x, i, all) => (i < all.length - 1 ? x + '.' : x));
-  if (season !== 'either') return text([say(season) || (term || recordOf(g, D).some((o) => seasonOf(o.t) === season) ? '' : `No ${season} class on record`), skips(g, season, D, term)]);
+  if (season !== 'either') return text([(name(season) && `${name(season)}: `) + say(season) || (term || recordOf(g, D).some((o) => seasonOf(o.t) === season) ? '' : `No ${season} class on record`), skips(g, season, D, term)]);
   const [f, s] = ['fall', 'spring'].map((k) => say(k, true)); if (f && f === s) return [say('fall')];
-  return text([f && `Fall: ${f}`, s && `Spring: ${s}`]);
+  return text([f && `${name('fall') || 'Fall'}: ${f}`, s && `${name('spring') || 'Spring'}: ${s}`]);
 }
 /** "Probably Parrillo, 82 to 109, 37 with others" -> "Probably Parrillo, 82 to 109 enrolled, 37 with others": the first number on a line says what it counts. */
 export const sayEnrolled = (t) => (/enroll/.test(t) ? t : t.replace(/(^|, |: )(\d+(?: to \d+)?)(?=$|[,.;])/, '$1$2 enrolled'));
 /** Said after a course moved to a year or a semester: who will probably teach it then, and who it is instead of when the semester changed: " Jolls, 46 to 73 enrolled, instead of Parrillo, 82 to 109.". '' for next semester, which is in the catalog, and for Either. from: where it was. */
 export const whoThen = (g, when, D, from) => {
   const at = (x) => (/^\d/.test(x) ? seasonOf(x) : x), season = /^\d/.test(when) && when <= D.next ? '' : at(when), was = at(from ?? ''), line = (s) => (['fall', 'spring'].includes(s) ? (whoLine(g, s, D, D.next + 1)[0] ?? '').replace(/\.$/, '').replace(/, \d[\d to]* with others$/, '') : '');
-  const t = line(season), old = was === season ? '' : line(was).replace(/^(Probably|Usually|Taught by) /, ''); if (!t) return '';
-  return ` ${sayEnrolled(t)}${old && !/^No |^Professor not|^Several|;| or |depends/.test(old) && old !== t.replace(/^(Probably|Usually|Taught by) /, '') ? `, instead of ${old}` : ''}.`;
+  const t = line(season), old = was === season ? '' : line(was).replace(/^(Probably|Usually|Last taught by) /, ''); if (!t) return '';
+  return ` ${sayEnrolled(t)}${old && !/^No |^Professor not|^Several|;| or |depends/.test(old) && old !== t.replace(/^(Probably|Usually|Last taught by) /, '') ? `, instead of ${old}` : ''}.`;
 };
 /** The sheet's two halves, always in sight together: the record (who taught the course in each fall and spring, how many enrolled), and the choice that hangs on it.
  *  on: 'fall', 'spring', 'either' or a term. any(season): no year yet. terms: the terms still open. secs: the classes listed for next semester. put(term, crn).
@@ -126,11 +128,14 @@ export function openPlan(g, { D, store, extra }) {
     const b = (text, onClick, label) => h('button.btn', { type: 'button', 'data-k': text, 'aria-label': label, onClick }, text);
     return h('tr', h('th', { scope: 'row' }, 'Later years'), h('td', { colspan: 2 }, h('p.hg-ask', 'What year of law school are you in now?'), h('div.hg-any', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, P.classChoices(D.next).map((x, i) => b(x.label, () => pick(i))), b('Other', dates, 'Other: transfer, joint degree or not started yet'))));
   };
+  // The professor hoped for, wherever the sheet is opened.
+  const hopeIn = (at) => teachers(g, D).length > 0 && ({ name: noted(S()).prof ?? S().prefs.room?.find((e) => e.g === g.id)?.prof, pick: (v) => {
+    const set = (l) => { const e = l.find((x) => x.g === g.id); if (e) v ? (e.prof = v) : delete e.prof; }; undos.push(store.update('plan', (x) => (at.room ? P.editRoom(x, D, set) : N.edit(x, at.terms[0], D, set)))); draw(); } });
   function draw() {
     const key = document.activeElement?.dataset?.k, s = S(), at = planned(g.id, { D, store });
     const open = openTerms(s), now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id);
     const next = at.terms[0] === D.next, o = next && P.offeringOf(now, D.next, D), foot = h('div.plan-edit-foot', (at.terms.length > 0 || at.room) && h('button.btn', { type: 'button', onClick: () => told(next ? `${title} removed from ${NOUN.schedule(D)}.` : `${title} removed.`, store.update('plan', P.together(D, (x) => { without(x); }, N.edit))) }, next ? `Remove from my schedule${at.terms.length > 1 ? ' and plan' : ''}` : 'Remove from plan'), h('span.grow'), h('button.btn.primary', { type: 'button', onClick: () => close() }, 'Done'));
-    mountIn(body, next && h('p', h('span.muted', `On ${NOUN.schedule(D)}`), h('br'), h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && [h('br'), meets(o.m)]), whenChoice(g, D, { span: store.termsOf(), transfer: P.isTransfer(s), on: at.room ? at.season : at.terms[0], terms: open, years: !s.profile.start && askYear(), secs: P.sections(g.id, D.next, D), crn: now?.crn ?? o?.crn, any: want, put, hope: at.room && extra?.hope?.(draw),
+    mountIn(body, next && h('p', h('span.muted', `On ${NOUN.schedule(D)}`), h('br'), h('strong', o ? o.prof.join(', ') || 'Professor not posted' : 'No section chosen yet'), o?.m?.length > 0 && [h('br'), meets(o.m)]), whenChoice(g, D, { span: store.termsOf(), transfer: P.isTransfer(s), on: at.room ? at.season : at.terms[0], terms: open, years: !s.profile.start && askYear(), secs: P.sections(g.id, D.next, D), crn: now?.crn ?? o?.crn, any: want, put, hope: (at.room || at.terms[0] > D.next) && (extra?.hope?.(draw) ?? hopeIn(at)),
       note: s.profile.start && !open.length && h('p', 'No term is left for it in your plan. ', h('button.btn.link', { type: 'button', onClick: dates }, 'Change my dates')) }),
       extra?.low?.(draw),
       foot);

@@ -19,6 +19,7 @@ const dates = () => import('../components/dates.js'), openDates = (x) => dates()
 const pageHead = (...rest) => h('header.plan-top', h('h1', { tabindex: '-1' }, 'My plan'), rest);
 const btn = (cls, text, onClick, props) => h('button.btn' + cls, { type: 'button', onClick, ...props }, text);
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const NEXT_REQ = ['exp', 'pr', 'ccc', 'crim']; // what the filter "Counts toward" of next semester's Courses knows
 const COUNTS = { saw: 'Supervised Analytic Writing (graded, 3 units, closely supervised)', sp: 'Substantial Paper (a second paper, 2 units)', pr: 'Professional responsibility (ethics)', exp: 'Experiential units' };
 const COUNTS_SHORT = { saw: 'Counts as Supervised Analytic Writing', sp: 'Counts as Substantial Paper', pr: 'Counts as professional responsibility', exp: 'Counts as experiential' };
 
@@ -202,6 +203,7 @@ export function mount(el, { D, store }) {
   async function openNeed(id) { // from the checklist: what counts, or how it is already met
     const item = () => { const v = reqsView(S(), D); return [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); }, { FITS } = await import('../components/pick.js'), can = () => FITS[id] && !item()?.missed && (later().length || nextOpen()), was = item();
     if (was.id === 'graded2' && was.status === 'short' && was.over) return openPicker({ term: was.term, note: `Every student takes at least ${was.need} graded units in the second term, and you have listed ${was.have}. Is a class missing?` });
+    if (was.status === 'short' && can() && !later().length && NEXT_REQ.includes(id)) return void (location.hash = `#/next/req=${id}`); // the last semester: real classes, with their times
     if (was.status === 'short' && can()) return openPicker({ need: id });
     const body = h('div.stack'); let close;
     const draw = () => { const i = item(); if (!i) return; mountIn(body, h('p', i.help || (i.status === 'short' ? i.step ?? i.text : i.text)), mark(id, i), courseList(i, (c, to) => { move(c, to); body.closest('dialog').querySelector('.dialog-head button').focus(); }),
