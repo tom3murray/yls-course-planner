@@ -29,7 +29,7 @@ export default {
   },
   async 'a paper counts only as far as the professor gives one, and units follow the professor, here and in a shared plan'(t) {
     const s = await t.open({ width: 1440, height: 900, state: me }), p = s.page; await s.goto('plan'); const row = (id) => p.locator(`[data-f="req|${id}"]`);
-    assert.match(await row('saw').innerText(), /One graded paper/); assert.match(await row('sp').innerText(), /may count/); assert.match(await p.locator('.plan-card', { hasText: 'Antitrust' }).innerText(), /Exam only with Klevorick/);
+    assert.match(await row('saw').innerText(), /One graded paper/); assert.match(await row('sp').innerText(), /if the professor agrees/, 'Langbein, who gave an exam only, has left: it goes by Brunstad, who allows a paper'); assert.match(await p.locator('.plan-card', { hasText: 'Antitrust' }).innerText(), /Exam only with Klevorick/);
     const bus = p.locator('.plan-card', { hasText: 'Business Organizations' }); assert.match(await bus.innerText(), /\b5\b/); const total = await p.locator('.reqs-units strong').innerText();
     await row('saw').click(); await p.locator('dialog[open]').getByText('Exam only with Klevorick').waitFor(); await p.keyboard.press('Escape');
     await s.goto('s/' + await encodeShare({ kind: 'plan', start: me.profile.start, grad: me.profile.grad, plan, profile: me.profile })); const text = await p.locator('main').innerText();
