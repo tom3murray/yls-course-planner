@@ -202,6 +202,12 @@ Object.assign(scenarios, {
   'the term on screen is empty': async (w) => {
     await w.read(copy()); const d = news(); d['202703'] = { term: '202703', label: 'Fall 2027', courses: [], exams: [] }; const r = await w.read(d, {}, {}, { CATALOG_FORCE: 'browser' }); told(r); assert.ok(r.outcome.ok, JSON.stringify(r.outcome)); assert.match(r.out, /with a browser/); return 'the others are read';
   },
+  'days: bidding and add/drop': async (w) => {
+    const days = (over = {}) => ({ rows: (l) => l.map((x) => ({ ...x, ActiveTermConfiguration: { TermId: '30', BidOpeningTime: '2026-10-22T12:30:00Z', BidClosingTime: '2026-10-29T20:32:00Z', EnrollmentStartDatetime: '2027-01-14T13:30:00Z', EnrollmentEndDatetime: '2027-01-26T21:30:00Z', ...over } })) }), stored = async () => JSON.parse(await readFile(join(w.dir, 'data/calendar.json'), 'utf8')).enroll[T], good = ['2027-01-14', '2027-01-26'];
+    fine(await w.read(copy(), days())); assert.deepEqual((await stored()).adddrop, good); assert.ok((await stored()).read);
+    for (const bad of [{ EnrollmentStartDatetime: '1900-01-01T00:00:00Z', EnrollmentEndDatetime: '1900-01-01T00:00:00Z' }, { TermId: '77' }]) { fine(await w.read(copy(), days(bad))); assert.deepEqual((await stored()).adddrop, good); }
+    fine(await w.read(copy())); assert.deepEqual((await stored()).adddrop, good); return 'read with the list, and kept when they vanish or cannot be right';
+  },
   'plain: damaged requests file': async (w) => { await learn(w); await writeFile(join(w.dir, 'data/requests.json'), '{"v":1,"requ'); const r = await w.read(news()); fine(r); told(r); assert.match(r.out, /reading with a browser/); return 'the browser wrote a new one'; },
 });
 

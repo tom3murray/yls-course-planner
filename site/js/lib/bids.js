@@ -1,60 +1,37 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
 import { seasonOf, yaleDay, date, termLabel, nextTermCode } from './format.js';
 import { get } from './store.js';
-import { TERM_DATES } from './dates.js';
+import { TERM_DATES, came, lastDay } from './dates.js';
 import { coursesIn, missingPre } from './relations.js';
 
-const S27 = 'https://law.yale.edu/sites/default/files/Groups/Departments/Registrar/course-selection-spring-2027.pdf';
-const BULLETIN = 'https://law.yale.edu/study-law-yale/academic-calendar-resources/2026-2027-academic-calendar';
-const F26 = 'Office of the Registrar, Course Selection slides, Fall 2026';
-const d = (term, id, label, start, end, source, approx) => ({ term, id, label, start, ...(end && { end }), ...(approx && { approx }), source });
-export const KEY_DATES = [
-  d('202603', 'bidding', 'Submit ranked selections', '2026-06-25', '2026-07-09', F26),
-  d('202603', 'review', 'Faculty review and lotteries', '2026-07-13', '2026-07-17', F26, true),
-  d('202603', 'results', 'Results and waitlist offers', '2026-07-27', null, F26, true),
-  d('202603', 'confirm', 'Confirm clinics that cannot be dropped', '2026-08-07', null, F26, true),
-  d('202603', 'adddrop', 'Add/drop period, on Yale Hub', '2026-08-24', '2026-09-03', BULLETIN),
-  d('202701', 'bidding', 'Submit ranked selections', '2026-10-22', '2026-10-29', S27),
-  d('202701', 'review', 'Faculty review and lotteries', '2026-11-09', '2026-11-20', S27, true),
-  d('202701', 'results', 'Results and waitlist offers', '2026-11-23', null, S27, true),
-  d('202701', 'confirm', 'Confirm classes that cannot be dropped', '2026-12-07', null, S27),
-  d('202701', 'classes', 'Classes begin', '2027-01-19', null, S27),
-  d('202701', 'adddrop', 'Add/drop period, on Yale Hub', '2027-01-14', '2027-01-26', BULLETIN),
-];
-/** The dates of a term: what we were told of its bidding, and the add/drop period and first day of classes from Yale's calendar. What is not posted is the usual time of year. */
-export function datesFor(term) {
-  const t = TERM_DATES[term], add = t && (t.adddrop ?? [t.start, new Date(Date.parse(t.start + 'T12:00:00Z') + 8 * 864e5).toISOString().slice(0, 10)]), rows = planned(term);
-  return !t ? rows : rows.map((x) => (x.id === 'adddrop' && (t.adddrop || x.approx) ? d(term, x.id, x.label, add[0], add[1], t.source, !t.adddrop) : x.id === 'classes' ? { ...x, start: t.start } : x));
-}
-function planned(term) {
-  const known = KEY_DATES.filter((x) => x.term === term);
-  if (known.length) return known;
-  const y = +term.slice(0, 4), src = 'Usual timing in past cycles';
-  const rows = term.endsWith('03')
-    ? [['bidding', 'Submit ranked selections', `${y}-06-25`, `${y}-07-09`], ['results', 'Results and waitlist offers', `${y}-07-27`], ['confirm', 'Confirm classes that cannot be dropped', `${y}-08-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-08-24`, `${y}-09-03`]]
-    : [['bidding', 'Submit ranked selections', `${y - 1}-10-22`, `${y - 1}-10-29`], ['results', 'Results and waitlist offers', `${y - 1}-11-23`], ['confirm', 'Confirm classes that cannot be dropped', `${y - 1}-12-07`], ['adddrop', 'Add/drop period, on Yale Hub', `${y}-01-14`, `${y}-01-26`]];
-  return rows.map(([id, label, start, end]) => d(term, id, label, start, end, src, true));
-}
 const iso = (t) => (typeof t === 'string' ? t.slice(0, 10) : yaleDay(t));
-const PHASE = { before: 'Bidding has not opened yet', bidding: 'Bidding is open', review: 'Bidding has closed and results are pending', results: 'Results are out: waitlists and confirmations', adddrop: 'It is the add/drop period', done: 'Add/drop has ended' };
+/** The official days of a term, each [first, last], as Yale's pages gave them: {bid, add}. What we do not know is missing, and then no page says at which stage we are. */
+export const datesFor = (term) => ({ bid: came.enroll[term]?.bidding, add: came.enroll[term]?.adddrop });
+/** id: 'before', 'bidding', 'results' (bidding is over and add/drop not open yet), 'adddrop', 'done', or 'unknown'. Only from official dates, and from the end of the term. */
 export function phaseFor(term, today = new Date()) {
-  const dates = datesFor(term), t = iso(today), at = (id) => dates.find((x) => x.id === id);
-  const bid = at('bidding'), res = at('results'), add = at('adddrop');
-  const id = t < bid.start ? 'before' : t <= bid.end ? 'bidding' : t < res.start ? 'review' : t < add.start ? 'results' : t <= add.end ? 'adddrop' : 'done';
-  return { id, label: PHASE[id], estimate: dates.every((x) => x.source === 'Usual timing in past cycles'), dates };
+  const { bid, add } = datesFor(term), t = iso(today);
+  return { bid, add, id: (add ? t > add[1] : t > lastDay(term)) ? 'done' : add && t >= add[0] ? 'adddrop' : !bid ? 'unknown' : t < bid[0] ? 'before' : t <= bid[1] ? 'bidding' : 'results' };
 }
 // ---- the stage we are in, in words. All of it follows the dates above, so a new term needs no new text.
 export const SEATS = 'https://courses.law.yale.edu/'; // shows a student's own seats, and free ones, after they sign in. We cannot see either
-const FAR = { month: 'long', day: 'numeric' }, about = (x) => (x.approx ? 'about ' : ''), dayOf = (x, iso = x.start) => about(x) + date(iso, FAR);
-const spanOf = (x) => `${about(x)}${date(x.start, FAR)} to ${x.start.slice(0, 7) === x.end.slice(0, 7) ? +x.end.slice(8) : date(x.end, FAR)}`;
-const stageOf = (term, today) => { const { id, dates } = phaseFor(term, today), at = (k) => dates.find((x) => x.id === k); return { id, bid: at('bidding'), add: at('adddrop'), results: at('results'), early: id === 'before' || id === 'bidding' }; };
+const FAR = { month: 'long', day: 'numeric' }, dayOf = (x) => date(x, FAR), spanOf = ([a, b]) => `${dayOf(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : dayOf(b)}`;
+const usualOf = (term, k) => { const x = came.usual[seasonOf(term)]?.[k], y = +term.slice(0, 4) - (term.endsWith('01') && k === 'bidding' ? 1 : 0); return x && x.map((d) => `${y}-${d}`); };
+/** When it usually is, never to the day: "in January", "from late June to early July". '' when we have no year to go by. */
+function usually(term, k) {
+  const x = usualOf(term, k); if (!x) return ''; const month = (d) => date(d, { month: 'long' }), part = (d) => `${+d.slice(8) < 11 ? 'early' : +d.slice(8) < 21 ? 'mid' : 'late'} ${month(d)}`, [a, b] = x.map(part);
+  return ` usually ${a === b ? `in ${a}` : month(x[0]) === month(x[1]) ? `in ${month(x[0])}` : `from ${a} to ${b}`}`;
+}
+/** The first day of bidding, or the usual one: only to know when a list has become old, never to say that bidding has begun. */
+export const bidStart = (term) => (datesFor(term).bid ?? usualOf(term, 'bidding'))?.[0];
+const LOOK = 'See YLS:Courses for the dates.', isEarly = (id) => id === 'before' || id === 'bidding', isOver = (id) => ['results', 'adddrop', 'done'].includes(id);
+const usualLine = (term, k) => { const u = usually(term, k); return u ? `${k === 'bidding' ? 'Bidding' : 'Add/drop'} is${u}. ${LOOK}` : `YLS:Courses has the dates of ${k === 'bidding' ? 'bidding' : 'add/drop'}.`; };
+/** For a term whose stage we do not know: what is usual, and where the dates are. */
+const unsure = (term, today, add) => (add ? `You can add classes with free seats from ${spanOf(add)}.` : usualLine(term, today >= (TERM_DATES[term]?.start ?? '9') ? 'adddrop' : 'bidding'));
 /** Where enrollment for a term stands and what a student can still do, in one or two short sentences. For any page where classes are chosen. */
 export function stageLine(term, today = yaleDay()) {
-  const { id, bid, add, results } = stageOf(term, today);
-  return { before: `Bidding runs ${spanOf(bid)}.`, bidding: `Bidding is open. Submit your list by ${dayOf(bid, bid.end)}.`,
-    review: `Bidding is over, and results come out ${results.approx ? '' : 'on '}${dayOf(results)}. You can add classes with free seats from ${spanOf(add)}.`,
-    results: `You can add classes with free seats from ${spanOf(add)}. Bidding is over.`, adddrop: `You can add classes with free seats until ${dayOf(add, add.end)}. Bidding is over.`,
-    done: `Add/drop ended ${dayOf(add, add.end)}.` }[id];
+  const { id, bid, add } = phaseFor(term, today);
+  return id === 'before' ? `Bidding runs ${spanOf(bid)}.` : id === 'bidding' ? `Bidding is open. Submit your list by ${dayOf(bid[1])}.` : id === 'results' ? (add ? `You can add classes with free seats from ${spanOf(add)}. Bidding is over.` : `Bidding is over. ${usualLine(term, 'adddrop')}`)
+    : id === 'adddrop' ? `You can add classes with free seats until ${dayOf(add[1])}. Bidding is over.` : id === 'done' ? (add ? `Add/drop ended ${dayOf(add[1])}.` : 'Add/drop has ended.') : unsure(term, today, add);
 }
 export const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
 const dues = new Map(); // read once for each description, as a list asks at every letter typed
@@ -88,39 +65,40 @@ export function gate(o, html) {
 export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the professor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };
 /** Does the description count coming to the first class when a place opens for someone on the waitlist? */
 export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
-/** True once bidding is over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
-export const askNow = (term, today = yaleDay()) => !stageOf(term, today).early;
+/** True once bidding is known to be over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
+export const askNow = (term, today = yaleDay()) => isOver(phaseFor(term, today).id);
 /** Did the student take the first half of a yearlong course, or the clinic that an advanced one goes on from, in an earlier term? */
 export function wasIn(o, D, state = get()) {
   const g = D?.group?.get(o.g), same = (x) => (D.group.get(x)?.id ?? x) === g.id; if (!g || !state) return false;
   return coursesIn(state, D).some((x) => x.t < o.t && same(x.g)) || (!!g.base && !missingPre({ ...o, g: g.id }, state, D).some((x) => x.id === (D.group.get(g.base)?.id ?? g.base)));
 }
-/** wayIn in a few words, for a row of a list: "Bidding over, ask the clinic". '' for a class nobody has to ask for, and null while bidding is still ahead: then the kind of class says how. html may be missing. */
+/** wayIn in a few words, for a row of a list: "Bidding over, ask the clinic". '' for a class nobody has to ask for, and null while bidding is not known to be over: then the kind of class says how. html may be missing. */
 export function wayTag(o, html, today = yaleDay(), { D, state } = {}) {
-  if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id, early } = stageOf(o.t, today);
-  if (open) return `Apply by ${date(open, FAR)}`; if (only && !wasIn(o, D, state)) return 'Only if you were in the clinic before'; if (first) return `Students ${early ? 'are' : 'were'} chosen before bidding`;
-  if (early) return null; if (!asks) return '';
+  if (!['clinic', 'permission'].includes(o.en)) return ''; const open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), { id } = phaseFor(o.t, today), over = isOver(id);
+  if (open) return `Apply by ${date(open, FAR)}`; if (only && !wasIn(o, D, state)) return 'Only if you were in the clinic before'; if (first) return `Students ${over ? 'were' : 'are'} chosen before bidding`;
+  if (!over) return null; if (!asks) return '';
   return `Bidding over${id === 'done' ? '' : `, ask the ${clinic ? 'clinic' : 'professor'}`}`;
 }
 /** How to get into one class of the coming term at this stage, in plain sentences. html: its description, which for a clinic says most of it. '' while nothing can be said. */
 export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.[o.crn], today = yaleDay() } = {}) {
   if (status === 'in') return '';
-  const { id, bid, add, results, early } = stageOf(o.t, today), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = askWho(o);
+  const { id, bid, add } = phaseFor(o.t, today), early = isEarly(id), over = isOver(id), open = stillOpen(o, html, today), { clinic, asks, applied, first, only } = gate(o, html), who = askWho(o);
   if (status === 'wait' && id !== 'done') return `You are on the waitlist. Answer any offer you get.${firstClass(html) ? ' Go to the first class, because it counts for the waitlist.' : ''}`;
   const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return wasIn(o, D, state) ? `You took the first half in ${from}, and this is the second.` : `Only if you took it in ${from}. This is its second half.`; // the second term of a yearlong course
   if (open) return `You can still apply, until ${date(open, FAR)}. The description says how.`;
-  if (first) { const n = /at least (\w+) months in advance/i.exec(gate(o, html).text)?.[1]; return `Students ${early ? 'are' : 'were'} chosen before bidding. ${n ? `Places are arranged at least ${n} months ahead, so ask the clinic early.` : `Ask the clinic when it ${early ? '' : 'next '}takes applications.`}`; }
-  if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : id === 'done' ? '' : ` Bidding is over, so ask ${who} if you can still join.`}`;
-  if (early) {
+  if (first) { const n = /at least (\w+) months in advance/i.exec(gate(o, html).text)?.[1]; return `Students ${over ? 'were' : 'are'} chosen before bidding. ${n ? `Places are arranged at least ${n} months ahead, so ask the clinic early.` : `Ask the clinic when it ${over ? 'next ' : ''}takes applications.`}`; }
+  if (only && !wasIn(o, D, state)) return `Only if you were in the clinic before.${early ? ` Bidding runs ${spanOf(bid)}.` : !over || id === 'done' ? '' : ` Bidding is over, so ask ${who} if you can still join.`}`;
+  if (!over) {
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';
-    const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid, bid.end)}.`;
+    if (!early) return `${unsure(o.t, today, add)}${asks ? ' The description says how to apply.' : o.en === 'open' ? '' : ' Seats are limited.'}`;
+    const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid[1])}.`;
     return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Seats go mostly by the rank you give a class.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
   }
-  const over = id === 'review' ? `Bidding is over, and results come out ${results.approx ? '' : 'on '}${dayOf(results)}.` : 'Bidding is over.';
-  const next = clinic && asks && nextChance(o, D), again = next && datesFor(next).find((x) => x.id === 'bidding'), later = !clinic || !asks || !D?.group?.get(o.g) ? '' : again ? ` The next chance is normally bidding for ${termLabel(next)}, ${spanOf(again)}.` : ' Ask the clinic when it next takes students.';
-  if (id === 'done') return `Add/drop ended ${dayOf(add, add.end)}.${later}`;
-  if (asks) return `${over} Ask ${who} if a place is still free${clinic ? `.${later}` : `, then add it ${id === 'adddrop' ? `by ${dayOf(add, add.end)}` : `from ${spanOf(add)}`}.`}`;
-  return `${over} You can add this class ${id === 'adddrop' ? `until ${dayOf(add, add.end)}` : `from ${spanOf(add)}`} if a seat is free${o.wl ? ', or join its waitlist' : ''}. YLS:Courses shows free seats after you sign in.`;
+  const next = clinic && asks && nextChance(o, D), at = next && datesFor(next).bid, when = next && (at ? ` ${spanOf(at)}` : usually(next, 'bidding')), later = !clinic || !asks || !D?.group?.get(o.g) ? '' : next ? ` The next chance is normally bidding for ${termLabel(next)}${when && ','}${when}.` : ' Ask the clinic when it next takes students.';
+  if (id === 'done') return `${stageLine(o.t, today)}${later}`;
+  const then = id === 'adddrop' ? dayOf(add[1]) : add && `from ${spanOf(add)}`, by = add ? '' : ` ${usualLine(o.t, 'adddrop')}`;
+  if (asks) return `Bidding is over. Ask ${who} if a place is still free${clinic ? `.${later}` : `, then add it${id === 'adddrop' ? ` by ${then}` : add ? ` ${then}` : ' in add/drop'}.${by}`}`;
+  return `Bidding is over. You can add this class ${id === 'adddrop' ? `until ${then}` : then ?? 'in add/drop'} if a seat is free${o.wl ? ', or join its waitlist' : ''}.${by || ' YLS:Courses shows free seats after you sign in.'}`;
 }
 /** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
 export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^YLS:Courses/.test(x)).slice(0, n).join(' ');
@@ -131,7 +109,7 @@ export function seatStep(o, id, status, how = '', html) {
     if (status) return status === 'wait' && firstClass(html) ? 'Go to the first class. It counts for the waitlist' : '';
     const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
   }
-  if (id === 'done' || id === 'review' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
+  if (id === 'done' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return ''; if (id === 'unknown') return o.en === 'limited' ? '' : 'See how to apply';
   const apply = /application/i.test(how); return o.en === 'limited' ? 'Rank it when you bid' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });

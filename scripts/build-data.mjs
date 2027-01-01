@@ -7,6 +7,7 @@ import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES
 import { people, listed, realTime } from './diff.mjs';
 import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
+import { firstTerms } from './firstterm.mjs';
 import { readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
 import { tagOf } from './labels.mjs';
@@ -40,7 +41,7 @@ const reqTags = (l) => l.map((r) => { const t = tagOf(r); if (t) return t; const
 // The planner works in fall and spring terms that are fully posted. What is not yet is announced in `posting`: planning on it, or counting it, would mislead.
 const size = (r) => r.courses.filter(listed).length, extra = (f) => readFile(new URL('../' + f, RAW), 'utf8').then(JSON.parse).catch(() => ({})), calendar = await extra('calendar.json');
 const was = await readFile(new URL('core.json', OUT), 'utf8').then((t) => JSON.parse(t).next).catch(() => null), yale = (process.env.BUILD_DAY ? new Date(process.env.BUILD_DAY + 'T17:00:00Z') : new Date()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
+const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale, calendar.enroll), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
 for (const r of raws) {
@@ -86,11 +87,17 @@ const sizes = await readFile(new URL('enrollment.json', OUT), 'utf8').then((t) =
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
 const where = catalogOf(status), isUsual = (c) => c.link === LINK && !c.codes; // the address the site knows by itself
 const opt = (k, v) => (v ? `"${k}":${JSON.stringify(v)},` : ''); // left out when there is nothing to say
-const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},${opt("catalog", isUsual(where) ? null : where)}${opt("kept", kept)}${opt("labels", unknownReqs.size ? Object.fromEntries(unknownReqs) : null)}"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"goesBack":${JSON.stringify(goesBack)},"sizes":${JSON.stringify(sizes)},"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
+const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},${opt("catalog", isUsual(where) ? null : where)}${opt("kept", kept)}${opt("labels", unknownReqs.size ? Object.fromEntries(unknownReqs) : null)}"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},"enroll":${JSON.stringify(enroll)},"usual":${JSON.stringify(usual)},"first":${JSON.stringify(first)},${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"goesBack":${JSON.stringify(goesBack)},"sizes":${JSON.stringify(sizes)},"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
 // The dates of this term, the one before and later ones, and which degree rules Yale's pages still state (scraper/yearly.mjs). Extras: without them the site says that it does not know.
 const degree = readDegree(JSON.parse(await readFile(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url), 'utf8')));
 const known = await extra('rules.json'), last = terms.at(-2)?.code ?? next;
 const dates = Object.fromEntries(Object.entries(calendar.terms ?? {}).filter(([t]) => t >= last));
+// Bidding and add/drop. The catalog's own days come first, then the calendar's. usual: month and day of the newest year of each season, for a term without dates.
+const days = calendar.enroll ?? {}, allDays = Object.fromEntries([...new Set([...Object.keys(days), ...Object.keys(calendar.terms ?? {})])].sort().map((t) => [t, { ...(days[t]?.bidding && { bidding: days[t].bidding }), ...((days[t]?.adddrop ?? calendar.terms?.[t]?.adddrop) && { adddrop: days[t]?.adddrop ?? calendar.terms[t].adddrop }) }]).filter(([, x]) => x.bidding || x.adddrop));
+const enroll = Object.fromEntries(Object.entries(allDays).filter(([t]) => t >= last)), usual = { fall: {}, spring: {} };
+for (const [t, x] of Object.entries(allDays)) for (const k in x) usual[t.endsWith('03') ? 'fall' : 'spring'][k] = x[k].map((d) => d.slice(5));
+const first = firstTerms(offerings.filter((o) => !early(o)), (t) => degree.numbers.first.filter(([from]) => from <= t).at(-1)[1]);
+degree.year = Math.max(degree.year, known.bulletin?.year ?? 0); // a newer Bulletin that the reader found unchanged (scraper/rules.mjs)
 const rules = status.parts?.rules ? { at: status.parts.rules.at, changed: Object.entries(known).filter(([id, r]) => !r.ok && RULES[id]).map(([id, r]) => ({ what: RULES[id][1], page: PAGES[RULES[id][0]].name, see: PAGES[RULES[id][0]].see, since: r.since })) } : null;
 const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m) => new Map([...m].filter(([, x]) => x.offered.some((id) => ahead(byId.get(id)))));
 const [groupsNow, groupsGone] = split(groups), [profsNow, profsGone] = split(profs), before = offerings.filter(early);

@@ -1,5 +1,5 @@
 // Where the student stands with each class on the Schedule page: what it still needs, the one question "Got a seat?" once results are out, and the classes that are not on the schedule. Loaded after the first screen.
-import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
+import { h, icon, toast, announce, linkIn, mountIn } from '../lib/dom.js';
 import { yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
 import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
@@ -24,7 +24,7 @@ export function seats(ctx, { heading, says }) {
     return /^See/.test(text) ? h('a', { href: catalogURL(o, D), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text;
   };
   return {
-    stage: () => stageLine(term),
+    stage: () => linkIn(stageLine(term), 'YLS:Courses', SEATS),
     work: (mine) => workLine(mine, true, paperOf(store.get(), term)),
     /** From the top of the page to the first question, which stands below the week. null once one is answered. */
     step(o) {

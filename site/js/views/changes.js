@@ -1,7 +1,7 @@
 // #/changes: did anything change for me? The answer first, then what changed with its old and new value, then by name what did not, the next date, and everyone else's changes in one fold.
-import { h, icon, mountIn } from '../lib/dom.js';
+import { h, icon, linkIn, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
-import { stageLine } from '../lib/bids.js';
+import { stageLine, SEATS } from '../lib/bids.js';
 import { filling } from '../lib/planops.js';
 import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
@@ -25,7 +25,7 @@ export async function mount(el, { D, store }) {
     late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} We also compare the course list itself, last checked ${ago(D.checkedAt)}${D.freshness.old ? '.' : ', so changes still appear here.'}`),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`))], notice = D.notice && !D.freshness.old && ['Notice from YLS:Courses', D.notice];
   const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
-  const next = !/^Add\/drop ended/.test(stage) && h('p', stage);
+  const next = !/^Add\/drop (has )?ended/.test(stage) && h('p', linkIn(stage, 'YLS:Courses', SEATS));
   if (!all.length) {
     mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), D.freshness.old ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;

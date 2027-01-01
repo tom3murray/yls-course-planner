@@ -1,8 +1,7 @@
 // The schedule builder: a few wishes beside one schedule at a time.
-import { assert, next, data, stateOf, nextOfferings, mainText } from '../helpers.mjs';
-import { datesFor } from '../../../site/js/lib/bids.js';
+import { stageDays, assert, next, data, stateOf, nextOfferings, mainText } from '../helpers.mjs';
 const on = (picks, more = {}) => ({ v: 1, profile: { start: '202603', grad: '202901', joint: false }, sched: { [next]: { active: 0, list: ['A', 'B', 'C'].map((name, i) => ({ name, picks: picks[i] ?? [] })) } }, ...more });
-const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), byCrn = (c) => data.offering.get(`${next}-${c}`), day = (id, k = 'start') => new Date(datesFor(next).find((x) => x.id === id)[k] + 'T12:00:00');
+const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), byCrn = (c) => data.offering.get(`${next}-${c}`), day = (id, k = 'start') => new Date(stageDays(id)[k] + 'T12:00:00');
 const picks = async (p, i) => { const s = (await stateOf(p)).sched[next]; return [...s.list[i ?? s.active].picks].sort(); };
 async function start(t, opt, when) {
   const s = await t.open(opt), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); if (when) await p.clock.setFixedTime(when); await s.goto();

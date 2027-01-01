@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './known.mjs';
 import { makeICS, escapeText, fold } from '../../site/js/lib/ics.js';
 
 const o = { id: '202603-1', crn: '11111', title: 'Law, Policy; and \\ things', prof: ['A B'], m: [[1, 600, 710], [3, 600, 710]], ex: { s: '2026-12-09', e: '2026-12-22', d: 'Self-Scheduled' } };

@@ -1,5 +1,5 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
-import { h, icon, mountIn, toast, dialog } from '../lib/dom.js';
+import { h, icon, linkIn, mountIn, toast, dialog } from '../lib/dom.js';
 import { andList, brief, date, lastName, surnames, termLabel, timeRange, DAYS_LONG } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { worksOfTerm } from '../lib/usual.js';
@@ -23,7 +23,7 @@ import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '..
 import { week, tones, nicks } from '../components/week.js';
 import { workLine } from '../lib/exams.js';
 import { TERM_DATES } from '../lib/dates.js';
-import { stageLine } from '../lib/bids.js';
+import { stageLine, SEATS } from '../lib/bids.js';
 import { PLAN_ONLY } from '../lib/waiting.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
@@ -132,7 +132,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   }
   mountIn(el, h('div.page.shared.next',
     preview && previewLine('These are your own classes, so its buttons are off.', '#/'),
-    h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', total), aside.replace(/\. Choose units.*/, ''), data.on && ['. ', asOf(data)]), !over && h('p.shared-seats', PLAN_ONLY, open && !twin && h('span.no-print', ` ${stageLine(term).replace(/ Bidding is over\.$/, '')}`))),
+    h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', total), aside.replace(/\. Choose units.*/, ''), data.on && ['. ', asOf(data)]), !over && h('p.shared-seats', PLAN_ONLY, open && !twin && h('span.no-print', ' ', linkIn(stageLine(term).replace(/ Bidding is over\.$/, ''), 'YLS:Courses', SEATS)))),
       head),
     (isNew(store) || (bare && open)) && h('p.shared-what.no-print', isNew(store) && SITE, bare && open && ` To plan around ${data.by || 'it'}, add the classes you want to share, then your own. Compare shows when you are both free.`),
     twin && !over && h('p.shared-what.no-print', 'These are the classes of your own schedule.'),

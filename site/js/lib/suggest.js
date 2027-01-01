@@ -6,7 +6,7 @@ import { examIssues, freeDays, hasExam, withUnits } from './schedule.js';
 import { eitherWay, mustSit } from './exams.js';
 import { evalFor, evalForProfCourse } from './evals.js';
 import { profId } from './profhist.js';
-import { audit, gaps } from './requirements.js';
+import { audit, gaps, RULES } from './requirements.js';
 import { effectiveTerm, takenMap, roomOf, totalUnits } from './planops.js';
 import { catchesOf, wayOf } from './catches.js';
 import { missingPre, preText, missingPair, repeatOf, siblingOf, subjectOf } from './relations.js';
@@ -181,7 +181,7 @@ function search(groups, c, width, ctx, limit = Infinity) {
     beam = next.filter((s) => { const k = (s.lo * 20 + s.ex) * 4 + (c.size === 'both' ? s.big : 0), had = seen.get(k) ?? 0; seen.set(k, had + 1); return had < width; });
   }
   done.sort((a, b) => b.v - a.v);
-  const enough = ctx.who.second ? done.filter((s) => s.gr >= 9) : done; // the second term needs 9 graded units
+  const enough = ctx.who.second ? done.filter((s) => s.gr >= RULES.graded2) : done; // the second term needs so many graded units
   return (enough.length ? enough : done).slice(0, limit).map((s) => ({ s, l: s.sel.map((i) => cand[i]) }));
 }
 
@@ -251,7 +251,7 @@ function report({ s, l }, ctx) {
   const core = of((x) => x.core && !told.has(x) && !x.top && !x.why && !x.os.some(isCrim) && !meets.some((m) => m.by.includes(short(x.o)))); if (core.length) more.push(`${names(core)} ${are(core)} black letter${core.length > 1 ? ' classes' : ''}.`);
   const either = writes(c) ? os.filter(eitherWay) : [], all = os.filter(hasExam).length, write = either.length > 0 && (c.papers || all > c.exams || examIssues(os).some((x) => x.k === 'overlap')), sat = write ? os.filter((o) => !eitherWay(o)) : os; // sat: the exams that are left when the student writes the papers
   const notes = examIssues(sat).map((x) => ({ exam: true, text: x.text })), note = (text) => notes.push({ text }); if (write) note(`In ${list(either.map(short))}, choose the paper, not the exam.`);
-  if (who.second && s.gr < 9) note(`Only ${n(s.gr, 'unit')} here can be graded, and your second term needs at least 9.`);
+  if (who.second && s.gr < RULES.graded2) note(`Only ${n(s.gr, 'unit')} here can be graded, and your second term needs at least ${RULES.graded2}.`);
   // What speaks against each class, in the words every page uses and as it will be with this schedule: one line for a class, a clinic with both halves. A kept class has said its own before, so only what the whole schedule decides is told of it.
   const first = new Set(), byName = new Map(), tell = (o, t) => { const l = byName.get(short(o)) ?? byName.set(short(o), []).get(short(o)); if (!l.includes(t)) l.push(t); };
   for (const x of l) for (const o of x.os) {
@@ -261,7 +261,7 @@ function report({ s, l }, ctx) {
     if (way?.k !== 'only') for (const y of against) if (['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
   }
   const doubt = l.filter((x) => unsure(x, ctx)), sure = s.lo - riskOf(l, ctx);
-  if (doubt.length && sure < 12 && s.lo >= 12) note(`Without ${names(doubt)}, this has ${n(sure, 'unit')}, and you need at least 12.`);
+  if (doubt.length && sure < RULES.min && s.lo >= RULES.min) note(`Without ${names(doubt)}, this has ${n(sure, 'unit')}, and you need at least ${RULES.min}.`);
   for (const t of first) note(`${t}.`); for (const [name, l] of byName) note(`${name}: ${low(l.join('. '))}.`);
   return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, classes: l.length, sure, doubt: names(doubt), must: os.filter((o) => /Paper Required/.test(o.ev ?? '')).length, akin: akin.map((t) => t.word), exams: os.filter(mustSit).length, either: os.filter(eitherWay).length, papers: write ? either.map((o) => o.crn) : [], written: os.filter(hasPaper).length, free: freeDays(os), covers: meets.length, meets, says, more, on: l.filter((x) => x.on && x.role !== 'kept').length, line: '', top: met.reduce((k, t) => k | (1 << ctx.topics.indexOf(t)), 0), waiting: l.filter((x) => markOf(x.o, state) === 'wait').reduce((k, x) => k + x.lo, 0), loose: os.some((o) => hasExam(o) && (!o.ex?.s || o.ex.e)), core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
 }
@@ -412,7 +412,7 @@ function withFew(res, ctx, held, made, before) {
   const apart = (a, b) => !nearCopy(a.open, b.open) && Math.min(a.added.filter((g) => !b.added.includes(g)).length, b.added.filter((g) => !a.added.includes(g)).length) > 1; choose(res, ctx, true); const week = [1, 2, 3, 4, 5], sets = (k) => week.flatMap((a) => week.filter((b) => b > a).flatMap((b) => (k === 2 ? [[a, b]] : week.filter((d) => d > b).map((d) => [a, b, d])))), top = res[0].top, must = who.ahead < 2 && res.some((r) => crimIn(r, ctx)) ? 3 : +res.some((r) => crimIn(r, ctx));
   for (let k = 2; k < Math.min(4, ...res.map(days)); k++) {
     const l = sets(k).filter((on) => !on.some((d) => c.off.includes(d)) && held.every((o) => (o.m ?? []).every((m) => m[0] > 5 || on.includes(m[0])))).flatMap((on) => { const own = made({ keep: held, c: { ...c, off: week.filter((d) => !on.includes(d)) } }); return [[], [{ chosen: [], free: res[0].open }]].flatMap((before) => find(own, { count: 1, before })).map((y) => ({ y, own })); })
-      .filter(({ y }) => !(who.second && y.s.gr < 9) && (top & ~y.s.top) === 0).sort((a, b) => b.y.s.v - a.y.s.v);
+      .filter(({ y }) => !(who.second && y.s.gr < RULES.graded2) && (top & ~y.s.top) === 0).sort((a, b) => b.y.s.v - a.y.s.v);
     const few = l.map(({ y, own }) => Object.assign(report(y, own), { few: true })).find((r) => apart(r, res[0])); if (!few) { if (l.length) return res; continue; }
     const out = res.filter((r) => apart(r, few)).slice(0, 2);
     if (out.length < 2) out.push(...find(ctx, { count: 1, before: [res[0], few].map((r) => ({ chosen: r.chosen, free: r.open })) }).map((y) => report(y, ctx)).filter((r) => out.every((x) => apart(x, r)) && apart(r, few)));

@@ -8,6 +8,7 @@ import { counted, lately, notIn, OTHER, record, recordOf, windowOf, withYears } 
 import { teachers } from './profhist.js';
 import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
+import { came, firstOf } from './dates.js';
 import { coursesIn } from './relations.js';
 export { isTransfer, isAway, JOINT };
 /** A term is over when its exams are (lib/dates.js). Between the day the site moves on and that day it is running: no longer planned, not finished either. */
@@ -17,14 +18,15 @@ export const filling = (t, D) => t === D.next && stillListing(t), notListed = (t
 /** What a term held that was only planned or waitlisted: My plan asks which of it was taken. */
 export const askedIn = (s, t, D) => (t < D.next && !(s.profile.start && t < s.profile.start) ? sorted(s, t, D).ask : []);
 
-export const REQUIRED = ['constitutional-law-i', 'contracts-i', 'procedure-i', 'torts-and-regulation-i', 'introduction-to-legal-analysis-and-writing'];
-// Classes that started earlier had other first-term courses (lib/requirements.js, cohort). For Fall 2024 it was Criminal Law or Torts: only the student knows which.
-const SET23 = ['constitutional-law-i', 'contracts-i', 'criminal-law-and-administration', 'procedure-i'], TORTS = 'torts-and-regulation-i';
-export const EITHER = ['criminal-law-and-administration', TORTS];
-export const requiredOf = (start) => (!start || start >= '202503' ? REQUIRED : start >= '202403' ? REQUIRED.filter((g) => g !== TORTS) : SET23);
-export const asksEither = (start, l) => start >= '202403' && start < '202503' && !l.some((e) => EITHER.includes(e.g));
-// Older versions filled in today's five for everyone. Untouched, that list says nothing about Torts. A Fall 2024 student who names Torts has it last on the list.
-export const wrongFirst = (start, l) => !!start && start < '202503' && !!l?.some((e) => e.g === TORTS) && l.every((e) => REQUIRED.includes(e.g) && !e.crn) && (start < '202403' || l.at(-1).g !== TORTS);
+/** The courses that the school assigned in the first term of this class. [] when the catalog of that fall does not tell, and then no page names any. */
+export const requiredOf = (start) => firstOf(start)?.set ?? [];
+/** For a class of which each student took Criminal Law or Torts: the two, and is it still open which one? */
+export const eitherOf = (start) => firstOf(start)?.either ?? [], asksEither = (start, l) => eitherOf(start).length > 0 && !l.some((e) => eitherOf(start).includes(e.g));
+/** Every course that was ever assigned, in the years we have. */
+export const assignedEver = () => new Set(Object.values(came.first).flatMap((x) => [...x.set, ...(x.either ?? [])]));
+// Versions of this site before 2027 filled in the five of Fall 2025 for everyone. Untouched, that list says nothing about Torts. A student who names Torts has it last on the list.
+const isTorts = (e) => /^torts/.test(e.g ?? '');
+export const wrongFirst = (start, l) => !!start && start < '202503' && !!firstOf(start) && !!l?.some(isTorts) && ((all) => l.every((e) => all.has(e.g) && !e.crn))(assignedEver()) && !requiredOf(start).some((g) => isTorts({ g })) && !(eitherOf(start).length && isTorts(l.at(-1)));
 export const isPrefill = (start, l) => !!l && (wrongFirst(start, l) || (l.length === requiredOf(start).length && l.every((e) => requiredOf(start).includes(e.g) && !e.crn)));
 export const KINDS = { research: 'Supervised research or writing', reading: 'Supervised reading', student: 'Journal, moot court or other student activity', field: 'Externship fieldwork', outside: 'Course outside the Law School', language: 'Foreign language class', visit: 'Semester at another law school', group: 'Reading group', class: 'Law School class not chosen yet, or not in our list' };
 export let LOW = 12, HIGH = 16; // units in a term, for the class of the student at hand (lib/degree.js)
@@ -52,9 +54,9 @@ export function yearsOf(terms, transfer) { // [{label, terms}] grouped by school
 export const phase = (term, D) => (term < D.next ? 'taken' : term === D.next ? 'next' : 'future');
 
 // ---- entries
-export function prefill(D, start, plan = {}) { // plan: for Fall 2024, whichever of the two a later term holds, the first term held the other
-  const l = requiredOf(start).map((g) => ({ g })), later = asksEither(start, l) && Object.entries(plan).flatMap(([t, x]) => (t > start ? x : [])).map((e) => e.g);
-  if (later) { if (later.includes(EITHER[0])) l.push({ g: TORTS }); else if (later.includes('torts-and-regulation')) l.push({ g: EITHER[0] }); }
+export function prefill(D, start, plan = {}) { // plan: of Criminal Law and Torts, whichever a later term holds, the first term held the other
+  const l = requiredOf(start).map((g) => ({ g })), [crim, torts] = eitherOf(start), later = crim ? Object.entries(plan).flatMap(([t, x]) => (t > start ? x : [])).filter((e) => e.g) : [];
+  if (later.some((e) => e.g === crim)) l.push({ g: torts }); else if (later.some(isTorts)) l.push({ g: crim });
   return l.filter((e) => D.group.has(e.g));
 }
 export const sections = (g, term, D) => { const x = D.group.get(g); return x ? x.off.filter((o) => o.t === term) : []; };

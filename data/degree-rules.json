@@ -5,9 +5,11 @@
   "A rule changed for new classes only: add a second entry, for example { \"classes starting\": \"Fall 2029\", \"is\": 85 }. Students who started earlier keep the old number.",
   "A rule was dropped for new classes: add { \"rule\": \"crossCultural\", \"classes starting\": \"Fall 2029\" } to \"dropped\". The names to use are at the end of this list.",
   "A new requirement: add it to \"added\", for example { \"id\": \"tech\", \"title\": \"Law and technology\", \"classes starting\": \"Fall 2029\", \"courses needed\": 1, \"courses that count\": [\"Law and Technology\"], \"explain\": \"One course on law and technology.\", \"source\": \"https://...\" }. Leave out \"courses that count\" if the website cannot tell which ones do. It then tells students about the requirement and sends them to the registrar.",
+  "Once you have compared the numbers with a newer Bulletin, put its year under \"bulletin\". Until then the website names the old one to students who started later, and does not tell them that nothing is missing.",
   "Save the file. If something is wrong with it, the website stays as it is, and the failed run on GitHub says what to correct.",
   "Names for \"dropped\": criminal, professionalResponsibility, experiential, crossCultural, analyticWriting, substantialPaper, secondTermGraded, graded, scheduled, afterFirstTerm, terms."
  ],
+ "bulletin": { "means": "The Bulletin these numbers were last compared with, by the year its fall is in", "is": 2026 },
  "numbers": {
   "units": { "means": "Units to graduate", "is": [{ "is": 83 }] },
   "afterFirst": { "means": "Units after the first term", "is": [{ "is": 67 }, { "classes starting": "Fall 2024", "is": 66 }] },

@@ -1,5 +1,5 @@
 // One course across the years, opened from the long-term list: when it ran, with whom, at what size. On a computer a panel beside the list, on a phone a sheet.
-import { h, dialog, mountIn, toast, clearToast } from '../lib/dom.js';
+import { h, dialog, linkIn, mountIn, toast, clearToast } from '../lib/dom.js';
 import { ENROLL, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve, noLimit } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
@@ -9,7 +9,7 @@ import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
 import { yearWords } from '../lib/regular.js';
 import { paperRecord } from '../lib/requirements.js';
-import { stageLine } from '../lib/bids.js';
+import { stageLine, SEATS } from '../lib/bids.js';
 import { SEATS_150 } from '../lib/says.js';
 import { entryKind } from '../lib/catches.js';
 import { historyGrid } from './history.js';
@@ -101,7 +101,7 @@ export function openCourse(g, ctx, stay) {
   const aboutOf = (x) => { const o = x.off.at(-1), m = texts.get(o.t); if (m === undefined) return about.classList.add('is-loading'); about.classList.remove('is-loading'); const t = descText(m?.[o.crn] ?? m?.[P.halfOf(x.id, D)?.off.find((y) => y.t === o.t)?.crn]); about.hidden = !t; mountIn(about, t && x.off.some((y) => surnames(y.prof) !== surnames(o.prof)) && o.prof.length > 0 && h('strong', `${surnames(o.prof)}: `), t.slice(0, 400)); };
   const draw = () => { aboutOf(now); mountIn(grid, historyGrid(now, D)); mountIn(line, h('p', honorsTerm([usualLine(now, D), countsLine(now, D)].filter(Boolean).join(' '))), rulesOf(now), nowLine(now)); };
   // Listed for next semester: whether one can still get in, before the years after it.
-  const nowLine = (x) => { const l = x.off.filter((o) => o.t === D.next), at = `${termLabel(D.next)}: `; return l.length === 1 ? wayLine(l[0], ctx, 2, at) : l.length > 0 && h('p.way', at + stageLine(D.next)); };
+  const nowLine = (x) => { const l = x.off.filter((o) => o.t === D.next), at = `${termLabel(D.next)}: `; return l.length === 1 ? wayLine(l[0], ctx, 2, at) : l.length > 0 && h('p.way', at, linkIn(stageLine(D.next), 'YLS:Courses', SEATS)); };
   const fill = () => { about = h('p.pane-about'); grid = h('div'); line = h('div.pane-facts'); learn(now); foot = footOf(now, ctx, h('a.btn.link', { href: '#/course/' + encodeURIComponent(now.id) }, 'Full record and description')); mountIn(body, grid, line, about, foot); draw(); };
   fill();
   const close = dialog(P.fullName(g, D), body, { side: true, key: 'course ' + g.id }), d = body.closest('dialog'); if (!d) return close; // it was open already

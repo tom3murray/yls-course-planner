@@ -1,5 +1,5 @@
 // "Finished" is a matter of the calendar, not of which semester the site plans: it moves on in June and October, and exams end in May and December.
-import test from 'node:test'; import assert from 'node:assert/strict';
+import './known.mjs'; import test from 'node:test'; import assert from 'node:assert/strict';
 import { audit, dependsOn } from '../../site/js/lib/requirements.js'; import { progress, reqsView, takenText } from '../../site/js/components/reqs.js';
 import { nextTermCode, setClock } from '../../site/js/lib/format.js'; import { termOver, lastDay, TERM_DATES } from '../../site/js/lib/dates.js'; import { indexCore } from '../../site/js/lib/data.js';
 import { blank, termsOf } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js'; import { matcher, newsFor } from '../../site/js/lib/changes.js'; import { publishedChanges } from '../../scripts/changes.mjs';

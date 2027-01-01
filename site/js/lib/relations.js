@@ -2,7 +2,7 @@
 // The fields come from scripts/relations.mjs (group pre, preAny, near, know, rec, recWith, base; offering pair, yl). A missing field means none.
 import { picksOf, AGAIN, isTransfer } from './store.js';
 import { andList, termLabel } from './format.js';
-import { termOver } from './dates.js';
+import { firstOf, termOver } from './dates.js';
 
 export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
 
@@ -62,8 +62,8 @@ const FIRST = { torts: 'torts-and-regulation-i', crim: 'criminal-law-and-adminis
 const needOf = (g) => Object.keys(FIRST).find((k) => g.id === FIRST[k] || g.off?.some((o) => o.req?.includes(k)));
 // 2. Its description names the other one.
 const STATED = [['legislation', 'statutory-interpretation-in-the-regulatory-state']];
-/** Which of the two the school gave this student in the first term: the id, or false when only the student knows. In Fall 2024 it was either one (lib/planops.js, requiredOf). */
-const givenTo = (state) => { const { start } = state.profile ?? {}; return !!start && !isTransfer(state) && !away(state, start) && (start >= '202503' ? FIRST.torts : start < '202403' && FIRST.crim); };
+/** Which of the two the school gave this student in the first term: the id, or false when only the student knows. */
+const givenTo = (state) => { const { start } = state.profile ?? {}; return !!start && !isTransfer(state) && !away(state, start) && ({ crim: FIRST.torts, torts: FIRST.crim }[firstOf(start)?.later] ?? false); };
 const sames = new WeakMap(); // worked out once for a catalog: group id -> what it shares with the courses that are the same
 const sameKey = (gid, D) => { let m = sames.get(D); if (!m) { sames.set(D, m = new Map()); for (const g of D.groups) { const k = needOf(g) ?? STATED.find((l) => l.includes(g.id))?.[0]; if (k) m.set(g.id, k); } } return m.get(D.group.get(gid)?.id ?? gid); };
 /** The same course as `gid` under another name that the student has in a term, the earliest first: {g, t}, or null. The first term of a student who has not listed it holds its assigned Torts or Criminal Law. */

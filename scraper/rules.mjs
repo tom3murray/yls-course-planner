@@ -30,6 +30,11 @@ export const RULES = Object.fromEntries(Object.entries({
   small: ['grades', 'classes of 15 or fewer may be exempt', `fifteen or fewer students may be exempt`],
   waitlist: ['registration', 'the registrar keeps the waitlists', `waitlists are maintained by the registrar`],
 }).map(([id, [page, what, re]]) => [id, [page, filled(what), filled(re)]]));
+/** The Bulletin whose rules are all worded as we know them, by the year its fall is in: when its pages name exactly one school year, no later than this one. null otherwise, and then the last one we know stays. */
+export function bulletinYear(texts, rules, day) {
+  const named = new Set((texts.bulletin ?? []).flatMap((t) => [...t.matchAll(/\b(20\d\d)\s*[-–—\/]\s*(?:20)?(\d\d)\b/g)].filter((m) => +m[2] === (+m[1] + 1) % 100).map((m) => +m[1]))), [y] = named;
+  return named.size === 1 && y <= +day.slice(0, 4) && Object.entries(RULES).every(([id, [page]]) => page !== 'bulletin' || rules[id]?.ok) ? y : null;
+}
 const flat = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 /** texts: {page: [plain text of each address that answered]}. prev: {id: {ok, since}}. -> the same for today. A page that did not answer changes nothing. */
 export function checkRules(texts, prev = {}, day) {

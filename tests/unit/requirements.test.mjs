@@ -1,9 +1,10 @@
 import { onDay } from '../onday.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './known.mjs';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
-import { blank } from '../../site/js/lib/store.js';
+import { blank } from '../../site/js/lib/store.js'; import { firstTerms } from '../../scripts/firstterm.mjs';
 import * as P from '../../site/js/lib/planops.js';
 import { audit, assign, gaps, effectiveTerm, takenMap } from '../../site/js/lib/requirements.js';
 
@@ -167,6 +168,12 @@ test('the first term is filled in with the courses of that year, and an old list
   const torts = [...four, { g: FIRST[3] }], b = on({ 202403: torts }, p); assert.ok(!P.wrongFirst('202403', torts)); assert.equal(b.get('crim').title, 'Criminal Law and Administration'); assert.equal(b.get('units').have, 17);
   assert.equal(P.prefill(Y, '202403', { 202501: [{ g: 'criminal-law-and-administration' }] }).at(-1).g, FIRST[3], 'Criminal Law later means Torts came first'); assert.equal(P.prefill(Y, '202403', { 202501: [{ g: 'torts-and-regulation' }] }).at(-1).g, 'criminal-law-and-administration');
   assert.equal(on({ 202303: P.prefill(Y, '202303') }, { start: '202303', grad: '202801' }).get('units').have, 16);
+});
+test('the first term comes from what each fall tags, and a fall that does not add up is not guessed', () => {
+  const o = (t, g, u, x) => ({ t, g, title: g.replaceAll('-', ' '), u, req: ['first'], ...x }), need = (t) => (t >= '202403' ? 17 : 16), five = (t) => [o(t, 'contracts-i', 4), o(t, 'procedure-i', 4), o(t, 'writing', 1)];
+  assert.deepEqual(firstTerms([...five('202803'), o('202803', 'criminal-law-i', 4), o('202803', 'property-i', 4)], need), { 202803: { set: ['contracts-i', 'criminal-law-i', 'procedure-i', 'property-i', 'writing'], later: 'torts' } });
+  for (const l of [five('202803'), [...five('202803'), o('202803', 'a', 4), o('202803', 'b', 4), o('202803', 'c', 4)], [...five('202803'), o('202803', 'x', 2, { u2: 4 }), o('202803', 'y', 4)], [o('202803', 'contracts-i', 4, { req: [] })]]) assert.deepEqual(firstTerms(l, need), {});
+  const p = { start: '202903', grad: '203201' }, s = st({}, p), a = audit(s, Y); assert.deepEqual(P.prefill(Y, '202903'), []); assert.equal(P.asksEither('202903', []), false); assert.equal(a.items.find((i) => i.id === 'first').text, 'All credit/fail. We count these 17 units for you.'); assert.match(a.items.find((i) => i.id === 'crim').text, /If you took it in your first term, add it there\./);
 });
 test('Fall 2025 and later: Torts in the first term, Criminal Law after it', () => { const a = on({}); assert.equal(a.get('crim').title, 'Criminal Law and Administration'); assert.equal(a.get('crim').fit, undefined); assert.equal(a.get('afterfirst').need, 66); });
 

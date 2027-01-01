@@ -35,7 +35,7 @@ const SECOND = /second term needs/; // short of graded units before and after: a
 export function runsInto(entry, term, state, D) {
   if (!/^\d/.test(term)) return []; const next = structuredClone(state); edit(next, term, D, (l) => { l.push({ ...entry }); });
   const [a, b] = [audit(state, D), audit(next, D)], of = (x) => x.terms.find((t) => t.code === term)?.warnings ?? [], was = new Set(of(a));
-  const over = b.items.filter((i) => i.status === 'over' && i.text !== a.items.find((x) => x.id === i.id)?.text).map((i) => i.text), all = of(b).filter((w) => !was.has(w) && !/12-unit minimum/.test(w) && !(SECOND.test(w) && [...was].some((x) => SECOND.test(x))));
+  const over = b.items.filter((i) => i.status === 'over' && i.text !== a.items.find((x) => x.id === i.id)?.text).map((i) => i.text), all = of(b).filter((w) => !was.has(w) && !/-unit minimum/.test(w) && !(SECOND.test(w) && [...was].some((x) => SECOND.test(x))));
   const d = b.items.find((i) => i.id === 'writingdeadline'), first = ['saw', 'sp'].includes(entry.tag) && d?.status === 'short' && term >= d.pen ? [`One of your two papers is due by ${d.due}. ${termLabel(term)} is too late for the first.`] : [];
   return [...first, ...over, ...all];
 }

@@ -4,7 +4,7 @@ import { andList, DAYS, DAYS_LONG, lastName, meets, termLabel, time, yaleDay } f
 import { markOf, buildSchedules, openWith, isFull, groupsOf, leadOf, meetsLine, needsCrim } from '../lib/suggest.js';
 import { makeSearch, DOMAINS } from '../lib/search.js';
 import { topicsOf } from '../lib/interests.js';
-import { phaseFor } from '../lib/bids.js';
+import { askNow } from '../lib/bids.js';
 import { halvesWith } from '../lib/relations.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { lastSize, loadSizes, sizesLoaded, sizesOld, sizeWords } from '../lib/sizes.js';
@@ -30,7 +30,7 @@ export function miniWeek(os, { times, free, color = tones(os) } = {}) { // times
 export async function openScheduleBuilder({ D, store }) {
   const term = D.next, S = makeSearch(D), of = (crn) => D.offering.get(`${term}-${crn}`), state = () => store.get(), saved = state().prefs.suggest ?? {};
   if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 1500))]); // how many usually enroll is part of the order, which must not change under a hand
-  const now = picksOf(term, undefined, state()).filter((x) => D.offering.has(`${term}-${x}`)), isIn = (x) => markOf(of(x), state()) === 'in', closed = ['review', 'results', 'adddrop', 'done'].includes(phaseFor(term, yaleDay()).id);
+  const now = picksOf(term, undefined, state()).filter((x) => D.offering.has(`${term}-${x}`)), isIn = (x) => markOf(of(x), state()) === 'in', closed = askNow(term);
   // What the student asks for. Settings of earlier versions that have no control any more are not read, because nobody could see or change them.
   const one = (v) => [v].flat().filter((x) => x > 0), own = { dom: (saved.own?.dom ?? []).filter((k) => DOMAINS.some(([x]) => x === k)), off: (saved.own?.off ?? []).filter((d) => d > 0 && d < 6), from: one(saved.own?.from), until: one(saved.own?.until) };
   const wishes = () => ({ off: own.off, from: own.from[0] ?? null, until: own.until[0] ?? null });
