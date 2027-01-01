@@ -120,7 +120,7 @@ export function mount(el, { D, store }) {
       const rows = asLines(byExam(mine), D), close = examDays(mine).filter((x) => !/same time/.test(x)), when = [examPeriod(mine), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
       mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot]);
     }, () => heading);
-    wk.set({ offerings: mine, wait: new Set(mine.filter((o) => marks()[o.crn] === 'wait')), empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
+    const s = store.get(), ask = C && mine.filter((o) => !['limited', undefined].includes(C.wayOf(o, { D, state: s })?.k)); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => marks()[o.crn] === 'wait')), ask: new Set(ask), empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }
 
   const adder = (cls) => h('a.btn.primary' + cls, { href: '#/next' }, 'Add classes'), addBtn = adder('.next-open');

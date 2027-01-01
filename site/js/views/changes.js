@@ -16,7 +16,7 @@ export async function mount(el, { D, store }) {
     console.warn(e);
     mountIn(el, h('div.page.changes-page', title, h('p', 'The list of changes did not load. Check your connection, then reload.'))); return;
   }
-  const seen = visit(store, all, D), fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
+  const been = !!store.get().prefs.changes?.on, seen = visit(store, all, D),  fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
   const late = !logAt || Date.now() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
   const notes = [
@@ -24,7 +24,7 @@ export async function mount(el, { D, store }) {
     fresh.note && h('p.changes-notice', fresh.note),
     ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`)),
     D.notice && h('p.changes-notice', h('strong', 'Notice from YLS:Courses: '), D.notice)];
-  const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
+  const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
   const next = !/^Add\/drop ended/.test(stage) && h('p', stage, ' ', h('a', { href: '#/bid' }, 'Bidding and add/drop'));
   if (!all.length) {
     mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notes));
@@ -43,7 +43,7 @@ export async function mount(el, { D, store }) {
       if (w === 'pick') out.set(e, { why: w, text: many() ? holds(e) : 'On your schedule' });
       else if (w === 'section') out.set(e, { why: w, text: 'Another section of a class on your schedule' });
       else if (at?.want) out.set(e, { why: 'interest', text: `On your list “${ROOM}”` });
-      else if (at?.term > D.next && !at.taken) out.set(e, { why: 'plan', text: `In your plan for ${termLabel(at.term)}` });
+      else if (at?.term > D.next && !at.taken) out.set(e, { why: 'plan', text: `This is the ${termLabel(e.t)} class. You plan to take it in ${termLabel(at.term)}` });
     }
     return out;
   }
@@ -76,7 +76,7 @@ export async function mount(el, { D, store }) {
     mountIn(list,
       (has.picks > 0 || has.plan > 0) && (mine.length > 0 || !words.length) && h('section.changes-mine', h('h2', 'Your classes and plan'),
         h('div', still && !words.length && h('p.changes-none', icon('check'), `No change to ${still} since ${since}.`), mine.length > 0 && h('ul', mine.map((e) => row(e, ours.get(e)))))),
-      !words.length && !has.picks && !has.plan && h('p', 'Changes to your own classes will stand here first, once you have some on your schedule or in your plan.'),
+      !words.length && !has.picks && !has.plan && h('p', h('a', { href: '#/next' }, 'Add classes'), ', and changes to them will stand here first.'),
       !words.length && now,
       !found.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { query.value = ''; draw(); query.focus(); } }, 'Show all changes')),
       found.length > 0 && (kinds.length > 0 || !words.length) && [h('h2', has.picks || has.plan ? 'All other classes' : 'All classes'), !words.length && quiet(all) && h('p', quiet(all)), kinds.map(part)]);

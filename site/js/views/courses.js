@@ -10,7 +10,7 @@ import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor,
 import { regularity, regularWords, usualClass } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
-import { n, totals, withUnits, unitLine, clashesWith } from '../lib/schedule.js';
+import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
 import { recentSizes, sizeRange, whoIn, sizeBrief } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, lastSize, sizeOf, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
@@ -74,7 +74,7 @@ function startFresh() { kept.q.next = ''; kept.next = { ...NONE }; kept.sort.nex
 
 export async function mount(el, { D, store, params = [], go, view = /^#\/next/.test(location.hash) ? 'next' : 'long' }) {
   const next = view === 'next', offer = next ? import('../components/offer.js') : {}; // only next semester has classes to open and add
-  const { openOffering, nameOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow, swapFor: placeFor, textOf } = await offer, { notesOf, wayOf } = next ? await import('../lib/catches.js') : {};
+  const { openOffering, openClash, nameOf, paintAdd, picksIn, toggle, wholeToggle, track, workOf, enrollHow, swapFor: placeFor, textOf } = await offer, { notesOf, wayOf } = next ? await import('../lib/catches.js') : {};
   const term = D.next, late = next && askNow(term), name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const lines = next ? all.filter((o) => lineOf(o, D) === o) : [], hitsFor = (q) => { const l = search.offerings(term, q); return l && [...new Set(l.map((o) => lineOf(o, D)))]; }; // a clinic with its fieldwork is one line
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
@@ -342,8 +342,9 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // ---- the page
   const listName = h('h2.sr-only', { id: 'course-list' }, next ? 'List of classes' : 'List of courses'); vl.el.setAttribute('aria-labelledby', 'course-list');
   const cols = next ? ['Class', 'When, units, exam or paper', 'Enrolled last time, Honors', ''] : ['Course', 'Fall', 'Spring', `Offered since ${termLabel(index.codes[0])}`, ''];
-  const head = h('div.chead', { 'aria-hidden': 'true' }, cols.map((x) => h('span', x))), where = h('span'), bar = next && h('div.cbar.no-print', { role: 'region', 'aria-label': 'My schedule' }, where, h('a.btn.primary', { href: '#/' }, 'View schedule'));
-  function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term], store.get().bids[term]?.status), store.get().plan[term]), store.shownScheds(term).length > 1 && store.schedLabel(term)); }
+  const head = h('div.chead', { 'aria-hidden': 'true' }, cols.map((x) => h('span', x))), where = h('span'), fix = h('span'), bar = next && h('div.cbar.no-print', { role: 'region', 'aria-label': 'My schedule' }, h('div', where, fix), h('a.btn.primary', { href: '#/' }, 'View schedule'));
+  function drawBar() { if (!bar) return; where.textContent = barLine(totals(withUnits(picks(), store.get().plan[term], store.get().bids[term]?.status), store.get().plan[term]), store.shownScheds(term).length > 1 && store.schedLabel(term));
+    const two = conflicts(picks()).find(([a, b]) => a.g !== b.g); mountIn(fix, two && h('button.btn.link', { type: 'button', 'aria-label': `Clash: choose one, ${two[0].title} or ${two[1].title}`, onClick: () => openClash(...two, { D, store, term }) }, 'Clash: choose one')); }
   function flash(id) { for (const x of [where, rowsIn().find((r) => idIn(r) === id)?.querySelector('.cadd')]) if (x) { x.classList.remove('is-hit'); void x.offsetWidth; x.classList.add('is-hit'); } } // says that it worked
   const { text, note } = D.freshness, line = h('p.muted');
   line.textContent = note ?? '';

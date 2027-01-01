@@ -29,7 +29,7 @@ export function miniWeek(os, { times, free, color = tones(os) } = {}) { // times
   return h('div.sg-week', { 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map((d) => h('div', h('span', DAYS[d]), h('div.sg-day', free && !m.some(([x]) => x[0] === d) && h('b', 'Free'), m.filter(([x]) => x[0] === d).map(([x, o], i, l) => { const hit = l.filter(([z]) => z[1] < x[2] && x[1] < z[2]), k = hit.findIndex(([z]) => z === x), side = hit.length > 1 ? { left: `${(k / hit.length) * 100}%`, width: `${100 / hit.length}%` } : {}; return h('i.week-block.week-t' + color.get(o.g), { title: o.title, style: { ...side, top: y(x[1]), height: `calc(${((x[2] - x[1]) / (hi - lo)) * 100}% - 1px)` } }, times && hit.length < 2 && x[2] - x[1] > 60 && time(x[1]).slice(0, -3)); })))));
 }
 
-const ANY = UNITS.at(-1).join(), day = (o) => examLine(o).replace(/, \d+:\d\d [AP]M/, '').replace(/^Exam [A-Z][a-z]{2}, (\w+) /, 'Exam\u00a0$1\u00a0'); // without the weekday and the hour
+const ANY = UNITS.at(-1).join(), day = (o) => examLine(o).replace(/ \w+ \d+ to \w+ \d+(, you choose the day)(, or a paper)?/, (_, x, either) => (either ? ' or paper' : x)).replace(/, \d+:\d\d [AP]M/, '').replace(/^Exam [A-Z][a-z]{2}, (\w+) /, 'Exam\u00a0$1\u00a0'); // without the weekday and the hour
 // A few wishes, none of them needed, and up to three schedules that follow every change at once.
 export function openScheduleBuilder({ D, store }) {
   const term = D.next, S = makeSearch(D), saved = store.get().prefs.suggest ?? {}, now = picksOf(term, undefined, store.get()).filter((x) => D.offering.has(`${term}-${x}`)), of = (crn) => D.offering.get(`${term}-${crn}`);
@@ -90,17 +90,17 @@ export function openScheduleBuilder({ D, store }) {
   const pair = (left, right) => h('div', h('span', left), ' ', right && h('span', right));
   const fact = (n, text) => h('div', h('strong', String(n)), ` ${text}`);
   function card(r, i, rs) {
-    const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join());
+    const os = r.crns.map(of), hid = 'sg' + ++uid, all = colorsOf(rs), color = new Map(os.map((o) => [o.g, all[o.g]])), chosen = store.get().plan[term], { full, at, x } = place(), mine = [...now, ...keep.map(real)], saved = made.get(r.crns.join()), plan = backup().length > 0;
     return h('li', h('article.sg-card', { 'aria-labelledby': hid }, h('div', h('h3', { id: hid }, explain(r.label)),
       h('div.sg-sum', fact(r.units, r.units === 1 ? 'unit' : 'units'), fact(r.exams || 'No', r.exams === 1 ? 'exam' : 'exams'), c.papers && fact(r.written, r.written === 1 ? 'paper' : 'papers'), r.sizes && fact(r.sizes[0] === r.sizes[1] ? r.sizes[0] : r.sizes.join(' to '), 'enrolled last time')),
       r.line && h('p.sg-line', explain(r.line))), miniWeek(os, { times: true, free: true, color }),
       h('p.sr-only', r.free.length ? `${joined(r.free.map((d) => DAYS_LONG[d]))} free` : 'Class every weekday'),
       // Every class has its facts in the same places: units, exam or paper and grading on the right, the rest on the left.
-      h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.map((o) => { const s = lastSize(o, D), own = mine.includes(o.crn); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', pair([title(o), ' ', h('span', who(o))], unitText(o).replace('–', ' to ')), pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper, by your choice' : day(o)),
-        pair(s ? [h('span', sizeWords({ ...s, was: '', newer: null })), o.cap && h('span', `${n(o.cap, 'seat')} in ${termLabel(term)}`)] : sizeText(o, D) || 'Class size not known', now.includes(o.crn) ? 'Your class' : GRADE[o.gm]?.replace(' only', '') ?? 'Grading not stated'),
+      h('div.sg-what', h('ul.sg-picks', { role: 'list' }, os.map((o) => { const s = lastSize(o, D), own = mine.includes(o.crn); return h('li', h('i.classes-dot.week-t' + color.get(o.g)), h('div', pair([title(o), ' ', h('span', who(o))], unitText(o).replace('–', ' to ')), pair(o.m.length ? hours(o).split('; ').map((t) => h('span', t)) : 'No set time', r.papers.includes(o.crn) ? 'Paper' : day(o)),
+        pair(s ? [h('span', sizeWords({ ...s, was: '', newer: null })), o.cap < s.n && h('span', `${n(o.cap, 'seat')} in ${termLabel(term)}`)] : sizeText(o, D) || 'Class size not known', now.includes(o.crn) ? 'Your class' : GRADE[o.gm]?.replace(' only', '') ?? 'Grading not stated'),
         o.u2 && pair(`Counted as ${n(withUnits([o], chosen)[0].u, 'unit')}`), own && !now.includes(o.crn) && pair(`Another section than on your schedule${((w) => (w ? `. ${w.text}` : ''))(wayOf(o, { D }))}`))); })),
       r.notes.length > 0 && h('ul.sg-notes.small', r.notes.map((x) => h('li' + (x.exam ? '.is-exam' : ''), icon('warn'), h('span', x.text))))),
-      h('div.sg-use', saved != null ? h('p.sg-saved', { tabindex: '-1', 'data-f': 'use' + i }, icon('check'), `Saved as ${label(saved)}`) : h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${label(at)} with this` : at === x.active ? 'Use this schedule' : `Save as ${label(at)}`))));
+      h('div.sg-use', saved != null ? h('p.sg-saved', { tabindex: '-1', 'data-f': 'use' + i }, icon('check'), `Saved as ${label(saved)}`) : h('button.btn', { type: 'button', 'data-f': 'use' + i, 'aria-describedby': hid, onClick: () => use_(r) }, full ? `Replace ${label(at)} with this` : at === x.active ? 'Use this schedule' : `${plan ? 'Save' : 'Use'} as ${label(at)}`))));
   }
   const toLead = () => results.querySelector('p').focus({ preventScroll: true });
   function fix(f) { if (f.drop) { keep = keep.filter((x) => !f.drop.includes(real(x))); fresh = false; } seen = []; made.clear(); f.patch ? change(f.patch) : paint(true); toLead(); }
@@ -118,6 +118,8 @@ export function openScheduleBuilder({ D, store }) {
     const name = (o) => { const t = nameOf(o, D); return [...all.keys()].some((x) => x !== o && nameOf(x, D) === t && all.get(x).why !== all.get(o).why) ? `${t} (${who(o)})` : t; };
     return all.size > 0 && h('ul.sg-whys', { role: 'list' }, [...by].map(([why, l]) => h('li', h('span.muted', `${cap(why.replace(/^is /, ''))}: `), [...new Map(l.map((o) => [name(o), o]))].map(([t, o], i) => [i > 0 && '; ', inline(o, t)]))));
   }
+  /** The first class an interest stands for, when it runs this term and My plan has it later. We never move it by ourselves, and say so. */
+  const waits = (list) => list.flatMap((t) => { const first = t.crns[0], y = [...out.missed, ...(out.more ?? [])].find((x) => x.word === t.word)?.left?.find((x) => x.o.crn === first && /^is in your plan/.test(x.why)); return y ? [y] : []; });
   function missedBox() { // the interests no schedule has: what is possible, and why the rest is not
     const l = out.missed.filter((m) => m.o), asked = l.some((m) => m.asked), left = whys(l); if (!l.length || use.length) return null;
     const top = `None has ${quoted(l).join(' or ')}.${l.map((m) => later(m.word)).filter(Boolean).map((t) => ` ${t}`).join('')}`;
@@ -143,6 +145,7 @@ export function openScheduleBuilder({ D, store }) {
     mountIn(results, h('p', { tabindex: '-1' }, h('strong', lead), then.map((t) => ' ' + t)),
       out.crim && h('div.sg-warn', h('p', icon('warn'), h('span', `${out.length > 1 ? 'None of these has' : 'This one does not have'} Criminal Law, which you need to graduate: ${out.crim.why.replace(/^(?!you )/, 'it ')}.${out.asks.filter(({ o }) => o.req.includes('crim')).slice(0, 1).map(({ o, why }) => ` The section with ${who(o)} fits, but ${why}.`).join('')}`)), fixes(out.crim.fixes)),
       (out.unused ?? []).map(({ o, why }) => h('p', title(o), ` is not in any: it ${why}.`)),
+      !use.length && out.length > 0 && [...new Map(waits(list).map((y) => [y.o, y])).values()].map(({ o, why }) => h('p', title(o), ` also runs in ${termLabel(term)}, but ${why}. `, h('button.btn.link', { type: 'button', 'data-f': 'w' + o.crn, onClick: () => { use = [o.crn]; again(); toLead(); } }, 'Build schedules with it'))),
       out.missed.map((m) => !m.o && !list.find((t) => t.word === m.word)?.wait && h('p', `No class in ${termLabel(term)} matches “${m.word}”. ${later(m.word)}`)), missedBox(),
       out.who.unknown && h('p.small.muted', 'My plan has no classes for some of your earlier terms, so we may count something you already did as still needed. ', h('a', { href: '#/plan', onClick: () => close() }, 'Add them in My plan')),
       out.length ? h('ol.sg-list', out.map((r, i) => card(r, i, out))) : fixes(out.fixes),

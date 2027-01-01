@@ -39,7 +39,7 @@
 .cw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .courses .cpart{margin:0;padding:var(--s6) 0 var(--s2);border-bottom:1px solid var(--line);font-size:16px}.vlist-row:first-child>.cpart{padding-top:var(--s4)}.cpart .cnum{margin-left:2px}.cpart small{display:block;font-size:14px;font-weight:400;color:var(--muted)}
 /* Where the schedule stands, while choosing classes */
-.cbar{position:sticky;bottom:var(--bar-h);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:auto;padding:8px 0;font-weight:600}.cbar::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);background:var(--panel);border-top:1px solid var(--line)}.cbar .btn{flex:none}.is-long{padding-bottom:var(--s6)!important}
+.cbar{position:sticky;bottom:var(--bar-h);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:auto;padding:8px 0;font-weight:600}.cbar::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);background:var(--panel);border-top:1px solid var(--line)}.cbar .btn{flex:none}.cbar>div>span{display:block}.cbar .btn.link{min-height:24px;padding:0;color:var(--accent)}.is-long{padding-bottom:var(--s6)!important}
 @media(prefers-reduced-motion:no-preference){.is-hit{border-radius:6px;animation:hit .9s ease-out}@keyframes hit{0%,35%{background:var(--ok-bg);color:var(--ok);box-shadow:0 0 0 6px var(--ok-bg)}}}
 html[data-typing] .cbar{display:none}
 /* Stacked rows: the long-term list below 1081px, next semester's below 901px, because its table needs less room. */
