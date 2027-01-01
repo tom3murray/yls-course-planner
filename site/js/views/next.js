@@ -29,17 +29,10 @@ export function mount(el, { D, store }) {
   const wk = week({ offerings: picks(), onPick: (o) => openOffering(o, ctx) });
   const sums = (l) => totals(withUnits(l, store.get().plan[term], marks()), store.get().plan[term]), marks = () => store.get().bids[term]?.status ?? {};
   const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed${left()}`, { label: 'Undo', onClick: undo }); };
-  const edit = (what, fn) => store.update(what, (s) => fn((s.sched[term] ??= store.schedOf(term, s))));
+  const edit = (what, fn) => store.update(what, (s) => fn((s.sched[term] ??= store.schedOf(term, s)), s));
   const label = (i) => store.schedLabel(term, i).replace(/^m/, 'M'), shown = () => store.shownScheds(term);
   function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
   const versions = (k) => async () => (await import('../components/versions.js')).versions({ store, term, edit, label, shown })[k]();
-  function remove() { // the last one left is "my schedule" again
-    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y) => {
-      y.list[i] = { name: 'ABC'[i], picks: [] }; y.active = rest[0];
-      if (rest.length === 1) { const [l] = y.list.splice(rest[0], 1); if (l.name.length === 1) l.name = 'A'; y.list = [l, ...'BC'].map((l) => l.picks ? l : { name: l, picks: [] }); y.active = 0; }
-    });
-    toast(`${name} deleted`, { label: 'Undo', onClick: undo });
-  }
   let stage = ''; // what one can do now. A full schedule has backups in the place of its last words
   const isFull = (t) => (t.lo >= 12 || t.wait > 0 || store.picksOf(term).some((c) => store.get().bids[term]?.status?.[c] === 'wait')) && /^[YB]/.test(stage), paintStep = (full, first) => keepFocus(step, () => mountIn(step, stage && h('a', { href: '#/bid' }, full || first ? stage.replace(/ Bidding is over\.$/, '').replace('You can a', 'A') : stage), first && [' ', first], full && [' ', h('button.btn.link', { type: 'button', 'data-f': 'backup', onClick: async () => (await import('../components/backups.js')).openBackups(ctx) }, 'Find backups')]), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
@@ -48,7 +41,6 @@ export function mount(el, { D, store }) {
   async function setYear(i) { const m = await import('../components/dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (rules) announce(needs.textContent || sum.textContent); }
   const askYear = (text) => h('span.next-year', h('span', { 'aria-hidden': 'true' }, text), h('span.seg', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, ['1L', '2L', '3L'].map((x, i) => h('button', { type: 'button', 'data-f': 'y' + i, onClick: () => setYear(i) }, x)), h('button', { type: 'button', 'aria-label': 'Other: transfer, joint degree or not started yet', onClick: async () => (await import('../components/dates.js')).openDates({ D, store, onDone() {} }) }, 'Other')));
   const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', 'Units are credits. A semester takes 12 to 16, about four classes.'), adder(''), h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
-  function clearSched() { const x = store.schedOf(term), undo = edit('schedule', (y) => { y.list[y.active].picks = []; delete y.list[y.active].out; }); toast('Schedule cleared', { label: 'Undo', onClick: undo }); }
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
@@ -59,7 +51,7 @@ export function mount(el, { D, store }) {
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
     return [full && shown().length < 3 && ['Try another version', versions('another')], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
       many && ['Rename', versions('rename')],
-      many ? [`Delete ${label()}`, remove, 'next-clear'] : full && ['Clear', clearSched, 'next-clear']].filter(Boolean);
+      many ? [`Delete ${label()}`, versions('remove'), 'next-clear'] : full && ['Clear', versions('clear'), 'next-clear']].filter(Boolean);
   });
   const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
   let allBad = false;
@@ -112,7 +104,7 @@ export function mount(el, { D, store }) {
       const rows = asLines(byExam(mine), D), close = examDays(mine.filter((o) => !cur.paper?.includes(o.crn))).filter((x) => !/same time/.test(x)), when = [mine.length > 0 && seat?.work(mine), examPeriod(mine, cur.paper), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
       mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot]);
     }, () => heading);
-    const m = marks(), said = mine.some((o) => m[o.crn]), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // from the first answer on, only In is solid
+    const m = marks(), said = mine.some((o) => m[o.crn] === 'in'), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one is In, only In is solid, as in unsure() of lib/waiting.js
       empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }
 

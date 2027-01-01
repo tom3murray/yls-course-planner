@@ -277,6 +277,14 @@ export default {
     const week = s.page.locator('.week-block'), marked = await week.evaluateAll((e) => e.map((x) => x.getAttribute('aria-label')));
     assert.ok(marked.every((x) => !/not confirmed/.test(x)), 'before the first answer no seat is known, so the week marks none as less sure than another');
   },
+  async 'the builder says which classes stay and counts papers, a lapsed backup says why, and clearing keeps "Waitlisted" alone'(t) {
+    const of = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open' && o.m.length), ev = of(/^Evidence$/), crim = of(/^Criminal Law and Admin/), hit = nextOfferings.find((o) => o.en === 'open' && o.m.length && !o.hid && o.g !== crim.g && clashesWith(o, [crim]).length), l = on([ev.crn, crim.crn]); l.sched[next].list[0].backup = { [ev.crn]: hit.crn };
+    const s = await t.open({ state: { ...l, bids: { [next]: { status: { [crim.crn]: 'in', [ev.crn]: 'wait' } } } } }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto();
+    await p.getByText(new RegExp(`^Your backup .* clashes with ${crim.title}`)).first().waitFor(); await more(p, 'Build a schedule for me'); await d.getByRole('group', { name: /^Keep in every schedule \(.+ stays\)$/ }).waitFor();
+    for (const c of await d.locator('.sg-card').all()) { const text = await c.locator('.sg-picks').innerText(); assert.equal(/^(Paper|Short papers)$/m.test(text) || /, and (a|short) papers?/.test(text), /\d\s+papers?/.test(await c.locator('.sg-sum').innerText()), text); }
+    await d.getByRole('button', { name: 'Close' }).click(); await d.waitFor({ state: 'detached' }); await more(p, 'Clear'); await p.getByText('Schedule cleared').waitFor(); const kept = () => p.evaluate((n) => JSON.parse(localStorage.getItem('yls-planner.v1')).bids[n].status, next); assert.deepEqual(await kept(), { [ev.crn]: 'wait' });
+    await p.getByRole('button', { name: 'Undo' }).click(); await p.getByText(/^Your backup/).first().waitFor(); assert.deepEqual(await kept(), { [crim.crn]: 'in', [ev.crn]: 'wait' });
+  },
   async 'the builder: a class on a waitlist may not come, a related class is no missing interest, and a prerequisite is said before adding'(t) {
     const il = nextOfferings.find((x) => x.title === 'International Law' && x.en === 'open'), need = nextOfferings.find((x) => /^White Collar/.test(x.title)); if (!il || !need) return;
     const s = await t.open({ state: { ...on([il.crn]), profile: { start: '202603', grad: '202901' }, bids: { [next]: { status: { [il.crn]: 'wait' } } }, prefs: { suggest: { own: { about: 'civil rights' } } } } }), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); await s.goto(); await more(p, 'Build a schedule for me');
