@@ -17,7 +17,7 @@ export default {
   async 'without a class year a semester can be chosen at once, and one answer brings every term'(t) {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844 }), p = s.page, d = p.locator('dialog[open]').last(); await s.goto('course/evidence');
-      const open = async () => { await p.getByRole('button', { name: /^Change my plan: Evidence/ }).click(); await d.getByText('What year of law school are you in?').waitFor(); };
+      const open = async () => { await p.getByRole('button', { name: /^Change my plan: Evidence/ }).click(); await d.getByText('What year of law school are you in now?').waitFor(); };
       await p.getByRole('button', { name: 'Add to plan: Evidence' }).click(); await open();
       assert.deepEqual((await offered(d)).slice(0, 4), [...ANY, NEXT], 'the semester, and the term that is listed, need no answer'); await d.getByRole('button', { name: 'Any spring' }).click(); await closed(p);
       let x = await stateOf(p); assert.equal(x.prefs.season.evidence, 'spring'); assert.equal(x.profile.start, null);
@@ -25,7 +25,7 @@ export default {
       await d.getByRole('button', { name: '1L', exact: true }).click(); await d.getByRole('button', { name: 'Fall 2027' }).waitFor(); assert.deepEqual(await offered(d), [...ANY, NEXT, ...LATER]);
       if (width > 1000) assert.ok(Math.abs(await any() - y) <= 2, 'nothing moves'); assert.match(await p.evaluate(() => document.activeElement.textContent), /^Fall 2027/); assert.equal(await d.getByText('What year of law school').count(), 0, 'asked once');
       x = await stateOf(p); assert.deepEqual([x.profile.start, x.profile.grad], ['202603', '202901']);
-      await d.getByRole('button', { name: 'Undo' }).click(); await d.getByText('What year of law school are you in?').waitFor(); await p.waitForTimeout(700);
+      await d.getByRole('button', { name: 'Undo' }).click(); await d.getByText('What year of law school are you in now?').waitFor(); await p.waitForTimeout(700);
       await d.getByRole('button', { name: /^Other/ }).click(); const form = p.getByRole('dialog', { name: 'Your time at YLS' }), save = form.getByRole('button', { name: 'Save' }), top = () => save.evaluate((e) => Math.round(e.getBoundingClientRect().top)), was = await top();
       await form.locator('.dates-card').nth(1).click(); assert.ok(Math.abs(await top() - was) <= 1, 'the button stays where it is'); await save.click();
       await d.getByRole('button', { name: 'Spring 2028' }).click(); await closed(p); x = await stateOf(p); assert.ok(x.plan['202801'].some((e) => e.g === 'evidence')); assert.equal(x.profile.start, '202503');
@@ -67,7 +67,7 @@ export default {
     await s.goto('courses'); await p.getByRole('searchbox').fill('housing clinic fieldwork'); const row = p.locator('.crow[data-gid="housing-clinic-seminar"]'); await row.waitFor(); await p.waitForFunction(() => document.querySelectorAll('.crow').length < 30); await row.getByText(/seminar and fieldwork/).waitFor(); assert.equal(await p.locator('.crow[data-gid="housing-clinic-fieldwork"]').count(), 0); assert.match(await row.textContent(), /Housing Clinic[^]*4 units, seminar and fieldwork/);
     await row.locator('.c-soon, .c-side').first().click(); const side = p.getByRole('dialog', { name: 'Housing Clinic' }); await side.getByText(/seminar and the fieldwork are taken together\. Needs the instructor’s permission/).waitFor(); assert.match(await side.innerText(), /You cannot drop it once you enroll/); assert.doesNotMatch(await side.innerText(), /Before the split/);
     await side.getByRole('button', { name: /^Add to plan/ }).click(); assert.equal(await where(), 'want,want'); await side.getByRole('button', { name: /^Choose a year/ }).click(); await p.locator('.hg-pick [data-k="202801"]').click(); await p.waitForTimeout(150); assert.equal(await where(), '202801,202801');
-    await p.keyboard.press('Escape'); await s.goto('plan'); await p.locator('[data-f="202801|1"]').click(); await p.locator('.hg-pick [data-k="202703"]').click(); await p.waitForTimeout(150); assert.equal(await where(), '202703,202703', 'the fieldwork takes its seminar along'); await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(150); assert.equal(await where(), '202801,202801');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); await p.waitForTimeout(250); await s.goto('plan'); await p.locator('[data-f="202801|1"]').click(); await p.locator('.hg-pick [data-k="202703"]').click(); await p.waitForTimeout(150); assert.equal(await where(), '202703,202703', 'the fieldwork takes its seminar along'); await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(150); assert.equal(await where(), '202801,202801');
     await p.locator('[data-f="202801|0"]').click(); await p.getByRole('dialog').getByRole('button', { name: /^Remove/ }).click(); await p.waitForTimeout(150); assert.equal(await where(), ',');
   },
 };

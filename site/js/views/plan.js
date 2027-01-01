@@ -54,7 +54,7 @@ export function mount(el, { D, store }) {
   const nameFor = (term, e) => { const o = e.g && P.halfOf(e.g, D); return o && list(term).some((x) => x.g === o.id && x.season === e.season) ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D); }; // both halves of a clinic go together
   function moveTo(from, i, to, place, season = P.termSeason(from)) { // season, place: which group, and where in it. A course that had a term starts at the top, since the student had chosen it already
     const e = list(from)[i]; if (!e) return; const t = nameFor(from, e), dup = to !== ROOM && e.g && list(to).some((x) => x.g === e.g), at = to === ROOM ? place ?? 0 : null;
-    act(dup ? `${termLabel(to)} already had ${t}, so this copy was removed.` : `Moved ${t} to ${to === ROOM ? WANT(season) : placeName(to)}${to === D.next ? `, on ${schedName()}` : ''}.${dup || !e.g || clash(e, to, season) || !D.group.has(e.g) ? '' : whoThen(D.group.get(e.g), to === ROOM ? season : to, D)}`, (s) => {
+    act(dup ? `${termLabel(to)} already had ${t}, so this copy was removed.` : `Moved ${t} to ${to === ROOM ? WANT(season) : placeName(to)}${to === D.next ? `, on ${schedName()}` : ''}.${dup || !e.g || clash(e, to, season) || !D.group.has(e.g) ? '' : whoThen(D.group.get(e.g), to === ROOM ? season : to, D, from === ROOM ? e.season : from)}`, (s) => {
       edit(s, from, (l) => { l.splice(i, 1); }); const { crn, live: _, again, season: __, ...rest } = e; if (to === ROOM) rest.season = season; dropIn(to, e.g && to !== ROOM ? { ...rest, ...P.makeEntry(e.g, to, D) } : rest, at)(s);
     }, dup ? null : clash(e, to, season), (b) => (to === ROOM ? moveTo(from, i, ROOM, place, b) : moveTo(from, i, b)));
     focusKey(`${to}|${e.g ? list(to).findIndex((x) => x.g === e.g) : list(to).findIndex((x) => x.custom === e.custom)}`, dropping);
@@ -80,7 +80,7 @@ export function mount(el, { D, store }) {
       saveDates({ D, store }, { start: x.start, grad: x.grad }); announce(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`); page.querySelector('h1').focus();
     }, { disabled: x.off })));
     draw();
-    mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in?'), h('p.muted', 'Then you see every term through graduation, and what your degree still needs.'),
+    mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in now?'), h('p.muted', 'Then you see every term through graduation, and what your degree still needs.'),
       h('label.plan-transfer', h('input', { type: 'checkbox', onChange: (e) => { transfer = e.target.checked; draw(); } }), 'I transferred to YLS from another law school'), years,
       h('p', btn('.link', 'I am in a joint degree program', () => openDates({ D, store, preset: { joint: true } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
   }
@@ -140,7 +140,7 @@ export function mount(el, { D, store }) {
       const when = [
         room && !e.g && seasonButtons(e.season, (k) => { const x = rank(i, null, k); if (x) { undos.push(x.undo); i = x.i; draw(); } }), room && !e.g && upDown(() => i, (x) => { undos.push(x.undo); i = x.i; draw(); }),
         g && !chooses && [historyGrid(g, D, { on: term, crn: e.crn ?? o?.crn, mark: next ? 'On your schedule' : 'You took it' }), recordLink(g)],
-        chooses ? whenChoice(g, D, { hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn ?? o?.crn, terms: [...to.filter((t) => t !== ROOM), term], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== (e.crn ?? o?.crn) && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
+        chooses ? whenChoice(g, D, { span: store.termsOf(), transfer: P.isTransfer(S()), hope: canHope && { name: e.prof, pick: setHope }, on: term, crn: e.crn ?? o?.crn, terms: [...to.filter((t) => t !== ROOM), term], secs: P.sections(first.g, D.next, D), any: (k) => { place(); moveTo(term, i, ROOM, 0, k); }, put: (t, crn) => { if (t === term) return crn && crn !== (e.crn ?? o?.crn) && save((x) => { x.crn = crn; }); place(); moveTo(term, i, t); } })
           : to.length > 0 && h('div', h('h3', room ? 'Pick the year' : 'Move to'), termChoices(e.g, to, (t) => { place(); moveTo(term, i, t); })),
       ];
       const fields = !(room && g) && h('div.plan-pair',

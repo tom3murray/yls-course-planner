@@ -100,7 +100,7 @@ function plan(el, { D, store, data }) {
   // The same checklist the student sees, worked out from what the link holds. Read only.
   const theirs = blank(); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = data.plan;
   const see = (id) => { const v = reqsView(theirs, D), i = [...v.rows, ...v.totals, ...v.settled].find((x) => x.id === id); dialog(nameOf(i), h('div.stack', h('p', i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: true }).el;
+  const panel = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: true, reader: true }).el;
   const room = (data.room ?? []).filter((e) => !e.g || D.group.has(e.g)).map((e) => ({ ...e, season: e.season ?? (e.g ? P.seasonFor(e.g, D) : 'either') })); // a link from before the groups names no semester
   const canCopy = open.length > 0 || room.length > 0;
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
@@ -131,19 +131,21 @@ function plan(el, { D, store, data }) {
     });
     toast(`Saved their later terms as ${name}.${crns.length && slot >= 0 ? ` Their ${termLabel(next)} courses are in ${store.schedLabel(next, slot)}.` : ''}${listed(n)}`, { label: 'Undo', onClick: () => { undo2(); undo(); } }); show();
   };
+  const every = data.start ? [...new Set([...P.termCodes(theirs, D), ...terms])].filter((t) => !P.isAway(theirs, t) || data.plan[t]?.length).sort() : terms; // a term with nothing in it is said to be empty, never left out
   const mine = open.length > 0 && own() && store.get().profile.start;
   mountIn(el, h('div.page.shared',
-    h('h1', 'A classmate’s course plan'),
+    h('h1', 'Shared law school plan'),
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(
--1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'This is a copy to read, as it was when they shared it.'),
+-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what', SITE + (canCopy ? ' Copy this plan to start your own. Theirs will not change.' : '')),
-    h('div.row.shared-actions', mine && h('button.btn.primary', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), canCopy && h('button.btn' + (mine ? '' : '.primary'), { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
+    h('div.row.shared-actions', mine && h('button.btn', { type: 'button', onClick: intoNew }, 'Copy into a new plan'), canCopy && h('button.btn', { type: 'button', onClick: intoMine }, 'Copy into my plan'), view),
     (mine || terms[0] < next) && h('p.small.muted', mine && 'A new plan leaves yours as it is. Copying into your plan adds the courses you do not have yet, and removes nothing. ', mine && room.length > 0 && `Either way, their list “${P.ROOM}” is added to the end of yours. `, terms[0] < next && (canCopy ? 'Terms that are over are not copied.' : 'These terms are over, so this plan can be read but not copied.')),
-    h('div.shared-plan', h('div.shared-terms', terms.map((t) => { const l = data.plan[t];
+    h('div.shared-plan', h('div.shared-terms', every.map((t) => { const l = data.plan[t] ?? [];
+      if (!l.length) return h('section.panel.is-none', h('header', h('h2', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
       return h('section.panel', h('header', h('h2', termLabel(t)), h('span.small', t === data.start && !data.profile?.transfer && P.asksEither(t, l) ? 'One class to confirm' : P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)))),
         h('ul', l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, t, e.tag && ONE_OF[e.tag] && ` · Counts for ${ONE_OF[e.tag]}`), flag(e, t)))));
     }), room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'Who likely teaches it, and how many enroll. First choices on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'), flag(e, 'room'))))))))), panel),
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', k === 'either' ? 'Fall or spring' : P.SEASON[k]), h('ol', { role: 'list' }, l.map((e) => h('li', h('strong', P.titleOf(e, D)), line(e, 'room'), flag(e, 'room'))))))))), panel),
     terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted', 'Later terms are plans, not promises. Their course lists are not out yet.')));
   return { space: 'long' };
 }

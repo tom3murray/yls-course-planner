@@ -16,7 +16,7 @@ export default {
   async 'the long-term plan asks one question and remembers the answer'(t) {
     const s = await t.open();
     await s.goto('plan');
-    assert.match(await mainText(s.page), /What year of law school are you in\?/);
+    assert.match(await mainText(s.page), /What year of law school are you in now\?/);
     await s.page.getByRole('button', { name: /^1L/ }).first().click();
     await s.page.getByRole('region', { name: data.nextTerm.label }).waitFor();
     const { profile } = await stateOf(s.page);

@@ -36,7 +36,7 @@ export function openScheduleBuilder({ D, store }) {
   const skipBox = h('input', { type: 'checkbox', onChange: () => change({ noPerm: skipBox.checked }) }); syncs.push(() => { skipBox.checked = c.noPerm; });
   const reopen = () => { ({ choices: c } = openWith({ D, state: state(), keep, own })); };
   const questions = h('div.sg-ask',
-    asks && ask('What year of law school are you in?', years.map((y) => [y.start, y.label]), (v) => v === year, (v) => { year = v; asked = true; reopen(); again(); }),
+    asks && ask('What year of law school are you in now?', years.map((y) => [y.start, y.label]), (v) => v === year, (v) => { year = v; asked = true; reopen(); again(); }),
     now.length > 0 && ask('Keep from my schedule', now.map((x) => { const { title } = of(x), s = shortTitle(title); return [x, s, s === title ? null : `${s}, ${title}`]; }), (v) => keep.includes(v), (v) => { keep = now.filter((x) => (x === v) !== keep.includes(x)); fresh = false; again(); }),
     ask('Units', UNITS.map((u) => [u, u.join() === '12,16' ? 'Any' : `${u[0]} to ${u[1]}`, `${u.join() === '12,16' ? 'Any, ' : ''}${u[0]} to ${u[1]} units`]), (u) => u.join() === c.units.join(), (units) => change({ units })),
     ask('Most exams', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [null, 'Any']], (v) => v === c.exams, (exams) => change({ exams })),

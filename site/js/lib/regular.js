@@ -11,7 +11,7 @@ export const expectedIn = (g, season) => (g.fc?.[season] ?? 0) >= 0.25;
 export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < off[0]?.t), ...off] : off; };
 /** {fall: {ran, of}, spring: {ran, of}, years, of, last, regular, season: 'fall' | 'spring' | 'either'}. season: when to plan it. */
 export function regularity(g, D) {
-  const ran = new Set(recordOf(g, D).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length }; };
+  const ran = new Set(recordOf(g, D).map((o) => o.t)), side = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s); return { ran: l.filter((t) => ran.has(t.code)).length, of: l.length, late: l.length > 2 && l.every((t, i) => ran.has(t.code) === i >= l.length - 2) }; };
   const fall = side('fall'), spring = side('spring'), all = [...new Set(D.terms.map((t) => year(t.code)))].sort(), on = new Set([...ran].map(year)), years = all.filter((y) => on.has(y)).length;
   // Regular: every school year, or the same semester three times or both of the last two times, which is all that a newer course can show.
   const lately = (s) => { const l = D.terms.filter((t) => seasonOf(t.code) === s).slice(-2); return l.length > 1 && l.every((t) => ran.has(t.code)); };
@@ -25,6 +25,6 @@ export function someYears(g, s, D) { const r = regularity(g, D)[s]; return r?.ra
 export function regularWords(g, D) {
   const r = regularity(g, D), n = r.fall.ran + r.spring.ran; if (!n) return 'Not listed since Fall 2023';
   if (n === 1) return `Offered once, in ${termLabel(r.last)}`;
-  const f = r.fall.ran && (r.fall.ran === r.fall.of ? 'every fall' : `${r.fall.ran} of the last ${r.fall.of} falls`), s = r.spring.ran && (r.spring.ran === r.spring.of ? 'every spring' : `${r.spring.ran} of the last ${r.spring.of} springs`);
+  const say = (x, s) => x.ran && (x.ran === x.of ? `every ${s}` : x.late ? `the last 2 ${s}s` : `${x.ran} of the last ${x.of} ${s}s`), f = say(r.fall, 'fall'), s = say(r.spring, 'spring'); // late: only the two most recent, which is why it counts as regular
   return 'Offered ' + [f, s].filter(Boolean).join(' and ');
 }

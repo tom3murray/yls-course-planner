@@ -41,7 +41,7 @@ export default {
     assert.ok(url.length < 2000, 'link is short enough to paste: ' + url.length);
     const b = await t.open();
     await b.page.goto(url); await t.ready(b.page);
-    assert.match(await b.page.locator('h1').innerText(), /classmate.s course plan/i);
+    assert.match(await b.page.locator('h1').innerText(), /Shared law school plan/);
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click();
     const plan = (await stateOf(b.page)).plan, want = (await stateOf(a.page)).plan;
     assert.ok(want[next]?.length >= seeded().plan[next].length, 'next semester is in the plan and in the link');

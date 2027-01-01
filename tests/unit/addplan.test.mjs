@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { sayEnrolled, whoTeaches, whoLine } from '../../site/js/components/addplan.js'; import { useSizes } from '../../site/js/lib/sizes.js';
+import { sayEnrolled, whoThen, whoTeaches, whoLine } from '../../site/js/components/addplan.js'; import { useSizes } from '../../site/js/lib/sizes.js';
 test('who teaches it in a semester: separate classes keep their own size, a team is one', () => {
   const o = (t, crn, prof) => ({ id: t + crn, t, crn, g: 'x', prof, req: [], sec: '01' }), T = ['202503', '202601', '202603', '202701'].map((code) => ({ code }));
   const make = (off) => { const g = { id: 'x', off, fc: {} }; return [g, { next: '202701', terms: T, profs: [], group: new Map([['x', g]]) }]; };
@@ -14,4 +14,13 @@ test('who teaches it in a semester: separate classes keep their own size, a team
 
 test('the first number on a line says what it counts', () => {
   for (const [a, b] of [['Probably Parrillo, 82 to 109, others 37', 'Probably Parrillo, 82 to 109 enrolled, others 37'], ['10 to 91, depends on professor.', '10 to 91 enrolled, depends on professor.'], ['Romano, 10 to 26; Sanga, 73', 'Romano, 10 to 26 enrolled; Sanga, 73'], ['Fall: 16 to 44, depends on professor.', 'Fall: 16 to 44 enrolled, depends on professor.'], ['Offered 2 of the last 4 springs', 'Offered 2 of the last 4 springs'], ['Kahan, 34 enrolled', 'Kahan, 34 enrolled']]) assert.equal(sayEnrolled(a), b);
+});
+
+test('a move to the other semester names the professor and the size given up, and a move within one does not', () => {
+  const o = (t, crn, prof) => ({ id: t + crn, t, crn, g: 'x', prof, req: [], sec: '01' }), T = ['202503', '202601', '202603', '202701'].map((code) => ({ code }));
+  const g = { id: 'x', fc: {}, off: [o('202503', '1', ['Ann Big']), o('202601', '2', ['Roberta Romano']), o('202603', '3', ['Ann Big']), o('202701', '4', ['Roberta Romano'])] }, D = { next: '202701', terms: T, term: new Map(T.map((x) => [x.code, x])), profs: [], offering: new Map(), group: new Map([['x', g]]) };
+  useSizes({ 202503: { 1: [30, 0] }, 202601: { 2: [90, 0] }, 202603: { 3: [40, 0] } });
+  assert.match(whoThen(g, '202801', D, '202703'), /^ \S+ ?\w* ?Romano, 90 enrolled, instead of Big, 30 to 40\.$|^ Romano, 90 enrolled, instead of Big, 30 to 40\.$/);
+  assert.match(whoThen(g, 'fall', D, 'spring'), /Big, 30 to 40 enrolled, instead of Romano, 90\.$/);
+  assert.doesNotMatch(whoThen(g, '202703', D, '202803'), /instead/); assert.equal(whoThen(g, 'either', D, 'fall'), ''); assert.equal(whoThen(g, '202701', D, '202703'), ''); useSizes(null);
 });

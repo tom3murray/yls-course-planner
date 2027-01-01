@@ -9,6 +9,7 @@ import { whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { teachers } from '../lib/profhist.js';
 import { historyGrid } from './history.js';
+import { sayEnrolled } from './addplan.js';
 import { nameOf, reqsView, courseList, missing, fitsFor, gapText, covered, clinicKey, openTerms, inTime, reach, lateText, PAPER_IDS } from './reqs.js';
 import { subscribe } from '../lib/store.js';
 export { FITS } from './reqs.js';
@@ -55,7 +56,7 @@ export function bySemester(g, D, hist = g) {
   const say = (s) => {
     const w = whoIn(g, s, D) ?? whoIn(hist, s, D); if (!w) return ''; const names = (x) => (x.names.length > 3 ? `${lastName(x.names[0])} and ${x.names.length - 1} others` : andList(x.names.length === 1 && w.people.length === 1 ? x.names : x.names.map(lastName)));
     const who = w.kind === 'many' ? 'several professors' : w.people.length ? (w.word ? `${w.word.toLowerCase()} ${w.people.map((x) => (x.names.length > 1 ? names(x) : lastName(x.names[0])))}` : w.people.map(names).join(w.kind === 'unclear' ? ' or ' : '; ')) : 'professor not known';
-    if (w.kind === 'listed' && w.people.length > 1) return `${s === 'fall' ? 'Fall' : 'Spring'}: ${w.people.map((x) => [names(x), x.short].filter(Boolean).join(', ')).join('; ')}${w.off.length ? ' enrolled' : ''}`; // classes to choose between, each with its own size
+    if (w.kind === 'listed' && w.people.length > 1) return `${termLabel(D.next)}: ${sayEnrolled(w.people.map((x) => [names(x), x.short].filter(Boolean).join(', ')).join('; '))}`; // classes to choose between next semester, each with its own size. Named by its term, since a later year is another matter
     return `${s === 'fall' ? 'Fall' : 'Spring'}: ${[who, w.size].filter(Boolean).join(', ')}`;
   };
   return ['fall', 'spring'].map(say).filter(Boolean);

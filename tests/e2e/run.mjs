@@ -6,13 +6,13 @@ import * as help from './helpers.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
-const filter = args.find((a) => !a.startsWith('--'));
+const filters = args.filter((a) => !a.startsWith('--')); // any of these
 const dir = new URL('./scenarios/', import.meta.url);
 const tests = [];
 for (const f of (await readdir(dir)).filter((f) => f.endsWith('.mjs')).sort()) {
   for (const [name, fn] of Object.entries((await import(new URL(f, dir))).default)) tests.push({ name: `${f.replace('.mjs', '')}: ${name}`, fn });
 }
-const wanted = tests.filter((t) => !filter || t.name.includes(filter));
+const wanted = tests.filter((t) => !filters.length || filters.some((f) => t.name.includes(f)));
 const server = await help.startServer(Number(opt('port', 0)));
 const browser = await launch({ local: true });
 const results = [], started = Date.now();
