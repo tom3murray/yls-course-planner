@@ -76,7 +76,7 @@ export function track(el, { D, store }) { live.add(new WeakRef(el)); wantSizes()
 // ---- a class of 2 to 3 units: how many the student takes it for. Kept in the plan, where the totals read it (withUnits in lib/schedule.js).
 const chosenUnits = (o, store) => store.get().plan[o.t]?.find((e) => e.crn === o.crn)?.u;
 const unitChoices = (o) => Array.from({ length: Math.floor(o.u2 - o.u) + 1 }, (_, i) => o.u + i), unitWord = (n) => `${n} unit${n === 1 ? '' : 's'}`;
-const setUnits = async (o, n, { D, store }) => { const { edit } = await import('../lib/nextterm.js'); store.update('units', (s) => edit(s, o.t, D, (l) => { const e = l.find((x) => x.crn === o.crn); if (e) n ? (e.u = n) : delete e.u; })); };
+const setUnits = async (o, n, { D, store }) => { const [{ edit }, P] = await Promise.all([import('../lib/nextterm.js'), import('../lib/planops.js')]); store.update('units', P.bothTerms(D, (s) => edit(s, o.t, D, (l) => { const e = l.find((x) => x.crn === o.crn); if (e) n ? (e.u = n) : delete e.u; }), edit)); };
 export function unitPick(o, ctx, props) {
   const now = chosenUnits(o, ctx.store);
   return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2} units`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, unitWord(n))));
@@ -137,7 +137,7 @@ export function toggle(o, ctx) {
     before.then((l) => announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units${waitWords(t)}.`, ...l.map((n) => n.text + '.')].join(' ')));
     const half = () => toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
     if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
-    else { if (undo.from) toast(`Moved here from ${termLabel(undo.from)} in your plan.`, { label: 'Undo', onClick: undo }); sayNext(o, ctx, said && !undo.from && undo); }
+    else { if (undo.from) toast(`Moved here from ${termLabel(undo.from)} in your plan.`, { label: 'Undo', onClick: undo }); sayNext(o, ctx, (said || undo.also) && !undo.from && undo); }
   }
   onChange?.(o, !had);
 }

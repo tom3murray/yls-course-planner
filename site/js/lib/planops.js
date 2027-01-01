@@ -240,7 +240,7 @@ export const fullName = (g, D) => (halfOf(g.id, D) ? clinicName(g.title) : g.tit
 export const fullUnits = (g, D) => { const l = [g, halfOf(g.id, D)].filter(Boolean).map((x) => x.off.at(-1)), lo = l.reduce((n, o) => n + (o.u ?? 0), 0), hi = l.reduce((n, o) => n + (o.u2 ?? o.u ?? 0), 0); return l.some((o) => o.u == null) ? '' : rangeText(lo, hi); };
 /** Units of a yearlong course, both terms in view: "4 units over two terms", "4 units in each of two terms". */
 export const yearUnits = (g, D) => (g.yl?.u ? `${rangeText(g.yl.u)} over two terms` : `${fullUnits(g, D)} in each of two terms`);
-const sameHalf = (f, s) => f.g !== s.g && f.season === s.season && !f.tag && (!f.prof || f.prof === s.prof);
+const sameHalf = (f, s) => f.g !== s.g && f.season === s.season && (!f.tag || f.tag === s.tag) && (!f.prof || f.prof === s.prof);
 /** The fieldwork that shares the card of its seminar `e` in the list `l`, or null. It has a card of its own once the student has noted something else about it. */
 export const halfWith = (e, l, D) => { const o = e.g && !/fieldwork/i.test(titleOf(e, D)) && halfOf(e.g, D); return (o && l.find((x) => x.g === o.id && sameHalf(x, e))) || null; };
 /** Is this the fieldwork that stands on its seminar's card? */
@@ -287,7 +287,7 @@ export const bothTerms = (D, fn, editTerm) => (s) => {
       done.add(g.id); let start = told ?? added[0];
       if (!start) { for (const t of gone) { const x = all.find((y) => y.start === t || y.end === t), o = x && (x.start === t ? x.end : x.start); if (o && here(o) && b.has(o)) out(o); } continue; } // one of its terms left, so the other does too
       if (!here(start)) continue; const own = b.get(start);
-      if (!told) { const second = gone.some((t) => all.some((x) => x.end === t)), p = before(start); if ((second && here(p) && hasTerm(s, p) && p !== s.profile.start) || (b.has(p) && !all.some((x) => x.end === p) && startsIn(g, seasonOf(p)))) start = p; } // its second term was moved, or the one that was missing was added
+      if (!told) { const second = gone.some((t) => all.some((x) => x.end === t)), p = before(start); if ((second && here(p) && startsIn(g, seasonOf(p)) && hasTerm(s, p) && p !== s.profile.start) || (b.has(p) && !all.some((x) => x.end === p) && startsIn(g, seasonOf(p)))) start = p; } // its second term was moved, or the one that was missing was added
       const end = nextTermCode(start), two = startsIn(g, seasonOf(start)) && hasTerm(s, end);
       for (const t of b.keys()) if (here(t) && t !== start && !(two && t === end)) out(t);
       if (here(start)) set(start, { ...own }); if (!two) continue; const { u, ...rest } = own; set(end, rest); if (here(start)) split(start, end, u); else if (g.yl.u && b.get(start)?.u != null) set(end, { ...rest, u: g.yl.u - b.get(start).u });

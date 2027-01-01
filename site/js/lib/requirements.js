@@ -1,6 +1,6 @@
 // J.D. degree audit. Pure functions, no DOM. Rules and their sources: docs/REQUIREMENTS.md. The registrar has the final word.
 import { termsOf, AGAIN } from './store.js';
-import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn } from './planops.js';
+import { KINDS, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, conflict, unsureIn, startOf } from './planops.js';
 import { termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
@@ -82,13 +82,14 @@ export function resolve(entry, term, D) {
     ...(g?.yl && { year: g.yl.u ?? 2 * n.max }) }; // the units of both terms of a yearlong course
 }
 // ---- planned, but can one count on it? Every page that says "Planned" asks here.
-/** What a planned course still depends on: {k, text} or null. k 'no': the catalog does not list it. 'section': it is not on next semester's schedule yet. 'run': it may not be offered then. 'in': a place is not free to take. text is for its card. */
+/** What a planned course still depends on: {k, text} or null. k 'no': the catalog does not list it. 'section': it is not on next semester's schedule yet. 'run': it may not be offered then. 'in': a place is not free to take. text is for its card. late: a place next semester that nobody can apply for any more. */
 export function dependsOn(e, term, state, D) {
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
   if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: `Not listed in ${termLabel(term)}` };
   if (state.bids?.[term]?.status?.[e.crn] === 'wait') return { k: 'in', text: 'Waitlisted' };
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
-  if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text } : null; } // as every other page says it
+  const began = startOf(state, e.g, term, D); if (began) { const a = began < D.next ? null : dependsOn(effectiveTerm(state, began, D).entries.find((x) => x.g && canonical(x.g, D) === canonical(e.g, D)), began, state, D); return a && { ...a, text: '', first: a.text }; } // the second term rests on the first, whose card says it
+  if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text, ...(['closed', 'only'].includes(w.k) && { late: true }) } : null; } // as every other page says it
   const c = conflict(e.g, term, null, D) ?? unsureIn(e.g, term, D); if (c) return { k: 'run', text: c.short };
   return { clinic: { k: 'in', text: 'May need an application' }, permission: { k: 'in', text: 'Needs the professor’s permission' } }[o?.en] ?? null;
 }
@@ -96,9 +97,10 @@ const RISK = { no: 3, run: 2, in: 1 };
 /** "Planned, if you get in", for a requirement that is planned but rests on something that is not settled. null when enough of it is certain. The card of the course says which one it is, and why. */
 function unsureText(i, state, D) {
   if (i.status !== 'ontrack' || i.check || i.word) return null;
-  const weak = (i.courses ?? []).filter((c) => c.on).map((c) => ({ c, k: dependsOn(effectiveTerm(state, c.term, D).entries[c.i], c.term, state, D)?.k })).filter((x) => x.k), ifs = i.ask ? ['the professor agrees'] : [];
+  const weak = (i.courses ?? []).filter((c) => c.on).map((c) => ({ c, ...dependsOn(effectiveTerm(state, c.term, D).entries[c.i], c.term, state, D) })).filter((x) => x.k), ifs = i.ask ? ['the professor agrees'] : [];
   if (!i.ask && i.have + i.planned - weak.reduce((n, { c }) => n + c.u, 0) >= i.need) return null;
   const k = ['no', 'section', 'run', 'in'].find((k) => weak.some((x) => x.k === k)); if (k === 'no') return `Not listed in ${termLabel(D.next)}`; if (k === 'section') return 'Choose a section';
+  const late = k === 'in' ? weak.filter((x) => x.late) : []; if (late.length && i.have + i.planned - late.reduce((n, { c }) => n + c.u, 0) < i.need) return late[0].text || late[0].first; // the words of its card, because nobody gets in by applying now
   if (k) ifs.unshift(k === 'run' ? 'the course runs' : 'you get in'); return ifs.length ? `Planned, if ${ifs.join(' and ')}` : null;
 }
 // Does a course itself count for a requirement? Clinic fieldwork without its seminar (`alone`) is not experiential.
@@ -185,7 +187,7 @@ export function audit(state, D) {
   // Earlier credit. A transfer's comes from another school, so it adds to everything here. For anyone else it is the total so far
   // (through the term before `asOf`, when that is known), so it only adds what the listed courses do not already show.
   const early = (n, list) => { const c = Math.min(Number(n) || 0, transfer ? R.transfer : Infinity); return transfer ? c : Math.max(0, c - sum(list.filter((x) => x.term < (credit.asOf ?? next)))); };
-  const on = new Map(), rests = (x) => { if (past(x)) return null; if (!on.has(x)) on.set(x, dependsOn(x.entry, x.term, state, D)); return on.get(x); }, risk = (x) => RISK[rests(x)?.k] ?? 0; // what a planned course still depends on
+  const on = new Map(), rests = (x) => { if (past(x)) return null; if (!on.has(x)) on.set(x, dependsOn(x.entry, x.term, state, D)); return on.get(x); }, risk = (x) => { const d = past(x) ? null : dependsOn(x.entry, x.term, state, D); return d?.late ? 2.5 : RISK[d?.k] ?? 0; }; // what a planned course still depends on
   const jobs = assign(all, next, { pr: !!credit.pr, exp: (l) => early(credit.exp, l), weak: (x) => risk(x) > 0 }), job = (id) => all.filter((x) => jobs.get(x) === id && fits(x, id));
   const items = [], split = (l) => [sum(l.filter(past)), sum(l.filter((x) => !past(x)))];
   const FIX = { crim: 'crim', torts: 'torts', pr: 'pr', exp: 'exp', ccc: 'ccc', sp: 'writing' };
