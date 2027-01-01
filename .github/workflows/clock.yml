@@ -1,6 +1,6 @@
 name: Clock
-# GitHub starts scheduled runs late and drops some, so the clock asks twice an hour. It starts "Update and publish" once the last
-# reading of the catalog is about 4 hours old, or 2 in the months of bidding and add/drop. It never waits in line with a push.
+# GitHub starts timed runs hours late and drops most of them, so the clock asks twice an hour. It starts "Update and publish" when the
+# last run of it is about 4 hours old, or 2 in the months of bidding and add/drop. The self-check does the same as a spare.
 on:
   schedule:
     - cron: '17,47 * * * *'
@@ -10,13 +10,11 @@ jobs:
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    permissions: { actions: write }
+    permissions: { contents: read, actions: write }
     steps:
-      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+      - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          live="$(curl -fsS --max-time 20 "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/core.json?$(date +%s)" || true)"
-          at="$(head -c 600 <<< "$live" | grep -oP '"checkedAt":"\K[^"]+' | head -1 || true)"
-          last=0; [ -z "$at" ] || last="$(date -d "$at" +%s || echo 0)"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
+          git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
           case "$(date +%m)" in 01|06|07|08|10|11) wait=100 ;; *) wait=220 ;; esac
-          age=$(( ($(date +%s) - last) / 60 )); echo "Last read $age minutes ago; a reading is due after $wait."
-          if [ "$age" -ge "$wait" ]; then gh workflow run site.yml --ref main; fi
+          bash scripts/start-if-due.sh "$wait" || true

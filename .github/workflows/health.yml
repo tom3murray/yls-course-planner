@@ -1,8 +1,13 @@
-name: Weekly self-check
+name: Self-check
+# Watches the updater from outside: is the live course list reachable and recent, and has a reported problem lasted for a day? Then it
+# tells the maintainer, and turns red, because GitHub's email about a failed timed run is the one that is sure to arrive. Otherwise
+# it is red only if GitHub keeps refusing its requests. It uses no add-on action, so it still runs when those of "Update and publish" are retired.
 on:
   schedule:
-    - cron: '43 13 * * 1'
+    - cron: '43 1,7,13,19 * * *'
   workflow_dispatch:
+    inputs:
+      test: { description: 'Send a test alert, to see whether it arrives.', type: boolean, default: false }
 permissions: {}
 jobs:
   live:
@@ -10,22 +15,29 @@ jobs:
     timeout-minutes: 5
     permissions: { contents: read, issues: write }
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 24 }
       - name: Is the live course list reachable and recent?
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node scripts/alert.mjs --health "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
-  # GitHub turns off schedules in a public repository after 60 days without activity. The monthly heartbeat commit is that
-  # activity; this also switches both schedules on again, in case GitHub ever stops counting commits made by a workflow.
-  keep-on:
+          WHAT: ${{ inputs.test && '--test' || '--health' }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
+          git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
+          node scripts/alert.mjs "$WHAT" "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+  # The spare for clock.yml. Also, GitHub turns off schedules in a public repository after 60 days without activity. The monthly
+  # heartbeat commit is that activity; this switches a schedule on again if it was turned off all the same. One that is on is left
+  # alone: GitHub sends emails about failed runs to whoever switched a workflow on last, and that must stay a person.
+  keep-going:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { actions: write }
+    permissions: { contents: read, actions: write }
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: for f in clock.yml health.yml; do gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$f/enable"; done
+        run: |
+          for f in clock.yml site.yml health.yml; do
+            at="repos/$GITHUB_REPOSITORY/actions/workflows/$f"; state="$(gh api "$at" --jq .state || echo unknown)"; echo "$f: $state"
+            if [ "$state" = disabled_inactivity ]; then gh api -X PUT "$at/enable" || true; fi
+          done
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || exit 0
+          bash scripts/start-if-due.sh 360 || true

@@ -1,27 +1,13 @@
 name: Tests
-# Runs on pull requests, and before publishing when code is pushed. Never writes anything.
+# Runs on pull requests and never writes anything. "Update and publish" runs the same script before new code goes live.
 on:
   pull_request:
-  workflow_call:
 permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 24 }
-      - run: npm install --no-audit --no-fund
-      - name: Unit tests, on a frozen copy of the course data
-        run: |
-          cp tests/fixtures/core.json site/data/core.json
-          npm test
-      - name: What happens when the catalog breaks
-        run: node tests/chaos/run.mjs && node tests/chaos/offline.mjs
-      - name: Every page opens, in a browser, on the site as it will be published
-        run: |
-          git checkout -- site/data/core.json
-          command -v google-chrome || npx playwright install --with-deps chromium
-          timeout 4m node tests/smoke.mjs
+      - run: |
+          git init -q . && git fetch -q --depth 1 "${{ github.server_url }}/${{ github.repository }}" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+          bash scripts/test.sh

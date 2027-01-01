@@ -1,16 +1,70 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { alert, health } from '../../scripts/alert.mjs'; import { say, CAUSES } from '../../scraper/causes.mjs';
-const fake = () => { const calls = []; let issue = null; const gh = (...a) => { calls.push(a[0] + ' ' + a[1]); const body = a[a.indexOf('--body') + 1]; if (a[1] === 'list') return JSON.stringify(issue ? [issue] : []); if (a[0] === 'issue' && a[1] === 'create') issue = { number: 7, body, comments: [] }; if (a[1] === 'comment') issue.comments.push({ body }); if (a[1] === 'close') issue = null; return ''; }; return { gh, calls, issue: () => issue }; };
-test('one issue: opened once, commented only when the cause changes, closed on recovery', () => {
-  const f = fake(), down = { ok: false, ...say('down', 'error 500') };
-  assert.equal(alert({ ok: true, cause: null }, f.gh), 'nothing to do'); assert.equal(alert(down, f.gh), 'opened'); assert.equal(alert(down, f.gh), 'already reported');
-  assert.match(f.issue().body, /What to do/); assert.equal(alert({ ok: false, ...say('login') }, f.gh), 'cause changed, commented'); assert.equal(alert({ ok: false, ...say('login') }, f.gh), 'already reported');
-  assert.equal(alert({ ok: true, cause: null, held: true }, f.gh), 'nothing to do'); assert.equal(alert({ ok: true, cause: null }, f.gh, { only: ['stale'] }), 'nothing to do');
-  assert.equal(alert({ ok: true, cause: null }, f.gh), 'closed'); assert.equal(f.issue(), null); assert.equal(f.calls.filter((c) => c === 'issue create').length, 1);
+import { alert, remind, health, trial, verdict, issues } from '../../scripts/alert.mjs'; import { say, CAUSES } from '../../scraper/causes.mjs';
+const H = 3600e3, T0 = Date.parse('2030-01-01T00:00:00Z');
+// A small GitHub: answers the requests of `gh api` and remembers what would have been sent to people.
+const fake = ({ org } = {}) => {
+  const all = [], sent = []; const gh = (args, input) => {
+    const path = args.find((a) => a.startsWith('repos/')), method = args[args.indexOf('-X') + 1], body = input && JSON.parse(input), i = all.find((x) => path.match(/issues\/(\d+)/)?.[1] === `${x.number}`);
+    if (!args.includes('-X')) return JSON.stringify(all.filter((x) => x.labels.includes('catalog-update')).reverse());
+    if (path.endsWith('/comments')) { sent.push(body.body); return '{}'; }
+    if (path.endsWith('/assignees')) { if (org) throw new Error('422'); i.assignees = body.assignees; return '{}'; }
+    if (method === 'PATCH') { Object.assign(i, body); return JSON.stringify(i); }
+    all.push({ number: all.length + 1, state: 'open', ...body }); return JSON.stringify(all.at(-1));
+  }; return { api: issues(gh, 'o/r'), all, sent };
+};
+const bad = (c) => ({ ok: ['exams', 'log'].includes(c), ...say(c, 'x') }), good = { ok: true, cause: null }, who = ['ann'], DAY = 24 * H;
+const at = (f, h, o, more = {}) => alert(o, f.api, { who, wait: DAY, now: T0 + h * H, ...more }).did;
+test('a problem is silent for a day, then told once, then once a month, and closes on recovery', () => {
+  const f = fake(), down = bad('down');
+  assert.equal(at(f, 0, good), 'nothing to do'); assert.equal(at(f, 0, down), 'opened, silent for now'); assert.equal(at(f, 4, down), 'kept current'); assert.equal(f.sent.length, 0);
+  assert.equal(at(f, 24, down), 'told the maintainer'); assert.match(f.sent[0], /^@ann /); assert.deepEqual(f.all[0].assignees, who); assert.equal(at(f, 28, down), 'kept current');
+  assert.equal(at(f, 24 + 719, down), 'kept current'); assert.equal(at(f, 24 + 720, down), 'told the maintainer'); assert.match(f.sent[1], /began on 2030-01-01/);
+  assert.equal(at(f, 800, { ...good, held: true }), 'nothing to do'); assert.equal(at(f, 800, good), 'closed'); assert.equal(f.sent.length, 3); assert.equal(f.all.length, 1); assert.equal(f.all[0].state, 'closed');
+  assert.equal(at(f, 900, down), 'opened, silent for now'); assert.equal(f.all.length, 2); // somebody was told about the first, so that one stays as it is
+});
+test('a minor problem that was told does not silence a grave one that follows', () => {
+  const f = fake(); for (let h = 0; h <= 48; h += 4) at(f, h, bad('exams')); assert.equal(f.sent.length, 1);
+  for (let h = 52; h <= 200; h += 4) at(f, h, bad('deploy')); assert.equal(f.sent.length, 2); assert.match(f.sent[1], /could not be published/);
+});
+test('a year of two causes taking turns sends at most one message a month', () => {
+  for (const [a, b] of [['exams', 'log'], ['exams', 'down'], ['login', 'down']]) { const f = fake(); for (let h = 0; h < 365 * 24; h += 4) at(f, h, bad(h % 8 ? a : b)); assert.equal(f.all.length, 1); assert.ok(f.sent.length <= 13, `${a}, ${b}: ${f.sent.length}`); assert.match(f.all[0].body, /What to do/); }
+});
+test('a year of short outages tells nobody and reuses one issue', () => {
+  const f = fake(); for (let h = 0; h < 365 * 24; h += 4) at(f, h, h % 24 < 12 ? bad('down') : good);
+  assert.equal(f.all.length, 1); assert.equal(f.sent.length, 0);
+});
+test('the updater leaves telling to the self-check, and steps in when that stays silent', () => {
+  const f = fake(); alert(bad('login'), f.api, { who, now: T0 }); alert(bad('login'), f.api, { who, now: T0 + 2 * DAY }); assert.equal(f.sent.length, 0);
+  assert.equal(remind(f.api, f.all[0], { who, now: T0 + 2 * DAY }), true); assert.equal(remind(f.api, f.all[0], { who, now: T0 + 3 * DAY }), false); alert(bad('login'), f.api, { who, now: T0 + 4 * DAY }); assert.equal(f.sent.length, 1);
+  const g = fake(); alert(bad('login'), g.api, { who, now: T0 }); assert.equal(alert(bad('login'), g.api, { who, now: T0 + 3 * DAY }).told, true);
+});
+test('a problem that comes and goes, or an issue closed by hand, brings at most one message a week', () => {
+  const f = fake(); for (let h = 0; h < 365 * 24; h += 4) at(f, h, h % 36 < 30 ? bad('down') : good); const told = f.sent.filter((s) => s.startsWith('@')).length; assert.ok(told > 12 && told <= 53, `${told}`); assert.ok(f.sent.length <= 2 * told);
+  const g = fake(); for (let h = 0; h < 60 * 24; h += 4) { at(g, h, bad('down')); if (g.sent.length && h % 48 === 0) for (const i of g.all) i.state = 'closed'; } assert.ok(g.sent.length >= 2 && g.sent.length <= 9, `${g.sent.length}`);
+});
+test('a minor problem does not hide that the site cannot be reached, and an emptied issue is written again', () => {
+  const f = fake(), closes = (c) => c !== 'site'; for (let h = 0; h <= 40; h += 4) { at(f, h, bad('site')); at(f, h + 1, bad('exams'), { closes, wait: 3 * DAY }); } assert.equal(f.sent.length, 1); assert.match(f.sent[0], /not reachable/);
+  const g = fake(); at(g, 0, bad('down')); g.all[0].body = null; g.all[0].created_at = new Date(T0).toISOString(); assert.equal(remind(g.api, g.all[0], { who, now: T0 + 2 * DAY }), true); assert.equal(remind(g.api, g.all[0], { who, now: T0 + 3 * DAY }), false);
+});
+test('each caller closes only what it can judge', () => {
+  const f = fake(), closes = (c) => ['stale', 'site'].includes(c); at(f, 0, bad('login')); assert.equal(at(f, 1, good, { closes }), 'nothing to do');
+  const g = fake(); assert.equal(at(g, 0, bad('stale'), { wait: 0 }), 'told the maintainer'); at(g, 1, bad('site')); assert.equal(at(g, 2, good, { closes: (c) => c !== 'site' }), 'nothing to do'); assert.equal(at(g, 3, good, { closes }), 'closed');
+});
+test('a failed mention is tried again, and an owner that cannot be assigned is still mentioned', () => {
+  const f = fake({ org: true }), real = f.api.comment; f.api.comment = () => { throw new Error('502'); };
+  assert.throws(() => at(f, 0, bad('site'), { wait: 0 })); f.api.comment = real; assert.equal(at(f, 1, bad('site'), { wait: 0 }), 'told the maintainer'); assert.equal(f.sent.length, 1);
+});
+test('a test alert reaches the maintainer and leaves a real issue alone', () => {
+  const f = fake(); at(f, 0, bad('down')); trial(f.api, { who, run: 'https://x.test/run' }); assert.match(f.all[1].body, /\(https:\/\/x.test\/run\)/); assert.equal(f.all[1].state, 'closed'); assert.equal(f.all[0].state, 'open'); assert.match(f.sent[0], /^@ann Test alert/); assert.equal(f.api.latest().length, 1);
+});
+test('the worst part of a run is the one reported, and a run that did not publish is never called well', () => {
+  const ok = { DEPLOY: 'success', SAVE: 'success' }, v = (o, e) => verdict(o, e).cause;
+  assert.equal(v(good, ok), null); assert.equal(v(good, { DEPLOY: 'skipped', SAVE: 'skipped' }), 'deploy'); assert.equal(v(good, { ...ok, DEPLOY: 'cancelled' }), 'deploy'); assert.equal(v(good, { ...ok, SAVE: 'failure' }), 'save'); assert.equal(v(bad('build'), { DEPLOY: 'skipped' }), 'build');
+  assert.equal(v(null, {}), 'stopped'); assert.equal(v(null, { TESTS: 'failure', READ: 'skipped' }), 'tests'); assert.equal(v(null, { TESTS: 'failure', READ: 'failure' }), 'stopped'); assert.equal(v(good, { ...ok, TESTS: 'failure' }), 'tests'); assert.equal(v(bad('exams'), { ...ok, TESTS: 'failure' }), 'tests'); assert.equal(v(bad('login'), { ...ok, TESTS: 'failure' }), 'login');
 });
 test('every cause says what to do, without em dashes', () => { for (const [t, d] of Object.values(CAUSES)) { assert.ok(t && d.length > 30); assert.doesNotMatch(t + d, /—/); } });
-test('the weekly check sees an old, damaged or missing course list', async () => {
+test('the self-check sees an old, damaged, undated or missing course list', async () => {
   const core = { checkedAt: '2027-01-01T00:00:00Z', next: '202701', terms: [{ code: '202701' }], offerings: [{}] }, get = (b, ok = true) => async () => ({ ok, status: ok ? 200 : 404, json: async () => b }), at = Date.parse('2027-01-02T00:00:00Z');
-  assert.equal((await health('https://x.test/', at, get(core))).cause, null); assert.equal((await health('https://x.test/', at + 9e8, get(core))).cause, 'stale');
+  assert.equal((await health('https://x.test/', at, get(core))).cause, null); assert.equal((await health('https://x.test/', at + 9e8, get(core))).cause, 'stale'); assert.equal((await health('https://x.test/', at, get({ ...core, checkedAt: undefined }))).cause, 'stale');
   assert.equal((await health('https://x.test/', at, get({}))).cause, 'site'); assert.equal((await health('https://x.test/', at, get(core, false))).cause, 'site');
 });

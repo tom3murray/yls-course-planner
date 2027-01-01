@@ -1,30 +1,70 @@
-// Keeps at most ONE open GitHub issue (label catalog-update) about automatic updates.
-//   node scripts/alert.mjs <outcome.json>   opens it, comments only when the cause changes, closes it on recovery.
-//   node scripts/alert.mjs --health <site url>   weekly check that the live course list is reachable and recent.
-// Uses the `gh` command with the workflow's own token (GH_TOKEN, GH_REPO). RUN_URL links to the run.
+// Keeps at most ONE open GitHub issue (label catalog-update) about automatic updates, and tells the maintainer without flooding them.
+//   node scripts/alert.mjs <outcome.json>        after each update: opens the issue, keeps its text current, closes it on recovery.
+//   node scripts/alert.mjs --health <site url>   the self-check, a few times a day: looks at the live site, and tells the maintainer.
+//   node scripts/alert.mjs --test                sends a test alert and closes it again.
+// Most problems end by themselves, so the issue is silent for a day. Then the maintainer is told, and again once a month while it lasts.
+// To tell is to assign and mention them, which makes GitHub send an email even to someone who does not watch the repository. The first
+// of two tests landed in spam, so the self-check, a timed run, also turns red: GitHub's emails about that reached the inbox each time. Updates are
+// started by a bot, and nobody gets an email about those, so they speak up only if the self-check has not for three days.
+// The issue itself is the memory. Marks in its text hold: cause, since (the problem began), grave (updates stand still since), told,
+// toldgrave, and again (the message was about the same problem a few days earlier, in an issue that was closed since).
+// Uses the `gh` command with the workflow's own token (GH_TOKEN, GITHUB_REPOSITORY). RUN_URL links to the run.
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { say } from '../scraper/causes.mjs';
-const LABEL = 'catalog-update', mark = (c) => `<!-- cause:${c} -->`;
+/** GitHub names of the people to tell. Empty: the owner of the repository. An organization cannot be told, so name people here after a move to one. */
+export const TELL = [];
+const LABEL = 'catalog-update', DAY = 864e5, MARK = /\n*<!-- (\w+):(\S+) -->/g;
+const MINOR = ['exams', 'log', 'tests']; // the course list itself is still updated
+const marks = (body) => Object.fromEntries([...(body ?? '').matchAll(MARK)].map((m) => [m[1], m[2]]));
+const withMarks = (body, m) => (body ?? '').replace(MARK, '') + '\n\n' + Object.entries(m).filter(([, v]) => v).map(([k, v]) => `<!-- ${k}:${v} -->`).join('\n');
 
-export function text({ cause, title, detail, todo, kept }, run) {
-  return [title + '.', kept, detail && `**What happened:** ${detail}`, `**What to do:** ${todo}`, run && `[Open the run](${run})`, 'This issue is updated only if the cause changes, and closes by itself when updates work again.', mark(cause)].filter(Boolean).join('\n\n');
+export const text = ({ title, detail, todo, kept }, run) => [title + '.', kept, detail && `**What happened:** ${detail}`, `**What to do:** ${todo}`, run && `[Open the latest run](${run})`, 'This text is kept current, and the issue closes by itself when updates work again.'].filter(Boolean).join('\n\n');
+/** The few requests to GitHub that are needed. gh(args, input) runs `gh` and returns what it prints. */
+export const issues = (gh, repo) => {
+  const at = `repos/${repo}/issues`, send = (method, path, body) => JSON.parse(gh(['api', '-X', method, path, '--input', '-'], JSON.stringify(body)) || 'null');
+  return {
+    latest: () => JSON.parse(gh(['api', `${at}?labels=${LABEL}&state=all&per_page=20`])).filter((i) => !i.pull_request), // newest first
+    open: (title, body, labels = [LABEL]) => send('POST', at, { title, body, labels }), // GitHub makes the label if there is none
+    edit: (n, change) => send('PATCH', `${at}/${n}`, change),
+    comment: (n, body) => send('POST', `${at}/${n}/comments`, { body }),
+    assign: (n, who) => { try { send('POST', `${at}/${n}/assignees`, { assignees: who }); } catch (e) { console.log('Not assigned:', e.message.split('\n')[0]); } }, // the mention still goes out
+  };
+};
+const tell = (api, n, who, words) => { api.assign(n, who); api.comment(n, `${who.map((w) => '@' + w).join(' ')} ${words}`); };
+/** Tells the maintainer about the open issue if it is time: after `wait`, again when a minor problem has become a grave one, then monthly. */
+export function remind(api, issue, { who = TELL, wait = DAY, now = Date.now() } = {}) {
+  const m = marks(issue.body), old = (t) => now - Date.parse(t), worse = m.told && m.grave && !m.toldgrave && old(m.grave) >= wait;
+  if (!(m.told ? worse || old(m.told) >= (m.again ? 7 : 30) * DAY : old(m.since ?? issue.created_at) >= wait)) return false;
+  tell(api, issue.number, who, `${issue.title}. ${m.since ? `This began on ${m.since.slice(0, 10)}. ` : ''}What to do is at the top of this issue.`);
+  api.edit(issue.number, { body: withMarks(issue.body, { ...m, again: '', told: new Date(now).toISOString(), toldgrave: m.grave && 1 }) }); // after the comment: if that fails, the next run tries again
+  return true;
 }
-/** outcome: {ok, cause, ...}; only: causes this caller may close. Returns what it did. */
-export function alert(outcome, gh, { run, only } = {}) {
-  const open = JSON.parse(gh('issue', 'list', '--label', LABEL, '--state', 'open', '--limit', '5', '--json', 'number,body,comments'))[0];
-  const all = open ? [open.body, ...open.comments.map((c) => c.body)].join('\n') : '', last = [...all.matchAll(/<!-- cause:(\w+) -->/g)].at(-1)?.[1];
+/** outcome: {ok, cause, ...}; closes(cause): may this caller close it; wait: how long it stays silent. Returns what it did, and whether somebody was told. */
+export function alert(outcome, api, { run, closes = () => true, who = TELL, wait = 3 * DAY, now = Date.now() } = {}) {
+  const list = api.latest(), open = list.find((i) => i.state === 'open'), before = marks(open?.body);
   if (!outcome.cause) {
-    if (outcome.held || !open || (only && !only.includes(last))) return 'nothing to do';
-    gh('issue', 'close', String(open.number), '--comment', 'Updates work again. The course list is current.');
-    return 'closed';
+    if (outcome.held || !open || !closes(before.cause)) return { did: 'nothing to do' };
+    if (before.told && !before.again) api.comment(open.number, 'Updates work again. The course list is current.');
+    api.edit(open.number, { state: 'closed' });
+    return { did: 'closed' };
   }
-  if (open && last === outcome.cause) return 'already reported';
-  if (open) { gh('issue', 'comment', String(open.number), '--body', text(outcome, run)); return 'cause changed, commented'; }
-  gh('label', 'create', LABEL, '--description', 'Automatic course list updates', '--color', 'B60205', '--force');
-  gh('issue', 'create', '--title', outcome.title, '--label', LABEL, '--body', text(outcome, run));
-  return 'opened';
+  // While the site cannot be reached, a minor problem must not take the place of that.
+  if (open && MINOR.includes(outcome.cause) && !closes(before.cause)) return { did: 'nothing to do' };
+  // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the message about it
+  // is not announced again before that week is over; it gets an issue of its own, because GitHub sends an email when a known one reopens.
+  const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
+  if (p.told && p.cause === outcome.cause && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, again: 1 });
+  const body = withMarks(text(outcome, run), { ...before, cause: outcome.cause, since: before.since ?? at, grave: MINOR.includes(outcome.cause) ? '' : before.grave ?? at }), title = outcome.title;
+  const issue = old ? api.edit(old.number, { title, body, state: 'open' }) : api.open(title, body);
+  return remind(api, { ...issue, title, body }, { who, wait, now }) ? { did: 'told the maintainer', told: true } : { did: open ? 'kept current' : 'opened, silent for now' };
+}
+/** A harmless alert that takes the same way to the maintainer. It carries no label, so it never mixes with a real problem. */
+export function trial(api, { run, who = TELL } = {}) {
+  const out = say('test'), n = api.open(out.title, text({ ...out, kept: '' }, run), []).number;
+  tell(api, n, who, `${out.title}. This is how the course planner speaks up when its updates stop for more than a day.`); api.edit(n, { state: 'closed' });
+  return { did: `sent test alert #${n}` };
 }
 export async function health(url, now = Date.now(), get = fetch) {
   let core;
@@ -35,18 +75,32 @@ export async function health(url, now = Date.now(), get = fetch) {
     if (!core.offerings?.length || !core.terms?.some((t) => t.code === core.next)) return { ok: false, ...say('site', 'The course list on the website is damaged.') };
   } catch (e) { return { ok: false, ...say('site', `The course list could not be loaded: ${e.message}`) }; }
   const hours = Math.round((now - Date.parse(core.checkedAt)) / 3600e3);
-  return hours < 72 ? { ok: true, cause: null } : { ok: false, ...say('stale', `The course list was last checked ${hours} hours ago.`) };
+  return hours < 72 ? { ok: true, cause: null } : { ok: false, ...say('stale', `The course list was last checked ${Number.isFinite(hours) ? hours + ' hours ago' : 'at an unknown time'}.`) };
+}
+/** What one update came to, the worst thing first. Anything but "success" counts: a job that was skipped or ran out of time did not publish. */
+export function verdict(read, { READ, DEPLOY, SAVE, TESTS }) {
+  if (!read) return { ok: false, ...(TESTS === 'failure' && READ === 'skipped' ? say('tests', 'No earlier code is marked as tested, so nothing is updated until this is fixed.') : say('stopped')) };
+  if (DEPLOY !== 'success') return read.ok ? { ok: false, ...say('deploy') } : read;
+  if (SAVE !== 'success') return { ok: false, ...say('save') };
+  return TESTS === 'failure' && read.ok ? { ok: false, ...say('tests') } : read;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const gh = (...a) => execFileSync('gh', a, { encoding: 'utf8' }), check = process.argv[2] === '--health', run = process.env.RUN_URL;
-  let out;
-  if (check) out = await health(process.argv[3]);
-  else {
-    out = await readFile(process.argv[2], 'utf8').then(JSON.parse, () => ({ ok: false, ...say('unknown', 'The run stopped before it could say why.') }));
-    for (const [job, cause] of [['SAVE', 'save'], ['DEPLOY', 'deploy']]) if (process.env[job] === 'failure') out = { ok: false, ...say(cause) };
+  const repo = process.env.GITHUB_REPOSITORY, run = process.env.RUN_URL, who = TELL.length ? TELL : [repo.split('/')[0]], [how, url] = process.argv.slice(2);
+  const gh = (args, input, tries = input ? 1 : 4) => { // a question may be asked again, a change is made once
+    try { return execFileSync('gh', args, { encoding: 'utf8', input }); } catch (e) { if (tries === 1) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000); return gh(args, input, tries - 1); }
+  }, api = issues(gh, repo);
+  let out, did;
+  if (how === '--test') { did = trial(api, { run, who }); did.told = true; } else if (how === '--health') {
+    out = await health(url); if (out.cause === 'site') { await new Promise((ok) => setTimeout(ok, 60000)); out = await health(url); } // one hiccup is no outage
+    // An old list is announced at once, since it took three days to get old. Otherwise this speaks for what the updater wrote down.
+    did = alert(out, api, { run, who, wait: out.cause === 'stale' ? 0 : DAY, closes: (c) => ['stale', 'site'].includes(c) });
+    const open = !did.told && api.latest().find((i) => i.state === 'open');
+    if (open && remind(api, open, { who })) did = { did: 'told the maintainer', told: true };
+  } else {
+    out = verdict(await readFile(how, 'utf8').then(JSON.parse).catch(() => null), process.env);
+    did = alert(out, api, { run, who, closes: (c) => c !== 'site' }); // only a look from outside can say that the site is back
   }
-  // The weekly check does not repeat a problem the updater already reports.
-  const existing = check && out.cause === 'stale' && JSON.parse(gh('issue', 'list', '--label', LABEL, '--state', 'open', '--json', 'number')).length;
-  console.log(out.cause ?? 'no problem', '->', existing ? 'already reported' : alert(out, gh, { run, only: check ? ['stale', 'site'] : undefined }));
+  console.log(out?.cause ?? 'no problem', '->', did.did);
+  if (did.told && how.startsWith('--')) { console.log('::error::The maintainer was told about a problem with the website. See Issues. This run is red only so that GitHub sends an email.'); process.exitCode = 1; }
 }
