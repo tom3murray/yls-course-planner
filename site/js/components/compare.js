@@ -2,7 +2,7 @@
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
 import { DAYS_LONG, termLabel, workWords } from '../lib/format.js';
-import { n, totals, withUnits, conflicts, examDays, freeDays } from '../lib/schedule.js';
+import { n, totals, withUnits, waitWords, conflicts, examDays, freeDays } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, sizeWords } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
@@ -49,7 +49,7 @@ export function compareRows(cols, { D, state, term, texts }) {
   return [
     row('classes', 'Classes', (c) => ({ items: c.os.map((o) => ({ key: o.crn, text: o.title, sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : '', g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
-    row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term])), bad = unitNote(t); return { lead: t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`, bad: bad ? [bad] : [] }; }),
+    row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status)), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const at = (o) => (o.ex ? o.ex.s + String(o.ex.at ?? 9999).padStart(4, '0') : 'z'), l = c.os.filter(hasExam).sort((a, b) => at(a).localeCompare(at(b)));
       return { lead: l.length ? n(l.length, 'exam') : 'None', bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = c.os.filter((o) => ['Paper', 'Short papers', 'Exam and paper'].includes(workWords(o))); return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam' }[workWords(o)] ?? '' })) }; }),

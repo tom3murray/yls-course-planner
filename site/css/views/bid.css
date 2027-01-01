@@ -25,3 +25,4 @@ html[data-big] .bid .seg button{padding-inline:6px}
 @media(max-width:760px){.bid .bid-warn .btn.btn.link{display:inline-flex;align-items:center;min-height:44px!important;margin-block:-11px}}
 /* On paper: what one marked, without the buttons, and the dates right under the classes. */
 @media print{.bid .bid-cols{display:block}.bid .seg{border:0;background:none}.bid .seg button:not([aria-pressed=true]),.bid .bid-alts{display:none}}
+.bid-cases{margin:0 0 var(--s4);display:grid;gap:var(--s3);max-width:76ch}.bid-cases dt{font-weight:600}.bid-cases dd{margin:0;text-wrap:pretty}

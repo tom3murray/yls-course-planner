@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline } from '../../site/js/lib/bids.js';
+import { KEY_DATES, phaseFor, candidates, bidPlan, bidsOf, move, alternatives, detectMaterials, listText, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass, situations } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
@@ -42,8 +42,8 @@ test('deadlines follow the day at Yale, not on the device', async () => {
 
 test('a class on the schedule says what it needs, and nothing once the student is in', () => {
   const o = { en: 'limited' }, p = { en: 'permission' };
-  assert.equal(seatStep(o, 'bidding'), 'Rank it when you bid'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), ''); assert.equal(seatStep(p, 'adddrop'), 'Ask if a place is still free'); assert.equal(seatStep({ en: 'clinic' }, 'results'), 'Bidding for clinics is over');
-  assert.equal(seatStep(o, 'adddrop', 'wait'), 'On the waitlist'); for (const x of [seatStep(o, 'results', 'in'), seatStep(o, 'done'), seatStep({ en: 'open' }, 'bidding')]) assert.equal(x, '');
+  assert.equal(seatStep(o, 'bidding'), 'Rank it when you bid'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), ''); assert.equal(seatStep(p, 'adddrop'), 'Ask if a place is still free'); assert.equal(seatStep({ en: 'clinic' }, 'results'), 'Ask if a place is still free');
+  assert.equal(seatStep(o, 'adddrop', 'wait'), ''); assert.match(seatStep(o, 'adddrop', 'wait', '', 'Students on the waiting list must attend the first class.'), /^Go to the first class/); for (const x of [seatStep(o, 'results', 'in'), seatStep(o, 'done'), seatStep({ en: 'open' }, 'bidding')]) assert.equal(x, '');
 });
 
 test('every stage says what one can still do and when, from the dates', () => {
@@ -82,4 +82,16 @@ test('a row says in a few words how a clinic stands, and never more than its det
   const own = 'Interested students must submit an application by 5:00 p.m. on Monday, January 11th.'; assert.equal(tag({ en: 'permission' }, own), 'Apply by January 11'); assert.match(tag({ en: 'permission' }, own, '2027-01-12'), /^Applications closed, ask/);
   const first = 'Open only to students who were enrolled in Rule of Law Clinic in the previous fall term.'; assert.equal(tag({}, first), 'Only if you were in the clinic before'); assert.match(wayIn(o('9', { en: 'clinic' }), { html: first, today: '2027-01-01' }), /^Only for students who were in the clinic before/);
   assert.equal(askNow('202701', '2026-10-25'), false); assert.equal(askNow('202701', '2026-11-05'), true);
+});
+test('after the results each way bidding can have ended has its own next step, with the dates of the calendar', () => {
+  const at = (today, notice) => Object.fromEntries(situations('202701', { today, notice })), jan = at('2027-01-01', 'Waiting list offers will resume in early January.'); assert.equal(Object.keys(jan).length, 4);
+  assert.match(jan['If you are on a waitlist'], /Answer any offer.*“Waiting list offers will resume/); assert.match(jan['If you want a clinic'], /before January 14\. We do not know which ones you can add from January 14 to 26, so check with the Registrar\..*Fall 2027, about June 25 to July 9\.$/);
+  assert.doesNotMatch(jan['If you got classes'], /Confirm/); assert.match(at('2026-12-01')['If you got classes'], /Confirm .* by December 7\./); assert.match(at('2027-01-20')['If you want a clinic'], /until January 26/); assert.doesNotMatch(at('2027-01-01', 'The server is down on Friday.')['If you are on a waitlist'], /server/);
+  for (const d of ['2026-10-25', '2026-11-10', '2027-02-01']) assert.deepEqual(situations('202701', { today: d }), []);
+});
+test('one asks a professor by name, and a waitlisted class never reads as if one could simply add it', () => {
+  assert.equal(askWho({ en: 'clinic', prof: [] }), 'the clinic'); assert.equal(askWho({ en: 'clinic', prof: ['Ann Lee', 'Bo Ray'] }), 'Ann Lee or Bo Ray'); assert.equal(askWho({ prof: ['A B', 'C D', 'E F'] }), 'A B, C D or another of its professors');
+  const say = (x, status, html = '', today = '2027-01-01') => wayIn(o('9', x), { html, status, today }); assert.match(say({ en: 'clinic', prof: ['Ann Lee'] }), /Ask Ann Lee if a place is still free/); assert.equal(say({ en: 'limited' }, 'in'), '');
+  assert.equal(say({ en: 'limited' }, 'wait'), 'You are on the waitlist. Answer any offer you get.'); assert.match(say({ en: 'limited' }, 'wait', 'First-day attendance is required to hold a place in the class or on the waiting list.'), /Go to the first class/);
+  assert.equal(firstClass('The first class is on Monday. Ask about the waiting list.'), false);
 });

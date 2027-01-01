@@ -68,3 +68,20 @@ test('a class keeps its color through reloads, and when others leave and return'
   const of = () => Object.fromEntries(tonesFor(S.picksOf(T).map(by), S.get().sched[T].c)), was = of(); assert.equal(new Set(Object.values(was)).size, new Set(l.map((o) => o.g)).size);
   S.togglePick(T, l[0].crn); S.replaceAll(JSON.parse(raw)); const rest = of(); for (const g in rest) assert.equal(rest[g], was[g]); S.togglePick(T, l[0].crn); assert.deepEqual(of()[l[0].g], was[l[0].g]); if (tones) assert.deepEqual(Object.fromEntries(tones(S.picksOf(T).map(by))), of());
 });
+// ---- a waitlisted class is never counted as sure. The Schedule page, My plan and the checklist give one answer (lib/waiting.js).
+test('a waitlisted class is named in every total, and the rules of the term do not rest on it in silence', async () => {
+  const { totals, withUnits, unitLine } = await import('../../site/js/lib/schedule.js'), { openNeeds } = await import('../../site/js/lib/needs.js'), { ifNotIn, waitText } = await import('../../site/js/lib/waiting.js'), { dependsOn, reqsView } = await import('../../site/js/components/reqs.js');
+  const ev = one(/^Evidence$/), admin = one(/^Administrative Law$/), crim = one(/^Criminal Law and Administration/, (o) => o.en === 'open'), all = [ev, admin, crim], line = (s) => unitLine(totals(withUnits(all, s.plan[T], s.bids[T]?.status))).join(''), says = (s) => openNeeds(s, D).map((x) => x.before + (x.text ?? '')).join('');
+  const s = student(all.map((o) => o.crn)); assert.match(line(s), /^12 units in 3 classes$/); assert.match(says(s), /meet the rules for this term/); assert.equal(ifNotIn(s, D), '');
+  s.bids = { [T]: { status: { [ev.crn]: 'wait' } } }; assert.equal(line(s), '12 units, 4 of them waitlisted'); assert.equal(waitText(s, D, { lo: 12, hi: 12 }), ', 4 of them waitlisted');
+  assert.match(says(s), /^Without Evidence, you need 4 more units this term, at least 1 of them graded\. $/); assert.doesNotMatch(says(s), /meet the rules/); assert.match(reqsView(s, D).now?.text ?? 'Without', /^Without/);
+  assert.deepEqual(dependsOn({ g: ev.g, crn: ev.crn }, T, s, D), { k: 'in', text: 'Waitlisted' });
+  s.bids[T].status[ev.crn] = 'in'; assert.match(says(s), /meet the rules for this term/); assert.match(line(s), /in 3 classes$/);
+  const few = (lo, waitLo, hi = lo, waitHi = waitLo) => unitLine({ lo, hi, waitLo, waitHi, count: 2 }).join(''); assert.equal(few(8, 4), '8 units of at least 12, 4 of them waitlisted'); assert.equal(few(17, 4), '17 units, 4 of them waitlisted, over the maximum of 16'); assert.equal(few(3, 3), '3 units of at least 12, all waitlisted'); assert.equal(few(12, 3, 13, 4), '12 to 13 units, 3 to 4 of them waitlisted');
+});
+test('a lost paper class gives way to classes with a paper, and an interest comes before the rest', () => {
+  const paper = now.find((o) => /^Paper Required/.test(o.ev) && o.gm === 1 && o.saw !== 0 && o.m.length && o.en === 'limited'), s = student([paper.crn], { plan: { [T]: [{ g: paper.g, crn: paper.crn, live: 1, tag: 'saw' }] } }); R.setResult(s, D, paper, 'out');
+  const l = R.replacements({ D, state: s, target: paper }); assert.ok(l.length); for (const x of l) { assert.equal(x.paper, 'saw', x.o.title); assert.match(x.o.ev, /paper/i); }
+  const admin = one(/^Administrative Law$/), e = student([admin.crn]); R.setResult(e, D, admin, 'out'); const plain = R.replacements({ D, state: e, target: admin, max: 99 }), want = plain.filter((x) => !x.counts.length).at(-1).o;
+  const first = R.replacements({ D, state: e, target: admin, max: 99, liked: new Map([[want.crn, 'tax']]) }), at = (k) => k.findIndex((x) => x.o === want); assert.ok(at(first) < at(plain)); assert.equal(first[at(first)].liked, 'tax');
+});
