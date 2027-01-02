@@ -1,6 +1,6 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
 import { h, icon, linkIn, mountIn, toast, dialog } from '../lib/dom.js';
-import { andList, brief, date, surnames, termLabel, timeRange, twoNames, DAYS_LONG } from '../lib/format.js';
+import { andList, brief, date, stop, surnames, termLabel, timeRange, twoNames, DAYS_LONG } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { worksOfTerm } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
@@ -205,19 +205,19 @@ function plan(el, { D, store: own_, data, mark }) {
     h('div.row', h('button.btn.primary', { type: 'button', onClick: () => { close(); intoMine(); } }, 'Add to my plan'), store.get().profile.start && open.some((t) => t > next) && h('button.btn', { type: 'button', onClick: () => { close(); intoNew(); } }, 'Keep it as a second plan')))); };
   const every = data.start ? [...new Set([...P.termCodes(theirs, D), ...terms])].filter((t) => !P.isAway(theirs, t) || data.plan[t]?.length).sort() : terms; // a term with nothing in it is said to be empty, never left out
   const mine = canCopy && own(); drawActs(false);
-  const years = P.yearsOf(every, data.profile?.transfer), sure = (t) => !(t === data.start && !data.profile?.transfer && P.asksEither(t, data.plan[t] ?? []));
+  const years = P.yearsOf(every, data.profile?.transfer);
   const unitsIn = (t) => { const l = data.plan[t].filter((e) => !e.ask); return l.length ? P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)) : 'Nothing confirmed'; };
   // A course as on the card of My plan: its name and units, who and how many, and what speaks against the semester. A clinic is one course, its seminar with its fieldwork.
   const row = (e, t, l) => { if (t === 'room' || t >= next ? P.isTucked(e, l, D) : false) return null; const half = (t === 'room' || t >= next) && P.halfWith(e, l, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next ? P.offeringOf(e, t, D)?.prof ?? [] : [], from = e.g && t !== 'room' && t >= next && P.startOf(theirs, e.g, t, D);
-    const says = from ? `Second term, from ${termLabel(from)}` : [cardLine(e, t, D), (!e.g || !cardLine(e, t, D)) && countsAs(e)].filter(Boolean).join('. '), [n, word] = P.rangeText(sum('v'), sum('max')).split(' ');
+    const says = from ? `Second term, from ${termLabel(from)}` : [cardLine(e, t, D), (!e.g || !cardLine(e, t, D)) && countsAs(e)].filter(Boolean).map((x, i, l) => (l.length > 1 && !i ? stop(x) : x)).join(' '), [n, word] = P.rangeText(sum('v'), sum('max')).split(' ');
     return h('li', h('div.shared-line', h('span', h('strong', half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), past.length > 0 && h('span.muted.small', ` ${twoNames(past)}`)), ' ', h('span.shared-u', n, h('span.sr-only', ` ${word}`))),
       e.ask && h('span.plan-flag', P.UNCONFIRMED, ' '), says && h('span.shared-says', says, ' '), shownNotes(e, t, theirs, D).map((x) => (x.clash ? h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', `Check the ${x.units ? 'units' : 'semester'}: `), x.text)) : h('span.plan-flag', x.text)))); };
   // What My plan says of a whole term: under 12 units, over 16, and a rule it breaks. A course that repeats says so itself.
   const first = (t) => t === data.start && !data.profile?.transfer, there = (t) => P.isAway(theirs, t), thin = (t, l) => t >= next && !there(t) && !first(t) && P.maxUnits(l, t, D) < P.LOW, rules = () => { const a = data.start && audit(theirs, D); goal = a ? aim(a.blank.length ? null : a.items[0], coming(theirs, D, a.terms)).text : `at least ${P.LOW}`; return new Map(a ? a.terms.map((x) => [x.code, x.warnings]) : []); }; let goal = ''; let warned = new Map();
-  const termSays = (t, l) => { return [...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
+  const termSays = (t, l) => { return [...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/\d-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };
   const column = (t) => { const l = data.plan[t] ?? [], cls = '.is-' + ({ '02': 'summer', '03': 'fall' }[t.slice(4)] ?? 'spring');
     if (!l.length) return h('section.panel.is-none' + cls, h('header', h('h3', termLabel(t)), h('span.small.muted', t < next ? 'Not entered' : 'Nothing planned yet')));
-    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', sure(t) ? `${unitsIn(t)}${thin(t, l) ? ` of ${t > next ? goal : `at least ${P.LOW}`}` : t >= next && !first(t) && P.totalUnits(l, t, D) > P.HIGH ? `, over the maximum of ${P.HIGH}` : ''}${there(t) ? ' from the other school' : t < next || first(t) ? '' : worksOfTerm(l, t, D).replace(/^./, ', $&')}${t < next && !knew(data, t) ? ', planned when this was shared' : ''}` : 'One class to confirm')), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
+    return h('section.panel' + cls + (t < next ? '.is-past' : ''), h('header', h('h3', termLabel(t)), h('span.small', `${unitsIn(t)}${thin(t, l) ? ` of ${t > next ? goal : `at least ${P.LOW}`}` : t >= next && !first(t) && P.totalUnits(l, t, D) > P.HIGH ? `, over the maximum of ${P.HIGH}` : ''}${there(t) ? ' from the other school' : t !== next || first(t) ? '' : worksOfTerm(l, t, D).replace(/^./, ', $&')}${t < next && !knew(data, t) ? ', planned when this was shared' : ''}`)), h('ul', l.map((e) => row(e, t, l))), termSays(t, l).map((w) => h('p.shared-warn', icon('warn'), h('span', w))));
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
