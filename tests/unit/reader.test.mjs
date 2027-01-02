@@ -22,7 +22,7 @@ test('one value in every format we can think of, and nothing guessed', () => {
   assert.equal(textOf('{"Id":1,"Label":"Open"}'), undefined, 'a record written as text'); assert.equal(reqsOf('{"List":[]}'), undefined); assert.deepEqual(reqsOf('A; B'), ['A', 'B']); assert.equal(reqsOf(undefined), undefined);
 });
 test('names, however they are written', () => {
-  const known = new Map([['ann lee', 'Ann Lee'], ['fiona scott morton', 'Fiona Scott Morton']]);
+  const known = new Map([['annlee', 'Ann Lee'], ['fionascottmorton', 'Fiona Scott Morton']]);
   for (const v of ['Lee, Ann; Ray, Bob', 'Ann Lee / Bob Ray', 'Prof. Ann Lee and Bob Ray, J.D.', 'Ann Lee<br>Bob Ray', [{ Name: 'Ann Lee' }, { Name: 'Bob Ray' }]]) assert.equal(namesOf(v, known), 'Ann Lee and Bob Ray', JSON.stringify(v));
   assert.equal(namesOf('Aïcha Woods <aïcha.woods@yale.edu>, Bob Ray'), 'Aïcha Woods and Bob Ray'); assert.equal(namesOf('Staff'), ''); assert.equal(namesOf('To Be Announced'), ''); assert.equal(namesOf(7), undefined); assert.equal(namesOf(undefined), undefined); assert.equal(namesOf('FIONA SCOTT MORTON', known), 'Fiona Scott Morton');
 });

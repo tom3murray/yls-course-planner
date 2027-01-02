@@ -3,7 +3,7 @@
 import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesEnd, sizesLoaded, sizesOld, smallGroup } from '../lib/sizes.js';
-import { counted, notIn, record, recordOf, SIDES, word } from '../lib/record.js';
+import { counted, noneSince, notIn, record, recordOf, SIDES, windowOf, word } from '../lib/record.js';
 import { MISSING, missingIn } from '../lib/dates.js';
 import { halfOf } from '../lib/planops.js';
 
@@ -49,11 +49,12 @@ function historyRows(g, D, { on, crn, mark, hope } = {}) {
 }
 /** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing for a course whose parts go on under other names, or, over its table, under a season in which it never ran, whose column says so. alone: without the table under it. */
 export function latelyRow(g, D, alone) {
-  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], all = counted(r), w = r.level === 'new' && !r.ran ? (r.of ? notIn(r) : `No ${s} since it began`) : word(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && !(r.level === 'new' && !r.ran) && h('span.hg-n', all)] : ''); }));
+  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], all = counted(r), w = r.level === 'new' && !r.ran ? (r.of ? notIn(r) : noneSince(x, s, D)) : word(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && !(r.level === 'new' && !r.ran) && h('span.hg-n', all)] : ''); }));
 }
-// The latest four school years stand there, and the ones before wait behind one button, which stays pressed for that course.
-const YEARS = 4, rest = (i, g) => (i >= YEARS && !unfolded.has('all ' + g.id) ? 'is-rest' : '');
-const more = (rows, g) => rows.length > YEARS && !unfolded.has('all ' + g.id) && h('tbody.hg-more.no-print', h('tr', h('td', { colspan: 3 }, h('button.btn.link', { type: 'button', 'data-k': 'earlier', onClick: (e) => {
+// The school years that "Ran 2 of the last 4 springs" counts stand there, so that the count can be checked: four, or five while the coming fall has no spring yet. The ones before wait behind one button, which stays pressed for that course.
+export const shownYears = (rows, D) => rows.findLastIndex((r) => SIDES.some((s) => r[s]?.t >= (windowOf(s, D)[0] ?? '9'))) + 1 || rows.length;
+const rest = (i, g, D, rows) => (i >= shownYears(rows, D) && !unfolded.has('all ' + g.id) ? 'is-rest' : '');
+const more = (rows, g, D) => rows.length > shownYears(rows, D) && !unfolded.has('all ' + g.id) && h('tbody.hg-more.no-print', h('tr', h('td', { colspan: 3 }, h('button.btn.link', { type: 'button', 'data-k': 'earlier', onClick: (e) => {
   unfolded.add('all ' + g.id); const t = e.currentTarget.closest('table'), first = t.querySelector('tr.is-rest th'); for (const r of t.querySelectorAll('tr.is-rest')) r.classList.remove('is-rest'); e.currentTarget.closest('tbody').remove(); if (first) { first.tabIndex = -1; first.focus({ preventScroll: true }); }
 } }, 'Show earlier years'))));
 const head = () => h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only', 'School year')), h('th', { scope: 'col' }, 'Fall'), h('th', { scope: 'col' }, 'Spring')));
@@ -62,12 +63,12 @@ const head = () => h('thead', h('tr', h('th', { scope: 'col' }, h('span.sr-only'
 export function historyGrid(g, D, opt) {
   const { rows, at } = historyRows(g, D, opt);
   return h('table.hg', h('caption.sr-only', `When ${g.title} was offered, by whom, and how many enrolled`), head(),
-    h('tbody', latelyRow(g, D), rows.map((r, i) => h('tr', { class: rest(i, g) }, h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))), more(rows, g));
+    h('tbody', latelyRow(g, D), rows.map((r, i) => h('tr', { class: rest(i, g, D, rows) }, h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))), more(rows, g, D));
 }
 /** The same record under the choice that hangs on it, in one table, so that Fall and Spring stay in line. Each part has a title and room of its own. parts: [title, ...rows], what is ahead; the record follows. */
 export function historyWith(g, D, { parts, hope }) {
   const title = (t) => h('tr', h('th.hg-title', { colspan: 3, scope: 'rowgroup' }, h('h3', t))), sides = () => h('tr.hg-sides', { 'aria-hidden': 'true' }, h('td'), h('td', 'Fall'), h('td', 'Spring'));
   const { rows, at } = historyRows(g, D, { hope });
   return h('table.hg.hg-pick', h('caption.sr-only', `When to take ${g.title}, and when it was offered, by whom, and how many enrolled`), h('colgroup', h('col'), h('col'), h('col')), h('thead.sr-only', head().children[0]),
-    parts.filter(Boolean).map(([t, ...l], i) => h('tbody.hg-ahead', title(t), !i && sides(), l)), h('tbody.hg-past', title('Past classes'), sides(), rows.map((r, i) => h('tr', { class: rest(i, g) }, h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))), more(rows, g));
+    parts.filter(Boolean).map(([t, ...l], i) => h('tbody.hg-ahead', title(t), !i && sides(), l)), h('tbody.hg-past', title('Past classes'), sides(), rows.map((r, i) => h('tr', { class: rest(i, g, D, rows) }, h('th', { scope: 'row' }, r.year), at(r, i, 'fall'), at(r, i, 'spring')))), more(rows, g, D));
 }

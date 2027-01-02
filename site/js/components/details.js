@@ -4,7 +4,7 @@ import { inMap, meets, units, termLabel, catalogURL, REQ, surnames, workWords, a
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
-import { sizeOf, lastSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
+import { sizeOf, lastSize, noSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { ranWords, recordOf } from '../lib/record.js';
 import { yearWords } from '../lib/regular.js';
 import { yearUnits } from '../lib/planops.js';
@@ -74,7 +74,7 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
       const used = facts.contains(document.activeElement) ? document.activeElement : null; // drawn again below, it keeps the focus
       notes.hidden = !list.length; mountIn(notes, list.map((n) => h('li' + (n.soft || n.k !== 'clash' ? '' : '.is-warn'), n.text + '.', clash && ['clash', 'twin'].includes(n.k) && [' ', h('button.btn.link', { type: 'button', onClick: () => openClash(o, clash, ctx) }, 'Choose one')])));
       const typing = when.contains(document.activeElement); mountIn(when, f ? [h('span', `${units(whole).replace('–', ' to ')}, seminar and fieldwork`), [['Seminar', o], ['Fieldwork', f]].map(([k, x]) => h('span.offer-half', `${k}: ${timeOf(x).replace(/^No/, 'no')}, ${units(x).replace('–', ' to ')}`, x.u2 && mine && [' ', unitPick(x, ctx)]))] : [h('span', o.u2 && mine ? at : `${at}, ${many}`), o.u2 && mine && unitPick(o, ctx)], o.own && h('span.offer-half', o.own), mine && !clash && o.m.length > 0 && h('a.offer-why', { href: `#/next/at-${o.crn}` }, 'Find another class at this time'), others.map((x) => h('button.btn.link.offer-other', { type: 'button', onClick: () => { save(); close(); openOffering(x, ctx); } }, `Also with ${surnames(x.prof) || `section ${x.sec}`}, ${x.m.length ? meets(x.m) : 'no set time'}`))); if (typing) when.querySelector('select,a')?.focus();
-      mountIn(facts, [next && !sizesLoaded() ? '' : honorsTerm(`${curve(o, { size, last }).text}${choice && ` ${choice}.`}`), workLine(o, was, ready ? posted : null, next), enrollLine(o, size?.cap, next, ['closed', 'permission'].includes(way) && posted, posted), who_, counts.length > 0 && ['Counts toward ', counts], ...said, next && again(g, o, D), badge, evals?.classEvals(o, D)].filter(Boolean).map((x) => h('li', x)));
+      mountIn(facts, [next && !sizesLoaded() ? '' : honorsTerm(`${curve(o, { size, last, none: noSize(o, D) }).text}${choice && ` ${choice}.`}`), workLine(o, was, ready ? posted : null, next), enrollLine(o, size?.cap, next, ['closed', 'permission'].includes(way) && posted, posted), who_, counts.length > 0 && ['Counts toward ', counts], ...said, next && again(g, o, D), badge, evals?.classEvals(o, D)].filter(Boolean).map((x) => h('li', x)));
       if (next && ready) { const text = wayIn(o, { D, html: posted, status: bidsOf(store.get(), o.t).status[o.crn] }); const [first, ...more] = text.split(/(?<=\.) /); if (stage.textContent !== text) mountIn(stage, h('strong', first), more.length > 0 && ` ${more.join(' ')}`); stage.hidden = !text; }
       const l = pastTerms(o, D, was); past.hidden = !l; if (l) mountIn(past, h('h3', 'Past terms'), l);
       if (used) (used.isConnected ? used : [...facts.querySelectorAll(used.localName)].find((e) => e.textContent === used.textContent))?.focus({ preventScroll: true });

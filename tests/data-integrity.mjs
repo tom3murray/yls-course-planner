@@ -68,6 +68,7 @@ for (const e of changes.entries) {
 }
 
 let rawCount = 0;
+const wrong = new Map(); // term -> classes whose professors are not those of the catalog
 const silent = new Map(), hush = (t, k) => silent.set(`${t} ${k}`, (silent.get(`${t} ${k}`) ?? 0) + 1); // facts that were well formed and still are not on the site
 for (const r of raws) {
   const desc = await json(`site/data/desc-${r.term}.json`), seen = new Map(), out = [], names = new Map(); r.asks = [];
@@ -103,6 +104,7 @@ for (const r of raws) {
   }
 }
 for (const [k, n] of silent) if (!unsaid.some((w) => k.endsWith(w) || (k.endsWith('time') && w === 'meeting times')) && n > Math.max(3, 0.15 * count.get(k.slice(0, 6)))) fail('silent', `${k}: ${n} classes have it in the catalog and not on the site`);
+for (const [t, n] of wrong) if (n > Math.max(10, 0.1 * count.get(t))) fail('names', `${t}: the professors of ${n} classes are not those of the catalog`);
 const standing = held.reduce((n, t) => n + (count.get(t) ?? 0), 0);
 if (core.offerings.length !== rawCount + standing) fail('once', `core has ${core.offerings.length} offerings, raw has ${rawCount}${standing ? ` and ${standing} stand as published` : ''}`);
 
@@ -110,17 +112,18 @@ if (core.offerings.length !== rawCount + standing) fail('once', `core has ${core
 const G = new Map(core.groups.map((g) => [g.id, g])), RELATED = [['prerequisites', /\bprerequisites?\b/i, (o) => { const g = G.get(o.g) ?? {}; return g.pre || g.know || g.rec || g.base; }], ['yearlong classes', /\byear-?long\b|\bfull-year\b/i, (o) => o.yl], ['clinics with two halves', /must (?:also )?be enrolled|taken simultaneously/i, (o) => o.pair], ['papers that can be written', /supervised analytic/i, (o) => o.saw != null || o.sp != null]];
 for (const [what, asks, has] of RELATED) { const l = raws.flatMap((r) => r.asks).filter(([d]) => asks.test(d.replace(/<[^>]+>/g, ' '))); if (l.length >= 12 && l.filter(([, o]) => has(o)).length < l.length * 0.1 && !unsaid.includes(what)) fail('relations', `${l.length} descriptions speak of ${what}, and the site has almost none`); }
 
-// An unusual name ("Staff") is worth a look but must never stop an update.
+// An unusual name ("Staff") is worth a look but must never stop an update. Only when the names of many classes of a term are not those of the catalog, the copy itself is wrong, and not a name.
 function checkNames(id, o, raw) {
   for (const n of o.prof) {
     if (/,(?!\s*(Jr|Sr|II|III|IV)\b)|;|&|\//.test(n)) odd(`${id}: unsplit name ${JSON.stringify(n)}`);
     if (/(^|\s)and(\s|$)/.test(n)) odd(`${id}: "and" left in ${JSON.stringify(n)}`);
     if (/^(Jr|Sr|II|III|IV|and)\.?$/i.test(n) || !/\s/.test(n)) odd(`${id}: fragment ${JSON.stringify(n)} from ${JSON.stringify(raw)}`);
   }
-  const words = (s) => String(s).split(/[\s,]+/).filter((w) => w && w !== 'and').join(' ');
+  // Every class shows the newest spelling of a person (scripts/names.mjs), so accents, hyphens, apostrophes and middle initials may differ.
+  const words = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\p{M}'’‘ʼ`´]/gu, '').split(/[\s,-]+/).filter((w) => w && w !== 'and' && !/^\p{L}\.?$/u.test(w)).join(' ');
   // Degrees and "Staff" are left out on purpose. Nobody may be added, and no other word may be lost.
   const have = words(o.prof.join(' ')).split(' ').filter(Boolean), said = words(raw).split(' ').filter(Boolean), lost = [...said]; for (const w of have) { const i = lost.indexOf(w); if (i < 0) { lost.push('?'); break; } lost.splice(i, 1); }
-  if (new Set(words(raw).split(' ')).size === said.length && lost.some((w) => w === '?' || !/^(\(?(staff|faculty|instructors?|professors?|visiting|various|none|unassigned|not|yet|named|assigned|announced|tb[ad]|n\/a|to|be|determined)\)?|(ph|j|m|ll|s|b|d|ed|r|esq|phil|sc|a|n|p|h|w)[a-z.]{0,7})\.?$/i.test(w))) fail('names', `${id}: ${JSON.stringify(o.prof)} does not rebuild ${JSON.stringify(raw)}`);
+  if (new Set(words(raw).split(' ')).size === said.length && lost.some((w) => w === '?' || !/^(\(?(staff|faculty|instructors?|professors?|visiting|various|none|unassigned|not|yet|named|assigned|announced|tb[ad]|n\/a|to|be|determined)\)?|(ph|j|m|ll|s|b|d|ed|r|esq|phil|sc|a|n|p|h|w)[a-z.]{0,7})\.?$/i.test(w))) { odd(`${id}: ${JSON.stringify(o.prof)} does not rebuild ${JSON.stringify(raw)}`); wrong.set(o.t, (wrong.get(o.t) ?? 0) + 1); }
 }
 
 // Groups and professors must be a consistent index of the offerings.
@@ -138,6 +141,7 @@ for (const g of core.groups) {
 }
 for (const t of loose.values()) if (t.length > 1) warns.push(['groups', 'possibly the same course: ' + t.join(' | ')]);
 // One CRN twice in the same group and term with identical times would show as a duplicate in the UI.
+const pages = new Set(core.profs.map((p) => p.name)); for (const o of core.offerings) for (const n of o.prof) if (!pages.has(n)) fail('profs', `${o.id}: ${n} has no page`);
 const profIds = new Set(core.profs.map((p) => p.id));
 if (profIds.size !== core.profs.length) fail('profs', 'duplicate professor ids');
 const lastFirst = new Map();

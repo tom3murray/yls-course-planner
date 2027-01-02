@@ -2,6 +2,7 @@
 import { RULES as R } from './requirements.js';
 import { andList, termLabel } from './format.js';
 import { termOver } from './dates.js';
+import { addOver } from './bids.js';
 import { unsure } from './waiting.js';
 import { hasTotal, isTransfer, maxUnits, rangeText, totalUnits } from './planops.js';
 
@@ -61,27 +62,27 @@ export function aim(u, l) {
   const open = l.filter((t) => t.hi < R.min), x = u ? evenly(open, u.need - u.have - u.planned) : 0, lo = Math.min(R.max, Math.floor(x)), hi = Math.min(R.max, Math.ceil(x));
   return x <= R.min ? { lo: R.min, text: `at least ${R.min}` } : { lo, text: lo === hi ? `${lo}` : `${lo} to ${hi}` };
 }
-/** The coming terms here whose units are the student's to choose. terms: from audit(). */
-export const coming = (state, D, terms) => terms.filter((t) => !t.away && t.code >= D.next && (isTransfer(state) || t.code !== state.profile.start));
+/** The coming terms here whose units are still the student's to choose: until add/drop ends. terms: from audit(). */
+export const coming = (state, D, terms) => terms.filter((t) => !t.away && t.code >= D.next && !addOver(t.code) && (isTransfer(state) || t.code !== state.profile.start));
 /** THE ONE ANSWER to "do the units that are missing still fit?": one sentence when they do not, else ''. there: what the other school of a joint degree can still supply. */
 export function tight(u, l, there = 0) {
   const gap = u.need - u.have - u.planned, room = l.reduce((n, t) => n + Math.max(0, R.max - t.lo), 0), only = `Only ${room} units fit in the terms you have left${there ? ' here' : ''}, at ${R.max} each`;
-  return gap <= room ? '' : !there ? only : gap <= room + there ? `${only}, so at least ${gap - room} must come from your other degree` : `${only}, and your other degree can add at most ${there}`;
+  return gap <= room ? '' : !l.length && !there ? 'No term is left to add them in' : !there ? only : gap <= room + there ? `${only}, so at least ${gap - room} must come from your other degree` : `${only}, and your other degree can add at most ${there}`;
 }
 /** Units that the other school can still supply. items: from audit(). */
 export const canAdd = (state, items) => { const o = items.find((i) => i.id === 'outside'); return state.profile.joint ? Math.max(0, R.outside - o.have - o.planned) : 0; };
 // What is still to plan, in all. Terms that are not planned yet are no problem of their own, so none is named.
 function toPlan(u, l, there) {
   const gap = u.need - u.have - u.planned, left = unitsLeft(u), open = l.filter((t) => t.hi < R.min), full = tight(u, l, there), x = evenly(open, gap), lo = Math.floor(x), hi = Math.ceil(x);
-  return `${left[0].toUpperCase()}${left.slice(1)} still to plan${full ? `. ${full}` : open.length > 1 && lo >= R.min && hi <= R.max ? `. Take ${lo === hi ? lo : `${lo} to ${hi}`} a term to reach ${u.need}` : ''}`;
+  return `${left[0].toUpperCase()}${left.slice(1)} ${l.length ? 'still to plan' : 'missing'}${full ? `. ${full}` : open.length > 1 && lo >= R.min && hi <= R.max ? `. Take ${lo === hi ? lo : `${lo} to ${hi}`} a term to reach ${u.need}` : ''}`;
 }
 /** The rule of 12 to 16 units a term, as one more item of the checklist. terms: from audit(). units: the total, or null while a finished term is not entered, when nobody can say how much is missing. As long as units are missing, a coming term under 12 is only not planned yet. Nothing is said of a finished term that the student's running total may cover. null without a term to judge. */
 export function termLoad(state, D, terms, units = null, there = 0) {
-  const transfer = isTransfer(state), { start } = state.profile, l = terms.filter((t) => !t.away && (transfer || t.code !== start) && (t.code >= D.next || (!hasTotal(state) && t.hi > 0))); if (!start || !l.length) return null;
-  const open = !units || units.have + units.planned < units.need, later = l.filter((t) => t.code >= D.next), wait = (t) => open && later.includes(t) && t.hi < R.min, low = l.filter((t) => t.hi > 0 && t.hi < R.min), over = l.filter((t) => t.lo > R.max), empty = l.filter((t) => !t.hi), full = l.filter((t) => t.hi), name = (t) => termLabel(t.code), says = (t) => rangeText(t.lo, t.hi).replace('–', ' to ');
+  const transfer = isTransfer(state), { start } = state.profile, l = terms.filter((t) => !t.away && (transfer || t.code !== start) && ((t.code >= D.next && !termOver(t.code)) || (!hasTotal(state) && t.hi > 0))); if (!start || !l.length) return null;
+  const open = !units || units.have + units.planned < units.need, later = l.filter((t) => t.code >= D.next && !addOver(t.code)), wait = (t) => open && later.includes(t) && t.hi < R.min, low = l.filter((t) => t.hi > 0 && t.hi < R.min), over = l.filter((t) => t.lo > R.max), empty = l.filter((t) => !t.hi), full = l.filter((t) => t.hi), name = (t) => termLabel(t.code), says = (t) => rangeText(t.lo, t.hi).replace('–', ' to ');
   const odd = [...low.filter((t) => !wait(t)), ...over].sort((a, b) => a.code - b.code), why = [odd.length > 2 ? `${odd.length} terms are ${!over.length ? 'under' : over.length === odd.length ? 'over' : 'not within'} ${!over.length ? R.min : over.length === odd.length ? R.max : 'this'}` : andList(odd.map((t) => `${name(t)} has ${says(t).replace(/ units?$/, '')}`)), open ? units && toPlan(units, later, there) : empty.length > 0 && (empty.length > 1 ? `${empty.length} terms are empty` : `${name(empty[0])} is empty`)].filter(Boolean).join('. ');
   const set = full.filter((t) => !wait(t)), lo = Math.min(...set.map((t) => t.lo)), hi = Math.max(...set.map((t) => t.hi)), need = (t) => (!t.hi ? `needs at least ${R.min}` : low.includes(t) ? `${says(t)}${t.code === D.next && unsure(state, D).length ? ' if you get every class' : ''}, ${R.min - t.hi} more needed` : over.includes(t) ? `${says(t)}, ${t.lo - R.max} too many` : says(t));
   const many = over.map((t) => `${name(t)} has ${says(t)}, and ${R.max} is the most`).join('. ');
-  return { id: 'load', title: 'Units in each term', need: R.min, ...(many && { many, high: over[0].code }), have: 0, planned: 0, first: !transfer, status: why || l.some(wait) ? 'short' : l.every((t) => t.code < D.next && termOver(t.code)) ? 'done' : 'ontrack', why, mine: !set.length ? 'None yet' : lo === hi ? String(lo) : `${lo} to ${hi}`,
+  return { id: 'load', title: 'Units in each term', need: R.min, ...(many && { many, high: over[0].code }), have: 0, planned: 0, first: !transfer, status: why || l.some(wait) ? 'short' : l.every((t) => termOver(t.code)) ? 'done' : 'ontrack', why, mine: !set.length ? 'None yet' : lo === hi ? String(lo) : `${lo} to ${hi}`,
     text: `Every term needs ${R.min} to ${R.max} units${transfer ? '' : ', except the first'}. That includes the last one, and a full term does not make another one shorter. Anything else needs the registrar’s approval.`, list: l.map((t) => `${name(t)}: ${need(t)}`) };
 }

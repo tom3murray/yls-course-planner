@@ -7,6 +7,7 @@ import { howIn, otherHalf } from './filters.js';
 import { clinicRule } from './requirements.js';
 import { askedIn, canonical, clinicPair, HIGH, isRunning, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
+import { paperOf } from './exams.js';
 import { descNow } from './data.js';
 import { yearCatch } from './clinics.js';
 import { awayOf, walkTo } from './says.js';
@@ -36,7 +37,7 @@ export const cannotTake = (o, { D, state = get() }) => wayOf(o, { D, state })?.k
 export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   if (o.t !== D.next) return [];
   const list = on(o.t, D, state), has = list.includes(o), f = otherHalf(o, D), all = [o, f].filter(Boolean), twin = list.find((x) => x.g === o.g && x !== o), was = has ? null : swap ?? twin, gone = was && was !== o ? [was, ...halvesWith(was, list)] : [];
-  const rest = list.filter((x) => !all.includes(x) && !gone.includes(x)), c = [...new Set(all.flatMap((x) => clashesWith(x, rest.filter((y) => y.g !== o.g))))], exam = rest.filter((x) => x.g !== o.g && !c.includes(x) && examIssues([o, x]).some((e) => e.k === 'overlap'));
+  const rest = list.filter((x) => !all.includes(x) && !gone.includes(x)), c = [...new Set(all.flatMap((x) => clashesWith(x, rest.filter((y) => y.g !== o.g))))], exam = rest.filter((x) => x.g !== o.g && !c.includes(x) && examIssues([o, x], paperOf(state, o.t)).some((e) => e.k === 'overlap'));
   const way = wayOf(o, { D, state, html, today }), took = repeatOf(o, state, D) || (f && repeatOf(f, state, D)), pre = took || way?.k === 'only' ? '' : preNote(o, state, D) || (f && preNote(f, state, D)), pair = f ? [] : missingPair(o, [...rest, o], D);
   // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
   const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));

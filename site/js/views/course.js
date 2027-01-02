@@ -53,8 +53,8 @@ const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function mount(el, { D, store, params }) {
   let g = D.group.get(params[0]); const back = backLink('#/courses', 'All courses');
   if (!g) {
-    await loadOld(D, [params[0]]); const old = D.old?.get(params[0]);
-    el.append(h('div.page.course', back, h('h1', old?.title ?? 'Course not found'), old ? h('p', `This site covers ${D.terms[0].label} on, and this course was last listed before that. `, h('a', { href: '#/courses' }, 'See the course list'), '.', D.past?.off.some((o) => o.g === params[0]) && pastList(D.past.off.filter((o) => o.g === params[0]))) : h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return;
+    await loadOld(D, [params[0]]); const old = D.old?.get(params[0]), past = D.past?.off.filter((o) => o.g === params[0]) ?? [];
+    el.append(h('div.page.course', back, h('h1', old?.title ?? 'Course not found'), old ? [h('p', past.length ? `This course last ran in ${termLabel(past.at(-1).t)}. ` : `This site covers ${D.past ? termLabel(D.goesBack) : D.terms[0].label} on, and this course was last listed before that. `, h('a', { href: '#/courses' }, 'See the course list'), '.'), past.length > 0 && pastList(past)] : h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return;
   }
   if (/fieldwork/i.test(g.title)) g = halfOf(g.id, D) ?? g; // a clinic has one page, its seminar with the fieldwork
   const next = D.next, nextName = termLabel(next), latest = g.off.at(-1), listed = g.off.filter((o) => o.t === next), ctx = { D, store, term: next };

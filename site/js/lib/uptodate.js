@@ -3,6 +3,8 @@
 import { h, announce } from './dom.js';
 import { D, loadJSON } from './data.js';
 
+/** What the server lists for the coming term at this moment: Map(crn -> title), null where that is another term by now. A page left open asks before it calls a class gone. */
+export const newest = async (term) => { const l = await loadJSON('next.json?now'); return l.next === term ? new Map(l.offerings.filter((o) => o.t === term).map((o) => [o.crn, o.title])) : null; };
 /** sw: navigator.serviceWorker, or null. inUse(): has the student touched the page? renew(): shows the newest list, unless they touch it meanwhile; true when it did. */
 export function watch({ sw, inUse, renew }) {
   const notes = new Map(), main = document.getElementById('main');

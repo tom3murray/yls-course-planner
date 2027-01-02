@@ -7,7 +7,7 @@ import { topicsOf } from '../lib/interests.js';
 import { askNow } from '../lib/bids.js';
 import { halvesWith } from '../lib/relations.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
-import { lastSize, loadSizes, sizesLoaded, sizesOld, sizeWords } from '../lib/sizes.js';
+import { lastSize, loadSizes, noSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
 import { saveDates } from './dates.js';
 import { classChoices } from '../lib/planops.js';
 import { yearAsk } from '../lib/dates.js';
@@ -88,7 +88,7 @@ export async function openScheduleBuilder({ D, store }) {
   }
   const leave = (o) => { const x = half.get(o.crn) ?? o.crn; if (keep.includes(x)) return keeps(x, false); for (const y of [o, ...halvesWith(o, made[at].crns.map(of))]) not.set(y.g, nameOf(o)); for (const g of [...not.keys()].filter((g, i, l) => l.findIndex((k) => not.get(k) === not.get(g)) !== i)) twin.add(g); again(); };
   const twin = new Set(); // the other half of a clinic that is left out: it has no button of its own
-  const size = (o) => { const s = lastSize(o, D); return s ? sizeWords({ ...s, was: '', newer: null }) : sizesOld(D) ? '' : 'No past enrollment'; };
+  const size = (o) => { const s = lastSize(o, D); return s ? sizeWords({ ...s, was: '', newer: null }) : noSize(o, D); };
   function row(x, r, os, color) {
     const o = os.some((y) => y !== x && lineOf(y, D) === x) ? wholeOf(x, D) : x, mine = now.includes(x.crn), work = r.papers.includes(x.crn) ? 'Paper' : examLine(o) || 'No exam or paper listed';
     return h('li', h('i.classes-dot.week-t' + color.get(x.g), { 'aria-hidden': 'true' }), h('div', h('button.offer-title', { type: 'button', 'data-f': 'o' + x.crn, onClick: () => openOffering(x, { D, store, look: true }) }, o.title), mine && h('span.sg-mine', 'Yours'),

@@ -38,6 +38,11 @@ export default {
     const s = await t.open({ state: st }); await s.page.route('**/data/changes.json', (r) => r.fulfill({ json: { logAt: at(0.1), entries: [entries[0], gone] } })); await s.goto(''); await s.page.locator('[data-nav=changes] .badge').waitFor(); assert.match(await s.page.locator('[data-nav=changes] .badge').innerText(), /^1/);
     await t.nav(s.page, 'changes'); const top = s.page.locator('.changes-list').first(); await top.waitFor(); assert.match(await top.innerText(), /^1 change on your schedule since/); const li = await top.locator('li').first().innerText(); assert.ok(li.includes(c.title) && /was canceled/.test(li), li);
   },
+  async 'a waitlisted class that is canceled is said on Schedule, on the tab and on top of the page'(t) {
+    const gone = { ...mk(c, 1, { kind: 'removed', field: 'canceled' }), crn: '99999' }, st = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn], out: ['99999'] }] } }, bids: { [next]: { status: { 99999: 'wait' } } }, prefs: { changes: { seen: at(5) } } };
+    const s = await t.open({ state: st }); await s.page.route('**/data/changes.json', (r) => r.fulfill({ json: { logAt: at(0.1), entries: [gone] } })); await s.goto(''); const line = s.page.locator('.changes-line'); await line.waitFor(); assert.match(await line.innerText(), /was canceled\.[^]*You were on its waitlist\./); assert.match(await s.page.locator('[data-nav=changes] .badge').innerText(), /^1/);
+    await t.nav(s.page, 'changes'); const top = s.page.locator('.changes-list').first(); await top.waitFor(); assert.match(await top.innerText(), /^1 change on your waitlist since[^]*On your waitlist/);
+  },
   async 'nothing changed, and a first visit marks nothing as new'(t) {
     const s = await start(t, [], { state: state() }); assert.match(await s.page.locator('main').innerText(), /Nothing has changed in .* so far/);
     const f = await start(t, entries, { width: 360 }); assert.equal(await f.page.getByLabel('Search the changes').count(), 0, 'a short list needs no search'); assert.equal(await f.page.locator('.changes-new').count(), 0); assert.equal(await f.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);

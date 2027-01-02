@@ -6,7 +6,7 @@ import { firstOf, termOver } from './dates.js';
 
 export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
 
-const half = /[:,]?\s*(clinic)?[:,]?\s*\b(seminar|fieldwork)\b.*$/i;
+const half = /(?:[:,]|\s[-–—])?\s*(clinic)?(?:[:,]|\s[-–—])?\s*\b(seminar|fieldwork)\b.*$/i;
 const stem = (t) => t.replace(half, '').replace(/\s+clinic$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 const away = (s, t) => (s.profile?.away ?? []).includes(t);
 
@@ -34,7 +34,7 @@ export function missingPre(o, state, D) {
   return [...(g.preAny && miss.length < need.length ? [] : miss).map((x) => D.group.get(x)), ...(g.know ? [{ title: g.know }] : [])];
 }
 const placed = (o, state, D, near) => new Set(coursesIn(state, D).filter((x) => x.t < o.t || (near && x.t === o.t && x.g !== o.g)).map((x) => x.g));
-const names = (l, any) => { const all = l.map((g) => g.title.replace(/: Seminar$/, '')), head = (x) => x.split(': ')[0], t = any ? [...new Set(all.map((x) => (all.filter((y) => head(y) === head(x)).length > 1 ? head(x) : x)))] : all; return !any ? andList(t) : t.length < 3 ? t.join(' or ') : `${t.slice(0, -1).join(', ')}, or ${t.at(-1)}`; }; // a clinic has its own name here too, without "Seminar". Either Criminal Procedure is "Criminal Procedure"
+const names = (l, any) => { const all = l.map((g) => g.title.replace(/(:| [-–—]) Seminar$/, '')), head = (x) => x.split(': ')[0], t = any ? [...new Set(all.map((x) => (all.filter((y) => head(y) === head(x)).length > 1 ? head(x) : x)))] : all; return !any ? andList(t) : t.length < 3 ? t.join(' or ') : `${t.slice(0, -1).join(', ')}, or ${t.at(-1)}`; }; // a clinic has its own name here too, without "Seminar". Either Criminal Procedure is "Criminal Procedure"
 /** The one wording for a prerequisite. l: what missingPre() gave. */
 export const preText = (o, l, D) => { const g = D.group.get(o.g); return `Usually needs ${names(l, g?.preAny)} ${g?.near ? 'before or in the same term' : 'first'}`; };
 /** What a class asks to have been taken before, as every page says it: what it needs, else what it only advises. '' when nothing is missing. */

@@ -39,9 +39,11 @@ export function examList(list) {
   return list.flatMap((o) => examsOf(o).filter((e) => e.s).map((e) => ({ o, e, date: e.s, at: span(e)?.[0] ?? null, window: anyDay(e) }))).sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 1e4) - (b.at ?? 1e4) || a.o.title.localeCompare(b.o.title));
 }
 
+/** Does the student sit the exam? Not in a class where they write the paper in its place. paper: those classes, by number (paperOf in lib/exams.js). One that gives no such choice any more has its exam. */
+const sits = (paper) => (o) => !(paper?.includes(o.crn) && /paper option/i.test(o.ev ?? ''));
 /** on: the day of the (first) exam. Two classes are here once for each pair of their exams. */
-export function examIssues(list) {
-  const fixed = examList(list).filter((x) => !x.window), out = [];
+export function examIssues(list, paper) {
+  const fixed = examList(list.filter(sits(paper))).filter((x) => !x.window), out = [];
   for (let i = 0; i < fixed.length; i++) for (let j = i + 1; j < fixed.length; j++) {
     const x = fixed[i], y = fixed[j], a = x.o, b = y.o;
     if (a.id === b.id || !sameTerm(a, b)) continue;
@@ -55,16 +57,16 @@ export function examIssues(list) {
 }
 
 const far = (iso) => date(iso, { month: 'long', day: 'numeric' });
-/** One sentence for two classes, whether they clash in class, in an exam or in both: [{a, b, text}]. say: a class -> its name. Two sections of one course are left out. */
-export function clashPairs(list, say) {
+/** One sentence for two classes, whether they clash in class, in an exam or in both: [{a, b, text}]. say: a class -> its name. Two sections of one course are left out. paper: as for examIssues. */
+export function clashPairs(list, say, paper) {
   const by = new Map(), of = (a, b) => { const k = [a.id, b.id].sort().join(), x = by.get(k) ?? { a, b, on: [] }; by.set(k, x); return x; };
   for (const [a, b] of conflicts(list)) if (a.g !== b.g) of(a, b).meet = true;
-  for (const { k, a, b, on } of examIssues(list)) if (k === 'overlap' && a.g !== b.g) of(a, b).on.push(far(on));
+  for (const { k, a, b, on } of examIssues(list, paper)) if (k === 'overlap' && a.g !== b.g) of(a, b).on.push(far(on));
   return [...by.values()].map(({ a, b, meet, on }) => { const days = on.join(' and '); return { a, b, text: `${say(a)} and ${say(b)} ${!days ? 'meet at the same time' : meet ? `clash, in class and in the ${days} exam${on.length > 1 ? 's' : ''}` : `have exams at the same time on ${days}`}.` }; });
 }
 /** Exams on one day or on days in a row, in words. Exams whose day the student chooses, or that have no date yet, are left out. */
-export function examDays(list) {
-  const by = new Map(), hit = new Set(examIssues(list).filter((x) => x.k === 'overlap').map((x) => x.on.slice(0, 10))), out = [];
+export function examDays(list, paper) {
+  list = list.filter(sits(paper)); const by = new Map(), hit = new Set(examIssues(list).filter((x) => x.k === 'overlap').map((x) => x.on.slice(0, 10))), out = [];
   for (const x of examList(list)) if (!x.window) { const k = x.date.slice(0, 10); by.set(k, (by.get(k) ?? 0) + 1); }
   for (const [k, c] of by) if (c > 1) out.push(hit.has(k) ? `Exams at the same time on ${far(k)}` : `Exams on the same day, ${far(k)}`);
   let run = []; for (const k of [...by.keys(), null]) {

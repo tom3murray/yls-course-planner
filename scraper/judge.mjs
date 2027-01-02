@@ -2,6 +2,7 @@
 import { goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
 import { mend as sound, ODD } from '../scripts/facts.mjs';
 import { namesOf, textOf } from './fields.mjs';
+import { bareKey, nameKey, sameNames } from '../scripts/names.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
 import { key, tagOf, REQS, ENROLLS, EVALS } from '../scripts/labels.mjs';
 import { negates } from './meaning.mjs';
@@ -14,7 +15,7 @@ export const FIELDS = { title: 'titles', instructors: 'professors', meets: 'meet
 const EMPTY = { uLo: null, meets: [], instructors: '', enroll: '', evalType: '', reqs: [], desc: '', num: '', sec: '', gradeMode: 0, honors: 0, uHi: 0, cap: 0, showCap: false };
 const SIDE = { short: '', wlOpen: false, wlMode: '', hidden: false, lottery: false, updated: '' }; // not worth a word when they are missing
 const isBlank = (v) => v == null || v === '' || v === 0 || (typeof v === 'string' ? clean(v) === '' : Array.isArray(v) && !v.length);
-const sameValue = (f, a, b) => (f === 'instructors' ? people(a).sort().join() === people(b).sort().join() : typeof a === 'string' ? clean(a) === clean(b) : JSON.stringify(a) === JSON.stringify(b));
+const sameValue = (f, a, b) => (f === 'instructors' ? sameNames(people(a), people(b)) : typeof a === 'string' ? clean(a) === clean(b) : JSON.stringify(a) === JSON.stringify(b));
 
 /**
  * One list of usable classes from what was read: several rows of one class are joined, and a row with an unusable CRN or title gives way
@@ -117,7 +118,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   for (const c of rows) { if (c.uLo === undefined || c.uLo === 0 && c.uHi > 0 || c.uLo > 20 || c.uHi > 20) c.uLo = c.uHi = undefined; else if (c.uHi === undefined && !was(c)) c.uHi = 0; }
   // New classes, and those that had nothing stored, arrive in the same doubtful format. What they say there is not believed either.
   // In a term that is filling up, people we know who now appear are no sign of a new format.
-  const names = new Set([...old.values()].map((c) => clean(c.title))), usual = new Set([...old.values()].map((c) => c.uLo)), met = (f, c, share) => (f === 'uLo' && share < 0.6 && usual.has(c.uLo)) || f === 'instructors' && share < 0.6 && typeof c.instructors === 'string' && people(c.instructors).every((n) => known.has(n.toLowerCase())) || f === 'title' && !names.has(clean(c.title)) && goodTitle(c.title) && share < 0.6;
+  const names = new Set([...old.values()].map((c) => clean(c.title))), usual = new Set([...old.values()].map((c) => c.uLo)), met = (f, c, share) => (f === 'uLo' && share < 0.6 && usual.has(c.uLo)) || f === 'instructors' && share < 0.6 && typeof c.instructors === 'string' && people(c.instructors).every((n) => known.has(nameKey(n))) || f === 'title' && !names.has(clean(c.title)) && goodTitle(c.title) && share < 0.6;
   const doubt = (f, l) => { for (const c of l) { if (was(c) && c[f] !== undefined && !sameValue(f, was(c)[f], c[f])) (c.differs ??= new Set()).add(ODD[f] ?? { title: 'name', num: 'number', sec: 'number' }[f] ?? f); c[f] = undefined; if (f === 'uLo') c.uHi = undefined; } };
   const here = new Set(rows.map((c) => c.crn)), wait = new Map(), odd_ = patterns(rows, was, [...old.values()].filter((o) => !here.has(o.crn)), L), strange = new Set(odd_.map((p) => p.f));
   const waits = (f, l) => { doubt(f, l); for (const c of l) wait.set(c.crn, (wait.get(c.crn) ?? new Set()).add(f)); };
@@ -337,7 +338,7 @@ export function judge(prev, courses, L, { over = false, others = [], short = nul
     // A term seen for the first time has no earlier copy of itself. Its courses ran before, mostly with the same units, and most of its professors taught before.
     const blind = (w) => b.filter((c) => c.odd?.includes(w)).length; for (const w of ['units', 'time']) if (blind(w) >= L.fewest && blind(w) > b.length * L.shareFall) return no(`a new term, and the ${w} of ${blind(w)} of ${b.length} classes could not be read`);
     const ran = new Map(others.flatMap((o) => o.courses.map((c) => [clean(c.title), c]))), again = b.filter((c) => ran.has(clean(c.title))), same = again.filter((c) => c.uLo === ran.get(clean(c.title)).uLo).length;
-    const who = new Set(b.flatMap((c) => people(c.instructors))), met = new Set(others.flatMap((o) => o.courses.flatMap((c) => people(c.instructors)))), seen = [...who].filter((n) => met.has(n)).length;
+    const all = (l) => new Set(l.flatMap((c) => people(c.instructors).map(bareKey))), who = all(b), met = all(others.flatMap((o) => o.courses)), seen = [...who].filter((n) => met.has(n)).length;
     if (again.length >= L.smallTerm / 2 && same < again.length * 0.5) return hold(L.holdLong, `a new term in which ${again.length - same} of ${again.length} courses have other units than before`);
     if (who.size >= L.smallTerm && others.length >= 3 && seen < who.size * 0.2) return hold(L.holdLong, `a new term in which only ${seen} of ${who.size} professors have taught before`);
     return short ? hold(L.holdLong, short) : { verdict: 'ok' };
@@ -375,7 +376,7 @@ export function renames(prev, next, groupId, inUse, still = () => true) {
     if (from === to || here.has(from) || before.has(to)) continue; // the old course is still listed, or the new one already was: two courses
     if (inUse(from) && (inUse(to) || !still(from, c))) continue; // both have their own history, or another topic took the place of this one
     if (numbered(from, to)) continue;
-    const who = clean(o.instructors) !== '' && clean(o.instructors) === clean(c.instructors), num = clean(o.num) !== '' && o.num === c.num, told = [o, c].every((x) => clean(x.desc) !== '' && !noText(x.desc));
+    const who = people(o.instructors).length > 0 && sameNames(people(o.instructors), people(c.instructors)), num = clean(o.num) !== '' && o.num === c.num, told = [o, c].every((x) => clean(x.desc) !== '' && !noText(x.desc));
     if (!(told ? alikeCourse(o, c) && (who || num) : sharesName(from, to) && (who || num) || (who && num && !clean(o.desc + c.desc)))) continue; // the CRN was reused: neither name nor text is alike
     out.set(from, to);
   }

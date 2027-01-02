@@ -4,7 +4,7 @@ import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from '
 import { get, update, isTransfer, isAway, isVisit, termsOf, canceled, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
 import { MISSING, missingIn, stillListing, termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
-import { counted, lately, notIn, OTHER, record, recordOf, windowOf, withYears } from './record.js';
+import { counted, lately, noneSince, notIn, OTHER, record, recordOf, windowOf, withYears } from './record.js';
 import { lastTaught, teachers, teachesHere } from './profhist.js';
 import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
@@ -189,7 +189,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
 /** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "New in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid), s = seasonOf(String(term)); if (!g || !/^\d{4}0[13]$/.test(term) || D.term.has(term) || term < D.next || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
-  const x = record(g, D), r = x[s]; if (!r.of && x[OTHER[s]].ran && !D.freshness?.old) return { short: `No ${s} since it began`, long: `This course began in ${termLabel(x[OTHER[s]].first || x.last)}, and there has been no ${s} since. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` };
+  const x = record(g, D), r = x[s]; if (!r.of && x[OTHER[s]].ran && !D.freshness?.old) return { short: noneSince(x, s, D), long: `This course began in ${termLabel(x[OTHER[s]].first || x.last)}, and ${/on record/.test(noneSince(x, s, D)) ? `our record has no ${s}` : `there has been no ${s}`} since. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` };
   return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}.${D.freshness?.old ? '' /* nobody knows what was posted since our list was read */ : ` ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.`}` } : null;
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };

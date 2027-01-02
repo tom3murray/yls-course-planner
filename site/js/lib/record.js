@@ -1,6 +1,6 @@
 // THE RECORD: in which of the last four falls and springs a course ran. Facts about the past and no forecast. The one place that counts them and words them: every list, filter, order, window, warning and page reads it here.
 // The rule and how often courses at each word ran the next time: docs/RECORD.md.
-import { andList, seasonOf, termLabel } from './format.js';
+import { andList, nextTermCode, seasonOf, termLabel } from './format.js';
 export const SIDES = ['fall', 'spring'], OTHER = { fall: 'spring', spring: 'fall' };
 const LAST = 4, YEARS = 4, FRESH = 4 /* a course is new when two full years before it are on record without it. Seen first in the second term on record, it may be old */, low = (x) => x[0].toLowerCase() + x.slice(1);
 
@@ -50,6 +50,8 @@ export function counted(r) {
 }
 /** The same with the years, where they say something: "Ran 2 of the last 4 falls: 2023 and 2025". */
 export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level) && r.ran < r.of ? `: ${andList(r.terms.map((t) => t.slice(0, 4)))}` : '');
+/** A course that began lately, and no term of season s since. Where such a term was there and its list is missing, nobody can say more than what is on record. */
+export const noneSince = (x, s, D) => `No ${s}${nextTermCode(x[OTHER[s]].first || x.last) < (covered(D).at(-1) ?? '') ? ' on record' : ''} since it began`;
 const gone = (x) => (x.last ? `Last ran in ${termLabel(x.last)}` : 'No class on record');
 /** What `regular` means, and its opposite, as headings and filters say it. */
 export const MOSTLY = 'Ran every or most years', RARELY = 'Ran less often, or too new to tell';

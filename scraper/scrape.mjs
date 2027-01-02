@@ -17,6 +17,7 @@ import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
 import { inRecord, goodLink, labelOf } from './terms.mjs';
 import { collapsed, diffTerm, heldSince, listed, people } from '../scripts/diff.mjs';
+import { nameKey } from '../scripts/names.mjs';
 import { groupId, setAutoAliases, addAlias, ownId } from '../scripts/titles.mjs';
 import { joinTerms, stillIs } from '../scripts/joins.mjs';
 import { keepWindows } from './calendar.mjs';
@@ -54,7 +55,7 @@ async function main() {
   if (damaged.includes('aliases.json')) for (const e of history) if (e.field === 'title' && e.was && e.now) { const [a, b] = [e.was, e.now].map(ownId); if (a !== b) addAlias(aliases, a, b); }
   setAutoAliases(aliases);
   const past = new Map((await Promise.all(files.map(stored))).filter(Boolean).map((r) => [r.term, r]));
-  cfg.known = new Map([...past.values()].flatMap((r) => r.courses.flatMap((c) => people(c.instructors))).map((n) => [n.toLowerCase(), n])); // names as we know them
+  cfg.known = new Map([...past.values()].flatMap((r) => r.courses.flatMap((c) => people(c.instructors))).map((n) => [nameKey(n), n])); // names as we know them
   const spare = await readFile(new URL('requests.seed.json', import.meta.url), 'utf8').then(JSON.parse).catch(() => null);
   cfg.recipes = healed(await readJSON(RECIPES), process.env.CATALOG_NO_SEED ? null : spare);
   site = await openSite({ cfg, log, recipes: cfg.recipes, launch: () => launch(process.env.CATALOG_LOCAL ? { local: true } : {}), now });

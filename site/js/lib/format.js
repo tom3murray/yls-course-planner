@@ -42,6 +42,8 @@ export const lastName = (n) => { const s = n.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|I
 /** What goes before the name at i in a list of n names: "Witt and James", "A, B and C". */
 export const sep = (i, n) => (!i ? '' : i === n - 1 ? ' and ' : ', ');
 export const andList = (l) => l.map((x, i) => sep(i, l.length) + x).join('');
+/** The end of a sentence. A name can end in "Jr." */
+export const stop = (s) => s.replace(/\.?$/, '.');
 /** Surnames for a narrow place. More than three: "Schulz, Balkin and 5 others". */
 export const surnames = (l) => { const s = l.map(lastName); return andList(s.length > 3 ? [s[0], s[1], `${s.length - 2} others`] : s); };
 /** The professors of a class on a card. More than two: "Ayres, Balkin and others". */

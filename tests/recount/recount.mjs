@@ -9,7 +9,7 @@
 //   R.terms      [code] the falls and springs that count, oldest first
 //   R.classes    Map('202701-22242' -> {id, t, crn, key, title, people, lo, hi, n, seats})
 //   R.courses    Map(key -> course), see course() below
-//   R.people     Map(name -> [class], oldest first)
+//   R.people     Map(name -> [class], oldest first), each under the newest spelling of the name
 
 const tidy = (s) => String(s ?? '').replace(/[\s\u00a0]+/g, ' ').trim();
 const seasonOf = (t) => ({ '01': 'spring', '03': 'fall' })[t.slice(4)] ?? 'summer';
@@ -21,7 +21,7 @@ const letters = (s) => tidy(s).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu
 const CUT = 90; // the tables hold ids of at most this length
 export const shortKey = (title) => letters(plainTitle(title)).slice(0, CUT);
 function keyOf(title, id, who, { ALIASES, SPLITS, ownId }, auto) {
-  const whole = letters(plainTitle(title)), x = SPLITS[id] ?? SPLITS[whole]; if (Array.isArray(x)) return x[0]; if (x && tidy(who).includes(x.who)) return x.id; // two courses of one title, told apart by the class or by who teaches it
+  const whole = letters(plainTitle(title)), x = SPLITS[id] ?? SPLITS[whole]; if (Array.isArray(x)) return x[0]; if (x && unmarked(who).includes(unmarked(x.who))) return x.id; // two courses of one title, told apart by the class or by who teaches it
   let k = ownId?.(title) ?? whole.slice(0, CUT), moved = !!ownId && whole.length > CUT; // the table of renames holds ids as the site makes them
   for (const been = new Set(); (ALIASES[k] ?? auto[k]) && !been.has(k); ) { been.add(k); k = ALIASES[k] ?? auto[k]; moved = true; }
   return moved ? k : whole; // the whole title, so that two long titles that only differ at the end stay two courses
@@ -37,12 +37,29 @@ export function names(field) {
   return out.filter((n) => !NOBODY.test(n)); // nobody is called Staff
 }
 
+// One person under several spellings. Two names are one when their letters are the same without accents, signs and spaces, or when only one of them has a middle initial, no term lists both, and no third name differs from them by its initial alone.
+const unmarked = (n) => tidy(n).toLowerCase().normalize('NFKD').replace(/[\p{Mn}'’‘-]/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w, i, l) => w && !(w.length === 1 && i && l[i - 1].length > 1 && l.slice(i + 1).some((y, k, r) => y.length > 1 && r.slice(0, k).every((z) => z.length === 1)))).join('');
+const lettersOf = (n) => tidy(n).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+/** -> Map(spelling -> the newest spelling of this person): of the last term, there the most frequent, there the one with the most accents. */
+function newestNames(raws) {
+  const uses = raws.flatMap((r) => r.courses.filter(isListed).flatMap((c) => [...new Set(names(c.instructors))].map((n) => ({ t: r.term, n })))), persons = new Map(), out = new Map(), families = new Map();
+  for (const u of uses) push(persons, lettersOf(u.n), u); for (const k of persons.keys()) push(families, unmarked(persons.get(k)[0].n), k);
+  for (const [plain, keys] of families) {
+    const in_ = keys.map((k) => new Set(persons.get(k).map((u) => u.t))), same = keys.length === 2 && keys.includes(plain) && [...in_[0]].every((t) => !in_[1].has(t));
+    for (const l of same ? [keys] : keys.map((k) => [k])) {
+      const all = l.flatMap((k) => persons.get(k)), last = all.reduce((m, u) => (u.t > m ? u.t : m), ''), times = new Map(); for (const u of all) if (u.t === last) times.set(u.n, (times.get(u.n) ?? 0) + 1);
+      const accents = (n) => n.normalize('NFD').length, [best] = [...times].sort(([a, x], [b, y]) => y - x || accents(b) - accents(a) || (a < b ? -1 : 1))[0]; for (const u of all) out.set(u.n, best);
+    }
+  }
+  return out;
+}
+
 export function recount({ raws, tables, auto = {}, posting = [], filling = [], enrollment = {} }) {
   const used = raws.filter((r) => seasonOf(r.term) !== 'summer' && !posting.includes(r.term) && r.courses.some(isListed)).sort((a, b) => a.term.localeCompare(b.term));
-  const terms = used.map((r) => r.term), newest = terms.at(-1), classes = new Map(), by = new Map(), people = new Map();
+  const calls = newestNames(raws), terms = used.map((r) => r.term), newest = terms.at(-1), classes = new Map(), by = new Map(), people = new Map();
   for (const r of used) for (const c of r.courses.filter(isListed)) {
     const id = `${r.term}-${c.crn}`, row = enrollment[r.term]?.[c.crn], past = r.term < newest; // the newest term is still ahead, so a count there is not final
-    const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, c.instructors, tables, auto), title: tidy(c.title), people: names(c.instructors), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo, hi: Math.max(c.uLo, c.uHi), n: past && row ? row[0] : null, seats: (c.showCap && c.cap) || row?.[1] || null };
+    const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, c.instructors, tables, auto), title: tidy(c.title), people: uniq(names(c.instructors).map((n) => calls.get(n))), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo, hi: Math.max(c.uLo, c.uHi), n: past && row ? row[0] : null, seats: (c.showCap && c.cap) || row?.[1] || null };
     classes.set(id, x); push(by, x.key, x); for (const n of new Set(x.people)) push(people, n, x);
   }
   for (const k of [...by.keys()]) { const long = k.length === CUT ? [...by.keys()].filter((x) => x !== k && shortened(x) === k) : []; if (long.length === 1) { by.set(long[0], [...by.get(k), ...by.get(long[0])].sort((a, b) => a.id.localeCompare(b.id))); by.delete(k); } } // a join leads to the cut id, and the same title also stands in full

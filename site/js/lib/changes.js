@@ -14,7 +14,7 @@ export const logReadAt = () => load().then((j) => j.logAt ?? null);
 
 /** A clinic is one class: the same news of its seminar and its fieldwork is one entry with the clinic's name. Units or a time belong to one half, and keep its name. */
 export function oneClass(all, D) {
-  const out = new Map(), half = /[: ]+(seminar|fieldwork)$/i;
+  const out = new Map(), half = /(:| [-–—])? *\b(seminar|fieldwork)$/i;
   all.forEach((e, i) => {
     const o = D.offering?.get(`${e.t}-${e.crn}`), l = o && otherHalf(o, D) && lineOf(o, D), both = ['prof', 'desc'].includes(e.field), whole = l && { ...e, crn: l.crn, g: l.g, title: wholeOf(l, D).title };
     const k = both && l ? l.id + JSON.stringify([e.field, e.was, e.now, e.add]) : e.kind !== 'changed' && (l?.id ?? (!o && half.test(e.title) && e.t + e.title.replace(half, ''))) ? e.kind + (l?.id ?? e.t + e.title.replace(half, '')) : i, had = out.get(k);
@@ -29,14 +29,15 @@ const ONLY_NOW = ['meets', 'exam', 'room', 'cap', 'enroll', 'other'];
 const current = (e, D) => e.t >= D.next || !termOver(e.t);
 /** The news for the page: all of the term being planned, and of the running term what happened to the student's own classes. */
 export const newsFor = (all, state, D) => { const why = matcher(state, D); return all.filter((e) => e.t >= D.next || (current(e, D) && why(e))); };
-/** Which news is the student's, for the page, the number on its tab and the line on Schedule: a function giving 'pick' (this very class is in one of their schedules) | 'section' (another section of one) | 'plan' (planned from next term on) | 'interest' (Want to take) | null. */
+/** Which news is the student's, for the page, the number on its tab and the line on Schedule: a function giving 'pick' (this very class is in one of their schedules) | 'wait' (on their waitlist, and on none of them) | 'section' (another section of one) | 'plan' (planned from next term on) | 'interest' (Want to take) | null. */
 export function matcher(state, D) {
-  const picks = new Set(), picked = new Set(), groups = new Set(), planned = new Map();
+  const picks = new Set(), waits = new Set(), picked = new Set(), groups = new Set(), planned = new Map();
   for (const [t, s] of Object.entries(state.sched ?? {})) for (const l of t < D.next ? [s.list?.[s.active]] : s.list ?? []) for (const crn of l?.picks ?? []) { picks.add(`${t}-${crn}`); const g = t >= D.next && D.offering?.get(`${t}-${crn}`)?.g; if (g) picked.add(g); }
+  for (const [t, b] of Object.entries(state.bids ?? {})) for (const [crn, v] of Object.entries(b?.status ?? {})) if (v === 'wait') waits.add(`${t}-${crn}`);
   for (const [g, v] of Object.entries(state.interest ?? {})) if (v && v !== 'no') groups.add(g);
   for (const [t, l] of Object.entries(state.plan ?? {})) for (const e of l ?? []) if (t < D.next) { if (!e.ask) { groups.delete(e.g); if (e.crn) picks.add(`${t}-${e.crn}`); } } else if (e.g && !e.live && !isAway(state, t) && !(planned.get(e.g) < t)) planned.set(e.g, t);
   return (e) => {
-    if (picks.has(`${e.t}-${e.crn}`)) return 'pick'; if (e.t < D.next) return null; // of a term that has begun, only the student's own classes
+    if (picks.has(`${e.t}-${e.crn}`)) return 'pick'; if (waits.has(`${e.t}-${e.crn}`)) return 'wait'; if (e.t < D.next) return null; // of a term that has begun, only the student's own classes
     // Another section of a course the student chose matters when it appears or disappears.
     if (!e.g) return null; if (picked.has(e.g)) return e.kind !== 'changed' ? 'section' : null;
     const t = planned.get(e.g); if (t) return t > e.t && ONLY_NOW.includes(e.field) ? null : 'plan';
@@ -60,7 +61,7 @@ export async function newForMe(D, store) {
 }
 
 const RANK = (e) => (e.kind === 'removed' ? 0 : ['meets', 'prof', 'exam', 'units', 'eval'].includes(e.field) ? 1 : 2);
-const HOW = { pick: 0, section: 1, plan: 2, interest: 3 };
+const HOW = { pick: 0, wait: 0, section: 1, plan: 2, interest: 3 };
 /** Removed courses first, then what affects a schedule most; the student's own picks before plans and interests. */
 export const byWeight = (a, b) => (RANK(a) === 0 ? 0 : 1) - (RANK(b) === 0 ? 0 : 1) || HOW[a.why] - HOW[b.why] || RANK(a) - RANK(b) || b.at.localeCompare(a.at);
 /** Changes that touch the student's picks, plan or interests since they last looked, in terms that are not over. */

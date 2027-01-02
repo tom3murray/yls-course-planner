@@ -10,7 +10,7 @@ export const COUNTS = { exp: 'Experiential (hands-on)', pr: 'Professional respon
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'fit' ? { fit: true } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
 export const UNITS = [1, 2, 3, 4]; // 4 stands for 4 or more
-export const inUnits = (o, u) => o.u != null && ((u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1));
+export const inUnits = (o, u) => o.u != null && ((u === 4 ? (o.u2 || o.u) >= 4 : o.u <= u && u <= (o.u2 || o.u)) || (u === 1 && o.u < 1));
 /** What a class is finished with: ['exam', 'paper'] when the student may choose, and when both are required. */
 export const works = (ev = '') => [/exam/i.test(ev) && 'exam', /paper/i.test(ev) && 'paper'].filter(Boolean);
 /** The four class sizes one can ask for. The Honors limit begins above 15, and a class of 16 to 30 has the tightest curve. */
@@ -35,7 +35,7 @@ export const lineOf = (o, D) => (/fieldwork/i.test(o.title) ? otherHalf(o, D) : 
 /** What the line says, both halves added up. half: the fieldwork. A class without one is itself. */
 export function wholeOf(o, D) {
   const f = otherHalf(o, D); if (!f) return o; const hi = (o.u2 ?? o.u) + (f.u2 ?? f.u), u = o.u + f.u;
-  return { ...o, title: o.title.replace(/:? *\bseminar$/i, ''), half: f, u, u2: hi > u ? hi : undefined, m: [...o.m, ...f.m.filter((x) => !o.m.some((y) => x.join() === y.join()))], req: [...new Set([...(o.req ?? []), ...(f.req ?? [])])] };
+  return { ...o, title: o.title.replace(/(:| [-–—])? *\bseminar$/i, ''), half: f, u, u2: hi > u ? hi : undefined, m: [...o.m, ...f.m.filter((x) => !o.m.some((y) => x.join() === y.join()))], req: [...new Set([...(o.req ?? []), ...(f.req ?? [])])] };
 }
 /** How one gets into a clinic, by its description. */
 export function howIn(html) {
