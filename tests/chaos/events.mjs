@@ -287,6 +287,22 @@ export const EVENTS = {
     await day(w, 0, copy()); const d = copy(), l = d[T].courses.filter((c) => c.meets.length === 1 && c.meets[0].start < '12').slice(0, 4); for (const c of l) c.meets[0] = { ...c.meets[0], day: 'Friday', start: '13:10', end: '15:00' };
     const r = await day(w, 1, d); assert.equal(l.filter((c) => { const s = (off(r, c.crn).m ?? []); return JSON.stringify(s).includes('790'); }).length, 4); return 'shown the same day';
   },
+  'a new term in which courses really have the descriptions of others': async (w) => {
+    const text = (c) => ({ ...c, desc: `The course called ${c.title} treats the law on its subject in depth, with cases, readings and a discussion in every week of the semester.` }), base = () => { const d = copy(); for (const t in d) d[t].courses = d[t].courses.map(text); return d; }; await w.end();
+    const go = async (k, at) => { const d = posted(base(), 64, text), l = d['202703'].courses.slice(0, k), v = l.map((c) => c.desc), seen = [], z = await world(); l.forEach((c, i) => { c.desc = v[(i + 1) % k]; }); await day(z, 0, base()); for (const t of at) { await day(z, 90 + t, d); seen.push((await z.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses.filter((c) => c.title).length); } await z.end(); return seen; };
+    assert.deepEqual(await go(4, [0, 1.2, 8.5]), [60, 60, 64], 'only these wait, for a week'); const many = await go(40, [0, 2, 9, 20, 27, 29, 31]); assert.ok(many[3] < 40 && many.at(-1) === 64, many.join()); return 'a few wait for a week, and many for four';
+  },
+  'a new term is posted with every class an hour or a day off': async (w) => {
+    await w.end(); const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], spot = (l) => JSON.stringify(l.map((m) => m.day + m.start.slice(0, 5)).sort()), truth = new Map(posted({}, 64)['202703'].courses.map((c) => [c.crn, spot(c.meets)]));
+    for (const [n, f] of [['an hour', (m) => ({ ...m, start: later(m.start, 60).slice(0, 5), end: later(m.end, 60).slice(0, 5) })], ['a day', (m) => ({ ...m, day: DAYS[(DAYS.indexOf(m.day) + 1) % 7] })]]) { const z = await world(), wrong = async () => (await z.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses.filter((c) => !c.odd?.includes('time') && spot(c.meets) !== truth.get(c.crn)).length;
+      await day(z, 0, copy()); for (const t of [90, 92, 99]) { const r = await day(z, t, posted(copy(), 64, (c) => ({ ...c, meets: c.meets.map(f) }))); assert.equal(await wrong(), 0, n); assert.match(r.outcome.detail, /meeting times|the time of 64/); } const r = await day(z, 100, posted(copy(), 64)); assert.equal(await wrong(), 0, n); assert.ok(!r.outcome.cause && (await z.json('data/raw/202703.json')).courses.every((c) => !c.odd?.includes('time')), n); await z.end(); }
+    return 'told by the timetable of earlier terms, and right at once when Yale corrects it';
+  },
+  'every class number slips by one place': async (w) => {
+    await day(w, 0, copy()); const d = copy(), l = d[T].courses, n = l.map((c) => c.crn); l.forEach((c, i) => { c.crn = n[i + 1] ?? String(+n.at(-1) + 1); }); d[T].exams = []; const was = new Map(A.map((c) => [c.crn, c.title.replace(/\s+/g, ' ')]));
+    for (const t of [1, 2.2, 9]) { const r = await day(w, t, d), got = (await w.json(`data/raw/${T}.json`)).courses; assert.equal(got.length, A.length); assert.deepEqual(got.filter((c) => was.get(c.crn) !== c.title).map((c) => [c.crn, c.title, was.get(c.crn)]), []); assert.match(r.outcome.detail, /under the numbers of other classes/); }
+    assert.equal((await day(w, 10, copy())).outcome.cause, null); return 'the numbers we know stay, and a person is asked';
+  },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
     for (const t of [0, 40]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, needs).exn, undefined); }
