@@ -117,7 +117,7 @@ export function readRow(x, { term, known } = {}) {
     enroll: textOf(v.enroll), evalType: textOf(v.eval), gradeMode: code(v.grade), honors: code(v.honors) === 2 && bool(v.curbed) === true ? 1 : code(v.honors), cap: code(v.cap), showCap: bool(v.showCap), wlOpen: bool(v.wlOpen), wlMode: textOf(v.wlMode) ?? '',
     status: code(v.status), hidden: bool(v.hidden), lottery: bool(v.lottery), reqs: reqsOf(v.reqs), meets: Array.isArray(v.meets) ? meetsOf(v.meets) : undefined, desc: textOf(v.desc), updated: textOf(v.updated) ?? '',
   };
-  return Object.defineProperties(row, { shape: { value: shape }, canceled: { value: !!canceled }, ids: { value: { enroll: code(v.enrollId), work: code(v.evalId) } } });
+  return Object.defineProperties(row, { shape: { value: shape }, canceled: { value: !!canceled }, curbed: { value: bool(v.curbed) === true }, ids: { value: { enroll: code(v.enrollId), work: code(v.evalId) } } });
 }
 
 /** The biggest list of change log records anywhere in an answer, or null. A course list is not one: its rows do not say what changed. */

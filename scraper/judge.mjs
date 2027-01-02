@@ -158,10 +158,11 @@ function one(rows, was, past, L, found) {
   for (const f of MIXED) {
     const vals = (c) => (f === 'reqs' ? (c?.reqs ?? []).map((x) => tagOf(x) ?? x) : isBlank(c?.[f]) ? [] : [c[f]]).filter((v) => v !== UNREAD[f]), n = new Map(); for (const c of rows) for (const v of new Set(vals(c))) n.set(v, (n.get(v) ?? 0) + 1);
     const before = (c) => (vals(was(c)).length || f === 'reqs' && was(c)?.reqs ? was(c) : past.get(key(c.title))), stored = rows.filter((c) => was(c) && before(c) === was(c)), used = new Set(stored.flatMap((c) => vals(was(c))));
+    const settled = rows.filter((c) => c.curbed).length < rows.length * 0.5; // after add/drop the catalog says for which classes the Honors limit applies: many at once, and true
     for (const [v, k] of n) {
       const filled = rows.filter((c) => was(c) && !vals(was(c)).length && vals(c).includes(v)); // had none, and has the doubtful one now
       const all = k >= rows.length * 0.98, other = (c) => { const o = before(c); return o && !vals(o).includes(v); }, mine = (c) => vals(c).includes(v);
-      const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open
+      const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c) && !(f === 'honors' && v === 1 && c.curbed && was(c).honors === 2 && settled) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...new Set([...turned, ...filled, ...rows.filter((c) => !was(c) && mine(c))])], turned.map((c) => c.crn), 'part'); break; }
       if (f === 'reqs' && !used.has(v) && !negates(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once

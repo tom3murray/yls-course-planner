@@ -233,7 +233,7 @@ export const EVENTS = {
     const news = r.changes.filter((e) => e.t === T && ['added', 'removed'].includes(e.kind)); assert.ok(news.length <= 8, JSON.stringify(news.slice(0, 3))); return 'schedules follow, and no class is called new or gone';
   },
   'the Honors limit is settled after add/drop': async (w) => {
-    await day(w, 0, copy()); const two = A.filter((c) => c.honors === 2).slice(0, 2).map((c) => c.crn), r = await day(w, 1, copy(), rows((x) => { if (two.includes(String(C(x).CRN))) C(x).HonorsIndicator = true; })); assert.deepEqual(two.map((n) => off(r, n).hl), [1, 1]); return 'as on Yale\'s own page';
+    await day(w, 0, copy()); const two = A.filter((c) => c.honors === 2).slice(0, 12).map((c) => c.crn), r = await day(w, 1, copy(), rows((x) => { if (two.includes(String(C(x).CRN))) C(x).HonorsIndicator = true; })); assert.deepEqual(two.map((n) => off(r, n).hl), two.map(() => 1)); assert.equal(r.outcome.cause, null, r.outcome.detail); return 'as on Yale\'s own page';
   },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
