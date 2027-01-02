@@ -20,7 +20,8 @@ jobs:
       - { id: now, run: 'echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
+          # with the token, since GitHub may turn nameless requests away
+          url="https://x-access-token:$GH_TOKEN@${GITHUB_SERVER_URL#*//}/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
           case "$(date +%m)" in 01|06|07|08|10|11) wait=100 ;; *) wait=220 ;; esac
           bash scripts/start-if-due.sh "$wait" || true
@@ -39,6 +40,6 @@ jobs:
           waited=$(( ($(date +%s) - ${AT:-0}) / 60 )); echo "Waited $waited minutes."
           # Without a wait timer this would go round and round, so it stops here and leaves the work to the schedules.
           if [ "$waited" -lt 10 ]; then echo "::warning::The environment \"timer\" has no wait timer. See docs/RESILIENCE.md."; exit 0; fi
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          url="https://x-access-token:$GH_TOKEN@${GITHUB_SERVER_URL#*//}/$GITHUB_REPOSITORY"
           for try in 1 2 3 4 5; do git clone -q --depth 1 -b tested "$url" code || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" code && break; sleep 60; done
           bash code/scripts/keep-clock.sh "$GITHUB_RUN_ID" || true

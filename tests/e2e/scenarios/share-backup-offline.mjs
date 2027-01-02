@@ -84,6 +84,15 @@ export default {
     await q.reload(); await t.ready(q); await q.getByRole('button', { name: 'Bring it back' }).click(); assert.deepEqual(activePicks(await stateOf(q)), [nextOfferings[3].crn]);
     await q.getByRole('button', { name: 'Bring it back' }).click(); assert.deepEqual(activePicks(await stateOf(q)), activePicks(seeded()), 'and the other way round'); assert.deepEqual([...a.problems, ...b.problems, ...c.problems], []);
   },
+  async 'years later: a schedule link still shows its classes, and the plan of somebody who has graduated asks for nothing'(t) {
+    const core = JSON.parse(await readFile(new URL('../../../site/data/core.json', import.meta.url), 'utf8')), first = core.terms[3].code, gone = core.terms[0].code, off = core.offerings.filter((o) => o.t < first), left = new Set(core.offerings.filter((o) => o.t >= first).map((o) => o.g)), lost = core.groups.filter((g) => !left.has(g.id));
+    const later = { ...core, goesBack: gone, terms: core.terms.slice(3), offerings: core.offerings.filter((o) => o.t >= first), groups: core.groups.filter((g) => left.has(g.id)) }, past = { v: 1, offerings: off, groups: lost.map(({ id, title }) => ({ id, title })), profs: [] };
+    const l = off.filter((o) => o.t === gone && o.m.length && !o.pair && !o.yl && !o.u2), a = l.find((o) => !left.has(o.g)) ?? l[0], b = l.find((o) => left.has(o.g) && o.g !== a.g);
+    const open = async (link) => { const s = await t.open({}); await s.page.route('**/data/core.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(later) })); await s.page.route('**/data/past.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(past) })); await s.goto(link); return s; };
+    const s = await open('s/' + await encodeShare({ kind: 'schedule', term: gone, crns: [a.crn, b.crn], by: 'Maya' })), text = await s.page.locator('main').innerText(); assert.doesNotMatch(text, /no longer has its course list|no longer in the catalog/); for (const o of [a, b]) assert.ok(text.includes(o.title), o.title); assert.deepEqual(s.problems, []);
+    const plan = { kind: 'plan', start: '202003', grad: '202301', plan: { 202103: [{ g: b.g }] }, next: '202303' }, p = await open('s/' + await encodeShare(plan)); await p.page.locator('.shared-board').waitFor(); assert.doesNotMatch(await p.page.locator('main').innerText(), /still needed|needed/i); assert.deepEqual(p.problems, []);
+    const q = await open('s/' + await encodeShare({ ...plan, start: '202503', grad: '202801' })); await q.page.locator('.shared-board').waitFor(); assert.match(await q.page.locator('main').innerText(), /needed/i, 'a student’s own still has it');
+  },
   async 'a friend adds one class of a shared schedule, sees a clash before the press, and can then compare'(t) {
     const list = nextOfferings.filter((o) => o.m.length && o.en === 'open' && !o.pair && !o.u2 && !o.yl), meet = (a, b) => a.m.some(([d, s, e]) => b.m.some(([d2, s2, e2]) => d === d2 && s < e2 && s2 < e));
     const a = list[0], b = list.find((x) => x.g !== a.g && !meet(x, a)), mine = list.find((x) => ![a.g, b.g].includes(x.g) && meet(x, b) && !meet(x, a)), link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [a.crn, b.crn], by: 'Maya' });
@@ -213,10 +222,10 @@ export default {
     for (const [term, x] of Object.entries(want.sched)) { const { g, c, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
     for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
   },
-  async 'a device link and a backup whose semester is over still load, as what was taken'(t) {
+  async 'a device link and a backup whose semester is over still load, as what is to be confirmed'(t) {
     const state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [plainClass.crn] }], g: { [plainClass.crn]: plainClass.g } } } }, link = 'data/' + await encodeShare({ kind: 'backup', state });
     for (const n of [1, 8]) {
-      const s = await t.open({ width: n > 1 ? 390 : 1280, height: 844 }), p = s.page; await inLater(s, n, 8); await s.goto(link); assert.match(await mainText(p), /In your link\s+1 course taken\./); await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor();
+      const s = await t.open({ width: n > 1 ? 390 : 1280, height: 844 }), p = s.page; await inLater(s, n, 8); await s.goto(link); assert.match(await mainText(p), /In your link\s+1 course not confirmed\./); await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor();
       const now = await stateOf(p); assert.deepEqual(now.sched[next].list[0].picks, [plainClass.crn]); assert.equal(now.plan[next][0].crn, plainClass.crn); assert.equal(now.sched[next].done, 1); assert.deepEqual(s.problems, []); await s.close();
     }
     const s = await t.open(), p = s.page; await s.goto('data'); const put = (text) => p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
@@ -248,7 +257,18 @@ export default {
   async 'a small change to a loaded copy is kept too when a later copy takes its place'(t) {
     const one = seeded(), two = seeded(), at = Date.now() - 36e5; two.notes['federal-courts'] = 'later'; const s = await t.open({ state: { v: 1, notes: { evidence: 'only here' } } }), p = s.page, load = async (state, x) => { await t.nav(p, 'data/' + await encodeShare({ kind: 'backup', state, at: x })); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor(); };
     await s.goto(); await load(one, at); await p.evaluate(() => { const k = 'yls-planner.v1', x = JSON.parse(localStorage.getItem(k)); x.prefs = { ...x.prefs, mine: 'small' }; localStorage.setItem(k, JSON.stringify(x)); }); await p.reload(); await t.ready(p);
-    await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).click(); await p.waitForTimeout(200); const now = await stateOf(p); assert.equal(now.prefs.mine, 'small'); assert.deepEqual(now.notes, one.notes); assert.deepEqual(s.problems, []);
+    await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).first().click(); await p.waitForTimeout(200); const now = await stateOf(p); assert.equal(now.prefs.mine, 'small'); assert.deepEqual(now.notes, one.notes); assert.deepEqual(s.problems, []);
+  },
+  async 'after two different backups, both of what was here are offered, and the student’s own work is never the one that goes'(t) {
+    const own = { v: 1, notes: { evidence: 'only here' } }, one = { ...seeded(), notes: { torts: 'one' } }, two = { ...seeded(), notes: { property: 'two' } }, three = { ...seeded(), notes: { contracts: 'three' } }, s = await t.open({ state: own }), p = s.page, back = p.getByRole('button', { name: 'Bring it back' }), notes = async () => (await stateOf(p)).notes;
+    const load = async (state) => { await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(state)) }); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.waitForTimeout(250); };
+    await s.goto('data'); await load(one); assert.equal(await back.count(), 1); await load(two); assert.equal(await back.count(), 2); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + 'kept.png', fullPage: true }); await load(three); assert.equal(await back.count(), 2);
+    await back.nth(1).click(); await p.waitForTimeout(250); assert.deepEqual(await notes(), own.notes); assert.equal(await back.count(), 2); await back.first().click(); await p.waitForTimeout(250); assert.deepEqual(await notes(), three.notes); await p.reload(); await t.ready(p); await back.first().click(); await p.waitForTimeout(250); assert.deepEqual(await notes(), own.notes); assert.deepEqual(s.problems, []);
+  },
+  async 'the question about a link stays when a newer course list arrives'(t) {
+    const s = await t.open(), p = s.page; await p.route('**/next.json?now', async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, json: { ...(await x.json()), builtAt: '2030-01-01T00:00:00Z' } }); });
+    await s.goto('data/' + await encodeShare({ kind: 'backup', state: seeded() })); const ask = p.getByRole('button', { name: 'Load it on this device' }); await ask.waitFor(); await p.waitForTimeout(1500);
+    const asked = p.waitForResponse(/next\.json\?now/); await p.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 1e6; document.dispatchEvent(new Event('visibilitychange')); }); await asked; await p.waitForTimeout(1500); await ask.click(); await p.getByRole('link', { name: 'Open my schedule' }).waitFor(); assert.deepEqual((await stateOf(p)).notes, seeded().notes);
   },
   async 'a page that may not save still shows the plan of a later version'(t) {
     const later = seeded(); later.v = 2; delete later.prefs?.degree; const s = await t.open({ state: later }); await s.goto('plan'); assert.match(await mainText(s.page), /requirements/i); assert.equal((await stateOf(s.page)).v, 2); assert.deepEqual(s.problems, []);

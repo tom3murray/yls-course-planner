@@ -2,7 +2,7 @@
 // a visit to another page and after a reload, and whether or not a message offered it. Each version of the plan has its own.
 // A change that something else has since built on or overtaken is no longer offered, because taking it back would do something else.
 import { undoSteps } from './dom.js';
-import { lastChange, plansOf, putBack, snap, subscribe, takeBack } from './store.js';
+import { lastChange, plansOf, putBack, settledSince, snap, subscribe, takeBack } from './store.js';
 import { termLabel } from './format.js';
 import { entriesOf } from './nextterm.js';
 import * as P from './planops.js';
@@ -12,7 +12,8 @@ export const KEY = 'yls-planner.undo', KEEP = 8;
 const canon = (x) => JSON.stringify(x, (k, v) => (Array.isArray(v) ? (v.length ? v : undefined) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, y]) => !(Array.isArray(y) && !y.length) && !(y && typeof y === 'object' && !Object.keys(y).length)).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 /** The state without one change, or null when that cannot be done cleanly any more. step: {was, now}, two texts of snap(). */
 export function without(step, cur) {
-  const was = JSON.parse(step.was), now = JSON.parse(step.now), out = takeBack(was, now, cur); // taken back and done again, it must lead to where we are
+  const was = JSON.parse(step.was), now = JSON.parse(step.now); if (settledSince(was, now, cur).length) return null;
+  const out = takeBack(was, now, cur); // taken back and done again, it must lead to where we are
   return canon(out) !== canon(cur) && canon(takeBack(now, was, out)) === canon(cur) ? out : null;
 }
 /** The steps that can still be taken back one after the other, the newest last. */

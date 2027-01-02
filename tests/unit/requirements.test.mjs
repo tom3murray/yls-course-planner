@@ -80,7 +80,7 @@ test('terms away hold no units and push nothing into residence', () => {
   const s = st({ 202603: [{ g: 'crim' }] }, { away: ['202603'], grad: '202803' }), a = audit(s, D); assert.equal(a.items[0].have, 17); assert.equal(a.items.find((i) => i.id === 'crim').status, 'short'); assert.equal(a.items.find((i) => i.id === 'terms').have + a.items.find((i) => i.id === 'terms').planned, 6); assert.match(a.terms.find((t) => t.code === '202603').warnings[0], /term away/); assert.equal(takenMap(s, D).size, 5);
 });
 test('a past term without entries uses its schedule, and picks before the start do not count', () => {
-  const E = mk([['crim', { t: '202603', req: ['crim'] }], ['x', {}]]), s = st({}, {}, { sched: { 202603: pick('0'), 202701: pick('1') } }); assert.equal(effectiveTerm(s, '202603', E).origin, 'schedule'); assert.equal(takenMap(s, E).get('crim'), '202603'); assert.equal(audit(s, E).items.find((i) => i.id === 'crim').status, 'done');
+  const E = mk([['crim', { t: '202603', req: ['crim'] }], ['x', {}]]), s = st({}, {}, { sched: { 202603: pick('0'), 202701: pick('1') }, bids: { 202603: { status: { [pick('0').list[0].picks[0]]: 'in' } } } }); assert.equal(effectiveTerm(s, '202603', E).origin, 'schedule'); assert.equal(takenMap(s, E).get('crim'), '202603'); assert.equal(audit(s, E).items.find((i) => i.id === 'crim').status, 'done');
   s.profile.start = '202703'; assert.equal(effectiveTerm(s, '202701', E).origin, 'before'); assert.equal(audit(s, E).items[0].have, 0); assert.equal(audit(s, E).items[0].planned, 17);
 });
 test('open slots ask to be kept graded instead of showing a shortfall', () => {

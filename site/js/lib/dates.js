@@ -1,4 +1,4 @@
-import { seasonOf, termLabel, yaleDay } from './format.js';
+import { nextTermCode, seasonOf, termLabel, yaleDay } from './format.js';
 // What came with the course data about dates and rules, all of it read from Yale's own pages (scraper/calendar.mjs, docs/ARCHITECTURE.md). Nothing is typed in here: what is missing is not known.
 /** The calendar of each term. noClass: weekdays with no classes. swaps: [date, weekday whose classes meet]. recess: evening it starts. exams: first and last day of the examination period. */
 export const TERM_DATES = {};
@@ -22,6 +22,9 @@ export function yearAsk(today = yaleDay()) {
   const y = +today.slice(0, 4), m = +today.slice(5, 7), ahead = m > 4 && m < 9, fall = `${m > 4 ? y : y - 1}03`;
   return { fall, ahead, text: ahead ? `What year will you be in ${termLabel(fall)}?` : 'What year of law school are you in now?', short: ahead ? `Your year in ${termLabel(fall)}:` : '' };
 }
+const usualDay = (t, what, i, fall, spring) => `${t.slice(0, 4) - (what === 'bidding' && !t.endsWith('03'))}-${came.usual[seasonOf(t)]?.[what]?.[i] ?? (t.endsWith('03') ? fall : spring)}`;
+/** Had the site already moved on from this term on that day? Its exams were over, and bidding for the term after it had begun. */
+export const wasOver = (t, day) => { const n = nextTermCode(t); return termOver(t, day) && day >= (came.enroll[n]?.bidding?.[0] ?? usualDay(n, 'bidding', 0, '06-25', '10-22')); };
 /** Is the school still adding classes to a coming term? Until bidding opens: on the day we know, or the usual one. A course that is missing then is "Not listed yet". */
 export const stillListing = (t, today = yaleDay()) => { const fall = t.endsWith('03'), day = came.usual[seasonOf(t)]?.bidding?.[0] ?? (fall ? '06-25' : '10-22'); return today < (came.enroll[t]?.bidding?.[0] ?? `${t.slice(0, 4) - !fall}-${day}`); };
 /** THE ONE ANSWER to "what does it mean that a course is not in the list of this term?", by the date alone. 'yet': YLS is still adding classes. 'sofar': the list stands, and a class can still be added until add/drop ends. 'never': it did not run.

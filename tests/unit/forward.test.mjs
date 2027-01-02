@@ -13,7 +13,7 @@ const planOf = (s) => s.plan, clear = () => { box.clear(); room = Infinity; medd
 const me = { start: '202603', grad: '202901', joint: false };
 /** An old tab with two classes, and a new one that has recorded the term. */
 async function over(more) {
-  clear(); const a = await open(list(X)); a.S.update('x', (s) => { s.profile = { ...me }; }); a.S.togglePick(X, '22034'); a.S.togglePick(X, '22000'); a.S.update('plan', (s) => { a.N.edit(s, X, a.D, (l) => { l.push({ custom: 'Journal', u: 1 }); }); s.plan[Z] = [{ g: 'd' }]; }); more?.(a);
+  clear(); const a = await open(list(X)); a.S.update('x', (s) => { s.profile = { ...me }; }); a.S.togglePick(X, '22034'); a.S.togglePick(X, '22000'); a.S.update('plan', (s) => { a.N.edit(s, X, a.D, (l) => { l.push({ custom: 'Journal', u: 1 }); }); s.plan[Z] = [{ g: 'd' }]; s.bids[X] = { status: { 22034: 'in', 22000: 'in' } }; }); more?.(a);
   const b = await open(list(Y)); assert.equal(saved().sched[X].done, 1); assert.deepEqual(saved().plan[X].map((e) => e.g ?? e.custom), ['b', 'c', 'Journal']); said = []; return { a, b };
 }
 const record = () => { const s = saved(); return JSON.stringify([s.sched[X], s.bids[X], s.plan[X], s.plans.list.map((p) => p.plan?.[X])]); };

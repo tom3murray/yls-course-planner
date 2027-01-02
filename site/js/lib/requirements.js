@@ -2,7 +2,7 @@
 import { unsure } from './waiting.js';
 import { termsOf } from './store.js';
 import { repeatOf } from './relations.js';
-import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, JOINT, creditThere, conflict, unsureIn, startOf, clinicName, setRange, notListed, canceled, LOST, filling, hasTotal, notEntered } from './planops.js';
+import { KINDS, askedIn, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, JOINT, creditThere, conflict, unsureIn, startOf, clinicName, setRange, notListed, canceled, LOST, filling, hasTotal, notEntered } from './planops.js';
 import { date, yaleDay, termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 import { TERM_DATES, came, firstOf, lastDay, termOver } from './dates.js';
 import { RULES, olderRules, useClass } from './degree.js';
@@ -431,7 +431,8 @@ export function audit(state, D) {
     intensive.length > 0 && { title: 'Intensive Semester', text: `It earns up to ${R.intensive} units. At least ${R.intensiveGraded} of them are graded, so we count ${R.intensiveGraded}. Ask the registrar whether they also use up the ${R.research} units for research and reading.` },
     ...added.filter((x) => !x.titles).map((x) => ({ title: x.title, text: `${x.text} This is new for your class, and this site cannot check it. Ask the registrar what counts.`, url: x.source, fresh: true })),
   ].filter(Boolean);
-  return { items, terms, blank, notes, headline: finalWord({ items, all, res, next, byTerm, blank, start, transfer, second: second && !covered(second) ? second : null }) };
+  const open = blank.length > 0 && blank.every((t) => askedIn(state, t, D).length); // all that is missing is an answer
+  return { items, terms, blank, open, notes, headline: finalWord({ items, all, res, next, byTerm, blank, open, start, transfer, second: second && !covered(second) ? second : null }) };
 }
 
 /** THE ONE ANSWER to "how many graded units do I still have to add?". i: the graded units of audit(). Units whose grading is not known yet count as graded here, as in "9 credit/fail left", so the two always make up what is still to come. */
@@ -440,18 +441,18 @@ export const gradedGap = (i) => (i?.status !== 'short' || i.unknown ? 0 : Math.m
 export const unitsToCome = (gap, graded) => (gap > 0 ? `${more(gap)}${!graded ? '' : graded >= gap ? `${graded > gap ? `, and ${graded} graded` : gap === 1 ? ', graded' : ', all graded'}` : ` (at least ${graded} graded)`}` : graded > 0 ? `${graded} more graded ${graded === 1 ? 'unit' : 'units'}` : '');
 // What still blocks graduation, in one plain line, for a student with one or two terms left. Null for everyone else.
 const SHORT_NAME = { crim: 'Criminal Law and Administration', torts: 'Torts and Regulation', pr: 'a professional responsibility course', saw: 'the Supervised Analytic Writing paper', sp: 'the Substantial Paper', ccc: 'the second cross-cultural experience' };
-function finalWord({ items, all, res, next, byTerm, blank, start, transfer, second }) {
+function finalWord({ items, all, res, next, byTerm, blank, open, start, transfer, second }) { const said = open ? 'confirmed' : 'entered';
   const left = res.filter((t) => t >= next), it = (id) => items.find((i) => i.id === id), gap = (id) => { const x = it(id); if (id === 'graded') return gradedGap(x); return x?.status === 'short' && !x.unknown ? x.need - x.have - x.planned : 0; };
   const old = olderRules(start), units = (t) => sum(byTerm.get(t) ?? []), most = (t) => sum(byTerm.get(t) ?? [], (x) => x.hi), wd = it('writingdeadline');
   const g2 = second && second < next && !blank.includes(second) && gap('graded2') ? ` ${termLabel(second)} shows ${it('graded2').have} graded units, and the rule is ${R.graded2}. Add what is missing, or ask the registrar.` : '';
   const need = gap('exp') + (gap('pr') && R.pr) + (gap('saw') && R.saw) + (gap('sp') && R.sp) + (gap('crim') && 3) + (gap('torts') && 3) + (gap('ccc') && 2);
   if (blank.length) { // a verdict on what is there, for a student who has not entered every finished term: could full terms still close every gap?
-    const missing = and(blank.map(termLabel)); if (!res.some((t) => t < next && (transfer || t !== start) && !blank.includes(t))) return { tone: 'warn', text: `Add ${blank.every((t) => termOver(t)) ? 'what you took' : 'your classes'} in ${missing} to see where you stand.` };
+    const missing = and(blank.map(termLabel)); if (!res.some((t) => t < next && (transfer || t !== start) && !blank.includes(t))) return { tone: 'warn', text: `${open ? 'Confirm' : 'Add'} ${blank.every((t) => termOver(t)) ? 'what you took' : 'your classes'} in ${missing} to see where you stand.` };
     const lack = Math.max(gap('units'), gap('classroom'), gap('graded'), gap('afterfirst'), need) - R.max * blank.length - left.reduce((n, t) => n + Math.max(0, R.max - units(t)), 0);
-    if (lack > 0) return { tone: 'warn', text: `Even with ${R.max} units in every open term, you would be ${un(lack)} short. ${missing} ${blank.length > 1 ? 'are' : 'is'} not entered.` };
-    if (g2) return { tone: 'warn', text: `${g2.trim()} ${missing} ${blank.length > 1 ? 'are' : 'is'} also not entered.` };
-    if (wd?.status === 'short' && (wd.end || wd.passed)) return { tone: 'warn', text: `${old ? `${missing} ${blank.length > 1 ? 'are' : 'is'} not entered.` : `On track for units so far, with ${missing} not entered.`} ${wd.end ? `Your first paper comes after its deadline, ${wd.due}, unless you add an earlier one.` : 'Mark your first paper too.'}` };
-    return old ? { tone: 'warn', text: `${missing} ${blank.length > 1 ? 'are' : 'is'} not entered.` } : { tone: 'ok', text: `On track so far, with ${missing} not entered.` };
+    if (lack > 0) return { tone: 'warn', text: `Even with ${R.max} units in every open term, you would be ${un(lack)} short. ${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` };
+    if (g2) return { tone: 'warn', text: `${g2.trim()} ${missing} ${blank.length > 1 ? 'are' : 'is'} also not ${said}.` };
+    if (wd?.status === 'short' && (wd.end || wd.passed)) return { tone: 'warn', text: `${old ? `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` : `On track for units so far, with ${missing} not ${said}.`} ${wd.end ? `Your first paper comes after its deadline, ${wd.due}, unless you add an earlier one.` : 'Mark your first paper too.'}` };
+    return old ? { tone: 'warn', text: `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` } : { tone: 'ok', text: `On track so far, with ${missing} not ${said}.` };
   }
   if (!start || res.length < 2 || left.length > 2 || left.length === res.length) return null;
   const last = termLabel(res.at(-1));

@@ -43,7 +43,7 @@ function degree(state, D) {
     const [{ start, grad }] = classChoices(D.next), l = term({ ...state, profile: { ...state.profile, start, grad } }, D, 'A 1L still needs ', link); return ask(l?.length && !l[0].met ? l : []);
   }
   const span = termsOf(state); if (!span.includes(D.next)) return []; // not here next semester
-  const a = audit(state, D); if (a.blank.length) return [{ before: 'To see what you still need, ', text: 'add what you took', href: '#/plan' }, { before: ' in your finished terms.' }];
+  const a = audit(state, D); if (a.blank.length) return [{ before: 'To see what you still need, ', text: `${a.open ? 'confirm' : 'add'} what you took`, href: '#/plan' }, { before: ' in your finished terms.' }];
   const own = term(state, D, 'You still need ', link, a); if (own) return own;
   const open = new Map(a.items.filter((i) => i.status === 'short').map((i) => [i.id, i])), gap = (id) => { const i = open.get(id); return i ? i.need - i.have - i.planned : 0; }, exp = open.has('exp') && link('exp', `${n(gap('exp'), 'unit')} of hands-on (experiential) work`), papers = ['saw', 'sp'].filter((k) => open.has(k)), paper = papers.length > 0 && { key: 'writing', text: papers.length > 1 ? 'two papers' : NAME[papers[0]] }, req = ['crim', 'torts', 'pr'].filter((k) => open.has(k)).map((k) => link(k));
   if (a.headline && span.filter((t) => !isAway(state, t)).at(-1) === D.next) { // the last semester: everything that is missing, the units too, and whether it still fits

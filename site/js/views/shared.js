@@ -13,6 +13,7 @@ import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { decodeShare } from '../lib/share.js';
 import { nameAll } from '../lib/lacks.js';
+import { tidily } from '../lib/copied.js';
 import { keepFriend } from '../lib/friend.js';
 import { AGAIN, blank, renamed } from '../lib/store.js';
 import { addPlan } from '../lib/plans.js';
@@ -22,7 +23,7 @@ import { aim, coming, creditFail } from '../lib/rules.js';
 import { totals, clashPairs, examDays, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
 import { workLine } from '../lib/exams.js';
-import { TERM_DATES } from '../lib/dates.js';
+import { wasOver } from '../lib/dates.js';
 import { stageLine, SEATS } from '../lib/bids.js';
 import { PLAN_ONLY } from '../lib/waiting.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
@@ -57,7 +58,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
-  await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
+  await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})), data.kind === 'schedule' ? [data.term] : Object.keys(data.plan)); // with the classes of the terms that the course list no longer goes back to
   for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id; for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to); if (data.room) data.room = renamed(data.room, to); }
   return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
@@ -73,9 +74,12 @@ export function classesOf({ term, crns, ids = {} }, D) {
   const at = (c) => { const o = D.offering.get(`${term}-${c}`); return o && (!ids[c] || P.canonical(ids[c], D) === o.g) ? o : null; }, lost = crns.filter((c) => !at(c));
   return { list: crns.map(at).filter(Boolean), lost, names: lost.filter((c) => ids[c]).map((c) => P.titleOf({ g: ids[c] }, D)) };
 }
+/** What the sender chose for a class (units, the paper), under the number that it has now. */
+export const chosenNow = (data, D) => { const now = (c) => D.offering.get(`${data.term}-${c}`)?.crn ?? c; return { ...data, ...(data.paper && { paper: data.paper.map(now) }), ...(data.units && { units: Object.fromEntries(Object.entries(data.units).map(([c, u]) => [now(c), u])) }) }; };
 function schedule(el, { D, store: own_, data, link, mark }) {
   const { term, crns } = data, L = termLabel(term), over = term < D.next, ended = P.isOver(term, D); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
   const { list, lost, names } = classesOf(data, D);
+  data = chosenNow(data, D);
   const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
   const gone = lost.length, still = names.length === gone ? `${andList(names)} ${gone === 1 ? 'is' : 'are'} no longer in the catalog.` : `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`;
   if (!list.length) { // the whole semester may have left the site, or this page may be older than the link
@@ -146,8 +150,8 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
 
-/** Had this term begun when the link was made? Then it says what its owner took. Otherwise it was only a plan, and counts for nothing once the term has begun. */
-const knew = (data, t) => (t === data.start && !data.profile?.transfer) || (TERM_DATES[t]?.start ?? t.slice(0, 4) + (t.endsWith('03') ? '-08-25' : '-01-15')) <= (data.on ?? '2026-12-31');
+/** Had the site moved on from this term when the link was made? Then it says what its owner took. Otherwise it was only a plan, and counts for nothing now. */
+const knew = (data, t) => (t === data.start && !data.profile?.transfer) || (data.next ? t < data.next : wasOver(t, data.on ?? '2026-12-31'));
 /** A student with the plan of a link, for the same checklist and counts that its owner sees. {theirs, room} */
 export function readPlan(data, D) {
   const next = D.next, theirs = Object.assign(blank(), { unsaid: true }); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = Object.fromEntries(Object.entries(data.plan).map(([t, l]) => [t, t < next && !knew(data, t) ? l.map((e) => ({ ...e, ask: 1 })) : l])); for (const t of Object.keys(data.plan)) if (t < next) theirs.sched[t] = { active: 0, done: 1, list: [{ name: 'A', picks: [] }] }; { const l = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean); if (l.length) theirs.sched[next] = { active: 0, list: [{ name: 'A', picks: l }] }; } // their classes of next semester, so that a clash is said here too
@@ -159,7 +163,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT)); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const reqs = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
+  const done = !!data.grad && P.isOver(data.grad, D), reqs = data.start && !done && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
   const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent([...entriesOf(own_.get(), t, D), ...P.askedIn(own_.get(), t, D)])), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
@@ -171,7 +175,7 @@ function plan(el, { D, store: own_, data, mark }) {
   // A schedule the reader has already for next semester stays as it is. Their classes of it go into an empty one beside it, as in intoNew.
   const crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slots = () => store.schedOf(next).list, apart = () => store.picksOf(next).length > 0 && crns.length > 0, have = () => slots().some((x) => crns.every((c) => x.picks.includes(c)));
   const slot = () => slots().findIndex((x, i) => !x.picks.length && i !== store.schedOf(next).active), copied = (to) => (to >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, to)}.` : '');
-  const fill = (s, to) => { if (to >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[to].picks = [...crns]; };
+  const fill = (s, to) => { if (to >= 0) { const x = (s.sched[next] ??= store.schedOf(next, s)); x.list[to].picks = [...crns]; } };
   // What a copy would bring: how many courses, how many of them next semester, how many for the list, and whether their next semester needs a schedule of its own.
   const brings = () => { const s = store.get(), at = P.whereIn(s, D), there = placed(s), aside = apart(), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !there(e) && !P.isTucked(e, all, D) && !second(e, t)).length; };
     return { all: open.filter((t) => t !== next || !aside).reduce((n, t) => n + count(t), 0), soon: data.plan[next] && !aside ? count(next) : 0, listed: room.filter((e) => !P.isTucked(e, room, D) && !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, beside: aside && !have() }; };
@@ -189,7 +193,7 @@ function plan(el, { D, store: own_, data, mark }) {
   // A version of its own gets their later terms and their "Want to take". Finished terms and next semester belong to the student and are the same in every version.
   const intoNew = () => {
     const to = crns.length && !have() ? slot() : -1;
-    store.update('next semester', (s) => settle(s, D)); // as My plan does when it opens: a class planned for next semester would be lost on the way back to this version
+    tidily((s) => settle(s, D)); // as My plan does when it opens: a class planned for next semester would be lost on the way back to this version
     const undo = addPlan(data.name || (data.by ? `${whose(data.by)} plan` : 'Shared plan'), (s, setWant) => {
       for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
       for (const t of open) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
@@ -221,7 +225,7 @@ function plan(el, { D, store: own_, data, mark }) {
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && !done && reqsSheet(theirs, D)); };
   draw(); const again = () => { if (el.contains(board)) { draw(); if (reqs) reqs.refresh(); } }; if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
     preview && previewLine('This is your own plan, so its copy button is off.', '#/plan'), madeBy(),

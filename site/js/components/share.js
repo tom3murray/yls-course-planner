@@ -93,7 +93,7 @@ export async function openShare({ D, store, kind, term }) {
     const own = get(), plan = { ...s.plan }; for (const t of new Set([...Object.keys(own.plan), ...Object.keys(own.sched)])) { const l = askedIn(own, t, D); if (l.length) plan[t] = [...(plan[t] ?? []).filter((e) => !e.ask), ...l.map((e) => ({ ...e, ask: 1 }))]; } // what was only planned for a term that has begun goes along as just that
     const room = roomOf(s, D); if (!room.length && !Object.values(plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan, name: alt, profile: s.profile, room };
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan, name: alt, profile: s.profile, room, next: D.next };
   }
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), preview = (url) => url + '/preview', see = h('a', { href: preview(first), target: '_blank', rel: 'noopener' }, 'See what they see');

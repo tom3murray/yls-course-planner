@@ -2,6 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { lastSize, sizeOf, useSizes } from '../../site/js/lib/sizes.js'; import { curve, noLimit } from '../../site/js/lib/honors.js'; import { keeps, NONE } from '../../site/js/lib/filters.js';
 import { limitOf } from '../../site/js/components/offer.js'; import { curveOf, usualOf } from '../../site/js/components/coursepane.js'; import { gradingWords } from '../../site/js/components/offered.js'; import { honorsFact } from '../../site/js/views/course.js';
+import { ruleNews, useDates, lastDay } from '../../site/js/lib/dates.js'; import { RULES } from '../../scraper/rules.mjs'; import { SAYS } from '../../site/js/components/term.js';
 const J = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, now = D.byTerm.get(D.next);
 const limit = (t) => (/even with 15 or fewer|40% get Honors(?! if)/i.test(t) ? 'yes' : /40% get Honors if/i.test(t) ? 'over 15' : /no limit/i.test(t) ? 'no' : /credit\/fail/i.test(t) ? 'cf' : '');
 const last = (o) => lastSize(o, D), of = (o) => curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: last(o) });
@@ -31,4 +32,18 @@ test('the words for a course whose classes differ', () => {
 });
 test('a course that was larger than 15 before the limit began, and is not offered next semester, promises no unlimited Honors', () => {
   useSizes(E); try { const u = usualOf(D.group.get('securities-regulation'), D, true); assert.equal(u.honors, 'At most 40% get Honors if over 15 enroll'); } finally { useSizes(null); }
+});
+test('once Yale no longer states the limit the way we know it, no class that it can touch is given the old one', () => {
+  const was = { ...ruleNews }, now = D.byTerm.get(D.next), tell = (id, since) => useDates({ rules: { at: since, changed: [{ what: RULES[id][1], page: 'x', see: 'x', since }] } });
+  const first = D.terms.find((t) => t.code >= '202503').code, after = new Date(Date.parse(lastDay(first)) + 864e5).toISOString().slice(0, 10), old = D.byTerm.get(first).filter((o) => o.gm !== 3).map((o) => curve(o).text);
+  try {
+    for (const id of ['honors', 'small']) {
+      tell(id, after); assert.ok(now.some((o) => /has changed what it says/.test(of(o).text)), id);
+      for (const o of now) assert.ok(!/40%|Usually no/.test(of(o).text + of(o).short + gradingWords(o, D)), `${id}, ${o.title}: ${of(o).text}`);
+      for (const o of now.filter((x) => x.hl === 3 && x.gm !== 3)) assert.equal(of(o).short, 'No limit on Honors', 'what the catalog says of the class itself stays');
+      for (const g of D.groups.filter((g) => g.off.at(-1).hl !== 3)) assert.doesNotMatch(usualOf(g, D, true).text, /40%|limit on Honors(?!, so check)/, g.title);
+      assert.doesNotMatch(SAYS.honors, /40%/); assert.deepEqual(D.byTerm.get(first).filter((o) => o.gm !== 3).map((o) => curve(o).text), old, 'a term that was over kept its limit');
+    }
+    tell('exp', after); assert.ok(now.some((o) => /40%/.test(of(o).text)), 'another rule says nothing of it');
+  } finally { Object.assign(ruleNews, was); }
 });

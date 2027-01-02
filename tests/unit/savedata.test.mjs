@@ -43,3 +43,7 @@ test('what goes live is made and uploaded where no package runs, and the limits 
   assert.match(jobs.build, /upload-pages-artifact/); assert.match(jobs.deploy, /needs: build/); assert.match(jobs.save, /-n catalog/);
   const sum = Object.values(jobs).reduce((n, x) => n + +x.match(/timeout-minutes: (\d+)/)[1], 0), hang = +readFileSync(new URL('../../scripts/start-if-due.sh', import.meta.url), 'utf8').match(/-lt (\d{4}) \]/)[1] / 60; assert.ok(sum <= 105 && sum < hang, `${sum} of ${hang} minutes`);
 });
+test('every file that a build writes counts as data, so that new data alone never runs the tests', () => {
+  const at = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), made = [...at('scripts/build-data.mjs').matchAll(/(?:await write\(|writeFile\(new URL\()'([a-z]+\.json)'/g)].map((m) => m[1]);
+  assert.ok(made.includes('core.json') && made.includes('past.json'), made.join()); for (const f of made) assert.ok(at('.github/workflows/site.yml').includes(`':!site/data/${f}'`), f);
+});
