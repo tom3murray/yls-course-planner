@@ -53,6 +53,12 @@ test('a course divided in two, two merged into one, a track, and a seminar besid
 test('a canceled class does not count as listed', () => {
   assert.equal(run([term('202801', c('Art Law', '21001', 'art')), term('202901', c('Art Law', '21001', 'art', { status: 1 }), c('Law of Museums', '21001', 'art'))]).joined.length, 1);
 });
+test('a name that comes back after one term, in a term that has no descriptions, does not take the history apart', () => {
+  const short = (t, o) => term(t, c('Public Law Workshop', '20378', 'public', o), filler()), long = term('203003', c('Public Law Workshop: Algorithmic Governance, Antarctic Claims and Other Matters of Concern', '20378', 'public'), filler());
+  const first = run([short('202903'), long]); assert.equal(first.joined.length, 1);
+  const empty = run([short('202903'), long, short('203103', { desc: '' })], first.map); assert.deepEqual(empty.parted, []); assert.deepEqual(empty.map, first.map);
+  assert.equal(run([short('202903'), long, short('203103', { desc: '', instructors: 'New Person' })], first.map).parted.length, 1, 'other professors: another course');
+});
 test('chains, a name that comes back, and terms read late', () => {
   const a = term('202801', c('Art Law', '21001', 'art')), b = term('202901', c('Law of Museums', '21001', 'art')), d = term('203001', c('Museums and Galleries', '21001', 'art')), back = term('203101', c('Art Law', '21001', 'art'));
   const r = run([a, b, d, back]); assert.equal(r.joined.length, 2); assert.deepEqual(r.map, { 'art-law': 'museums-and-galleries', 'law-of-museums': 'museums-and-galleries' });
