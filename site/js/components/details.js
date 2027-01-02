@@ -1,6 +1,6 @@
 // Everything about one offering. On a computer a panel beside the page, on a phone a sheet. Opened through openOffering in offer.js.
 import { h, dialog, mountIn, toast } from '../lib/dom.js';
-import { meets, units, termLabel, catalogURL, REQ, surnames, workWords, andList } from '../lib/format.js';
+import { inMap, meets, units, termLabel, catalogURL, REQ, surnames, workWords, andList } from '../lib/format.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
 import { curve } from '../lib/honors.js';
@@ -32,10 +32,10 @@ const TASKS = { Exam: 'an exam', Paper: 'a paper', 'Exam and paper': 'an exam an
 const wasOther = (o, last, D) => (last && D.byTerm.get(last.term)?.find((x) => x.g === o.g && x.prof.some((n) => o.prof.includes(n)) && ![workWords(o), 'None'].includes(workWords(x)))) || null;
 const PAPERS = /\b(?:write|submit|complete)\b[^.]{0,200}\bpapers?\b|\breflection papers?\b/i; // work that only the description names
 /** Where the description says more than the catalog's own field for exam or paper, both. '' otherwise. */
-export const bothSay = (o) => { const was = TASKS[workWords({ ev: o.evc })], now = TASKS[workWords(o)]; return !('evc' in o) ? '' : was ? `The catalog lists ${was}, its description ${now}` : `Only its description names ${now}`; };
+export const bothSay = (o) => { const was = inMap(TASKS, workWords({ ev: o.evc })), now = inMap(TASKS, workWords(o)) ?? workWords(o).toLowerCase(); return !('evc' in o) ? '' : was ? `The catalog lists ${was}, its description ${now}` : `Only its description names ${now}`; };
 /** Exam or paper in one line, with what the catalog leaves open and what changed. due: say that of a paper too, in a class still ahead. */
 export const workLine = (o, was, text, due) => { const few = /short|response/i.test(o.ev) && shortPapers(text), exam = hasExam(o) && text !== null && examRest(o, text), paper = due && /paper/i.test(o.ev) && text !== null && paperRest(o, text), same = exam && /Not posted:/.test(exam) && /Not posted:/.test(paper);
-  return [`${examLine(o)}${few && !hasExam(o) ? `: ${few}` : ''}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${TASKS[workWords(was)] ?? workWords(was).toLowerCase()}`, few && hasExam(o) && `Short papers: ${few}`, same ? `${exam}, and ${/short|response/i.test(o.ev) ? 'when the papers are due' : 'when the paper is due'}` : exam, !same && paper].filter(Boolean).join('. '); };
+  return [`${examLine(o)}${few && !hasExam(o) ? `: ${few}` : ''}${examHow(o)}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${inMap(TASKS, workWords(was)) ?? workWords(was).toLowerCase()}`, few && hasExam(o) && `Short papers: ${few}`, same ? `${exam}, and ${/short|response/i.test(o.ev) ? 'when the papers are due' : 'when the paper is due'}` : exam, !same && paper].filter(Boolean).join('. '); };
 /** How often it runs: whether it can wait. */
 const again = (g, o, D) => { const t = o.yl || !g ? '' : ranWords(g, D, true); return t && !g.since && new Set(recordOf(g, D).map((x) => x.t)).size < 2 ? `Not offered before in our records, which start in ${D.terms[0].label}` : t; };
 
@@ -81,9 +81,9 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
       if (next && o.en === 'open' && size?.cap === 150) [...facts.children].find((e) => /150 seats in all$/.test(e.textContent))?.append(`. ${SEATS_150}.`); // the one place that explains the number
     };
     import('./evals.js').then((m) => { evals = m; paint(); }).catch(() => {});
-    paint(); load(); unsub = store.subscribe((_, w) => { if (!typed) note.value = store.get().notes[o.g] ?? ''; if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);
+    paint(); load(); unsub = store.subscribe((_, w) => { if (!typed) note.value = inMap(store.get().notes, o.g) ?? ''; if (w !== 'note') paint(); }); addEventListener('sizes-changed', paint);
     let typed = false; const save = () => { clearTimeout(timer); if (typed) { typed = false; store.setNote(o.g, note.value); } }; // only what was typed here, as in views/course.js
-    const note = h('textarea.input', { id: 'offer-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', value: store.get().notes[o.g] ?? '', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(save, 500); }, onBlur: save });
+    const note = h('textarea.input', { id: 'offer-note', rows: 2, placeholder: 'Only you can see this. It stays in this browser.', value: inMap(store.get().notes, o.g) ?? '', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(save, 500); }, onBlur: save });
     const body = h('div.offer-full', h('div.offer-lead', who, when, stage, facts), notes, h('section', h('h3', 'Description'), desc), past,
       h('section', h('h3', h('label', { for: 'offer-note' }, 'My note')), note),
       h('div.offer-foot', add, h('a.btn.link', { href: catalogURL(o, D), target: '_blank', rel: 'noopener' }, 'Open in YLS:Courses'), g && h('a.btn.link', { href: '#/course/' + encodeURIComponent(o.g) }, 'Course page')));

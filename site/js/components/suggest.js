@@ -1,6 +1,6 @@
 // The schedule builder's dialog (openScheduleBuilder), and the small week that Compare and a shared schedule use.
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
-import { andList, DAYS, DAYS_LONG, lastName, meets, termLabel, time, yaleDay } from '../lib/format.js';
+import { inMap, andList, DAYS, DAYS_LONG, lastName, meets, termLabel, time, yaleDay } from '../lib/format.js';
 import { markOf, buildSchedules, openWith, isFull, groupsOf, leadOf, meetsLine, needsCrim } from '../lib/suggest.js';
 import { makeSearch, DOMAINS } from '../lib/search.js';
 import { topicsOf } from '../lib/interests.js';
@@ -10,6 +10,7 @@ import { lineOf, wholeOf } from '../lib/filters.js';
 import { lastSize, loadSizes, sizesLoaded, sizesOld, sizeWords } from '../lib/sizes.js';
 import { saveDates } from './dates.js';
 import { classChoices } from '../lib/planops.js';
+import { yearAsk } from '../lib/dates.js';
 import { workCount } from '../lib/exams.js';
 import { schedOf, schedLabel, picksOf } from '../lib/store.js';
 import { openOffering, examLine } from './offer.js';
@@ -39,7 +40,7 @@ export async function openScheduleBuilder({ D, store }) {
   const not = new Map(); // the courses the student does not want here: id -> name
   const half = new Map(); for (const x of now) if (!half.has(x)) for (const o of halvesWith(of(x), now.map(of))) half.set(o.crn, x); // a clinic and its fieldwork are kept or let go together
   const nameOf = (o) => wholeOf(lineOf(o, D), D).title, who = (o) => o.prof.map(lastName).join(', ') || 'Professor not posted';
-  const years = classChoices(term), noYear = () => !state().profile.start;
+  const asks = yearAsk(), years = classChoices(asks.fall), noYear = () => !state().profile.start;
 
   // ---- the schedules: those made so far, and the one on screen
   let made = [], at = 0, out = null, done = false;
@@ -62,7 +63,7 @@ export async function openScheduleBuilder({ D, store }) {
     mountIn(mineBox, h('legend', 'Keep my classes'), now.filter((x) => !half.has(x)).map((x) => h('label.ccheck', h('input', { type: 'checkbox', value: x, checked: keep.includes(x), disabled: isIn(x), onChange: (e) => keeps(x, e.target.checked) }), h('span', shortTitle(nameOf(of(x))), isIn(x) && h('span.muted', ', you are in')))));
     if (f) mineBox.querySelector(`[value="${f}"]`)?.focus({ preventScroll: true });
     notBox.hidden = !not.size; mountIn(notBox, h('span', 'Left out'), [...not].map(([g, t]) => h('button.btn.cchip', { type: 'button', 'aria-label': `${shortTitle(t)}, left out. Allow it again`, onClick: () => { not.delete(g); again(); results.focus({ preventScroll: true }); } }, shortTitle(t), icon('x'))));
-    year.hidden = !noYear(); mountIn(year, noYear() && [h('span', { id: 'sg-year' }, 'What year are you in now?'), h('div.seg', { role: 'group', 'aria-labelledby': 'sg-year' }, years.map((y) => h('button', { type: 'button', onClick: () => { saveDates({ D, store }, { start: y.start, grad: y.grad }); again(); results.focus({ preventScroll: true }); } }, y.label)))]);
+    year.hidden = !noYear(); mountIn(year, noYear() && [h('span', { id: 'sg-year' }, asks.text), h('div.seg', { role: 'group', 'aria-labelledby': 'sg-year' }, years.map((y) => h('button', { type: 'button', onClick: () => { saveDates({ D, store }, { start: y.start, grad: y.grad }); again(); results.focus({ preventScroll: true }); } }, y.label)))]);
   }
   function keeps(x, on) { const both = now.filter((y) => y === x || half.get(y) === x); keep = on ? now.filter((y) => keep.includes(y) || both.includes(y)) : keep.filter((y) => !both.includes(y)); again(); }
 
@@ -103,7 +104,7 @@ export async function openScheduleBuilder({ D, store }) {
   function paint(say) {
     paintWishes(); const r = made[at], f = results.contains(document.activeElement) && document.activeElement.dataset.f;
     if (!r) { mountIn(results, nothing()); if (say) announce(results.textContent); return; }
-    const os = r.crns.map(of), store_ = { c: { ...schedOf(term, state()).c }, g: {}, list: [{ picks: r.crns }] }; for (const o of os) store_.g[o.crn] = o.g; assignTones(store_); const color = tones(os); for (const o of os) color.set(o.g, color.get(o.g) ?? store_.c[o.g]);
+    const os = r.crns.map(of), store_ = { c: { ...schedOf(term, state()).c }, g: {}, list: [{ picks: r.crns }] }; for (const o of os) store_.g[o.crn] = o.g; assignTones(store_); const color = tones(os); for (const o of os) color.set(o.g, color.get(o.g) ?? inMap(store_.c, o.g));
     const sum = [n(r.units, 'unit'), ...workCount(os, true, r.papers).map((x) => x.join(' ')), r.free.length && `${andList(r.free.map((d) => DAYS_LONG[d]))} free`].filter(Boolean).join(', '), none = topicsOf(own.dom, { D, S }).filter((t) => !t.crns.some((x) => r.crns.includes(x))).map((t) => t.word);
     wk.set({ offerings: os, fill: innerWidth < 761 ? 300 : Math.max(260, Math.min(400, innerHeight - 440)) });
     const notes = [r.sure < r.units && `Only ${n(r.sure, 'unit')} if you do not get ${r.doubt}.`, needsCrim(r, { D, state: state() }) && 'Goes without Criminal Law, which you still need to graduate.', ...none.map((w) => { const m = r.missed?.find((x) => x.word === w && x.why && x.o); return m ? `No ${w} class fits. The nearest, ${nameOf(m.o)}, ${low(m.why)}.` : `No class here is in ${w}.`; }), ...r.notes.map((x) => x.text)].filter(Boolean);

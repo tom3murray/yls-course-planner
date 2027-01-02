@@ -1,7 +1,7 @@
 // Week grid. week({offerings, onPick?, fill?, empty?}) -> {el, set({offerings, fill, empty})}
 // fill: how many pixels the hours may take, so that the whole day fits a given space. empty: what a week with no classes says.
 import { h, icon } from '../lib/dom.js';
-import { DAYS, DAYS_LONG, timeRange, time, surnames } from '../lib/format.js';
+import { inMap, DAYS, DAYS_LONG, timeRange, time, surnames } from '../lib/format.js';
 import { lastSize, sizeWords } from '../lib/sizes.js';
 import { tonesFor } from '../lib/tones.js';
 import { schedOf } from '../lib/store.js';
@@ -13,7 +13,7 @@ const KNOWN = [[/^criminal law and administration/i, 'Crim Law'], [/^property an
 const head = (title) => title.replace(/\(.*?\)/g, '').replace(/^(advanced )?legal assistance: /i, '').split(/[:—]/)[0].trim().replace(/^(\[(The|A)\]|The|A) /, '');
 export function shortTitle(title) {
   let t = head(title); for (const [re, name] of KNOWN) t = t.replace(re, name);
-  return t.split(/\s+/).map((w) => SHORT[w.toLowerCase()] ?? w).join(' ');
+  return t.split(/\s+/).map((w) => inMap(SHORT, w.toLowerCase()) ?? w).join(' ');
 }
 /** What to call each class of a list: the name students use, and with its professor where two classes share that name, "Adv. Con Law (Amar)". Where the professors are the same too, the full title. */
 export const nicks = (list) => new Map(list.map((o) => { const k = shortTitle(o.title), two = list.filter((x) => x.crn !== o.crn && shortTitle(x.title) === k), who = surnames(o.prof); return [o, !two.length ? k : who && two.every((x) => surnames(x.prof) !== who) ? `${k} (${who})` : o.title]; }));

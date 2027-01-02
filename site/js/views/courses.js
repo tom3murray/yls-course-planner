@@ -80,7 +80,8 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const term = D.next, late = next && askNow(term), name = termLabel(term), all = D.byTerm.get(term), ctx = { D, store, term, onChange: (o, on) => on && flash(o.id), get said() { return !kept.q.next.trim(); }, get swap() { return next ? swapping() : null; }, swapped }, phone = matchMedia('(max-width:760px)').matches;
   const lines = next ? all.filter((o) => lineOf(o, D) === o) : [], hitsFor = (q) => { const l = search.offerings(term, q); return l && [...new Set(l.map((o) => lineOf(o, D)))]; }; // a clinic with its fieldwork is one line
   const index = next ? null : courseIndex(D); const search = next ? makeSearch(D) : null;
-  const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, aged = sizesOld(D), /* nothing goes by class sizes of long ago: no order and no filter */ SORTS = (next ? [['big', aged ? 'By kind, then name' : 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', aged ? 'Most often offered first' : 'Most taken first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']]).filter(([v]) => !aged || !['small', 'fall', 'spring', next ? '' : 'big'].includes(v)), sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
+  const noneNow = !sizesLoaded() && await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]) === false; // the order needs them, and must not change under a hand. noneNow: they cannot be had
+  const empty = next ? NONE : LONG, key = next ? '#/next' : '#/courses', inAddress = { q: '', ...empty, sort: next ? 'big' : 'common' }, aged = noneNow || sizesOld(D), /* nothing goes by class sizes of long ago, or by none: no order, no heading and no filter */ SORTS = (next ? [['big', aged ? 'By kind, then name' : 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'Name']] : [['common', aged ? 'Most often offered first' : 'Most taken first'], ['big', 'Largest classes first'], ['fall', 'Largest in fall first'], ['spring', 'Largest in spring first'], ['name', 'Name']]).filter(([v]) => !aged || !['small', 'fall', 'spring', next ? '' : 'big'].includes(v)), sizeOpts = SIZES.map(([v, t]) => [v, t, `${t} students`]);
   // ---- the filters: [key, legend, kind, choices, words when none is chosen]. A choice is [value, words on the button, words on its chip]. Kind 'set': any number of the choices.
   const GROUPS = next ? [
     // What does most stands first, as buttons with their numbers: what fits, when, how large, exam or paper. The rest are lists.
@@ -120,7 +121,6 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   if (want) kept.came[view] = { set: { ...empty, q: '', ...want }, before: own }; else if (over || came?.hash !== location.hash) kept.came[view] = null;
   const linked = want ? { ...inAddress, ...want } : fresh && location.hash === wrote ? null : fromAddress(late ? location.hash.replace(/\ben=([a-z.]*)\bapplication\b/, 'en=$1permission') : location.hash, inAddress, (k, v) => (k === 'part' ? Object.hasOwn(PART, v) : k === 'at' ? next && !!swapFor(v) : k === 'sort' ? SORTS.some(([x]) => x === v) : k === 'when' && v === 'rare' || GROUPS.find((g) => g[0] === k)?.[3]?.some(([x]) => x === v)));
   if (linked) { const { q, sort: by, ...f } = linked; kept.q[view] = q; kept[view] = next ? { ...f, q } : f; if (!want) kept.sort[view] = by; kept.active[view] = null; }
-  if (!sizesLoaded()) await Promise.race([loadSizes(), new Promise((r) => setTimeout(r, 700))]); // the order needs them, and must not change under a hand
   if (aged) { kept[view] = { ...kept[view], size: [] }; if (!SORTS.some(([v]) => v === kept.sort[view])) kept.sort[view] = SORTS[0][0]; }
   let F = kept[view], items = [], alive = true, sayT, asked = false; // asked: the student changed something, so the new count is worth saying
   const picks = () => picksIn({ t: term }, D, store);
@@ -250,7 +250,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const further = (r) => (r.part === 1 ? +/^advanced/i.test(r.g.title) : r.part === 2 ? (/^reading group/i.test(r.g.title) ? 0 : /directed (research|reading)|supervised|independent/i.test(r.g.title) ? 2 : 1) : 0);
   // Where someone undecided begins: of the ordinary classes that come back, the ones that many students take, then the others, then those one cannot count on. Another order, or a requirement, asks for a list of its own.
   const TIERS = [null, { head: 'Most taken', sub: `${MANY} or more students a year` }, { head: 'More classes that ran every or most years' }, { head: 'Ran less often, or new' }];
-  const tierOf = (r) => (r.part || F.req.length || kept.sort.long !== 'common' ? 0 : !record(r.g, D).regular ? 3 : r.w >= MANY ? 1 : 2);
+  const tierOf = (r) => (r.part || F.req.length || kept.sort.long !== 'common' ? 0 : !record(r.g, D).regular ? 3 : sizesLoaded() && r.w >= MANY ? 1 : 2);
   const often = (a, b) => b.w - a.w || +b.terms.has(term) - +a.terms.has(term) || b.n - a.n || b.terms.size - a.terms.size || a.g.title.localeCompare(b.g.title); // what most students take, in most years, comes first
   // The enrollment to compare by: the last time, if that was the same kind of class.
   const usualSize = (o) => { const s = recentSize(o, D); return s && !s.was ? s.n : null; };
@@ -373,7 +373,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   function flash(id) { for (const x of [where, rowsIn().find((r) => idIn(r) === id)?.querySelector('.cadd')]) if (x) { x.classList.remove('is-hit'); void x.offsetWidth; x.classList.add('is-hit'); } } // says that it worked
   el.append(h('div.page.courses' + (next ? '.is-next' : '.is-long') + (aged ? '.no-sizes' : ''),
     h('header.cheadline', h('h1', { tabindex: '-1' }, next ? `${name} classes` : 'All YLS courses')),
-    h('div.controls', h('div.search', icon('search'), input), toggleBtn), panel, h('div.cstatus', h('div.ckinds', { role: 'group', 'aria-label': 'Kind of course' }, tabs), count, chips, clear, sort, !next && h('a.cprofs', { href: '#/profs' }, 'Professors')), aged && h('p.csizes.muted.small', sizesNote(D)), people, head, listName, vl.el, none, thin, left, next && h('p.cfresh.muted.small', `${D.freshness.text}.`), bar));
+    h('div.controls', h('div.search', icon('search'), input), toggleBtn), panel, h('div.cstatus', h('div.ckinds', { role: 'group', 'aria-label': 'Kind of course' }, tabs), count, chips, clear, sort, !next && h('a.cprofs', { href: '#/profs' }, 'Professors')), sizesNote(D) && h('p.csizes.muted.small', sizesNote(D)), people, head, listName, vl.el, none, thin, left, next && h('p.cfresh.muted.small', `${D.freshness.text}.`), bar));
 
   // ---- the keyboard, while the list or the search has the focus
   const idOf = (x) => (next ? x.id : x.key), idIn = (e) => e.dataset.id ?? e.dataset.gid, rowsIn = () => [...vl.el.querySelectorAll('.crow')];

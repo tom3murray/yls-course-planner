@@ -1,3 +1,4 @@
+import { yearAsk } from '../../../site/js/lib/dates.js';
 import { readFile } from 'node:fs/promises';
 import { assert, data, seeded, next, nextOfferings, stateOf, mainText } from '../helpers.mjs';
 import { encodeShare, makeBackup } from '../../../site/js/lib/share.js';
@@ -56,12 +57,19 @@ export default {
     assert.ok(want[next]?.length >= seeded().plan[next].length, 'next semester is in the plan and in the link');
     for (const [term, list] of Object.entries(want)) assert.equal(plan[term]?.length, term < next ? undefined : list.length, `term ${term}: finished terms are not copied, the others completely`);
   },
+  async 'a shared link whose name is made to look official says first that somebody else chose its words'(t) {
+    const words = 'Someone made this link. Its names and text are theirs, not Yale’s or this site’s.', by = 'Official registrar notice', plan = { [next]: [{ g: plainClass.g, crn: plainClass.crn }] };
+    for (const width of [1280, 390]) for (const link of [{ kind: 'schedule', term: next, crns: [plainClass.crn], name: 'A', by }, { kind: 'schedule', term: next, crns: ['99999'], name: 'A', by }, { kind: 'plan', plan, start: '202603', name: by, by }]) {
+      const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('s/' + await encodeShare(link)); const text = await p.locator('main').innerText(); assert.ok(text.indexOf(words) >= 0, `${link.kind} at ${width}`); assert.equal(text.split(words).length, 2, 'once');
+      const [line, title] = await p.evaluate(() => ['.shared-made', 'main h1'].map((x) => document.querySelector(x).getBoundingClientRect())); assert.ok(line.bottom <= title.top && line.height > 0, 'above the title'); await s.close();
+    }
+  },
   async 'the sender can put a name on the link, and a copied plan asks for the reader’s own year'(t) {
     const a = await t.open({ state: seeded() }); await a.goto('plan'); await a.page.getByRole('button', { name: 'Share plan' }).click(); const plain = await shareLink(a), before = await stateOf(a.page);
     await a.page.getByLabel(/^Your name/).fill('Maya <b>'); await a.page.waitForFunction((u) => document.querySelector('dialog input[readonly]').value !== u, plain); const url = await shareLink(a); assert.deepEqual(await stateOf(a.page), before, 'the name is kept only in the link');
     const b = await t.open({ width: 390, height: 844 }); await b.page.goto(url); await t.ready(b.page); assert.equal(await b.page.locator('h1').innerText(), 'Maya <b>’s law school plan');
     await b.page.getByRole('button', { name: 'Copy into my plan' }).click(); assert.equal((await stateOf(b.page)).profile.start, null, 'the year of the sender is not taken over');
-    await b.page.getByRole('link', { name: 'Open my plan' }).click(); await b.page.getByRole('heading', { name: 'What year of law school are you in now?' }).waitFor();
+    await b.page.getByRole('link', { name: 'Open my plan' }).click(); await b.page.getByRole('heading', { name: yearAsk().text }).waitFor();
   },
   async 'Share also moves everything to the student’s own device, which says what will happen and loses nothing'(t) {
     const a = await t.open({ state: seeded() }); await a.goto('plan'); await a.page.getByRole('button', { name: 'Share plan' }).click(); await shareLink(a);

@@ -1,7 +1,7 @@
 // One course: when can I take it, and with whom? Its one record has a row for each school year, every class in it with all its facts, with what it comes to on top.
 // Beside it is what one can do, under it what the course is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
-import { andList, meets, units, termLabel, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
+import { inMap, andList, meets, units, termLabel, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
@@ -115,7 +115,7 @@ export async function mount(el, { D, store, params }) {
   let timer, typed = false; const note = h('textarea.input', { id: 'course-note', rows: 3, placeholder: 'Only you can see this. It stays in this browser.', onInput: () => { typed = true; clearTimeout(timer); timer = setTimeout(saveNote, 400); }, onChange: () => saveNote() });
   // Save only what was typed here, so an untouched box never overwrites a note written in another tab.
   function saveNote() { clearTimeout(timer); if (typed) { typed = false; setNote(g.id, note.value); } }
-  note.value = store.get().notes[g.id] ?? '';
+  note.value = inMap(store.get().notes, g.id) ?? '';
 
   // ---- description: of the newest term that has one, each under the names of the professors whose class it describes. Sections that share a text share it here. A very long one is folded.
   const first = matchMedia('(max-width:900px)').matches; // on a phone it stands right under the record, a few lines of it, before the buttons. On a computer it is in sight beside the record
@@ -152,6 +152,6 @@ export async function mount(el, { D, store, params }) {
       h('section.course-mine', h('h2', h('label', { for: 'course-note' }, 'My note')), note)))));
 
   paint();
-  const off = store.subscribe(() => { paint(); if (!typed) note.value = store.get().notes[g.id] ?? ''; });
+  const off = store.subscribe(() => { paint(); if (!typed) note.value = inMap(store.get().notes, g.id) ?? ''; });
   return { unmount() { off(); removeEventListener('evals-changed', again); saveNote(); } };
 }

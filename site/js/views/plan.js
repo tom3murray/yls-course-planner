@@ -1,10 +1,11 @@
 // "My plan": what the degree still needs, beside every term from start to graduation.
 // Finished terms are records of what the student took. Next semester is a summary of the schedule page (lib/nextterm.js) and is edited there. Later terms are planned here.
 import { h, icon, toast, clearToast, dialog, mountIn, announce, undoable, undoLast } from '../lib/dom.js';
-import { andList, termLabel, seasonOf, meets, lastName } from '../lib/format.js';
+import { andList, termLabel, seasonOf, meets, twoNames } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { waitText } from '../lib/waiting.js';
 import * as N from '../lib/nextterm.js';
+import { yearAsk } from '../lib/dates.js';
 import { hopeable } from '../lib/profhist.js';
 import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
@@ -109,12 +110,12 @@ export function mount(el, { D, store }) {
   async function setup() {
     asked = true; mountIn(page, pageHead()); const { classCards, saveDates } = await dates(); if (S().profile.start) return; const had = page.contains(document.activeElement);
     let transfer = false; const years = h('div.plan-years'), kept = Object.values(S().plan).reduce((n, l) => n + l.filter((e) => !P.isTucked(e, l, D)).length, 0);
-    const draw = () => mountIn(years, classCards(D, transfer).map((x) => btn('', [h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : x.text)], () => {
+    const draw = () => mountIn(years, classCards(transfer).map((x) => btn('', [h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : x.text)], () => {
       if (transfer) return openDates({ D, store, preset: { transfer, start: x.start, grad: x.grad } }); // their earlier units are the next question
       saveDates({ D, store }, { start: x.start, grad: x.grad }); announce(`Your plan runs from ${termLabel(x.start)} to ${termLabel(x.grad)}.`); page.querySelector('h1').focus();
     }, { disabled: x.off })));
     draw();
-    mountIn(page, pageHead(), h('section.plan-ask', h('h2', 'What year of law school are you in now?'), h('p.muted', `${kept ? `The ${count(kept, 'course')} in your plan ${kept === 1 ? 'is' : 'are'} saved. ` : ''}Then you see every term through graduation, and what your degree still needs.`),
+    mountIn(page, pageHead(), h('section.plan-ask', h('h2', yearAsk().text), h('p.muted', `${kept ? `The ${count(kept, 'course')} in your plan ${kept === 1 ? 'is' : 'are'} saved. ` : ''}Then you see every term through graduation, and what your degree still needs.`),
       h('label.plan-transfer', h('input', { type: 'checkbox', onChange: (e) => { transfer = e.target.checked; draw(); } }), 'I transferred to YLS from another law school'), years,
       h('p', btn('.link', 'Plan for a joint degree', () => openDates({ D, store, preset: { joint: true } }))), kept > 0 && h('p', btn('.link', 'I started in another year', () => openDates({ D, store, preset: { leave: '' } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
   }
@@ -158,7 +159,7 @@ export function mount(el, { D, store }) {
     const ns = notes(e, term, all), flags = oneNote(ns), prof = term < D.next ? P.offeringOf(e, term, D)?.prof ?? [] : [], room = term === ROOM, sub = [whoOf(e, term), (!e.g || !whoOf(e, term)) && countsAs(e)].filter(Boolean).flatMap((x, k) => (k ? ['. ', x] : [x])), u = P.unitsOf(e, term, D), open_ = e.g && u.lo !== u.hi, t = half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D), show = () => openCard(term, i);
     const moves = leaves(term) && (!lastOne() || targets(term, e).length > 0); // on a phone a word says what a press does; with a mouse the dots do
     return h('li' + (open_ && !room ? '.has-units' : ''), h('div.plan-card', { role: 'button', tabindex: '0', 'aria-haspopup': 'dialog', 'data-f': `${term}|${i}`, 'data-drag': leaves(term), onClick: show, onKeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } } },
-    h('span.plan-line', h('span', h('strong', t), prof.length > 0 && [' ', h('span.plan-prof', prof.map(lastName).join(', '))]), ' ', h('span.plan-u' + (room || !open_ ? '' : '.plan-print'), P.rangeText(u.v + hu.v, u.max + hu.max).split(' ')[0], h('span.sr-only', u.max + hu.max === 1 ? ' unit' : ' units'))),
+    h('span.plan-line', h('span', h('strong', t), prof.length > 0 && [' ', h('span.plan-prof', twoNames(prof))]), ' ', h('span.plan-u' + (room || !open_ ? '' : '.plan-print'), P.rangeText(u.v + hu.v, u.max + hu.max).split(' ')[0], h('span.sr-only', u.max + hu.max === 1 ? ' unit' : ' units'))),
     sub.length > 0 && h('span.plan-sub', sub, ' '), flags.map((n) => (n.clash ? flagged(n.clash) : h('span.plan-flag', n.text))), moves && h('span.plan-move.no-print', lastOne() ? 'Add' : 'Move'), leaves(term) && h('span.plan-grip', { 'aria-hidden': 'true' })),
     open_ && !room && h('select.plan-units-now' + (u.v === u.max ? '' : '.is-open'), { 'aria-label': `Units for ${t}`, 'data-f': `${term}|${i}|u`, onChange: (ev) => { const v = ev.target.value; act('', dropUnits(term, i, v)); } }, unitOptions(e, u, 'Choose ')));
   }

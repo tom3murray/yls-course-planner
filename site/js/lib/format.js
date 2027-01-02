@@ -1,4 +1,6 @@
 // Shared wording and formatting. Pure functions; safe in Node tests.
+/** What a table holds under a word that came from the catalog. A course called "Constructor" must not find the one every object has. */
+export const inMap = (map, k) => (map && Object.hasOwn(map, k) ? map[k] : undefined);
 export const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const DAYS_LONG = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const time = (m) => { const H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}:${String(M).padStart(2, '0')} ${H < 12 ? 'AM' : 'PM'}`; };
@@ -26,7 +28,7 @@ export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
 export const date = (iso, opt = { weekday: 'short', month: 'short', day: 'numeric' }) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt); };
 /** The catalog did not say it, or not in words we can read. That is not "no exam". */
-export const wayWord = (en) => ENROLL[en] ?? (!en || en === 'Not stated' ? 'How to enroll is not stated' : en); // or the catalog's own words
+export const wayWord = (en) => inMap(ENROLL, en) ?? (!en || en === 'Not stated' ? 'How to enroll is not stated' : en); // or the catalog's own words
 export const NO_WORD = 'Exam or paper not stated';
 /** Exam or paper, in as few words as possible, everywhere. The catalog shows an empty field as "Not Applicable", which is "None". */
 export function workWords({ ev: e, ex, exu }) {
@@ -40,6 +42,8 @@ export const sep = (i, n) => (!i ? '' : i === n - 1 ? ' and ' : ', ');
 export const andList = (l) => l.map((x, i) => sep(i, l.length) + x).join('');
 /** Surnames for a narrow place. More than three: "Schulz, Balkin and 5 others". */
 export const surnames = (l) => { const s = l.map(lastName); return andList(s.length > 3 ? [s[0], s[1], `${s.length - 2} others`] : s); };
+/** The professors of a class on a card. More than two: "Ayres, Balkin and others". */
+export const twoNames = (l) => (l.length > 2 ? `${lastName(l[0])}, ${lastName(l[1])} and others` : andList(l.map(lastName)));
 /** A long title without its second half, for a sentence on the student's own classes: "Imprisoned". The list beside it has the whole title. */
 export const brief = (title) => { if (title.length <= 44) return title; const t = title.replace(/\s*\([^)]*\)$/, ''), head = t.split(': ')[0]; return head.length > 7 && !/legal assistance|legal research|clinic|seminar/i.test(head) ? head : t; };
 /** The class on Yale's own catalog page. The address and any unusual term codes come with the course list, so links follow when the catalog moves. */

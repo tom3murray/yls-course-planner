@@ -16,6 +16,7 @@ import { lastSaid, sizeIn, sizeSaid, whoIn, workFor } from '../lib/usual.js';
 import { historyWith, latelyRow, schoolYear, yearText } from './history.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
+import { yearAsk } from '../lib/dates.js';
 
 /** "Want to take" in a message, as the way there: My plan, with the course in sight. */
 let wanted = null; export const wantLink = (gid) => h('a', { href: '#/plan', style: { color: 'inherit' }, onClick: () => { wanted = gid; } }, P.ROOM, plansOf().list.length > 1 && ` (${plansOf().list[plansOf().active].name})`);
@@ -158,9 +159,9 @@ export function openPlan(g, { D, store, extra }) {
   let span = null; // the answer just given, which can be changed right here
   // Asked once, where the years would stand, and the answer puts them there.
   const askYear = () => {
-    const pick = async (i) => { const m = await import('./dates.js'), x = m.classCards(D)[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); ignoreSecond(); span = { text: `Your plan: ${termLabel(x.start)} to ${termLabel(x.grad)}. `, undo }; answered(); announce(span.text); }; // said in the sheet, because a message would cover what comes next
+    const pick = async (i) => { const m = await import('./dates.js'), x = m.classCards()[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); ignoreSecond(); span = { text: `Your plan: ${termLabel(x.start)} to ${termLabel(x.grad)}. `, undo }; answered(); announce(span.text); }; // said in the sheet, because a message would cover what comes next
     const b = (text, onClick, label) => h('button.btn', { type: 'button', 'data-k': text, 'aria-label': label, onClick }, text);
-    return h('tr', h('th', { scope: 'row' }, 'Your year now'), h('td', { colspan: 2 }, h('p.hg-ask', 'What year of law school are you in now?'), h('div.hg-any', { role: 'group', 'aria-label': 'What year of law school are you in now?' }, P.classChoices(D.next).map((x, i) => b(x.label, () => pick(i))), b('Other', dates, 'Other: transfer, joint degree or not started yet'))));
+    return h('tr', h('th', { scope: 'row' }, 'Your year'), h('td', { colspan: 2 }, h('p.hg-ask', yearAsk().text), h('div.hg-any', { role: 'group', 'aria-label': yearAsk().text }, P.classChoices(yearAsk().fall).map((x, i) => b(x.label, () => pick(i))), b('Other', dates, 'Other: transfer, joint degree or not started yet'))));
   };
   const hoped = () => noted(S()).prof ?? S().prefs.room?.find((e) => e.g === g.id)?.prof;
   // The professor hoped for, wherever the sheet is opened.
