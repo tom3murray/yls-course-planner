@@ -9,9 +9,9 @@ if runs="$(gh api "$site/runs?per_page=20" --jq '.workflow_runs[] | [.id, .statu
   last=0; [ -z "$at" ] || last="$(date -d "$at" +%s || echo 0)"
   age=$(( ($(date +%s) - last) / 60 )); echo "Last run $age minutes ago; the next is due after $wait."
   [ "$age" -ge "$wait" ] || exit 0
-  # All time limits of a run together are 90 minutes. One that is older and not done hangs, or waits for an approval, and would keep every later one waiting.
+  # All time limits of a run together are 100 minutes. One that is older and not done hangs, or waits for an approval, and would keep every later one waiting.
   awk -F'\t' '$1 != "" && $2 != "completed" { print $1, $4 }' <<< "$runs" | while read -r id began; do
-    [ $(( $(date +%s) - $(date -d "$began" +%s) )) -lt 6000 ] || { echo "Run $id hangs."; gh api -X POST "$repo/actions/runs/$id/cancel" --silent || gh api -X POST "$repo/actions/runs/$id/force-cancel" --silent || true; }
+    [ $(( $(date +%s) - $(date -d "$began" +%s) )) -lt 7200 ] || { echo "Run $id hangs."; gh api -X POST "$repo/actions/runs/$id/cancel" --silent || gh api -X POST "$repo/actions/runs/$id/force-cancel" --silent || true; }
   done
 else # GitHub does not say when the last run was: then only in every third hour, rather than at each tick or never
   echo "::warning::GitHub did not say when the last run was."; [ $(( 10#$(date -u +%H) % 3 )) = 0 ] || exit 0

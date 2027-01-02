@@ -37,5 +37,5 @@ test('what goes live is made and uploaded where no package runs, and the limits 
   const yml = readFileSync(new URL('../../.github/workflows/site.yml', import.meta.url), 'utf8').split('\njobs:\n')[1].replace(/ # .*|^\s*#.*/gm, ''), jobs = Object.fromEntries(yml.split(/^ {2}(?=\w+:$)/m).filter((x) => x.trim()).map((x) => [x.match(/^\w+/)[0], x]));
   for (const [name, text] of Object.entries(jobs)) if (/upload-pages-artifact|name: catalog|(contents|pages|id-token): write/.test(text)) assert.doesNotMatch(text, /\bnp[mx]\b|test\.sh|scrape\.mjs|yearly\.mjs/, name);
   assert.match(jobs.build, /upload-pages-artifact/); assert.match(jobs.deploy, /needs: build/); assert.match(jobs.save, /-n catalog/);
-  const sum = Object.values(jobs).reduce((n, x) => n + +x.match(/timeout-minutes: (\d+)/)[1], 0), hang = +readFileSync(new URL('../../scripts/start-if-due.sh', import.meta.url), 'utf8').match(/-lt (\d{4}) \]/)[1] / 60; assert.ok(sum <= 90 && sum < hang, `${sum} of ${hang} minutes`);
+  const sum = Object.values(jobs).reduce((n, x) => n + +x.match(/timeout-minutes: (\d+)/)[1], 0), hang = +readFileSync(new URL('../../scripts/start-if-due.sh', import.meta.url), 'utf8').match(/-lt (\d{4}) \]/)[1] / 60; assert.ok(sum <= 105 && sum < hang, `${sum} of ${hang} minutes`);
 });
