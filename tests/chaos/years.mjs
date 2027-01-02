@@ -1,8 +1,8 @@
 // Ten years of semesters, each posted in two steps, read by the real reader with its clock moved. Every year something changes at Yale and stays so,
 // in every term at once ("everywhere") or only in terms posted from then on ("new").  node tests/chaos/years.mjs [everywhere|new]
-// Then the short histories of events.mjs.
+// Then the short histories of events.mjs, and each fault of faults.mjs on a part of the classes.
 import { world, copy } from './world.mjs';
-import { play } from './events.mjs';
+import { play } from './events.mjs'; import { faults } from './faults.mjs';
 const S = (x) => x.STR_CourseInfoForCourseDetailForStudentWB, C = (x) => S(x).Course, clock = Date.now(), only = process.argv[2];
 const relabel = (re, to) => (x) => { S(x).RequirementsList.List = S(x).RequirementsList.List.map((r) => (re.test(r) ? to : r)); };
 const CHANGES = {
@@ -40,7 +40,7 @@ async function live(how) {
   } finally { await w.end(); }
   return { bad, reads };
 }
-const t0 = Date.now(), ways = ['everywhere', 'new'].filter((x) => !only || x === only), [got, events] = await Promise.all([Promise.all(ways.map(live)), only ? [] : play()]); let failed = 0;
+const t0 = Date.now(), ways = ['everywhere', 'new'].filter((x) => !only || x === only), [got, events] = await Promise.all([Promise.all(ways.map(live)), only ? [] : play().then(async (l) => [...l, ...await faults()])]); let failed = 0;
 got.forEach(({ bad, reads }, i) => { console.log(`${ways[i].padEnd(12)}${bad.length ? `FAIL  ${bad.length} wrong facts, for example\n  ${bad.slice(0, 8).join('\n  ')}` : `ok    20 semesters, ${reads} reads, every fact right`}`); if (bad.length) failed++; });
 for (const [n, e, what] of events) { console.log(`${n.padEnd(50)}${e ? 'FAIL  ' + e : 'ok    ' + what}`); if (e) failed++; }
 const all = ways.length + events.length; console.log(`years: ${all - failed} of ${all} passed in ${((Date.now() - t0) / 1000).toFixed(1)}s`); process.exit(failed ? 1 : 0);
