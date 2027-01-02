@@ -37,3 +37,8 @@ test('how bids, ranks, seats and waitlists work is watched in the same way, and 
 test('the dates of the next year are no news', () => {
   for (const [a, b] of [['October 26 to 29, 2027', 'November 1 to 4, 2028'], ['Monday, June 24 at 9:00 a.m.', 'Thursday, May 30, at noon'], ['July 1, 2027', 'June 30'], ['may indicate', 'can indicate']]) assert.equal(now(a, b).ok, 1, b);
 });
+test('grades and bids: a second limit, a way to buy late bids, and points instead of ranks are noticed', () => {
+  const G = 'Courses with more than fifteen students are limited to 40 percent Honors grades. Courses with fifteen or fewer students may be exempt from this limit.', B = 'Students rank the courses they bid on. No late bids or changes will be permitted. The waitlist is kept by the registrar.', g = watch('grading', G, undefined, D), b = watch('bidding', B, undefined, D);
+  assert.equal(watch('grading', G + ' Courses with more than fifty students are limited to 30 percent Honors grades.', g, D).ok, 0); assert.equal(watch('grading', G.replace('this limit', 'the limit'), g, D).ok, 1);
+  assert.equal(watch('bidding', B.replace('No late bids or changes will be permitted.', 'Late bids or changes will be permitted for a fee.'), b, D).ok, 0); assert.equal(watch('bidding', 'Each student receives 100 points to spread over the courses. ' + B, b, D).ok, 0); assert.equal(watch('bidding', B, b, D).ok, 1);
+});

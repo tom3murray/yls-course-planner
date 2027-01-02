@@ -2,7 +2,7 @@
 import { andList, lastName, NO_WORD, seasonOf, termLabel, workWords } from './format.js';
 import { eitherWay } from './exams.js';
 import { byThoseHere, teachesHere } from './profhist.js';
-import { SIDES, OTHER, recordOf, windowOf } from './record.js';
+import { SIDES, OTHER, record, recordOf, windowOf } from './record.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), isFirst = (o) => !!o.req?.includes('first');
@@ -37,21 +37,25 @@ const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : andList(l.m
  *  Nobody is named who taught nothing here in the last four terms (teachesHere in lib/profhist.js). t: the last term each taught it. size: sizeIn() of them, or of whoever taught it the last time, whom it then names.
  *  many: several at once the last time, each with a class of their own, as in the required first-year courses. Then no name says who will teach it, and t and size speak of them all. */
 export function whoIn(g, s, D) {
-  const off = recent(g, s, D); if (!off.length) return null; const named = new Set(), people = [], t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
+  const off = recent(g, s, D); if (!off.length) return null; const named = new Set(), people = [], win = windowOf(s, D), t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
   for (const o of [...off].sort((a, b) => b.t.localeCompare(a.t))) {
     const names = o.prof.filter((n) => !named.has(n) && teachesHere(n, D)); if (!names.length) continue; names.forEach((n) => named.add(n));
     const own = sizeIn(g, names, s, D), theirs = own || !all ? [] : [...new Set(recordOf(g, D).filter((x) => x.t === all.t && x.prof.length).map((x) => team(x.prof)))];
-    people.push({ names, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size: own ?? (theirs.length ? { ...all, with: theirs.length > 1 ? 'other professors' : theirs[0] } : all) });
+    people.push({ names, ran: win.filter((x) => off.some((y) => y.t === x && names.every((n) => y.prof.includes(n)))).length, of: win.length, season: s, whole: record(g, D)[s].whole, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size: own ?? (theirs.length ? { ...all, with: theirs.length > 1 ? 'other professors' : theirs[0] } : all) });
   }
   people.sort((a, b) => b.t.localeCompare(a.t) || Math.max(0, ...(b.size?.l ?? [])) - Math.max(0, ...(a.size?.l ?? []))); // of one term the largest class first
   return { people, many: new Set(off.filter((o) => o.t === t && o.prof.length).map((o) => o.prof[0])).size > 3, t, size: all };
 }
+/** The other one to name: whoever taught it in more of the last four falls than the newest did, or else the one before. Whoever taught it once, last, is not the usual one. */
+export const otherOf = ([a, ...l]) => l.filter((x) => x.ran > a.ran && x.ran > 1).sort((x, y) => y.ran - x.ran)[0] ?? l[0];
+/** "Macey in 3 of the last 4 falls", for the one who taught it more often than the newest. */
+export const oftenSaid = (x) => `${x.brief} in ${x.ran} of the last ${x.of} ${x.season}s${x.whole ? '' : ' on record'}`;
 /** One of them in a line: "Jolls in 2026, 46 enrolled", or "Klee in 2027, 30 enrolled in 2026". */
 export const personSaid = ({ brief, t, size }, label) => `${brief} in ${label ? termLabel(t) : t.slice(0, 4)}${size ? `, ${size.t === t && !size.with ? `${size.n} enrolled` : sizeSaid(size)}` : ''}`;
 /** The latest class in a line, for a card: "Jolls in 2026, 46 enrolled". label: with its semester. '' when it never ran in this one. */
 export function lastSaid(g, s, D, label) {
   const w = whoIn(g, s, D); if (!w) return ''; if (w.many) return personSaid({ brief: 'Several professors', t: w.t, size: w.size }, label);
-  return w.people.length ? w.people.filter((x) => x.t === w.people[0].t).slice(0, 2).map((x) => personSaid(x, label)).join('; ') : w.size ? sizeSaid(w.size) : '';
+  return w.people.length ? w.people.filter((x) => x.t === w.people[0].t).slice(0, 2).map((x) => personSaid(x, label)).concat([otherOf(w.people)].filter((x) => x && x.ran > w.people[0].ran && x.t !== w.people[0].t).map(oftenSaid)).join('; ') : w.size ? sizeSaid(w.size) : '';
 }
 
 /** The classes that a plan for a later fall or spring goes by: all those of the professors who taught it in that semester lately. Without a semester, or when it never ran in it, all its classes. */

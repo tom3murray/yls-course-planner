@@ -12,7 +12,7 @@ import { unitSpan } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
 import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/schedule.js';
-import { lastSizes, personSaid, sizeSaid, whoIn } from '../lib/usual.js';
+import { lastSizes, oftenSaid, otherOf, personSaid, sizeSaid, whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, sizesNote, sizesOld, lastSize, recentSize, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
 import { HIGH, isRunning, notListed, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
@@ -225,9 +225,9 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // Fall and Spring stand side by side, because a student picks the semester by who teaches it and how many enroll.
   function sideCell(g, s) {
     const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : 'Not offered')); }
-    const x = whoIn(g, s, D), [a, b] = x.many ? [] : x.people, link = (prof) => (phone ? prof.map((p, i) => [sep(i, prof.length), p]) : profLinks({ prof }, D)); // the same answer as in My plan and on the course page. On a phone the whole row opens the record, so a name in it is no link of its own
+    const x = whoIn(g, s, D), [a] = x.many ? [] : x.people, b = a && otherOf(x.people), link = (prof) => (phone ? prof.map((p, i) => [sep(i, prof.length), p]) : profLinks({ prof }, D)); // the same answer as in My plan and on the course page. On a phone the whole row opens the record, so a name in it is no link of its own
     const who = x.many ? 'Several professors' : !a ? (half.off.at(-1).prof.length ? '' : 'Professor not known') /* whoever taught it has left: the year and the size alone */ : a.names.length > 2 ? [link([a.names.find((y) => found.who.includes(y)) ?? a.names[0]]), ' and others'] : link(a.names), { t, size } = a ?? x, year = t.slice(0, 4), own = size?.t === t && !size.with; // of a team the one who was searched for
-    return cell(cls + (lately(record(g, D)[s]) ? '' : '.is-not'), w(name + ': '), h('span', who), who && h('span.cw.c-comma', ', '), h('small.c-long', own ? sizeSaid(size) : [`In ${year}`, size && `Last count: ${sizeSaid(size)}`].filter(Boolean).join('. ')), h('small.c-brief', size && !size.with ? [size.n, sr(' enrolled'), ` in ${size.when}`] : `in ${year}`), b && h('small.c-long', `${b.t === t ? 'Also' : 'Earlier'} ${personSaid(b)}`), offOf(F).length > 0 && h('small.c-met', metWords(half)));
+    return cell(cls + (lately(record(g, D)[s]) ? '' : '.is-not'), w(name + ': '), h('span', who), who && h('span.cw.c-comma', ', '), h('small.c-long', own ? sizeSaid(size) : [`In ${year}`, size && `Last count: ${sizeSaid(size)}`].filter(Boolean).join('. ')), h('small.c-brief', size && !size.with ? [size.n, sr(' enrolled'), ` in ${size.when}`] : `in ${year}`), b && h('small.c-long', b.ran > a.ran && b.t !== t ? `${oftenSaid(b)}${b.size ? `, ${sizeSaid(b.size)}` : ''}` : `${b.t === t ? 'Also' : 'Earlier'} ${personSaid(b)}`), offOf(F).length > 0 && h('small.c-met', metWords(half)));
   }
   function courseRow(r) {
     const { g } = r, btn = planButton(g, ctx, '.cadd'), id = g.id, one = askedSeason(), half = inSeason(g, one), shownAs = half.off.length ? half : g, latest = shownAs.off.at(-1);
