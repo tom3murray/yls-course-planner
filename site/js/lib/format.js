@@ -11,6 +11,10 @@ export function meets(m) { // [[1,815,960],[3,815,960]] -> "Mon, Wed 1:35–4:00
   for (const [d, a, b] of m) { if (!d) { by.set('Time not clear, see YLS:Courses', []); continue; } /* day 0: the build could not read it */ const k = timeRange(a, b); by.has(k) ? by.get(k).push(d) : by.set(k, [d]); }
   return [...by].map(([k, ds]) => ([...new Set(ds)].map((d) => DAYS[d]).join(', ') + ' ' + k).trim()).join('; ');
 }
+/** What the catalog now shows otherwise than this site (`dif`), one sentence each, without a full stop. The same words on every page and in the calendar file. */
+export const doubtsOf = (o) => { const l = (o.dif ?? []).filter((x) => x !== 'mixed'); return [o.dif?.includes('mixed') && 'The name of this class may belong to another course, so check it on YLS:Courses', l.length > 0 && `YLS:Courses now shows a different ${andList(l)}, so check it there`].filter(Boolean); };
+/** Some requirement marks of this class could not be read (`unk`). */
+export const UNREAD = 'Requirements not stated, see YLS:Courses';
 /** A class that does not meet in every week of the Law School's term says so in its description (scripts/owndates.mjs). Its sentence, and the same cut to fit a row. */
 export const ownLine = (o, most = 130) => { const s = o.own ?? ''; return s.length <= most ? s : `${s.slice(0, most).replace(/[\s,;:(]+\S*$/, '')}…`; };
 export const units = (o) => (o.u == null ? 'units not stated' : (o.u2 ? `${o.u}–${o.u2}` : String(o.u)) + (o.u === 1 && !o.u2 ? ' unit' : ' units'));

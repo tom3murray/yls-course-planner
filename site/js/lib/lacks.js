@@ -24,6 +24,8 @@ export function lacks(a, b, D) {
     if (gone.length) out.push(`${name} (${gone.join(', ')})`); else if (took) out.push(`your answer that you took ${name}`); else if (noted) out.push(`your professor, units or grading for ${name}`);
   }
   for (const [t, x] of Object.entries(b.sched)) if (x.done && a.sched[t]?.done) for (const e of b.plan[t] ?? []) if (e.ask && !(a.plan[t] ?? []).some((y) => (e.g ? y.g === e.g : y.custom === e.custom))) out.push(`your answer that you did not take ${e.custom || clinicName(titleOf(e, D))}`);
+  // Another section of a course in a finished term, where both have a number: one alone may be filled in by the site, or never have been known.
+  for (const [t, x] of Object.entries(a.sched)) if (x.done && b.sched[t]?.done) for (const e of a.plan[t] ?? []) { const one = (l) => { const m = (l ?? []).filter((y) => y.g && y.g === e.g); return m.length === 1 ? m[0].crn : null; }, [n, m] = [one(a.plan[t]), one(b.plan[t])]; if (n && m && n !== m) out.push(`your section of ${clinicName(titleOf(e, D))}`); }
   // A schedule whose classes are all there, but not together.
   const sets = (s) => (s.sched[D.next]?.list ?? []).map((l) => [...l.picks].sort().join()), had = new Set(sets(b)), all = new Set(sets(b).join().split(','));
   for (const [i, k] of sets(a).entries()) if (k && !had.has(k) && k.split(',').every((c) => all.has(c))) out.push(shownScheds(D.next, a).length > 1 ? schedLabel(D.next, i, a) : `your ${termLabel(D.next)} schedule as it is`);

@@ -1,6 +1,6 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
-import { h, icon, toast, dialog, announce, styled } from '../lib/dom.js';
-import { meets, ownLine, units, time, date, days, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
+import { h, icon, toast, dialog, announce, styled, clearToast } from '../lib/dom.js';
+import { meets, ownLine, units, time, date, days, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay, doubtsOf, UNREAD } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES, termOver } from '../lib/dates.js';
@@ -94,7 +94,7 @@ function askUnits(o, ctx, more, then) {
   if (then) box.closest('dialog').addEventListener('close', async () => { await saved; if (location.hash === at && ctx.store.picksOf(o.t).includes(o.crn)) then(); });
 }
 /** What a class needs next, for the message after it was added. */
-const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'professor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
+const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { if (m.phaseFor(o.t, yaleDay()).id === 'done') return m.stageLine(o.t, yaleDay()); const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'professor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
 /** What the schedule holds now, in units. */
 const unitsNow = (o, { D, store }) => { const { plan, bids } = store.get(), t = totals(withUnits(picksIn(o, D, store), plan[o.t], bids[o.t]?.status), plan[o.t]); return unitSum(t) + waitWords(t); };
 /** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. first: what else the change did, said before the rest. One message says it all, because a second one would take its place, and its Undo with it. */
@@ -124,6 +124,7 @@ async function swapSection(o, was, ctx) {
 /** ctx.said: say it in words too, where the page may not show that the class was added. ctx.swap: the class whose place it takes, and ctx.swapped what follows then. */
 export function toggle(o, ctx) {
   const { D, store, onChange, said } = ctx, was = structuredClone(store.get()), { start } = was.profile, had = store.picksOf(o.t).includes(o.crn); if (!had && ctx.swap) return ctx.swapped(o, ctx.swap);
+  clearToast(); // what it says is about the change before this one, and so is its Undo
   const twin = !had && swapFor(o, ctx); if (twin) return swapSection(o, twin, ctx);
   if (otherHalf(o, D)) return wholeToggle(o, ctx, !had);
   const name = store.schedLabel(o.t), before = had ? null : withCatches().then((m) => m.notesOf(o, ctx, true).filter((x) => x.k !== 'pair'), () => []);
@@ -172,9 +173,10 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
     const how = [...((o.t >= D.next && C?.rowSays(o, store.get(), D, onRemove)) || []), whole.gm === 3 && 'credit/fail', C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot be dropped'].filter(Boolean).join(', ');
     const walk = onRemove && C?.rowWalk(o, store.get(), D);
-    const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
+    const doubt = [...new Set([o, two && f].filter(Boolean).flatMap(doubtsOf))], unread = [o, two && f].some((x) => x?.unk?.length) && UNREAD;
+    const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), known = us.every((x) => x.u != null), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen && known ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : known ? whole : { u: null }).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
-      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', ((who) => (whole.m.length ? `${stop(who)} ` : `${who}, no set time `))(andList(o.prof) || 'Professor not posted'), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), o.own && h('p.classes-how', ownLine(o)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
+      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', ((who) => (whole.m.length ? `${stop(who)} ` : `${who}, no set time `))(andList(o.prof) || 'Professor not posted'), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), o.own && h('p.classes-how', ownLine(o)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. ')), doubt.length > 0 && h('p.classes-how', doubt.join('. ') + '.'), unread && h('p.classes-how', unread)),
       h('div.classes-u', open.length ? open.map((x) => unitPick(x, { D, store }, { 'data-f': 'u' + x.crn })) : said(o, two && f, whole)),
       h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o).replace(/(\w+)( \d+ to )\1 /, '$1$2'))), // "May 5 to 19"
       h('div.classes-size', h('span', roomWords(o, D) || seats(o)), todo && h('p.classes-do', todo)), seat && h('div.classes-seat', seat(o)), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + (two ? whole.title : nameOf(o, D)), onClick: () => onRemove(o) }, icon('x'))));

@@ -1,6 +1,7 @@
 // Calendar (.ics) export. Pure functions; safe in Node tests.
 import { TERM_DATES } from './dates.js';
 import { eitherWay } from './exams.js';
+import { date, doubtsOf } from './format.js';
 import { anyDay, examsOf, kindOf } from './schedule.js';
 export { TERM_DATES };
 const DAY = 86400000, BY = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -57,7 +58,7 @@ function classEvents(o, t, stamp, wait) {
       ...(skip.size ? [local('EXDATE', [...skip].sort().map((d) => at(d, a)))] : []),
       ...(extra.length ? [local('RDATE', extra.map((d) => at(d, a)))] : []),
       'SUMMARY:' + escapeText(o.title + (wait ? ' (waitlisted)' : '')),
-      'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, o.own && `This entry goes by the Law School’s calendar, every week of the term. The description says: ${o.own}`, 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
+      'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, o.own && `This entry goes by the Law School’s calendar, every week of the term. The description says: ${o.own}`, ...doubtsOf(o).map((x) => x + '.'), 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
       'END:VEVENT');
   }
   return out;
@@ -72,13 +73,13 @@ function examEvent(o, e, before, stamp) {
   const open = anyDay(e); if (!e?.s || !isoDate(e.s)) return [];
   const head = ['BEGIN:VEVENT', `UID:${o.id}-exam${before ? '-' + before : ''}@yls-course-planner`, 'DTSTAMP:' + stamp], timed = !e.e && !open && e.at >= 360; // a time just after midnight is a placeholder, not a start time
   const long = !e.h ? 'The length is not posted.' : e.h <= 48 ? `Length: ${hours(e.h)}.` : ''; // some entries give the whole window as the length
-  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e || open ? 'Exam window' : 'Exam'}: ${o.title}${eitherWay(o) ? ', or a paper' : ''}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
+  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e || open ? 'Exam window' : 'Exam'}: ${o.title}${eitherWay(o) ? ', or a paper' : ''}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, o.exo && `This date is as of ${date(o.exo, { month: 'long', day: 'numeric' })}.`, ...doubtsOf(o).map((x) => x + '.'), `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
   if (!timed) {
     const last = e.e && isoDate(e.e) ? e.e : e.s;
     return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(SET.includes(kindOf(e)) ? '' : examWords(e), !e.e && !open && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
   }
-  const stop = Math.min(e.at + (e.h ? e.h * 60 : HELD), 1439);
-  return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary(e.h ? '' : ' (length not posted)'),
+  const stop = e.at + (e.h ? e.h * 60 : HELD); // it may end after midnight, on the next day
+  return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s) + Math.floor(stop / 1440) * DAY) + 'T' + hms(stop % 1440)]), summary(e.h ? '' : ' (length not posted)'),
     text(examWords(e), long + (e.h ? '' : ' This entry holds three hours as a placeholder.')), 'END:VEVENT'];
 }
 // wait: the numbers of the classes the student is only on the waitlist of. days: [{on, title}], single days of the school's calendar. dates: {start,end,noClass?,swaps?,recess?}; defaults to the official table. Returns null when the dates are unknown.
