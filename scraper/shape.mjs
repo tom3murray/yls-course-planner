@@ -81,9 +81,9 @@ export function looseFields(x) {
       const at = name + '.' + norm(k);
       if (Array.isArray(v)) {
         if (/office|book|crosslist|syllab/.test(at)) continue;
-        if (isRec(v[0])) {
-          const m = v.map((r) => { const g = flat(r), by = (re) => g.filter(([p]) => !/date/.test(p.at(-1))).find(([p]) => re.test(p.at(-1)))?.[1]; return { day: by(/day/), start: by(/start|from|begin/), end: by(/end|until|finish/) }; });
-          if (m.every((r) => r.start !== undefined && r.end !== undefined)) meets ??= m;
+        if (isRec(v[0])) { const v_ = weekly(v) ?? [];
+          const m = v_.map((r) => { const g = flat(r), by = (re) => g.filter(([p]) => !/date/.test(p.at(-1))).find(([p]) => re.test(p.at(-1)))?.[1]; return { day: by(/day/), start: by(/start|from|begin/), end: by(/end|until|finish/) }; });
+          if (m.length && m.every((r) => r.start !== undefined && r.end !== undefined)) meets ??= m;
           else if (/requirement/.test(at)) reqs ??= v;
           else if (who === undefined && /instructor|faculty|professor/.test(at)) who = v;
         } else if (/requirement/.test(at)) reqs ??= v; else if (/meeting|session|schedule/.test(at) && !v.length) meets ??= [];
@@ -95,10 +95,15 @@ export function looseFields(x) {
 /** Today's exact format. */
 function strictFields(x) {
   const s = x?.STR_CourseInfoForCourseDetailForStudentWB, c = s?.Course; if (!isRec(c)) return null;
-  const l = s.STR_MeetingInfoList?.List;
+  const l = weekly(s.STR_MeetingInfoList?.List);
   return { crn: c.CRN, num: c.CourseNumber, sec: c.SectionNumber, title: c.Title, short: c.ShortTitle, who: s.StringOfInstructors, lo: c.LowUnits_New, hi: c.HighUnits_New, enroll: s.EnrollmentType?.Label, enrollId: s.EnrollmentType?.Id, eval: s.ExamType?.Label, evalId: s.ExamType?.Id,
     grade: c.GradeModeId, honors: c.HonorsGradeLimitId, cap: c.MaxCapacity, showCap: c.IsToDisplayCapacity, wlOpen: c.IsWaitingListOpenToStudents, wlMode: c.WaitingListAcceptanceStatus, status: c.CourseStatusId, hidden: c.IsHideCourseFromBidding, lottery: s.HasLotteryRun,
     reqs: s.RequirementsList && (Array.isArray(s.RequirementsList.List) || !isRec(s.RequirementsList) ? s.RequirementsList.List ?? s.RequirementsList : undefined), meets: Array.isArray(l) && !l.some((m) => isRec(m) && (m.Day === undefined || m.StartTime === undefined || m.EndTime === undefined)) ? (l.every(isRec) ? l.filter((m) => !/exam/i.test(m.Type ?? '')).map((m) => ({ day: m.Day, start: m.StartTime, end: m.EndTime })) : null) : undefined, desc: c.Description, updated: c.UpdatedOn };
+}
+/** The weekly meetings among those of a record. One that is switched off, or that takes place within one week, is not weekly. undefined: there are only such. */
+function weekly(l) {
+  if (!Array.isArray(l) || !l.some(isRec)) return l; const day = (m, re) => { const v = flat(m).find(([p]) => re.test(p.at(-1)))?.[1]; return /^20\d\d-\d\d-\d\d/.test(v) ? Date.parse(String(v).slice(0, 10)) : NaN; };
+  const on = l.filter((m) => !isRec(m) || !flat(m).some(([p, v]) => /^(is)?active$/.test(p.at(-1)) && bool(v) === false)), own = on.filter((m) => !isRec(m) || !(day(m, /^(end|last|to)date$/) - day(m, /^(start|begin|first|from)date$/) < 7 * 864e5)); return on.length && !own.length ? undefined : own;
 }
 const code = (v) => (v === null || v === '' || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
 /** One class of the catalog in our form. A field that could not be read is undefined. `shape`: some of it was found under another name. null: not a record. */

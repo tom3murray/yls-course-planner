@@ -5,7 +5,7 @@
 //  The semester is over, the readings go on, and YLS has not posted the next one yet: that is said too.
 import { contact, h } from '../lib/dom.js';
 import { bidStart, SEATS } from '../lib/bids.js';
-import { lastDay } from '../lib/dates.js';
+import { lastDay, TERM_DATES } from '../lib/dates.js';
 import { nextTermCode, setClock, termLabel, yaleDay } from '../lib/format.js';
 
 /** -> {head?, text, link, after, every?, tell?} or null. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
@@ -14,13 +14,13 @@ export function ageOf(D, today = yaleDay()) {
   if (f.old && (over || today >= bidStart(then))) return { head: 'This site is out of date.', text: ` Its newest classes are ${name}, last read on${since}. `, link: 'See YLS:Courses', after: ' for current ones.', every: true, tell: f.month };
   if (f.old) return { text: `This course list is from${since}. `, link: 'See YLS:Courses', after: ' for changes since then.', tell: f.month };
   if (over) return { text: `${name} is over. ${termLabel(then)} classes will show here once YLS has posted most of them. `, link: 'See YLS:Courses', after: ' for what is there now.' };
-  return f.examsOld ? { text: `Exam dates were last checked on${since && f.examsOn ? ` ${f.examsOn}` : since}. `, link: 'Confirm yours on YLS:Courses', after: '.' } : f.kept ? { text: f.kept + ' ', link: 'See YLS:Courses', after: ' for the current ones.' } : null;
+  return f.examsOld ? { text: `Exam dates were last checked on${since && f.examsOn ? ` ${f.examsOn}` : since}. `, link: 'Confirm yours on YLS:Courses', after: '.' } : f.kept ? { text: f.kept + ' ', link: 'See YLS:Courses', after: ' for the current ones.' } : TERM_DATES[t]?.doubt ? { text: `The dates of ${name} may have changed. `, link: 'Check them on the YLS calendar', href: TERM_DATES[t].doubt.url, after: '.' } : null;
 }
 let asked = false;
 /** Puts the line above the page, or takes it away. Before it says anything it asks the server what time it is, because the clock of the device may be wrong. -> was it wrong? */
 export async function showAge(D, main) {
   let x = ageOf(D), fixed = false; const now = document.querySelector('.age');
   if (x && !asked) { asked = true; fixed = await fetch(new URL('../../data/next.json', import.meta.url), { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && setClock(Date.parse(r.headers.get('date')), true), () => false); if (fixed) x = ageOf(D); }
-  const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), x.text, h('a', { href: SEATS, target: '_blank', rel: 'noopener' }, x.link), x.after, x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
+  const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), x.text, h('a', { href: x.href ?? SEATS, target: '_blank', rel: 'noopener' }, x.link), x.after, x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
   if (now) now.replaceWith(line || ''); else if (line) main.before(line); return fixed;
 }

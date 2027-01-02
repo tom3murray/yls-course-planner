@@ -67,6 +67,7 @@ function calendarBox(term, list, store, name) {
   return h('section.share-cal',
     !known && h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
       h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
+    known?.doubt && h('p', `Yale has posted a calendar for ${termLabel(term)} that this site could not read, so these dates may have changed. `, h('a', { href: known.doubt.url, target: '_blank', rel: 'noopener' }, 'Check them on the YLS calendar'), ' first.'),
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
       ...list.filter((o) => o.own).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
