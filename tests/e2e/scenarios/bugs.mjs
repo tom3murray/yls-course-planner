@@ -97,4 +97,9 @@ export default {
     const kept = await credit(async () => { await dlg.getByText(/^Your total is through Spring 2026, and courses since then count/).waitFor(); await dlg.getByLabel(/^Graded/).fill('12'); }); assert.deepEqual([kept.units, kept.graded, kept.asOf, await units()], [30, 12, '202603', was]);
     const now = await credit(() => dlg.getByLabel('Total units').fill('34')); assert.deepEqual([now.units, now.asOf], [34, '202701'], 'a new total is through the last semester');
   },
+  async 'a leave next semester shows in Compare and in a shared plan'(t) {
+    const { a } = sample(), dates = { grad: '202901', joint: false, away: [] }, s = await t.open({ state: state({ profile: { start: '202603', grad: '202903', joint: false, away: [next] }, sched: sched([a.crn]), plans: { active: 0, list: [{ id: 'My plan', name: 'My plan', plan: null }, { id: 'Plan B', name: 'Plan B', plan: {}, want: { interest: {}, dates } }] } }) }), p = s.page, name = termLabel(next);
+    await s.goto('plan'); await p.getByRole('button', { name: 'Compare', exact: true }).click(); const row = p.getByRole('dialog').getByRole('row', { name: new RegExp('^' + name) }); await row.waitFor(); assert.match(await row.innerText(), /Away/); assert.ok((await row.innerText()).includes(a.title));
+    await s.goto('s/' + await encodeShare({ kind: 'plan', start: '202603', grad: '202903', plan: { 202703: [{ g: 'evidence' }] }, profile: { start: '202603', grad: '202903', away: [next] } })); const main = p.locator('main'); await main.getByRole('heading', { name, exact: true }).first().waitFor(); assert.match(await main.innerText(), new RegExp(name + '\\s*Away'));
+  },
 };
