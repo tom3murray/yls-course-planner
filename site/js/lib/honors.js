@@ -1,6 +1,6 @@
-import { surnames, termLabel } from './format.js';
+import { termLabel } from './format.js';
 import { aboutHonors, ruleNews, lastDay } from './dates.js';
-import { lastSize } from './sizes.js';
+import { lastSize, sizeWords } from './sizes.js';
 // The 40% Honors limit ("curve"). Rule: Office of the Registrar, Fall 2025 onward.
 // What the catalog says for each class: hl 1 "Honors Limit Will Apply", 2 "If enrollment ≤ 15, Exempt From Honors Limit", 3 "Not Applicable", 0 nothing.
 /** What we say once Yale's page no longer states the limit the way we know it (scraper/rules.mjs). */

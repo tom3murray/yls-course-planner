@@ -5,7 +5,7 @@ import { indexCore } from '../../site/js/lib/data.js';
 import { sizeOf, useSizes } from '../../site/js/lib/sizes.js';
 import * as ep from '../../site/js/lib/evalpages.js';
 
-const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), late = '2099-01-01';
+const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), late = '2028-01-01' /* all posted, and none five years old */;
 
 test('a link is the page of one class', () => assert.equal(ep.evalPage({ crn: '123', t: '202503' }), 'https://oce.law.yale.edu/CourseEvaluations_review.aspx?crn=123&termCode=202503'));
 test('a term counts as posted only some weeks after it ends', () => {

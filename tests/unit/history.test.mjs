@@ -23,7 +23,7 @@ test('the number beside a class is the one in the enrollment file, and the comin
 });
 test('the record counts the semesters that the history shows: the last four of each, or those since it began', () => {
   for (const g of D.groups) { const on = cells(g).filter((c) => c.off.length); assert.deepEqual(ids(recordOf(g, D)), ids(on.flatMap((c) => c.off)), g.id);
-    for (const s of ['fall', 'spring']) { const r = g.record[s], win = main.filter((t) => side(t) === s).slice(-4).filter((t) => t >= r.first); assert.deepEqual([r.ran, r.of], [on.filter((c) => win.includes(c.t)).length, win.length], g.id); } }
+    for (const s of ['fall', 'spring']) { const r = g.record[s], win = main.filter((t) => side(t) === s).slice(-4).filter((t) => t >= r.first); assert.deepEqual([r.ran, r.of], [on.filter((c) => win.includes(c.t) && c.off.some((o) => !o.none)).length, win.length], g.id); } }
 });
 test('after the next term is posted, last semester without numbers is still offered, and a term after the coming one is not shown', () => {
   const off = (t) => ({ id: t + '-1', t, crn: '1', g: 'x', title: 'X', prof: ['A B'], req: [] }), T = ['202603', '202701', '202703', '202801'], N = indexCore({ next: '202703', terms: T.map((code) => ({ code })), offerings: T.map(off), groups: [{ id: 'x', title: 'X' }], profs: [] });

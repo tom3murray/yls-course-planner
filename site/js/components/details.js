@@ -37,7 +37,7 @@ export const bothSay = (o) => { const was = inMap(TASKS, workWords({ ev: o.evc }
 export const workLine = (o, was, text, due) => { const few = /short|response/i.test(o.ev) && shortPapers(text), exam = hasExam(o) && text !== null && examRest(o, text), paper = due && /paper/i.test(o.ev) && text !== null && paperRest(o, text);
   return [`${examLine(o, { how: examHow })}${few && !hasExam(o) ? `: ${few}` : ''}${!hasExam(o) && workWords(o) === 'None' ? (o.wk ? ', but the description names other graded work' : PAPERS.test(String(text ?? '').replace(/<[^>]+>/g, ' ')) ? ', but the description mentions papers' : '') : ''}`, bothSay(o), was && `In ${termLabel(was.t)} it had ${inMap(TASKS, workWords(was)) ?? workWords(was).toLowerCase()}`, few && hasExam(o) && `Short papers: ${few}`, exam, paper].filter(Boolean).join('. '); };
 /** How often it runs: whether it can wait. */
-const again = (g, o, D) => { const t = o.yl || !g ? '' : ranWords(g, D, true); return D.groups.some((x) => x !== g && x.title === g?.title) ? '' : t; }; // two courses of one title: what one of them did is not the whole story
+const again = (g, o, D) => { const t = o.yl || !g ? '' : ranWords(g, D, true); return D.groups.some((x) => x !== g && x.off.some((y) => y.title === o.title)) ? '' : t; }; // two courses under one title of the catalog: what one of them did is not the whole story
 
 const SHOWN = 6;
 // The terms before this one: who taught it and how many came. Units and the like only where they were different. The course page has every fact.

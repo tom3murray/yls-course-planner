@@ -2,7 +2,7 @@
 // in the semester the catalog suggests. Its sheet shows the record and the choice of a semester together.
 import { h, icon, toast, dialog, mountIn, ignoreSecond, announce } from '../lib/dom.js';
 import { catalog, get as read, plansOf } from '../lib/store.js';
-import { nextTermCode, termLabel, seasonOf, lastName, meets } from '../lib/format.js';
+import { nextTermCode, termLabel, seasonOf, lastName, shortName, meets } from '../lib/format.js';
 import { counted, lately, record } from '../lib/record.js';
 import { nextCatch } from '../lib/catches.js';
 import { clinicRule } from '../lib/requirements.js';
@@ -64,7 +64,7 @@ export function cardLine(e, term, D, opt = {}) {
   return !more ? line : Array.isArray(line) ? [[...line[0], more]] : line + more;
 }
 function whoCard(e, term, D, { only, first } = {}) {
-  const g = D.group.get(e.g), room = term === 'room', season = !room ? seasonOf(term) : only ? P.termSeason(D.next) : e.season, and = (l, full) => (l.length > 2 ? `${lastName(l[0])} and others` : l.map(full ? String : lastName).join(' and ')), line = (...l) => l.filter(Boolean).join(', ');
+  const g = D.group.get(e.g), room = term === 'room', season = !room ? seasonOf(term) : only ? P.termSeason(D.next) : e.season, and = (l, full) => (l.length > 2 ? `${shortName(l[0])} and others` : l.map(full ? String : shortName).join(' and ')), line = (...l) => l.filter(Boolean).join(', ');
   if (!e.g) return P.supervised(e) && (room || term >= D.next) ? P.hopeText(e) || 'Supervisor not chosen' : ''; if (!g || (!room && term < D.next)) return '';
   if (term === D.next || (room && only)) { const o = P.offeringOf(e, D.next, D); if (o) return line(and(o.prof, !first), lastWords(o, D)); if (!room) return ''; }
   if (e.prof) { const k = e.prof.lastIndexOf(lastName(e.prof)), rest = line(e.prof.slice(k), sizeSaid(sizeIn(g, [e.prof], season, D))); return first ? [['Hoping for ', first(e.prof.slice(0, k)), rest]] : `Hoping for ${e.prof.slice(0, k)}${rest}`; }
@@ -93,7 +93,7 @@ export function doubt(g, when, prof, D, open, state = read(), crn) {
 export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], crn, any, put, years: later, hope, now, note }) {
   const now_ = read(), fresh = g.yl ? P.withoutIt(now_, g.id, D) : now_; // each choice is a start, so what the plan holds now does not count
   const no = (when, sec) => doubt(g, when, hope?.name, D, undefined, fresh, sec), one = (k, text, is, onClick, small, c = no(k)) => h('button.hg-opt', { type: 'button', 'aria-pressed': String(is), 'data-k': k, class: c ? 'is-conflict' : '', onClick }, h('i', { 'aria-hidden': 'true' }), h('span', text, small && h('span.small', small), c && (is || k.startsWith(D.next) ? h('span.small.hg-why', c.short) : h('span.sr-only', `. ${c.short}`))), c && icon('warn'));
-  const names = (o) => (o.prof.length > 2 ? `With ${lastName(o.prof[0])} and others` : o.prof.length ? `With ${o.prof.map(lastName).join(' and ')}` : `Section ${o.sec}`), whose = (o) => names(o) + (o.prof.length && secs.some((x) => x !== o && names(x) === names(o)) ? `, section ${o.sec}` : ''), graded = (o) => [whose(o), gradeChoice(g.id, D, { term: D.next, crn: o.crn })].filter(Boolean).join(', '), next = termLabel(D.next);
+  const names = (o) => (o.prof.length > 2 ? `With ${shortName(o.prof[0])} and others` : o.prof.length ? `With ${o.prof.map(shortName).join(' and ')}` : `Section ${o.sec}`), whose = (o) => names(o) + (o.prof.length && secs.some((x) => x !== o && names(x) === names(o)) ? `, section ${o.sec}` : ''), graded = (o) => [whose(o), gradeChoice(g.id, D, { term: D.next, crn: o.crn })].filter(Boolean).join(', '), next = termLabel(D.next);
   const listed = () => (!secs.length ? null : secs.length <= 4 ? secs.map((o) => one(secs.length > 1 ? D.next + o.crn : D.next, next, on === D.next && (secs.length < 2 || crn === o.crn), () => put(D.next, o.crn), graded(o), no(D.next, o.crn))) : one(D.next, next, on === D.next, () => put(D.next), `${secs.length} sections`));
   const cls = (y) => P.yearsOf(span, transfer).find((x) => schoolYear(x.terms[0]) === y)?.label, years = new Map(); // one row for each school year ahead
   for (const t of [...terms].sort()) { const s = seasonOf(t), b = t === D.next ? listed() : one(t, termLabel(t), on === t, () => put(t), P.spanLabel(g.id, t, D) !== termLabel(t) && `and ${termLabel(nextTermCode(t))}`); if (b) { const y = schoolYear(t), r = years.get(y) ?? {}; r[s] = b; years.set(y, r); } }

@@ -1,6 +1,6 @@
 // Who teaches what. The page opens with the student's own professors and one line for each subject, with the names who teach it next semester. A subject, a class or a name leads to one table: what each teaches, how many enrolled the last time, and what else.
 import { h, mountIn } from '../lib/dom.js';
-import { lastName, termLabel } from '../lib/format.js';
+import { lastName, shortName, termLabel } from '../lib/format.js';
 import { partOfCourse } from '../lib/filters.js';
 import { missingIn } from '../lib/dates.js';
 import { effectiveTerm, fullName, offeringOf, termCodes } from '../lib/planops.js';
@@ -83,9 +83,9 @@ export async function mount(el, { D, store, params }) {
   // ---- the page as it opens
   let front = null; const home = h('div.prof-home');
   function drawHome() {
-    const here = D.profs.filter((p) => p.off.some((o) => o.t === D.next)), twice = new Map(); for (const p of D.profs) twice.set(last(p), (twice.get(last(p)) ?? 0) + 1); const call = (p) => (twice.get(last(p)) > 1 ? p.name : last(p));
+    const here = D.profs.filter((p) => p.off.some((o) => o.t === D.next));
     const who = ({ now, near }) => { // one name for each class first, so that a clinic with five teachers is not the whole answer
-      const l = [now, near].flatMap((x) => { const seen = new Set(), sorted = [...x].sort((a, b) => a.main[0].part - b.main[0].part || ORDER[aged ? 'name' : 'big'](a, b)), fresh = sorted.filter((y) => { const g = y.main[0].ids[0], was = seen.has(g); seen.add(g); return !was; }); return [...fresh, ...sorted.filter((y) => !fresh.includes(y))]; }), s = l.slice(0, l.length > NAMES + 1 ? NAMES : l.length).map((y) => call(y.p));
+      const l = [now, near].flatMap((x) => { const seen = new Set(), sorted = [...x].sort((a, b) => a.main[0].part - b.main[0].part || ORDER[aged ? 'name' : 'big'](a, b)), fresh = sorted.filter((y) => { const g = y.main[0].ids[0], was = seen.has(g); seen.add(g); return !was; }); return [...fresh, ...sorted.filter((y) => !fresh.includes(y))]; }), s = l.slice(0, l.length > NAMES + 1 ? NAMES : l.length).map((y) => shortName(y.p.name));
       return `${s.join(', ')}${l.length > s.length ? ` and ${l.length - s.length} more` : ''}`;
     };
     const first = own.slice(0, MINE).flatMap((p) => { const { now, before } = whoTeaches(null, D, [p]); return [...now, ...before]; });

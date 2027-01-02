@@ -6,7 +6,7 @@ import { fullName, halfOf, isRunning } from '../lib/planops.js';
 import { lastWords, loadSizes, sizesNote } from '../lib/sizes.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeIn, sizeSaid } from '../lib/usual.js';
-import { SIDES, windowOf } from '../lib/record.js';
+import { held, SIDES, windowOf } from '../lib/record.js';
 import { backLink } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
@@ -23,7 +23,7 @@ export const whole = (g, D) => (/fieldwork/i.test(g.title) ? halfOf(g.id, D) : n
 /** What this professor taught in the last four falls or springs: [{g, title, terms: ['202603', ...], size, first}], newest first, and required first-year courses last. A clinic is one course. size: how many enrolled in their own latest class of it there (lib/usual.js). */
 export function taughtIn(p, s, D) {
   const win = windowOf(s, D), out = new Map();
-  for (const o of p.off.filter((x) => win.includes(x.t)).sort((a, b) => /fieldwork/.test(a.g) - /fieldwork/.test(b.g) || b.t.localeCompare(a.t))) {
+  for (const o of p.off.filter((x) => win.includes(x.t) && held(x)).sort((a, b) => /fieldwork/.test(a.g) - /fieldwork/.test(b.g) || b.t.localeCompare(a.t))) {
     const g = D.group.get(o.g); if (!g) continue; const one = whole(g, D), x = out.get(one.id) ?? { g: one.id, title: fullName(one, D), terms: [], first: !!o.req?.includes('first'), size: sizeIn(one, [p.name], s, D) ?? sizeIn(g, [p.name], s, D) }; out.set(one.id, x); if (!x.terms.includes(o.t)) x.terms.push(o.t);
   }
   return [...out.values()].map((x) => ({ ...x, terms: x.terms.sort().reverse() })).sort((a, b) => a.first - b.first || b.terms[0].localeCompare(a.terms[0]) || b.terms.length - a.terms.length || a.title.localeCompare(b.title));

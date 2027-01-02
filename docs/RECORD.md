@@ -38,7 +38,10 @@ The site does not forecast. For each course and each of fall and spring it says 
 
 **What is counted.** The last four falls, or springs, that the catalog covers, up to the newest posted term. A term without classes, one that is missing, and one that is only partly posted (`posting`) are not covered: they do not count, and the words then say "on record". Each term counts once, however many sections ran. Renamed and divided courses follow the table above. A yearlong course counts in the terms it is listed in.
 
-**New courses.** When the first listing ever, in any season, is inside the window and the catalog covers at least four terms (two school years) before it, the count starts there. That is the first listing on this site and no more: at least eight of these courses stand in Bulletins from before Fall 2023, which the site does not read, so no page says that a course is new or when it began. A course first seen earlier than that may be older than our record, so it is counted like any other. With one chance or none in a season it says "First listed here in Fall 2029", otherwise "Ran all 3 falls since first listed here".
+**New courses.** When the first listing ever, in any season, is inside the window and the catalog covers at least four terms (two school years) before it, the count starts there. That is the first listing on this site and no more: at least eight of these courses stand in Bulletins from before Fall 2023, which the site does not read, so no page says that a course is new or when it began. A course first seen earlier than that may be older than our record, so it is counted like any other. With one chance or none in a season it says "First listed here in Fall 2029", otherwise "Ran all 3 falls since first listed here". Where its first class took the number of another course that ran no more, it may be that course under a new name, so the words say "under this name" instead.
+
+
+**A class that nobody took** did not run. `scripts/build-data.mjs` marks it with `none: 1` from the enrollment of its finished term (not one on the calendar of another school, which may have met without a law student), and `held()` in `record.js` leaves it out of every count. It still says since when the course is listed.
 
 | Word | When |
 |---|---|

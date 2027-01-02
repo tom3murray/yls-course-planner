@@ -60,7 +60,7 @@ export function recount({ raws, tables, auto = {}, posting = [], filling = [], e
   const calls = newestNames(raws), terms = used.map((r) => r.term), newest = terms.at(-1), classes = new Map(), by = new Map(), people = new Map();
   for (const r of used) for (const c of r.courses.filter(isListed)) {
     const id = `${r.term}-${c.crn}`, row = enrollment[r.term]?.[c.crn], past = r.term < newest; // the newest term is still ahead, so a count there is not final
-    const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, c.instructors, tables, auto), title: tidy(c.title), people: uniq(names(c.instructors).map((n) => calls.get(n))), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo ?? null, hi: c.uLo == null ? null : Math.max(c.uLo, c.uHi ?? 0), n: past && row ? row[0] : null, seats: (c.showCap && c.cap) || row?.[1] || null };
+    const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, c.instructors, tables, auto), title: tidy(c.title), people: uniq(names(c.instructors).map((n) => calls.get(n))), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo ?? null, hi: c.uLo == null ? null : Math.max(c.uLo, c.uHi ?? 0), n: past && row ? row[0] : null, away: /\b(?:meet|follow)\b[^.]*\bcalendar\b/i.test(c.desc ?? ''), seats: (c.showCap && c.cap) || row?.[1] || null };
     classes.set(id, x); push(by, x.key, x); for (const n of new Set(x.people)) push(people, n, x);
   }
   for (const k of [...by.keys()]) { const long = k.length === CUT ? [...by.keys()].filter((x) => x !== k && shortened(x) === k) : []; if (long.length === 1) { by.set(long[0], [...by.get(k), ...by.get(long[0])].sort((a, b) => a.id.localeCompare(b.id))); by.delete(k); } } // a join leads to the cut id, and the same title also stands in full
@@ -71,9 +71,10 @@ const isListed = (c) => c.status !== 1 && c.status !== 3 && c.status !== 4; // r
 const shortened = (key) => key.slice(0, CUT), push = (m, k, x) => (m.has(k) ? m.get(k).push(x) : m.set(k, [x]));
 const uniq = (l) => [...new Set(l)];
 
+const met = (c) => c.n !== 0 || c.away; // a class that nobody took did not run, unless it kept the calendar of another school, which may have held it without us
 /** One course: {key, classes: its own, all: with those of the class it was divided from, terms, first, fall, spring, people, lately, sizes}. */
 function course(key, own, whole, terms) {
-  const start = own[0].t, all = [...(whole ?? []).filter((c) => c.t < start), ...own], ran = uniq(all.map((c) => c.t)), first = ran[0];
+  const start = own[0].t, all = [...(whole ?? []).filter((c) => c.t < start), ...own], ran = uniq(all.filter(met).map((c) => c.t)), first = all[0].t;
   const teachers = new Map(); for (const c of own) for (const n of c.people) push(teachers, n, c.t);
   return { key, classes: own, all, terms: ran, first, fall: season('fall', ran, first, terms), spring: season('spring', ran, first, terms), people: new Map([...teachers].map(([n, l]) => [n, uniq(l)])) };
 }
@@ -96,7 +97,7 @@ export function season(name, ran, first, terms) {
 export function taughtLately(R, c, name) {
   const window = c[name].window, here = R.here ??= new Set([...R.classes.values()].filter((x) => x.t >= (R.sure.slice(-4)[0] ?? '')).flatMap((x) => x.people));
   if (!c[name].ran.length) return []; // a term whose list still grows proves no absence, and whoever it names for the course is named
-  const more = R.terms.filter((t) => !R.sure.includes(t) && seasonOf(t) === name), by = new Map(); for (const x of c.all) if (window.includes(x.t) || more.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
+  const more = R.terms.filter((t) => !R.sure.includes(t) && seasonOf(t) === name), by = new Map(); for (const x of c.all) if (met(x)) if (window.includes(x.t) || more.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
   return [...by].map(([who, l]) => ({ name: who, terms: uniq(l.map((x) => x.t)).reverse(), onlyFirst: l.every((x) => x.first) })).sort((a, b) => b.terms[0].localeCompare(a.terms[0]) || a.name.localeCompare(b.name));
 }
 /** Class sizes we know, each with its term, newest first: [{t, n}]. */

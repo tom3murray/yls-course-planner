@@ -2,7 +2,8 @@
 // course or professor says that there are some. data/old-courses.json: the title and units of courses last listed before the catalog's first term here.
 import { loadJSON } from './data.js';
 
-const plain = (id) => id.split('-').map((w, i) => (i && /^(a|an|and|as|at|by|for|in|of|on|or|the|to|with)$/.test(w) ? w : w.slice(0, 1).toUpperCase() + w.slice(1))).join(' ');
+/** The title that an id spells. */
+export const plain = (id) => id.split('-').map((w, i) => (i && /^(a|an|and|as|at|by|for|in|of|on|or|the|to|with)$/.test(w) ? w : w.slice(0, 1).toUpperCase() + w.slice(1))).join(' ');
 /** A course is its units, or [units, title] where its id does not spell the title. 0: units not known. */
 export const readOld = (j) => new Map(Object.entries(j).map(([id, x]) => { const [u, title = plain(id)] = [x].flat(); return [id, { title, ...(u && { u }) }]; }));
 const reading = new WeakMap();
