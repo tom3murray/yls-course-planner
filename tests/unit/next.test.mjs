@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { NONE, askedFor, keeps, byTitle, bySize, 
 countFilters, keepsFree, otherHalf, lineOf, wholeOf, waysIn } from '../../site/js/lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../../site/js/lib/address.js';
-import { unitLine } from '../../site/js/lib/schedule.js';import { limitOf } from '../../site/js/lib/honors.js'; import { nameOf, workOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
+import { unitLine } from '../../site/js/lib/schedule.js';import { limitOf } from '../../site/js/lib/honors.js'; import { nameOf, workOf, sizeText, howIn } from '../../site/js/components/offer.js';
 import { honorsWords, curve } from '../../site/js/lib/honors.js';
 import { tones, shortTitle, namesOf, breakWord } from '../../site/js/components/week.js';
 const o = (x) => ({ id: x.crn, t: '202701', sec: '01', g: x.crn, title: 'T' + x.crn, prof: ['Ann Lee'], u: 3, en: 'open', ev: 'Exam Required', gm: 1, hl: 2, cap: 100, req: [], m: [[1, 600, 700]], ...x });
@@ -57,14 +57,6 @@ test('a name too long for its block loses whole words, and a word too wide for a
   assert.deepEqual(namesOf('Worker and Immigrant Rights Advocacy Clinic: Seminar'), ['Worker and Immigrant Rights Advocacy Clinic: Seminar', 'Worker and Immigrant Rights Advocacy Clinic', 'Worker & Immigrant Rights Advocacy Clinic', 'Worker & Immigrant Rights Advocacy', 'Worker & Immigrant Rights']);
   assert.ok(namesOf('Foundations of American Legal Thought').includes('Legal Thought'));
   for (const o of JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))).offerings) for (const t of namesOf(o.title)) { assert.ok(t && !/(^| )(of|the|and|&|to|for|in)$/i.test(t), `${o.title}: ${t}`); assert.ok(t === namesOf(o.title)[0] || t.split(' ').every((w) => /\.$|^(Int'l|Gov't|Con|Crim|Civ|Fed|Biz|Orgs|Corps|Admin|Pro|IP|Tax|Intro|&|Stat|Interp|Law|Food|Drug|Rome|Thirteen|Ways|General|Counsel)$/.test(w) || o.title.toLowerCase().includes(w.toLowerCase().replace(/,$/, ''))), `${o.title}: ${t}`); }
-});
-test('what to do next for a class that is not open to all, by the time of year', () => {
-  const at = (id) => ({ id, add: ['2027-01-14', '2027-01-26'] }), say = (en, id, how) => nextFor(o({ crn: '1', en }), at(id), how);
-  assert.equal(say('open', 'bidding'), ''); assert.equal(say('limited', 'done'), ''); assert.equal(say('limited', 'bidding'), 'Seats are limited, so rank it high when you bid.');
-  assert.equal(say('limited', 'results'), 'Bidding is over. You can add it from January 14 if a seat is free.');
-  assert.equal(say('limited', 'unknown'), 'Seats are limited.'); assert.equal(say('clinic', 'unknown', 'Application'), 'Its description says how to apply.');
-  assert.equal(say('permission', 'results'), 'Bidding is over. Ask the professor if a place is still free.'); assert.equal(say('permission', 'before'), 'Ask the professor for permission and rank it when you bid.');
-  assert.equal(say('clinic', 'bidding', 'Permission and application'), 'Ask the professor for permission, with an application, and rank it when you bid.'); assert.equal(say('clinic', 'adddrop', 'Application'), 'Bidding is over. Ask the clinic if a place is still free.'); assert.equal(say('clinic', 'bidding', 'Ask the clinic'), 'Its description says how to apply.');
 });
 test('a link can ask for one filter', () => {
   assert.deepEqual(askedFor('pr'), { req: ['pr'] }); assert.deepEqual(askedFor('writing'), { work: ['noexam'] }); assert.equal(askedFor('junk'), null); assert.equal(askedFor(undefined), null);

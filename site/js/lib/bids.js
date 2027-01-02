@@ -112,13 +112,14 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
 /** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
 export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^(?:YLS:Courses|Look for)/.test(x)).slice(0, n).join(' ');
 /** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: the student's own answer (In, Waitlisted, Not in). how: enrollHow(o). html: its description. */
-export function seatStep(o, id, status, how = '', html) {
+export function seatStep(o, id, status, how = '', html, D) {
+  const from = o.yl && D?.group?.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t)) return ''; // its second half goes on for those who began, and nobody else gets in
   if (id === 'results' || id === 'adddrop') {
     const open = !status && stillOpen(o, html); if (open) return `Apply by ${date(open, FAR)}`;
     if (status) return status === 'wait' && firstClass(html) ? 'Coming to the first class counts for the waitlist' : '';
     const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
   }
-  if (id === 'done' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return ''; if (id === 'unknown') return o.en === 'limited' || addOver(o.t) ? '' : 'See how to apply';
+  if (id === 'done' || status === 'in' || gate(o, html).first || !['limited', 'permission', 'clinic'].includes(o.en)) return ''; if (id === 'unknown') return o.en === 'limited' || addOver(o.t) ? '' : 'See how to apply';
   const apply = /application/i.test(how); return o.en === 'limited' ? 'Bid for it' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
