@@ -14,7 +14,7 @@ export function versions({ store, term, edit, label, shown }) {
     const x = store.schedOf(term), was = x.active, i = [0, 1, 2].find((k) => !shown().includes(k));
     const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { const l = y.list[was], { name } = y.list[i]; l.open = true; y.list[i] = { ...(picks.length ? structuredClone(l) : { picks: [] }), name, open: true }; y.active = i; });
       toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo }); };
-    dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is. You can switch between the two and compare them.'),
+    dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is.'),
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
   }
   function remove() { // the last one left is "my schedule" again

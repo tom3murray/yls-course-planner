@@ -31,5 +31,4 @@ test('what a term should have, and whether what is missing fits, is one answer',
   const four = [1, 2, 3, 4].map(() => ({ lo: 0, hi: 0 })), u = (have) => ({ need: 83, have, planned: 0 }); assert.equal(tight(u(19), four), ''); assert.equal(tight(u(17), four), 'Only 64 units fit in the terms you have left, at 16 each');
   assert.match(tight(u(17), four, 12), /so at least 2 must come from your other degree$/); assert.match(tight(u(0), four, 12), /your other degree can add at most 12$/); assert.equal(aim(u(0), four).text, '16');
   const short = me({ ...TWO, away: ['202703', '202801', '202803'] }); assert.match(reqsView(short, D).sum, /still needed.*\. Only 64 units fit in the terms you have left here, at 16 each, so at least 2 must come from your other degree\.$/);
-  assert.match(reqsView(s, D).wait, /^Criminal Law, professional responsibility,? and experiential units can wait until Spring 2029\.$/); assert.equal(reqsView(me({ ...ONE, start: '202403', grad: '202701' }), D).wait, '');
 });

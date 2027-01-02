@@ -7,7 +7,7 @@ import { OWN, runsInto, UNDECIDED, withOwn } from '../lib/own.js';
 import { asksGrade, ONE_OF, RULES } from '../lib/requirements.js';
 
 const USES = { research: ['saw', 'sp'], field: ['exp'] }, SAYS = { get saw() { return `Supervised Analytic Writing, at least ${RULES.saw} units`; }, get sp() { return `Substantial Paper, at least ${RULES.sp} units`; }, exp: 'Experiential units' };
-const GRADES = [['', 'Not decided yet'], ['g', 'Graded'], ['cf', 'Credit/fail']], UNMARKED = 'Until you decide, these units are not counted toward the 51 graded units you need.';
+const GRADES = [['', 'Not decided yet'], ['g', 'Graded'], ['cf', 'Credit/fail']], UNMARKED = 'Until you decide, these units are not counted as graded.';
 /** The question only the student can answer, here and in the window of a card. */
 export const gradeField = (on, pick, props) => h('label', 'Graded or credit/fail?', h('select.input', { ...props, onChange: (e) => pick(e.target.value) }, GRADES.map(([v, t]) => h('option', { value: v, selected: v === (on ?? '') }, t))));
 /** term: where it goes unless the student says otherwise ('room' is Want to take). preset: {kind, title} from a search. places: terms on offer. opens(id): is this requirement still open? add([[entry, term], ...]). */

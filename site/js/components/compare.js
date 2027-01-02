@@ -8,6 +8,7 @@ import { loadSizes, sizesLoaded, lastSize, noSize, sizeWords, fewSeats } from '.
 import { loadDesc } from '../lib/data.js';
 import { audit } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
+import { RULES } from '../lib/degree.js';
 import { wayOf } from '../lib/catches.js';
 import { eitherWay, mustWrite, paperOf, workLine } from '../lib/exams.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
@@ -16,11 +17,11 @@ import { nameOf as reqName } from './reqs.js';
 import { nicks, tones } from './week.js';
 import { miniWeek } from './suggest.js';
 
-const and = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`), MIN = 12, MAX = 16;
-/** Units against the 12 to 16 of a term, in words. '' when they fit. */
+const and = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
+/** Units against the least and the most of a term, in words. '' when they fit. */
 export function unitNote({ lo, hi, count }) {
   if (!count) return '';
-  if (hi < MIN) return `${n(MIN - hi, 'unit')} short of the minimum of ${MIN}`;
+  const { min: MIN, max: MAX } = RULES; if (hi < MIN) return `${n(MIN - hi, 'unit')} short of the minimum of ${MIN}`;
   if (lo > MAX) return `${n(lo - MAX, 'unit')} over the maximum of ${MAX}`;
   return [lo < MIN && `Short of the minimum of ${MIN} unless you choose more units`, hi > MAX && `Over the maximum of ${MAX} if you choose the most units`].filter(Boolean).join('. ');
 }

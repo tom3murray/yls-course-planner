@@ -7,7 +7,7 @@ import { eitherWay, examCount, mustSit } from './exams.js';
 import { evalFor, evalForProfCourse } from './evals.js';
 import { profId } from './profhist.js';
 import { audit, gaps, RULES } from './requirements.js';
-import { effectiveTerm, notEntered, takenMap, roomOf, totalUnits } from './planops.js';
+import { clinicName, effectiveTerm, notEntered, takenMap, roomOf, totalUnits } from './planops.js';
 import { catchesOf, wayOf } from './catches.js';
 import { missingPre, preText, missingPair, repeatOf, siblingOf, subjectOf } from './relations.js';
 import { sizeOf, recentSize as lastSize } from './sizes.js';
@@ -64,7 +64,7 @@ export function breaks(o, c, D, added = true) {
 
 // Earlier terms with nothing in them: then we cannot tell what is still needed.
 const unknownPast = (state, D) => notEntered(state, D).length > 0;
-/** What My plan says about this student: year (0 when unknown), second (the second term), needs [{key, title}], and unknown: earlier classes are missing. */
+/** What My plan says about this student: year (0 when unknown), second (the second term), needs [{key}], and unknown: earlier classes are missing. */
 export function standing(state, D) {
   const terms = termsOf(state), at = terms.indexOf(D.next), unknown = at > 0 && unknownPast(state, D); if (at < 0) return { year: 0, second: false, needs: [], unknown: false, ahead: 6 };
   return { year: Math.min(3, Math.floor(at / 2) + 1 + (isTransfer(state) ? 1 : 0)), second: at === 1 && !isTransfer(state), needs: (gaps(state, D) ?? []).filter((x) => !unknown || x.key !== 'crim'), unknown, ahead: terms.length - at };
@@ -229,7 +229,7 @@ export function meetsLine(meets) {
 }
 export { openNeeds } from './needs.js';
 /** The title without what no student says: which half of a clinic it is, and the "Legal Assistance" before its name. */
-const bare = (o, D) => (D && otherHalf(o, D) ? o.title.replace(/:? *\b(seminar|fieldwork)$/i, '') : o.title).replace(/^(Advanced )?Legal Assistance: /, '$1').replace(/^\[(The|A)\] /, '');
+const bare = (o, D) => (D && otherHalf(o, D) ? clinicName(o.title) : o.title).replace(/^(Advanced )?Legal Assistance: /, '$1').replace(/^\[(The|A)\] /, '');
 const head = (o) => bare(o, twins?.D).split(': ')[0];
 const once = (t) => t.replaceAll('..', '.'); // after "Prof. Resp."
 let twins = null; // names that two different courses of the term share: these keep their full title
@@ -261,7 +261,6 @@ function report({ s, l }, ctx) {
     if (way?.k !== 'only') for (const y of against) if (['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
   }
   const doubt = l.filter((x) => unsure(x, ctx)), sure = s.lo - riskOf(l, ctx);
-  if (doubt.length && sure < RULES.min && s.lo >= RULES.min) note(`Without ${names(doubt)}, this has ${n(sure, 'unit')}, and you need at least ${RULES.min}.`);
   for (const t of first) note(`${t}.`); for (const [name, l] of byName) note(`${name}: ${low(l.join('. '))}.`);
   return { crns: os.map((o) => o.crn), added: of(() => true).flatMap((x) => x.os.map((o) => o.g)), chosen: freeOf(l), open: ownPick(l), units: s.lo, classes: l.length, sure, doubt: names(doubt), must: os.filter((o) => /Paper Required/.test(o.ev ?? '')).length, akin: akin.map((t) => t.word), exams: examCount(os.filter(mustSit)), either: os.filter(eitherWay).length, papers: write ? either.map((o) => o.crn) : [], written: os.filter(hasPaper).length, free: freeDays(os), covers: meets.length, meets, says, more, on: l.filter((x) => x.on && x.role !== 'kept').length, line: '', top: met.reduce((k, t) => k | (1 << ctx.topics.indexOf(t)), 0), waiting: l.filter((x) => markOf(x.o, state) === 'wait').reduce((k, x) => k + x.lo, 0), loose: os.some((o) => hasExam(o) && (!o.ex?.s || examsOf(o).some((e) => e.e || anyDay(e)))), core: os.filter((o) => isBlackLetter({ ...D.group.get(o.g), off: [o] }, state).v).length, wants: want.length + plan.length, close: notes.filter((x) => x.exam).length, notes };
 }

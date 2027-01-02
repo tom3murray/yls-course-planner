@@ -15,5 +15,3 @@ export function meaning(today = yaleDay()) {
 }
 /** The same with the two rules on graded units, for whoever meets the word. */
 export const inShort = (today) => `${meaning(today)} After the first term, at least ${RULES.graded} units must be graded, ${RULES.graded2} of them in the second term.`;
-/** What no public page says. */
-export const UNKNOWN = 'We found no public list of the classes that allow it, and we do not know how employers see it.';

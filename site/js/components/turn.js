@@ -11,7 +11,7 @@ export { lastDay };
 export const before = (s, D) => Object.keys(s.sched).filter((t) => t < D.next && (s.sched[t].list[s.sched[t].active] ?? s.sched[t].list[0]).picks.length).sort().reverse();
 /** What YLS has posted of the semester after this one, in the words of every page that says it. '' without one, and while our list is old (components/age.js): then nobody knows how far it is, and no page moves on by itself. */
 export const soonLine = (D) => { const x = D.freshness?.old ? null : (D.posting ?? []).find((p) => p.code > D.next && !p.code.endsWith('02'));
-  return !x ? '' : x.from ? `${x.label} classes are posted. This page moves to them once add/drop ends.` : `YLS is posting ${x.label}: ${n(x.count, 'class')} so far. This page moves there once most are listed.`; };
+  return !x ? '' : x.from ? `${x.label} classes are posted. This page moves to them once add/drop ends.` : `YLS is posting ${x.label}: ${n(x.count, 'class')} so far.`; };
 /** What was waitlisted when the term was over for add/drop, and so was not counted as taken. */
 const waited = (s, t, D) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}; const took = tookIn(s, t, D); return x.list[x.active].picks.filter((c) => m[c] === 'wait' && !took.some((e) => e.crn === c)).map((c) => D.offering.get(`${t}-${c}`)?.title).filter(Boolean); };
 /** -> {moved, old, soon: soonLine()} or null. Pure, for the page and its tests. */

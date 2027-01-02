@@ -6,7 +6,7 @@ import { relate, papersIn, signs } from '../../scripts/relations.mjs';
 import { gradedBy } from '../../scripts/graded.mjs';
 import { shortPapers, saysDue, weeklyPapers, placesIn, awayOf } from '../../site/js/lib/says.js';
 import { gate, ownDeadline, firstClass, detectMaterials, asksFor, wayIn } from '../../site/js/lib/bids.js';
-import { yearCatch, timeAsked, clinicSays } from '../../site/js/lib/clinics.js';
+import { yearCatch, timeAsked } from '../../site/js/lib/clinics.js';
 
 const course = (title, text, more = {}) => ({ title, text, en: 'limited', ...more });
 /** Relates a small catalog, Torts, Evidence, a clinic with two halves, and the courses given. -> what was found for the first of them. */
@@ -53,7 +53,7 @@ test('whom a class shuts out is never turned around', () => {
   const o = { t: '202701', crn: '1', en: 'clinic', title: 'Aid Clinic' }, third = { profile: { start: '202403' } }, second = { profile: { start: '202503' } }, at = (s, who) => yearCatch({ ...o }, s, who)?.text ?? '';
   assert.equal(at('Not open to third-year students.', second), ''); assert.equal(at('This clinic is not limited to second-year students.', third), ''); assert.equal(at('No preference is given to second-year students.', third), '');
   assert.equal(at('Open only to second- and third-year students.', third), ''); assert.equal(at('Open only to second- and third-year students.', second), ''); assert.match(at('Open only to third-year students.', second), /^Only for third-year/);
-  assert.doesNotMatch(clinicSays({ ...o }, 'This clinic is not open to JD students.', null), /Open to JD/); assert.deepEqual(timeAsked('Students are not asked to keep two days open each week.'), []);
+  assert.deepEqual(timeAsked('Students are not asked to keep two days open each week.'), []);
 });
 test('a class that takes nobody new, or not through bidding, is never one to put on the list', () => {
   const way = (s, more) => wayIn({ t: '202701', crn: '1', en: 'clinic', title: 'Aid Clinic', g: 'aid', prof: [], ...more }, { html: s, today: '2026-10-23' });

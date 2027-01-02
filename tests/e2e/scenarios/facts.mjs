@@ -55,7 +55,7 @@ export default {
       await p.locator('.plan-term', { hasText: 'Fall 2027' }).getByRole('button', { name: /^Add a course/ }).click(); await d.getByRole('searchbox').fill('immigrant rights'); const row = (text) => d.locator('li', { has: p.locator('.pick-name', { hasText: text }) });
       const irc = await row(/^Legal Assistance: Immigrant Rights Clinic$/).innerText(); assert.match(irc, /Needs the professor’s permission and an application/); assert.doesNotMatch(irc, /Bidding over/, 'that is about next semester');
       assert.match(await row(/^Worker and Immigrant Rights Advocacy Clinic$/).innerText(), /Yearlong, starts in spring/);
-      await s.goto('next/q=immigrant rights'); await p.getByRole('button', { name: 'Legal Assistance: Immigrant Rights Clinic', exact: true }).first().click(); await d.getByText(/Open to JD and LLM students\. .*Not posted: hours a week/).waitFor(); await p.keyboard.press('Escape');
+      await s.goto('next/q=immigrant rights'); await p.getByRole('button', { name: 'Legal Assistance: Immigrant Rights Clinic', exact: true }).first().click(); await d.locator('.offer-desc').waitFor(); assert.equal(await d.getByText(/Not posted/).count(), 0); await p.keyboard.press('Escape');
       await s.goto('course/contracts-i'); await p.locator('.course-lede', { hasText: 'assigned by the school' }).waitFor(); assert.match(await p.locator('main').innerText(), /assigned by the school/); assert.doesNotMatch(await p.locator('main').innerText(), /open to anyone/i);
       await s.goto('course/federal-courts'); await p.locator('.course-secs').waitFor(); assert.match(await p.locator('.course-side').innerText(), /graded/); assert.deepEqual(s.problems, []); await s.close();
     }

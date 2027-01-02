@@ -3,9 +3,8 @@ import { assert, data, stateOf, next } from '../helpers.mjs';
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, field = (p) => p.locator('main input[type=search]'), D = data;
 const all = (p, sel) => p.locator(sel).allInnerTexts().then((l) => l.map((x) => x.trim()));
 export default {
-  async 'search: a question is only a search for courses, and no notice stands above the clinics'(t) {
+  async 'search: a question is only a search for courses'(t) {
     for (const view of ['courses', 'next']) { const s = await t.open({ state: mine }), p = s.page; await s.goto(view); for (const q of ['when can i add classes', '1L requirements', 'study abroad', 'can a 1l do a clinic']) { await field(p).fill(q); await p.waitForTimeout(150); assert.equal(await p.locator('.cpeople a[href^="#/bid"], .cpeople a[href="#/plan"], .cpeople a[href^=http], .cpeople button').count(), 0, q); } assert.deepEqual(s.problems, []); await s.close(); }
-    const s = await t.open({ state: mine }), p = s.page; await s.goto('next/part=clinic'); await p.locator('.crow').first().waitFor(); assert.equal(await p.getByText('First-year students can begin clinics').count(), 0);
   },
   async 'search: what is only close stands last, under Related, in both lists of courses and where a course is added'(t) {
     for (const view of ['courses', 'next']) { const s = await t.open({ state: mine, height: 3000 }), p = s.page; await s.goto(view); await field(p).fill('ip'); await p.waitForTimeout(600); const l = await all(p, 'article h2, .cpart'), at = l.findIndex((x) => /^Related to “ip”/.test(x)); assert.match(l[0], /^Intellectual Property/, view); if (view === 'courses') assert.ok(at > 0, l.join()); assert.deepEqual(s.problems, []); await s.close(); }
