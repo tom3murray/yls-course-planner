@@ -11,13 +11,13 @@ import { styled, cell } from './compare.js';
 
 /** states: the student with each plan (withPlan). -> [{id, title, same, cells}], as compareRows() of compare.js. Every number is that of My plan. */
 export function planRows(states, D) {
-  const terms = [...new Set(states.flatMap((s) => [...P.termCodes(s, D), ...Object.keys(s.plan)]))].filter((t) => t > D.next || (t === D.next && new Set(states.map((s) => P.isAway(s, t))).size > 1) || states.some((s) => P.askedIn(s, t, D).length)).sort(); // a term that has begun is the same in every version, but for a term away next and for what was only planned in one of them
+  const terms = [...new Set(states.flatMap((s) => [...P.termCodes(s, D), ...Object.keys(s.plan)]))].filter((t) => t >= D.next || states.some((s) => P.askedIn(s, t, D).length)).sort(); // a term that is over is the same in every version, but for what was only planned in one of them
   const row = (id, title, of) => {
     const cells = states.map((s) => ({ lead: '', items: [], bad: [], notes: [], ...of(s) })), sets = cells.map((c) => new Set(c.items.map((x) => x.key)));
     for (const c of cells) { for (const x of c.items) x.same = sets.every((s) => s.has(x.key)); c.items.sort((a, b) => a.same - b.same); }
     const print = (c) => JSON.stringify([c.lead, c.items.map((x) => x.key).sort(), c.notes]); return { id, title, cells, same: cells.every((c) => print(c) === print(cells[0])) };
   };
-  const list = (l, where) => l.filter((e) => !P.isTucked(e, l, D)).map((e) => { const text = P.halfWith(e, l, D) ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D); return { key: [e.g ?? text, e.ask ? 'ask' : e.prof ?? '', where === 'term' ? e.u ?? '' : e.season].join('|'), text, sub: e.ask ? P.UNCONFIRMED : e.prof ?? '' }; });
+  const list = (l, where) => l.filter((e) => !P.isTucked(e, l, D)).map((e) => { const text = P.halfWith(e, l, D) ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D); return { key: [e.g ?? text, e.ask ? 'ask' : e.prof ?? '', where === 'term' ? e.u ?? '' : e.season, e.gr].join('|'), text, sub: e.ask ? P.UNCONFIRMED : [e.prof, { g: 'Graded', cf: 'Credit/fail' }[e.gr]].filter(Boolean).join(', ') }; });
   return [
     row('needs', 'Degree', (s) => { const v = reqsView(s, D), sum = [v.sum].flat().filter(Boolean).map((x) => x.text ?? x).join('. '); return { lead: `${v.units.have + v.units.planned} of ${v.units.need} units`, notes: [sum || 'Everything you need is planned'] }; }),
     row('dates', 'Graduation', (s) => { const v = reqsView(s, D).items.find((i) => i.id === 'writingdeadline'), ts = P.termCodes(s, D), away = ts.filter((t) => P.isAway(s, t)); return { lead: s.profile.start ? termLabel(ts.at(-1)) : 'Not chosen yet', notes: [away.length > 0 && `${s.profile.joint ? 'At your other school' : 'Away'}: ${andList(away.map(termLabel))}`, v && v.status !== 'done' && `First paper due by ${v.due}`].filter(Boolean) }; }),

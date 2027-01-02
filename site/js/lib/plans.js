@@ -33,7 +33,8 @@ function setWant(s, { interest = {}, room, season } = {}) {
 // Another plan's classes for next semester must not pour into the one schedule.
 function align(s) {
   const t = catalog()?.next, l = t && s.plan[t]; if (!l || over(s, t) || !picksOf(t, undefined, s).length) return;
-  for (const e of l) if (e.g) { const secs = catalog().group.get(e.g)?.off.filter((o) => o.t === t) ?? [], crn = e.crn ?? (secs.length === 1 ? secs[0].crn : null); if (!crn) continue; if (!e.live && !picksOf(t, undefined, s).includes(crn)) { if (!s.interest[gidOf(e.g)]) { const { crn: _, live, from, ...own } = e; toRoom(s, s.prefs, { ...own, g: gidOf(e.g) }); } const end = nextTermCode(t); if (twoOf(e.g) && s.plan[end]) s.plan[end] = s.plan[end].filter((x) => gidOf(x.g) !== gidOf(e.g)); } /* only planned: it waits in "Want to take" */ e.crn = crn; e.live = 1; }
+  const wait = new Set(); for (const e of l) if (e.g) { const secs = catalog().group.get(e.g)?.off.filter((o) => o.t === t) ?? [], crn = e.crn ?? (secs.length === 1 ? secs[0].crn : null); if (!crn) continue; if (!e.live && !picksOf(t, undefined, s).includes(crn)) { wait.add(e); if (!s.interest[gidOf(e.g)]) { const { crn: _, live, from, ...own } = e; toRoom(s, s.prefs, { ...own, g: gidOf(e.g) }); } const end = nextTermCode(t); if (twoOf(e.g) && s.plan[end]) s.plan[end] = s.plan[end].filter((x) => gidOf(x.g) !== gidOf(e.g)); continue; } /* only planned: it waits in "Want to take", and leaves the term in the same step, so that Undo brings it back whole */ e.crn = crn; e.live = 1; }
+  if (wait.size) { s.plan[t] = l.filter((e) => !wait.has(e)); if (!s.plan[t].length) delete s.plan[t]; }
 }
 function bring(s, i) { // puts plan i on screen
   const was = s.plan, x = s.plans.list[i], next = catalog()?.next; s.plans.active = i; s.plan = x.plan;

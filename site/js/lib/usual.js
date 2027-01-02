@@ -3,7 +3,7 @@ import { andList, shortName, NO_WORD, seasonOf, termLabel, workWords } from './f
 import { eitherWay } from './exams.js';
 import { byThoseHere, teachesHere } from './profhist.js';
 import { missingIn } from './dates.js';
-import { held, SIDES, OTHER, record, recordOf, windowOf } from './record.js';
+import { held, SIDES, OTHER, record, recordOf } from './record.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), isFirst = (o) => !!o.req?.includes('first');
@@ -16,7 +16,7 @@ export function comparable(g, s, D) {
   return later.length ? later : big.length ? big : off;
 }
 /** Those of the last four falls or springs. Where it did not run in them, those of the last time it did. */
-export function recent(g, s, D) { const all = comparable(g, s, D), from = windowOf(s, D)[0], l = all.filter((o) => o.t >= from); return l.length ? l : all.filter((o) => o.t === all.at(-1).t); }
+export function recent(g, s, D) { const all = comparable(g, s, D), from = record(g, D)[s].win[0], l = all.filter((o) => o.t >= from); return l.length ? l : all.filter((o) => o.t === all.at(-1).t); }
 
 /** THE ONE SIZE beside a name or a course: how many enrolled the last time we know of, and when: {n: '46', t, when: '2026'}, or null. Two classes at once are "46 and 50", more are "20 to 110". label: say the semester too, "Fall 2026". */
 function latest(off, D, label) {
@@ -38,7 +38,7 @@ const team = (l) => (l.length > 2 ? `${shortName(l[0])} and others` : andList(l.
  *  Nobody is named who taught nothing here in the last four terms (teachesHere in lib/profhist.js). t: the last term each taught it. size: sizeIn() of them, or of whoever taught it the last time, whom it then names.
  *  many: several at once the last time, each with a class of their own, as in the required first-year courses. Then no name says who will teach it, and t and size speak of them all. */
 export function whoIn(g, s, D) {
-  const off = recent(g, s, D); if (!off.length) return null; const named = new Set(), people = [], win = windowOf(s, D), t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
+  const off = recent(g, s, D); if (!off.length) return null; const named = new Set(), people = [], win = record(g, D)[s].win, t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
   // The same count beside someone who did not teach those classes: with whoever did, and where the catalog named nobody, that is said.
   const then = all ? known(comparable(g, s, D), D).filter((x) => x.t === all.t).map((x) => x.o) : [], led = then.filter((o) => o.prof.length), teams = [...new Set(led.map((o) => team(o.prof)))], others = all && (led.length ? { ...latest(led, D), with: `with ${teams.length > 1 ? 'other professors' : teams[0]}` } : { ...all, with: 'when no professor was posted' });
   for (const o of [...off].sort((a, b) => b.t.localeCompare(a.t))) {

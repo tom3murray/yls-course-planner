@@ -75,3 +75,26 @@ test('a first-year student who puts many electives in the first term keeps the u
   const units = (l) => audit(me({ profile: { start: Y, grad: '203001' }, plan: { [Y]: l.map((g) => ({ g })) } }), D).items.find((i) => i.id === 'units'), all = (i) => i.have + i.planned;
   assert.deepEqual([[], six.slice(0, 2), six].map((l) => all(units(l))), [17, 17, 17]); assert.equal(all(units(['contracts', ...six.slice(0, 5)])), 19, 'a list with the assigned courses is taken as it stands');
 });
+test('two versions of a plan: what waits for a section next semester, and how work is graded, are differences too', async () => {
+  const { planRows } = await lib('components/compareplans.js'), D = site(Y, [O(Y, '1', 'a'), O(Y, '2', 'a'), O(Y, '3', 'b')]), s = (plan) => me({ profile: { start: '202503', grad: '202901' }, plan }), same = (p, q, t) => planRows([s(p), s(q)], D).find((r) => r.id === t).same; on('2027-07-15');
+  assert.deepEqual([same({ [Y]: [{ g: 'a' }] }, {}, Y), same({ [Y]: [{ g: 'a' }] }, { [Y]: [{ g: 'a' }] }, Y)], [false, true]);
+  const paper = (gr) => ({ [Z]: [{ g: null, custom: 'Supervised research', kind: 'research', u: 2, ...(gr && { gr }) }] }); assert.deepEqual([same(paper('g'), paper('cf'), Z), same(paper('g'), paper('g'), Z)], [false, true]);
+});
+test('before bidding, who taught a course is counted over the same falls as how often it ran', async () => {
+  const { recent } = await lib('lib/usual.js'), falls = ['202303', '202403', '202503', '202603', Y], off = [...falls.map((t, i) => O(t, String(i), 'a')), ...['202401', '202501', '202601', X].map((t) => O(t, '9', 'b'))], D = site(Y, off), g = D.group.get('a');
+  for (const day of ['2027-06-20', '2027-09-20']) { on(day); const d = indexCore({ ...D, terms: D.terms, offerings: off, groups: [...D.group.values()].map(({ id, title }) => ({ id, title })), profs: [], next: Y }), c = d.group.get('a'); assert.deepEqual([c.record.fall.terms, recent(c, 'fall', d).map((o) => o.t)], [falls.slice(1), falls.slice(1)], day); }
+});
+test('a class planned after graduation does not go on the schedule', () => {
+  const D = site(Z, [O(Y, '1', 'a'), O(Z, '2', 'b')]), put = (grad) => { open(me({ profile: { start: '202503', grad }, plan: { [Z]: [{ g: 'b' }] } }), D); on('2027-11-01'); S.update('plan', (x) => N.settle(x, D)); return S.get().sched[Z]?.list?.flatMap((l) => l.picks) ?? []; };
+  assert.deepEqual([put('202801'), put('202703')], [['2'], []]);
+});
+test('going back after a switch of versions brings back what the other version planned for next semester', async () => {
+  const V = await lib('lib/plans.js'), before = site(X, [O(X, '10001', 'x')]), D = site(Y, [O(X, '10001', 'x'), O(Y, '10002', 'a'), O(Y, '10003', 'b')]), g = () => (S.get().plan[Y] ?? []).map((e) => e.g), want = () => P.roomOf(S.get(), D).map((e) => e.g);
+  on('2027-05-10'); open(me({ profile: { start: '202503', grad: '202901' }, plan: { [Y]: [{ g: 'a' }] } }), before); V.addPlan('Plan B', (s) => { s.plan = { [Y]: [{ g: 'b' }] }; });
+  on('2027-06-21'); S.useCatalog(D); S.update('next semester', (x) => N.settle(x, D)); const other = S.get().plans.list.findIndex((x, i) => i !== S.get().plans.active), home = S.get().plans.active, undo = V.setActivePlan(other);
+  assert.deepEqual([g(), want()], [[], ['a']]); undo(); assert.equal(S.get().plans.active, home); V.setActivePlan(other); assert.deepEqual(want(), ['a']);
+});
+test('a yearlong course keeps the units of each term when its first term becomes the next semester', () => {
+  const off = [O(X, '10001', 'x'), O(Y, '10002', 'long', { yl: 1, u: 1, u2: 2 })], D = site(Y, off, {}), g = D.group.get('long'); g.yl = { u: 3, from: 'fall' };
+  for (const [a, b] of [[1, 2], [2, 1]]) { on('2027-06-21'); open(me({ profile: { start: '202503', grad: '202901' }, plan: { [Y]: [{ g: 'long', u: a }], [Z]: [{ g: 'long', u: b }] } }), D); S.update('next semester', (x) => N.settle(x, D)); assert.deepEqual([P.effectiveTerm(S.get(), Y, D).entries[0].u, S.get().plan[Z][0].u], [a, b]); }
+});

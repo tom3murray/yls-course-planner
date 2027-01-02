@@ -31,7 +31,7 @@ function side(s, on, D, older, seen, name) { // seen: its first listing here, al
   const level = start && of < 2 ? 'new' : !ran ? 'none' : ran === of && of > 1 ? 'every' : ran * 2 > of && ran < of ? 'most' : late ? 'some' : 'past';
   // whole: these are the last four falls there were, none of them missing from the catalog
   const end = all.at(-1) ?? '', y = +end.slice(0, 4) - (s === 'fall' && seasonOf(end) === 'spring' ? 1 : 0), whole = win.length === LAST && +win[0].slice(0, 4) === y - LAST + 1 && +win.at(-1).slice(0, 4) === y;
-  return { season: s, ran, of, level, terms, missed: l.length - 1 - l.findLastIndex((t) => on.includes(t)), first: start ? first : '', ...(start && name && { named: true }), cut: start && of < win.length, whole, last: on.filter((t) => seasonOf(t) === s).at(-1) ?? '' };
+  return { season: s, win, ran, of, level, terms, missed: l.length - 1 - l.findLastIndex((t) => on.includes(t)), first: start ? first : '', ...(start && name && { named: true }), cut: start && of < win.length, whole, last: on.filter((t) => seasonOf(t) === s).at(-1) ?? '' };
 }
 /** {fall, spring, regular, season, last}. fall and spring: {ran, of, level, terms, first, last}. level: 'every', 'most', 'some', 'past' (not in the last two), 'new' (one chance so far, or none), 'none'.
  *  gone: not listed in the last four school years. Such courses stand under one last heading in the lists, out of every count.
