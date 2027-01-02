@@ -14,7 +14,7 @@ export function writeNext(s, D, list) { // call inside store.update
   slot.picks = [...new Set([...slot.picks.filter((c) => !known(c)), ...l.filter((e) => e.live).map((e) => e.crn)])];
   // What the student noted about a class that is only on another of their schedules, or that they did not get, waits here until that one is open again.
   const wait = was.filter((e) => e.live && (e.tag || e.u != null) && !slot.picks.includes(e.crn) && sc.list.some((x) => x.picks.includes(e.crn) || x.out?.includes(e.crn)));
-  if (wait.length || l.some((e) => !e.live || e.tag || e.u != null || e.from)) s.plan[t] = [...l, ...wait]; else delete s.plan[t];
+  if (wait.length || l.some((e) => !e.live || e.tag || e.u != null || e.from || !known(e.crn))) s.plan[t] = [...l, ...wait]; else delete s.plan[t];
 }
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {

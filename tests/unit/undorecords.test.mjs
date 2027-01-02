@@ -58,3 +58,7 @@ test('a term away for another degree that was ticked by mistake is settled again
   begin('2027-07-10', Y); A.S.togglePick(Y, '20002'); A.S.update('bids', (s) => { s.bids[Y] = { status: { 20002: 'in' } }; }); type(A, Y, { g: 'd' }); dates([Y]); A.S.update('plan', (s) => { s.plan[Y] = [...(s.plan[Y] ?? []), { g: null, custom: A.P.JOINT, u: 3 }]; });
   day('2028-01-10'); A.show(list(A, Z)); dates([]); assert.deepEqual([...plans(Y)[0].split(',')].sort(), ['c', 'd?']);
 });
+test('a class that the list has lost stays in My plan when something else there is removed', () => {
+  begin('2027-01-10', X); A.S.togglePick(X, '10001'); A.S.togglePick(X, '10002'); type(A, X, { g: null, custom: 'Journal', u: 1 }); A.show(list(A, X, (l) => l.filter((o) => o.crn !== '10001'))); A.S.update('next semester', (s) => A.N.settle(s, A.D));
+  const names = () => A.N.entriesOf(A.S.get(), X, A.D).map((e) => e.g ?? e.custom).sort().join(); assert.equal(names(), 'Journal,a,b'); A.S.update('plan', (s) => A.N.edit(s, X, A.D, (l) => { l.splice(l.findIndex((e) => e.custom), 1); })); assert.equal(names(), 'a,b');
+});
