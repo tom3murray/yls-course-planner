@@ -24,8 +24,8 @@ test('a professor page names every term of the last four falls and springs in wh
   for (const p of D.profs) for (const s of SIDES) {
     const win = D.terms.map((t) => t.code).filter((t) => t.endsWith(s === 'fall' ? '03' : '01')).sort().slice(-4), l = taughtIn(p, s, D), ids = l.map((x) => x.g); assert.equal(new Set(ids).size, ids.length); for (const g of ids) assert.ok(!ids.includes(halfOf(g, D)?.id), `${p.name}: both halves of ${g}`);
     assert.deepEqual(l.map((x) => x.first), l.map((x) => x.first).sort(), p.name);
-    for (const x of l) assert.deepEqual(x.terms, [...new Set(p.off.filter((o) => win.includes(o.t) && (o.g === x.g || halfOf(o.g, D)?.id === x.g || halfOf(x.g, D)?.id === o.g)).map((o) => o.t))].sort().reverse(), `${p.name}: ${x.title}`);
-    assert.deepEqual(new Set(l.flatMap((x) => x.terms)), new Set(p.off.filter((o) => win.includes(o.t)).map((o) => o.t)), p.name);
+    for (const x of l) assert.deepEqual(x.terms, [...new Set(p.off.filter((o) => !o.none && win.includes(o.t) && (o.g === x.g || halfOf(o.g, D)?.id === x.g || halfOf(x.g, D)?.id === o.g)).map((o) => o.t))].sort().reverse(), `${p.name}: ${x.title}`);
+    assert.deepEqual(new Set(l.flatMap((x) => x.terms)), new Set(p.off.filter((o) => !o.none && win.includes(o.t)).map((o) => o.t)), p.name);
   }
 });
 test('the size beside a course is that of a class of their own, in the year it names', () => {

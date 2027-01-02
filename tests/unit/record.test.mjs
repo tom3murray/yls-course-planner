@@ -45,7 +45,7 @@ test('a divided course keeps the terms from before it was divided, and is not ne
 });
 test('a renamed course is one course: the real catalog joins the names before the count', () => {
   const names = new Map(); for (const o of real.offerings) { if (!names.has(o.g)) names.set(o.g, new Set()); names.get(o.g).add(o.title); } const two = real.groups.filter((g) => names.get(g.id)?.size > 1); assert.ok(two.length > 5, String(two.length));
-  for (const g of two) for (const s of ['fall', 'spring']) assert.deepEqual(g.record[s].terms, windowOf(s, real).filter((t) => t >= g.record[s].first && real.offerings.some((o) => o.t === t && (o.g === g.id || (o.g === g.was && o.t < g.off[0].t)))), g.id);
+  for (const g of two) for (const s of ['fall', 'spring']) assert.deepEqual(g.record[s].terms, windowOf(s, real).filter((t) => t >= g.record[s].first && real.offerings.some((o) => !o.none && o.t === t && (o.g === g.id || (o.g === g.was && o.t < g.off[0].t)))), g.id);
 });
 test('a term that is missing, empty or only partly posted does not count, and the words say so', () => {
   const miss = T8.filter((t) => t !== '202503'), D = make(miss, { f: falls(miss), two: ['202403', '202603'] }); assert.equal(ranWords(D.group.get('f'), D), 'Ran 3 of the last 3 falls on record'); assert.equal(runsWords(D.group.get('f'), D), 'Every fall (3 of the last 3 on record)');
@@ -74,7 +74,7 @@ const real = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', 
 test('every real course: the word and the count are those of a recount from the listings alone', () => {
   const on = (code) => real.offerings.some((o) => o.t === code), terms = real.terms.map((t) => t.code).filter((t) => /0[13]$/.test(t) && on(t)).sort(), seen = new Set();
   for (const g of real.groups) for (const [s, end] of [['fall', '03'], ['spring', '01']]) {
-    const whole = real.groups.find((x) => x.id === g.was), start = real.offerings.filter((o) => o.g === g.id).map((o) => o.t).sort()[0], ts = new Set(real.offerings.filter((o) => o.g === g.id || (whole && o.g === whole.id && o.t < start)).map((o) => o.t)), first = [...ts].sort()[0];
+    const whole = real.groups.find((x) => x.id === g.was), start = real.offerings.filter((o) => o.g === g.id).map((o) => o.t).sort()[0], ts = new Set(real.offerings.filter((o) => o.g === g.id || (whole && o.g === whole.id && o.t < start)).map((o) => o.t)), first = [...ts].sort()[0]; for (const t of ts) if (!real.offerings.some((o) => !o.none && o.t === t && (o.g === g.id || (o.g === whole?.id && o.t < start)))) ts.delete(t);
     let win = terms.filter((t) => t.endsWith(end)).slice(-4); const began = first >= win[0] && terms.indexOf(first) >= 4; if (began) win = win.filter((t) => t >= first); const n = win.filter((t) => ts.has(t)).length, two = win.slice(-2).some((t) => ts.has(t));
     const want = began && win.length < 2 ? 'new' : !n ? 'none' : n === win.length && n > 1 ? 'every' : n * 2 > win.length && n < win.length ? 'most' : two ? 'some' : 'past', r = g.record[s]; assert.deepEqual([r.ran, r.of, r.level], [n, win.length, want], `${g.id}, ${s}`); seen.add(want);
   }

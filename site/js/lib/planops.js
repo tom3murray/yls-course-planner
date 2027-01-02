@@ -1,6 +1,6 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
-import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from './format.js';
+import { nextTermCode, seasonOf, termLabel, shortName, surnames, andList } from './format.js';
 import { get, update, isTransfer, isAway, isVisit, termsOf, canceled, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
 import { MISSING, missingIn, stillListing, termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
@@ -168,7 +168,7 @@ const people = (l) => (l.length > 3 ? surnames(l) : andList(l));
 export function conflict(gid, when, prof, D, open = [], state = get()) {
   const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && startOf(state, gid, term, D))) return null;
   const r = record(g, D), o = OTHER[s], L = term ? termLabel(term) : s,
-    all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && (all.some((x) => x.name !== prof && lastName(x.name) === lastName(prof)) ? prof : lastName(prof));
+    all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && shortName(prof);
   const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : lately(r[seasonOf(t)])) && !conflict(gid, t, prof, D, [], state);
   const at = (t) => +t.slice(0, 4) * 2 + (seasonOf(t) === 'fall'), far = (t) => Math.abs(at(t) - at(term));
   const answer = (level, short, long) => ({ level, short, long, get better() { // near ties go to the later term

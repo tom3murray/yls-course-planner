@@ -1,4 +1,5 @@
-// Shared wording and formatting. Pure functions; safe in Node tests.
+// Shared wording and formatting. Pure functions, but for shortName(), which knows the professors of the list on screen; safe in Node tests.
+import { D } from './data.js';
 /** What a table holds under a word that came from the catalog. A course called "Constructor" must not find the one every object has. */
 export const inMap = (map, k) => (map && Object.hasOwn(map, k) ? map[k] : undefined);
 export const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -42,6 +43,13 @@ export function workWords({ ev: e, ex, exu }) {
 }
 /** "Fiona Scott Morton" -> "Scott Morton". The names listed here are first halves of surnames, as the catalog files them. */
 export const lastName = (n) => { const s = n.replace(/,?\s+(Jr\.?|Sr\.?|I{2,3}|IV)$/, ''); return / ((?:(?:D[aeiu]|La|Le|Van|Von|Der|Ghinaglia|Lima|Munguia|Safdar|Scott|Updike) )*\S+)$/i.exec(s)?.[1] ?? s; };
+let given = null, of = null, shared = new Set(); // the professors last asked about, and the surnames that two of them have
+/** THE ONE SHORT NAME of a professor, for every narrow place: the surname, or the whole name where two professors of our record share it: "Josh Macey", not "Macey". */
+export function shortName(n) {
+  const l = given ?? D?.profs ?? null; if (l !== of) { of = l; const seen = new Set(); shared = new Set((l ?? []).map((p) => lastName(p.name)).filter((s) => seen.has(s) || !seen.add(s))); }
+  const s = lastName(n); return shared.has(s) ? n : s;
+}
+export const useProfs = (l) => { given = l; }; // tests
 /** What goes before the name at i in a list of n names: "Witt and James", "A, B and C". */
 export const sep = (i, n) => (!i ? '' : i === n - 1 ? ' and ' : ', ');
 export const andList = (l) => l.map((x, i) => sep(i, l.length) + x).join('');
@@ -50,9 +58,9 @@ export const stop = (s) => s.replace(/\.?$/, '.');
 /** Sentences in a row, each without its own stop at the end: a title or a name may bring one. */
 export const sayAll = (l) => l.filter(Boolean).map((x, i, all) => (i < all.length - 1 ? x.replace(/\.$/, '') : x)).join('. ');
 /** Surnames for a narrow place. More than three: "Schulz, Balkin and 5 others". */
-export const surnames = (l) => { const s = l.map(lastName); return andList(s.length > 3 ? [s[0], s[1], `${s.length - 2} others`] : s); };
+export const surnames = (l) => { const s = l.map(shortName); return andList(s.length > 3 ? [s[0], s[1], `${s.length - 2} others`] : s); };
 /** The professors of a class on a card. More than two: "Ayres, Balkin and others". */
-export const twoNames = (l) => (l.length > 2 ? `${lastName(l[0])}, ${lastName(l[1])} and others` : andList(l.map(lastName)));
+export const twoNames = (l) => (l.length > 2 ? `${shortName(l[0])}, ${shortName(l[1])} and others` : andList(l.map(shortName)));
 /** A long title without its second half, for a sentence on the student's own classes: "Imprisoned". The list beside it has the whole title. */
 export const brief = (title) => { if (title.length <= 44) return title; const t = title.replace(/\s*\([^)]*\)$/, ''), head = t.split(': ')[0]; return head.length > 7 && !/legal assistance|legal research|clinic|seminar/i.test(head) ? head : t; };
 /** The class on Yale's own catalog page. The address and any unusual term codes come with the course list, so links follow when the catalog moves. */

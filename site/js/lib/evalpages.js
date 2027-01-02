@@ -9,6 +9,8 @@ export const evalPage = (o) => `${EVALS_URL}CourseEvaluations_review.aspx?crn=${
 
 /** Yale posts them some weeks after a term, on a day we do not know. Until then none of that term is offered. */
 export const posted = (t, today = yaleDay()) => today >= (t.endsWith('03') ? `${+t.slice(0, 4) + 1}-02-01` : `${t.slice(0, 4)}-07-01`);
+/** What was said of a class more than five years ago says little about the next one, and nobody knows how long Yale keeps such a page. */
+export const aged = (t, today = yaleDay()) => `${+t.slice(0, 4) + 5}-${t.endsWith('03') ? '12' : '05'}-31` < today;
 /** Clinics, fieldwork, reading groups and supervised work rarely have evaluations. */
 export const rarely = (o) => partOfCourse(o.title, [o]) !== 0;
 /** Yale shows none for a class with under five students. One whose size nobody told us may have some. */
@@ -16,7 +18,7 @@ export const tooFew = (o, D) => (sizeOf(o, D)?.n ?? 5) < 5;
 /** Finished classes that can have a page there. */
 export const hasPage = (o, D) => o.t < D.next && !rarely(o) && !tooFew(o, D);
 const newest = (a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(String(b.sec));
-const ready = (list, D, today) => list.filter((o) => o.prof.length && hasPage(o, D) && posted(o.t, today)).sort(newest);
+const ready = (list, D, today) => list.filter((o) => o.prof.length && hasPage(o, D) && posted(o.t, today) && !aged(o.t, today)).sort(newest);
 /** THE RULE for which of several classes of one professor to read: the latest with at least half as many students as the largest, and no first-year small group where another class had as many. More answers say more, and newer ones are nearer to what comes. list: newest first. */
 export function telling(list, D) {
   const n = (o) => sizeOf(o, D)?.n, most = Math.max(0, ...list.map((o) => n(o) ?? 0)); // a class whose size nobody told us is not a small one

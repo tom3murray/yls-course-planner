@@ -1,6 +1,6 @@
-import { surnames, termLabel } from './format.js';
+import { termLabel } from './format.js';
 import { aboutHonors, ruleNews, lastDay } from './dates.js';
-import { lastSize } from './sizes.js';
+import { lastSize, sizeWords } from './sizes.js';
 // The 40% Honors limit ("curve"). Rule: Office of the Registrar, Fall 2025 onward.
 // What the catalog says for each class: hl 1 "Honors Limit Will Apply", 2 "If enrollment ≤ 15, Exempt From Honors Limit", 3 "Not Applicable", 0 nothing.
 /** What we say once Yale's page no longer states the limit the way we know it (scraper/rules.mjs). */
@@ -28,9 +28,7 @@ export function curve(o, { size, last, none } = {}) {
   const [short, rule] = w === 'Credit/fail' ? ['Credit/fail', 'Credit/fail: you pass or fail, without a grade'] : w === 'None then' ? ['', 'The limit on Honors began in Fall 2025'] : w === 'None' ? ['No limit on Honors', 'No limit on Honors']
     : w === 'Limit may have changed' ? ['', LIMIT_NEWS] : w === '40%' ? ['At most 40% get Honors', `At most 40% get Honors${(n ?? like ?? cap) <= 15 ? ', in this class even with 15 or fewer' : ''}`] : w === 'Not stated' ? ['', 'The catalog does not say whether Honors are limited']
     : n != null ? ['No limit on Honors', 'No limit on Honors, because 15 or fewer enrolled'] : cap <= 15 && !(like > 15) ? ['Usually no limit on Honors', 'Usually no limit on Honors, confirm on YLS:Courses'] : [like > 15 && !(cap <= 15) ? 'Probably at most 40% get Honors' : 'At most 40% get Honors if over 15 enroll', `At most 40% get Honors if more than 15 enroll${like > 15 ? ' again' : ''}`];
-  const names = surnames(last?.prof ?? []), at = last && termLabel(last.term);
-  const count = n != null ? `${n} enrolled in ${termLabel(o.t)}` : !last ? none
-    : (last.newer ? `${last.n} enrolled when ${names} last taught it (${at})` : `${last.n} enrolled last time (${at}${last.sameProf || !names ? '' : `, with ${names}`})`) + (last.was ? `, in ${last.was}` : '');
+  const count = n != null ? `${n} enrolled in ${termLabel(o.t)}` : last ? sizeWords({ ...last, cap: null }) : none; // never "last time": it may have run since without a number on record
   return { short, text: `${count ? `${count}. ` : ''}${rule}.` };
 }
 /** The cap for a line of facts. '' when the catalog does not say. */

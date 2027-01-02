@@ -1,8 +1,8 @@
 // Who taught a course in a fall or a spring, and how many enrolled: facts of the recent record (lib/record.js), each with its year. Every page takes its names and numbers from here.
-import { andList, lastName, NO_WORD, seasonOf, termLabel, workWords } from './format.js';
+import { andList, shortName, NO_WORD, seasonOf, termLabel, workWords } from './format.js';
 import { eitherWay } from './exams.js';
 import { byThoseHere, teachesHere } from './profhist.js';
-import { SIDES, OTHER, record, recordOf, windowOf } from './record.js';
+import { held, SIDES, OTHER, record, recordOf, windowOf } from './record.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
 const known = (off, D) => off.map((o) => ({ o, t: o.t, n: sizeOf(o, D)?.n })).filter((x) => x.n > 0), isFirst = (o) => !!o.req?.includes('first');
@@ -11,7 +11,7 @@ const isSpecial = (o) => /\bfor (\w+ )?clerks\b/i.test(o.title ?? '');
 /** The classes of a semester that a student choosing courses can compare, among those of its record (recordOf: a divided course has those from before): upper-level ones, or where there are none the required first-year lectures without their small groups.
  *  A class for one group of students counts only where there is no other. */
 export function comparable(g, s, D) {
-  const ran = recordOf(g, D).filter((o) => seasonOf(o.t) === s), open = ran.filter((o) => !isSpecial(o)), off = open.length ? open : ran, later = off.filter((o) => !isFirst(o)), big = off.filter((o) => !smallGroup(o, D));
+  const ran = recordOf(g, D).filter((o) => seasonOf(o.t) === s && held(o)), open = ran.filter((o) => !isSpecial(o)), off = open.length ? open : ran, later = off.filter((o) => !isFirst(o)), big = off.filter((o) => !smallGroup(o, D));
   return later.length ? later : big.length ? big : off;
 }
 /** Those of the last four falls or springs. Where it did not run in them, those of the last time it did. */
@@ -32,7 +32,7 @@ export const sizeSaid = (x, word = ' enrolled') => (x ? `${x.n}${word} in ${x.wh
 /** The numbers that stand beside those who taught a course in a semester the last time: [26, 73]. Filters and orders go by what the rows show. */
 export function lastSizes(g, s, D) { const w = whoIn(g, s, D); return !w ? [] : w.many || !w.people.length ? w.size?.l ?? [] : [...new Set(w.people.filter((p) => p.t === w.people[0].t).flatMap((p) => p.size?.l ?? []))]; }
 
-const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : andList(l.map(lastName)));
+const team = (l) => (l.length > 2 ? `${shortName(l[0])} and others` : andList(l.map(shortName)));
 /** THE ONE ANSWER to "who teaches it in this season?": who did in the last four falls or springs, newest first and of one term the largest class first, each named once: {people: [{names, text, brief, t, size}], many, t, size}, or null when it never ran in it.
  *  Nobody is named who taught nothing here in the last four terms (teachesHere in lib/profhist.js). t: the last term each taught it. size: sizeIn() of them, or of whoever taught it the last time, whom it then names.
  *  many: several at once the last time, each with a class of their own, as in the required first-year courses. Then no name says who will teach it, and t and size speak of them all. */

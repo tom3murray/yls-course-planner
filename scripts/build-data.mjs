@@ -117,7 +117,9 @@ const KEEP = 12, from = terms.at(-KEEP)?.code ?? terms[0].code, early = (o) => o
 const split = (m) => { const now = new Map(), gone = new Map(); for (const [k, x] of m) { const was = x.offered.filter((id) => early(byId.get(id))); if (was.length < x.offered.length) now.set(k, was.length ? { ...x, since: was[0].slice(0, 6) } : x); else gone.set(k, x); } return [now, gone]; };
 const goesBack = early({ t: terms[0].code }) ? terms[0].code : null; // the first term of past.json, null while core.json has them all
 // The newest finished term with class sizes, so that the site knows from the first moment whether they are old (sizesOld in site/js/lib/sizes.js).
-const sizes = await readFile(new URL('enrollment.json', OUT), 'utf8').then((t) => Object.keys(JSON.parse(t).terms).filter((x) => x < next).sort().at(-1) ?? null).catch(() => null);
+const enrolled = await readFile(new URL('enrollment.json', OUT), 'utf8').then((t) => JSON.parse(t).terms ?? {}).catch(() => ({})), sizes = Object.keys(enrolled).filter((x) => x < next).sort().at(-1) ?? null;
+// A class of a finished term that nobody took was listed and did not run, so the record does not count it. A clinic whose fieldwork alone was taken had no seminar. One on the calendar of another school may have met without a law student, and a term without any number says nothing.
+for (const [t, rows] of Object.entries(enrolled)) if (t < next && Object.values(rows).some((r) => r?.[0] > 0)) { for (const o of offerings) if (o.t === t && rows[o.crn]?.[0] === 0 && !/calendar/i.test(o.own ?? '')) o.none = 1; }
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
 const where = catalogOf(status), isUsual = (c) => c.link === LINK && !c.codes; // the address the site knows by itself
 const opt = (k, v) => (v ? `"${k}":${JSON.stringify(v)},` : ''); // left out when there is nothing to say

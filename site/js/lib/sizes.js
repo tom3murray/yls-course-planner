@@ -20,8 +20,8 @@ export const sizesOld = (D = coreD) => { const done = D ? D.terms.filter((t) => 
 /** Said once in each view that shows sizes: "Class sizes here stop at Fall 2026." '' while they are current. Once no term on screen has any, that is said. */
 export const sizesNote = (D = coreD) => (sizesOld(D) ? (sizesEnd(D) >= D.terms[0].code ? `Class sizes here stop at ${termLabel(sizesEnd(D))}.` : 'This site has no recent class sizes.') : '');
 
-/** In the place of a number that we do not have. Nothing once sizes have stopped: then it would stand beside every class, and the note above says it once. */
-export const noSize = (o, D = coreD) => (sizesOld(D) ? '' : o.t < D.next ? 'Size not recorded' : 'Past enrollment not known');
+/** In the place of the number of a past class that we do not have. Nothing beside a class still ahead: that we know no earlier number does not say that there was none. Nothing once sizes have stopped: the note above says it once. */
+export const noSize = (o, D = coreD) => (sizesOld(D) || o.t >= D.next ? '' : 'Size not recorded');
 
 /** {n, cap} of one offering; either may be null. null when neither is known. Enrollment in the coming term is never final, so it is not given. */
 export function sizeOf(o, D = coreD) {

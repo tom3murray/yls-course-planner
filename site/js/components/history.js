@@ -1,7 +1,7 @@
 // The record of a course at a glance, and the choice that hangs on it: one row for each school year since our records begin, Fall on the left and Spring on the right.
 // A semester shows who taught it and how many enrolled, or says that it was not offered. The same view stands on the course page, in the list's pane and in the sheet of My plan.
 import { h, icon } from '../lib/dom.js';
-import { lastName, seasonOf } from '../lib/format.js';
+import { shortName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesEnd, sizesLoaded, sizesOld, smallGroup } from '../lib/sizes.js';
 import { counted, noneSince, notIn, record, recordOf, SIDES, windowOf, word } from '../lib/record.js';
 import { MISSING, missingIn } from '../lib/dates.js';
@@ -22,7 +22,7 @@ export function historyOf(g, D) {
 }
 const people = (o, hope) => { // one or two in full, a clinic's team by last name
   const l = o.prof; if (!l.length) return 'Professor not posted';
-  return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), h(n === hope ? 'mark' : 'span', l.length > 2 ? lastName(n) : n)]);
+  return l.flatMap((n, i) => [i > 0 && (i === l.length - 1 ? ' and ' : ', '), h(n === hope ? 'mark' : 'span', l.length > 2 ? shortName(n) : n)]);
 };
 const unsized = (t) => sizesLoaded() && !(sizesOld() && t > sizesEnd()); // after the last term we have sizes for, one note says it for all (sizesNote)
 const unfolded = new Set(); // the long lists of sections that are open, since the table is drawn again when enrollment arrives

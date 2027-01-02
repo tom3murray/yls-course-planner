@@ -41,9 +41,7 @@
   "Nothing in the list so far.",
   "Profile on law.yale.edu",
   "Show all {}",
-  "Show classes before {}",
-  "Student evaluations: {}",
-  "none that we know of."
+  "Show classes before {}"
  ],
  "a shared plan": [
   "A copy of these classes is yours to change, and {} stays as it is.",
@@ -405,7 +403,6 @@
   ", including this one",
   ", or join its waitlist",
   ", then add it{}.{}",
-  ", with {}",
   "Also with {}, {}",
   "At most 40% get Honors",
   "At most 40% get Honors if more than 15 enroll{}",
@@ -419,11 +416,12 @@
   "Credit/fail: you pass or fail, without a grade",
   "Enrolled last time",
   "Find another class at this time",
-  "First listed in {}",
+  "First listed {}in {}",
+  "{}, and did not run",
+  "Earlier called {}",
   "Look for free seats on YLS:Courses.",
   "No limit on Honors",
   "Open in YLS:Courses",
-  "Past enrollment not known",
   "Put it on your list. {} chooses.",
   "Put this class on your list.",
   "Put this class on your list. Seats are limited.",
@@ -449,16 +447,12 @@
   "on your {}",
   "the last {} {}{}",
   "the last {}{}",
-  "the {} {} since it began",
+  "the {} {} {}",
   "{} earlier on the course page",
-  "{} enrolled last time ({}{})",
-  "{} enrolled when {} last taught it ({})",
-  "{} since it began",
   "{} {} on your list.",
   "{}, on {}{}",
   "{}no limit on Honors",
-  "{}{} in all",
-  "{}{} since it began"
+  "{}{} in all"
  ],
  "the window of a course": [
   "For {}: {}.{}",
@@ -649,7 +643,7 @@
   "professor {} of 5",
   "workload {} of 5",
   "workload {} out of 5",
-  "{} may not be posted yet.",
+  "Student evaluations: {} may not be posted yet.",
   "{} percent recommend",
   "{}: evaluations of {} on Yale’s site, opens in a new tab"
  ],
@@ -1004,7 +998,7 @@
  "not seen by the test: lib/record.js": [
   "Did not run in the one {} on record",
   "No class on record",
-  "No {}{} since it began",
+  "No {}{} {}",
   "Ran in its one {} so far",
   "Ran in the one {} on record"
  ],
@@ -1272,7 +1266,7 @@
   "Past days and times",
   "Remove filter: {}",
   "See all {} that fit my schedule",
-  "Teaches {} in {}. See all",
+  "Teaches in {}. See all",
   "These do not say how to enroll",
   "These might match, but our record does not say",
   "at no set time",

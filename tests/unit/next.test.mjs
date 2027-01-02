@@ -112,12 +112,12 @@ test('another class at this time meets when the class does and fits the rest', (
 
 test('enrollment and the Honors cap in one line, with no more than the record supports', () => {
   const past = (n, x = {}) => ({ n, term: '202601', prof: ['Ann Lee'], sameProf: true, was: '', newer: null, ...x }), c = (x, last) => curve(o({ crn: '1', ...x }), { last });
-  assert.deepEqual(c({ hl: 1 }, past(34)), { short: 'At most 40% get Honors', text: '34 enrolled last time (Spring 2026). At most 40% get Honors.' });
-  assert.deepEqual(c({}, past(34)), { short: 'Probably at most 40% get Honors', text: '34 enrolled last time (Spring 2026). At most 40% get Honors if more than 15 enroll again.' });
-  assert.deepEqual(c({ cap: 12 }, past(7)), { short: 'Usually no limit on Honors', text: '7 enrolled last time (Spring 2026). Usually no limit on Honors, confirm on YLS:Courses.' });
+  assert.deepEqual(c({ hl: 1 }, past(34)), { short: 'At most 40% get Honors', text: '34 enrolled in Spring 2026. At most 40% get Honors.' });
+  assert.deepEqual(c({}, past(34)), { short: 'Probably at most 40% get Honors', text: '34 enrolled in Spring 2026. At most 40% get Honors if more than 15 enroll again.' });
+  assert.deepEqual(c({ cap: 12 }, past(7)), { short: 'Usually no limit on Honors', text: '7 enrolled in Spring 2026. Usually no limit on Honors, confirm on YLS:Courses.' });
   assert.equal(c({}, past(13)).short, 'At most 40% get Honors if over 15 enroll', 'many seats, so one small year promises nothing'); assert.equal(c({}, past(40, { was: 'a larger class' })).short, 'At most 40% get Honors if over 15 enroll');
-  assert.equal(curve(o({ crn: '1', cap: 12 }), { none: 'No past enrollment' }).text, 'No past enrollment. Usually no limit on Honors, confirm on YLS:Courses.'); assert.equal(c({ cap: 12 }).text, 'Usually no limit on Honors, confirm on YLS:Courses.'); assert.match(c({}, past(20, { sameProf: false })).text, /^20 enrolled last time \(Spring 2026, with Lee\)\./);
-  assert.match(c({}, past(73, { newer: past(58) })).text, /^73 enrolled when Lee last taught it \(Spring 2026\)\./); assert.equal(c({ gm: 3 }, past(25)).short, 'Credit/fail'); assert.equal(c({ hl: 3 }, past(25)).short, 'No limit on Honors');
+  assert.equal(curve(o({ crn: '1', cap: 12 }), { none: 'Size not recorded' }).text, 'Size not recorded. Usually no limit on Honors, confirm on YLS:Courses.'); assert.equal(c({ cap: 12 }).text, 'Usually no limit on Honors, confirm on YLS:Courses.'); assert.match(c({}, past(20, { sameProf: false })).text, /^20 enrolled in Spring 2026 with Lee\./);
+  assert.match(c({}, past(73, { newer: past(58) })).text, /^73 enrolled in Spring 2026 with Lee\./); assert.equal(c({ gm: 3 }, past(25)).short, 'Credit/fail'); assert.equal(c({ hl: 3 }, past(25)).short, 'No limit on Honors');
 });
 
 test('a clinic with its fieldwork is one line, with both halves added up', () => {

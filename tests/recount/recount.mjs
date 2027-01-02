@@ -73,7 +73,7 @@ const uniq = (l) => [...new Set(l)];
 
 /** One course: {key, classes: its own, all: with those of the class it was divided from, terms, first, fall, spring, people, lately, sizes}. */
 function course(key, own, whole, terms) {
-  const start = own[0].t, all = [...(whole ?? []).filter((c) => c.t < start), ...own], ran = uniq(all.map((c) => c.t)), first = ran[0];
+  const start = own[0].t, all = [...(whole ?? []).filter((c) => c.t < start), ...own], ran = uniq(all.filter((c) => c.n !== 0).map((c) => c.t)), first = all[0].t; // a class that nobody took was listed and did not run
   const teachers = new Map(); for (const c of own) for (const n of c.people) push(teachers, n, c.t);
   return { key, classes: own, all, terms: ran, first, fall: season('fall', ran, first, terms), spring: season('spring', ran, first, terms), people: new Map([...teachers].map(([n, l]) => [n, uniq(l)])) };
 }
@@ -96,7 +96,7 @@ export function season(name, ran, first, terms) {
 export function taughtLately(R, c, name) {
   const window = c[name].window, here = R.here ??= new Set([...R.classes.values()].filter((x) => x.t >= (R.sure.slice(-4)[0] ?? '')).flatMap((x) => x.people));
   if (!c[name].ran.length) return []; // a term whose list still grows proves no absence, and whoever it names for the course is named
-  const more = R.terms.filter((t) => !R.sure.includes(t) && seasonOf(t) === name), by = new Map(); for (const x of c.all) if (window.includes(x.t) || more.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
+  const more = R.terms.filter((t) => !R.sure.includes(t) && seasonOf(t) === name), by = new Map(); for (const x of c.all) if (x.n !== 0) if (window.includes(x.t) || more.includes(x.t)) for (const n of x.people) if (here.has(n) && !NOBODY.test(n)) push(by, n, x);
   return [...by].map(([who, l]) => ({ name: who, terms: uniq(l.map((x) => x.t)).reverse(), onlyFirst: l.every((x) => x.first) })).sort((a, b) => b.terms[0].localeCompare(a.terms[0]) || a.name.localeCompare(b.name));
 }
 /** Class sizes we know, each with its term, newest first: [{t, n}]. */
