@@ -4,7 +4,7 @@
 import { cleanCredit, migrate } from './store.js';
 
 // All of these are far above anything real. They only stop a file or a link that was made to fill the memory or the storage, or to keep the browser busy.
-const MAX_TEXT = 2e7, MAX_LINK_TEXT = 1e6, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200, MAX_ROWS = 100, MAX_TERMS = 40, MAX_ROOM = 300, MAX_LISTS = 20; // LINK_TEXT: a link unpacked. ROWS: of one term. ROOM: "Want to take". LISTS: schedules of a term, versions of the plan
+const MAX_TEXT = 2e7, MAX_LINK_TEXT = 1e6, MAX_SHARE = 60000, MAX_BACKUP = 150000, MAX_CLASSES = 200, MAX_ROWS = 100, MAX_TERMS = 40, MAX_ROOM = 300, MAX_LISTS = 60; // LINK_TEXT: a link unpacked. ROWS: of one term. ROOM: "Want to take". LISTS: schedules of a term, versions of the plan
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const moment = (x) => Number.isFinite(x) && x > 1.7e12 && x < 4.1e12; // when a copy was last changed. A link or file from before January 2027 does not say. Never compared with this device's clock, which may be the one that is wrong
 const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);

@@ -1,7 +1,7 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
 import { h, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
-import { andList, DAYS, meets, units, termLabel, lastName, surnames, seasonOf, sep } from '../lib/format.js';
+import { ENROLL, andList, DAYS, meets, units, termLabel, lastName, surnames, seasonOf, sep } from '../lib/format.js';
 import { makeSearch, smallSays, subjectOf, norm, DOMAINS } from '../lib/search.js';
 import { timesControl, timeWords } from '../components/times.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, offOf, EARLIEST, LATEST } from '../lib/filters.js';
@@ -92,7 +92,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     ['size', 'Class size', 'two', sizeOpts],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['noexam', 'Paper'], ['cf', 'Credit/fail']]],
     ['req', 'Counts toward', 'set', Object.entries(COUNTS), 'Any requirement'],
-    ['en', 'How to enroll', 'set', [['open', 'Open to anyone'], ['limited', 'Limited seats'], ...(late ? [['permission', 'Only if you ask']] : [['permission', 'Needs the professor’s permission'], ['application', 'Application']])], 'Any way'], // once bidding is over nobody can apply any more, and one asks for every such class
+    ['en', 'How to enroll', 'set', [['open', ENROLL.open], ['limited', 'Limited seats'], ...(late ? [['permission', 'Only if you ask']] : [['permission', 'Needs the professor’s permission'], ['application', 'Application']])], 'Any way'], // once bidding is over nobody can apply any more, and one asks for every such class
     ['units', 'Units', 'set', [[1, '1 unit'], [2, '2 units'], [3, '3 units'], [4, '4 or more units']], 'Any number'],
   ] : [
     // In the order the owner chooses by. How regularly stands beside when, both answers in plain view.
@@ -140,7 +140,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     if (next && 'at' in patch) for (const r of drawnRows.values()) r.refresh(); // Swap or Add
     paint(); if ('q' in patch) { clearTimeout(later); later = setTimeout(address, 400); } else address();
   }
-  const FOOT = next ? { en: 'Open to anyone does not mean that a seat is free.' } : {};
+  const FOOT = next ? { en: 'Open enrollment does not mean that a seat is free.' } : {};
   const resort = () => { if (next) { mineFirst = new Set(mine()); kept.clash = clash = clashing(); } }; // a new list: my own classes stand on top of it
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
   // "Every or most years" and "Less often" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).

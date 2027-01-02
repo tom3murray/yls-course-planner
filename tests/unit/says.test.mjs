@@ -31,10 +31,15 @@ test('no answer names a street or a room, in any term', () => {
   const core = JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)));
   for (const t of new Set(core.offerings.map((o) => o.t))) for (const html of Object.values(JSON.parse(readFileSync(new URL(`../fixtures/desc-${t}.json`, import.meta.url))))) { assert.match(awayOf(html), /^(|usually meets away from the Law School|meets a \d+ to \d+ minute walk from the Law School)$/); assert.match(shortPapers(html), /^(|(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(, one each week|, during the term)?(, and an? (longer )?final (assignment|paper|project))?)$/); }
 });
+test('a due date, a take home exam and "one or two" papers are read right', () => {
+  for (const s of ['The writing assignment is due at the end of reading period.', 'Each student will write a research paper, which must be submitted by the end of the Fall term.']) assert.ok(saysDue(s), s);
+  assert.equal(shortPapers('Final exam and one or two short papers required.'), ''); assert.equal(shortPapers('Two short papers required.'), 'two');
+});
 test('the details say that a due date is not posted, once, beside what is missing of the exam', async () => {
   const { workLine } = await import('../../site/js/components/details.js');
   assert.equal(workLine({ ev: 'Paper Required' }, null, '', true), 'Paper. Not posted: when it is due');
   assert.equal(workLine({ ev: 'Multiple/Short Response Papers' }, null, 'This class will require 10 weekly reaction papers.', true), 'Short papers: ten, one each week');
+  assert.equal(workLine({ ev: 'Paper Required' }, null, 'About courts.', true), 'Paper. Not found in the description: when it is due'); assert.match(workLine({ ev: 'Exam Required' }, null, 'Research paper and take home exam required.', true), /The description says more about it/);
   const both = workLine({ ev: 'Exam with Paper Option', ex: { s: '2027-05-07' } }, null, '', true); assert.match(both, /Not posted: its length, open book or not, and when the paper is due$/); assert.equal(both.match(/Not posted/g).length, 1);
   assert.doesNotMatch(workLine({ ev: 'Paper Required' }, null, ''), /due/, 'a class that is over has no due date to wait for'); assert.doesNotMatch(workLine({ ev: 'Exam Required' }, null, '', true), /due/);
 });

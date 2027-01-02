@@ -39,9 +39,9 @@ export const textsOf = (o, texts, D) => `${texts[o.crn] ?? ''} ${texts[otherHalf
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 /** The same as a sentence about a course, for a page that is not about one class. '' when nothing is said. */
 export const timeLine = (html) => { const l = timeAsked(html); return l.length ? `Its latest description asks for ${l.join(' and ').replace(/ (?=[AP]M)/g, '\u00a0')}.` : ''; };
-/** Who may take a clinic and how much time it takes, as far as its description says: "Open only to JD students. Not posted: hours a week". Whether a year may take it is said to a student in their first spring. '' for one that goes on from another, whose way in says it, and for a class that is no clinic. */
+/** Who may take a clinic and how much time it takes, as far as its description says: "Open only to JD students. Not found in the description: hours a week". Whether a year may take it is said to a student in their first spring. '' for one that goes on from another, whose way in says it, and for a class that is no clinic. */
 export function clinicSays(o, html, state) {
   const text = plain(html); if (o.en !== 'clinic' || !text.trim() || gate(o, html).only || /^Advanced\b/.test(o.title) || /open only to (?:students|those)[^.]* (?:completed|were)/i.test(text)) return '';
-  const jd = sure(text).replace(/J\.\s?D\.?/g, 'JD').replace(/LL\.?M\.?/g, 'LLM'), m = /open (only )?to (JD (?:and|or) LLM|JD) students/i.exec(jd), year = /\b(?:first|second|third)[- ]year\b|\b[123]Ls?\b/i.test(jd), time = timeAsked(html), live = /clinic|fieldwork|practicum|externship/i.test(o.title);
-  return [m && `Open ${m[1] ?? ''}to ${m[2]} students`, !year && live && state && firstSpring(state, o.t) && MAY_BEGIN, ...time.map(cap), !time.length && live && 'Not posted: hours a week'].filter(Boolean).join('. ');
+  const jd = sure(text).replace(/J\.\s?D\.?/g, 'JD').replace(/LL\.?M\.?/g, 'LLM'), m = /open (only )?to (JD (?:and|or) LLM|JD) students/i.exec(jd), year = /\b(?:first|second|third|upper)[- ](?:years?|level|class)\b|\b[123]Ls?\b/i.test(text) /* a denial too: “not open to first-year students” */, time = timeAsked(html), live = /clinic|fieldwork|practicum|externship/i.test(o.title);
+  return [m && `Open ${m[1] ?? ''}to ${m[2]} students`, !year && live && state && firstSpring(state, o.t) && MAY_BEGIN, ...time.map(cap), !time.length && live && 'Not found in the description: hours a week'].filter(Boolean).join('. ');
 }

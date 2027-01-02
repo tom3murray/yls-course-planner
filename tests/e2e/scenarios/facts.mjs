@@ -55,8 +55,8 @@ export default {
       await p.locator('.plan-term', { hasText: 'Fall 2027' }).getByRole('button', { name: /^Add a course/ }).click(); await d.getByRole('searchbox').fill('immigrant rights'); const row = (text) => d.locator('li', { has: p.locator('.pick-name', { hasText: text }) });
       const irc = await row(/^Legal Assistance: Immigrant Rights Clinic$/).innerText(); assert.match(irc, /Needs the professor’s permission and an application/); assert.doesNotMatch(irc, /Bidding over/, 'that is about next semester');
       assert.match(await row(/^Worker and Immigrant Rights Advocacy Clinic$/).innerText(), /Yearlong, starts in spring/);
-      await s.goto('next/q=immigrant rights'); await p.getByRole('button', { name: 'Legal Assistance: Immigrant Rights Clinic', exact: true }).first().click(); await d.getByText(/Open to JD and LLM students\. .*Not posted: hours a week/).waitFor(); await p.keyboard.press('Escape');
-      await s.goto('course/contracts-i'); await p.locator('.course-lede', { hasText: 'assigned by the school' }).waitFor(); assert.match(await p.locator('main').innerText(), /assigned by the school/); assert.doesNotMatch(await p.locator('main').innerText(), /open to anyone/i);
+      await s.goto('next/q=immigrant rights'); await p.getByRole('button', { name: 'Legal Assistance: Immigrant Rights Clinic', exact: true }).first().click(); await d.getByText(/Open to JD and LLM students\. .*Not found in the description: hours a week/).waitFor(); await p.keyboard.press('Escape');
+      await s.goto('course/contracts-i'); await p.locator('.course-lede', { hasText: 'assigned by the school' }).waitFor(); assert.match(await p.locator('main').innerText(), /assigned by the school/); assert.doesNotMatch(await p.locator('main').innerText(), /open enrollment/i);
       await s.goto('course/federal-courts'); await p.locator('.course-secs').waitFor(); assert.match(await p.locator('.course-side').innerText(), /graded/); assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -65,6 +65,6 @@ export default {
     for (const width of [1440, 390]) { const s = await t.open({ width, height: 900, state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [walk, near, short].map((o) => o.crn) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } } }), p = s.page; await s.goto();
       const row = p.locator('.classes > li', { hasText: 'Reentry' }); await row.filter({ hasText: /Starts 10 minutes after Criminal Procedure/ }).waitFor(); assert.match(await row.innerText(), /a 10 to 15 minute walk from the Law School/); assert.doesNotMatch(await p.locator('main').innerText(), /Orange St/); assert.equal((await p.locator('.classes').innerText()).match(/minute walk/g).length, 1, 'once');
       await p.waitForLoadState('networkidle'); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(400); const [, a] = short.m.find(([, x, y]) => y - x === 50), b = p.locator(`[data-key$="/${a}"]`).first(); assert.match(await b.innerText(), /12:10/); assert.ok(await b.evaluate((e) => [...e.children].filter((x) => x.offsetHeight).every((x) => x.getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom + 1)), 'nothing is cut');
-      await row.locator('.offer-title').click(); await p.locator('dialog .offer-facts').getByText('4 seats in all, but the description says up to 6 students').waitFor(); assert.deepEqual(s.problems, []); await s.close(); }
+      await row.locator('.offer-title').click(); await p.locator('dialog .offer-facts').getByText('4 seats in all. The description says “The clinic may accept up to 6 students.”').waitFor(); assert.deepEqual(s.problems, []); await s.close(); }
   },
 };

@@ -1,4 +1,4 @@
-// What the catalog did not say, or said in new words, is never told as "no": no "no exam", no "open to anyone", no "1 paper".
+// What the catalog did not say, or said in new words, is never told as "no": no "no exam", no "open enrollment", no "1 paper".
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { workWords, meets, units, ENROLL } from '../../site/js/lib/format.js'; import { workFor, worksOfTerm } from '../../site/js/lib/usual.js'; import { wayIn } from '../../site/js/lib/bids.js'; import { entryWord } from '../../site/js/lib/catches.js'; import { freshnessOf, indexCore } from '../../site/js/lib/data.js';
 const T = '202701', cls = (x) => ({ t: T, crn: '1', g: 'g', title: 'G', prof: ['P'], u: 3, en: 'open', ev: 'Exam Required', req: [], m: [], gm: 1, hl: 0, ...x });

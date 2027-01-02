@@ -91,9 +91,9 @@ test('one asks a professor by name, and a waitlisted class never reads as if one
 });
 test('a clinic says who can take it and how much time it takes, only in the words of its description', () => {
   const o = (title) => ({ title, en: 'clinic', req: [], prof: [] }), at = (title, html) => clinicSays(o(title), html);
-  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), 'Open to JD and LLM students. Not posted: hours a week');
+  assert.equal(at('Immigrant Rights Clinic: Seminar', 'This clinic is open to JD and LLM students.'), 'Open to JD and LLM students. Not found in the description: hours a week');
   assert.equal(at('Housing Clinic: Seminar', 'Students are expected to devote at least 8 to 12 hours outside of class to their clients’ cases each week.'), 'At least 8 to 12 hours a week outside class');
-  assert.equal(at('Reentry Clinic', 'Open only to J.D. students.'), 'Open only to JD students. Not posted: hours a week');
+  assert.equal(at('Reentry Clinic', 'Open only to J.D. students.'), 'Open only to JD students. Not found in the description: hours a week');
   assert.doesNotMatch(at('Appellate Clinic', 'The course is open to second-year and third-year JD students.'), /limit by year/);
   for (const x of ['Advanced Housing Clinic']) assert.equal(at(x, 'Open only to JD students.'), ''); assert.equal(at('Housing Clinic', undefined), ''); assert.equal(clinicSays({ ...o('Evidence'), en: 'open' }, 'Open only to JD students.'), '');
 });

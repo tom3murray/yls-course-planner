@@ -1,13 +1,13 @@
 // One course: when can I take it, and with whom? Its one record has a row for each school year, every class in it with all its facts, with what it comes to on top.
 // Beside it is what one can do, under it what the course is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
-import { inMap, andList, meets, units, termLabel, seasonOf, workWords, ENROLL, catalogURL } from '../lib/format.js';
+import { inMap, andList, meets, units, termLabel, seasonOf, workWords, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
 import { countsLine } from '../components/reqs.js';
 import { honorsTerm } from '../components/term.js';
-import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepane.js';
+import { enrollWords, wayFact, rulesLine, seatsOf, usualOf } from '../components/coursepane.js';
 import { planButton, planWords } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
@@ -70,7 +70,7 @@ export async function mount(el, { D, store, params }) {
     !halfOf(g.id, D) && pairs.length > 0 && h('p', 'Taken together with: ', pairs.map((o, i) => [i ? ', ' : '', o.g === g.id ? 'its other section' : courseLink(D.group.get(o.g) ?? { id: o.g, title: o.title })])),
   ];
   const profLink = (n) => { const id = profId(n, D); return D.prof.has(id) ? h('a', { href: '#/prof/' + encodeURIComponent(id) }, n) : n; };
-  const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.gm !== 3 && gradeChoice(g.id, D, { term: o.t, crn: o.crn }), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : ['open', 'limited'].includes(o.en) && ENROLL[o.en].toLowerCase()].filter(Boolean).join(', ');
+  const about = (o) => [units(wholeOf(o, D)).replace('–', ' to '), otherHalf(o, D) && 'seminar and fieldwork', workWords(o) !== 'None' && workWords(o).toLowerCase(), o.gm !== 3 && gradeChoice(g.id, D, { term: o.t, crn: o.crn }), o.en === 'clinic' ? !otherHalf(o, D) && 'clinic' : wayFact(o)].filter(Boolean).join(', ');
   // What a class asks of a student beyond its own hours: a second term, or staying in it.
   const fixed = (o) => [g.yl && `${yearWords(g)}. ${yearUnits(g, D)}.`, rulesLine({ ...o, en: '' }, g, D), bothSay(o) && `${bothSay(o)}.`].filter(Boolean);
   let texts = null;

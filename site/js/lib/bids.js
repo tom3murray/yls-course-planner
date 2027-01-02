@@ -75,7 +75,7 @@ export function gate(o, html) {
 /** Whom to ask for a place, by name. We hold no addresses. */
 export const askWho = (o) => { const p = o.prof ?? []; return !p.length ? (o.en === 'clinic' ? 'the clinic' : 'the professor') : p.length < 3 ? p.join(' or ') : `${p[0]}, ${p[1]} or another of its professors`; };
 /** Does the description count coming to the first class when a place opens for someone on the waitlist? */
-export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => !spares(s, 'attend|come|go|count') && /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
+export const firstClass = (html) => plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/).some((s) => !spares(s, 'attend|come|go|count') && !/\bwelcome\b/i.test(s) && /\bwait[- ]?(?:list|ing list)/i.test(s) && /\bfirst[- ](?:day|class)\b/i.test(s));
 /** True once bidding is known to be over: from then on a class of this kind is a question to the clinic or the instructor, and no longer an application. */
 export const askNow = (term, today = yaleDay()) => isOver(phaseFor(term, today).id);
 /** Did the student take the first half of a yearlong course, or the clinic that an advanced one goes on from, in an earlier term? */
@@ -137,18 +137,4 @@ export function detectMaterials(text) {
   const at = Math.min(...hits.map((x) => x[1].index));
   const quote = part.slice(at).split(/[.;](\s|$)|,\s/)[0].split(/\s+/).slice(0, 8).join(' ');
   return { needs: hits.map((x) => x[0]), quote };
-}
-const ITEM = '(?:CV|r[eé]sum[eé]s?|statements?|paragraph|writing sample|transcript)\\b', ITEMS = new RegExp(ITEM, 'gi');
-const ASKS = new RegExp(`\\b(?:submit|upload|provide)\\s+(?:in a single document )?((?=(?:an?|one|their|your|at least|short|brief|statements)\\b).*?${ITEM}.*)$`, 'i'), KIND = { c: 'r', p: 's' }; // a CV is a resume, and a paragraph a statement
-/** What a class asks applicants for, in the words of its description: "a CV and a brief statement of interest". '' when it does not say. When it was due, and what a statement is to explain, are left to the description. */
-export function asksFor(html) {
-  const had = new Set(), out = [];
-  for (const s of plain(html).replace(/\bC\.\s?V\.?/g, 'CV').split(/(?<=[.!?:])\s+(?=[A-Z])/)) {
-    if (spares(s) || /^If\b|\balso send\b|graduate and professional/i.test(s)) continue;
-    const t = ASKS.exec(s.replace(/\(\d\) /g, ''))?.[1].replace(/ (?:explaining|describing|indicating|including|demonstrating|sharing|that explains)\b.*?(?=, as well as|$)/, '').replace(/ either (?=an? )/, ' ').replace(' (not more)', ''); if (!t) continue;
-    const all = [...t.matchAll(ITEMS)], last = all.at(-1), end = last.index + last[0].length, kinds = all.map((x) => x[0][0].toLowerCase()).map((k) => KIND[k] ?? k); if (kinds.every((k) => had.has(k))) continue; for (const k of kinds) had.add(k);
-    const more = /^(?: of (?:interest|no more than \d+ words|\d+ words))?(?: \([^)]*\b(?:pages?|words|maximum)\b[^)]*\))?(?: or an? [^,.;]*? experience)?/.exec(t.slice(end))[0]; // what still says what kind it is
-    out.push((t.slice(0, end) + more).replace(/\b(?:their|your) (?:resumes|CVs)\b/gi, 'a resume').replace(/\b(?:their|your) /g, 'a ').replace('a copy of a resume', 'a resume'));
-  }
-  return out.join(', and ');
 }
