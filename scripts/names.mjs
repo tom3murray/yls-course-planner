@@ -7,8 +7,8 @@ const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/\p{
 export const nameKey = (n) => join(plain(n)) || String(n ?? '');
 // A single letter between two longer words. A first name that is itself a letter ("A. J. Wasserstein") loses nothing.
 const INITIAL = /(?<=^|\s)(\p{L}[\p{L}\p{N}]+)((?:\s+\p{L}(?=\s))+)(?=\s+\p{L}{2})/gu, spaced = (n) => plain(n).replace(/['’‘ʼ`´-]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-/** The same without middle initials. It also reads a whole list of names. */
-export const bareKey = (n) => join(spaced(n).replace(INITIAL, '$1')) || nameKey(n);
+/** The same without middle initials. It also reads a whole list of names. In "Luis C.deBaca" the letter is part of the last name. */
+export const bareKey = (n) => join(spaced(String(n ?? '').replace(/(?<!\p{L})(\p{Lu})\.(?=\p{Ll}{2})/gu, '$1')).replace(INITIAL, '$1')) || nameKey(n);
 const akin = (a, b) => nameKey(a) === nameKey(b) || (bareKey(a) === bareKey(b) && [a, b].some((n) => nameKey(n) === bareKey(n)));
 /** Do two lists name the same people, however they are spelled? */
 export const sameNames = (a, b) => { if (a.length !== b.length) return false; const left = [...b]; return a.every((n) => { let i = left.findIndex((m) => nameKey(m) === nameKey(n)); if (i < 0) i = left.findIndex((m) => akin(m, n)); return i >= 0 && left.splice(i, 1).length > 0; }); };

@@ -62,3 +62,8 @@ test('a class size is never credited to someone who did not teach that class', (
   assert.deepEqual(say([o('203103', '1', []), now], { 203103: { 1: [27, 40] } }), ['Ibanez in 2032, 27 enrolled in 2031 when no professor was posted', '27 enrolled in 2031 when no professor was posted']);
   assert.deepEqual(say([o('203103', '1', []), o('203103', '2', ['Al Moss']), now], { 203103: { 1: [27, 40], 2: [20, 40] } })[1], '20 enrolled in 2031 with Moss'); assert.equal(say([o('203103', '1', ['Ines Ibanez']), now], { 203103: { 1: [27, 40] } })[1], '27 enrolled in 2031');
 });
+
+test('a letter that is part of the last name is no middle initial', () => {
+  const who = whoIsWho([{ t: '202503', name: 'Luis C.deBaca' }, { t: '202603', name: 'Luis A. C.deBaca' }]); assert.equal(who.get('Luis C.deBaca').name, 'Luis A. C.deBaca'); assert.equal(who.get('Luis C.deBaca'), who.get('Luis A. C.deBaca'));
+  assert.equal(whoIsWho([{ t: '202503', name: 'Ann Lee' }, { t: '202603', name: 'Ann B.Lee' }]).get('Ann Lee').name, 'Ann B.Lee', 'without a space it is still an initial');
+});

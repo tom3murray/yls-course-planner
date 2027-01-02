@@ -87,12 +87,11 @@ export function joinTerms(raws, aliases, listed = () => true) {
     }
   }
   // A name that is listed again after the course it led to, and is not that course: a title that was wrong for a day, or an old title that a new course took.
-  // A class without a description says nothing against it, while its number and its professors are the same: one empty field may not take the history of a course apart for good.
-  const silent = (was, nums, c) => (!words(c.desc).length || !words(was.c.desc).length) && nums.has(c.num) && alikeWho(was.c, c);
+  // But not a name that comes back with the number and the professor it had before it was renamed: that is the same course again, whatever a term does to its text (an empty description, or the one of its other season).
   const another = (a, b, names) => { // names: the ids that stand for a
-    let was = null; const nums = new Set();
+    let was = null; const nums = new Set(), before = [], again = (c) => before.some((y) => clean(c.num) !== '' && y.num === c.num && alikeWho(y, c));
     for (const t of terms) {
-      for (const x of t.rows) if (was && names.has(x.own) && !silent(was, nums, x.c) && !isSame({ id: b, ...was, nums }, { id: x.own, t, c: x.c })) return true;
+      for (const x of t.rows) if (!was && names.has(x.own)) before.push(x.c); else if (was && names.has(x.own) && !again(x.c) && !isSame({ id: b, ...was, nums }, { id: x.own, t, c: x.c })) return true;
       for (const x of t.rows) if (!names.has(x.own) && follow(x.own) === b) { was = { t, c: x.c }; nums.add(x.c.num); }
     }
     return false;
