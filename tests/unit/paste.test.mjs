@@ -47,3 +47,9 @@ test('every title of a term, as a transcript would print it, finds its own cours
   assert.deepEqual(miss, []);
 });
 test('a huge paste is read quickly', () => { const t0 = cpu(); read(Array.from({ length: 20000 }, (_, i) => `lorem${i} ipsum dolor sit amet${i} consectetur`).join('\n')); assert.ok(cpu() - t0 < 10000); }); // a page full of words that are no classes is given up early; the limit leaves room for a busy machine
+test('a class without credit is not taken, and a line without a code is not lost', () => {
+  const r = read('Fall 2025\nLAW 20448 Federal Courts 4.00 W\nLAW 20307 Family Law 3.00 F\nSpring 2025\nLAW 21277 Evidence 4.00 H Stephen Carter\nLAW 20331 Corporate Taxation 0.00 INC\nLAW 21763 Antitrust NC 0.00\nSupervised Research 2.00 CR');
+  assert.deepEqual(got(r), ['202501 evidence']); assert.deepEqual(r.left.map((x) => x.why), ['Withdrawn', 'Failed', 'Incomplete', 'No credit', 'Not listed in Spring 2025']); assert.equal(r.left.at(-1).text, 'Supervised Research');
+  const c = read('Fall 2025\nLAW\n20448\nFederal Courts\n4.00\nW\nLAW\n20307\nFamily Law\n3.00\nP\nSupervised Research\n2.00\nCR'); assert.deepEqual(got(c), ['202503 family-law']); assert.equal(c.found[0].u, 3); assert.deepEqual(c.left.map((x) => `${x.text}: ${x.why}`), ['Federal Courts: Withdrawn', 'Supervised Research: Not listed in Fall 2025']);
+  assert.deepEqual(got(read('Spring 2025\nEvidence - W\nIP, 4 units, Credit/Fail')), ['202501 intellectual-property']); assert.deepEqual(got(read('Spring 2025\nLAW 21277 Evidence 4.00 Graded H\nLAW 21277 Evidence 4.00 Credit Fail')), ['202501 evidence']);
+});
