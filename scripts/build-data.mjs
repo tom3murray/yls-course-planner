@@ -73,7 +73,7 @@ for (const r of raws) {
   const also = (e) => (Array.isArray(e.also) ? e.also : []).map((x) => mendExam({ ...x, crn: e.crn })).filter((x) => x?.start > '2000').map((x) => { const { s, at = null, ...rest } = exam(x); return [s, at, rest]; }); // earlier exams of the class: [day, minute, the rest]. examsOf() in site/js/lib/schedule.js reads them
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = nameOf(c), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = nameOf(c), e = ex.get(c.crn), odd = c.odd ?? [], own = ownDates(c.desc);
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),

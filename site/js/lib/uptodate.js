@@ -1,7 +1,7 @@
 // Tells an open page when a newer course list or a newer version of the site is out. app.js loads it once the page is up, or when the worker has news.
 // A page left open compares the coming term with the server itself: private windows have no worker, and on a first visit the worker does not know the page's list.
 import { h, announce } from './dom.js';
-import { D, loadJSON } from './data.js';
+import { D, askTime, loadJSON } from './data.js';
 
 /** What the server lists for the coming term at this moment: Map(crn -> title), null where that is another term by now. A page left open asks before it calls a class gone. */
 export const newest = async (term) => { const l = await loadJSON('next.json?now'); return l.next === term ? new Map(l.offerings.filter((o) => o.t === term).map((o) => [o.crn, o.title])) : null; };
@@ -23,6 +23,7 @@ export function watch({ sw, inUse, renew }) {
   const look = async () => {
     if (document.visibilityState !== 'visible' || Math.abs(Date.now() - checked) < 15 * 60e3) return;
     checked = Date.now(); sw?.controller?.postMessage({ type: 'check' });
+    await askTime(); // the clock may have been put right while the page was open
     try { const now = await loadJSON('next.json?now'); if (D && now.builtAt !== D.builtAt) await news(facts(now) === facts(D) ? 'checked' : 'data', now.next === D.next ? 'data' : now.next); } catch (e) { console.warn(e); } // offline: next time
   };
   document.addEventListener('visibilitychange', look); setInterval(look, 36e5);

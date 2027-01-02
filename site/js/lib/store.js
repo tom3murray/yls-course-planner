@@ -1,5 +1,5 @@
 // The student's own data, only in this browser. Every change goes through update().
-import { inMap, nextTermCode, seasonOf, termLabel } from './format.js';
+import { clock, inMap, nextTermCode, seasonOf, termLabel } from './format.js';
 import { bidsOver, termOver } from './dates.js';
 import { assignTones } from './tones.js';
 export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
@@ -219,7 +219,7 @@ const save = () => {
   fresh(); if (locked()) return tell('store-newer'); // fresh: another tab saved during this very change
   try { if (bad) { stash(UNREAD, bad, put); bad = null; } const text = dump(mem); put(KEY, text); seen = text; base = snap(); if (failed) { failed = false; tell('store-ok'); } } catch { failed = true; tell('store-full'); }
 };
-const commit = (what) => { if (!locked() && !/^(cat|ren|ch|ne|sh|su|term)/.test(what)) try { localStorage.setItem(AT, Date.now()); } catch {} save(); emit(what); };
+const commit = (what) => { if (!locked() && !/^(cat|ren|ch|ne|sh|su|term)/.test(what)) try { localStorage.setItem(AT, clock()); } catch {} save(); emit(what); };
 export const snap = () => JSON.stringify(norm(mem));
 
 // ---- undo: takes back only what one change did. Anything edited later stays.
