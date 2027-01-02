@@ -75,3 +75,16 @@ test('a first-year student who puts many electives in the first term keeps the u
   const units = (l) => audit(me({ profile: { start: Y, grad: '203001' }, plan: { [Y]: l.map((g) => ({ g })) } }), D).items.find((i) => i.id === 'units'), all = (i) => i.have + i.planned;
   assert.deepEqual([[], six.slice(0, 2), six].map((l) => all(units(l))), [17, 17, 17]); assert.equal(all(units(['contracts', ...six.slice(0, 5)])), 19, 'a list with the assigned courses is taken as it stands');
 });
+test('two versions of a plan: what waits for a section next semester, and how work is graded, are differences too', async () => {
+  const { planRows } = await lib('components/compareplans.js'), D = site(Y, [O(Y, '1', 'a'), O(Y, '2', 'a'), O(Y, '3', 'b')]), s = (plan) => me({ profile: { start: '202503', grad: '202901' }, plan }), same = (p, q, t) => planRows([s(p), s(q)], D).find((r) => r.id === t).same; on('2027-07-15');
+  assert.deepEqual([same({ [Y]: [{ g: 'a' }] }, {}, Y), same({ [Y]: [{ g: 'a' }] }, { [Y]: [{ g: 'a' }] }, Y)], [false, true]);
+  const paper = (gr) => ({ [Z]: [{ g: null, custom: 'Supervised research', kind: 'research', u: 2, ...(gr && { gr }) }] }); assert.deepEqual([same(paper('g'), paper('cf'), Z), same(paper('g'), paper('g'), Z)], [false, true]);
+});
+test('before bidding, who taught a course is counted over the same falls as how often it ran', async () => {
+  const { recent } = await lib('lib/usual.js'), falls = ['202303', '202403', '202503', '202603', Y], off = [...falls.map((t, i) => O(t, String(i), 'a')), ...['202401', '202501', '202601', X].map((t) => O(t, '9', 'b'))], D = site(Y, off), g = D.group.get('a');
+  for (const day of ['2027-06-20', '2027-09-20']) { on(day); const d = indexCore({ ...D, terms: D.terms, offerings: off, groups: [...D.group.values()].map(({ id, title }) => ({ id, title })), profs: [], next: Y }), c = d.group.get('a'); assert.deepEqual([c.record.fall.terms, recent(c, 'fall', d).map((o) => o.t)], [falls.slice(1), falls.slice(1)], day); }
+});
+test('a class planned after graduation does not go on the schedule', () => {
+  const D = site(Z, [O(Y, '1', 'a'), O(Z, '2', 'b')]), put = (grad) => { open(me({ profile: { start: '202503', grad }, plan: { [Z]: [{ g: 'b' }] } }), D); on('2027-11-01'); S.update('plan', (x) => N.settle(x, D)); return S.get().sched[Z]?.list?.flatMap((l) => l.picks) ?? []; };
+  assert.deepEqual([put('202801'), put('202703')], [['2'], []]);
+});

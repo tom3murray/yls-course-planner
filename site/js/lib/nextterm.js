@@ -19,7 +19,7 @@ export function writeNext(s, D, list) { // call inside store.update
 }
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
-  if (!s.plan[D.next]?.length || P.isAway(s, D.next) || s.sched[D.next]?.done) return; // done: this page has an older course list, and the term is over
+  if (!s.plan[D.next]?.length || P.isAway(s, D.next) || (s.profile.start && !P.termCodes(s, D).includes(D.next)) || s.sched[D.next]?.done) return; // done: this page has an older course list, and the term is over
   writeNext(s, D, readNext(s, D));
 }
 export const entriesOf = (s, term, D) => (term === D.next && !P.isAway(s, term) ? readNext(s, D) : P.effectiveTerm(s, term, D).entries);
