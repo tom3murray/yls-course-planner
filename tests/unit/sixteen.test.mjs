@@ -18,7 +18,7 @@ test('income tax is found under a title that does not begin with it', () => {
 });
 test('a class on the schedule under an unknown label is asked about, not overlooked', () => {
   const c = core(), o = c.offerings.find((x) => x.t === N && x.u === 3 && !x.req.length && !x.pair && !x.yl && !x.hid && x.m.length); o.unk = ['pr']; const E = indexCore(c), i = (x) => audit(x, E).items.find((y) => y.id === 'pr');
-  const on = i(me({ sched: { [N]: sched(o.crn) } })), off = i(me()); assert.equal(on.status, 'short'); assert.equal(missing(on), `Ask if ${on.newLabel} counts. Yale gives it a label we do not know`); assert.equal(off.newLabel, undefined); assert.doesNotMatch(missing(off) ?? '', /label/);
+  const on = i(me({ sched: { [N]: sched(o.crn) } })), off = i(me()); assert.equal(on.status, 'short'); assert.equal(missing(on), `Ask if ${on.newLabel} counts. We could not read Yale’s label for it`); assert.equal(off.newLabel, undefined); assert.doesNotMatch(missing(off) ?? '', /label/);
 });
 test('the credit/fail window says when Yale has changed the rules', async () => {
   const { ruleNews } = await lib('lib/dates.js'); assert.equal(doubtWords('202503'), ''); Object.assign(ruleNews, { more: { since: '2026-12-01' } }); assert.match(doubtWords('202503'), /^Yale has changed/); Object.assign(ruleNews, { more: undefined });
