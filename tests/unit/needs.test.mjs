@@ -123,6 +123,15 @@ test('who took Criminal Law in the first term is sent to Torts, as My plan says,
     assert.match(say(at()), /the one of Criminal Law and Torts that you have not taken/); assert.match(say(at('torts-and-regulation-i')), /still need .*Criminal Law/);
   } finally { Object.assign(came, was); S.useCatalog(D); }
 });
+test('what is said of a finished plan, of fewer papers, and of a dropped cross-cultural rule', async () => {
+  const { useDegree } = await import('../../site/js/lib/degree.js'), { clinicRule } = await import('../../site/js/lib/requirements.js'), { creditFail } = await import('../../site/js/lib/rules.js'), { came } = await import('../../site/js/lib/dates.js'), was = came.degree, file = { numbers: {}, dropped: [], added: [], year: 2026 };
+  const credit = { crim: true, pr: true, ccc: true, saw: true, sp: true, exp: 6, asOf: '202603', units: 84, graded: 60 }, grad = make([], { profile: { start: '202303', grad: '202603', joint: false, credit }, plan: { 202603: [{ g: 'evid' }] } });
+  assert.match(creditFail({ status: 'done', have: 54, planned: 13, need: 51 }).long, /^You have taken 54 units graded/);
+  try {
+    useDegree(file); assert.equal(audit(grad, D).headline.text, 'Your courses cover the degree.'); const s = make([], { profile: L2, plan: { 202601: past[202601], 202603: past[202603] } }); assert.ok(audit(s, D).items.some((i) => i.id === 'writingdeadline')); const clinic = D.groups.find((g) => /clinic/i.test(g.title));
+    useDegree({ ...file, dropped: [['sp', '202303'], ['ccc', '202303']] }); assert.ok(!audit(s, D).items.some((i) => i.id === 'writingdeadline'), 'one paper has no first one'); if (clinic) assert.equal(clinicRule([clinic.id], X, s, D), '');
+  } finally { came.degree = was; }
+});
 test('nobody is sent to look for a class that counts when YLS tags none', async () => {
   const bare = indexCore({ next: X, terms: D.terms.map(({ code }) => ({ code })), offerings: offerings.map((o) => (o.t === X ? { ...o, req: o.req.filter((r) => !['pr', 'exp', 'ccc'].includes(r)) } : o)), groups: D.groups.map((g) => ({ id: g.id, title: g.title, offered: g.off.map((o) => o.id) })), profs: [] }), { gaps } = await import('../../site/js/lib/requirements.js');
   const s = make(['admin'], { profile: L2, plan: { 202601: past[202601], 202603: [{ g: 'evid' }] } }), ids = ['pr', 'exp', 'ccc'], items = reqsView(s, bare).items.filter((i) => ids.includes(i.id));
