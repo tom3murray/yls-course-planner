@@ -83,11 +83,14 @@ export function missing(i) {
 export const ALSO = { ...ONE_OF, ccc: 'cross-cultural competency', crim: 'the criminal law requirement', torts: 'the Torts requirement' };
 // One course meets one of the four in ONE_OF, and cross-cultural competency or a required course besides.
 export const bothOf = (l) => { const one = l.filter((i) => ONE_OF[i.id]).map((i) => ALSO[i.id]), too = l.filter((i) => !ONE_OF[i.id]).map((i) => ALSO[i.id]); return [one.join(' or '), andList(too)].filter(Boolean).join(one.length > 1 ? ', and ' : ' and '); };
-/** What a course counts for, as a fact about it: "Counts for experiential units", "May count for ..." when it did not every time, or ''. It is the same before and after the course or the requirement is planned, and only what is done needs no more.
+/** What a course counts for, as a fact about it: "Counts for experiential units. May count for cross-cultural competency", or ''. Counts: every class of its last two terms did (steady). May: some class of the last four terms it ran did. It is the same before and after the course or the requirement is planned, and only what is done needs no more.
  *  xs: resolve() of the course, or of both halves of a clinic. items: of reqsView(). */
 export function countsFor(xs, items, D) {
-  const l = items.filter((i) => ['crim', 'torts', 'pr', 'exp', 'ccc'].includes(i.id) && i.status !== 'done' && !i.missed && xs.some(fitsFor(i))); if (!l.length) return '';
-  return `${l.every((i) => !['pr', 'exp', 'ccc'].includes(i.id) || xs.some((x) => x.g && D.group.has(x.g) && steady(D.group.get(x.g), i.id))) ? 'Counts' : 'May count'} for ${bothOf(l)}`;
+  const TAGS = ['pr', 'exp', 'ccc'], open = items.filter((i) => ['crim', 'torts', ...TAGS].includes(i.id) && i.status !== 'done' && !i.missed), of = xs.filter((x) => x.g && D.group.has(x.g)).map((x) => ({ x, g: D.group.get(x.g) }));
+  const some = (i) => TAGS.includes(i.id) && of.some(({ x, g }) => { const ran = [...new Set(g.off.map((o) => o.t))].sort().slice(-4); return (i.id !== 'pr' || x.hi >= RULES.pr) && g.off.some((o) => ran.includes(o.t) && o.req.includes(i.id)); });
+  const sure = open.filter((i) => xs.some(fitsFor(i)) && (!TAGS.includes(i.id) || of.some(({ g }) => steady(g, i.id)))), may = open.filter((i) => !sure.includes(i) && (xs.some(fitsFor(i)) || some(i)));
+  const either = sure.some((i) => ONE_OF[i.id]) && may.some((i) => ONE_OF[i.id]), too = may.filter((i) => !ONE_OF[i.id]); // one course meets one of pr and exp, so what it may count for as well is "instead"
+  return [sure.length && `Counts for ${bothOf(sure)}`, may.length && `May count for ${either ? `${bothOf(may.filter((i) => !too.includes(i)))} instead of ${ALSO[sure.find((i) => ONE_OF[i.id]).id]}${too.length ? `, and for ${bothOf(too)}` : ''}` : bothOf(may)}`].filter(Boolean).join('. ');
 }
 // Does a course count for a requirement? The same facts that lib/requirements.js reads.
 const has = (k) => (x) => x.req.includes(k), paper = (id) => (x) => ['yes', 'some'].includes(x.write?.[id].v) && x.gm !== 3 && x.kind !== 'outside' && (x.year ?? x.hi) >= RULES[id], isGraded = (x) => (x.gm === 1 || x.gm === 2) && x.kind !== 'outside';
