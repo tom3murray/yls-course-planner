@@ -15,7 +15,7 @@ const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'f
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
 function entry(e, own) { // own: the student's own backup, kept whole. Else for someone else: what they are to see and nothing more
-  if (!isObj(e)) return null; if (own) return mine(e); if (e.ask) return null; // `ask`: planned for a term that has begun, and not said to be taken
+  if (!isObj(e)) return null; if (own) return mine(e); if (e.ask) return null; // `ask`: planned for a term that has begun, and not said to be taken. In a link it stands apart (asked), because an older page would show it as taken
   const out = {};
   if (gid(e.g)) out.g = e.g;
   if (crn(e.crn)) out.crn = e.crn;
@@ -41,6 +41,8 @@ export function cleanPlan(plan, own) {
   return out;
 }
 
+const asked = (plan) => cleanPlan(Object.fromEntries(Object.entries(isObj(plan) ? plan : {}).map(([t, l]) => [t, Array.isArray(l) ? l.filter((e) => e?.ask).map(({ ask, ...e }) => e) : []])));
+
 // What the checklist needs besides the courses. Nothing else of the profile is read. undefined when there is nothing to say.
 const CREDIT = ['units', 'exp', 'graded', 'crim', 'pr', 'saw', 'sp', 'ccc', 'asOf'];
 function facts(p) {
@@ -60,9 +62,11 @@ const day = (x) => typeof x === 'string' && /^20\d\d-[01]\d-[0-3]\d$/.test(x) &&
 const named = (l, crns) => { const x = isObj(l) ? Object.entries(l).filter(([c, g]) => crns.includes(c) && gid(g)) : []; return x.length ? Object.fromEntries(x) : undefined; };
 function pack(o) {
   if (o.kind === 'schedule') { const p = written(o.paper, o.crns), ids = named(o.ids, o.crns), a = ['s', o.term, o.crns, o.name ?? '', by(o.by), chosen(o.units, o.crns) ?? 0, p.length ? p : 0, day(o.on) ? o.on : 0, ids ? o.crns.map((c) => ids[c] ?? 0) : 0]; while (a.length > 4 && !a.at(-1)) a.pop(); return a; }
+  const rows = (plan) => Object.fromEntries(Object.entries(plan).map(([t, l]) => [t, l.map(row)])), open = o.kind === 'plan' ? rows(asked(o.plan)) : {};
+  if (Object.keys(open).length) { const a = pack({ ...o, plan: cleanPlan(o.plan) }); for (const x of ['', 0, 0, '', 0].slice(a.length - 4)) a.push(x); return [...a, open]; }
   if (o.kind === 'plan' && day(o.on)) { const a = pack({ ...o, on: '' }); for (const x of ['', 0, 0, ''].slice(a.length - 4)) a.push(x); return [...a, o.on]; }
   if (o.kind === 'plan' && by(o.by)) { const a = pack({ ...o, by: '' }); for (const x of ['', 0, 0].slice(a.length - 4)) a.push(x); return [...a, by(o.by)]; }
-  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, Object.fromEntries(Object.entries(cleanPlan(o.plan)).map(([t, l]) => [t, l.map(row)])), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
+  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, rows(cleanPlan(o.plan)), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT, ...(o.at ? [o.at] : [])];
   throw new Error('Unknown kind of link');
 }
@@ -76,7 +80,8 @@ function unpack(a) {
   if (a[0] === 'p') {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
-    const plan = cleanPlan(raw), room = (Array.isArray(a[6]) ? a[6] : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
+    const plan = cleanPlan(raw), open = isObj(a[9]) ? cleanPlan(Object.fromEntries(Object.entries(a[9]).map(([t, l]) => [t, unrow(l)]))) : {}; for (const t in open) plan[t] = [...(plan[t] ?? []), ...open[t].map((e) => ({ ...e, ask: 1 }))];
+    const room = (Array.isArray(a[6]) ? a[6] : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
     return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }) } : null;
   }
   if (a[0] === 'b') { if (later(a[1], a[2])) return NEWER; const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }

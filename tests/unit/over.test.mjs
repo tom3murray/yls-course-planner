@@ -42,7 +42,7 @@ test('the date of the first paper has passed when it has, whichever term is plan
 test('until bidding opens, a course that is missing from the new term is not listed yet, and nobody is told to move it', () => {
   for (const [next, early, later] of [['202703', '2027-06-05', '2027-07-01'], ['202801', '2027-10-15', '2027-10-25']]) { const ran = ['202303', '202401', '202403', '202501', '202503', '202601'], off = [...ran.map((t, i) => O(t, '5' + i, 'mine')), O(next, '3', 'later')];
     on(early); let D = site(next, off), c = P.conflict('mine', next, null, D, [nextTermCode(next), nextTermCode(nextTermCode(next))], blank()); assert.deepEqual([c.short, c.better], ['Not listed yet', null]); assert.ok(!D.covered.includes(next)); assert.equal(dependsOn({ g: 'mine' }, next, blank(), D).text, 'Not listed yet');
-    on(later); D = site(next, off); c = P.conflict('mine', next, null, D, [], blank()); assert.match(c.short, /^Not listed in /); assert.ok(D.covered.includes(next)); }
+    on(later); D = site(next, off); c = P.conflict('mine', next, null, D, [], blank()); assert.equal(c.short, 'Not in the list so far'); assert.ok(D.covered.includes(next)); }
 });
 test('a shared plan: a term that had begun is its owner’s record, one that was only planned then counts for nothing', async () => {
   globalThis.matchMedia ??= () => ({ matches: false }); const { readPlan } = await import('../../site/js/views/shared.js'), D = site('202801', [O('202701', '1', 'a'), O('202703', '2', 'b'), O('202801', '3', 'c')]), plan = { 202603: [{ g: 'a' }], 202701: [{ g: 'a', crn: '1' }], 202703: [{ g: 'b', crn: '2' }], 202801: [{ g: 'c', crn: '3' }] };

@@ -1,15 +1,16 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, finishAll, follow, get, plansOf } from './store.js';
+import { AT, catalog, changedAt, finishAll, follow, get, plansOf } from './store.js';
 import { date, dayIn } from './format.js';
 
+export { changedAt };
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-/** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
-export function today(s, D, next = D.next) {
+/** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. at: when the copy was last changed. */
+export function today(s, D, next = D.next, at = 0) {
   follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
-  finishAll(s, D, next);
+  finishAll(s, D, next, at);
   return s;
 }
 const sorted = (o) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -26,11 +27,9 @@ export function sumOf(s) {
   const all = more.some((l) => l.flat().length) ? text + JSON.stringify(more) : text;
   return hash(all);
 }
-const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z')));
+const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z', changedAt())));
 /** how: 'link' or 'file' made here, 'got' loaded here. then: the numbers this copy will have as its semesters end one by one, when the site records what was taken. That is no change of the student's. */
 export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
-/** When the student last changed something in this browser, as a number, or 0 when that is not known. It travels with a copy, so that two copies can say which is newer. */
-export const changedAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
 /** What is here now is a copy that came from elsewhere, last changed at that time. */
 export const setChanged = (at) => { try { at ? localStorage.setItem(AT, at) : localStorage.removeItem(AT); } catch { /* as above */ } };
 /** What is here is no longer what was loaded. */

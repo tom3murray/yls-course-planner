@@ -59,7 +59,7 @@ The site does not forecast. For each course and each of fall and spring it says 
 | `year` | A yearlong course that starts in the other season, or has no second term in the plan | "Starts in fall" |
 | none, a plain note | Some, or new | "Ran 2 of the last 4 falls" |
 
-**Every other year.** A course of every other year reads "Some falls (2 of 4)", with the years in its window. We do not say which year it may skip: of courses with that pattern, those not due ran more often than those due.
+**Every other year.** A course of every other year reads "Some falls (2 of the last 4)", with the years in its window. We do not say which year it may skip: of courses with that pattern, those not due ran more often than those due.
 
 ### Courses that stopped
 `gone` in the record: no class in the last four school years. Long-term Courses lists them last, under "Not offered in the last four years", and leaves them out of every count. A search still finds them. "Usually" on a course page speaks of the last four terms in which it ran.

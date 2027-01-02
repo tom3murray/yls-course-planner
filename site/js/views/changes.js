@@ -2,7 +2,7 @@
 import { h, icon, linkIn, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
 import { stageLine, SEATS } from '../lib/bids.js';
-import { filling } from '../lib/planops.js';
+import { notListed } from '../lib/planops.js';
 import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
@@ -60,7 +60,7 @@ export async function mount(el, { D, store }) {
       h('dl.changes-watch',
         on.length > 0 && line(`${still} your ${has.scheds > 1 ? `${has.scheds} schedules` : 'schedule'}`, names(on)),
         plan.length > 0 && line(mine.length ? 'Also in your plan' : 'In your plan', names(plan)),
-        absent.length > 0 && line(`In your plan, not ${filling(D.next, D) ? 'listed yet' : `offered in ${term}`}`, names(absent)),
+        absent.length > 0 && line(`In your plan, ${notListed(D.next).replace(/^./, (x) => x.toLowerCase())}`, names(absent)),
         next && line('Next date', next), notice && line(...notice)),
       notes,
       any && h('p.muted', `We send no email. A number on the “Catalog changes” tab means news for you${absent.length ? `, also when a course of your plan is added to ${term}` : ''}.`));

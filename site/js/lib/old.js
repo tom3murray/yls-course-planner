@@ -19,3 +19,8 @@ export async function loadOld(D, ids, terms = []) {
   try { D.old = readOld(await loadJSON('old-courses.json')); } catch (e) { console.warn(e); }
   if (D.past) { const u = new Map(D.past.off.map((o) => [o.g, o.u])); D.old = new Map([...(D.old ?? []), ...D.past.groups.map((g) => [g.id, { title: g.title, u: u.get(g.id) }])]); }
 }
+/** Gives every course of these ids a name, also one that no list has any more, such as a class that was listed for a few weeks and then canceled: from the record of old courses, or else from its id, which spells the title. Only for what a student saved: an address may hold anything. */
+export async function nameAll(D, ids, terms) {
+  await loadOld(D, ids, terms); const lost = ids.filter((g) => g && !D.group.has(g) && !D.old?.has(g));
+  if (lost.length) for (const [g, x] of readOld(Object.fromEntries(lost.map((g) => [g, 0])))) (D.old ??= new Map()).set(g, x);
+}

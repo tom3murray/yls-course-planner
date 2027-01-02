@@ -1,6 +1,7 @@
 // The one quiet line on the Schedule page: the year while it is not known, then what is due this term, and only then what the degree needs over the years. Pure, no DOM.
 import { audit, dueNow, gradedGap, unitsToCome } from './requirements.js';
 import { confirmed } from './waiting.js';
+import { missingIn } from './dates.js';
 import { classChoices, offeringOf, readNext, sections, titleOf, isAway, filling, totalUnits, maxUnits, HIGH } from './planops.js';
 import { termsOf } from './store.js';
 import { sound } from './catches.js';
@@ -26,7 +27,7 @@ function loose(state, D) {
   if (isAway(state, D.next)) return []; const l = readNext(state, D).filter((e) => e.g && D.group.has(e.g) && !offeringOf(e, D.next, D)), pick = l.filter((e) => sections(e.g, D.next, D).length), gone = l.filter((e) => !pick.includes(e)), it = (x) => (x.length > 1 ? 'them' : 'it');
   const own = readNext(state, D).filter((e) => !e.g), extra = totalUnits(own, D.next, D), lo = totalUnits(pick, D.next, D), hi = maxUnits(pick, D.next, D), out = pick.map((e, i) => ({ before: i ? ' and of ' : 'Choose a section of ', text: titleOf(e, D), href: `#/course/${encodeURIComponent(e.g)}` })); if (pick.length) out.push({ before: `. My plan already counts ${pick.length > 1 ? 'their' : 'its'} ${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}.` });
   if (extra && totalUnits(readNext(state, D), D.next, D) > HIGH) out.push({ before: `${pick.length ? ' ' : ''}My plan also counts ${n(extra, 'unit')} of ${andList(own.map((e) => titleOf(e, D)))}.` });
-  if (gone.length) out.push({ before: `${pick.length ? ' ' : ''}${andList(gone.map((e) => titleOf(e, D)))} ${gone.length > 1 ? 'are' : 'is'} not ${filling(D.next, D) ? 'listed yet.' : 'offered this term. '}` }, ...(filling(D.next, D) ? [] : [{ before: '', text: `Move ${it(gone)} in My plan`, href: '#/plan' }, { before: '.' }]));
+  if (gone.length) out.push({ before: `${pick.length ? ' ' : ''}${andList(gone.map((e) => titleOf(e, D)))} ${gone.length > 1 ? 'are' : 'is'} ${{ yet: 'not listed yet.', sofar: 'not in the list so far. ', never: 'not offered this term. ' }[missingIn(D.next)]}` }, ...(filling(D.next, D) ? [] : [{ before: '', text: `Move ${it(gone)} in My plan`, href: '#/plan' }, { before: '.' }]));
   return out;
 }
 const row = (l, lead, end) => l.map((x, i) => ({ ...x, before: i ? (i === l.length - 1 ? ' and ' : ', ') : lead })).concat(l.length ? { before: end } : []);

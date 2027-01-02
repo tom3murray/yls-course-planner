@@ -2,7 +2,7 @@ import { h, announce, dialog, toast, icon } from '../lib/dom.js';
 import { termLabel, date, time, brief, andList, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
-import { ROOM, roomOf } from '../lib/planops.js';
+import { ROOM, askedIn, roomOf } from '../lib/planops.js';
 import { changedAt, markCopy } from '../lib/copied.js';
 import { datesFor } from '../lib/bids.js';
 import { eitherWay, mustWrite } from '../lib/exams.js';
@@ -88,9 +88,10 @@ export async function openShare({ D, store, kind, term }) {
     const x = schedOf(term, s); if (shownScheds(term, s).length > 1) which = schedLabel(term, undefined, s);
     obj = { kind, term, crns: list.map((o) => o.crn), ids: Object.fromEntries(list.map((o) => [o.crn, o.g])), name: x.list[x.active]?.name ?? '', paper: x.list[x.active]?.paper, units: Object.fromEntries(withUnits(list, s.plan[term]).flatMap((o, i) => (o === list[i] ? [] : [[o.crn, o.u]]))) };
   } else {
-    const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class first, then share.');
+    const own = get(), plan = { ...s.plan }; for (const t of new Set([...Object.keys(own.plan), ...Object.keys(own.sched)])) { const l = askedIn(own, t, D); if (l.length) plan[t] = [...(plan[t] ?? []).filter((e) => !e.ask), ...l.map((e) => ({ ...e, ask: 1 }))]; } // what was only planned for a term that has begun goes along as just that
+    const room = roomOf(s, D); if (!room.length && !Object.values(plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan, name: alt, profile: s.profile, room };
   }
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), preview = (url) => url + '/preview', see = h('a', { href: preview(first), target: '_blank', rel: 'noopener' }, 'See what they see');

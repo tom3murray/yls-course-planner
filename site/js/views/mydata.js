@@ -60,9 +60,9 @@ export async function mount(el, { D, store, params }) {
   const name = (text) => { title.textContent = text ?? 'New device or backup'; document.title = `${title.textContent} · YLS Course Planner`; for (const x of rest.children) x.hidden = !!text && x !== kept; if (!text) { mountIn(incoming); drawMove(); } }; // text: a link has arrived, and nothing else asks for attention
   const say = (slot, text) => mountIn(slot, h('p.tag.warn.data-wrap', { role: 'alert' }, text));
 
-  const ready = (raw) => today(store.migrate(raw), D), newer = (what) => `${what} was made with a newer version of this site. Nothing has changed here. Reload this page, then try again.`;
+  const ready = (raw, at) => today(store.migrate(raw), D, undefined, at), newer = (what) => `${what} was made with a newer version of this site. Nothing has changed here. Reload this page, then try again.`;
   function drawKept() {
-    const b = before(), old = b && ready(b.state), has = b && holds(old, D);
+    const b = before(), old = b && ready(b.state, b.at), has = b && holds(old, D);
     mountIn(kept, has && [h('h2', 'What was here before'), h('p', `Kept on this device since ${dayOf(b.saved) || 'you loaded something else'}: ${has}. Bringing it back puts it in place of what is here now, which is then kept the same way.`),
       h('button.btn', { type: 'button', onClick: () => { load(old, 'This is what was here before.', b.at, { back: true }); name(); title.tabIndex = -1; title.focus({ preventScroll: true }); } }, 'Bring it back')]);
   }
@@ -75,7 +75,7 @@ export async function mount(el, { D, store, params }) {
   }
   // The same question for a link and for a file: which copy is newer, and what only one of them has. The main button is the one that costs nothing.
   function offer(slot, { state: raw, at, saved }, from, after, loaded) {
-    const state = ready(raw), now = store.get(), has = holds(state, D) || (!isBlank(state, store) && 'your settings'), mine = holds(now, D), it = from.slice(3).replace(/^your/, 'the').replace(/^this/, 'the'); if (!has) { after?.(); return say(slot, `${from} is nothing yet, so there is nothing to load.`); }
+    const state = ready(raw, at), now = store.get(), has = holds(state, D) || (!isBlank(state, store) && 'your settings'), mine = holds(now, D), it = from.slice(3).replace(/^your/, 'the').replace(/^this/, 'the'); if (!has) { after?.(); return say(slot, `${from} is nothing yet, so there is nothing to load.`); }
     if (mine && sumOf(state) === sumOf(now)) return loaded ? loaded(true) : mountIn(slot, h('p', { role: 'status' }, 'This device already has everything in that backup.'));
     const clock = Date.now() + 864e5, sure = (x) => x > 0 && x < clock && clock > Date.parse(D.checkedAt); // a time still to come, or a clock behind the course list, is wrong, so it may not say which copy is newer
     const here = changedAt(), gone = mine ? lacks(now, state, D) : [], more = mine ? lacks(state, now, D) : [], by = at ?? Date.parse(saved), last = (x, word = 'Last changed') => (x > 0 && x < Math.max(clock, Date.parse(D.checkedAt) + 864e5) ? h('div', `${word} ${moment(x)}.`) : '');

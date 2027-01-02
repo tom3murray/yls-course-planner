@@ -50,11 +50,11 @@ test('what another plan held for the term is asked there, and one answer holds i
   begin(['22034']); S.update('x', (s) => { s.plans.list.push({ id: 'Two', name: 'Two', plan: { [X]: [{ g: 'two' }] } }); s.plan[X] = [{ g: 'two' }]; }); roll(); const other = () => S.plansOf().list[1].plan[X].map((e) => [e.g, !!e.ask]);
   assert.deepEqual(other(), [['b', false], ['two', true]]); reply([{ g: 'two' }], false); assert.deepEqual(other(), [['b', false]]);
 });
-test('a class that left the catalog is remembered by its course, and does not turn into another section', () => {
+test('a class that left the catalog is remembered by its course and asked about, and does not turn into another section', () => {
   begin(['22034', '22100']); const gone = catalog(X, ['22034', '22100']); S.useCatalog(gone); plan((l) => { l.push({ custom: 'Journal', u: 1 }); });
-  assert.deepEqual(S.picksOf(X).sort(), ['22034', '22100'], 'the other section was not chosen for them'); const E = catalog(Y, ['22034', '22100']); assert.deepEqual(roll(E), ['b', 'two']);
+  assert.deepEqual(S.picksOf(X).sort(), ['22034', '22100'], 'the other section was not chosen for them'); const E = catalog(Y, ['22034', '22100']); assert.deepEqual([roll(E), asked()], [[], ['Journal', 'b', 'two']], 'canceled, so nobody took it');
   begin(['22100', '22034']); plan((l) => { l.find((e) => e.g === 'two').tag = 'sp'; }); S.useCatalog(gone); S.update('x', (s) => N.settle(s, gone)); S.togglePick(X, '22100'); // "Remove it"
-  assert.deepEqual(N.readNext(S.get(), gone).map((e) => e.g).filter((g) => g === 'two'), []); assert.deepEqual(roll(E), ['b']);
+  assert.deepEqual(N.readNext(S.get(), gone).map((e) => e.g).filter((g) => g === 'two'), []); assert.deepEqual([roll(E), asked()], [[], ['b']]);
 });
 test('a whole term leaving the catalog keeps the record', () => { begin(['22034', '22000']); const all = catalog(Y), E = indexCore({ next: Y, terms: [T(Y)], offerings: all.offerings.filter((o) => o.t === Y).map((o) => ({ ...o })), profs: [], groups: all.groups.map(({ id, title }) => ({ id, title, offered: id === 'later' ? [`${Y}-30001`] : [] })) }); assert.deepEqual(roll(E), ['b', 'c']); });
 test('after the term, the record is the student’s to edit and old picks do not return', () => {

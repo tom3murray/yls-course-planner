@@ -106,7 +106,7 @@ export const VISIT_IF = 'Counts only if the dean agrees';
 export function dependsOn(e, term, state, D) {
   if (e?.kind === 'visit' && term >= D.next) return { k: 'in', text: VISIT_IF };
   if (!e?.g || term < D.next || !D.group.has(e.g) || (term === state.profile.start && !isTransfer(state))) return null;
-  if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: notListed(term, D) };
+  if (term === D.next && !offeringOf(e, term, D)) return sections(e.g, term, D).length ? { k: 'section', text: 'Choose a section' } : { k: 'no', text: notListed(term) };
   if (state.bids?.[term]?.status?.[e.crn] === 'wait') return { k: 'in', text: 'Waitlisted' };
   const o = listingOf(e, term, D); if (state.bids?.[term]?.status?.[e.crn] === 'in') return null; // the student has a seat
   const began = startOf(state, e.g, term, D); if (began) { const a = began < D.next ? null : dependsOn(effectiveTerm(state, began, D).entries.find((x) => x.g && canonical(x.g, D) === canonical(e.g, D)), began, state, D); return a && { ...a, text: '', first: a.text }; } // the second term rests on the first, whose card says it
@@ -136,7 +136,7 @@ function unsureText(i, state, D, backup) {
   const ready = live.every((x) => x.k !== 'section'), best = [...live].sort((a, b) => RISK[a.k] - RISK[b.k]), fits_ = (...x) => x.every(Boolean) && sure + x.reduce((n, y) => n + y.u, 0) >= i.need, one = best.find((x) => fits_(x)), two = !one && best.flatMap((x, k) => best.slice(k + 1).map((y) => [x, y])).find((x) => fits_(...x));
   const set = one ? [one] : two || [], say = (k, a, z) => { const l = set.filter((x) => x.k === k).map((x) => x.t); return l.length && `${a}${l.join(' and ')}${z(l.length)}`; }, names = ready && set.length > 0 && [say('run', '', (n) => (n > 1 ? ' run' : ' runs')), say('in', 'you get into ', () => '')].filter(Boolean), long = names && !i.ask ? `This ${set.every((x) => all - x.u < i.need) ? 'counts only' : 'is enough'} if ${names.join(' and ')}.` : '', as = (text) => ({ text, long });
   if (on > 1 && !i.ask && ready && sure + live.reduce((n, x) => n + x.u, 0) >= i.need) return names ? { text: `Planned, if ${names.join(' and ')}`, long, named: true } : { text: `Planned, but ${l.length} of these courses are not certain`, long: `${l.length} of these courses are not certain, and the others make ${un(sure)}.` };
-  const k = ['no', 'section', 'run', 'in'].find((k) => weak.some((x) => x.k === k)); if (k === 'no') return as(notListed(D.next, D)); if (k === 'section') return as('Choose a section');
+  const k = ['no', 'section', 'run', 'in'].find((k) => weak.some((x) => x.k === k)); if (k === 'no') return as(notListed(D.next)); if (k === 'section') return as('Choose a section');
   const late = k === 'in' ? weak.filter((x) => x.late) : []; if (late.length && i.have + i.planned - late.reduce((n, { c }) => n + c.u, 0) < i.need) return as(late[0].text || late[0].first); // the words of its card, because nobody gets in by applying now
   if (k) ifs.unshift(k === 'run' ? 'the course runs' : 'you get in'); return ifs.length ? as(`Planned, if ${ifs.join(' and ')}`) : null;
 }
