@@ -28,6 +28,7 @@ import { stageLine, SEATS } from '../lib/bids.js';
 import { PLAN_ONLY } from '../lib/waiting.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
 import { miniWeek } from '../components/suggest.js';
+import { noteUndo } from '../lib/planundo.js';
 
 // Weekday gaps of an hour or more, 8:30 AM to 6:30 PM, when neither list has class.
 function freeTime(list) {
@@ -193,7 +194,7 @@ function plan(el, { D, store: own_, data, mark }) {
       listed_ = copyRoom(s); fill(s, to);
     });
     const did = `${added ? `Added ${added} ${added === 1 ? 'course' : 'courses'} to your plan.` : ''}${listed(listed_)}${copied(to)}`.trim();
-    toast(did || 'Your plan already has all of these.', did ? { label: 'Undo', onClick: () => { undo(); back(); } } : undefined); show();
+    toast(did || 'Your plan already has all of these.', did ? { label: 'Undo', onClick: () => { undo(); back(); } } : undefined); show(); if (did) noteUndo('Copied the shared plan', undo);
   };
   // A version of its own gets their later terms and their "Want to take". Finished terms and next semester belong to the student and are the same in every version.
   const intoNew = () => {
