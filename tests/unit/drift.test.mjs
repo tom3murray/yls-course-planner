@@ -88,3 +88,13 @@ test('a class planned after graduation does not go on the schedule', () => {
   const D = site(Z, [O(Y, '1', 'a'), O(Z, '2', 'b')]), put = (grad) => { open(me({ profile: { start: '202503', grad }, plan: { [Z]: [{ g: 'b' }] } }), D); on('2027-11-01'); S.update('plan', (x) => N.settle(x, D)); return S.get().sched[Z]?.list?.flatMap((l) => l.picks) ?? []; };
   assert.deepEqual([put('202801'), put('202703')], [['2'], []]);
 });
+test('going back after a switch of versions brings back what the other version planned for next semester', async () => {
+  const V = await lib('lib/plans.js'), before = site(X, [O(X, '10001', 'x')]), D = site(Y, [O(X, '10001', 'x'), O(Y, '10002', 'a'), O(Y, '10003', 'b')]), g = () => (S.get().plan[Y] ?? []).map((e) => e.g), want = () => P.roomOf(S.get(), D).map((e) => e.g);
+  on('2027-05-10'); open(me({ profile: { start: '202503', grad: '202901' }, plan: { [Y]: [{ g: 'a' }] } }), before); V.addPlan('Plan B', (s) => { s.plan = { [Y]: [{ g: 'b' }] }; });
+  on('2027-06-21'); S.useCatalog(D); S.update('next semester', (x) => N.settle(x, D)); const other = S.get().plans.list.findIndex((x, i) => i !== S.get().plans.active), home = S.get().plans.active, undo = V.setActivePlan(other);
+  assert.deepEqual([g(), want()], [[], ['a']]); undo(); assert.equal(S.get().plans.active, home); V.setActivePlan(other); assert.deepEqual(want(), ['a']);
+});
+test('a yearlong course keeps the units of each term when its first term becomes the next semester', () => {
+  const off = [O(X, '10001', 'x'), O(Y, '10002', 'long', { yl: 1, u: 1, u2: 2 })], D = site(Y, off, {}), g = D.group.get('long'); g.yl = { u: 3, from: 'fall' };
+  for (const [a, b] of [[1, 2], [2, 1]]) { on('2027-06-21'); open(me({ profile: { start: '202503', grad: '202901' }, plan: { [Y]: [{ g: 'long', u: a }], [Z]: [{ g: 'long', u: b }] } }), D); S.update('next semester', (x) => N.settle(x, D)); assert.deepEqual([P.effectiveTerm(S.get(), Y, D).entries[0].u, S.get().plan[Z][0].u], [a, b]); }
+});
