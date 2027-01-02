@@ -103,7 +103,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, paper: data.paper, look: preview, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (preview) lookOnly(table); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
   const head = h('div.next-acts'), bare = !store.schedOf(term).list.some((x) => x.picks.length);
   const lines = (l) => asLines(l, D).map((o) => (l.some((y) => y !== o && otherHalf(o, D) === y) ? wholeOf(o, D) : o)); // a clinic with its fieldwork is one class
-  const same = () => store.schedOf(term).list.findIndex((x) => key(x.picks) === this_);
+  const same = () => { const mark = store.get().bids[term]?.status ?? {}, all = key(list.map((o) => o.crn).filter((c) => mark[c] !== 'out')); return store.schedOf(term).list.findIndex((x) => x.picks.length && key(x.picks) === all); };
   const twin = same() >= 0; // the reader has just these classes: their own link, or a copy of it
   function drawActs() { // once it is among the student's own schedules, the way there takes the place of the copy
     const own = store.schedOf(term).list.some((x) => x.picks.length), vs = rival() >= 0 && h('button.btn', { type: 'button', onClick: compare }, 'Compare'), at = same(), had = head.contains(document.activeElement), some = taken && list.some((o) => store.picksOf(term).includes(o.crn));

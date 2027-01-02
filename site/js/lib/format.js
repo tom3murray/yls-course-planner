@@ -32,6 +32,7 @@ let minute, today; // a list asks for it hundreds of times at once
 export const yaleDay = (at = clock()) => { const k = Math.floor(at / 6e4); if (k !== minute) { today = dayIn(at, 'America/New_York'); minute = k; } return today; };
 export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[code.slice(4)] + ' ' + code.slice(0, 4));
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
+export const prevTerm = (c) => (c.endsWith('01') ? +c.slice(0, 4) - 1 + '03' : c.slice(0, 4) + '01');
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
 const DAY = { weekday: 'short', month: 'short', day: 'numeric' }, distant = (iso) => Math.abs(Date.parse(iso.slice(0, 10)) - Date.parse(yaleDay())) > 300 * 864e5; // such a day is never said without its year
 export const date = (iso, opt = DAY) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt.day && distant(iso) ? { ...opt, year: 'numeric' } : opt); };
