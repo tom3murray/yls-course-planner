@@ -178,7 +178,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const listed = (n) => (n ? ` ${n} ${n === 1 ? 'course' : 'courses'} joined your list “${P.ROOM}”.` : '');
   const own = () => Object.values(store.get().plan).some((l) => l.length) || store.picksOf(next).length > 0;
   // A schedule the reader has already for next semester stays as it is. Their classes of it go into an empty one beside it, as in intoNew.
-  const crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slots = () => store.schedOf(next).list, apart = () => store.picksOf(next).length > 0 && crns.length > 0, have = () => slots().some((x) => crns.every((c) => x.picks.includes(c)));
+  const crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slots = () => store.schedOf(next).list, apart = () => store.picksOf(next).length > 0 && crns.length > 0, have = () => slots().some((x) => crns.every((c) => x.picks.includes(c) || x.out?.includes(c)));
   const slot = () => slots().findIndex((x, i) => !x.picks.length && i !== store.schedOf(next).active), copied = (to) => (to >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, to)}.` : '');
   const fill = (s, to) => { if (to >= 0) { const x = (s.sched[next] ??= store.schedOf(next, s)); put(s, x.list[to], next, crns); } };
   // What a copy would bring: how many courses, how many of them next semester, how many for the list, and whether their next semester needs a schedule of its own.

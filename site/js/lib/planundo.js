@@ -2,7 +2,7 @@
 // a visit to another page and after a reload, and whether or not a message offered it. Each version of the plan has its own.
 // A change that something else has since built on or overtaken is no longer offered, because taking it back would do something else.
 import { undoSteps } from './dom.js';
-import { lastChange, plansOf, putBack, settledSince, snap, subscribe, takeBack } from './store.js';
+import { SILENT, lastChange, plansOf, putBack, settledSince, snap, subscribe, takeBack } from './store.js';
 import { termLabel } from './format.js';
 import { entriesOf } from './nextterm.js';
 import * as P from './planops.js';
@@ -29,7 +29,6 @@ export function wordsFor(was, now, D) {
 }
 
 const read = () => { try { const x = JSON.parse(sessionStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
-const SILENT = ['catalog', 'next semester', 'renamed courses']; // what the site tidies by itself
 /** While My plan is open. Returns what ends it. */
 export function keepUndo(D) {
   const kept = read(), idNow = () => { const p = plansOf(); return p.list[p.active].id; }, here = () => /^#\/plan\b/.test(location.hash);

@@ -116,14 +116,11 @@ export function finish(s, t, D) {
 }
 /** Was the record emptied by a tab with the code of before January 2, 2027? The schedule tells what was there. */
 const emptied = (s, t) => { const x = s.sched[t]; return !x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length); };
-/** Away only in the version on screen, and a class is marked In: the student was here. */
-const apart = (s, t) => isAway(s, t) && s.plans.list.some((p, i) => i !== s.plans.active && p.want?.dates && !p.want.dates.away?.includes(t)) && s.sched[t].list.some((l) => l.picks.some((c) => s.bids[t]?.status?.[c] === 'in'));
 /** Settles each term that is over once. next: where "over" ends. */
 export function finishAll(s, D, next = D.next) {
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
   for (const t of new Set([...Object.keys(s.sched), ...plans.flatMap(Object.keys)])) {
-    const x = s.sched[t]; if (t < next && x && !x.done && apart(s, t)) s.profile.away = s.profile.away.filter((y) => y !== t);
-    if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
+    const x = s.sched[t]; if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
     finish(s, t, D);
   }
 }
@@ -280,7 +277,7 @@ export function putBack(before, after, what, blind) { // made without the catalo
 function change(before, after, what) {
   let used = false; const blind = !cat;
   const back = () => { if (used) return; used = true; const i = hist.indexOf(back); if (i >= 0) hist.splice(i, 1); putBack(before, after, what, blind); };
-  back.was = before; back.now = after; hist.push(back); if (hist.length > 50) hist.shift(); return back;
+  Object.assign(back, { was: before, now: after, what }); hist.push(back); if (hist.length > 50) hist.shift(); return back;
 }
 /** Does a change reach the record of a finished term that is ahead on this page? but: one whose records are its own doing. */
 function rewrites(was, now, but) {
@@ -304,7 +301,9 @@ export function update(what, fn) {
   if (old && !failed && (what === 'renamed courses' || ended(after) > ended(before))) try { stash(SITE, old, (k, x) => localStorage.setItem(k, x)); } catch {}
   return back;
 }
-export const lastChange = () => hist.at(-1);
+export const lastChange = () => hist.findLast((x) => !SILENT.includes(x.what));
+/** What the site tidies by itself. */
+export const SILENT = ['catalog', 'next semester', 'renamed courses'];
 export const undo = () => { const b = hist.at(-1); b?.(); return !!b; };
 export const replaceAll = (state) => { fresh(); const before = snap(); mem = migrate(JSON.parse(JSON.stringify(state))); tend(mem); const back = change(before, snap(), 'import'); commit('import'); return back; };
 
