@@ -242,7 +242,7 @@
   "Labor and employment",
   "Legal practice and writing",
   "Name or class",
-  "No name or class matches. Try fewer letters.",
+  "No name or class since {} matches. Try fewer letters.",
   "Other classes in {}",
   "Property and housing",
   "Related classes in {}",

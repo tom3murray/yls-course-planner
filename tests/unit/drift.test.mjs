@@ -70,3 +70,8 @@ test('a term away: the Schedule says so, and what is saved there is no part of t
   const { openNeeds } = await lib('lib/needs.js'), D = site(Y, [O(Y, '10002', 'b'), O(Y, '10003', 'c')]), s = (away) => me({ profile: { start: '202603', grad: '202901', away }, plan: { [Y]: [{ g: 'b' }] } }), e = { t: Y, crn: '10002', g: 'b', kind: 'added' }; on('2027-07-15');
   const see = (x) => [matcher(x, D)(e), watched(x, D).plan.length, /^My plan says you are away in Fall 2027\./.test(openNeeds(x, D).map((p) => p.before + (p.text ?? '')).join(''))]; assert.deepEqual(see(s([])), ['plan', 1, false]); assert.deepEqual(see(s([Y])), [null, 0, true]);
 });
+test('a first-year student who puts many electives in the first term keeps the units that the school assigns', async () => {
+  const { audit } = await lib('lib/requirements.js'), six = ['a', 'b', 'c', 'd', 'e', 'f'], D = site(Y, [O(Y, '1', 'contracts', { req: ['first'], u: 4 }), ...six.map((g, i) => O(Y, String(10 + i), g))]); on('2027-07-10');
+  const units = (l) => audit(me({ profile: { start: Y, grad: '203001' }, plan: { [Y]: l.map((g) => ({ g })) } }), D).items.find((i) => i.id === 'units'), all = (i) => i.have + i.planned;
+  assert.deepEqual([[], six.slice(0, 2), six].map((l) => all(units(l))), [17, 17, 17]); assert.equal(all(units(['contracts', ...six.slice(0, 5)])), 19, 'a list with the assigned courses is taken as it stands');
+});

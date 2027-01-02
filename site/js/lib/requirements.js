@@ -232,7 +232,7 @@ export function audit(state, D) {
   // Older classes had other first-term courses. An older version of the plan filled in today's five for everyone.
   const C = cohort(transfer ? null : start, D), firstOnes = start && !transfer ? effectiveTerm(state, start, D).entries : [], stale = !transfer && wrongFirst(start, firstOnes);
   // First-term courses are fixed, so credit them when the student has not listed them. Transfers took theirs at another school.
-  const assumed = !!start && !transfer && !isAway(state, start) && (!byTerm.get(start)?.length || (stale && C.other === 'torts') || (!termOver(start) && sum(byTerm.get(start)) < C.first)); // until that term is over, the school's choice stands for it, whatever the student has added
+  const assumed = !!start && !transfer && !isAway(state, start) && (!byTerm.get(start)?.length || (stale && C.other === 'torts') || (!termOver(start) && (sum(byTerm.get(start)) < C.first || byTerm.get(start).every((x) => x.g && !x.req?.includes('first'))))); // until that term is over, the school's choice stands for it, whatever the student has added
   if (assumed) byTerm.set(start, [{ term: start, title: 'First-term required courses', u: C.first, hi: C.first, kind: 'class', req: [], gm: 3, assumed: true }]);
   // Fall 2024, and the student has not said yet which of the two it was: its units still count.
   else if (firstOnes.length && !stale && asksEither(start, firstOnes) && sum(byTerm.get(start)) + firstOf(start).u <= C.first) byTerm.get(start).push({ term: start, title: 'Criminal Law or Torts', u: firstOf(start).u, hi: firstOf(start).u, kind: 'class', req: ['first'], gm: 3 });
