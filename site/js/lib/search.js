@@ -5,7 +5,7 @@ import { descText } from './desc.js';
 import { gradeRecord } from './grading.js';
 import { countsFor, worksOf } from './longfilters.js';
 import { workFor } from './usual.js';
-import { COUNTS, counts, partOfCourse } from './filters.js';
+import { COUNTS, counts, inUnits, partOfCourse } from './filters.js';
 import { termLabel, workWords } from './format.js';
 import { smallGroup } from './sizes.js';
 import { record, recordOf as classesOf, share, SIDES } from './record.js';
@@ -27,7 +27,7 @@ const SHORTHAND = [
   ['con law|conlaw|con law 1|con law 2|con law i|con law ii', '^constitutional law|constitution', true, '^first amendment|equal protection|separation of powers|originalis|unitary executive'],
   ['fed courts|fedcourts|federal courts', '^federal courts|federal courts|federal jurisdiction', false, 'federal and state courts|habeas|rtsclaims|fifth circuit|aggregate litigation'],
   ['fed jur|fed juris', '^federal jurisdiction'],
-  ['fed income tax|fed income|fed tax|income tax|fit', '^federal income tax', true],
+  ['fed income tax|fed income|fed tax|income tax|fit', '\\bfederal income tax', true],
   ['tax', '^federal income tax|\\btax'],
   ['ip', '^intellectual property|intellectual property|patent|copyright|trademark|\\bip\\b', true, '\\barts? (law|and the lawyer|and artifacts)|fashion'],
   ['t and|t and e|trusts and estates|trusts|wills', '^wills|trusts? and estates|gift taxation|estate planning', true],
@@ -231,12 +231,12 @@ function initials(title) {
   return out;
 }
 // What the catalog itself says of a class: how it is finished and how it is graded. These words ask for that, and never for a description that has them. What is left of the search is looked for as always: "tax no exam".
-const FACTS = [['noexam', /\b(no|without( an?)?) (final )?(exams?|finals?)\b/g], ['cf', /(?<!\bnot? )\b(credit( or)? (no credit|fail)|pass fail|cr f|ungraded|not graded|no grades?)\b/g], ['graded', /\b(graded|for a grade|letter grades?|not? (credit|pass) fail)\b/g], ['exam', /(?<!\b(bar|oral|home|take) )\b(final )?exams?\b/g], ['paper', /(?<!\bno )\b(papers?|writing samples?)\b/g]];
+const FACTS = [...[['1', 'one'], ['2', 'two'], ['3', 'three'], ['4', 'four']].map(([n, w]) => [`u${n}`, new RegExp(`\\b(${n}|${w}) (units?|credits?)\\b`, 'g')]), ['noexam', /\b(no|without( an?)?) (final )?(exams?|finals?)\b/g], ['cf', /(?<!\bnot? )\b(credit( or)? (no credit|fail)|pass fail|cr f|ungraded|not graded|no grades?)\b/g], ['graded', /\b(graded|for a grade|letter grades?|not? (credit|pass) fail)\b/g], ['exam', /(?<!\b(bar|oral|home|take) )\b(final )?exams?\b/g], ['paper', /(?<!\bno )\b(papers?|writing samples?)\b/g]];
 const FACTLESS = /\b(class|classes|courses?|seminars?|only|and|or|with|a|an|but|that|has|have|is|are|grading|option)\b/g;
 /** -> {is: the facts a search asks for, rest: its other words}. */
 export function asks(q) { let rest = norm(q); const is = FACTS.flatMap(([k, re]) => { const t = rest.replace(re, ' '); if (t === rest) return []; rest = t; return [k]; }); return is.length ? { is, rest: rest.replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : { is, rest: q }; }
 // A kind of class or a requirement that the record holds, whether or not a title says so: the Refugee Assistance Project is a clinic.
-const RECORD = [['clinic', /\bclinics?\b/], ['exp', /\b(experiential|hands on)\b/], ['ccc', /\bcross cultural( competency)?\b/], ['small', /\b(?:(?:1ls?|first years?) )?small (?:groups?|sections?)\b/], ['first', /\b(1ls?|first years?)\b/]], recordOf = (q) => { const t = norm(q), x = !named(t) && RECORD.find(([, re]) => re.test(t)); return x ? { k: x[0], rest: t.replace(x[1], ' ').replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : null; };
+const RECORD = [['clinic', /\bclinics?\b/], ['exp', /\b(experiential|hands on)\b/], ['ccc', /\b(cross cultural( competency)?|ccc)\b/], ['small', /\b(?:(?:1ls?|first years?) )?small (?:groups?|sections?)\b/], ['first', /\b(1ls?|first years?)\b/]], recordOf = (q) => { const t = norm(q), x = !named(t) && RECORD.find(([, re]) => re.test(t)); return x ? { k: x[0], rest: t.replace(x[1], ' ').replace(FACTLESS, ' ').replace(/ +/g, ' ').trim() } : null; };
 /** What a small group is, for a page whose search asks for one and has none: nobody chooses one. '' for any other search. */
 export const smallSays = (q) => (recordOf(q)?.k === 'small' ? 'Small groups are first-year classes, and the school assigns them.' : '');
 // A workshop or a seminar whose title does not say so says it of itself: "this seminar", "taught jointly with the ... Workshop". One that only holds workshops is none.
@@ -424,6 +424,7 @@ export function makeSearch(D) {
   const blank = (q) => !norm(q), cut = (q) => String(q ?? '').slice(0, 200); // a pasted page is not a search, and must not freeze this one
   /** Does the record of a class, or of a course over the years, say this? 2 yes, 1 only if the student chooses so or not every time, 0 no. season: as "Add a course" says it, for 'fall', 'spring' or '' for either. */
   function holds(x, k, season) {
+    if (/^u\d$/.test(k)) return 2 * (x.off ? x.off.filter((o) => o.t === x.off.at(-1).t) : [x]).some((o) => inUnits(o, +k[1]));
     if (k === 'clinic') return 2 * (partOfCourse(x.title, x.off ?? [x]) === 1); if (k === 'small') return 2 * (x.off ?? [x]).some((o) => smallGroup(o, D)); if (k === 'first') return 2 * (x.off ?? [x]).some((o) => o.req.includes(k)); if (COUNTS[k]) return x.off ? { yes: 2, sometimes: 1, usually: 1 }[countsFor(x, k)] ?? 0 : 2 * counts(x, k);
     if (k === 'cf' || k === 'graded') { const v = x.off ? gradeRecord(x.id, D, { season }).v : x.gm === 3 ? 'cf' : 'graded'; return v === k ? 2 : +(v === 'some'); }
     const l = (!x.off ? [workWords(x)] : season == null ? worksOf(x) : [workFor(x, D, { season: season || undefined }).text || 'None']).map((w) => (/not stated/i.test(w) ? 0 : / with /.test(w) ? 1 : k === 'noexam' ? (/^exam or paper$/i.test(w) ? 1 : /exam/i.test(w) ? 0 : 2) : k === 'paper' && /^short/i.test(w) ? 1 : new RegExp(k, 'i').test(w) ? 2 : 0)); return l.every((v) => v === 2) ? 2 : +l.some(Boolean);
@@ -436,6 +437,7 @@ export function makeSearch(D) {
     const close = new Set(all.length ? all.filter((x) => (l.includes(x) ? far : rest ? near_[1] : far).has(x) || holds(x, k) < 2) : one); near_ = [q, close]; const out = all.length ? all : one; return [...out.filter((x) => !close.has(x)), ...out.filter((x) => close.has(x))];
   }
   function byFact(q, docs, search, season) {
+    const bare = q.replace(/\s+(in\s+)?(the\s+)?(fall|spring)(\s+\d{4})?\s*$/i, ''); if (bare !== q && !blank(bare)) { const l = byFact(bare, docs, search, season); near_ = [q, near_[1]]; return l; } // the page says which semester it lists
     const find = (q) => byRecord(q, docs, search), { is, rest } = asks(q); if (!is.length) return find(q);
     const all = rest ? find(rest) : every(docs);
     const close = new Set(rest ? near_[1] : []), l = all.filter((x) => { const v = Math.min(...is.map((k) => holds(x, k, season))); if (v === 1) close.add(x); return v > 0; });

@@ -70,6 +70,7 @@ export function countsLine(g, D) {
 // What an open requirement still lacks, in a few words: "6 more units", "One ethics course, 2 units or more".
 export function missing(i) {
   if (i.id === 'load') return i.many ?? ''; if (i.id === 'graded' && (i.unknown || i.free != null)) return creditFail(i).line; // one answer, in every state
+  if (i.newLabel && i.status === 'short') return `Ask if ${i.newLabel} counts. Yale gives it a label we do not know`;
   if (i.untagged) return `${i.id === 'exp' ? `${i.need - i.have - i.planned} more ${i.need - i.have - i.planned === 1 ? 'unit' : 'units'}. ` : ''}${NONE_NOW.slice(0, -1)}`;
   const n = i.have + i.planned, gap = i.need - n, more = `${gap} more ${i.id === 'terms' ? 'term' : i.added ? i.what.replace(/s$/, '') : 'unit'}${gap === 1 ? '' : 's'}${i.id === 'exp' ? ' of hands-on work' : ''}`;
   if (i.status === 'over') return `${n} units, only ${i.need} count`; if (i.status !== 'short') return '';

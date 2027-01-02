@@ -11,7 +11,7 @@ store.useCatalog(D);
 
 test('a yearlong clinic added and removed on the schedule brings and takes its second term, and Undo does both', () => {
   start(); const add = set([crn(SEM), crn(FLD)]); for (const g of [SEM, FLD]) assert.deepEqual(at(g), [F7], g); assert.match(add.also, /second term, Fall 2027, is in My plan/);
-  const out = set([]); for (const g of [SEM, FLD]) assert.deepEqual(at(g), [], g); assert.match(out.also, /second term, Fall 2027, left My plan too/);
+  const out = set([]); for (const g of [SEM, FLD]) assert.deepEqual(at(g), [], g); assert.match(out.also, /^The second term of .+, Fall 2027, left My plan too\.$/);
   out(); for (const g of [SEM, FLD]) assert.deepEqual(at(g), [F7], g); assert.equal(picks().length, 2); add(); assert.deepEqual([at(SEM), picks()], [[], []]);
 });
 test('every way off the schedule: one class for another, the other schedule, "Not in" and back', async () => {

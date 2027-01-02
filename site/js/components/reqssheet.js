@@ -2,8 +2,7 @@
 // My plan and a shared plan both print it. The screen has the checklist (components/reqs.js), and both read reqsView() and its words.
 import { h } from '../lib/dom.js';
 import { LOOK } from '../lib/rules.js';
-import { olderRules } from '../lib/degree.js';
-import { aboutHonors, ruleNews } from '../lib/dates.js';
+import { doubtWords } from '../lib/degree.js';
 import { andList, termLabel } from '../lib/format.js';
 import { effectiveTerm, isTucked, isVisit, roomOf, SEASONS, termCodes, yearsOf } from '../lib/planops.js';
 import { clinicKey, linedText, missing, nameOf, progress, reqsView } from './reqs.js';
@@ -35,11 +34,9 @@ function full(state, D) {
 }
 // What is open about a term at another law school (docs/REQUIREMENTS.md): the dean decides, and the Bulletin leaves the grading and the date of the first paper unsaid.
 const toSettle = (state, D, v) => termCodes(state, D).filter((t) => t >= D.next && isVisit(state, t)).map((t) => `Before ${termLabel(t)}, get the dean’s permission, ordinarily given only for significant personal hardship, and ask the registrar ${t === v.pen ? 'whether your first paper keeps its date and ' : ''}how the units are graded. `);
-/** What the screen says above the list when its rules may not be the student's (components/reqs.js), for whoever holds only the paper. */
-const doubt = (start) => (olderRules(start) ? `These are the rules of the ${olderRules(start)} Bulletin. Yours may differ. ` : ruleNews.more || ruleNews.changed.some((x) => !aboutHonors(x)) ? 'Yale has changed what it says about the degree, and this list does not know of it yet. ' : '');
 export function reqsSheet(state, D) {
   const v = reqsView(state, D), { ones, rules } = sheetRows(state, D, v), list = (l, cls) => h('dl' + cls, l.map((r) => h('div', { 'data-id': r.id }, h('dt', r.name), h('dd', r.text))));
   return h('section.sheet-reqs', { 'data-full': full(state, D) }, h('h2', 'Degree requirements'), list(ones, ''), list(rules, '.sheet-rules'),
     h('p', v.papers && `${v.papers.text.replace(/Written one already\? Open it and count it\. | Then choose \w+ here\./g, '')} `, // on paper nothing opens
-      toSettle(state, D, v), v.notes.map((n) => `${n.title}: ${n.text} `), doubt(state.profile.start), 'A planning aid. The registrar and Yale Degree Audit have the final word.'));
+      toSettle(state, D, v), v.notes.map((n) => `${n.title}: ${n.text} `), doubtWords(state.profile.start), 'A planning aid. The registrar and Yale Degree Audit have the final word.'));
 }
