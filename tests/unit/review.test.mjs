@@ -45,3 +45,7 @@ test('what was deleted on purpose is not offered again by a tab that slept, also
 test('who has not answered is asked to confirm, not to add, and reads that the term is not confirmed', async () => {
   const { openNeeds } = await import('../../site/js/lib/needs.js'), [A] = await begin(); A.S.togglePick(X, '10001'); A.S.update('plan', (s) => { s.plan[FIRST] = [{ g: 'd', u: 12 }]; }); end(A); const a = A.Q.audit(A.S.get(), A.D); assert.equal(a.open, true); assert.match(a.headline.text, /Fall 2027 is not confirmed|with Fall 2027 not confirmed|^Confirm /); assert.equal(typeof openNeeds, 'function');
 });
+test('a copy stays up to date when only the site has changed something: a planned course goes on the schedule', async () => {
+  const [A] = await begin(); A.S.update('plan', (s) => { s.plan[Y] = [{ g: 'z', tag: 'sp' }]; }); A.C.markCopy('link'); end(A); assert.equal(A.C.lastCopy('link').same, true); A.C.tidily((s) => A.N.settle(s, A.D)); assert.deepEqual(A.S.picksOf(Y), ['20001']); assert.equal(A.C.lastCopy('link').same, true); A.S.togglePick(Y, '20001'); assert.equal(A.C.lastCopy('link').same, false, 'a change of the student’s own still counts');
+  const [B] = await begin(); B.C.markCopy('link'); B.S.setNote('a', 'x'); end(B); B.S.update('plan', (s) => { s.plan[Y] = [{ g: 'z' }]; }); B.C.tidily((s) => B.N.settle(s, B.D)); assert.equal(B.C.lastCopy('link').same, false, 'one that was out of date stays so');
+});

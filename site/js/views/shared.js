@@ -13,6 +13,7 @@ import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { decodeShare } from '../lib/share.js';
 import { nameAll } from '../lib/lacks.js';
+import { tidily } from '../lib/copied.js';
 import { keepFriend } from '../lib/friend.js';
 import { AGAIN, blank, renamed } from '../lib/store.js';
 import { addPlan } from '../lib/plans.js';
@@ -57,7 +58,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
-  await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
+  await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})), data.kind === 'schedule' ? [data.term] : Object.keys(data.plan)); // with the classes of the terms that the course list no longer goes back to
   for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id; for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to); if (data.room) data.room = renamed(data.room, to); }
   return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
@@ -159,7 +160,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT)); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const reqs = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
+  const done = !!data.grad && P.isOver(data.grad, D), reqs = data.start && !done && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
   const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent([...entriesOf(own_.get(), t, D), ...P.askedIn(own_.get(), t, D)])), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
@@ -189,7 +190,7 @@ function plan(el, { D, store: own_, data, mark }) {
   // A version of its own gets their later terms and their "Want to take". Finished terms and next semester belong to the student and are the same in every version.
   const intoNew = () => {
     const to = crns.length && !have() ? slot() : -1;
-    store.update('next semester', (s) => settle(s, D)); // as My plan does when it opens: a class planned for next semester would be lost on the way back to this version
+    tidily((s) => settle(s, D)); // as My plan does when it opens: a class planned for next semester would be lost on the way back to this version
     const undo = addPlan(data.name || (data.by ? `${whose(data.by)} plan` : 'Shared plan'), (s, setWant) => {
       for (const t of Object.keys(s.plan)) if (t > next) delete s.plan[t];
       for (const t of open) if (t > next) s.plan[t] = structuredClone(data.plan[t]);
@@ -221,7 +222,7 @@ function plan(el, { D, store: own_, data, mark }) {
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && reqsSheet(theirs, D)); };
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && !done && reqsSheet(theirs, D)); };
   draw(); const again = () => { if (el.contains(board)) { draw(); if (reqs) reqs.refresh(); } }; if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
     preview && previewLine('This is your own plan, so its copy button is off.', '#/plan'), madeBy(),

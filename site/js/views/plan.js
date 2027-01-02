@@ -11,7 +11,7 @@ import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
 import { paperOf } from '../lib/exams.js';
 import { worksOfTerm } from '../lib/usual.js';
-import { keptLine } from '../lib/copied.js';
+import { keptLine, tidily } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
 import { missingPre, preNote, preText, sameWords } from '../lib/relations.js';
 import { asksGrade, audit, ONE_OF, RULES, paperRecord, repeats, resolve, tagFor, tooFew, VISIT_IF, visitRule } from '../lib/requirements.js';
@@ -397,10 +397,10 @@ export function mount(el, { D, store }) {
   function tidy() { // bring next semester and its schedule together; true when something changed (which draws the page)
     const s = S(), before = JSON.stringify([s.plan[D.next], s.sched[D.next]]), copy = structuredClone({ plan: { [D.next]: s.plan[D.next] }, sched: s.sched, profile: s.profile }); if (!copy.plan[D.next]) delete copy.plan[D.next];
     N.settle(copy, D); if (JSON.stringify([copy.plan[D.next], copy.sched[D.next]]) === before) return false;
-    store.update('next semester', (x) => N.settle(x, D)); return true;
+    tidily((x) => N.settle(x, D)); return true;
   }
   { const { start } = S().profile, boards = (s) => [s.plan, ...s.plans.list.map((x) => x.plan)].filter((p) => P.wrongFirst(start, p?.[start])); // fills in the first term, and puts right what an older version filled in
-    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start] && P.requiredOf(start).length) || boards(S()).length)) store.update('next semester', (s) => { if (P.requiredOf(start).length) s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
+    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start] && P.requiredOf(start).length) || boards(S()).length)) tidily((s) => { if (P.requiredOf(start).length) s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && page.isConnected && page.querySelector('[data-drag]')) render(); }).catch(() => {});
   loadDesc(D.next).then(() => page.isConnected && render(), () => {}); // how one gets into a clinic is in its description
   tidy(); render(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left

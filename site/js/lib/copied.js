@@ -1,7 +1,7 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, changedAt, finishAll, follow, get, migrate, plansOf } from './store.js';
+import { AT, catalog, changedAt, finishAll, follow, get, migrate, plansOf, update } from './store.js';
 import { date, dayIn } from './format.js';
 
 export { changedAt };
@@ -30,8 +30,10 @@ export function sumOf(s) {
 const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z')));
 /** how: 'link' or 'file' made here, 'got' loaded here. then: the numbers this copy will have as its semesters end one by one, when the site records what was taken. That is no change of the student's. */
 export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
-/** The site itself changed the saved text, for a renamed course: a copy that was up to date stays so. was, now: that text. */
-export function sameCopy(was, now) { try { const x = read(), n = sumOf(migrate(JSON.parse(was))), s = migrate(JSON.parse(now)); for (const c of Object.values(x)) if (isObj(c) && [c.sum, ...(c.then ?? [])].includes(n)) Object.assign(c, { sum: sumOf(s), then: thens(s, catalog()) }); localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* as above */ } }
+/** The site itself changed the saved text, for a renamed course or by putting a planned one on the schedule: a copy that was up to date stays so. was, now: that text, as the Undo of update() carries it. */
+export function sameCopy(was, now) { if (was) try { const x = read(), n = sumOf(migrate(JSON.parse(was))), s = migrate(JSON.parse(now)); for (const c of Object.values(x)) if (isObj(c) && [c.sum, ...(c.then ?? [])].includes(n)) Object.assign(c, { sum: sumOf(s), then: thens(s, catalog()) }); localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* as above */ } }
+/** update() for what the site does by itself. */
+export const tidily = (fn) => { const { was, now } = update('next semester', fn); sameCopy(was, now); };
 /** What is here now is a copy that came from elsewhere, last changed at that time. */
 export const setChanged = (at) => { try { at ? localStorage.setItem(AT, at) : localStorage.removeItem(AT); } catch { /* as above */ } };
 /** What is here is no longer what was loaded. */
