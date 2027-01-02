@@ -367,7 +367,7 @@ export function slipped(prev, rows, L) {
   const whole = (c) => [c.title, c.sec, c.instructors].map(clean).join('|') + (c.meets ?? []).map((m) => `|${m.day} ${m.start}`).sort().join(''), old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), at = new Map();
   const stays = new Set(rows.filter((c) => old.has(c.crn) && whole(old.get(c.crn)) === whole(c)).map((c) => c.crn)); for (const c of old.values()) if (!stays.has(c.crn)) at.set(whole(c), [...(at.get(whole(c)) ?? []), c.crn]);
   const to = new Map(), moved = rows.filter((c) => { const from = stays.has(c.crn) ? null : at.get(whole(c))?.shift(); if (from) to.set(from, c.crn); return from; }), onto = moved.filter((c) => old.has(c.crn));
-  if (moved.length < L.fewest || onto.length < 3) return null;
+  if (moved.length < L.fewest || onto.length < 3 || onto.length * 2 < rows.filter((c) => old.has(c.crn) && !stays.has(c.crn)).length) return null; // most classes that differ are found under another number. Otherwise it is their names or times that changed
   const taken = new Set(to.values()), put = (l) => l.filter((x) => to.has(x.crn) || !taken.has(x.crn)).map((x) => ({ ...structuredClone(x), crn: to.get(x.crn) ?? x.crn }));
   return { n: moved.length, example: onto[0].crn, left: Math.max(0, rows.length - old.size), courses: [...old.values()].map((c) => { const row = rows.find((x) => (to.has(c.crn) ? x.crn === to.get(c.crn) : stays.has(c.crn) && x.crn === c.crn)); return { ...structuredClone(row ?? c), crn: c.crn }; }), prev: { ...prev, courses: put(prev.courses), exams: put(prev.exams ?? []) } };
 }
