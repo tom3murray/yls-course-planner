@@ -236,6 +236,6 @@ function plan(el, { D, store: own_, data, mark }) {
     h('div.shared-plan', reqs && reqs.el, board), sheet,
     sizesNote(D) && h('p.small.muted', sizesNote(D)),
     ((l) => l.length > 0 && h('p.small.muted', `Also on their list, but no longer in the catalog: ${andList(l.map((e) => P.titleOf(e, D)))}.`))((data.room ?? []).filter((e) => e.g && !D.group.has(e.g))),
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', `Later terms are plans, not promises.${D.freshness.old ? '' : ' Their course lists are not out yet.'}`), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
 }

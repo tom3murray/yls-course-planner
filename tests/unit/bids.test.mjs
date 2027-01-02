@@ -57,7 +57,7 @@ test('from a guess nothing says that bidding is over, or that there is time left
 test('the way into one class follows the stage, how it enrolls and its description', () => {
   const way = (x, html, today = '2027-01-01') => wayIn(o('9', x), { html, today });
   const cv = 'Permission of the instructors required. Students should submit a CV by 4:30 p.m. on the last day of the bidding period.';
-  assert.equal(way({ en: 'limited' }), 'Bidding is over. You can add this class from January 14 to 26 if a seat is free. YLS:Courses shows free seats after you sign in.');
+  assert.equal(way({ en: 'limited' }), 'Bidding is over. You can add this class from January 14 to 26 if a seat is free. Look for free seats on YLS:Courses.');
   assert.match(way({ wl: 1 }, '', '2027-01-20'), /until January 26 if a seat is free, or join its waitlist\./); assert.match(way({ en: 'limited' }, '', '2026-10-25'), /^Bidding is open until October 29\. Put this class on your list\. Seats are limited\.$/);
   assert.match(way({ en: 'permission' }, cv), /^Bidding is over\. Ask the professor/);
   for (const day of ['2027-01-01', '2027-03-01']) assert.doesNotMatch(way({ en: 'clinic' }, cv, day), /next|normally|usually/, 'nobody knows when a clinic takes students again'); assert.match(way({ en: 'clinic' }, cv, '2026-10-25'), /^Bidding is open until October 29\. Put it on your list and send what the description asks for\. The clinic chooses\.$/); assert.match(way({ en: 'clinic' }, 'About law.', '2026-10-25'), /Put it on your list\. The clinic chooses\.$/);

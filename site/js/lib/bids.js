@@ -106,10 +106,10 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
   if (id === 'done') return stageLine(o.t, today);
   const then = id === 'adddrop' ? dayOf(add[1]) : add && `from ${spanOf(add)}`, by = add ? '' : ` ${usualLine(o.t, 'adddrop')}`;
   if (asks) return `Bidding is over. Ask ${who} if a place is still free${clinic ? '.' : `, then add it${id === 'adddrop' ? ` by ${then}` : add ? ` ${then}` : ' in add/drop'}.${by}`}`;
-  return `Bidding is over. You can add this class ${id === 'adddrop' ? `until ${then}` : then ?? 'in add/drop'} if a seat is free${o.wl ? ', or join its waitlist' : ''}.${by || ' YLS:Courses shows free seats after you sign in.'}`;
+  return `Bidding is over. You can add this class ${id === 'adddrop' ? `until ${then}` : then ?? 'in add/drop'} if a seat is free${o.wl ? ', or join its waitlist' : ''}.${by || ' Look for free seats on YLS:Courses.'}`;
 }
 /** The same in its first n sentences, for a place with little room. Where free seats show is left to the class details. */
-export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^YLS:Courses/.test(x)).slice(0, n).join(' ');
+export const wayShort = (o, ctx, n = 2) => wayIn(o, ctx).split(/(?<=\.) /).filter((x) => !/^(?:YLS:Courses|Look for)/.test(x)).slice(0, n).join(' ');
 /** What a class on the schedule still needs from the student, in a few words. '' when nothing. status: the student's own answer (In, Waitlisted, Not in). how: enrollHow(o). html: its description. */
 export function seatStep(o, id, status, how = '', html) {
   if (id === 'results' || id === 'adddrop') {
