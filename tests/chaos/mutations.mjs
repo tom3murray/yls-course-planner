@@ -106,7 +106,7 @@ const M = {
   'titles: one is CANCELED: ...': one((x) => { C(x).Title = 'CANCELED: ' + C(x).Title; }, { truth: (d) => { d[T].courses = d[T].courses.filter((c) => c.crn !== VICTIM); } }),
   'titles: one very long': one((x) => { C(x).Title = 'Law '.repeat(150); }),
   'titles: one that breaks pages': one((x) => { C(x).Title = 'Law\u2028 </script><script>x</script>'; }),
-  'titles: one with emoji, right to left and U+2028': one((x) => { C(x).Title = 'Law 🎓 \u2028 حقوق \u202Ereversed'; }, { truth: (d) => { course(d, VICTIM).title = 'Law 🎓 \u2028 حقوق \u202Ereversed'; } }),
+  'titles: one with emoji, right to left and U+2028': one((x) => { C(x).Title = 'Law 🎓 \u2028 حقوق \u202Ereversed'; }, { truth: (d) => { course(d, VICTIM).title = 'Law 🎓 \u2028 حقوق reversed'; } }),
   'titles: one named constructor': one((x) => { C(x).Title = 'Constructor'; }, { truth: (d) => { course(d, VICTIM).title = 'Constructor'; } }),
   'titles: one named __proto__': one((x) => { C(x).Title = '__proto__'; }, { truth: (d) => { course(d, VICTIM).title = '__proto__'; } }),
   'titles: one with no Latin letters': one((x) => { C(x).Title = '法律 与 社会'; }, { truth: (d) => { course(d, VICTIM).title = '法律 与 社会'; } }),

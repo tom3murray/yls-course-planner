@@ -64,25 +64,24 @@ const was = good.core?.next ?? null, yale = today.toLocaleDateString('en-CA', { 
 const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale, calendar.enroll), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
-const whoId = (n) => slug(n) || 'name-' + [...n].map((x) => x.codePointAt(0).toString(36)).join('').slice(0, 80), spelled = new Map(raws.flatMap((r) => r.courses.filter(listed).flatMap((c) => people(c.instructors).filter((n) => n !== n.toUpperCase()).map((n) => [whoId(n), n])))); // one person under two spellings has the newest one
 for (const r of raws) {
   const also = (e) => (Array.isArray(e.also) ? e.also : []).filter((x) => /^20\d\d-\d\d-\d\d$/.test(x?.start)).map((x) => [x.start, ...(realTime(x.time) ? [mins(x.time)] : [])]); // earlier exams of the class: [day, minute]
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = [...new Set(people(c.instructors).map((n) => spelled.get(whoId(n)) ?? n))], e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
       gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...(odd.includes('requirements') ? { unk: ['exp', 'pr', 'ccc'] } : {}),
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
       ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description
-      ...(c.hidden ? { hid: 1 } : {}), ...(c.wlOpen ? { wl: 1 } : {}), ...(Array.isArray(c.differs) && c.differs.length ? { dif: c.differs.filter((x) => typeof x === 'string') } : {}), // facts that the catalog now gives differently, and that the reader does not believe yet
+      ...(c.hidden ? { hid: 1 } : {}), ...(Array.isArray(c.was) && c.was.length ? { was: c.was.map(String).filter((n) => /^\d{3,12}$/.test(n)) } : {}), ...(c.wlOpen ? { wl: 1 } : {}), ...(Array.isArray(c.differs) && c.differs.length ? { dif: c.differs.filter((x) => typeof x === 'string') } : {}), // facts that the catalog now gives differently, and that the reader does not believe yet
       ...(e && e.start > '2000' ? { ex: { k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}), ...(also(e).length ? { also: also(e) } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
     };
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });
     const G = groups.get(g); G.title = splitOf(c.title, c.instructors)?.title ?? baseTitle(c.title); G.offered.push(o.id);
-    for (const n of names) { const p = whoId(n); if (!profs.has(p)) profs.set(p, { id: p, name: n, offered: [] }); profs.get(p).offered.push(o.id); }
+    for (const n of names) { const p = slug(n); if (!profs.has(p)) profs.set(p, { id: p, name: n, offered: [] }); profs.get(p).offered.push(o.id); }
   }
   await writeFile(new URL(`desc-${r.term}.json`, OUT), JSON.stringify(desc));
 }

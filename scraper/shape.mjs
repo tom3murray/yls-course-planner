@@ -37,7 +37,7 @@ const F = {
   hi: ['highunitsnew', 'highunits', 'maxunits', 'unitshigh', 'unitsmax', 'maxcredits'],
   enroll: ['enrollmenttype.label', 'enrollmenttypelabel', 'enrollmenttype', 'enrollmenttypename', 'enrollmenttype.name', 'enrollmenttype.text'],
   eval: ['examtype.label', 'examtypelabel', 'evaluationtype.label', 'evaluationtypelabel', 'examtype', 'evaluationtype', 'examtype.name', 'evaluationtype.name', 'evaluationtype.text'],
-  grade: ['grademodeid', 'grademode', 'grademode.id', 'gradingmodeid'], honors: ['honorsgradelimitid', 'honorsgradelimit', 'honorslimitid', 'honorslimit', 'honorsgradelimit.id'],
+  grade: ['grademodeid', 'grademode', 'grademode.id', 'gradingmodeid'], honors: ['honorsgradelimitid', 'honorsgradelimit', 'honorslimitid', 'honorslimit', 'honorsgradelimit.id'], curbed: ['honorsindicator'],
   cap: ['maxcapacity', 'capacity', 'maxenrollment', 'seatcap'], showCap: ['istodisplaycapacity', 'displaycapacity', 'showcapacity'],
   wlOpen: ['iswaitinglistopentostudents', 'waitinglistopen', 'iswaitlistopen'], wlMode: ['waitinglistacceptancestatus', 'waitlistacceptancestatus'],
   status: ['coursestatusid', 'coursestatus.id', 'coursestatus'], hidden: ['ishidecoursefrombidding', 'hidefrombidding'], lottery: ['haslotteryrun', 'lotteryrun'],
@@ -90,14 +90,14 @@ export function looseFields(x) {
       } else if (isRec(v)) walk(v, at); else if (/requirements?(list)?$/.test(at) && typeof v === 'string') reqs ??= v;
     }
   })(o, '');
-  return { crn: get('crn'), num: get('num'), sec: get('sec'), title: get('title'), short: get('short'), who, lo: get('lo'), hi: get('hi'), enroll: get('enroll'), eval: get('eval'), grade: get('grade'), honors: get('honors'), cap: get('cap'), showCap: get('showCap'), wlOpen: get('wlOpen'), wlMode: get('wlMode'), status: get('status'), hidden: get('hidden'), lottery: get('lottery'), reqs, meets, desc: get('desc'), updated: get('updated') };
+  return { crn: get('crn'), num: get('num'), sec: get('sec'), title: get('title'), short: get('short'), who, lo: get('lo'), hi: get('hi'), enroll: get('enroll'), eval: get('eval'), grade: get('grade'), honors: get('honors'), curbed: get('curbed'), cap: get('cap'), showCap: get('showCap'), wlOpen: get('wlOpen'), wlMode: get('wlMode'), status: get('status'), hidden: get('hidden'), lottery: get('lottery'), reqs, meets, desc: get('desc'), updated: get('updated') };
 }
 /** Today's exact format. */
 function strictFields(x) {
   const s = x?.STR_CourseInfoForCourseDetailForStudentWB, c = s?.Course; if (!isRec(c)) return null;
   const l = weekly(s.STR_MeetingInfoList?.List);
   return { crn: c.CRN, num: c.CourseNumber, sec: c.SectionNumber, title: c.Title, short: c.ShortTitle, who: s.StringOfInstructors, lo: c.LowUnits_New, hi: c.HighUnits_New, enroll: s.EnrollmentType?.Label, enrollId: s.EnrollmentType?.Id, eval: s.ExamType?.Label, evalId: s.ExamType?.Id,
-    grade: c.GradeModeId, honors: c.HonorsGradeLimitId, cap: c.MaxCapacity, showCap: c.IsToDisplayCapacity, wlOpen: c.IsWaitingListOpenToStudents, wlMode: c.WaitingListAcceptanceStatus, status: c.CourseStatusId, hidden: c.IsHideCourseFromBidding, lottery: s.HasLotteryRun,
+    grade: c.GradeModeId, honors: c.HonorsGradeLimitId, curbed: c.HonorsIndicator, cap: c.MaxCapacity, showCap: c.IsToDisplayCapacity, wlOpen: c.IsWaitingListOpenToStudents, wlMode: c.WaitingListAcceptanceStatus, status: c.CourseStatusId, hidden: c.IsHideCourseFromBidding, lottery: s.HasLotteryRun,
     reqs: s.RequirementsList && (Array.isArray(s.RequirementsList.List) || !isRec(s.RequirementsList) ? s.RequirementsList.List ?? s.RequirementsList : undefined), meets: Array.isArray(l) && !l.some((m) => isRec(m) && (m.Day === undefined || m.StartTime === undefined || m.EndTime === undefined)) ? (l.every(isRec) ? l.filter((m) => !/exam/i.test(m.Type ?? '')).map((m) => ({ day: m.Day, start: m.StartTime, end: m.EndTime })) : null) : undefined, desc: c.Description, updated: c.UpdatedOn };
 }
 /** The weekly meetings among those of a record. One that is switched off, or that takes place within one week, is not weekly. undefined: there are only such. */
@@ -114,7 +114,7 @@ export function readRow(x, { term, known } = {}) {
   const { title, canceled } = titleOf(v.title); let [lo, top] = unitsOf(v.lo), [hi] = unitsOf(v.hi); hi = top ?? hi; if (lo > hi && hi > 0) [lo, hi] = [hi, lo];
   const row = {
     crn: crnOf(v.crn, term), num: numOf(v.num), sec: secOf(v.sec), title, short: textOf(v.short) ?? '', instructors: namesOf(v.who, known), uLo: lo, uHi: hi === lo ? (v.hi === undefined ? 0 : hi) : hi,
-    enroll: textOf(v.enroll), evalType: textOf(v.eval), gradeMode: code(v.grade), honors: code(v.honors), cap: code(v.cap), showCap: bool(v.showCap), wlOpen: bool(v.wlOpen), wlMode: textOf(v.wlMode) ?? '',
+    enroll: textOf(v.enroll), evalType: textOf(v.eval), gradeMode: code(v.grade), honors: code(v.honors) === 2 && bool(v.curbed) === true ? 1 : code(v.honors), cap: code(v.cap), showCap: bool(v.showCap), wlOpen: bool(v.wlOpen), wlMode: textOf(v.wlMode) ?? '',
     status: code(v.status), hidden: bool(v.hidden), lottery: bool(v.lottery), reqs: reqsOf(v.reqs), meets: Array.isArray(v.meets) ? meetsOf(v.meets) : undefined, desc: textOf(v.desc), updated: textOf(v.updated) ?? '',
   };
   return Object.defineProperties(row, { shape: { value: shape }, canceled: { value: !!canceled }, ids: { value: { enroll: code(v.enrollId), work: code(v.evalId) } } });

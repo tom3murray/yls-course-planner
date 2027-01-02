@@ -74,13 +74,6 @@ const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i, DEGREE = /,\s*(?:(?:[Pp][Hh]\.?\s?[Dd]
 export const split = (s) => squash(String(s ?? '')).replace(DEGREE, '').split(/\s*,\s*and\s+|\s+and\s+|\s*,(?!\s*(?:Jr|Sr|II|III|IV)\b)\s*/i).map(squash).filter((n) => n && !NOBODY.test(n) && !SUFFIX.test(n));
 /** ANN MCGEE -> Ann McGee, for a name we have not met before. */
 const proper = (n) => (/[a-z]/.test(n) || !/\p{Lu}{3}.*\s|\s.*\p{Lu}{3}/u.test(n) ? n : n.toLowerCase().replace(/(^|[\s'’.-]|\bmc)(\p{L})/gu, (x, a, b) => a + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g, (x) => x.toUpperCase()));
-const bare = (n) => n.normalize('NFD').replace(/\p{M}/gu, '').replace(/[‘’`]/g, "'").toLowerCase(), noInitials = (n) => bare(n).replace(/(?<=\S\s)(?:\p{L}\.?\s+)+(?=\S)/gu, ''), initials = (n) => bare(n).match(/(?<=\s)\p{L}(?=\.?\s)/gu)?.join('') ?? '', loose = new WeakMap();
-/** The name we have for this person: also without an accent, or with a middle initial more or less. Two initials that differ are two people, and so is a name that fits two. */
-function met(n, known) {
-  const own = known.get(n.toLowerCase()); if (own) return own;
-  let m = loose.get(known); if (m?.size !== known.size) { m = { size: known.size, by: new Map() }; for (const k of new Set(known.values())) m.by.set(noInitials(k), [...(m.by.get(noInitials(k)) ?? []), k]); loose.set(known, m); }
-  const l = (m.by.get(noInitials(n)) ?? []).filter((k) => !initials(k) || !initials(n) || initials(k) === initials(n)); return l.length === 1 ? l[0] : undefined;
-}
 /** People as we store them, "A, B, and C", whatever the separators, titles or order of first and last name. known: lower-case name -> name. */
 export function namesOf(v, known = new Map()) {
   if (Array.isArray(v)) v = v.map((x) => (x && typeof x === 'object' ? x.FullName ?? x.Name ?? x.Label : x)).filter((x) => typeof x === 'string').join('; ');
@@ -91,7 +84,7 @@ export function namesOf(v, known = new Map()) {
   // "Last, First": one comma in every piece, and one word before or after it.
   const pieces = parts.flatMap((p) => p.split(/\s*,?\s+and\s+/)), flips = pieces.length > 0 && pieces.every((p) => { const c = p.split(/\s*,\s*/); return c.length === 2 && !SUFFIX.test(c[1]) && c[0] && c[1] && (sure ? true : !/\s/.test(c[0]) || !/\s/.test(c[1])); });
   parts = flips ? pieces.map((p) => { const [l, f] = p.split(/\s*,\s*/); return `${f} ${l}`; }) : parts.flatMap(split);
-  const names = [...new Set(parts.map((p) => squash(p)).filter((p) => p && !NOBODY.test(p)).map((p) => met(p, known) ?? proper(p)))];
+  const names = [...new Set(parts.map((p) => squash(p)).filter((p) => p && !NOBODY.test(p)).map((p) => known.get(p.toLowerCase()) ?? proper(p)))];
   const out = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
   return squash(given) === out ? given : out;
 }

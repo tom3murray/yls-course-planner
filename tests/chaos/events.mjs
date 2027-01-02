@@ -220,14 +220,20 @@ export const EVENTS = {
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
       let k = 0; const r = await day(w, n + 1, copy(), rows((x) => { if (k++ > 2) return; C(x).Title = f(C(x).Title); S(x).StringOfInstructors = f(S(x).StringOfInstructors); })); assert.deepEqual(see(r), was, String(n)); } return 'one person and one course each';
   },
-  'a professor gets a middle initial': async (w) => {
-    const d = copy(), c = d[T].courses.find((x) => x.instructors && !/,| and /.test(x.instructors)), name = c.instructors; const r0 = await day(w, 0, copy()); c.instructors = name.replace(' ', ' Q. ');
-    const r = await day(w, 1, d); assert.deepEqual(off(r, c.crn).prof, [name]); assert.equal(r.core.profs.length, r0.core.profs.length); return 'the same person';
-  },
   'the change list while a change is not believed yet': async (w) => {
     const moved = rows((x) => { for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = later(m.StartTime); m.EndTime = later(m.EndTime); } }), c = A.find((x) => x.meets.length), at = (d) => new Date(Date.now() + d * DAY - 36e5).toISOString(), log = [{ crn: c.crn, title: c.title, what: 'Meeting Start Time', now: later(c.meets[0].start), at: at(1) }], news = (r) => r.changes.filter((e) => e.crn === c.crn && e.field === 'meets');
     await day(w, 0, copy()); const was = news(await day(w, 1, copy(), { ...moved, log })); assert.equal(was.length, 1, 'the log is read'); assert.equal(was[0].now, undefined);
     for (const t of [4, 8, 9]) await day(w, t, copy(), { ...moved, log }); const l = news(await day(w, 10, copy(), { ...moved, log })); assert.equal(l.length, 1); assert.ok(l[0].was && l[0].now && l[0].was !== l[0].now); assert.equal(l[0].at, log[0].at); return 'no old value is called new, and later both are given';
+  },
+  'a class gets a new number, and later the whole term': async (w) => {
+    const c = A.find((x) => x.meets.length && A.filter((y) => y.title === x.title).length === 1), d = copy(), log = [{ crn: c.crn, act: 3 }, { crn: '31000', act: 2 }].map((e) => ({ ...e, title: c.title, at: new Date(Date.now() + DAY - 36e5).toISOString() })); await day(w, 0, copy());
+    for (const x of [...d[T].courses, ...d[T].exams]) if (x.crn === c.crn) x.crn = '31000'; const a = await day(w, 1, d, { log }); assert.deepEqual(off(a, '31000').was, [c.crn]); assert.deepEqual(a.changes.filter((e) => e.title === c.title).map((e) => [e.field, e.was, e.now]), [['crn', c.crn, '31000']]);
+    const all = structuredClone(d); for (const x of [...all[T].courses, ...all[T].exams]) x.crn = String(+x.crn + 50000); let r; for (const t of [2, 4, 8, 12]) r = await day(w, t, all);
+    assert.equal(count(r, () => true), A.length); const lost = A.filter((x) => !r.core.offerings.some((o) => o.t === T && o.was?.includes(x.crn) && o.title === off(a, x.crn === c.crn ? '31000' : x.crn).title)); assert.ok(lost.length <= 4, String(lost.length)); assert.deepEqual(off(r, '81000').was, [c.crn, '31000']);
+    const news = r.changes.filter((e) => e.t === T && ['added', 'removed'].includes(e.kind)); assert.ok(news.length <= 8, JSON.stringify(news.slice(0, 3))); return 'schedules follow, and no class is called new or gone';
+  },
+  'the Honors limit is settled after add/drop': async (w) => {
+    await day(w, 0, copy()); const two = A.filter((c) => c.honors === 2).slice(0, 2).map((c) => c.crn), r = await day(w, 1, copy(), rows((x) => { if (two.includes(String(C(x).CRN))) C(x).HonorsIndicator = true; })); assert.deepEqual(two.map((n) => off(r, n).hl), [1, 1]); return 'as on Yale\'s own page';
   },
 };
 /** Returns [[name, null or the error, what happened]]. */

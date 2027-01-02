@@ -61,17 +61,17 @@ export function diffTerm(prev, next, at) {
   const exams = (r) => new Map((r.exams ?? []).map((e) => [e.crn, e]));
   const oldEx = exams(prev), newEx = exams(next), out = [];
   const entry = (c, kind, field = null, was = null, now = null) => out.push({ at, t, crn: c.crn, g: groupId(c.title, `${t}-${c.crn}`, c.instructors), title: clean(c.title), kind, field, was, now });
-  const fresh = next.courses.filter((c) => listed(c) && !old.has(c.crn));
+  const fresh = next.courses.filter((c) => listed(c) && !old.has(c.crn) && !(Array.isArray(c.was) && c.was.some((n) => old.has(n))));
   // A term filling up is one piece of news, not a hundred.
   const filling = fresh.length > 30 && fresh.length > size * 0.4;
   if (filling) out.push({ at, t, crn: null, g: null, title: `${next.label || termLabel(t)}: more courses are now listed`, kind: 'added', field: 'term', was: null, now: `${fresh.length} more sections` });
   const unread = (c, o, w) => c.odd?.includes?.(w) && !o.odd?.includes?.(w); // that we cannot read a fact any more is no news from the catalog
+  const moved = next.courses.filter((c) => listed(c) && !old.has(c.crn) && Array.isArray(c.was) && c.was.some((n) => old.has(n))), many = moved.length > 30; if (many) out.push({ at, t, crn: null, g: null, title: `${next.label || termLabel(t)}: classes have new numbers`, kind: 'changed', field: 'term', was: null, now: `${moved.length} classes` });
   for (const c of next.courses.filter(listed)) {
-    const o = old.get(c.crn);
-    old.delete(c.crn);
+    const o = old.get(c.crn) ?? (Array.isArray(c.was) ? c.was.map((n) => old.get(n)).find(Boolean) : undefined); if (o) old.delete(o.crn); if (o && o.crn !== c.crn && !many) entry(c, 'changed', 'crn', o.crn, c.crn);
     if (!o) { if (!filling) entry(c, 'added', null, null, `${profs(c)}; ${when(c)}`); continue; }
     for (const [field, show] of FIELDS) {
-      if (unread(c, o, FACT[field])) continue; const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
+      if (unread(c, o, FACT[field])) continue; const was = show(o, oldEx.get(o.crn)), now = show(c, newEx.get(c.crn));
       if (flat(was) !== flat(now)) entry(c, 'changed', field, was, now);
     }
     const said = unread(c, o, 'description') ? [] : descDiff(o.desc, c.desc); if (said.some(Boolean)) entry(c, 'changed', 'desc', ...said);

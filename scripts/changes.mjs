@@ -31,7 +31,7 @@ export function publishedChanges({ own, yls, raws, next, running = {}, held = ()
   const live = new Map(), exams = new Map(), terms = new Map(raws.map((r) => [r.term, r]));
   for (const r of raws) { for (const c of r.courses.filter(listed)) live.set(`${r.term}|${c.crn}`, c); for (const e of r.exams ?? []) exams.set(`${r.term}|${e.crn}`, e); }
   const id = (e) => `${e.t}|${e.crn}`, wanted = (e) => e.t >= next || (e.t in running && etDay(e.at) > running[e.t]), mine = own.filter(wanted).map((e) => ({ ...e })).sort((a, b) => a.at.localeCompare(b.at));
-  let logged = grouped(yls.filter(wanted));
+  const renumbered = new Set([...live].flatMap(([k, c]) => (Array.isArray(c.was) ? c.was : []).map((n) => `${k.slice(0, 6)}|${n}`))); let logged = grouped(yls.filter(wanted));
 
   // A term being posted is one piece of news, not a hundred.
   const news = [], perDay = new Map();
@@ -58,6 +58,7 @@ export function publishedChanges({ own, yls, raws, next, running = {}, held = ()
     const now = [...new Set(g.rows.map((r) => r.now).filter(Boolean))], base = { at: g.at, got: g.got, t: g.t, crn: g.crn, title: g.title, kind: g.kind, field: g.field }, today = c && !later(g.field) && !held(g, c) ? shown(g.field, c, exams.get(id(g))) : null;
     // The course list decides what is offered. A class that is listed is not reported as canceled, nor one that is not listed as new.
     const undone = [...mine, ...logged].some((x) => x !== g && id(x) === id(g) && x.at > g.at && x.kind === (g.kind === 'added' ? 'removed' : 'added'));
+    if (g.kind !== 'changed' && (c?.was || renumbered.has(id(g)))) return []; // one class under two numbers
     if (g.kind === 'removed') return c && !undone ? [] : [base];
     if (g.kind === 'added') return c ? [{ ...base, now: whoWhen(c) }] : undone ? [base] : [];
     if (g.add) return [{ ...base, add: now.flatMap(people) }];

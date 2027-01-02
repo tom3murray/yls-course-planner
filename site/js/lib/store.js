@@ -171,7 +171,15 @@ export function follow(s, now, leave = () => false) {
   for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to);
   return n > 0;
 }
+/** A class that got a new number keeps its place on every schedule, with its marks. m: old number -> new one. */
+const numbered = (v, m) => (Array.isArray(v) ? [...new Set(v.map((x) => numbered(x, m)))] : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [m.get(k) ?? k, k === 'name' ? x : numbered(x, m)])) : m.get(v) ?? v);
+export function renumber(s, D) {
+  const all = new Map(); for (const o of D.offerings) for (const n of o.was ?? []) if (D.offering.get(`${o.t}-${n}`) === o) all.set(o.t, (all.get(o.t) ?? new Map()).set(n, o.crn));
+  let n = 0; for (const [t, m] of all) for (const x of [s.sched, s.bids, ...new Set([s.plan, ...plansOf(s).list.map((p) => p.plan)])]) if (x?.[t]) { const y = numbered(x[t], m); if (JSON.stringify(y) !== JSON.stringify(x[t])) { x[t] = y; n++; } }
+  return n > 0;
+}
 export function applyAliases(D) {
+  if (renumber(structuredClone(get()), D)) update('renamed courses', (s) => renumber(s, D));
   const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
   const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (m.size && go(structuredClone(get()))) update('renamed courses', go);
 }

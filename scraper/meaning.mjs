@@ -105,7 +105,7 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   // Gone for four weeks without a successor: the catalog no longer has it. Until then the stored marks stay, and the site says since when.
   for (const tag of new Set([...old.values()].flatMap((c) => c.reqs ?? []).map(tagOf).filter(Boolean))) {
     const k = `${prev.term} without ${tag}`; if (!gone.has(tag)) { delete mem.seen[k]; continue; }
-    mem.seen[k] ??= new Date(now).toISOString(); if (now - Date.parse(mem.seen[k]) >= 28 * 864e5) { gone.delete(tag); mem.seen[`abolished ${tag}`] = prev.term; delete mem.seen[k]; notes.push(`No class has been marked "${STORED.get(tag)}" for four weeks. The mark is taken off.`); } else kept.reqs = [kept.reqs, mem.seen[k]].filter(Boolean).sort()[0];
+    mem.seen[k] ??= new Date(now).toISOString(); if (now - Date.parse(mem.seen[k]) >= 28 * 864e5) { gone.delete(tag); told.add('reqs'); mem.seen[`abolished ${tag}`] = prev.term; delete mem.seen[k]; notes.push(`No class has been marked "${STORED.get(tag)}" for four weeks. The mark is taken off.`); } else kept.reqs = [kept.reqs, mem.seen[k]].filter(Boolean).sort()[0];
   }
   const denied = new Set(); // requirements whose classes now carry a label that takes something back
   for (const tag of gone) { const l = pairs.filter(([o]) => o.includes(tag)); if (l.filter(([, n]) => n.some((x) => negates(x))).length > l.length / 2) denied.add(tag); }

@@ -121,7 +121,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
     if (told.has(f) || believe(f + '=', ids, L.holdLong)) return;
     (how === 'few' ? few : kept).add(f); issues.push({ field: f, text: how === 'all' ? `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${ids.length} of them did not have before` : `${ids.length} of ${rows.length} classes changed their ${FIELDS[f]} to ${JSON.stringify(typeof v === 'string' ? v.slice(0, 80) : v)} at once` }); (how === 'few' ? waits : doubt)(f, changed);
   });
-  for (const { f, text, classes, days } of odd_) {
+  for (const { f, text, classes, days } of odd_) { if (told.has(f)) continue;
     const mine = classes.filter((c) => c[f] !== undefined && (!was(c) || !sameValue(f, was(c)[f], c[f]) || f === 'uLo' && top(c) !== top(was(c)))), sure = believe(f + '~', classes.map((c) => c.crn), days); if (!mine.length || sure || f === 'uLo' && asBefore(mine)) continue;
     if (!kept.has(f)) { few.add(f); issues.push({ field: f, text: `${mine.length} of ${rows.length} classes changed their ${FIELDS[f]} in one and the same way, ${text}, for example CRN ${mine[0].crn}` }); } waits(f, mine);
   }
@@ -250,6 +250,20 @@ export function ownNumbers(prev, rows) {
   for (const c of rows) if (!same(c)) { const o = [...free.values()].filter((x) => title(x) === title(c)).sort((a, b) => like(c, b) - like(c, a))[0]; if (o) { other.set(c.crn, o.crn); free.delete(o.crn); } }
   if (!other.size) return { courses: rows, other };
   const taken = new Set(other.values()); return { courses: [...rows.filter((c) => !other.has(c.crn) && !taken.has(c.crn)), ...[...taken].map((crn) => structuredClone(old.get(crn)))].sort((a, b) => a.crn.localeCompare(b.crn)), other };
+}
+/**
+ * A class of a coming term that is listed anew under another number (one class, or the whole term) is still that class: same title and professors, and no doubt
+ * which one it is. It keeps its earlier numbers in `was`, so that students' schedules follow it and nobody is told that it is gone.
+ */
+export function newNumbers(prev, courses) {
+  const here = new Set(courses.filter(listed).map((c) => c.crn)), old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), gone = [...old.values()].filter((c) => listed(c) && !here.has(c.crn)), fresh = courses.filter((c) => listed(c) && !(old.has(c.crn) && listed(old.get(c.crn)))), to = new Map();
+  const times = (c) => c.meets.map((m) => `${m.day} ${m.start} ${m.end}`).sort().join();
+  for (const key of [(c) => `${clean(c.title)}|${people(c.instructors).sort().join()}|${times(c)}|${c.sec}`, (c) => `${clean(c.title)}|${people(c.instructors).sort().join()}|${times(c)}`, (c) => `${clean(c.title)}|${people(c.instructors).sort().join()}`]) {
+    const by = (l) => { const m = new Map(); for (const c of l) m.set(key(c), [...(m.get(key(c)) ?? []), c]); return m; }, a = by(gone.filter((c) => ![...to.values()].includes(c))), b = by(fresh.filter((c) => !to.has(c.crn)));
+    for (const [k, l] of b) if (l.length === 1 && a.get(k)?.length === 1) to.set(l[0].crn, a.get(k)[0]);
+  }
+  for (const c of courses) { const o = to.get(c.crn) ?? old.get(c.crn), l = [...new Set([...(Array.isArray(o?.was) ? o.was : []), ...(to.has(c.crn) ? [o.crn] : [])])].filter((n) => n !== c.crn && !here.has(n)); if (l.length) c.was = l; else delete c.was; }
+  return to.size;
 }
 /** Is this the term we asked for? Asked of the rows as they were read, before anything stored is mixed in. null: yes, as far as one can tell. */
 export function whose(prev, rows, L, { over = false, others = [] } = {}) {

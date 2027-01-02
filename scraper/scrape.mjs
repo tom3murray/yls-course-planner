@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
 import { healed } from './direct.mjs';
-import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, ownNumbers, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
+import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, newNumbers, ownNumbers, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
 import { oddExams, translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
@@ -144,6 +144,7 @@ async function main() {
     } else if (v.verdict === 'hold') notes.push(`${t.label}: accepted after ${v.days === 1 ? 'a day' : `${v.days} days`} of matching reads (${v.why}).`);
     if (!isHeld) delete held[t.code];
     if (prev && over) { const n = courses.filter(listed).length; courses = withPast(prev, courses); if (courses.filter(listed).length > n) notes.push(`${t.label} is over: ${courses.filter(listed).length - n} classes that the catalog no longer lists stay in the record.`); }
+    if (prev && !over) { const n = newNumbers(prev, courses); if (n) notes.push(`${t.label}: ${n === 1 ? 'one class has' : `${n} classes have`} a new number (CRN) in the catalog. Schedules follow.`); }
     notes.push(...got.notes.map((n) => `${t.label}: ${n}`));
     for (const i of [...got.means.issues, ...got.issues, ...got.mended.issues]) about.add(`${t.code} ${i.field ?? i.kind}${i.token ? ' ' + i.token : ''}`);
     for (const i of got.means.issues) issues.meaning.push(`${t.label}: ${i.text}`);

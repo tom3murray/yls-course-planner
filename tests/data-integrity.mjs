@@ -117,7 +117,7 @@ function checkNames(id, o, raw) {
     if (/(^|\s)and(\s|$)/.test(n)) odd(`${id}: "and" left in ${JSON.stringify(n)}`);
     if (/^(Jr|Sr|II|III|IV|and)\.?$/i.test(n) || !/\s/.test(n)) odd(`${id}: fragment ${JSON.stringify(n)} from ${JSON.stringify(raw)}`);
   }
-  const words = (s) => String(s).split(/[\s,]+/).filter((w) => w && w !== 'and').map((w) => w.normalize('NFD').replace(/[\p{M}\p{Cf}’']/gu, '').toLowerCase()).join(' '); // one person may be written in two ways, and is shown in one
+  const words = (s) => String(s).split(/[\s,]+/).filter((w) => w && w !== 'and').join(' ');
   // Degrees and "Staff" are left out on purpose. Nobody may be added, and no other word may be lost.
   const have = words(o.prof.join(' ')).split(' ').filter(Boolean), said = words(raw).split(' ').filter(Boolean), lost = [...said]; for (const w of have) { const i = lost.indexOf(w); if (i < 0) { lost.push('?'); break; } lost.splice(i, 1); }
   if (new Set(words(raw).split(' ')).size === said.length && lost.some((w) => w === '?' || !/^(\(?(staff|faculty|instructors?|professors?|visiting|various|none|unassigned|not|yet|named|assigned|announced|tb[ad]|n\/a|to|be|determined)\)?|(ph|j|m|ll|s|b|d|ed|r|esq|phil|sc|a|n|p|h|w)[a-z.]{0,7})\.?$/i.test(w))) fail('names', `${id}: ${JSON.stringify(o.prof)} does not rebuild ${JSON.stringify(raw)}`);
