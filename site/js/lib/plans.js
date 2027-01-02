@@ -19,7 +19,8 @@ const step = (t, n) => { for (; n > 0; n--) t = nextTermCode(t); for (; n < 0; n
 export function datesIn(s, d) {
   const term = (t) => typeof t === 'string' && /^\d{4}0[13]$/.test(t), { solo: _, ...p } = s.profile;
   const was = p.away ?? [], its = (Array.isArray(d.away) ? d.away : []).filter(term), away = [...was.filter((t) => over(s, t)), ...its.filter((t) => !over(s, t))].sort(); let grad = term(d.grad) && d.grad >= p.start ? d.grad : p.grad;
-  if (!d.joint && !p.joint && away.length !== its.length && grad === step(p.start, (isTransfer(s) ? 3 : 5) + its.length)) grad = step(grad, away.length - its.length); // it was later by a leave that did not happen
+  const usual = (l) => p.start && step(p.start, (isTransfer(s) ? 3 : 5) + l.length);
+  if (p.start && !d.joint && !p.joint && away.length !== its.length && (grad === usual(its) || (p.grad > usual(was) && grad === step(p.grad, its.length - was.length)))) grad = step(grad, away.length - its.length); // it was later by a leave that did not happen
   return { ...p, grad, joint: !!d.joint, away, ...(d.solo && { solo: d.solo }) };
 }
 function putAway(s) { // the plan on screen, before another takes its place

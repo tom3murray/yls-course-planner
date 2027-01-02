@@ -79,8 +79,8 @@ test('a course planned again on purpose is asked about', async () => {
   const t = await begin(c0, '2027-01-04'), X = c0.next, Y = c1.next, [o] = easy(t, X, 1); save(t); enroll(t, X, [o]); go(t, c1, '2027-07-01'); t.S.update('plan', (s) => { s.plan[Y] = [{ g: o.g, tag: 'sp' }]; }); go(t, c2, '2028-01-05'); assert.ok(names(t.P.askedIn(t.S.get(), Y, t.D)).includes(o.g));
 });
 test('graduation after a leave that did not happen does not depend on the version opened first', async () => {
-  const end = async (...order) => { const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2); save(t); t.V.addPlan('On time'); save(t, { away: ['202703'] }); t.V.setActivePlan(0); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01'); for (const i of order) t.V.setActivePlan(i); return t.S.get().profile.grad; };
-  assert.deepEqual([await end(2), await end(1, 2), await end(1)], ['202901', '202901', '202901']);
+  const end = async (own, later, ...order) => { const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2); save(t, { grad: own }); t.V.addPlan('On time'); save(t, { grad: own, away: ['202703'] }); t.V.setActivePlan(0); t.V.addPlan('Leave'); save(t, { grad: later, away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01'); for (const i of order) t.V.setActivePlan(i); return t.S.get().profile.grad; };
+  assert.deepEqual([await end('202901', '202903', 2), await end('202901', '202903', 1, 2), await end('202901', '202903', 1), await end('202903', '203001', 2)], ['202901', '202901', '202901', '202903']);
 });
 test('classes that one tab could not save stay when another tab saves something else', async () => {
   const t = await begin(c0, '2027-01-04'), X = c0.next, [a, b] = easy(t, X, 2); save(t); const u = await T.openTab(root); go(u, c0, '2027-01-04'); const set = localStorage.setItem; localStorage.setItem = (k, v) => { if (k === t.S.KEY || k === 'yls-planner.v1') throw new Error('full'); set(k, v); };
@@ -88,6 +88,6 @@ test('classes that one tab could not save stay when another tab saves something 
 });
 test('a reading group may be taken again, also as the catalog writes it', async () => { const t = await begin(c0, '2027-01-04'); for (const x of ['RdgGrp: GHPP Reading Group', 'Reading Group: Law and Film']) assert.ok(t.S.AGAIN.test(x), x); });
 test('a backup made before another version was opened lacks nothing, also where that version has a leave that did not happen', async () => {
-  const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2), L = await import('../../site/js/lib/lacks.js'); save(t); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01');
+  const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2), L = await import('../../site/js/lib/lacks.js'); (await import('../../site/js/lib/store.js')).useCatalog(t.D); save(t); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01');
   const copy = () => t.S.migrate(JSON.parse(JSON.stringify(t.S.norm(t.S.get())))), was = copy(); t.V.setActivePlan(1); const now = copy(); t.V.setActivePlan(0); const back = copy(); assert.deepEqual([[now, was], [was, now], [back, was], [was, back]].map(([a, b]) => L.lacks(a, b, t.D)), [[], [], [], []]);
 });
