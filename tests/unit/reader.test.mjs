@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { textOf, crnOf, titleOf, unitsOf, timeOf, daysOf, meetsOf, namesOf, reqsOf, dateOf } from '../../scraper/fields.mjs';
-import { tidy, mend, mendExams, examsIn, whose, judge, withPast, renames, isOver } from '../../scraper/judge.mjs';
+import { tidy, mend, mendExams, examsIn, whose, judge, withPast, ownNumbers, renames, isOver } from '../../scraper/judge.mjs';
 import { translate, successors, blank, sound } from '../../scraper/meaning.mjs';
 import { tagOf, REQS } from '../../scripts/labels.mjs';
 import { groupId, isPlaceholder } from '../../scripts/titles.mjs';
@@ -64,6 +64,11 @@ test('whose courses are these, and may they replace ours', () => {
   assert.equal(cut(n).verdict, 'ok'); assert.equal(cut(Math.round(n * 0.9)).verdict, 'ok'); assert.deepEqual([cut(Math.round(n * 0.7)).days, cut(Math.round(n * 0.45)).days, cut(Math.round(n * 0.2)).days], [1, 7, 28]); assert.equal(judge(T, [], L).verdict, 'refuse');
   assert.equal(judge(T, copy().courses.slice(0, 5), L, { over: true }).verdict, 'ok'); assert.equal(withPast(T, copy().courses.slice(0, 5)).length, n, 'a finished term loses nothing');
   assert.ok(isOver('202603', Date.parse('2027-02-01'))); assert.ok(!isOver('202603', Date.parse('2027-01-31'))); assert.ok(!isOver('202701', Date.parse('2027-06-30')));
+});
+test('a finished term with new numbers keeps its own, and a class that is really new is added', () => {
+  const next = (f) => copy().courses.map((c, i) => ({ ...c, crn: f(c, i) })), all = ownNumbers(T, next((c) => String(+c.crn + 5000))); assert.deepEqual(all.courses, T.courses); assert.equal(all.other.size, T.courses.length);
+  assert.deepEqual(ownNumbers(T, next((c, i) => T.courses[(i + 1) % T.courses.length].crn)).courses, T.courses, 'numbers that went from class to class'); assert.equal(whose(T, next((c) => String(+c.crn + 5000)), L, { over: true }), null); assert.equal(whose(T, next((c) => String(+c.crn + 5000)), L).verdict, 'hold', 'a coming term is another matter');
+  const rows = [...copy().courses, { ...copy().courses[0], crn: '29998', title: 'A Late Addition' }], r = ownNumbers(T, rows); assert.equal(r.courses, rows); assert.equal(r.other.size, 0);
 });
 test('exam records keep what the catalog stopped showing for most of them, and no date outside the semester', () => {
   const l = structuredClone(T.exams); for (const e of l) e.time = undefined; l.push({ ...l[0], crn: '29998', end: undefined }); const said = mendExams(l, T.exams, L); assert.equal(said.length, 1); assert.match(said[0], /exam times/);

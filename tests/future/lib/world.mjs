@@ -11,7 +11,7 @@ import { key } from '../../../scripts/labels.mjs';
 import { diffTerm, listed } from '../../../scripts/diff.mjs';
 import * as titles from '../../../scripts/titles.mjs';
 // takenBack, stillIs and ownId came later than the rest: a tree without them is read by the rules it has
-const { tidy, mend, whose, judge, similar, isOver, withPast, renames, takenBack = () => [] } = J, { joinTerms, stillIs = () => true } = joins, { groupId, setAutoAliases, addAlias, ownId } = titles;
+const { tidy, mend, whose, judge, similar, isOver, withPast, renames, takenBack = () => [], ownNumbers = (p, courses) => ({ courses }) } = J, { joinTerms, stillIs = () => true } = joins, { groupId, setAutoAliases, addAlias, ownId } = titles;
 
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url)), sourceOf = (frozen) => join(ROOT, frozen ? 'tests/fixtures/data' : 'data');
 const CLOCK = join(ROOT, 'tests/clock.mjs'), LIMITS = JSON.parse(readFileSync(join(ROOT, 'scraper/config.json'), 'utf8')).limits;
@@ -40,7 +40,7 @@ export class World {
    *  -> {verdict: 'ok' | 'held' | 'refused', why, days, left: classes that were left out, renamed}. A refused or held reading takes nothing away from the stored copy. */
   read(next, at) {
     const t = next.term, now = Date.parse(at), prev = this.stored(t), over = isOver(t, now), refused = (why) => ({ verdict: 'refused', why, left: [], renamed: [] }), past = new Map(this.terms().map((x) => [x, this.stored(x)]));
-    const clean = tidy(structuredClone(next.courses), prev, LIMITS); if (clean.bad) return refused(clean.bad); const others = [...past.values()].filter((o) => o.term !== t), id = whose(prev, clean.courses, LIMITS, { over, others }); if (id?.verdict === 'refuse') return refused(id.why);
+    const clean = tidy(structuredClone(next.courses), prev, LIMITS); if (clean.bad) return refused(clean.bad); const others = [...past.values()].filter((o) => o.term !== t), id = whose(prev, clean.courses, LIMITS, { over, others }); if (id?.verdict === 'refuse') return refused(id.why); if (prev && over) clean.courses = ownNumbers(prev, clean.courses).courses;
     const before = new Map(others.filter((o) => o.term < t).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c]))); translate(clean.courses, prev, {}, this.mem, now, over ? undefined : before);
     const mended = mend(clean.courses, prev, LIMITS), v = id ?? judge(prev, mended.courses, LIMITS, { over, others }), left = [...clean.notes, ...mended.notes].filter((n) => /skipped/.test(n)).concat(mended.issues.filter((i) => i.field === 'class').map((i) => i.text)); if (v.verdict === 'refuse') return refused(v.why);
     let { courses } = mended, held = false; const ids = courses.filter(listed).map((c) => c.crn), h = this.held[t], same = h && similar(h.crns, ids);

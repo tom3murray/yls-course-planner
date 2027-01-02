@@ -143,12 +143,23 @@ export const hasBegun = (code, now) => new Date(now).toISOString().slice(0, 10) 
 export const isOver = (code, now) => new Date(now).toISOString().slice(0, 7) >= ({ '01': `${code.slice(0, 4)}-07`, '02': `${code.slice(0, 4)}-10`, '03': `${+code.slice(0, 4) + 1}-02` }[code.slice(4)] ?? '9999');
 const nameOf = (c) => c.crn + '|' + clean(c.title);
 const no = (why) => ({ verdict: 'refuse', why }), hold = (days, why, part = true) => ({ verdict: 'hold', days, why, part });
+/**
+ * THE RULE for a finished term that comes back with new numbers: plans, seat counts and links know its classes by the old ones, so a class whose title
+ * we know keeps its stored row, and the new number is not taken over. -> {courses, other: Map(new number -> the one we know)}
+ */
+export function ownNumbers(prev, rows) {
+  const title = (c) => clean(c.title), old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), same = (c) => old.has(c.crn) && title(old.get(c.crn)) === title(c), free = new Map([...old].filter(([crn]) => !rows.some((c) => c.crn === crn && same(c)))), other = new Map();
+  const like = (c, o) => 2 * (c.instructors === o.instructors) + (c.sec === o.sec);
+  for (const c of rows) if (!same(c)) { const o = [...free.values()].filter((x) => title(x) === title(c)).sort((a, b) => like(c, b) - like(c, a))[0]; if (o) { other.set(c.crn, o.crn); free.delete(o.crn); } }
+  if (!other.size) return { courses: rows, other };
+  const taken = new Set(other.values()); return { courses: [...rows.filter((c) => !other.has(c.crn) && !taken.has(c.crn)), ...[...taken].map((crn) => structuredClone(old.get(crn)))].sort((a, b) => a.crn.localeCompare(b.crn)), other };
+}
 /** Is this the term we asked for? Asked of the rows as they were read, before anything stored is mixed in. null: yes, as far as one can tell. */
 export function whose(prev, rows, L, { over = false, others = [] } = {}) {
   const a = (prev?.courses ?? []).filter(listed), names = new Set(rows.map(nameOf)), like = (l) => l.filter((c) => names.has(nameOf(c))).length / Math.max(1, Math.min(l.length, rows.length));
   if (rows.length >= L.smallTerm) { const twin = others.find((o) => o.courses.length >= L.smallTerm && like(o.courses) > 0.5); if (twin && !(a.length && like(a) > like(twin.courses))) return no(`these are the courses of ${twin.label}`); }
-  const now = new Set(rows.map((c) => c.crn)), overlap = a.filter((c) => now.has(c.crn)).length / Math.min(a.length, rows.length);
-  if (Math.min(a.length, rows.length) >= 10 && overlap < L.overlap) return over ? no(`only ${pc(overlap)} of the classes of a finished term are still the same`) : hold(L.holdShort, `only ${pc(overlap)} of course reference numbers (CRNs) match the last read`, false);
+  const now = new Set((over ? ownNumbers(prev, rows).courses : rows).map((c) => c.crn)), overlap = a.filter((c) => now.has(c.crn)).length / Math.min(a.length, rows.length);
+  if (Math.min(a.length, rows.length) >= 10 && overlap < L.overlap) return over ? no(`only ${pc(overlap)} of the classes of a finished term are still the same, so its record stays as it is`) : hold(L.holdShort, `only ${pc(overlap)} of course reference numbers (CRNs) match the last read`, false);
   return null;
 }
 /**

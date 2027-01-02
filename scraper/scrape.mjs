@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
 import { healed } from './direct.mjs';
-import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
+import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, ownNumbers, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
 import { translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
@@ -111,7 +111,8 @@ async function main() {
       const clean = tidy(r.courses, prev, L, [...past.values()].flatMap((o) => o.courses));
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
-      if (id?.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', id.why]; continue; }
+      if (id?.verdict === 'refuse' && (!ACCEPT || over)) { first ??= ['suspicious', id.why]; continue; } // nobody can accept other classes for a finished term
+      const known = over && prev ? ownNumbers(prev, clean.courses) : { other: new Map() }; if (known.other.size) { clean.courses = known.courses; clean.notes.push(`${known.other.size} classes of this finished term have new numbers in the catalog; the record keeps the ones we know`); }
       const means = translate(clean.courses, prev, lists, mem, now, over ? undefined : sameBefore(t.code)), marks = {}, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known);
       const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted });
       if (!prev && !mended.courses.some(listed) && mended.courses.every((c) => [1, 3, 4].includes(c.status))) { // put in, and not yet published
@@ -119,7 +120,7 @@ async function main() {
       }
       const v = !id || id.verdict === 'refuse' ? id ?? fits : fits.verdict === 'refuse' ? fits : { ...id, days: Math.max(id.days, fits.days ?? 0), why: fits.why ? `${id.why}, and ${fits.why}` : id.why }; // new CRNs for a part of the list: the longer wait counts
       if (v.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', v.why]; continue; }
-      const now_ = { courses: mended.courses, left: clean.left, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
+      const now_ = { courses: mended.courses, left: clean.left, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, other: known.other, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
       if (now_.verdict.verdict === 'hold') { got ??= now_; continue; }
       got = now_; break;
     }
@@ -153,9 +154,9 @@ async function main() {
     if (examsAt && site.how === 'direct' && prev?.exams.length && facts(prev.courses) === facts(courses)) { exams = prev.exams; examsKept++; same = true; }
     else if (site.hasApi) try { const was = issues.field.length;
       if (Date.now() - started > cfg.extrasMs) throw new Error('the catalog is too slow today');
-      const given = await site.exams(t), read = [...given], odd = given.odd, have = new Set(read.map((e) => e.crn));
+      const given = await site.exams(t), stood = new Set(got.other.values()), read = [...given.filter((e) => !got.other.has(e.crn) && !stood.has(e.crn)), ...(prev?.exams ?? []).filter((e) => stood.has(e.crn))], odd = given.odd, have = new Set(read.map((e) => e.crn));
       // One page at a time, and only for the few courses that must have an exam but are not in the list.
-      const ask = courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn)), from = ask.length > 10 ? (Math.floor(now / 216e5) * 10) % ask.length : 0, began = Date.now(); let asked = 0, silent = 0; // others get their turn six hours later
+      const ask = courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn) && !stood.has(c.crn)), from = ask.length > 10 ? (Math.floor(now / 216e5) * 10) % ask.length : 0, began = Date.now(); let asked = 0, silent = 0; // others get their turn six hours later
       for (const c of [...ask.slice(from), ...ask.slice(0, from)]) {
         const e = asked++ >= 10 || silent > 1 || Date.now() - began > cfg.examOfMs ? prev?.exams.find((y) => y.crn === c.crn) : await site.examOf(t, c.crn).catch((x) => { silent++; log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return prev?.exams.find((y) => y.crn === c.crn); });
         if (e) read.push(e);

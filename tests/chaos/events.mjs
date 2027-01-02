@@ -34,6 +34,13 @@ export const EVENTS = {
     await day(w, 0, copy()); const d = copy(); d[T].courses = d[T].courses.slice(0, 20).map((c) => ({ ...c, crn: String(+c.crn + 5000) })); d[T].exams = [];
     for (const t of [1, 2.5, 9]) { const r = await day(w, t, d); assert.equal(count(r, () => true), A.length); assert.equal(r.core.next, T); } return 'the full list stays';
   },
+  'a finished term returns with new CRNs, and somebody accepts it': async (w) => {
+    const F = '202603', kept = async () => { const r = await w.json(`data/raw/${F}.json`), by = (a, b) => a.crn.localeCompare(b.crn); return [r.courses.sort(by), r.exams.sort(by)]; }, all = copy()[F].courses.length; await day(w, 45, copy()); const was = await kept();
+    for (const [new_, share] of [[(c) => +c + 5000, 1], [(c) => +c + 5000, 0.1], [(c) => copy()[F].courses[(copy()[F].courses.findIndex((x) => x.crn === c) + 1) % all].crn, 1]]) for (const accept of [false, true]) { // all of them, a few, and the numbers passed on from class to class
+      const d = copy(), few = new Set(d[F].courses.filter((c, i) => i < all * share).map((c) => c.crn)); for (const x of [...d[F].courses, ...d[F].exams]) if (few.has(x.crn)) x.crn = String(new_(x.crn));
+      const r = await day(w, 46, d, { accept }); assert.equal(count(r, () => true, F), all, 'no class twice'); assert.deepEqual(await kept(), was); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.match(r.outcome.notes.join(), /have new numbers in the catalog/); }
+    const d = copy(); d[F].courses = d[F].courses.map((c, i) => ({ ...c, crn: String(+c.crn + 5000), title: `Another Course ${i}` })); d[F].exams = []; const r = await day(w, 47, d, { accept: true }); assert.equal(r.outcome.cause, 'suspicious'); assert.deepEqual(await kept(), was); return 'the record stays as it is';
+  },
   'fourteen exams that the list leaves out': async (w) => {
     const d = copy(), ids = d[T].exams.filter((e) => e.start > '2000').slice(0, 14).map((e) => e.crn); await day(w, 0, copy()); for (const c of d[T].courses) if (ids.includes(c.crn)) c.evalType = 'Exam and Paper Required';
     const r = await day(w, 1, d); assert.ok(ids.every((i) => off(r, i).ex), 'an exam was lost'); return 'every date stays';
