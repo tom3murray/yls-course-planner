@@ -12,7 +12,7 @@ import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asL
 import { menu } from '../components/menu.js';
 
 const withStyles = (file) => Promise.all([file, styled()]).then(([m]) => m); // a window and its styles
-const sharing = () => withStyles(import('../components/share.js')), dates = () => withStyles(import('../components/dates.js'));
+const sharing = () => withStyles(import('../components/share.js')), dates = () => Promise.all([withStyles(import('../components/dates.js')), loadAll().catch(() => {})]).then(([m]) => m);
 const tools = () => Promise.all([import('../components/suggest.js'), loadAll(), styled()]).then(([m]) => m); // large, and most visits do not need it
 
 const keepFocus = (el, paint, fallback) => { // rebuild part of the page without losing the keyboard's place

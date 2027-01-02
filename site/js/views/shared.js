@@ -128,7 +128,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   }
   function copy(i) {
     const was = store.schedOf(term).list[i].picks.length === 0; // nothing of theirs gave way
-    const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)), old = x.list[i].picks; x.list[i].picks = list.map((o) => o.crn); store.offSeat(s, term, old); if (data.paper) x.list[i].paper = [...data.paper]; x.active = i; if (chosen.length) edit(s, term, D, (l) => { for (const e of l) { const c = e.u == null && chosen.find((y) => y.crn === e.crn); if (c) e.u = c.u; } }); });
+    const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)), old = x.list[i].picks; put(s, x.list[i], term, list.map((o) => o.crn)); store.offSeat(s, term, old); if (data.paper) x.list[i].paper = [...data.paper]; x.active = i; if (chosen.length) edit(s, term, D, (l) => { for (const e of l) { const c = e.u == null && chosen.find((y) => y.crn === e.crn); if (c) e.u = c.u; } }); });
     const kept = store.schedOf(term).list.some((x, k) => k !== i && x.picks.length);
     toast(kept ? `Copied to ${store.schedLabel(term, i)}.${was ? ' Yours has not changed.' : ''}` : 'Copied to your schedule.', { label: 'Undo', onClick: undo });
   }
@@ -151,6 +151,9 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
 
+/** Their classes on a schedule of the student's own. One that the student did not get is not chosen again by this: it waits there too. */
+const put = (s, slot, t, crns) => { const out = (c) => s.bids[t]?.status?.[c] === 'out', l = [...new Set([...(slot.out ?? []), ...crns.filter(out)])]; slot.picks = crns.filter((c) => !out(c)); if (l.length) slot.out = l; };
+
 /** Had the site moved on from this term when the link was made? Then it says what its owner took. Otherwise it was only a plan, and counts for nothing now. */
 const knew = (data, t) => (t === data.start && !data.profile?.transfer) || (data.next ? t < data.next : wasOver(t, data.on ?? '2026-12-31'));
 /** A student with the plan of a link, for the same checklist and counts that its owner sees. {theirs, room} */
@@ -161,7 +164,7 @@ export function readPlan(data, D) {
   return { theirs, room };
 }
 function plan(el, { D, store: own_, data, mark }) {
-  const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT)); // their finished terms are their record, never the student's
+  const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT && e.kind !== 'visit')); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const live = data.start && !((t) => P.isOver(t, D) || termOver(t))(data.grad ?? terms.at(-1) ?? data.start); // once its last term is over, nothing in it is "still needed"
@@ -177,7 +180,7 @@ function plan(el, { D, store: own_, data, mark }) {
   // A schedule the reader has already for next semester stays as it is. Their classes of it go into an empty one beside it, as in intoNew.
   const crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slots = () => store.schedOf(next).list, apart = () => store.picksOf(next).length > 0 && crns.length > 0, have = () => slots().some((x) => crns.every((c) => x.picks.includes(c)));
   const slot = () => slots().findIndex((x, i) => !x.picks.length && i !== store.schedOf(next).active), copied = (to) => (to >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, to)}.` : '');
-  const fill = (s, to) => { if (to >= 0) { const x = (s.sched[next] ??= store.schedOf(next, s)); x.list[to].picks = [...crns]; } };
+  const fill = (s, to) => { if (to >= 0) { const x = (s.sched[next] ??= store.schedOf(next, s)); put(s, x.list[to], next, crns); } };
   // What a copy would bring: how many courses, how many of them next semester, how many for the list, and whether their next semester needs a schedule of its own.
   const brings = () => { const s = store.get(), at = P.whereIn(s, D), there = placed(s), aside = apart(), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !there(e) && !P.isTucked(e, all, D) && !second(e, t)).length; };
     return { all: open.filter((t) => t !== next || !aside).reduce((n, t) => n + count(t), 0), soon: data.plan[next] && !aside ? count(next) : 0, listed: room.filter((e) => !P.isTucked(e, room, D) && !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, beside: aside && !have() }; };

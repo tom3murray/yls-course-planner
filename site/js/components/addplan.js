@@ -146,6 +146,7 @@ export function openPlan(g, { D, store, extra }) {
   const done = (undo) => { undos.push(undo); draw(); announce(`Saved. ${standing(g, ctx, openTerms()).text}`); };
   const put = (t, crn) => {
     const at = planned(g.id, { D, store }).terms; if (at.length === 1 && at[0] === t && (!crn || N.entriesOf(S(), t, D).some((e) => e.g === g.id && e.crn === crn))) return; // it is there already
+    if (at.length > 1 && at.includes(t) && !crn && !D.group.get(g.id)?.yl) return; // it stands in several terms, and the one pressed is among them
     done(store.update('plan', P.together(D, (s) => {
       const own = noted(s), was = without(s); if (was) Object.assign(own, was); N.edit(s, t, D, (l) => { l.push({ ...own, ...P.makeEntry(g.id, t, D), ...(crn && { crn }), start: 1 }); });
     }, N.edit)));
@@ -166,7 +167,7 @@ export function openPlan(g, { D, store, extra }) {
   const hoped = () => noted(S()).prof ?? S().prefs.room?.find((e) => e.g === g.id)?.prof;
   // The professor hoped for, wherever the sheet is opened.
   const hopeIn = (at) => (hopeable(g, D).length > 0 || hoped()) && ({ name: hoped(), pick: (v) => {
-    const set = (l) => { const e = l.find((x) => x.g === g.id); if (e) v ? (e.prof = v) : delete e.prof; }; undos.push(store.update('plan', (x) => (at.room ? P.editRoom(x, D, set) : N.edit(x, at.terms[0], D, set)))); draw(); } });
+    const set = (l) => { const e = l.find((x) => x.g === g.id); if (e) v ? (e.prof = v) : delete e.prof; }; undos.push(store.update('plan', P.together(D, (x) => (at.room ? P.editRoom(x, D, set) : N.edit(x, at.terms[0], D, set)), N.edit))); draw(); } });
   function draw() {
     const key = document.activeElement?.dataset?.k, s = S(), at = planned(g.id, { D, store });
     const open = openTerms(s), now = N.entriesOf(s, D.next, D).find((e) => e.g === g.id);
