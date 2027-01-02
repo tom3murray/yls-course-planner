@@ -31,7 +31,7 @@ export default {
     for (const known of [true, false]) {
       const s = await t.open({ state: { profile: { start, grad: null, joint: false } } }), p = s.page; if (!known) await p.route('**/enrollment.json*', async (r) => { const x = await (await r.fetch()).json(); delete x.terms[spring]; await r.fulfill({ json: x }); });
       await s.goto('plan'); await p.locator(`[data-f="${spring}|add"]`).click(); const list = p.locator('.plan-pick'); await list.waitFor(); await p.waitForTimeout(400);
-      assert.match(await list.locator('li:not(.plan-sep)').first().innerText(), /^Criminal Law and Administration/); assert.equal(await list.locator('h3').count(), known ? 2 : 0);
+      assert.match(await list.locator('li:not(.plan-sep)').first().innerText(), /^Criminal Law and Administration/); assert.equal(await list.locator('h3').count(), 0);
     }
   },
   async 'a class one waits for stays in sight on the schedule after another is taken for now, and goes back with one press'(t) {

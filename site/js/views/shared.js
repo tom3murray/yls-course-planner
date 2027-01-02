@@ -60,6 +60,7 @@ export async function mount(el, { D, store, params }) {
   }
   for (const t in data.plan) if (!inReach(t, D.next)) delete data.plan[t]; if (data.grad && !inReach(data.grad, D.next)) data.grad = null;
   await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})), data.kind === 'schedule' ? [data.term] : Object.keys(data.plan)); // with the classes of the terms that the course list no longer goes back to
+  if (data.term && !D.term.has(data.term)) data.ids = { ...Object.fromEntries(data.crns.map((c) => [c, D.offering.get(`${data.term}-${c}`)?.g]).filter((x) => x[1])), ...data.ids }; // a term older than the list: its classes have their names in past.json
   for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id, now = (n) => D.named.get(n); for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to, now); if (data.room) data.room = renamed(data.room, to, now); }
   return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
