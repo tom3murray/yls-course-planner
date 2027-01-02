@@ -197,7 +197,7 @@ export const steady = (g, id) => { const ran = [...new Set(g.off.map((o) => o.t)
 const certain = (x, id, D) => { if (!x.o) return false; const here = sections(x.g, x.term, D), g = D.group.get(x.g); return x.term > D.next && !here.length && g ? steady(g, id) : (x.settled ? [x.o] : here.length ? here : g?.off ?? [x.o]).every((o) => o.req.includes(id)); };
 
 /** THE ONE ANSWER to "are its units sure, or does it repeat a course?": the earlier term, or null. A clinic, like a yearlong course, can be taken for more than one term. */
-export const repeats = (o, state, D) => (/clinic|externship|fieldwork/i.test(o.title ?? '') || D.group.get(o.g)?.yl ? null : repeatOf(o, state, D));
+export const repeats = (o, state, D) => (/clinic|externship|fieldwork|^seminar in private law/i.test(o.title ?? '') /* the last has another subject each year (scripts/titles.mjs) */ || D.group.get(o.g)?.yl ? null : repeatOf(o, state, D));
 // Listed twice in one term is a slip, so it counts once (`again`). In two terms the second may earn nothing (`rep`), so its units are not sure and the student is told to ask.
 const markRepeats = (list, state, D) => { const seen = new Set(); for (const x of list) { if (!x.g || x.o?.yl || x.year || x.kind !== 'class') continue; const k = x.g + x.term, t = seen.has(k) || x.clinic ? null : repeats({ g: x.g, t: x.term, title: x.title }, state, D); if (seen.has(k)) x.again = x.term; else if (t && list.some((y) => y.term === t)) x.rep = t; seen.add(k); } };
 /** Why a clinic or an externship adds no experiential units. g: it is in the catalog. */
