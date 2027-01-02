@@ -60,7 +60,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
   const cards = h('fieldset.dates-cards'), end = h('select.input', { onChange: () => { grad = end.value; drawAway(); } }), other = h('select.input', { onChange: () => { start = other.value; spare = null; grad = usual(); draw(); } });
   const awayBox = h('fieldset.dates-away'), problem = h('p.dates-problem', { role: 'alert' }), rest = h('div.stack'), credit = h('details.dates-more', { open: transfer || Object.keys(c0).some((k) => k !== 'asOf') });
   const check = (text, on, fn, props) => h('label.dates-check', h('input', { type: 'checkbox', checked: on, onChange: (e) => fn?.(e.target.checked), ...props }), h('span', text));
-  const num = (k, text, max, toward) => h('label.dates-num', h('span', text, ' ', h('span.muted.small', `toward ${toward}`)), h('input.input', { name: k, type: 'number', inputmode: 'decimal', min: 0, max, step: 0.5, value: c0[k] ? String(c0[k]) : '' }));
+  const num = (k, text, max) => h('label.dates-num', h('span', text), h('input.input', { name: k, type: 'number', inputmode: 'decimal', min: 0, max, step: 0.5, value: c0[k] ? String(c0[k]) : '' }));
 
   function draw() {
     jointBox.querySelector('input').disabled = transfer && !joint; // transfer students cannot petition for a joint degree
@@ -96,7 +96,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     if (on) for (const t of visits) { there.delete(t); away.add(t); } else for (const t of spare?.visits ?? []) if (t >= D.next) { away.delete(t); there.add(t); } // in a joint degree, a term elsewhere is one at the other school
     spare = was; draw(); });
   mountIn(credit, h('summary', 'Count courses I already finished'), creditNote,
-    h('div.dates-nums', num('units', 'Total units', RULES.units, RULES.units), num('graded', 'Graded', RULES.units, RULES.graded), num('exp', 'Experiential', 30, RULES.exp)),
+    h('div.dates-nums', num('units', 'Total units', RULES.units), num('graded', 'Graded', RULES.units), num('exp', 'Experiential', 30)),
     h('fieldset', h('legend', 'Requirements you have already met'), REQ_KEYS.map(([k, t]) => check(t, !!c0[k], null, { name: k }))));
   const odd = !!start && !classCards(transfer).some((x) => !x.off && x.start === start && P.addTerms(x.grad, joint ? 2 : away.size) === grad) || (!joint && away.size + there.size > 0);
   const more = h('details.dates-more', { open: odd || pr.leave != null }, h('summary', 'I start or graduate in a different term, or will be away'), h('div.dates-nums', h('label.dates-num', h('span', 'First term at YLS'), other), h('label.dates-num', h('span', 'Last term'), end)));

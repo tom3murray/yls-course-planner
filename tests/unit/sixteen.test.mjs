@@ -70,6 +70,18 @@ test('“and” before a number of units is no range', () => { const n = s.offer
 test('units over a limit are no graded units of the degree', () => {
   const plan = { 202603: [], 202701: [{ g: null, custom: 'Arabic', kind: 'language', u: 6 }], 202703: [{ g: null, custom: 'Arabic II', kind: 'language', u: 6 }] }, i = audit(me({ plan }), D).items.find((x) => x.id === 'graded'); assert.equal(i.have + i.planned, 6);
 });
+test('nobody is told that nothing blocks graduation while the graded units are unknown', () => {
+  const st = me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 71, asOf: '202701', crim: true, pr: true, exp: 6, ccc: true, saw: true, sp: true, torts: true } }, plan: { 202701: [{ g: null, custom: 'Class', kind: 'class', u: 12, gr: 1 }] } }), a = audit(st, D), g = a.items.find((x) => x.id === 'graded');
+  if (g.status === 'short') { assert.equal(g.unknown, true); assert.notEqual(a.headline?.tone, 'ok'); assert.doesNotMatch(a.headline?.text ?? '', /^Nothing blocks/); } assert.ok(g);
+});
+test('naming courses that the total holds already never lowers it', () => {
+  const arabic = (n) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u: 4 }), of = (plan) => audit(me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 71, asOf: '202701' } }, plan }), D).items.find((x) => x.id === 'units').have;
+  assert.equal(of({}), 71); assert.equal(of({ 202501: [arabic(1)], 202503: [arabic(2)] }), 71);
+});
+test('a title is found by words from its middle, with or without a leading The', () => {
+  const c = core(), x = c.offerings.find((o) => o.t === N && !o.pair && !o.hid); for (const y of [...c.groups.filter((g) => g.id === x.g), ...c.offerings.filter((o) => o.g === x.g)]) y.title = 'The Art of Argument';
+  const t = makeSearch(indexCore(c)); for (const q of ['art of argument', 'The Art of Argument']) assert.ok(ids(t.groups(q)).includes(x.g), q);
+});
 test('units over a limit are no credit/fail units, and what is only planned takes nothing from what was earned', () => {
   const arabic = (n, u) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u }), i = audit(me({ plan: { 202603: [], 202701: [arabic(1, 6)], 202703: [arabic(2, 6)] } }), D).items.find((x) => x.id === 'graded'); assert.equal(i.cf, 0);
   const g = audit(me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { 202501: [arabic(1, 6)], 202701: [arabic(2, 4)] } }), D).items.find((x) => x.id === 'graded'); assert.deepEqual([g.have, g.planned], [6, 0]);

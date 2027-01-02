@@ -776,7 +776,6 @@
   "Learning by doing: clinics, externships, and classes that practice lawyers’ work. {} units in all, in any terms.",
   "Learning to work with people of other cultures and backgrounds. Orientation is the first of two parts, and one course or clinic that the catalog marks for it is the second.",
   "The ethics rules that lawyers must follow. One course of at least {} units, in any term.",
-  "The number Yale gives each class.",
   "Your class takes Torts after the first term."
  ],
  "not seen by the test: components/times.js": [
@@ -1000,7 +999,7 @@
   "No class on record",
   "No {}{} {}",
   "Ran in the one {} on record",
-  "Ran in the one {} since first listed here"
+  "Ran in the one {} {}"
  ],
  "not seen by the test: lib/relations.js": [
   "Yearlong: you enroll for both fall and spring",

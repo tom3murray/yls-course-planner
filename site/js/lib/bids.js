@@ -47,7 +47,7 @@ const dues = new Map(); // read once for each description, as a list asks at eve
 export const ownDeadline = (html, term) => { const k = term + html; if (!dues.has(k)) dues.set(k, readDeadline(html, term)); return dues.get(k); };
 function readDeadline(html, term) {
   for (const s of plain(html).split(/(?<=[.!?:])\s+(?=[A-Z])/)) {
-    const m = /\b(submit|submitted|apply|add themselves to the wait(?:ing )?list)\b.*?\b(?:by|no later than)\b[^.]{0,40}?(?:\b[ap]\.m\.[^.]{0,20}?)?\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})(?:st|nd|rd|th)?\b(?:,? (20\d\d)\b)?/.exec(s); if (!m || denies(s) || !/interested|applica|statement|wait(ing )?list|students must apply/i.test(s)) continue;
+    const m = /\b(submit|submitted|apply|add themselves to the wait(?:ing )?list)\b.*?\b(?:by|no later than)\b[^.]{0,40}?(?:\b[ap]\.m\.[^.]{0,20}?)?\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2})(?:st|nd|rd|th)?\b(?:,? (20\d\d)\b)?/.exec(s); if (!m || denies(s) || /\bfrom elsewhere\b|outside (of )?the law school|non-law/i.test(s) /* not for law students */ || !/interested|applica|statement|wait(ing )?list|students must apply/i.test(s)) continue;
     const month = new Date(`${m[2]} 1, 2000`).getMonth() + 1, year = +term.slice(0, 4) - (term.endsWith('01') && month > 6 ? 1 : 0);
     const day = `${year}-${String(month).padStart(2, '0')}-${m[3].padStart(2, '0')}`, named = /\b((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day),? $/.exec(s.slice(0, m.index + m[0].lastIndexOf(m[2])))?.[1];
     if ((m[4] && +m[4] !== year) || (named && named !== date(day, { weekday: 'long' }))) continue; // the description was written for another year
