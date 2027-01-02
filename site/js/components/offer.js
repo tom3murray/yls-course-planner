@@ -3,7 +3,7 @@ import { h, icon, toast, dialog, announce, styled } from '../lib/dom.js';
 import { meets, ownLine, units, time, date, days, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
-import { TERM_DATES } from '../lib/dates.js';
+import { TERM_DATES, termOver } from '../lib/dates.js';
 import { choosesDay, examSays, examIssues, examsOf, hasExam, totals, unitSum, waitWords, withUnits } from '../lib/schedule.js';
 import { missingPair, lineOf, otherHalf, wholeOf, howIn } from '../lib/halves.js';
 export { howIn };
@@ -155,9 +155,9 @@ export function paintAdd(btn, o, store, name, long, swap) { // swap: the class w
 export { hasExam };
 const SHORT = { month: 'short', day: 'numeric' };
 /** One exam, {ex}, in words: its day, or its days. An hour only where the day is fixed. */
-export const examWhen = ({ ex: e, exn, exo }) => (!e ? (exn ? 'We have no date. Check YLS:Courses' : 'Date not posted yet') : exo ? `${examWhen({ ex: e })} (as of ${date(exo, SHORT)}, so check YLS:Courses)` : e.e ? days(e.s, e.e, SHORT) : `${date(e.s)}${e.at >= 360 && !choosesDay({ ex: e }) ? `, ${time(e.at)}` : ''}`);
+export const examWhen = ({ ex: e, exn, exo, t }) => (!e ? (exn ? 'We have no date. Check YLS:Courses' : t && termOver(t) ? 'Date not listed' : 'Date not posted yet') : exo ? `${examWhen({ ex: e })} (as of ${date(exo, SHORT)}, so check YLS:Courses)` : e.e ? days(e.s, e.e, SHORT) : `${date(e.s)}${e.at >= 360 && !choosesDay({ ex: e }) ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". how(o): what else to say of each exam. */
-export const examLine = (o, { how = () => '' } = {}) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : o.exn ? 'but we have no date, so check YLS:Courses' : 'date not posted yet'}${examSays(o)}${how(o)}${examsOf(o).slice(0, -1).map((ex) => `, and an earlier one ${examWhen({ ex })}${examSays({ ex })}${how({ ex })}`).join('')}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
+export const examLine = (o, { how = () => '' } = {}) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : o.exn ? 'but we have no date, so check YLS:Courses' : o.t && termOver(o.t) ? 'date not listed' : 'date not posted yet'}${examSays(o)}${how(o)}${examsOf(o).slice(0, -1).map((ex) => `, and an earlier one ${examWhen({ ex })}${examSays({ ex })}${how({ ex })}`).join('')}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */

@@ -12,13 +12,13 @@ const make = (courses, more = {}) => {
 };
 test('a course that took the number of one that ran no more is not said to have begun, and one with a number of its own is', () => {
   const num = { num: '20100' }, D = make({ older: [['202303', num], ['202403', num]], newer: [['202503', num], ['202603', num]], own: [['202503'], ['202603']] });
-  assert.equal(ranWords(D.group.get('newer'), D), 'Ran both falls under this name'); assert.match(runsWords(D.group.get('newer'), D), /2 of 2 under this name/); assert.equal(ranWords(D.group.get('own'), D), 'Ran both falls since it began');
+  assert.equal(ranWords(D.group.get('newer'), D), 'Ran both falls under this name'); assert.match(runsWords(D.group.get('newer'), D), /2 of 2 under this name/); assert.equal(ranWords(D.group.get('own'), D), 'Ran both falls since first listed here');
   const E = make({ older: [['202303', num], ['202403', num]], newer: [['202603', num]] }); assert.equal(counted(E.group.get('newer').record.fall), 'First listed under this name in Fall 2026');
-  const both = make({ older: [['202303', num], ['202603', num]], newer: [['202503', num], ['202603', num]] }); assert.equal(ranWords(both.group.get('newer'), both), 'Ran both falls since it began', 'the other goes on, so this is no new name');
+  const both = make({ older: [['202303', num], ['202603', num]], newer: [['202503', num], ['202603', num]] }); assert.equal(ranWords(both.group.get('newer'), both), 'Ran both falls since first listed here', 'the other goes on, so this is no new name');
 });
 test('a class that nobody took did not run, and the course was listed all the same', () => {
   const D = make({ empty: [['202303'], ['202403', { none: 1 }], ['202503'], ['202603', { none: 1 }]], once: [['202603', { none: 1 }]] });
-  assert.deepEqual(D.group.get('empty').record.fall.terms, ['202303', '202503']); assert.equal(counted(D.group.get('once').record.fall), 'First listed in Fall 2026, and did not run');
+  assert.deepEqual(D.group.get('empty').record.fall.terms, ['202303', '202503']); assert.equal(counted(D.group.get('once').record.fall), 'First listed here in Fall 2026, and did not run');
 });
 test('the build marks such classes, and none on the calendar of another school', () => {
   const s = readFileSync(new URL('../../scripts/build-data.mjs', import.meta.url), 'utf8'); assert.match(s, /\[0\] === 0 && !\/calendar\/i\.test\(o\.own \?\? ''\)\) o\.none = 1/);

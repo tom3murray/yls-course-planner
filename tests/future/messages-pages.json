@@ -419,8 +419,9 @@
   "Credit/fail: you pass or fail, without a grade",
   "Enrolled last time",
   "Find another class at this time",
-  "First listed here in {}",
-  "First listed {}in {}",
+  "since first listed here",
+  "Date not listed",
+  "First listed {} in {}",
   "{}, and did not run",
   "Earlier called {}",
   "Look for free seats on YLS:Courses.",
@@ -449,15 +450,11 @@
   "on your {}",
   "the last {} {}{}",
   "the last {}{}",
-  "the {} {} since first listed here",
   "{} earlier on the course page",
   "{} enrolled in {}{}",
-  "{} since first listed here",
-  "{} {} on your list.",
   "{}, on {}{}",
   "{}no limit on Honors",
   "{}{} in all",
-  "{}{} since first listed here",
   "the {} {} {}",
   "{}{} in all"
  ],
@@ -1002,10 +999,8 @@
  "not seen by the test: lib/record.js": [
   "Did not run in the one {} on record",
   "No class on record",
-  "No {}{} since first listed here",
   "Ran in the one {} since first listed here",
   "No {}{} {}",
-  "Ran in its one {} so far",
   "Ran in the one {} on record"
  ],
  "not seen by the test: lib/relations.js": [
