@@ -6,7 +6,7 @@
 # It never fails, like start-if-due.sh. Without a clear answer it starts a run.
 clock="repos/$GITHUB_REPOSITORY/actions/workflows/clock.yml"; pause="${RETRY_PAUSE:-15}"
 ask() { for _ in 1 2 3 4; do if out="$("$@")"; then echo "$out"; return 0; fi; sleep "$pause"; done; return 1; }
-others="$(ask gh api "$clock/runs?event=workflow_dispatch&per_page=30" --jq "[.workflow_runs[] | select(.status != \"completed\" and .id > ${1:-0} and (.created_at | fromdateiso8601) > now - 86400)] | length")"
+others="$(ask gh api "$clock/runs?event=workflow_dispatch&branch=$GITHUB_REF_NAME&per_page=30" --jq "[.workflow_runs[] | select(.status != \"completed\" and .id > ${1:-0} and (.created_at | fromdateiso8601) > now - 86400)] | length")"
 if [[ "$others" =~ ^[1-9][0-9]*$ ]]; then echo "Runs waiting already: $others"; exit 0; fi
 if ask gh api -X POST "$clock/dispatches" -f ref="$GITHUB_REF_NAME"; then echo "The next look is set."; else echo "::warning::The next look could not be set."; fi
 exit 0
