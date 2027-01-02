@@ -146,7 +146,7 @@ async function main() {
     for (const k of Object.keys(held)) if (k.startsWith(`${t.code}-blind-`) && !got.unseen.has(k)) delete held[k];
     for (const k of got.unseen) held[k] ??= { at, crns: [] }; // since when one fact of one class cannot be read
     if (v.verdict === 'hold' && !second(t.code, courses.filter(listed).map((c) => c.crn), v.why, v.days)) {
-      const detail = `${v.why}. It will be accepted once the catalog has said the same for ${v.days === 1 ? 'a day' : `${v.days} days`}.`; isHeld = true;
+      const detail = `${v.why}. ${v.days === Infinity ? 'The catalog itself says that there are more, so the stored classes stay' : `It will be accepted once the catalog has said the same for ${v.days === 1 ? 'a day' : `${v.days} days`}`}.`; isHeld = true;
       notes.push(`${t.label}: ${detail}`); log('HOLDING', t.label, detail);
       if (got.short || v.days > L.holdShort || daysHeld(t.code) > L.holdShort + 0.2) problems.push(say(got.short ? 'partial' : 'suspicious', `${t.label}: ${detail}`));
       if (!prev || !v.part) return { held: true, term: t.code };
@@ -243,7 +243,7 @@ async function main() {
   for (const { data } of results) await writeJSON(new URL(data.term + '.json', OUT), JSON.stringify(data, null, 1));
 
   // When bidding and add/drop run. An extra too: days that are missing or cannot be right leave the stored ones.
-  try { const cal = { terms: {}, grading: {}, ...await readJSON(CAL) }; if (keepWindows(cal, [...windows.values()], site.terms, new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), cfg.urls[0])) { await writeJSON(CAL, JSON.stringify(cal, null, 1)); log('bidding and add/drop days changed'); } } catch (e) { notes.push(`Bidding and add/drop days not read: ${e.message}.`); }
+  try { const cal = { terms: {}, grading: {}, ...(existsSync(CAL) ? JSON.parse(await readFile(CAL, 'utf8')) : {}) }; /* one that cannot be read is left alone: scripts/good-rules.mjs puts the version before in its place */ if (keepWindows(cal, [...windows.values()], site.terms, new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), cfg.urls[0])) { await writeJSON(CAL, JSON.stringify(cal, null, 1)); log('bidding and add/drop days changed'); } } catch (e) { notes.push(`Bidding and add/drop days not read: ${e.message}.`); }
 
   // The catalog's own change log. An extra: the course files above are already saved, and a failure here is only reported.
   let logAt = status.parts?.log?.at ?? null, logBad = null;
@@ -296,7 +296,7 @@ async function main() {
   if (site.failed) return { ok: true, ...say(site.failed.cause, `${site.failed.detail}. The old requests still answer, so the courses were read with them.`), notes };
   const isHeld = all.some((r) => r.held), some = (l) => `${l.slice(0, 6).join('. ')}${l.length > 6 ? `. And ${l.length - 6} more` : ''}.`;
   // A change that is clear and only waits to be believed needs nobody. What was not read may need a developer. The cause stays one, so the issue does as well.
-  if (issues.field.length) return { ok: true, ...say(issues.field.some((t) => /could not be read|lost their|exam date|the exam of/.test(t)) ? 'field' : 'waits', some(issues.field)), cause: 'field', about: [...about].sort(), notes };
+  if (issues.field.length) return { ok: true, ...say(issues.field.some((t) => /could not be read|lost their|exam date|the exam of|so the stored one is shown|rows are unusable/.test(t)) ? 'field' : 'waits', some(issues.field)), cause: 'field', about: [...about].sort(), notes };
   if (issues.meaning.length) return { ok: true, ...say('meaning', some(issues.meaning)), about: [...about].sort(), notes };
   if (logBad && !isHeld) return { ok: true, ...say('log', `${logBad}. It was last read ${logAt ?? 'never'}.`), notes };
   if (strange.length && !isHeld) return { ok: true, ...say('term', `The term menu lists ${strange.map((u) => `"${u}"`).join(', ')}.`), notes };

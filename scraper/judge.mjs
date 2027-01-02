@@ -412,7 +412,7 @@ export function judge(prev, courses, L, { over = false, others = [], short = nul
   if (over) return { verdict: 'ok' }; // what is missing from a finished term is kept, see withPast()
   const why = `${b.length} courses, against ${a.length} before`;
   if (uncounted && b.length < a.length * 0.98) return hold(L.holdLong, `${why}, and the catalog does not say how many there are`);
-  if (short && b.length < a.length * 0.98) return hold(L.holdLong, short);
+  if (short && b.length < a.length * 0.98) return hold(b.length < a.length * (1 - L.drop) ? Infinity : L.holdLong, short); // a list much shorter than its own count is never complete, and a count that is a little off must not keep canceled classes
   // Under 40% the site would go back to the semester before (scripts/build-data.mjs), so that takes a month.
   if (a.length >= 10 && b.length < a.length * (1 - L.refuseDrop)) return hold(b.length < a.length * 0.4 ? L.holdLong * 4 : L.holdLong, why);
   if (a.length >= 10 && b.length < a.length * (1 - L.drop)) return hold(L.holdShort, why);
