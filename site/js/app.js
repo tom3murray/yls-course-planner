@@ -149,7 +149,7 @@ addEventListener('unhandledrejection', (e) => { if (touched && /import|export|fe
 
 // Undo from the keyboard: the changes that messages on this page offered to undo, the last one first, also once the message is gone, until something else changes.
 addEventListener('keydown', (e) => {
-  if (e.key !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
+  if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
   if (undoLast()) e.preventDefault();
 });
 // The browser cannot save (storage full, blocked, or private browsing), or this page is older than what is saved. The warning stays on every page until a change is saved again.

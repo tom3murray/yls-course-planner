@@ -105,12 +105,13 @@ export const tookIn = (s, t, D, plan) => sorted(s, t, D, plan).took;
 /** A finished term that this page's older course list still has ahead. update() lets nothing here change it. */
 const ahead = (s, t) => !!cat && t >= cat.next && !!s.sched[t]?.done;
 /** Writes the record of a term that is over into every version of the plan. */
+const toRoom = (s, e) => { s.interest[e.g] = 'want'; if (!Array.isArray(s.prefs.room)) s.prefs.room = []; s.prefs.room.push(e); };
 export function finish(s, t, D) {
   if (s.sched[t]) delete s.sched[t].done;
-  const back = (p, { from, crn, live, ...e }) => { if (!(from >= D.next)) return false; if (!p[from]?.some((x) => x.g === e.g)) (p[from] ??= []).push(e); return true; }; // still waitlisted after add/drop: to the later term it was planned for
+  const back = (p, { from, crn, live, ...e }) => { if (!(from >= D.next)) return false; if (isAway(s, from)) { if (!laterOf(s).has(e.g)) toRoom(s, e); } else if (!p[from]?.some((x) => x.g === e.g)) (p[from] ??= []).push(e); return true; }; // still waitlisted after add/drop: to the later term it was planned for
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {};
   const now = plans.map((p) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
-  const class_ = (l, e) => l.find((y) => y.ask === e.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
+  const class_ = (l, e) => l.find((y) => y.ask === e.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { const { tag, ...rest } = now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}); Object.assign(e, { ...rest, ...e }); /* a paper noted in another version is no paper in this one */ for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
   if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; delete s.sched[t].off; if (isAway(s, t)) s.sched[t].away = 1; /* until that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
 }
@@ -156,7 +157,7 @@ export function once(s, was, later, what) {
     if (twoOf(g) && !now.has(g) && !mine) for (const { plan: p } of s.plans.list) { if (p?.[nextTermCode(end)]?.some((e) => gidOf(e.g) === g)) continue; const l = p?.[end], x = l?.filter((e) => gidOf(e.g) !== g); if (x && x.length < l.length) { p[end] = x; if (p === s.plan) gone.set(g, cat.group.get(g).title.replace(/:? (Seminar|Fieldwork)$/, '')); } }
     const i = now.has(g) ? -1 : (s.plan[t] ?? []).findIndex((e) => e.from && e.g && gidOf(e.g) === g); if (i < 0) continue;
     const [{ from, crn, live, ...own }] = s.plan[t].splice(i, 1); if (!s.plan[t].length) delete s.plan[t];
-    if (!mine && from > t && isAway(s, from) && !laterOf(s).has(g)) { s.interest[g] = 'want'; if (!Array.isArray(s.prefs.room)) s.prefs.room = []; s.prefs.room.push({ ...own, g }); wants.add(cat.group.get(g).title); } // as when a term is marked away
+    if (!mine && from > t && isAway(s, from) && !laterOf(s).has(g)) { toRoom(s, { ...own, g }); wants.add(cat.group.get(g).title); } // as when a term is marked away
     else if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); back.add(e); } back.add(from); gone.delete(g); }
   }
   if (gone.size) also = `The second term of ${andList([...new Set(gone.values())].sort())}, ${termLabel(end)}, left My plan too.`; if (back.size) also = `${also ? also + ' ' : ''}What you had planned for ${andList([...back].sort().map(termLabel))} is back in My plan.`; if (wants.size) also = `${also ? also + ' ' : ''}${andList([...wants].sort())} ${wants.size > 1 ? 'are' : 'is'} in “Want to take”, because you are away in the term it was planned for.`;

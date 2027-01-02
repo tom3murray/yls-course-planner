@@ -39,7 +39,7 @@ export async function openComparePlans({ D, onUse }) {
         h('tbody', { role: 'rowgroup' }, diff.map((r) => h('tr', { role: 'row', 'data-row': r.id }, h('th', { role: 'rowheader', scope: 'row' }, r.title), r.cells.map((c) => h('td', { role: 'cell' }, cell(c))))))),
       !diff.length ? h('p', 'Nothing differs between the two.') : same.length > 0 && h('p.cmp-note', `The same in both: ${same.map((r) => r.title.replace(/^(Degree|Graduation)/, (x) => x.toLowerCase())).join(', ')}.`),
       h('div.cmp-foot', h('span.cmp-corner'), h('div', h('span.cmp-who', { 'aria-hidden': 'true' }, name(active)), h('p', h('span.sr-only', name(active) + ': '), 'In use now')),
-        h('div', h('span.cmp-who', { 'aria-hidden': 'true' }, name(to)), h('button.btn.primary', { type: 'button', 'aria-label': `Use this one: ${name(to)}`, onClick: () => { close(); onUse(to); } }, 'Use this one'))));
+        h('div', h('span.cmp-who', { 'aria-hidden': 'true' }, name(to)), h('button.btn.primary', { type: 'button', 'aria-label': `Use this one: ${name(to)}`, onClick: () => { const i = plansOf().list.findIndex((x) => x.name === name(to)); close(); if (i >= 0) onUse(i); } }, 'Use this one'))));
     if (had) box.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
   }
   paint(); close = dialog('Compare plans', box, { wide: true });

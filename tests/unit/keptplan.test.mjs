@@ -55,3 +55,11 @@ test('two devices that show different versions of the same plans have the same',
 test('opening My plan stores no empty schedule', async () => {
   const t = await begin(c0, '2027-01-04'), X = c0.next; save(t); t.S.update('plan', (s) => t.N.edit(s, X, t.D, () => {})); assert.equal(t.S.get().sched[X], undefined);
 });
+test('a transfer said late keeps Criminal Law that was chosen at Yale', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, o = t.D.byTerm.get(X).find((x) => t.P.assignedEver().has(x.g)); if (!o) return; t.S.togglePick(X, o.crn); go(t, c1, '2027-07-01'); save(t, { start: X, grad: '202803', transfer: true }); assert.ok([...names(t.S.get().plan[X])].includes(o.g));
+});
+test('a paper noted in another version is no paper in the version on screen once the semester is over', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, o = t.D.byTerm.get(X).find((x) => !x.pair && !x.yl && !t.P.assignedEver().has(x.g)); t.S.togglePick(X, o.crn);
+  const V = await import('../../site/js/lib/plans.js'); V.addPlan('B'); t.S.update('plan', (s) => { s.plan[X] = [{ g: o.g, crn: o.crn, live: 1, tag: 'saw' }]; }); V.setActivePlan(0); go(t, c1, '2027-07-01');
+  const s = t.S.get(), other = s.plans.list.find((p) => p.name === 'B').plan; assert.equal(s.plan[X].find((e) => e.g === o.g)?.tag, undefined); assert.equal(other[X].find((e) => e.g === o.g)?.tag, 'saw');
+});

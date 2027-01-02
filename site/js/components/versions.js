@@ -6,9 +6,9 @@ import { freeName } from '../lib/store.js';
 /** edit: changes the term's schedules and returns Undo. label, shown: as on the Schedule page. */
 export function versions({ store, term, edit, label, shown }) {
   function rename() {
-    const x = store.schedOf(term), i = x.active;
-    dialog('Rename this schedule', (close) => { const inp = h('input.input', { id: 'next-name', maxlength: 24, value: x.list[i].name });
-      return h('form.stack', { onSubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) edit('schedule', (y) => { y.list[i].name = freeName(v, y.list.filter((l, k) => k !== i && l.open !== false && (l.open || l.picks.length))); }); close(); } }, h('label', { for: 'next-name' }, 'Name'), inp, h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name'))); });
+    const x = store.schedOf(term), was = x.list[x.active].name;
+    dialog('Rename this schedule', (close) => { const inp = h('input.input', { id: 'next-name', maxlength: 24, value: was });
+      return h('form.stack', { onSubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) edit('schedule', (y) => { const i = y.list.findIndex((l) => l.name === was); if (i >= 0) y.list[i].name = freeName(v, y.list.filter((l, k) => k !== i && l.open !== false && (l.open || l.picks.length))); }); close(); } }, h('label', { for: 'next-name' }, 'Name'), inp, h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name'))); });
     document.getElementById('next-name')?.select();
   }
   function another() {
