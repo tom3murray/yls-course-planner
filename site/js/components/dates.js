@@ -20,15 +20,17 @@ export function saveDates({ D, store }, { visits, ...p }) {
   const new_ = (visits ?? []).filter((t) => !P.isVisit(store.get(), t)), over = visits ? Object.keys(store.get().plan).filter((t) => P.isVisit(store.get(), t) && !visits.includes(t)) : [];
   const gone = [...(p.away ?? []).filter((t) => !store.isAway(store.get(), t)), ...new_].filter((t) => t > D.next), leave = (s) => {
     for (const t of over) edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.kind !== 'visit')); });
+    for (const t of over) if (t < D.next) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) if (x?.[t]) { x[t] = x[t].filter((e) => e.kind !== 'visit'); if (!x[t].length) delete x[t]; } // also where it is still a question
     for (const t of gone) for (const e of [...(s.plan[t] ?? [])].filter((x) => !x.g || P.startOf(s, x.g, t, D) !== D.next)) { /* the second term of a course that starts next semester stays, with the warning that one is away */ edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
     for (const t of new_) edit(s, t, D, (l) => { l.push({ g: null, custom: P.KINDS.visit, u: RULES.min, kind: 'visit' }); });
   }, change = (s) => {
     keepDates(s); const first = s.profile.start; // the other versions of the plan keep their own
     (gone.length ? P.together(D, leave, edit) : leave)(s); // before the dates change: a term away shows nothing, and the other half of a yearlong course would go with it
     const was = P.isTransfer(s), old = s.profile.start, had = s.plan[old];
-    if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.eitherOf(old)].includes(e.g))))) delete s.plan[old]; // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
+    if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.eitherOf(old)].includes(e.g))))) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) { const l = x?.[old]; if (l && (x === s.plan || P.isPrefill(old, l) || same(l, had))) delete x[old]; } // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
     s.profile = { ...s.profile, joint: false, transfer: false, away: [], solo: undefined, ...p }; if (!s.profile.solo) delete s.profile.solo;
     for (const [t, x] of Object.entries(s.sched)) if (x.away && !store.isAway(s, t)) { delete x.done; delete x.none; delete x.away; } // it is settled anew, by the schedule and the answers on seats
+    for (const t of Object.keys(s.sched)) if (t < D.next && !store.isAway(s, t)) for (const { plan: x } of s.plans.list) if (x?.[t]) { x[t] = x[t].filter((e) => e.custom !== P.JOINT); if (!x[t].length) delete x[t]; } // a term that is over was spent the same way in every version
     for (const t of Object.keys(s.plan)) if (!s.profile.joint || !s.profile.away.includes(t)) { s.plan[t] = s.plan[t].filter((e) => e.custom !== P.JOINT); if (!s.plan[t].length) delete s.plan[t]; } // credit from the other school goes with its term
     if (first && first !== p.start || was !== !!p.transfer) moveDates(s, was !== !!p.transfer ? null : (t) => { let n = at(p.start) - at(first); for (; n > 0; n--) t = P.addTerms(t, 1); for (; n < 0; n++) t = lastTerm(t); return t; });
     // A transfer student took the first-term courses elsewhere: they count through the units YLS accepted, not twice.
@@ -42,14 +44,16 @@ export function saveDates({ D, store }, { visits, ...p }) {
 export const tooFewTerms = (state, D) => { const i = audit(state, D).items.find((x) => x.id === 'terms'), n = i?.status === 'short' ? i.need - i.have - i.planned : 0; return n > 0 ? ` But you need ${n} more ${n === 1 ? 'term' : 'terms'} at the Law School to graduate.` : ''; };
 /** What new dates do to the day the first paper is due. was, now: the item writingdeadline of audit(), or null. Nothing when that day has passed: My plan says so. */
 export const paperMoved = (was, now, joint) => (was && now && !now.passed && was.due !== now.due ? ` Your first paper is now due by ${now.due}, before you register for ${termLabel(now.pen)}, your ${joint ? 'fourth term here' : 'next-to-last term'}.` : '');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const FIVE = RULES.terms - 1; // at the Law School, for a joint degree
 const at = (t) => +t.slice(0, 4) * 2 + t.endsWith('03');
 const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4) - 1 + '03');
 let uid = 0;
 export function openDates({ D, store, onDone, preset }) { // preset: {transfer, joint, start, grad}, what the student said before opening it. leave: a term away is why it opens, with the term when one is known
   const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, before = ((t) => { while (!termOver(t)) t = lastTerm(t); return t; })(D.next) /* the last term that is over: another one may still run while the next is planned */, first = !store.get().profile.start, c0 = pr.credit ?? {};
+  const seen = JSON.stringify(store.get().profile);
   let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, there = new Set(Object.keys(store.get().plan).filter((t) => t > (pr.start ?? '') && P.isVisit(store.get(), t))), away = new Set([...(pr.away ?? []), ...(pr.leave > (pr.start ?? '') && /^\d/.test(pr.leave) ? [pr.leave] : [])]), start = pr.start, grad = pr.grad;
-  let spare = pr.solo ?? null; // the dates without the joint degree, or with it, whichever is not on screen: unticking brings back what the tick changed
+  let visiting = [], spare = pr.solo ?? null; // the dates without the joint degree, or with it, whichever is not on screen: unticking brings back what the tick changed
   const late = (n) => { if (joint || !start) return; for (let k = n; k > 0; k--) grad = P.addTerms(grad, 1); for (let k = n; k < 0; k++) grad = lastTerm(grad); };
   if (start && !grad) grad = P.addTerms(start, transfer ? 3 : joint ? 7 : 5); if (away.size > (pr.away ?? []).length) late(1);
   const usual = () => start && P.addTerms(start, (transfer ? 3 : 5) + (joint ? 2 : away.size)); // a leave puts the graduation off, and a joint degree takes a year more
@@ -87,7 +91,8 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
             gone.some((t) => there.has(t)) && note(`${leaves ? 'Units from another law school:' : `You would still graduate in ${termLabel(grad)}.`} ${visitRule()} The `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'Bulletin'), ' does not say whether a law school abroad counts, so ask that too.')]);
   }
   const creditNote = h('p.muted.small'), jointBox = check('Plan for a joint degree', joint, (on) => {
-    const was = { grad, away: [...away] }; joint = on; if (spare) { grad = spare.grad; away = new Set(spare.away); } else { if (!on) away = new Set(); grad = usual(); } spare = was; draw(); });
+    const was = { grad, away: [...away] }; joint = on; if (on) visiting = [...there].filter((t) => t >= D.next); for (const t of visiting) on ? there.delete(t) : there.add(t); // in a joint degree, a term elsewhere is one at the other school
+    if (spare) { grad = spare.grad; away = new Set(spare.away); } else { if (!on) away = new Set(); grad = usual(); } spare = was; if (on) for (const t of visiting) away.add(t); else for (const t of visiting) away.delete(t); draw(); });
   mountIn(credit, h('summary', 'Count courses I already finished'), creditNote,
     h('div.dates-nums', num('units', 'Total units', RULES.units, RULES.units), num('graded', 'Graded', RULES.units, RULES.graded), num('exp', 'Experiential', 30, RULES.exp)),
     h('fieldset', h('legend', 'Requirements you have already met'), REQ_KEYS.map(([k, t]) => check(t, !!c0[k], null, { name: k }))));
@@ -97,11 +102,12 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
 
   const form = h('form.dates.stack', { onSubmit: (e) => {
     e.preventDefault(); if (!start) { problem.textContent = 'Choose your year first.'; cards.querySelector('input').focus(); return; }
+    if (JSON.stringify(store.get().profile) !== seen) { close(); openDates({ D, store, onDone }); return toast('These dates were changed in another window. Here is what is saved now.'); }
     const c = {}; for (const i of credit.querySelectorAll('input')) if (i.type === 'checkbox') { if (i.checked) c[i.name] = true; } else if (+i.value > 0) c[i.name] = +i.value;
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
     if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : P.addTerms(before, 1); }
     const left = [...away].filter((t) => t > start && t <= grad).sort(), fresh = left.filter((t) => !store.isAway(store.get(), t));
-    const visits = joint ? undefined : [...there].filter((t) => t > start && t <= grad).sort(), anew = (visits ?? []).filter((t) => !P.isVisit(store.get(), t));
+    const visits = [...there].filter((t) => t > start && t <= grad).sort(), anew = visits.filter((t) => !P.isVisit(store.get(), t));
     const mine = () => P.roomOf(store.get(), D).filter((e, _, l) => !P.isTucked(e, l, D)).map((e) => P.clinicName(P.titleOf(e, D))), had = mine(), paper = () => { const i = !first && audit(store.get(), D).items.find((x) => x.id === 'writingdeadline'); return i && i.status !== 'done' ? i : null; }, due = paper();
     close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: left, credit: c, visits, ...(joint && spare && { solo: spare }) }), moved = mine().filter((x) => !had.includes(x)), now = paper();
     const few = tooFewTerms(store.get(), D), kept = `${moved.length ? ` ${andList(moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more`] : moved)} ${moved.length > 1 ? 'are' : 'is'} now in ${P.ROOM}.` : ''}${few ? few : paperMoved(due, now, joint)}`;

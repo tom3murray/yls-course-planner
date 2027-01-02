@@ -1,5 +1,5 @@
 // The schedule builder's dialog (openScheduleBuilder), and the small week that Compare and a shared schedule use.
-import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
+import { h, icon, toast, dialog, mountIn, announce, ignoreSecond } from '../lib/dom.js';
 import { inMap, andList, DAYS, DAYS_LONG, meets, shortName, termLabel, time, yaleDay } from '../lib/format.js';
 import { build, groupsOf, markOf, meetsLine, openWith } from '../lib/suggest.js';
 import { makeSearch, DOMAINS } from '../lib/search.js';
@@ -80,7 +80,7 @@ export async function openScheduleBuilder({ D, store }) {
     const { x, adds, to } = place(r), box = h('div.sg-use');
     mountIn(box, h('button.btn.primary', { type: 'button', 'data-f': 'use', onClick: () => {
       const now_ = place(r); if (now_.to !== to || now_.adds !== adds) return paint(true); // another tab changed the schedule
-      if (to >= 0) return use(r, to, adds);
+      if (to >= 0) return use(r, to, adds); ignoreSecond();
       mountIn(box, h('div.sg-which', { role: 'group', 'aria-label': 'Replace which one?' }, h('span', { 'aria-hidden': 'true' }, 'Replace which one?'), x.list.map((l, i) => h('button.btn', { type: 'button', onClick: () => use(r, i, false) }, label(i).replace(/^m/, 'M'))))); box.querySelector('button').focus({ preventScroll: true }); // all three are in use
     } }, adds || to < 0 ? 'Use this schedule' : `Save as ${label(to)}`)); return box;
   }

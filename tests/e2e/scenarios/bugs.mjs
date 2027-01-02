@@ -36,6 +36,15 @@ export default {
     await s.page.goto(t.base); const b = s.page.locator('.classes .offer-title').first(); await b.waitFor(); await b.dblclick(); await s.page.waitForTimeout(900); assert.equal(await s.page.locator('dialog[open]').count(), 1);
     await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(300); assert.equal(await s.page.locator('dialog[open]').count(), 0); await b.dblclick({ delay: 20 }); await s.page.waitForTimeout(400); assert.equal(await s.page.locator('dialog[open]').count(), 1);
   },
+  async 'a double click takes off one class, and Undo brings it back'(t) {
+    const l = nextOfferings.filter((o, i, all) => !o.pair && !o.yl && o.en === 'open' && all.findIndex((x) => x.g === o.g) === i).slice(0, 4).map((o) => o.crn), s = await t.open({ state: state({ sched: sched(l) }) }), p = s.page, picks = async () => (await stateOf(p)).sched[next].list[0].picks.length;
+    await s.goto(''); await p.waitForTimeout(700); await p.locator('.classes-x button').first().dblclick(); await p.waitForTimeout(200); assert.equal(await picks(), 3); await p.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.equal(await picks(), 4);
+  },
+  async 'a class one did not get stays off when a schedule that has it is copied'(t) {
+    const [x, y, z] = nextOfferings.filter((o, i, all) => !o.pair && !o.yl && o.en === 'open' && !o.u2 && all.findIndex((q) => q.g === o.g) === i), s = await t.open({ state: state({ profile: { start: '202603', grad: '202901', joint: false }, sched: sched([x.crn, y.crn]), bids: { [next]: { status: { [x.crn]: 'out' } } } }) }), p = s.page;
+    await s.goto(''); await t.nav(p, 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [x.crn, z.crn], name: 'A', by: 'Sam' })); await p.getByRole('button', { name: 'Copy as a new schedule' }).click(); await p.locator('.toast').waitFor();
+    const q = await stateOf(p), [a, b] = q.sched[next].list; assert.deepEqual([a.picks, a.out, b.picks, b.out, q.bids[next].status], [[y.crn], [x.crn], [z.crn], [x.crn], { [x.crn]: 'out' }]);
+  },
   async 'deadlines do not move with the time zone of the device'(t) {
     const words = []; for (const timezoneId of ['Asia/Tokyo', 'America/New_York', 'Pacific/Honolulu']) { const s = await t.open({ timezoneId }); await s.page.clock.setFixedTime(new Date('2026-10-30T03:30:00Z')); await s.goto(); await s.page.locator('.next-step', { hasText: /./ }).waitFor(); words.push((await t.mainText(s.page)).match(/Submit your list[^.]*/)?.[0]); }
     assert.ok(words[0]); assert.equal(new Set(words).size, 1, words.join(' | '));

@@ -12,11 +12,11 @@ export function versions({ store, term, edit, label, shown }) {
     document.getElementById('next-name')?.select();
   }
   function another() {
-    const x = store.schedOf(term), was = x.active, i = [0, 1, 2].find((k) => !shown().includes(k));
-    const start = (close, picks) => { close(); const undo = edit('schedule', (y) => { const l = y.list[was], { name } = y.list[i]; l.open = true; y.list[i] = { ...(picks.length ? structuredClone(l) : { picks: [] }), name, open: true }; y.active = i; });
+    const spot = () => [0, 1, 2].find((k) => !shown().includes(k));
+    const start = (close, copy) => { close(); const i = spot(), was = store.schedOf(term).active; if (i == null) return; /* another tab has used the last one */ const undo = edit('schedule', (y) => { const l = y.list[was], { name } = y.list[i]; l.open = true; y.list[i] = { ...(copy && l.picks.length ? structuredClone(l) : { picks: [] }), name, open: true }; y.active = i; });
       toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo }); };
     dialog('Try another version', (close) => h('div.stack', h('p', 'Your current schedule stays as it is.'),
-      h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
+      h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, true) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, false) }, 'Start empty'))));
   }
   function remove() { // the last one left is "my schedule" again
     const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y, s) => { const out = [...y.list[i].picks, ...(y.list[i].out ?? [])]; cleared(s, term, i); // a class the student waits for stays with the schedule that is left

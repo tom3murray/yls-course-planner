@@ -1,6 +1,6 @@
 // "What did you take": every class that was really offered in a finished term. One click, or Enter after a few letters,
 // records it with its professor and units. Loaded when first opened from views/plan.js.
-import { h, icon, mountIn, announce } from '../lib/dom.js';
+import { h, icon, mountIn, announce, ignoreSecond } from '../lib/dom.js';
 import { termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import * as N from '../lib/nextterm.js';
@@ -30,7 +30,7 @@ export function openTook(term, { D, store, search, open, list, who, say, sayHits
     openPaste({ term, terms: past, D, store, search, open, secText, back: reopen });
   }
   const at = (o) => list(term).findIndex((e) => e.g === o.g && P.offeringOf(e, term, D)?.crn === o.crn), edit = (fn) => { store.update('plan', (s) => N.edit(s, term, D, fn)); draw(); };
-  const drop = (is) => edit((l) => { const i = l.findIndex(is); if (i >= 0) l.splice(i, 1); }); // by what it is: another tab may have changed the list
+  const drop = (is) => { ignoreSecond(); edit((l) => { const i = l.findIndex(is); if (i >= 0) l.splice(i, 1); }); }; // by what it is: another tab may have changed the list
   const q = h('input.input', { type: 'search', placeholder: matchMedia('(pointer:coarse)').matches ? 'Search by class or professor' : 'Type a class or professor, then Enter', 'aria-label': `Search classes offered in ${name}`, autocomplete: 'off', autofocus: true, onInput: () => { shown = 40; draw(); sayHits(q, hits.length); }, onKeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const o = q.value.trim() && hits[0]; if (!o) return; if (at(o) < 0) return add(o, true); q.value = ''; shown = 40; draw(); announce(`${o.title} is already on the list.`); },
     onClick: () => { if (used) q.select(); used = false; } }); let used = false; // used: what stands in the box has found its class, so typing starts the next one
   function add(o, typing) { used = !typing; // another section of a class already listed takes its place. typing: Enter in the search, which is then ready for the next class. After a press the rows stay where they are

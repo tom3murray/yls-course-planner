@@ -1,5 +1,5 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
-import { h, icon, toast, dialog, announce, styled, clearToast } from '../lib/dom.js';
+import { h, icon, toast, dialog, announce, styled, clearToast, ignoreSecond } from '../lib/dom.js';
 import { meets, ownLine, units, time, date, days, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay, doubtsOf, UNREAD } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
@@ -129,7 +129,7 @@ export function toggle(o, ctx) {
   if (otherHalf(o, D)) return wholeToggle(o, ctx, !had);
   const name = store.schedLabel(o.t), before = had ? null : withCatches().then((m) => m.notesOf(o, ctx, true).filter((x) => x.k !== 'pair'), () => []);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
-  const undo = store.togglePick(o.t, o.crn); if (store.picksOf(o.t).includes(o.crn) === had) return; // refused: this page is out of date
+  const undo = store.togglePick(o.t, o.crn); ignoreSecond(); if (store.picksOf(o.t).includes(o.crn) === had) return; // refused: this page is out of date
   if (had) toast(`${o.title} removed${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.

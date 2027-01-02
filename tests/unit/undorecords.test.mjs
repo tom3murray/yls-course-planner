@@ -66,3 +66,6 @@ test('another section in a finished semester is a difference between two copies,
   const { lacks } = await import('../../site/js/lib/lacks.js'), { indexCore } = await import('../../site/js/lib/data.js'), { blank, migrate } = await import('../../site/js/lib/store.js'), D = list({ index: indexCore }, Y);
   const s = (crn) => migrate({ ...blank(), sched: { [X]: { done: 1, active: 0, list: [] } }, plan: { [X]: [{ g: 'a', ...(crn && { crn }) }] } }); assert.deepEqual(lacks(s('10001'), s('10009'), D), ['your section of Course a']); for (const [a, b] of [['10001', '10001'], ['10001'], [undefined, '10001']]) assert.deepEqual(lacks(s(a), s(b), D), []);
 });
+test('what is saved in a term away stays when something is put there', () => {
+  begin('2027-01-10', X); A.S.update('plan', (s) => { s.profile.away = [Z]; s.plan[Z] = [{ g: 'a' }, { g: 'b' }]; }); A.S.update('plan', (s) => A.N.edit(s, Z, A.D, (l) => { l.push({ g: 'b' }, { g: 'c' }); })); assert.deepEqual(A.S.get().plan[Z].map((e) => e.g).sort(), ['a', 'b', 'c']);
+});

@@ -65,7 +65,8 @@ let cat = null;
 /** When the student last changed something here, as a number, or 0. It travels with a copy. */
 export const changedAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
 export const catalog = () => cat;
-export function useCatalog(D) { cat = D; applyAliases(D); update('catalog', () => {}); }
+export function useCatalog(D) { cat = D; applyAliases(D); const was = early && migrate(JSON.parse(early)); early = null; update('catalog', (s) => { if (was) once(s, onNext(was), laterOf(was), 'schedule'); }); }
+let early = null; // the state before the first change without the catalog: once() catches up
 /** Units for classes not chosen yet, in a later term. They count no more once the term is next. */
 export const UNDECIDED = 'Electives, not chosen yet';
 const real = (l) => l.filter((e) => e.custom !== UNDECIDED);
@@ -87,7 +88,7 @@ const FIRST = '202701'; // the first term this site planned: what a saved plan h
 const enrolled = (s, t) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}, got = (i) => x.list[i].picks.filter((c) => m[c] === 'in').length, best = x.list.reduce((a, _, i) => (got(i) > got(a) ? i : a), x.active), full = x.list.flatMap((l, i) => (l.picks.length ? [i] : [])); return x.list[best].picks.length || !full.length ? best : full[0]; };
 /** Does the school assign this course in the first term that is term t? By the tag that the catalog gave it then. Where no class of that term carries it, nothing speaks against the course. */
 const assigned = (e, t, D) => { const l = (D.byTerm?.get(t) ?? []).filter((o) => o.req?.includes('first')); return !!e.g && (!l.length || l.some((o) => isSame(o.g, e.g, D))); };
-/** A term the site has moved on from, {took, ask}. took counts, ask is a question in My plan. What is proof, and what is asked: docs/ARCHITECTURE.md, “Not confirmed”. */
+/** A term that is over, {took, ask}: docs/ARCHITECTURE.md, “Not confirmed”. */
 export function sorted(s, t, D, plan = s.plan[t] ?? []) {
   const x = s.sched[t], picks = picksOf(t, x && enrolled(s, t), s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
   if (isAway(s, t)) return t < FIRST ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
@@ -111,15 +112,18 @@ export function finish(s, t, D) {
   const now = plans.map((p) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
   const class_ = (l, e) => l.find((y) => y.ask === e.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
-  if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; delete s.sched[t].off; if (isAway(s, t)) s.sched[t].away = 1; /* settled as a term away, and not if that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
+  if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; delete s.sched[t].off; if (isAway(s, t)) s.sched[t].away = 1; /* until that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
 }
 /** Was the record emptied by a tab with the code of before January 2, 2027? The schedule tells what was there. */
 const emptied = (s, t) => { const x = s.sched[t]; return !x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length); };
+/** Away only in the version on screen, and a class is marked In: the student was here. */
+const apart = (s, t) => isAway(s, t) && s.plans.list.some((p, i) => i !== s.plans.active && p.want?.dates && !p.want.dates.away?.includes(t)) && s.sched[t].list.some((l) => l.picks.some((c) => s.bids[t]?.status?.[c] === 'in'));
 /** Settles each term that is over once. next: where "over" ends. */
 export function finishAll(s, D, next = D.next) {
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
   for (const t of new Set([...Object.keys(s.sched), ...plans.flatMap(Object.keys)])) {
-    const x = s.sched[t]; if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
+    const x = s.sched[t]; if (t < next && x && !x.done && apart(s, t)) s.profile.away = s.profile.away.filter((y) => y !== t);
+    if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
     finish(s, t, D);
   }
 }
@@ -146,9 +150,9 @@ export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t)
 export function once(s, was, later, what) {
   if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), back = []; let also;
   for (const [g, crn] of now) {
-    const two = twoOf(g); if (was.has(g) || (two ? mine : !later.has(g))) continue; let from = null, kept = {};
+    const two = twoOf(g); if (was.has(g) || (two ? mine : !later.has(g))) continue; let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
-    if (two && stays) { const { crn: _, live, ...own } = kept; (s.plan[end] ??= []).push(halfOf(g, own)); also = `Its second term, ${termLabel(end)}, is in My plan.`; } if (!from || (two && from === end && cat.group.get(g).yl.from)) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
+    if (two && stays) { const { crn: _, live, from: _f, ...own } = kept; (s.plan[end] ??= []).push(halfOf(g, own)); also = `Its second term, ${termLabel(end)}, is in My plan.`; } if (!from || (two && from === end && cat.group.get(g).yl.from)) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
     e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });
   }
   for (const g of was.keys()) {
@@ -162,7 +166,7 @@ export function once(s, was, later, what) {
 // The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
 /** An entry with the professor hoped for under the newest spelling. What a student typed in themselves stays as it is. */
 const spelled = (e, named) => { const prof = e?.g && named(e.prof); return prof ? { ...e, prof } : e; };
-/** The entries of one term. One that the term has already under the new id does not come twice, but two classes stay two. */
+/** The entries of one term. Two classes stay two, but none comes twice. */
 export const renamed = (l, to, named = () => null) => { l = l.map((e) => spelled(e, named)); const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e, i) => !moved.has(e) || (!all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn)) && !(e.crn && all.slice(0, i).some((x) => x.g === e.g && x.crn === e.crn)))); };
 /** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. named(name): a professor's newest spelling. leave(t): a term that stays as it is. Returns whether anything changed. */
 export function follow(s, now, leave = () => false, named = () => null) {
@@ -201,7 +205,7 @@ const holds = (text) => { const has = ({ v, prefs, plans, ...s }) => JSON.string
 const kin = (a, b) => !!a && !!b && a.split(' ').some((x) => b.split(' ').includes(x));
 /** {texts, at}: what was here, oldest first. done: it is back. */
 export const lostHere = (done) => { const x = gone; if (done && x) { gone = null; try { if (x.id) localStorage.setItem(ID, [idNow(), x.id].filter(Boolean).join(' ')); } catch {} id = idNow(); } return x; };
-// Another tab may have saved since. Start from its data, and add what this tab could not save yet.
+// Another tab may have saved since: start from that, and add what this one could not save.
 const fresh = () => {
   get(); const raw = read(); if (raw === undefined || raw === seen) return false;
   const mine = snap(), was = base, m = load(raw); if (!m && raw) return false; // spoiled: what is on screen is better
@@ -252,7 +256,7 @@ export function takeBack(was, now, cur) { // was -> now is the change; cur is wh
 }
 /** The terms that a change touched and that were recorded since, which undo leaves. */
 export const settledSince = (was, now, cur) => Object.keys(cur.sched).filter((t) => cur.sched[t].done && !now.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || !same(was.plans.list.map((p) => p.plan?.[t]), now.plans.list.map((p) => p.plan?.[t]))));
-/** The record of a finished term is the same in every version. Undo keeps it so: for a version it brings back, for one that was made since, and where the change was the first thing said about the term. */
+/** Undo keeps the record of a finished term the same in every version: one it brings back, and one made since. */
 function records(was, now, cur, go) {
   const on = (x) => x.plans.list[x.plans.active].plan ?? {}, has = (x, p) => x.plans.list.some((y) => y.id === p.id), in_ = (l, e) => l.some((y) => idOf(y) === idOf(e)), over = Object.keys(cur.sched).filter((t) => cur.sched[t].done && !(cat && ahead(cur, t)));
   for (const t of over) {
@@ -265,19 +269,19 @@ function records(was, now, cur, go) {
   return out;
 }
 /** Takes back a change, given as the text of snap() before and after it. */
-export function putBack(before, after, what) {
+export function putBack(before, after, what, blind) { // made without the catalog
   fresh(); const was = JSON.parse(before), now = JSON.parse(after); if (cat) for (const x of [was, now]) renumber(x, cat); // it may be from before a class got a new number
-  for (const t in now.sched) was.sched[t] ??= { ...emptySched(), ...(t < FIRST && now.sched[t].done && { done: 1 }) }; // a term's three schedules appear with its first pick; that is not a change to take back
+  for (const t in now.sched) was.sched[t] ??= { ...emptySched(), ...(t < FIRST && now.sched[t].done && { done: 1 }) }; // its schedules appear with the first pick: no change to take back
   const cur = JSON.parse(snap()); if (what !== 'import') for (const t of settledSince(was, now, cur)) { if (ahead(cur, t)) return tell('store-newer'); for (const k of ['sched', 'bids']) now[k][t] === undefined ? delete was[k][t] : (was[k][t] = now[k][t]); for (const p of was.plans.list) { const x = now.plans.list.find((y) => y.id === p.id)?.plan; if (x) x[t] ? ((p.plan ??= {})[t] = x[t]) : delete p.plan?.[t]; } } // the rest of it is taken back
-  const back = what === 'import' ? takeBack(was, now, cur) : records(was, now, cur, () => takeBack(was, now, cur)), next = migrate(back); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
+  const back = what === 'import' ? takeBack(was, now, cur) : records(was, now, cur, () => takeBack(was, now, cur)), next = migrate(back); if (blind && cat) { const x = migrate(cur); once(next, onNext(x), laterOf(x), 'schedule'); } if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
   mem = next; commit('undo ' + what);
 }
 function change(before, after, what) {
-  let used = false;
-  const back = () => { if (used) return; used = true; const i = hist.indexOf(back); if (i >= 0) hist.splice(i, 1); putBack(before, after, what); };
+  let used = false; const blind = !cat;
+  const back = () => { if (used) return; used = true; const i = hist.indexOf(back); if (i >= 0) hist.splice(i, 1); putBack(before, after, what, blind); };
   back.was = before; back.now = after; hist.push(back); if (hist.length > 50) hist.shift(); return back;
 }
-/** Whether a change reaches the record of a finished term that is still ahead on this page. but: one whose records are its own doing. */
+/** Does a change reach the record of a finished term that is ahead on this page? but: one whose records are its own doing. */
 function rewrites(was, now, but) {
   const spoils = (t) => { const old = was.plans.list.map((p) => [p.id, p.plan?.[t] ?? []]); return now.plans.list.some((p) => { const l = old.find(([id]) => id === p.id)?.[1] ?? [], x = p.plan?.[t] ?? []; return !same(l, x) && (l.length > 0 || !old.some(([, y]) => same(x, y))); }); }; // a version without the record may take it from another
   return Object.keys(was.sched).some((t) => ahead(was, t) && !but?.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || spoils(t)));
@@ -295,7 +299,7 @@ export function update(what, fn) {
   const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); cleared(JSON.parse(before), mem); dropped(JSON.parse(before), mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   if (locked() || rewrites(JSON.parse(before), norm(mem))) { mem = migrate(JSON.parse(before)); if (reread) emit('other tab'); tell('store-newer'); return () => {}; }
-  const back = change(before, after, what), old = seen; back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what);
+  if (!cat) early ??= before; const back = change(before, after, what), old = seen; back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note */ commit(what);
   if (old && !failed && (what === 'renamed courses' || ended(after) > ended(before))) try { stash(SITE, old, (k, x) => localStorage.setItem(k, x)); } catch {}
   return back;
 }
