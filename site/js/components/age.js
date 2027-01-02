@@ -11,9 +11,9 @@ import { nextTermCode, termLabel, yaleDay } from '../lib/format.js';
 
 /** -> {head?, text, link, after, every?, tell?, more?} or null. more: what else is so, in the same form. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
 export function ageOf(D, today = yaleDay()) {
-  if (D.newer) return { text: 'This page still shows an older course list. Reload it to see the newest.' }; // it was open while the list changed (lib/uptodate.js)
   const f = D.freshness, t = D.next, then = nextTermCode(t), name = termLabel(t), over = today > lastDay(t), since = f.on ? ` ${f.on}` : ' a day we do not know';
   const bid = bidStart(then), due = today >= bid; // has bidding for the semester after it begun?
+  if (D.newer) return { text: 'This page still shows an older course list. Reload it to see the newest.', every: over || due }; // it was open while the list changed (lib/uptodate.js)
   if (f.old && ((due && !(f.at >= bid)) || (f.month && (over || due)))) return { head: 'This site is out of date.', text: ` Its newest classes are ${name}, last read on${since}. `, link: 'See YLS:Courses', after: ' for current ones.', every: true, tell: f.month };
   if (!f.old && over) return { text: `${name} is over. ${termLabel(then)} classes will show here once YLS has posted most of them. `, link: 'See YLS:Courses', after: ' for what is there now.' };
   const [first, ...more] = [f.old && { text: `This course list is from${since}. `, link: 'See YLS:Courses', after: ' for changes since then.', tell: f.month },

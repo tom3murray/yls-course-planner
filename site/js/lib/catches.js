@@ -40,7 +40,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   const rest = list.filter((x) => !all.includes(x) && !gone.includes(x)), c = [...new Set(all.flatMap((x) => clashesWith(x, rest.filter((y) => y.g !== o.g))))], exam = rest.filter((x) => x.g !== o.g && !c.includes(x) && examIssues([o, x], paperOf(state, o.t)).some((e) => e.k === 'overlap'));
   const way = wayOf(o, { D, state, html, today }), took = repeatOf(o, state, D) || (f && repeatOf(f, state, D)), pre = took || way?.k === 'only' ? '' : preNote(o, state, D) || (f && preNote(f, state, D)), pair = f ? [] : missingPair(o, [...rest, o], D);
   // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
-  const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
+  const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn || (!e.crn && x.g === e.g)))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
   const two = clinicPair(D.group.get(o.g)?.id, o.t, rest.map((x) => x.g), state, D, !!o.yl && wasIn(o, D, state)) ?? (f && clinicPair(f.g, o.t, rest.map((x) => x.g), state, D, !!f.yl && wasIn(f, D, state)));
   const open = !took && !o.yl && !AGAIN.test(o.title) && Object.keys({ ...state.plan, ...state.sched }).sort().reverse().find((t) => askedIn(state, t, D).some((e) => e.g && canonical(e.g, D) === canonical(o.g, D)));
   const far = walkTo(o, rest.filter((x) => !c.includes(x)), (x) => (x === o && html) || descNow(o.t)?.[x.crn]);
@@ -65,7 +65,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
     noExp(o) && { k: 'noexp', soft: true, text: NO_EXP },
     way?.k === 'limited' && way,
     o.yl && !D.group.get(o.g)?.yl && { k: 'yl', soft: true, text: YEARLONG },
-    all.some((x) => x.req.includes('nodrop')) && { k: 'nodrop', soft: true, text: 'No-drop class. Its description says from when' },
+    all.some((x) => x.req.includes('nodrop')) && { k: 'nodrop', soft: true, text: 'No-drop class. Check when it becomes final' },
   ].filter(Boolean);
 }
 /** Clinic work that one would take for experiential, and that the catalog does not list as such: most fieldwork of advanced clinics. */
