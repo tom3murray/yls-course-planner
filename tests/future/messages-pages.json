@@ -1235,6 +1235,7 @@
   "The schedule sent to me",
   "Two sections of {} are on this schedule.",
   "{} is no longer in the YLS catalog.",
+  "{} (CRN {})",
   "{} is not in the list on this page, which may be old.",
   "{}, graduating {}."
  ],

@@ -244,7 +244,7 @@ export function audit(state, D) {
   const all = every.filter((x) => !x.again), past = (x) => (x.term === next ? !!held && (!x.entry || held.has(key(x.entry))) : x.term < next && termOver(x.term)), begun = (x) => x.term < next || past(x), later = transfer ? all : start ? all.filter((x) => x.term > start) : all.filter((x) => !x.req.includes('first'));
   // Earlier credit. A transfer's comes from another school, so it adds to everything here. For anyone else it is the total so far
   // (through the term before `asOf`, when that is known), so it only adds what the listed courses do not already show.
-  const early = (n, list) => { const c = Math.min(Number(n) || 0, transfer ? R.transfer : Infinity); return transfer ? c : Math.max(0, c - sum(list.filter((x) => x.term < (credit.asOf ?? next)))); };
+  const early = (n, list) => { const c = Math.min(Number(n) || 0, transfer ? R.transfer : Infinity); return transfer ? c : Math.max(0, c - sum(list.filter((x) => x.term < (credit.asOf ?? next)), safe)); };
   // past: taken. begun: no longer planned, so it is taken or being taken now.
   const is_ = (x) => (past(x) ? 'Taken' : begun(x) ? 'Taking now' : 'Planned');
   const on = new Map(), rests = (x) => { if (past(x)) return null; if (!on.has(x)) on.set(x, dependsOn(x.entry, x.term, state, D)); return on.get(x); }, risk = (x) => { const d = past(x) ? null : dependsOn(x.entry, x.term, state, D); return d?.late ? 2.5 : RISK[d?.k] ?? 0; }; // what a planned course still depends on

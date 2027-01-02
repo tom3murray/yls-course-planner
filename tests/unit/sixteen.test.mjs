@@ -81,6 +81,10 @@ test('naming courses that the total holds already never lowers it', () => {
 test('a title is found by words from its middle, with or without a leading The', () => {
   const c = core(), x = c.offerings.find((o) => o.t === N && !o.pair && !o.hid); for (const y of [...c.groups.filter((g) => g.id === x.g), ...c.offerings.filter((o) => o.g === x.g)]) y.title = 'The Art of Argument';
   const t = makeSearch(indexCore(c)); for (const q of ['art of argument', 'The Art of Argument']) assert.ok(ids(t.groups(q)).includes(x.g), q);
+  assert.match(s.groups('the admin')[0].title, /^Administrative Law/, 'a short word after "the" is no title');
+});
+test('a course that the finished list does not have is no exam in My plan', async () => {
+  const { worksOfTerm } = await lib('lib/usual.js'), g = D.groups.find((x) => /^Evidence$/.test(x.title)), off = g.off; try { const k = worksOfTerm([{ g: g.id }], N, D); assert.match(k, /exam/); g.off = off.filter((o) => o.t !== N); assert.equal(worksOfTerm([{ g: g.id }], N, D), ''); } finally { g.off = off; }
 });
 test('units over a limit are no credit/fail units, and what is only planned takes nothing from what was earned', () => {
   const arabic = (n, u) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u }), i = audit(me({ plan: { 202603: [], 202701: [arabic(1, 6)], 202703: [arabic(2, 6)] } }), D).items.find((x) => x.id === 'graded'); assert.equal(i.cf, 0);

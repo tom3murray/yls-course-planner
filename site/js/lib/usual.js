@@ -2,6 +2,7 @@
 import { andList, shortName, NO_WORD, seasonOf, termLabel, workWords } from './format.js';
 import { eitherWay } from './exams.js';
 import { byThoseHere, teachesHere } from './profhist.js';
+import { missingIn } from './dates.js';
 import { held, SIDES, OTHER, record, recordOf, windowOf } from './record.js';
 import { sizeOf, smallGroup } from './sizes.js';
 
@@ -76,7 +77,7 @@ export function workFor(g, D, { term, season, prof, crn } = {}) {
  *  entries: its courses. write: the numbers of the classes where the student takes the paper in the place of the exam. */
 export function worksOfTerm(entries, term, D, write = []) {
   let e = 0, x = 0, p = 0; for (const y of entries) {
-    const g = D.group.get(y.g), marked = ['saw', 'sp'].includes(y.tag); if (!g) { if (!y.g && (marked || y.kind === 'research')) p++; continue; }
+    const g = D.group.get(y.g), marked = ['saw', 'sp'].includes(y.tag); if (!g) { if (!y.g && (marked || y.kind === 'research')) p++; continue; } if (term === D.next && missingIn(term) !== 'yet' && !g.off.some((o) => o.t === term)) continue; // it adds no units either (lib/planops.js)
     const w = workFor(g, D, { term, prof: y.prof, crn: y.crn }), may = !w.lo && w.hi; if (may && (marked || (write.includes(y.crn) && eitherWay(D.offering.get(`${term}-${y.crn}`) ?? {})))) p++; else { e += w.lo; x += +!!may; p += +(!!w.text && ((!w.hi && /paper(?! not)/.test(w.text)) || / and .*paper/.test(w.text) || marked)); } }
   return [e && `${e} exam${e === 1 ? '' : 's'}`, x && `${x} exam or paper`, p && `${p} paper${p === 1 ? '' : 's'}`].filter(Boolean).join(', ');
 }
