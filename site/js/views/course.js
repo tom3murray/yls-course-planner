@@ -154,5 +154,6 @@ export async function mount(el, { D, store, params }) {
 
   paint();
   const off = store.subscribe(() => { paint(); if (!typed) note.value = inMap(store.get().notes, g.id) ?? ''; });
-  return { unmount() { off(); removeEventListener('evals-changed', again); saveNote(); } };
+  addEventListener('pagehide', saveNote);
+  return { unmount() { off(); removeEventListener('pagehide', saveNote); removeEventListener('evals-changed', again); saveNote(); } };
 }

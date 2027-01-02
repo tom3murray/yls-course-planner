@@ -29,6 +29,8 @@ export function wordsFor(was, now, D) {
 }
 
 const read = () => { try { const x = JSON.parse(sessionStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
+/** A change made on another page, which My plan then offers to take back. undo: what update() returned. */
+export function noteUndo(what, { was, now } = {}) { if (was && now) try { const x = read(), p = plansOf(), id = p.list[p.active].id; x[id] = [...(x[id] ?? []), { what, was, now }].slice(-KEEP); sessionStorage.setItem(KEY, JSON.stringify(x)); } catch { /* no room: the message offers it */ } }
 /** While My plan is open. Returns what ends it. */
 export function keepUndo(D) {
   const kept = read(), idNow = () => { const p = plansOf(); return p.list[p.active].id; }, here = () => /^#\/plan\b/.test(location.hash);

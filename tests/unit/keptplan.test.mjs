@@ -91,3 +91,13 @@ test('a backup made before another version was opened lacks nothing, also where 
   const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2), L = await import('../../site/js/lib/lacks.js'); (await import('../../site/js/lib/store.js')).useCatalog(t.D); save(t); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01');
   const copy = () => t.S.migrate(JSON.parse(JSON.stringify(t.S.norm(t.S.get())))), was = copy(); t.V.setActivePlan(1); const now = copy(); t.V.setActivePlan(0); const back = copy(); assert.deepEqual([[now, was], [was, now], [back, was], [was, back]].map(([a, b]) => L.lacks(a, b, t.D)), [[], [], [], []]);
 });
+test('a yearlong clinic taken off next semester’s schedule does not come back a term later', async () => {
+  const t = await begin(c0, '2027-01-04'), Y = c1.next, E = '202801'; save(t); go(t, c1, '2027-07-01'); const o = t.D.byTerm.get(Y).find((x) => { const g = t.D.group.get(x.g); return g?.yl && !g.yl.from && t.S.twoOf(x.g); }); if (!o) return assert.fail('no such clinic in the fixture');
+  t.S.update('plan', (s) => { s.plan[Y] = [{ g: o.g, crn: o.crn }]; s.plan[E] = [{ g: o.g }]; }); t.S.update('next semester', (s) => t.N.settle(s, t.D)); assert.ok(t.S.picksOf(Y).includes(o.crn)); t.S.togglePick(Y, o.crn);
+  const s = t.S.get(); assert.deepEqual(Object.entries(s.plan).filter(([k, l]) => k >= Y && names(l).includes(o.g)).map(([k]) => k), []);
+});
+test('what another version planned for next semester waits in its "Want to take", with its paper and without a lone second half', async () => {
+  const t = await begin(c0, '2027-01-04'), Y = c1.next, E = '202801'; go(t, c1, '2027-07-01'); save(t); const a = easy(t, Y, 12), one = (o) => t.P.sections(o.g, Y, t.D).length === 1, [x, y] = a.filter(one), z = t.D.byTerm.get(Y).find((o) => t.S.twoOf(o.g) && !o.pair && one(o));
+  t.V.addPlan('B'); t.S.update('plan', (s) => { s.plan[Y] = [{ g: y.g, tag: 'sp' }, { g: z.g }]; s.plan[E] = [{ g: z.g }]; }); t.V.setActivePlan(0); t.S.togglePick(Y, x.crn); t.V.setActivePlan(1);
+  assert.equal(t.P.roomOf(t.S.get(), t.D).find((e) => e.g === y.g)?.tag, 'sp'); assert.ok(t.P.roomOf(t.S.get(), t.D).some((e) => e.g === z.g)); assert.deepEqual(names(t.S.get().plan[E]).filter((g) => g === z.g), []);
+});

@@ -105,7 +105,7 @@ export const tookIn = (s, t, D, plan) => sorted(s, t, D, plan).took;
 /** A finished term that this page's older course list still has ahead. update() lets nothing here change it. */
 const ahead = (s, t) => !!cat && t >= cat.next && !!s.sched[t]?.done;
 /** Writes the record of a term that is over into every version of the plan. */
-const toRoom = (o, prefs, e) => { (o.interest ??= {})[e.g] = 'want'; if (!Array.isArray(prefs.room)) prefs.room = []; if (!prefs.room.some((x) => x?.g === e.g)) prefs.room.push(e); };
+export const toRoom = (o, prefs, e) => { (o.interest ??= {})[e.g] = 'want'; if (!Array.isArray(prefs.room)) prefs.room = []; if (!prefs.room.some((x) => x?.g === e.g)) prefs.room.push(e); };
 export function finish(s, t, D) {
   if (s.sched[t]) delete s.sched[t].done;
   const back = (p, { from, crn, live, ...e }, i) => { if (!(from >= D.next)) return false; const want = i !== s.plans.active && s.plans.list[i].want, away = want?.dates?.away ?? s.profile.away; // each version has its own
@@ -143,16 +143,16 @@ function tend(s) {
 /** Courses that change every time, or run over several terms, may be taken again for credit. */
 export const AGAIN = /directed research|reading group|^rdggrp|supervised|externship|^advanced .*(clinic|fieldwork|project)/i;
 export const gidOf = (g) => cat.group.get(g)?.id ?? g;
-const twoOf = (g) => { const y = cat.group.get(g)?.yl; return y && (y.from ?? seasonOf(cat.next)) === seasonOf(cat.next); };
+export const twoOf = (g) => { const y = cat.group.get(g)?.yl; return y && (y.from ?? seasonOf(cat.next)) === seasonOf(cat.next); };
 const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return { ...e, g, ...(u && all && { u: all - u }) }; }; // the other term of a yearlong course
 export const onNext = (s) => new Map(!cat || isAway(s, cat.next) || ahead(s, cat.next) ? [] : picksOf(cat.next, undefined, s).map((c) => cat.offering.get(`${cat.next}-${c}`)).filter((o) => o && (o.yl ? twoOf(o.g) : !AGAIN.test(o.title))).map((o) => [o.g, o.crn]));
 export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t) => t > cat.next).sort().reverse().flatMap((t) => s.plan[t].filter((e) => e.g).map((e) => [gidOf(e.g), t]))); // the first of several
 export function once(s, was, later, what) {
   if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), wants = new Set(), back = new Set(), gone = new Map(); let also;
   for (const [g, crn] of now) {
-    const two = twoOf(g); if (was.has(g) || (two ? mine || s.plan[prevTerm(t)]?.some((e) => e.g && !e.ask && gidOf(e.g) === g) : !later.has(g))) continue; /* its second term */ let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
+    const two = twoOf(g); if (was.has(g) || (two ? mine || s.plan[prevTerm(t)]?.some((e) => e.g && !e.ask && gidOf(e.g) === g) : !later.has(g))) continue; /* its second term */ let from = null; const third = s.plan[nextTermCode(end)]?.some((e) => gidOf(e.g) === g); let kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
-    if (two && stays) { const { crn: _, live, from: _f, ...own } = kept; (s.plan[end] ??= []).push(halfOf(g, own)); also = `Its second term, ${termLabel(end)}, is in My plan.`; } if (!from || (two && from === end && cat.group.get(g).yl.from)) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
+    if (two && stays) { const { crn: _, live, from: _f, ...own } = kept; (s.plan[end] ??= []).push(halfOf(g, own)); also = `Its second term, ${termLabel(end)}, is in My plan.`; } if (!from || (two && from === end && (cat.group.get(g).yl.from || !third))) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
     e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });
   }
   for (const g of was.keys()) {

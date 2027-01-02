@@ -367,7 +367,7 @@ export default {
   async 'the course page says how to get into a clinic and whether one can leave it, in the words of the pane'(t) {
     const s = await t.open({ width: 1440, height: 900 }), p = s.page, id = 'media-freedom-and-information-access-clinic', title = data.group.get(id).title; await s.goto('courses');
     await p.getByRole('searchbox').first().fill(title); await p.locator(`.crow[data-gid="${id}"] h2 a`).first().click();
-    const line = p.locator('.pane-facts p').filter({ hasText: /permission.*application/ }); await line.waitFor(); const said = (await line.innerText()).trim(); assert.match(said, /No-drop class\. Its description says from when\./);
+    const line = p.locator('.pane-facts p').filter({ hasText: /permission.*application/ }); await line.waitFor(); const said = (await line.innerText()).trim(); assert.match(said, /No-drop class\. Check when it becomes final\./);
     await nav(p, 'course/' + id); const side = p.locator('.course-side'); await side.getByText(said.replace(/^.*?\. /, ''), { exact: true }).waitFor(); await side.getByText(/Ask .* if a place is still free|The description says how|Put it on your list/).waitFor(); // for next semester it says what one can still do
   },
   async 'course page adds to the schedule when listed, and to the plan when not'(t) {

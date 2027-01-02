@@ -74,9 +74,9 @@ test('nobody is told that nothing blocks graduation while the graded units are u
   const st = me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 71, asOf: '202701', crim: true, pr: true, exp: 6, ccc: true, saw: true, sp: true, torts: true } }, plan: { 202701: [{ g: null, custom: 'Class', kind: 'class', u: 12, gr: 1 }] } }), a = audit(st, D), g = a.items.find((x) => x.id === 'graded');
   if (g.status === 'short') { assert.equal(g.unknown, true); assert.notEqual(a.headline?.tone, 'ok'); assert.doesNotMatch(a.headline?.text ?? '', /^Nothing blocks/); } assert.ok(g);
 });
-test('naming courses that the total holds already never lowers it', () => {
-  const arabic = (n) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u: 4 }), of = (plan) => audit(me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 71, asOf: '202701' } }, plan }), D).items.find((x) => x.id === 'units').have;
-  assert.equal(of({}), 71); assert.equal(of({ 202501: [arabic(1)], 202503: [arabic(2)] }), 71);
+test('units over a limit do not come back as earlier credit once a total is typed', () => {
+  const own = (kind, u) => ({ g: null, custom: `${kind} ${u}`, kind, u }), of = (a, b) => audit(me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 73, asOf: '202701' } }, plan: { ...a, 202701: [own('class', 12), ...b] } }), D).items.find((x) => x.id === 'units');
+  const four = of({ 202403: [own('student', 2)], 202501: [own('student', 2)], 202503: [own('student', 2)], 202601: [own('student', 2)] }, []); assert.ok(four.have + four.planned < 83, `${four.have} + ${four.planned}`);
 });
 test('a title is found by words from its middle, with or without a leading The', () => {
   const c = core(), x = c.offerings.find((o) => o.t === N && !o.pair && !o.hid); for (const y of [...c.groups.filter((g) => g.id === x.g), ...c.offerings.filter((o) => o.g === x.g)]) y.title = 'The Art of Argument';

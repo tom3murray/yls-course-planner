@@ -69,7 +69,7 @@ function restore({ y = 0, rows = [], on } = {}, my) {
 // The Schedule tab needs the coming term only. The rest of the list follows once that is on screen, and every other page waits for it.
 const address = () => location.hash.replace(/^#/, '').split('/').slice(1), light = (name = '') => name === '' || !Object.hasOwn(ROUTES, name);
 let whole = false; // are the earlier terms in? Saved classes are matched with the catalog only then
-const everything = async (again) => { await loadAll(again); if (!whole || again) { whole = true; store.useCatalog(D); if (store.get().plan[D.next]?.length) (await import('./lib/planned.js')).planned(D); } };
+const everything = async (again) => { await loadAll(again); if (!whole || again) { whole = true; store.useCatalog(D); if (store.get().plan[D.next]?.length) await import('./lib/planned.js').then((m) => m.planned(D), () => {}); } };
 async function route(again) {
   const my = ++token; const [name = '', ...rest] = address(); const params = rest.map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   const first = shown === null; if (!first) { const at = place(); places.set(shown, at); left.set(viewing, at); }
@@ -149,7 +149,7 @@ addEventListener('unhandledrejection', (e) => { if (touched && /import|export|fe
 
 // Undo from the keyboard: what messages on this page offered to undo, the last one first, until something else changes.
 addEventListener('keydown', (e) => {
-  if (e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
+  if (e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input:not([type=checkbox]):not([type=radio]),textarea')) return;
   if (undoLast()) e.preventDefault();
 });
 // The browser cannot save, or this page is older than what is saved. The warning stays until a change is saved.

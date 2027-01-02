@@ -2,7 +2,7 @@
 // Each version has its own later terms, its own "Want to take" and its own dates: graduation, joint degree and terms away. Next semester is one schedule, the same in all of them, and so are the finished terms.
 // state.plan, state.interest and state.prefs.room belong to the plan on screen. The others wait in state.plans.list[i]: { id, name, plan,
 //   want: its "Want to take" and its dates ({ interest, room, season, dates: { grad, joint, away, solo } }; the first term, a transfer and earlier credit are facts about the student, the same in all), seen: { groupId: crn }, next semester's classes as it last knew them }.
-import { catalog, freeName, get, gidOf, isAway, isTransfer, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, update } from './store.js';
+import { catalog, freeName, get, gidOf, isAway, isTransfer, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, toRoom, twoOf, update } from './store.js';
 import { nextTermCode, prevTerm } from './format.js';
 
 // "Not interested" is a fact about the student, the same in every plan. Every other mark puts a course on the list.
@@ -33,7 +33,7 @@ function setWant(s, { interest = {}, room, season } = {}) {
 // Another plan's classes for next semester must not pour into the one schedule.
 function align(s) {
   const t = catalog()?.next, l = t && s.plan[t]; if (!l || over(s, t) || !picksOf(t, undefined, s).length) return;
-  for (const e of l) if (e.g) { const secs = catalog().group.get(e.g)?.off.filter((o) => o.t === t) ?? [], crn = e.crn ?? (secs.length === 1 ? secs[0].crn : null); if (!crn) continue; if (!e.live && !picksOf(t, undefined, s).includes(crn)) s.interest[gidOf(e.g)] ??= 'want'; /* only planned: it waits in "Want to take" */ e.crn = crn; e.live = 1; }
+  for (const e of l) if (e.g) { const secs = catalog().group.get(e.g)?.off.filter((o) => o.t === t) ?? [], crn = e.crn ?? (secs.length === 1 ? secs[0].crn : null); if (!crn) continue; if (!e.live && !picksOf(t, undefined, s).includes(crn)) { if (!s.interest[gidOf(e.g)]) { const { crn: _, live, from, ...own } = e; toRoom(s, s.prefs, { ...own, g: gidOf(e.g) }); } const end = nextTermCode(t); if (twoOf(e.g) && s.plan[end]) s.plan[end] = s.plan[end].filter((x) => gidOf(x.g) !== gidOf(e.g)); } /* only planned: it waits in "Want to take" */ e.crn = crn; e.live = 1; }
 }
 function bring(s, i) { // puts plan i on screen
   const was = s.plan, x = s.plans.list[i], next = catalog()?.next; s.plans.active = i; s.plan = x.plan;
