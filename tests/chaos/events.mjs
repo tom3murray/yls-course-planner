@@ -146,6 +146,11 @@ export const EVENTS = {
     const d = posted(copy(), 64), f = { rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = '09:00:00'; m.EndTime = '10:00:00'; } return l; } }, held = () => w.json('data/raw/202703.json').catch(() => null);
     await day(w, 0, copy()); const a = await day(w, 1, d, f); assert.equal(a.outcome.cause, 'suspicious'); assert.equal(await held(), null); const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await held()).courses.every((c) => JSON.stringify(c.meets) === JSON.stringify(d['202703'].courses.find((x) => x.crn === c.crn).meets))); return 'waits for real hours';
   },
+  'a default on every other class': async (w) => {
+    const half = rows((x) => { if (+C(x).CRN % 2) { C(x).GradeModeId = 3; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; } }), see = (r) => A.map((c) => { const { gm, en } = off(r, c.crn); return gm + en; }); const was = see(await day(w, 0, copy()));
+    const r = await day(w, 1, copy(), half); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); const few = copy(); few[T].courses.filter((c) => c.gradeMode === 1).slice(0, 6).forEach((c) => { c.gradeMode = 3; });
+    const z = await day(w, 2, few); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(see(z).filter((x, i) => x !== was[i]).length, 6); return 'not believed, and six real changes are';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {

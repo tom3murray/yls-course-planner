@@ -98,9 +98,9 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
       if (many(moved.length, had.length) && !(!(f === 'uLo' && moved.length > had.length * 0.6) && !(f === 'meets' && hours(moved, was, had.length)) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(f === 'uLo' ? [c.uLo, top(c)] : c[f])}`), ['instructors', 'uLo'].includes(f) ? L.holdLong * 4 : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
     }
   }
-  one(rows, was, past, L, (f, v, changed, ids) => {
+  one(rows, was, past, L, (f, v, changed, ids, how) => {
     if (told.has(f) || kept.has(f) || believe(f + '=', ids, L.holdLong)) return;
-    kept.add(f); issues.push({ field: f, text: `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${changed.length} of them did not have before` }); doubt(f, changed);
+    kept.add(f); issues.push({ field: f, text: how === 'all' ? `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${ids.length} of them did not have before` : `${ids.length} of ${rows.length} classes changed their ${FIELDS[f]} to ${JSON.stringify(v)} at once` }); doubt(f, changed);
   });
   const held = [];
   for (const c of rows) {
@@ -122,10 +122,12 @@ function one(rows, was, past, L, found) {
   if (rows.length < L.smallTerm) return;
   for (const f of MIXED) {
     const vals = (c) => (f === 'reqs' ? c?.reqs ?? [] : isBlank(c?.[f]) ? [] : [c[f]]).filter((v) => v !== UNREAD[f]), n = new Map(); for (const c of rows) for (const v of new Set(vals(c))) n.set(v, (n.get(v) ?? 0) + 1);
+    const before = (c) => (vals(was(c)).length || f === 'reqs' && was(c)?.reqs ? was(c) : past.get(key(c.title))), stored = rows.filter((c) => was(c) && before(c) === was(c)), used = new Set(stored.flatMap((c) => vals(was(c))));
     for (const [v, k] of n) {
-      if (k < rows.length * 0.98) continue;
-      const before = (c) => (vals(was(c)).length || f === 'reqs' && was(c)?.reqs ? was(c) : past.get(key(c.title))), other = (c) => { const o = before(c); return o && !vals(o).includes(v); };
-      const changed = rows.filter(other); if (changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn)); break; }
+      const all = k >= rows.length * 0.98, other = (c) => { const o = before(c); return o && !vals(o).includes(v); }, mine = (c) => vals(c).includes(v);
+      const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning
+      if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
+      if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...turned, ...rows.filter((c) => !was(c) && mine(c))], turned.map((c) => c.crn), 'part'); break; }
     }
   }
 }
