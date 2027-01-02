@@ -42,3 +42,8 @@ test('the site calls nothing that is newer than the browsers it names', async ()
   const NEW = /\.(toSorted|toReversed|toSpliced|groupBy|withResolvers|isSubsetOf|symmetricDifference)\(|\b(keys|values|entries)\(\)\.(map|filter|some|every|find|reduce|toArray|flatMap)\(|\bArray\.fromAsync|\bPromise\.try|[^/]\/[dgimsuy]*v[dgimsuy]*\.(test|exec)\(|\bwith \{ type:/;
   for (const f of ['sw.js', ...await files('js/', '.js')]) (await read(f)).split('\n').forEach((line, i) => assert.doesNotMatch(line.replace(/\bObject\.(keys|values|entries)\(\)/g, ''), NEW, `${f}:${i + 1}`));
 });
+
+test('a press is found by its path, also when the pressed word has left the page', async () => {
+  const { around } = await import('../../site/js/lib/dom.js'), el = (name) => ({ matches: (s) => s.split(',').includes(name) }), word = { ...el('font'), closest: () => null }, button = el('button');
+  const e = { target: word, composedPath: () => [word, button, el('article'), {}] }; assert.equal(around(e, 'a,button'), button); assert.equal(around(e, 'dialog'), null);
+});

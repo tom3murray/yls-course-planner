@@ -2,11 +2,12 @@
 // A page left open compares the coming term with the server itself: private windows have no worker, and on a first visit the worker does not know the page's list.
 import { h, announce } from './dom.js';
 import { D, loadJSON } from './data.js';
+import { yaleDay } from './format.js';
 
 /** What the server lists for the coming term at this moment: Map(crn -> title), null where that is another term by now. A page left open asks before it calls a class gone. */
 export const newest = async (term) => { const l = await loadJSON('next.json?now'); return l.next === term ? new Map(l.offerings.filter((o) => o.t === term).map((o) => [o.crn, o.title])) : null; };
-/** sw: navigator.serviceWorker, or null. inUse(): has the student touched the page? renew(): shows the newest list, unless they touch it meanwhile; true when it did. */
-export function watch({ sw, inUse, renew }) {
+/** sw: navigator.serviceWorker, or null. inUse(): has the student touched the page? renew(): shows the newest list, unless they touch it meanwhile; true when it did. redraw(): draws the page again from what it has. */
+export function watch({ sw, inUse, renew, redraw }) {
   const notes = new Map(), main = document.getElementById('main');
   const news = async (type, key = type) => {
     if (/^(data|checked)$/.test(type) && !inUse()) try { if (await renew()) return; } catch (x) { console.warn(x); } // touched meanwhile, or a list this code cannot read: then only the note
@@ -25,6 +26,11 @@ export function watch({ sw, inUse, renew }) {
     checked = Date.now(); sw?.controller?.postMessage({ type: 'check' });
     try { const now = await loadJSON('next.json?now'); if (D && now.builtAt !== D.builtAt) await news(facts(now) === facts(D) ? 'checked' : 'data', now.next === D.next ? 'data' : now.next); } catch (e) { console.warn(e); } // offline: next time
   };
-  document.addEventListener('visibilitychange', look); setInterval(look, 36e5);
+  // A page left open over night says what was true yesterday, such as "until January 26". It is drawn again, but not under an open window or while something is typed.
+  let day = yaleDay(); const turn = () => {
+    if (document.visibilityState !== 'visible' || day === yaleDay() || document.querySelector('dialog[open],.data-confirm,:is(input:not([type=checkbox]),textarea,select):focus')) return;
+    day = yaleDay(); redraw();
+  };
+  document.addEventListener('visibilitychange', look); setInterval(look, 36e5); for (const [on, k] of [[document, 'visibilitychange'], [window, 'pageshow']]) on.addEventListener(k, turn); setInterval(turn, 6e4);
   return news;
 }

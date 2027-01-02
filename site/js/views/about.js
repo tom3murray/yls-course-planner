@@ -23,7 +23,7 @@ export function mount(el, { D }) {
       part('The limit on Honors',
         'In a class of more than 15 students, at most 40% can get Honors. With 15 or fewer the professor can lift that limit, and those classes usually have none, but in some classes it always applies. Check the class on YLS:Courses.'),
       part('Privacy',
-        ['There is no account and no tracking. What you save stays in this browser, and clearing your browser data erases it, so ', h('a', { href: '#/data/backup' }, 'keep a backup'), '. Whoever has a link you shared can read what is in it. GitHub hosts the site and can log visits.']),
+        ['There is no account and no tracking. What you save stays in this browser. Clearing your browser data erases it, and so does closing a private window, so ', h('a', { href: '#/data/backup' }, 'keep a backup'), '. Whoever has a link you shared can read what is in it. GitHub hosts the site and can log visits.']),
       part('Report a mistake',
         [out(contact(), 'Write to us on GitHub'), ' with the class and the semester. It needs a free account, and anyone can read it.']))));
 }

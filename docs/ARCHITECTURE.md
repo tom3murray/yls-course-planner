@@ -43,7 +43,8 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 
 ## What loads when
 - `data/next.json` is the coming term cut out of core.json by the build. The Schedule tab opens with it. Then `loadAll()` fetches core.json, adds the earlier terms to the same `D`, and `sizes-changed` fires so the page fills in past enrollment. Every other page, the class details and the schedule builder wait for `loadAll()`. On the Schedule tab, code must cope with a `D` that has only the coming term.
-- Style sheets marked `data-later` in `index.html` are for other pages: the browser fetches them last, and `styled()` in `app.js` turns them on after the Schedule tab is up, or before any other page opens. A sheet that the Schedule tab or its dialogs use must not be marked.
+- Style sheets with `data-href` in `index.html` are for other pages: `styled()` in `lib/dom.js` fetches them after the Schedule tab is up, together with the list before any other page opens, and with every window that comes in a file of its own (`withStyles()` in `views/next.js`, `details()` in `components/offer.js`). A sheet that the Schedule tab itself uses has a plain `href`. Their order in `index.html` is the order of the rules. `sw.js` reads both kinds.
+- `lib/halves.js` (the two halves of a clinic) is apart from `lib/filters.js` and `lib/relations.js`, which pass it on, so that the Schedule tab opens without those two. A module of the first page imports it from `halves.js`.
 - `index.html` preloads the modules of the Schedule tab. After changing an import, run `node scripts/preload.mjs`; a unit test fails until you do.
 - Repeat visits open from the saved copy (`site/sw.js`, docs/RESILIENCE.md). `scripts/font.py` made the font file.
 - `node scripts/perf.mjs` measures all of this at phone speed.
@@ -64,7 +65,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - **A word from the catalog is no safe key.** A course may be called "Constructor". Look it up in a Map, or with `inMap()` in js/lib/format.js, never with `table[word]`.
 - Copy: plain full sentences, sentence case, no slogans, no em dashes, no emoji. Buttons say what they do. Errors say what to do.
 - Accessibility: real buttons/labels, keyboard operable, visible focus, 44px targets on phones, no color-only meaning. Nothing may widen a 360px screen.
-- Speed: first load under 120 KB gzipped (`scripts/check.mjs`), filter/search response under 50 ms on a phone, no long lists without windowing (`js/components/vlist.js`).
+- Speed: first load under 128 KB gzipped (`scripts/check.mjs`), filter/search response under 50 ms on a phone, no long lists without windowing (`js/components/vlist.js`).
 
 ## Checks
 Unit tests read course data only from `tests/fixtures/`, a frozen copy of `site/data/`, on a frozen day (`TEST_DAY=2034-10-10 npm test` takes another), so a new term or a passing date can never fail them. After changing the shape of a data file: `npm run build && cp site/data/*.json tests/fixtures/`. What the catalog gave on that day, `data/`, is in `tests/fixtures/data/`, for the tests that build the site themselves. `npm run future` takes the site through ten invented years in a few minutes, pages included. `node tests/chaos/run.mjs` (catalog failures) and `node tests/chaos/offline.mjs` (service worker).

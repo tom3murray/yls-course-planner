@@ -178,6 +178,6 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
 // The details dialog comes with its own file. It is fetched while the browser is idle, so that it opens at once.
 const details = () => Promise.all([import('./details.js'), loadAll(), styled()]).then(([m]) => m); // it lists the earlier terms too
 let wanted = 0; // the class asked for last. The first time the file takes a moment, and by then the student may have pressed another, or left the page
-export const openOffering = (o, ctx) => { const my = ++wanted, page = () => location.hash.split('/')[1], at = page(); return details().then((m) => my === wanted && page() === at && m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Try again.'); }); };
+export const openOffering = (o, ctx) => { const my = ++wanted, page = () => location.hash.split('/')[1], at = page(); return details().then((m) => my === wanted && page() === at && m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Check your connection, then reload the page.'); }); };
 /** Two classes that cannot both stay: the student keeps one. */
-export const openClash = (a, b, ctx) => details().then((m) => m.openClash(a, b, ctx)).catch((e) => { console.warn(e); toast('This did not load. Try again.'); });
+export const openClash = (a, b, ctx) => details().then((m) => m.openClash(a, b, ctx)).catch((e) => { console.warn(e); toast('This did not load. Check your connection, then reload the page.'); });
