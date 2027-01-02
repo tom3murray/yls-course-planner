@@ -40,7 +40,7 @@ test('the time of a copy is read whatever this device’s clock says', () => { c
 
 test('a copy whose semester is over is counted by what was taken, and only an empty one is called empty', () => {
   const o = D.byTerm.get(T).find((x) => x.m.length && !x.pair && !x.yl), only = () => S.migrate({ v: 1, sched: { [T]: { active: 0, list: [{ name: 'A', picks: [o.crn] }], g: { [o.crn]: o.g } } } });
-  assert.match(holds(only(), D), /^1 class for Spring 2027$/); for (const X of [later(1), later(6), later(20, 8)]) assert.equal(holds(today(only(), X), X), '1 course not confirmed', X.next); const sure = () => { const s = only(); s.sched[T].sure = 1; return s; }; assert.equal(holds(today(sure(), later(1)), later(1)), '1 course taken');
+  assert.match(holds(only(), D), /^1 class for Spring 2027$/); const marked = () => { const s = only(); s.bids[T] = { status: { [o.crn]: 'in' } }; return s; }; for (const X of [later(1), later(6), later(20, 8)]) { assert.equal(holds(today(marked(), X), X), '1 course taken', X.next); assert.equal(holds(today(only(), X), X), '1 course not confirmed', X.next); }
   for (const x of [{ profile: { start: '202603' } }, { profile: { credit: { units: 4 } } }, { bids: { [T]: { status: { [o.crn]: 'in' } } } }, { interest: { evidence: 'no' } }, { plan: { [T]: [{ custom: 'Moot court', u: 1 }] } }, { sched: { 202703: { active: 0, list: [{ name: 'A', picks: ['31234'] }] } } }]) assert.notEqual(holds(S.migrate({ v: 1, ...x }), D), '', JSON.stringify(x));
   assert.equal(holds(S.migrate({ v: 1 }), D), '');
 });

@@ -32,7 +32,7 @@ const befores = () => texts().flatMap((text) => { const b = readBackup(text ?? '
 const keepNow = (store, safe, back) => { const was = texts(); try {
   let l = befores().filter((b) => b.text !== back); if (safe && l.length) { putTexts(l.map((b) => b.text)); return true; }
   const now = JSON.stringify({ ...JSON.parse(makeBackup(store.get(), new Date(), changedAt())), ...(untouched() && { copy: 1 }) }); l = [{ text: now }, ...l]; if (l.length > 2) l.splice(l.findIndex((b, i) => i && b.copy) > 0 ? l.findIndex((b, i) => i && b.copy) : 2, 1);
-  try { putTexts(l.map((b) => b.text)); } catch { putTexts([null, null]); localStorage.setItem(BEFORE, now); } return true; } catch { try { putTexts([null, null]); putTexts(was); } catch { /* as it was, as far as there is room */ } return false; } };
+  try { putTexts(l.map((b) => b.text)); } catch { const keep = untouched() ? (l.find((b, i) => i && !b.copy)?.text ?? now) : now; putTexts([null, null]); localStorage.setItem(BEFORE, keep); } return true; } catch { try { putTexts([null, null]); putTexts(was); } catch { /* as it was, as far as there is room */ } return false; } };
 /** "January 1, 3:12 PM", on this device's clock. */
 const moment = (at) => new Date(at).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }).replace(' at ', ', ');
 const few = (l) => andList(l.length > 8 ? [...l.slice(0, 7), `${l.length - 7} more`] : l);
@@ -52,7 +52,7 @@ async function wipe(store) {
   try { await removeEvals(); } catch {}
   try { for (const db of (await indexedDB.databases?.()) ?? []) if (/^yls/i.test(db.name)) indexedDB.deleteDatabase(db.name); } catch {}
   store.replaceAll(store.blank()); try { sessionStorage.removeItem('yls-planner.undo'); } catch {}
-  try { for (const k of Object.keys(localStorage)) if (/^yls/i.test(k)) localStorage.removeItem(k); } catch {}
+  try { for (const k of Object.keys(localStorage)) if (/^yls/i.test(k)) localStorage.removeItem(k); localStorage.setItem(store.KEY + '.id', '-'); } catch {} // says that it was meant, to a tab that sleeps
   // A reload drops the in-memory undo history too.
   location.hash = '#/data'; location.reload();
 }

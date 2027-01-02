@@ -171,7 +171,7 @@ function plan(el, { D, store: own_, data, mark }) {
   // A schedule the reader has already for next semester stays as it is. Their classes of it go into an empty one beside it, as in intoNew.
   const crns = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean), slots = () => store.schedOf(next).list, apart = () => store.picksOf(next).length > 0 && crns.length > 0, have = () => slots().some((x) => crns.every((c) => x.picks.includes(c)));
   const slot = () => slots().findIndex((x, i) => !x.picks.length && i !== store.schedOf(next).active), copied = (to) => (to >= 0 ? ` ${termLabel(next)} is in ${store.schedLabel(next, to)}.` : '');
-  const fill = (s, to) => { if (to >= 0) (s.sched[next] ??= store.schedOf(next, s)).list[to].picks = [...crns]; };
+  const fill = (s, to) => { if (to >= 0) { const x = (s.sched[next] ??= store.schedOf(next, s)); x.list[to].picks = [...crns]; } };
   // What a copy would bring: how many courses, how many of them next semester, how many for the list, and whether their next semester needs a schedule of its own.
   const brings = () => { const s = store.get(), at = P.whereIn(s, D), there = placed(s), aside = apart(), count = (t) => { const l = entriesOf(s, t, D); return data.plan[t].filter((e, i, all) => !has(l, e) && !there(e) && !P.isTucked(e, all, D) && !second(e, t)).length; };
     return { all: open.filter((t) => t !== next || !aside).reduce((n, t) => n + count(t), 0), soon: data.plan[next] && !aside ? count(next) : 0, listed: room.filter((e) => !P.isTucked(e, room, D) && !has(P.roomOf(s, D), e) && !(e.g && at(e.g))).length, beside: aside && !have() }; };

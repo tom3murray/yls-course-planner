@@ -19,7 +19,7 @@ export function writeNext(s, D, list) { // call inside store.update
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
   if (!s.plan[D.next]?.length || P.isAway(s, D.next) || s.sched[D.next]?.done) return; // done: this page has an older course list, and the term is over
-  const t = D.next, on = () => s.sched[t].list[s.sched[t].active].picks, had = s.sched[t] ? [...on()] : []; writeNext(s, D, readNext(s, D)); const more = on().filter((c) => !had.includes(c)); if (more.length) s.sched[t].auto = [...(s.sched[t].auto ?? []), ...more]; // auto: put there by the site, because the course has one class. Nobody said that they take it
+  writeNext(s, D, readNext(s, D));
 }
 export const entriesOf = (s, term, D) => (term === D.next && !P.isAway(s, term) ? readNext(s, D) : P.effectiveTerm(s, term, D).entries);
 // Electives not chosen yet hold the units of a later term. Whatever is added there, from any page, takes its units from them, and two of them in one term are one.
@@ -47,6 +47,7 @@ export function answer(s, term, D, list, yes) {
   const was = P.askedIn(s, term, D).filter((e) => list.some((x) => same(x, e))).map((e) => { const l = !e.crn && e.g ? P.sections(e.g, term, D) : []; return l.length === 1 ? { ...e, crn: l[0].crn } : e; });
   if (P.isAway(s, term)) { for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].flatMap((e) => (!list.some((x) => same(x, e)) ? [e] : yes ? [(({ ask, ...x }) => x)(e)] : [])); (s.sched[term] ??= schedOf(term, s)).done = 1; return; } // credit from another school
   edit(s, term, D, (l) => { if (yes) l.push(...was.map(({ ask, ...e }) => e)); });
+  if (!yes) { const x = s.sched[term], l = x.list[x.active]; l.picks = l.picks.filter((c) => !was.some((e) => e.crn === c)); } // off the week of that term too
   if (!yes) for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].filter((e) => !(e.ask && list.some((x) => same(x, e))));
 }
 export const whole = (s, terms, D) => ({ ...s, plan: { ...s.plan, ...Object.fromEntries(terms.map((t) => [t, entriesOf(s, t, D)])) } }); // for helpers that read state.plan

@@ -23,8 +23,6 @@ export function yearAsk(today = yaleDay()) {
   return { fall, ahead, text: ahead ? `What year will you be in ${termLabel(fall)}?` : 'What year of law school are you in now?', short: ahead ? `Your year in ${termLabel(fall)}:` : '' };
 }
 const usualDay = (t, what, i, fall, spring) => `${t.slice(0, 4) - (what === 'bidding' && !t.endsWith('03'))}-${came.usual[seasonOf(t)]?.[what]?.[i] ?? (t.endsWith('03') ? fall : spring)}`;
-/** Is bidding for a term over, by the day we know or the usual one? A schedule from before says what a student wanted, not what they got. */
-export const bidsOver = (t, today = yaleDay()) => today > (came.enroll[t]?.bidding?.[1] ?? usualDay(t, 'bidding', 1, '07-09', '10-29'));
 /** Had the site already moved on from this term on that day? Its exams were over, and bidding for the term after it had begun. */
 export const wasOver = (t, day) => { const n = nextTermCode(t); return termOver(t, day) && day >= (came.enroll[n]?.bidding?.[0] ?? usualDay(n, 'bidding', 0, '06-25', '10-22')); };
 /** Is the school still adding classes to a coming term? Until bidding opens: on the day we know, or the usual one. A course that is missing then is "Not listed yet". */

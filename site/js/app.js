@@ -167,7 +167,7 @@ addEventListener('store-full', () => {
 addEventListener('store-newer', () => { // lib/store.js. The worker then asks the server first, so that the reload brings the newest page
   navigator.serviceWorker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date, so your change was not saved.', ' Reload it, then make the change again.', 'Reload', () => location.reload());
 });
-addEventListener('store-gone', () => warn('This browser’s storage was emptied, and your plan with it.', ' This tab still has it.', 'Bring it back', () => { store.bringBack(); unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); }));
+addEventListener('store-gone', () => warn('This browser’s storage was emptied, and your plan with it.', ' This tab still has it.', 'Bring it back', async () => { const { bringBack } = await import('./lib/emptied.js'); unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); bringBack(); }));
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
 addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });

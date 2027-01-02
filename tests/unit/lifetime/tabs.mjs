@@ -13,5 +13,5 @@ let n = 0;
 export async function openTab(root) {
   const q = `?tab=${++n}`, at = (f) => import(new URL('js/' + f + q, pathToFileURL(root + '/')).href);
   const [S, P, N, V, R, H, T, C, L, Q, U] = await Promise.all(['lib/store.js', 'lib/planops.js', 'lib/nextterm.js', 'lib/plans.js', 'lib/results.js', 'lib/share.js', 'components/dates.js', 'lib/copied.js', 'lib/data.js', 'lib/requirements.js', 'lib/planundo.js'].map(at));
-  return { S, P, N, V, R, H, T, C, Q, U, index: L.indexCore, D: null, show(D) { this.D = D; S.useCatalog(D); }, reload() { const x = here.get(KEY); if (x) here.set(KEY, x.endsWith(' ') ? x.trimEnd() : x + ' '); S.update('look', () => {}); if (this.D) S.useCatalog(this.D); } }; // the same text with a space at its end is read anew
+  return { S, P, N, V, R, H, T, C, Q, U, index: L.indexCore, D: null, bringBack: () => at('lib/emptied.js').then((m) => m.bringBack()), show(D) { this.D = D; S.useCatalog(D); }, reload() { const x = here.get(KEY); if (x) here.set(KEY, x.endsWith(' ') ? x.trimEnd() : x + ' '); S.update('look', () => {}); if (this.D) S.useCatalog(this.D); } }; // the same text with a space at its end is read anew
 }
