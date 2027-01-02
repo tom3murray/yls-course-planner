@@ -11,7 +11,7 @@ import { reqsSheet } from '../components/reqssheet.js';
 import { loadDesc } from '../lib/data.js';
 import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
-import { decodeShare } from '../lib/share.js';
+import { decodeShare, inReach } from '../lib/share.js';
 import { nameAll } from '../lib/lacks.js';
 import { keepFriend } from '../lib/friend.js';
 import { AGAIN, blank, renamed } from '../lib/store.js';
@@ -57,6 +57,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
+  for (const t in data.plan) if (!inReach(t, D.next)) delete data.plan[t]; if (data.grad && !inReach(data.grad, D.next)) data.grad = null;
   await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
   for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id, now = (n) => D.named.get(n); for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to, now); if (data.room) data.room = renamed(data.room, to, now); }

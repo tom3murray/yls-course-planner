@@ -2,13 +2,23 @@
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
 import { AT, catalog, changedAt, finishAll, follow, get, migrate, plansOf } from './store.js';
-import { date, dayIn } from './format.js';
+import { date, dayIn, yaleDay } from './format.js';
+import { wasOver } from './dates.js';
+import { inReach } from './share.js';
 
 export { changedAt };
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+/** A copy can say what is not so. `done` on a term that is still planned here would close it to every change (ahead() in store.js) until the site moves on. It stands only where the calendar says that this page is the one that is behind. A term out of reach goes. */
+function trim(s, D) {
+  const far = (t) => !!t && !inReach(t, D.next), dates = (d) => { if (far(d.grad)) d.grad = null; if (Array.isArray(d.away)) d.away = d.away.filter((t) => !far(t)); }, plans = plansOf(s).list.map((p) => p.plan);
+  for (const o of [s.sched, s.bids, ...plans]) for (const t of Object.keys(o)) if (far(t)) delete o[t];
+  if (far(s.profile.start)) s.profile.start = null; for (const d of [s.profile, ...s.plans.list.map((p) => p.want?.dates)]) if (isObj(d)) dates(d);
+  for (const [t, x] of Object.entries(s.sched)) if (x.done && t >= D.next && !wasOver(t, yaleDay())) { delete x.done; for (const p of plans) for (const e of p[t] ?? []) delete e.ask; }
+}
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
+  if (next === D.next) trim(s, D);
   follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done, (n) => D.named?.get(n));
   finishAll(s, D, next);
   return s;
