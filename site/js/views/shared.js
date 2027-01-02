@@ -131,7 +131,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
     const l = store.schedOf(term).list, i = l.findIndex((x) => !x.picks.length); if (i >= 0) return copy(i);
     dialog('Which schedule should it replace?', (close) => h('div.stack', h('p', 'All your schedules have classes. The one you choose is replaced, and you can undo that.'), l.map((x, k) => h('button.btn', { type: 'button', onClick: () => { close(); copy(k); } }, `${store.schedLabel(term, k)}, ${((n) => `${n} ${n === 1 ? 'class' : 'classes'}`)(totals(x.picks.map((c) => D.offering.get(term + '-' + c)).filter(Boolean)).count)}`))));
   }
-  mountIn(el, h('div.page.shared.next',
+  mountIn(el, h('div.page.shared.next', { 'data-term': term },
     preview && previewLine('These are your own classes, so its buttons are off.', '#/'), madeBy(),
     h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', total), aside.replace(/\. Choose units.*/, ''), data.on && ['. ', asOf(data)]), !over && h('p.shared-seats', PLAN_ONLY, open && !twin && h('span.no-print', ' ', linkIn(stageLine(term).replace(/ Bidding is over\.$/, ''), 'YLS:Courses', SEATS)))),
       head),

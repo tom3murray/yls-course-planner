@@ -1,5 +1,4 @@
-import { h, mountIn, styled, 
-navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
+import { h, around, mountIn, styled, navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
 if (document.documentElement.hasAttribute('data-old')) throw new Error('This browser is too old.'); // index.html has said so
@@ -36,7 +35,7 @@ history.scrollRestoration = 'manual';
 const places = new Map(), isPhone = matchMedia('(max-width:760px)');
 // On a phone a tab returns to where you left it, as in an app: after a look at the schedule, the same place in the list.
 const left = new Map(); let tapped = null, viewing = '';
-addEventListener('click', (e) => { tapped = isPhone.matches && e.target.closest?.('.tabs a,.switch a,a.next-open') ? e.timeStamp : null; }, true);
+addEventListener('click', (e) => { tapped = isPhone.matches && around(e, '.tabs a,.switch a,a.next-open') ? e.timeStamp : null; }, true);
 function entry() {
   let k = history.state?.vk;
   if (!k) { k = Math.random().toString(36).slice(2); history.replaceState({ ...history.state, vk: k }, ''); }
@@ -174,7 +173,7 @@ try {
   await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (what === 'other tab') clearToast(); if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
-    const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));
+    const a = around(e, 'a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));
     if (to) { e.preventDefault(); to.focus(); to.scrollIntoView(); }
   });
   addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(); });

@@ -114,7 +114,7 @@ export function mount(el, { D, store }) {
   const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: compare }, 'Compare');
   const switched = h('div', { hidden: true }); // the semester has changed, or is about to (components/turn.js). Most of the year there is nothing to say
   if (D.posting.length || Object.keys(store.get().sched).some((t) => t < term)) import('../components/turn.js').then((m) => { const x = m.turnLine({ D, store }); if (x && alive) { switched.replaceWith(x); fit(); } }).catch(() => {});
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), switched, needs, ownBox, banner, issues, wk.el, mineBox);
+  const page = h('div.page.next', { 'data-term': term }, h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), switched, needs, ownBox, banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     import('../lib/changes.js').then((m) => m.loadChanges()).then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});

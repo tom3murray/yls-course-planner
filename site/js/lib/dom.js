@@ -19,6 +19,8 @@ export const frag = (...kids) => { const f = document.createDocumentFragment(); 
 export const linkIn = (text, word, href) => text.split(word).flatMap((t, i) => (i ? [h('a', { href, target: '_blank', rel: 'noopener' }, word), t] : [t]));
 /** Where to write to the people who run the site. index.html says it, once. */
 export const contact = () => document.querySelector('link[rel=help]')?.href;
+/** The nearest element around a press that fits, like `closest`. It also finds it when an earlier listener has taken the pressed word off the page, and a browser that translates puts every word in an element of its own. */
+export const around = (e, sel) => e.composedPath().find((x) => x.matches?.(sel)) ?? null;
 /** The style sheets that the Schedule tab can do without (`data-href` in index.html). Every other page waits for them, and every window that comes in a file of its own. One that did not arrive is asked for again the next time. */
 export const styled = () => Promise.all([...document.querySelectorAll('link[data-href]')].map((l) => new Promise((ok) => {
   l.addEventListener('load', () => { l.removeAttribute('data-href'); ok(); }); l.addEventListener('error', () => { l.removeAttribute('href'); ok(); }); setTimeout(ok, 5000); // a page with less style beats no page
@@ -91,7 +93,7 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
 // ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
 // that has just closed, or a button that now says something else. It presses nothing, and it selects no text, on a row or a card either.
 let changed = -1e4; export const ignoreSecond = () => { changed = performance.now(); };
-const second = (e) => { if (!(e.detail > 1)) return; if (performance.now() - changed < 600) { e.preventDefault(); e.stopImmediatePropagation(); } else if (e.type === 'mousedown' && e.target.closest?.('.crow,.plan-card')) e.preventDefault(); };
+const second = (e) => { if (!(e.detail > 1)) return; if (performance.now() - changed < 600) { e.preventDefault(); e.stopImmediatePropagation(); } else if (e.type === 'mousedown' && around(e, '.crow,.plan-card')) e.preventDefault(); };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 
 // ---- dialogs and the Back button. An open dialog owns a history entry (state.dlg = how many dialogs are open), so Back
@@ -116,7 +118,7 @@ if (typeof addEventListener === 'function' && typeof history !== 'undefined') {
   });
   if (depth()) setTimeout(settle);
   addEventListener('click', (e) => { // a link inside a dialog takes the place of the dialog's entry
-    const a = e.target.closest?.(backing || stack.at(-1)?.side ? 'a[href^="#/"]' : 'dialog a[href^="#/"]'); // while the entry of a closed dialog is coming off, a new page would be lost with it. Beside a panel the page's own links work too
+    const a = around(e, backing || stack.at(-1)?.side ? 'a[href^="#/"]' : 'dialog a[href^="#/"]'); // while the entry of a closed dialog is coming off, a new page would be lost with it. Beside a panel the page's own links work too
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); navigate(a.getAttribute('href').slice(2));
   });

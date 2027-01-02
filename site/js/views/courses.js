@@ -1,6 +1,6 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
-import { h, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
+import { h, around, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
 import { andList, DAYS, meets, units, termLabel, lastName, surnames, seasonOf, sep } from '../lib/format.js';
 import { makeSearch, smallSays, subjectOf, norm, DOMAINS } from '../lib/search.js';
 import { timesControl, timeWords } from '../components/times.js';
@@ -188,7 +188,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // ---- one row. The words in .cw read well on a phone and to a screen reader; on a wide screen the column heading says them.
   // .sr-only: the column heading again, for a screen reader, which goes through a row without seeing the top of the list.
   const w = (t) => h('span.cw', t), sr = (t) => h('span.sr-only', t), cell = (cls, ...v) => h('div.' + cls, ...v);
-  const opens = (fn) => (e) => { if (!e.target.closest('a,button') && !String(getSelection())) fn(e); };
+  const opens = (fn) => (e) => { if (!around(e, 'a,button') && !String(getSelection())) fn(e); };
   // In the place of the button, for a course already taken. Taking it again starts from its details, where the button is.
   function tookIt() { const when = h('span'), what = h('span'), el = h('span.ctaken', { hidden: true }, what, h('small', sr(' in '), when)); el.say = (btn, t) => { btn.hidden = !!t; el.hidden = !t; what.textContent = t && isRunning(t, D) ? 'Taking' : 'Taken'; when.textContent = t ? termLabel(t) : ''; }; return el; }
   function classRow(o) {
@@ -398,11 +398,11 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
 
   paint(); drawBar(); address(); learnNeed();
   // Before a link leads away, the address gets the last words typed. The tab one is on goes to the top and keeps the filters.
-  const onClick = (e) => { address(); if (e.target.closest?.('a')?.getAttribute('href') === key && location.hash !== key && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button)) { e.preventDefault(); scrollTo(0, 0); } };
+  const onClick = (e) => { address(); if (around(e, 'a')?.getAttribute('href') === key && location.hash !== key && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button)) { e.preventDefault(); scrollTo(0, 0); } };
   addEventListener('click', onClick, true);
   // A class that was added stays where it is until the list is opened or changed again. Rows above it may get a line about a clash, or lose one: the pressed row keeps its place on the screen all the same.
   let pressed = null; const onPress = (e) => {
-    const row = e.target.closest('.cadd')?.closest('.crow'); if (!row) return; if (e.detail > 1 && pressed?.row === row && e.timeStamp - pressed.at < 600) { e.preventDefault(); return e.stopPropagation(); } // the second half of a double click would take the class off again
+    const row = around(e, '.cadd')?.closest('.crow'); if (!row) return; if (e.detail > 1 && pressed?.row === row && e.timeStamp - pressed.at < 600) { e.preventDefault(); return e.stopPropagation(); } // the second half of a double click would take the class off again
     pressed = { row, y: row.getBoundingClientRect().top, at: e.timeStamp };
   };
   if (next) vl.el.addEventListener('click', onPress, true);
