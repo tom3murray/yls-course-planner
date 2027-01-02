@@ -30,6 +30,7 @@
     "smallTerm": 20,
     "holdShort": 1,
     "holdLong": 7,
-    "fewest": 8
+    "fewest": 8,
+    "same": 4
   }
 }

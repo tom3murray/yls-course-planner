@@ -45,3 +45,4 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || exit 0
           bash scripts/start-if-due.sh 360 || true
+          bash scripts/keep-clock.sh || true

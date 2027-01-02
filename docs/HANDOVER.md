@@ -28,7 +28,7 @@ Optional, once a term: someone who can sign in to the catalog may add class size
 5. The email about a failed run goes to whoever last changed its time. To become that person, open `.github/workflows/health.yml`, press the pencil, change only the `43` in the line with `cron` to another number below 60, and press **Commit changes**.
 6. Send yourself a test.
 
-If the owner cannot be reached, make a copy: press **Fork**, keep the name, tick **Issues** under **Settings**, **General**, choose **GitHub Actions** under **Settings**, **Pages**, enable all workflows under **Actions**, and run "Update and publish". It has an address of its own, and the old site stays.
+If the owner cannot be reached, make a copy: press **Fork**, keep the name, tick **Issues** under **Settings**, **General**, choose **GitHub Actions** under **Settings**, **Pages**, set the timer (**Settings**, **Environments**, **New environment**, name it exactly `timer`, tick **Wait timer**, enter `60`, and save), enable all workflows under **Actions**, and run "Update and publish". It has an address of its own, and the old site stays.
 
 ## When something is wrong
 - **The site is old and there is no note.** **Actions**: open "Clock", "Update and publish" and "Self-check", and press **Enable workflow** wherever you see it. Then "Update and publish", **Run workflow**. Wait half an hour.
