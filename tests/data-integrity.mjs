@@ -161,7 +161,8 @@ if (enrollment) {
   const bad = (msg) => fail('enrollment', msg), keys = (o) => Object.keys(o ?? {}).join();
   if (keys(enrollment) !== 'v,asOf,terms' || enrollment.v !== 1) bad(`fields are ${keys(enrollment)}, not v, asOf and terms`);
   if (!/^20\d\d-\d\d-\d\d$/.test(enrollment.asOf) || !(Date.parse(enrollment.asOf) <= Date.now())) bad('asOf is not a past day: ' + enrollment.asOf);
-  if (!Object.keys(enrollment.terms ?? {}).length) bad('no terms');
+  if (Object.prototype.toString.call(enrollment.terms) !== '[object Object]') bad('terms is not a list of terms'); // an empty one is right: the class sizes may be taken down (docs/HANDOVER.md)
+  else if (!Object.keys(enrollment.terms).length) warns.push(['enrollment', 'the class sizes are taken down']);
   const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
   for (const [t, rows] of Object.entries(enrollment.terms ?? {})) {
     if (!/^20\d\d0[1-3]$/.test(t)) bad('not a term: ' + t);

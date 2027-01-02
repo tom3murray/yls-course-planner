@@ -8,6 +8,7 @@ import { datesFor } from '../lib/bids.js';
 import { eitherWay, mustWrite } from '../lib/exams.js';
 import { anyDay, examList, examSays, hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
+import { D } from '../lib/data.js';
 
 export const siteBase = () => location.origin + location.pathname;
 export function saveFile(name, type, text) {

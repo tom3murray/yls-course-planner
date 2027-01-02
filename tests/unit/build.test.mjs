@@ -45,3 +45,9 @@ test('only full fall and spring terms are planned on; undated exams and per-part
   assert.equal(o('100').exu, 'Oral Exam'); assert.equal(o('100').ex, undefined); assert.equal(o('101').ex.at, undefined); assert.equal(o('101').ex.s, '2027-05-05'); assert.equal(o('109'), undefined);
   assert.equal(core.examsCheckedAt, '2026-03-01T00:00:00Z'); assert.deepEqual(core.groups.find((g) => g.id === 'course-1').aliases, ['course-old']);
 });
+test('without the file of class sizes the build publishes an empty one, so that no browser keeps the old numbers', async () => {
+  const { mkdtempSync, existsSync, readFileSync, cpSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), { execFileSync } = await import('node:child_process');
+  const out = mkdtempSync(join(tmpdir(), 'nosizes-')), raw = fileURLToPath(new URL('../fixtures/data/raw/', import.meta.url)); assert.ok(existsSync(raw)); cpSync(raw, join(out, 'raw'), { recursive: true });
+  execFileSync('node', [script], { env: { ...process.env, RAW_DIR: join(out, 'raw'), OUT_DIR: out }, stdio: 'ignore' }); const e = JSON.parse(readFileSync(join(out, 'enrollment.json'), 'utf8')), core = JSON.parse(readFileSync(join(out, 'core.json'), 'utf8'));
+  assert.deepEqual([e.v, e.terms, core.sizes, core.offerings.some((o) => o.none)], [1, {}, null, false]); assert.ok(e.asOf);
+});
