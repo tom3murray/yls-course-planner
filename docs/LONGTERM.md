@@ -16,7 +16,7 @@ Each fact below comes from a source that can stop: a page can move, a robot can 
 | Degree rules | `data/degree-rules.json`, compared with the Bulletin and the registrar's pages by robot | If Yale's words change, My plan names the rule and links to the page. If nobody has looked for half a year, My plan says when we last did. Students who start after the last Bulletin we compared (`bulletin` in the file, raised by the robot when the page names a newer year and every rule is still worded the same) see whose rules these are, and are never told that nothing is missing | The same |
 | Limit on Honors (40%, 15 students) | Registrar's page, compared in the same way | As for degree rules | As for degree rules |
 | The name of the semester, its tabs, all lists of semesters | The catalog | They stay at the last one, under the out-of-date box | The same |
-| Course history and our estimates | Made from the classes above | They stay at the last semester read | The same |
+| Course history, and how often each course ran | Made from the classes above | They stay at the last semester read | The same |
 
 ## Facts that a person typed or brought once
 
@@ -28,8 +28,7 @@ Each fact below comes from a source that can stop: a page can move, a robot can 
 | Basic courses ("black letter") | List of title words, our opinion | A new basic course is not marked. The student can mark it | The same |
 | Rules for entering classes of Fall 2023, 2024 and 2025 | Typed, with their years | Right for good: they describe the past: the units of the first term, the limit on Honors, the cross-cultural requirement | The same |
 | Links to YLS:Courses, the Bulletin, the registrar and evaluations | Typed addresses | A moved page shows Yale's own error | The same |
-| How often our estimates were right (About) | Typed after a test on past semesters | True of the test, not of later years | The same. Reading the figures from the test would be better |
-| Explanation of grades and credit/fail | Registrar's pages, read January 1, 2027. Only the numbers are compared by robot | A new sentence at Yale is not noticed | **Still open**: this can go wrong without a word |
+| Explanation of grades and credit/fail | Typed from the registrar's pages and the Bulletin. Their sentences on both are compared by robot (`WATCH` in `scraper/rules.mjs`) | A new or changed sentence goes to the maintainer. The explanation stays until a person changes it | The same |
 | Who runs the site, privacy, where to write (About) | Typed | True while the site stays at the same address on GitHub | The same |
 
 ## Years typed in the code
