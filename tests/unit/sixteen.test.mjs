@@ -99,3 +99,8 @@ test('a paper that is not marked yet, and units not chosen yet, make nobody shor
   const st = me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { 202501: [{ g: 'criminal-law-and-administration' }, { g: 'torts-and-regulation' }, own(8), own(2, 'pr')], 202503: [own(6, 'exp'), own(10)], 202601: [own(16)], 202701: [own(16)], 202603: [own(13), { g: l[0].g, crn: l[0].crn, ask: 1 }] }, sched: { 202603: { ...sched(), done: 1 } } }), h = audit(st, D).headline;
   assert.doesNotMatch(h.text, / short\.$/, h.text);
 });
+test('a required course that the last term does not list is never said to fit', () => {
+  const own = (n, tag) => ({ g: null, custom: `Class ${n}${tag ?? ''}`, u: n, kind: 'class', gr: 1, ...(tag && { tag }) });
+  const at = { profile: { start: '202403', grad: '202701', joint: false }, plan: { 202403: [{ g: 'criminal-law-and-administration' }, own(11)], 202501: [own(14)], 202503: [own(14)], 202601: [own(14)], 202603: [own(14)], 202701: [own(4)] } };
+  const t = audit(me(at), D).headline.text; assert.match(t, /Torts and Regulation/); assert.match(t, /Torts and Regulation is not in the Spring 2027 list so far, so ask the registrar now\./); assert.doesNotMatch(t, /can fit/);
+});
