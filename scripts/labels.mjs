@@ -10,6 +10,8 @@ export const REQS = [
 const TAG = new Map(REQS.map(([l, t]) => [key(l), t]));
 /** Our tag for a requirement label, or undefined. */
 export const tagOf = (label) => TAG.get(key(label));
+/** The requirements that an unknown label may be about: a class with one is never said not to count. "Does not count toward ..." is a clear no. */
+export const hints = (label) => (tagOf(label) || /\b(not|never|non|no longer)\b/i.test(label) ? [] : [['exp', /experiential/i], ['pr', /professional responsibility/i], ['ccc', /cross[- ]?cultural/i]].filter(([, re]) => re.test(label)).map(([t]) => t));
 // What the catalog's numbers and types mean. [what we store, the catalog's words for it].
 export const STATUS = [[1, 'Recently Canceled', 'Canceled', 'Cancelled'], [2, 'Published'], [3, 'Inactive'], [4, 'New']];
 export const GRADES = [[1, 'Graded'], [2, 'Graded Or Credit/Fail'], [3, 'Credit or Fail', 'Credit/Fail', 'Credit/Fail Only']];

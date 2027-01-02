@@ -58,8 +58,9 @@ export const UNSAID = 'Not stated';
 const WAY = new Map(ENROLLS.map(([l], i) => [key(l), ['open', 'limited', 'permission', 'clinic'][i]])), WORK = new Set(EVALS.map(([l]) => key(l))), DENIES = /\b(?:no|not|non|without|none|never)\b/i;
 /** How one enrolls: open, limited, permission, clinic, or the catalog's own words. */
 export const enrollOf = (c) => WAY.get(key(c.enroll)) ?? (c.enroll || UNSAID);
-/** The field for exam or paper. Pages look for "exam" and "paper" in it, so words that deny one ("No Exam") must not stand there, nor new ones that name both: whether that is a choice, nobody here can tell. */
-export const evalOf = (c) => (c.odd?.includes('exam or paper') || (!WORK.has(key(c.evalType)) && (DENIES.test(c.evalType) || /\b(?:lieu|instead|optional|waived|excused)\b|exam.*paper|paper.*exam/i.test(c.evalType))) ? UNSAID : clean(c.evalType));
+/** The field for exam or paper. Pages look for "exam" and "paper" in it, so words that deny one ("No Exam") must not stand there, nor new ones that name both: only a plain "Exam or Paper" is known to be a choice. */
+const EITHER = /^(a |an )?(final |take-home )*(exam(ination)?|paper)s? or (a |an )?(final |take-home )*(exam(ination)?|paper)s?( (is )?required)?$/i;
+export const evalOf = (c) => { const w = clean(c.evalType); return c.odd?.includes('exam or paper') ? UNSAID : WORK.has(key(c.evalType)) ? w : EITHER.test(w) && /exam/i.test(w) && /paper/i.test(w) ? 'Exam with Paper Option' : DENIES.test(w) || /\b(?:lieu|instead|optional|waived|excused)\b|exam.*paper|paper.*exam/i.test(w) ? UNSAID : w; };
 
 // ---- The monitor. When YLS words something in a new way, or our own reading of it breaks, a fact is suddenly found for almost no class. That is no news about the classes: it means that we do not know.
 const has = (k) => (o) => o.req.includes(k);

@@ -19,7 +19,7 @@ import { chooseNext } from './nextterm.mjs';
 import { firstTerms } from './firstterm.mjs';
 import { parseDegree, readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
-import { tagOf } from './labels.mjs';
+import { hints, tagOf } from './labels.mjs';
 import { ownDates } from './owndates.mjs';
 import { catalogOf, LINK } from '../scraper/terms.mjs';
 import { FIELDS, isOver } from '../scraper/judge.mjs';
