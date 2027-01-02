@@ -397,7 +397,7 @@
   "You already have {}, so nothing fits beside them.",
   "starts at {}",
   "{} ({} of {})",
-  "{} of {} experiential (hands-on) units"
+  "{} experiential (hands-on) {}"
  ],
  "the window of a class": [
   ", but the description names other graded work",
@@ -1070,7 +1070,9 @@
   "Electives, not chosen yet",
   "It is back in {} and {} of My plan.",
   "Its second term, {}, is in My plan.",
-  "Its second term, {}, left My plan too.",
+  "The second term of {}, {}, left My plan too.",
+  "{} is back in {} of My plan.",
+  "{} of its courses are back in later terms of My plan.",
   "you are at another law school in {}",
   "you are away in {}",
   "you start in {}"

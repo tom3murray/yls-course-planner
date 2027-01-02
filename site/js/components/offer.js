@@ -108,7 +108,7 @@ async function sayNext(o, ctx, undo, first) {
 /** Adds both halves of a clinic, or takes both out. add: a half that is there already stays, and the other joins it. */
 export function wholeToggle(x, ctx, add) {
   const { D, store, onChange } = ctx, t = x.t, o = lineOf(x, D), at = location.hash, both = [o, otherHalf(o, D)].map((y) => y.crn), have = store.picksOf(t), on = both.every((c) => have.includes(c)), out = on || !add, name = wholeOf(o, D).title;
-  const undo = store.update('schedule', (s) => { const y = (s.sched[t] ??= store.schedOf(t, s)), l = y.list[y.active]; l.picks = out ? l.picks.filter((c) => !both.includes(c)) : [...new Set([...l.picks, ...both])]; });
+  const undo = store.update('schedule', (s) => { const y = (s.sched[t] ??= store.schedOf(t, s)), l = y.list[y.active]; l.picks = out ? l.picks.filter((c) => !both.includes(c)) : [...new Set([...l.picks, ...both])]; if (out) store.offSeat(s, t, both); });
   if (out) toast(`${name} removed, seminar and fieldwork${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else nextText(o, ctx).then((text) => { if (location.hash === at && store.picksOf(t).includes(o.crn)) toast(`Added, seminar and fieldwork.${text ? ` ${text}` : ''}`, { label: 'Undo', onClick: undo }); });
   onChange?.(o, !out);

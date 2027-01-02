@@ -437,6 +437,7 @@ export function audit(state, D) {
   });
   for (const i of items) if (i.id === cid || ['pr', 'exp', 'ccc', 'saw', 'sp'].includes(i.id)) { const t = unsureText(i, state, D, extra[i.id]?.()); if (!t) continue; if (t.spare) i.spare = true; else Object.assign(i, { unsure: t.text, ...(t.named && { named: true }) }); if (t.long) i.text += ` ${t.long}`; }
   for (const i of items) { const l = i.status === 'ontrack' ? (i.courses ?? []).filter((c) => c.on && !past(c)) : []; if (l.length && l.every(begun)) i.now = true; } // nothing is left to plan for it: it is being taken
+  for (const i of items) if (['pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short') i.newLabel = all.find((x) => x.term === next && x.o?.unk?.includes(i.id))?.title; // on the schedule under a label that we cannot read
   // Nobody is sent to look for a class that counts for something when the newest list has none that does.
   for (const i of items) if (['pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed && !filling(next, D) && !(D.byTerm.get(next) ?? []).some((o) => o.req.includes(i.id) || o.unk?.includes(i.id))) Object.assign(i, { untagged: true, need_key: null, text: `${i.text} ${NONE_NOW}` });
   const blank = notEntered(state, D);

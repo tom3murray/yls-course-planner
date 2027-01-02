@@ -51,10 +51,10 @@ test('one field that cannot be read does not stop the others', () => {
 });
 test('a row that cannot be placed gives way, and the rest goes on', () => {
   const rows = copy().courses; rows[0].crn = undefined; rows[1].title = '\uFFFD'; const t = tidy(rows, T, L); assert.ok(!t.bad); assert.equal(t.courses.length, T.courses.length); assert.equal(t.courses.find((c) => c.crn === T.courses[1].crn).title, T.courses[1].title);
-  const fresh = copy().courses.slice(0, 40); for (const c of fresh.slice(0, 5)) c.crn = undefined; const f = tidy(fresh, null, L); assert.equal(f.courses.length, 35); assert.equal(f.left, 5, 'the site can say that they are missing'); assert.equal(f.issues.length, 1); for (const c of fresh.slice(0, 20)) c.crn = undefined; assert.ok(tidy(fresh, null, L).bad);
+  const fresh = copy().courses.slice(0, 40); for (const c of fresh.slice(0, 5)) c.crn = undefined; const f = tidy(fresh, null, L); assert.equal(f.courses.length, 35); assert.equal(f.left, 5, 'the site can say that they are missing'); assert.equal(f.issues.length, 1); for (const c of fresh.slice(0, 15)) c.crn = undefined; assert.equal(tidy(fresh, null, L).courses.length, 25); for (const c of fresh.slice(0, 21)) c.crn = undefined; assert.ok(tidy(fresh, null, L).bad);
 });
-test('a whole new term with units nobody can read is not taken, and capitals are no new titles', () => {
-  const rows = copy().courses; for (const c of rows) c.uLo = undefined; const m = mend(rows, null, L); assert.ok(m.courses.every((c) => c.odd.includes('units'))); assert.match(judge(null, m.courses, L).why, /units of/);
+test('a whole new term with units nobody can read is there without them, and capitals are no new titles', () => {
+  const rows = copy().courses; for (const c of rows) c.uLo = undefined; const m = mend(rows, null, L); assert.ok(m.courses.every((c) => c.odd.includes('units'))); assert.equal(judge(null, m.courses, L).verdict, 'ok');
   const loud = copy().courses; for (const c of loud) c.title = c.title.toUpperCase(); loud.push({ ...structuredClone(loud[0]), crn: '29998', title: 'LAW OF THE SEA: AN INTRODUCTION TO U.S. AND EU RULES' }); const t = tidy(loud, T, L).courses;
   assert.equal(t.find((c) => c.crn === '29998').title, 'Law of the Sea: An Introduction to U.S. and EU Rules'); for (const c of T.courses) assert.equal(t.find((x) => x.crn === c.crn).title.toLowerCase(), c.title.toLowerCase()); assert.ok(t.filter((c) => c.title === T.courses.find((o) => o.crn === c.crn)?.title).length >= T.courses.length - 2);
 });

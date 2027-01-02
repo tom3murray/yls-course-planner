@@ -19,8 +19,8 @@ export function versions({ store, term, edit, label, shown }) {
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
   }
   function remove() { // the last one left is "my schedule" again
-    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y, s) => { const out = y.list[i].out; cleared(s, term, i); // a class the student waits for stays with the schedule that is left
-      if (out?.length) { const l = y.list[rest[0]]; l.out = [...new Set([...(l.out ?? []), ...out.filter((c) => s.bids[term]?.status?.[c] === 'wait' && !l.picks.includes(c))])]; }
+    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y, s) => { const out = [...y.list[i].picks, ...(y.list[i].out ?? [])]; cleared(s, term, i); // a class the student waits for stays with the schedule that is left
+      if (out.length) { const l = y.list[rest[0]]; l.out = [...new Set([...(l.out ?? []), ...out.filter((c) => s.bids[term]?.status?.[c] === 'wait' && !l.picks.includes(c))])]; }
       y.list[i] = { name: 'ABC'[i], picks: [] }; y.active = rest[0];
       if (rest.length === 1) { const [l] = y.list.splice(rest[0], 1); if (l.name.length === 1) l.name = 'A'; y.list = [l, ...'BC'].map((l) => l.picks ? l : { name: l, picks: [] }); y.active = 0; }
     });
