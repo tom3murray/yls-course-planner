@@ -104,8 +104,9 @@ export function joinTerms(raws, aliases, listed = () => true) {
     if (past.size && i <= lastFull) {
       const pairs = [], fresh = [...here.values()].filter((x) => !past.has(x.id) && !apart.has(x.id)), gone = [...past.values()].filter((x) => !here.has(x.id) && !apart.has(x.id) && (full(t) || !after(i, x.id))); // in a short term most names are missing, so one that returns was not renamed
       for (const to of fresh) for (const from of gone) if (isSame(from, to)) pairs.push([from.id, to.id]);
-      // One course that became two, or two that became one: nobody can say which is which, so they stay apart.
-      for (const [a, b] of pairs) if (pairs.filter((p) => p[0] === a || p[1] === b).length === 1 && sameKind(a, b) && !together(a, b) && !another(a, b, standsFor(a))) {
+      // One course that became two, or two that became one: nobody can say which is which, so they stay apart. Unless just one of them has kept its name.
+      const sure = (a, b) => { const l = pairs.filter((p) => p[0] === a || p[1] === b), named = l.filter((p) => name(p[0]) === name(p[1])); return l.length === 1 || (named.length === 1 && named[0][0] === a && named[0][1] === b); };
+      for (const [a, b] of pairs) if (sure(a, b) && sameKind(a, b) && !together(a, b) && !another(a, b, standsFor(a))) {
         addAlias(aliases, a, b); joined.push([a, b]); here.get(b).nums = new Set([...past.get(a).nums, ...here.get(b).nums]); past.delete(a);
       }
     }

@@ -24,7 +24,7 @@ const marks = (body) => Object.fromEntries([...(body ?? '').matchAll(MARK)].map(
 const withMarks = (body, m) => (body ?? '').replace(MARK, '') + '\n\n' + Object.entries(m).filter(([, v]) => v).map(([k, v]) => `<!-- ${k}:${v} -->`).join('\n');
 
 /** A detail can hold words from the catalog. They must not mention anybody, make a link, hide a mark or fill the issue. */
-const plain = (s) => String(s ?? '').replace(/[<>@[\]`]/g, ' ').slice(0, 2000);
+const MOST = 12000, plain = (s) => { const t = String(s ?? '').replace(/[<>@[\]`]/g, ' '); return t.length > MOST ? `${t.slice(0, MOST)} … (This was cut here. The rest is in the run.)` : t; };
 export const text = ({ title, detail, todo, kept, also = [] }, run) => [title + '.', kept, detail && `**What happened:** ${plain(detail)}`, `**What to do:** ${todo}`, ...also.map((p) => `**Also: ${p.title}.** ${plain(p.detail)} ${p.todo}`), run && `[Open the latest run](${run})`, 'This text is kept current, and the issue closes by itself when updates work again.'].filter(Boolean).join('\n\n');
 /** The few requests to GitHub that are needed. gh(args, input) runs `gh` and returns what it prints. */
 export const issues = (gh, repo) => {

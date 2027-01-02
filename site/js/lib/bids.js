@@ -27,7 +27,11 @@ export const bidStart = (term) => (datesFor(term).bid ?? usualOf(term, 'bidding'
 const LOOK = 'See YLS:Courses for the dates.', isEarly = (id) => id === 'before' || id === 'bidding', isOver = (id) => ['results', 'adddrop', 'done'].includes(id);
 const usualLine = (term, k) => { const u = usually(term, k); return u ? `${k === 'bidding' ? 'Bidding' : 'Add/drop'} is${u}. ${LOOK}` : `YLS:Courses has the dates of ${k === 'bidding' ? 'bidding' : 'add/drop'}.`; };
 /** For a term whose stage we do not know: what is usual, and where the dates are. */
-const unsure = (term, today, add) => (add ? `You can add classes with free seats from ${spanOf(add)}.` : usualLine(term, today >= (TERM_DATES[term]?.start ?? '9') ? 'adddrop' : 'bidding'));
+const unsure = (term, today, add) => {
+  if (add) return `You can add classes with free seats from ${spanOf(add)}.`;
+  const after = (k) => { const d = usualOf(term, k)?.[1]; return !!d && Date.parse(today) > Date.parse(d) + 14 * 864e5; } /* the days move by a week or two each year */, begun = today >= (TERM_DATES[term]?.start ?? '9');
+  return after('adddrop') ? `Add/drop has usually ended by now. ${LOOK}` : usualLine(term, begun || after('bidding') ? 'adddrop' : 'bidding');
+};
 /** Where enrollment for a term stands and what a student can still do, in one or two short sentences. For any page where classes are chosen. */
 export function stageLine(term, today = yaleDay()) {
   const { id, bid, add } = phaseFor(term, today);

@@ -2,7 +2,7 @@
  "how to change this file": [
   "Every number the website checks a degree with is here. Nothing else has to be changed.",
   "A rule changed for everyone: change its number under \"is\".",
-  "The units to graduate are those of the first term and those after it together. So \"units\" changes together with \"first\" or \"afterFirst\".",
+  "The units to graduate are those of the first term and those after it together. So \"units\" changes together with \"first\" or \"afterFirst\": for 85 units in all with 17 in the first term, \"afterFirst\" becomes 68.",
   "A rule changed for new classes only: add a second entry, for example { \"classes starting\": \"Fall 2029\", \"is\": 85 }. Students who started earlier keep the old number.",
   "A rule was dropped for new classes: add { \"rule\": \"crossCultural\", \"classes starting\": \"Fall 2029\" } to \"dropped\". The names to use are at the end of this list.",
   "A new requirement: add it to \"added\", for example { \"id\": \"tech\", \"title\": \"Law and technology\", \"classes starting\": \"Fall 2029\", \"courses needed\": 1, \"courses that count\": [\"Law and Technology\"], \"explain\": \"One course on law and technology.\", \"source\": \"https://...\" }. Leave out \"courses that count\" if the website cannot tell which ones do. It then tells students about the requirement and sends them to the registrar.",

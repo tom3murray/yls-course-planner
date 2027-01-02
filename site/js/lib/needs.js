@@ -50,9 +50,10 @@ function degree(state, D) {
     const u = unitsToCome(Math.max(0, gap('units')), gradedGap(open.get('graded'))), l = [u && { text: u }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in regular classes` }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
     return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? `. That is more than fits under the ${RULES.max}-unit limit. ` : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
   }
-  const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && !i.passed), ccc = now.find((i) => i.id === 'ccc' && i.status === 'short');
-  const out = [...(ccc ? [{ before: 'You still need ', ...link('ccc') }, { before: `${withClinic(ccc)}.` }] : []), ...(due ? [{ before: `${ccc ? ' ' : ''}Finish `, key: 'writing', text: 'one of your two papers' }, { before: ` by ${due.due}.` }] : [])];
-  return [...out, ...row([...req, exp, !ccc && open.has('ccc') && link('ccc')].filter((x) => x?.key).concat(paper && !due ? paper : []), out.length ? ' Your degree also needs ' : 'Your degree still needs ', '.')];
+  const now = dueNow(state, D, a).items, paperDue = now.find((i) => i.id === 'writingdeadline'), due = !paperDue?.passed && paperDue, missed = paperDue?.passed && paperDue.status === 'short' && paperDue.pen >= D.next && paperDue, ccc = now.find((i) => i.id === 'ccc' && i.status === 'short');
+  const out = [...(ccc ? [{ before: 'You still need ', ...link('ccc') }, { before: `${withClinic(ccc)}.` }] : []), ...(due ? [{ before: `${ccc ? ' ' : ''}Finish `, key: 'writing', text: 'one of your two papers' }, { before: ` by ${due.due}.` }] : []),
+    ...(missed ? [{ before: `${ccc ? ' ' : ''}One of your `, key: 'writing', text: 'two papers' }, { before: ` was due by ${missed.due}. Without it you cannot register for ${termLabel(missed.pen)}, so ask the registrar.` }] : [])];
+  return [...out, ...row([...req, exp, !ccc && open.has('ccc') && link('ccc')].filter((x) => x?.key).concat(paper && !due && !missed ? paper : []), out.length ? ' Your degree also needs ' : 'Your degree still needs ', '.')];
 }
 // For a student whose second term is next: its own rules, and once they are met that it is so. null for anyone else.
 function term(state, D, lead, link, a = audit(state, D)) {

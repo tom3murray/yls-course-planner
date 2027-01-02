@@ -45,7 +45,7 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
 /** Its rows, as {rows, at(row, i, season)}, latest year first. A semester in which it never ran says so once for the whole column, below a term whose list is still open. */
 function historyRows(g, D, { on, crn, mark, hope } = {}) {
   const rows = historyOf(g, D).reverse(), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on), side = { fall: never('fall'), spring: never('spring') };
-  return { rows, at: (r, i, s) => { const top = +!!(rows[0][s]?.open && !D.covered?.includes(rows[0][s].t)), n = rows.length - top; return !side[s] || n < 2 || i < top ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : i === top && h('td.hg-none', { rowspan: n }, `Did not run in the last ${n} ${s}s`); } };
+  return { rows, at: (r, i, s) => { const top = +!!rows[0][s]?.open, n = rows.length - top; return !side[s] || n < 2 || i < top ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : i === top && h('td.hg-none', { rowspan: n }, `Did not run in the last ${n} ${s}s`); } };
 }
 /** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing for a course whose parts go on under other names, or, over its table, under a season in which it never ran, whose column says so. alone: without the table under it. */
 export function latelyRow(g, D, alone) {

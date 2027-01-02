@@ -424,12 +424,12 @@ export function audit(state, D) {
   for (const i of items) if (i.id === cid || ['pr', 'exp', 'ccc', 'saw', 'sp'].includes(i.id)) { const t = unsureText(i, state, D, extra[i.id]?.()); if (!t) continue; if (t.spare) i.spare = true; else Object.assign(i, { unsure: t.text, ...(t.named && { named: true }) }); if (t.long) i.text += ` ${t.long}`; }
   for (const i of items) { const l = i.status === 'ontrack' ? (i.courses ?? []).filter((c) => c.on && !past(c)) : []; if (l.length && l.every(begun)) i.now = true; } // nothing is left to plan for it: it is being taken
   // Nobody is sent to look for a class that counts for something when the newest list has none that does.
-  for (const i of items) if (['pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed && !filling(next, D) && !(D.byTerm.get(next) ?? []).some((o) => o.req.includes(i.id))) Object.assign(i, { untagged: true, need_key: null, text: `${i.text} ${NONE_NOW}` });
+  for (const i of items) if (['pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed && !filling(next, D) && !(D.byTerm.get(next) ?? []).some((o) => o.req.includes(i.id) || o.unk?.includes(i.id))) Object.assign(i, { untagged: true, need_key: null, text: `${i.text} ${NONE_NOW}` });
   const blank = notEntered(state, D);
   const nearEnd = res.length > 2 && res.filter((t) => t >= next).length <= 2, notes = [
     nearEnd && { title: 'Incomplete work', text: 'No degree is awarded while any work on your record is incomplete.' },
     intensive.length > 0 && { title: 'Intensive Semester', text: `It earns up to ${R.intensive} units. At least ${R.intensiveGraded} of them are graded, so we count ${R.intensiveGraded}. Ask the registrar whether they also use up the ${R.research} units for research and reading.` },
-    ...added.filter((x) => !x.titles).map((x) => ({ title: x.title, text: `${x.text} This is new for your class, and this site cannot check it. Ask the registrar which courses count.`, url: x.source, fresh: true })),
+    ...added.filter((x) => !x.titles).map((x) => ({ title: x.title, text: `${x.text} This is new for your class, and this site cannot check it. Ask the registrar what counts.`, url: x.source, fresh: true })),
   ].filter(Boolean);
   return { items, terms, blank, notes, headline: finalWord({ items, all, res, next, byTerm, blank, start, transfer, second: second && !covered(second) ? second : null }) };
 }
