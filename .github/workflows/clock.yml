@@ -1,6 +1,8 @@
 name: Clock
-# GitHub starts timed runs hours late and drops most of them, so the clock asks every ten minutes. It starts "Update and publish" when the
-# last run of it is about 4 hours old, or 2 in the months of bidding and add/drop. The self-check does the same as a spare.
+# Starts "Update and publish" when the last run of it is about 4 hours old, or 2 in the months of bidding and add/drop.
+# GitHub starts timed runs hours late and drops most of them, so the clock also winds itself: a run started by hand or by another run
+# looks, waits in the environment "timer" for as long as its wait timer says, without using a machine, and starts the next one. A timed
+# run, or the self-check, starts that again if it ever stops.
 on:
   schedule:
     - cron: '7-57/10 * * * *'
@@ -18,3 +20,21 @@ jobs:
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
           case "$(date +%m)" in 01|06|07|08|10|11) wait=100 ;; *) wait=220 ;; esac
           bash scripts/start-if-due.sh "$wait" || true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then bash scripts/keep-clock.sh || true; fi
+  again:
+    needs: due
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: timer
+    permissions: { contents: read, actions: write }
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          began="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at || true)"
+          waited=$(( ($(date +%s) - $(date -d "${began:-now}" +%s)) / 60 )); echo "Waited $waited minutes."
+          # Without a wait timer this would go round and round, so it stops here and leaves the work to the schedules.
+          if [ "$waited" -lt 10 ]; then echo "::warning::The environment \"timer\" has no wait timer. See docs/RESILIENCE.md."; exit 0; fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || exit 0
+          bash scripts/keep-clock.sh || true
