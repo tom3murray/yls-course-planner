@@ -1,7 +1,9 @@
 name: Clock
-# GitHub starts timed runs hours late and drops most of them, so the clock asks every ten minutes. It starts "Update and publish" when the
-# last run of it is about 4 hours old, or 2 in the months of bidding and add/drop. The self-check does the same as a spare.
-# While Yale refuses the reader it asks three times a day (scripts/start-if-due.sh).
+# Starts "Update and publish" when the last run of it is about 4 hours old, or 2 in the months of bidding and add/drop. While Yale refuses
+# the reader it asks three times a day (scripts/start-if-due.sh). The self-check does the same as a spare.
+# GitHub starts timed runs hours late and drops most of them, so the clock also winds itself: a run started by hand or by another run
+# looks, waits in the environment "timer" for as long as its wait timer says, without using a machine, and starts the next one. A timed
+# run, the self-check and every update start that again if it ever stops.
 on:
   schedule:
     - cron: '7-57/10 * * * *'
@@ -9,13 +11,34 @@ on:
 permissions: {}
 jobs:
   due:
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch # started by hand from another branch, it does nothing
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: { contents: read, actions: write, issues: read }
+    outputs: { at: '${{ steps.now.outputs.at }}' }
     steps:
+      - { id: now, run: 'echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
           case "$(date +%m)" in 01|06|07|08|10|11) wait=100 ;; *) wait=220 ;; esac
           bash scripts/start-if-due.sh "$wait" || true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then bash scripts/keep-clock.sh || true; fi
+  again:
+    needs: due
+    if: ${{ !cancelled() && needs.due.result != 'skipped' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # a short outage of GitHub must not end the chain
+    environment: { name: timer, deployment: false } # only its wait timer is wanted, not a list of 24 deployments a day
+    permissions: { contents: read, actions: write }
+    steps:
+      - name: Start the next look
+        env: { GH_TOKEN: '${{ github.token }}', AT: '${{ needs.due.outputs.at }}', RETRY_PAUSE: 60 }
+        run: |
+          waited=$(( ($(date +%s) - ${AT:-0}) / 60 )); echo "Waited $waited minutes."
+          # Without a wait timer this would go round and round, so it stops here and leaves the work to the schedules.
+          if [ "$waited" -lt 10 ]; then echo "::warning::The environment \"timer\" has no wait timer. See docs/RESILIENCE.md."; exit 0; fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          for try in 1 2 3 4 5; do git clone -q --depth 1 -b tested "$url" code || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" code && break; sleep 60; done
+          bash code/scripts/keep-clock.sh "$GITHUB_RUN_ID" || true

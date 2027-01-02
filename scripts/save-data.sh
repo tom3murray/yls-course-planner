@@ -18,7 +18,9 @@ for try in 1 2 3 4 5; do
     if ! git diff --quiet "$base" HEAD -- "data/$f"; then echo "::warning::data/$f changed on $main during this reading, so the reading is not saved."; exit 0; fi
     mkdir -p "$(dirname "data/$f")"; cp "$new/$f" "data/$f"
   done
-  changed=$(git status --porcelain -- data ':!data/raw/_status.json')
+  git add -N data # so that a new file counts
+  # The catalog stamps about 180 classes anew every hour. Without a word changed that is no news, and would be thousands of commits a year.
+  changed=""; [ "$(git diff -I'^ *"updated": ' -- data ':!data/raw/_status.json' | wc -c)" = 0 ] || changed=data
   [ "$(git show HEAD:data/raw/_status.json | meaning)" = "$(meaning < data/raw/_status.json)" ] || changed=status
   message="Update course data"
   if [ -z "$changed" ]; then

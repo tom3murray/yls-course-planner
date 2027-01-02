@@ -16,6 +16,10 @@ test('saves what changed, and does not commit when only the check time did', (t)
   const r = repo(t), base = r.first(); assert.match(r.save(base, { 'raw/_status.json': '{"checkedAt":"2","terms":[]}' }), /No changes/); assert.equal(r.count(), 1);
   assert.match(r.save(base, { 'raw/1.json': 'new', 'raw/2.json': 'term' }), /Saved: Update/); assert.equal(r.shows('data/raw/1.json'), 'new'); assert.equal(r.shows('data/raw/2.json'), 'term'); assert.equal(r.shows('site/data/core.json'), 'built');
 });
+test('a new time stamp on a class alone is no change', (t) => {
+  const row = (title, at) => JSON.stringify([{ title, updated: at }], null, 1), r = repo(t), base = r.commit({ 'data/raw/3.json': row('A', '1') }, r.first() && undefined);
+  assert.match(r.save(base, { 'raw/3.json': row('A', '2') }), /No changes/); assert.match(r.save(base, { 'raw/3.json': row('B', '2') }), /Saved/); assert.equal(r.shows('data/raw/3.json'), row('B', '2'));
+});
 test('keeps what a person changed on main meanwhile', (t) => {
   const r = repo(t), base = r.first(); r.commit({ 'data/aliases.json': '{"a":"b"}', 'note.md': 'x' });
   assert.match(r.save(base, { 'raw/1.json': 'new' }), /Saved/); assert.equal(r.shows('data/aliases.json'), '{"a":"b"}'); assert.equal(r.shows('data/raw/1.json'), 'new');
