@@ -69,6 +69,7 @@ function calendarBox(term, list, store, name) {
       h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
+      ...list.filter((o) => o.own).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
       ...dated.map((o) => `Exam in ${short(o)}, ${o.ex.e ? `${span(o.ex.s, o.ex.e)}${choosesDay(o) ? ', you choose the day' : ''}` : `${far(o.ex.s)}${o.ex.at >= 360 ? `, ${time(o.ex.at)}` : ''}`}${oddKind(o) && `, ${oddKind(o)}`}${eitherWay(o) ? ', or a paper' : ''}`),
       add && `First and last day of add/drop, ${span(...add).replace(' to ', ' and ')}`]),
     part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),

@@ -100,6 +100,8 @@ export function resolve(entry, term, D, any) {
 // ---- planned, but can one count on it? Every page that says "Planned" asks here.
 /** Said of the one clinic that chooses its students months ahead (group.early). */
 export const EARLY = 'Students are chosen before bidding';
+/** How one gets into a course whose next class is not listed yet: what its latest class says, in the words of its own panel. '' when anyone may take it. */
+export const accessOf = (g, en) => (en === 'permission' ? 'Needs the professor’s permission' : en === 'clinic' ? (g.early ? EARLY : g.how ?? 'May need an application') : '');
 /** A term at another law school: who decides (Bulletin, Credit for Work Done at Another Law School). */
 export const VISIT_IF = 'Counts only if the dean agrees';
 /** What a planned course still depends on: {k, text} or null. k 'no': the catalog does not list it. 'section': it is not on next semester's schedule yet. 'run': it may not be offered then. 'in': a place is not free to take. text is for its card. late: a place next semester that nobody can apply for any more. */
@@ -112,7 +114,7 @@ export function dependsOn(e, term, state, D) {
   const began = startOf(state, e.g, term, D); if (began) { const a = began < D.next ? null : dependsOn(effectiveTerm(state, began, D).entries.find((x) => x.g && canonical(x.g, D) === canonical(e.g, D)), began, state, D); return a && { ...a, text: '', first: a.text }; } // the second term rests on the first, whose card says it
   if (term === D.next) { const w = o && wayOf(o, { D, state }); return w && w.k !== 'limited' ? { k: 'in', text: w.text, ...(['closed', 'only'].includes(w.k) && { late: true }) } : unsure(state, D).includes(o) ? { k: 'in', text: 'No confirmed seat yet' } : state.unsaid && o ? { k: 'in', text: 'This link does not say if they have a seat' } : null; } // as every other page says it
   const x = conflict(e.g, term, null, D, [], state), c = (x?.level === 'two' ? null : x) ?? unsureIn(e.g, term, D, state); if (c) return { k: 'run', text: c.short };
-  return { clinic: { k: 'in', text: D.group.get(e.g).early ? EARLY : 'May need an application' }, permission: { k: 'in', text: 'Needs the professor’s permission' } }[o?.en] ?? null;
+  const text = accessOf(D.group.get(e.g), o?.en); return text ? { k: 'in', text } : null;
 }
 /** A course marked for a paper, or that could be the ethics course, with too few units chosen for it: what it needs, beside the units on its card. '' when it has enough, or when other parts of the same paper make it up. */
 export function tooFew(e, term, state, D) {

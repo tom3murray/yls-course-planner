@@ -57,7 +57,7 @@ function classEvents(o, t, stamp, wait) {
       ...(skip.size ? [local('EXDATE', [...skip].sort().map((d) => at(d, a)))] : []),
       ...(extra.length ? [local('RDATE', extra.map((d) => at(d, a)))] : []),
       'SUMMARY:' + escapeText(o.title + (wait ? ' (waitlisted)' : '')),
-      'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
+      'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, o.own && `This entry goes by the Law School’s calendar, every week of the term. The description says: ${o.own}`, 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
       'END:VEVENT');
   }
   return out;
