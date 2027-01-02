@@ -28,7 +28,10 @@ export const yaleDay = (at = clock()) => { const k = Math.floor(at / 6e4); if (k
 export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[code.slice(4)] + ' ' + code.slice(0, 4));
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
-export const date = (iso, opt = { weekday: 'short', month: 'short', day: 'numeric' }) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt); };
+const DAY = { weekday: 'short', month: 'short', day: 'numeric' }, distant = (iso) => Math.abs(Date.parse(iso.slice(0, 10)) - Date.parse(yaleDay())) > 300 * 864e5; // such a day is never said without its year
+export const date = (iso, opt = DAY) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', distant(iso) ? { ...opt, year: 'numeric' } : opt); };
+/** "May 5 to 19", "April 29 to May 15, 2028" */
+export const days = (a, b, opt = { month: 'long', day: 'numeric' }) => { const year = `, ${b.slice(0, 4)}`, bare = (x) => date(x, opt).replace(/, \d{4}$/, ''); return `${bare(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : bare(b)}${distant(b) ? year : ''}`; };
 /** The catalog did not say it, or not in words we can read. That is not "no exam". */
 export const wayWord = (en) => inMap(ENROLL, en) ?? (!en || en === 'Not stated' ? 'How to enroll is not stated' : en); // or the catalog's own words
 export const NO_WORD = 'Exam or paper not stated';

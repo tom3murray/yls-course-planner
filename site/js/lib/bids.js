@@ -1,5 +1,5 @@
 // Bidding, waitlist and add/drop logic. Pure functions, safe in Node tests.
-import { ENROLL, inMap, seasonOf, yaleDay, date } from './format.js';
+import { ENROLL, inMap, seasonOf, yaleDay, date, days } from './format.js';
 import { denies, sure, spares } from './denies.js';
 import { get } from './store.js';
 import { TERM_DATES, came, lastDay } from './dates.js';
@@ -15,7 +15,7 @@ export function phaseFor(term, today = new Date()) {
 }
 // ---- the stage we are in, in words. All of it follows the dates above, so a new term needs no new text.
 export const SEATS = 'https://courses.law.yale.edu/'; // shows a student's own seats, and free ones, after they sign in. We cannot see either
-const FAR = { month: 'long', day: 'numeric' }, dayOf = (x) => date(x, FAR), spanOf = ([a, b]) => `${dayOf(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : dayOf(b)}`;
+const FAR = { month: 'long', day: 'numeric' }, dayOf = (x) => date(x, FAR), spanOf = ([a, b]) => days(a, b);
 const usualOf = (term, k) => { const x = came.usual[seasonOf(term)]?.[k], y = +term.slice(0, 4) - (term.endsWith('01') && k === 'bidding' ? 1 : 0); return x && x.map((d) => `${y}-${d}`); };
 /** When it usually is, never to the day: "in January", "from late June to early July". '' when we have no year to go by. */
 function usually(term, k) {

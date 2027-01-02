@@ -1,6 +1,6 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, announce } from '../lib/dom.js';
-import { meets, ownLine, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
+import { meets, ownLine, units, time, date, days, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
@@ -151,15 +151,15 @@ export function paintAdd(btn, o, store, name, long, swap) { // swap: the class w
 }
 
 export { hasExam };
-const SHORT = { month: 'short', day: 'numeric' }, FAR = { month: 'long', day: 'numeric' };
+const SHORT = { month: 'short', day: 'numeric' };
 /** One exam, {ex}, in words: its day, or its days. An hour only where the day is fixed. */
-export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 && !choosesDay({ ex: e }) ? `, ${time(e.at)}` : ''}`);
+export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? days(e.s, e.e, SHORT) : `${date(e.s)}${e.at >= 360 && !choosesDay({ ex: e }) ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". how(o): what else to say of each exam. */
 export const examLine = (o, { how = () => '' } = {}) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${examSays(o)}${how(o)}${examsOf(o).slice(0, -1).map((ex) => `, and an earlier one ${examWhen({ ex })}${examSays({ ex })}${how({ ex })}`).join('')}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */
-export function examPeriod(list, write = []) { const [a, b] = (list.some((o) => hasExam(o) && !write.includes(o.crn)) && TERM_DATES[list[0].t]?.exams) || []; return a ? `Exam period: ${date(a, FAR)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : date(b, FAR)}` : ''; }
+export function examPeriod(list, write = []) { const [a, b] = (list.some((o) => hasExam(o) && !write.includes(o.crn)) && TERM_DATES[list[0].t]?.exams) || []; return a ? `Exam period: ${days(a, b)}` : ''; }
 
 /** The classes of a schedule as they stand in a list: a clinic whose seminar and fieldwork are both there is one. */
 export const asLines = (list, D) => list.filter((o) => { const s = lineOf(o, D); return s === o || !list.includes(s); });

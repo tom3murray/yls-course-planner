@@ -2,16 +2,17 @@
 //   1. tests/recount   the long-term record counted a second time from data/raw, against what the site says today
 //   2. replay.mjs      the real catalog again from its first two terms, one term at a time
 //   3. decade.mjs      ten invented years, once with a calendar and class sizes that keep coming, and once without; the pages open in a browser at four moments of each
+//   4. messages-pages.mjs   what the pages say on ten days of three of those years, read by rules; every text of the code stands in messages-pages.json
 // Run it after a change to the build, the title rules, the record, the saved plans or the choice of the next semester. Nothing may fail.
-// The four run side by side. Here stands one line for each, and below it what failed: the day, the class and both answers. All they said is in the folder named at the end, with the worlds themselves; tests/future/pages.mjs opens one again.
-// The short form of 1 to 3 is part of npm test (tests/unit/future.test.mjs).
+// They run side by side. Here stands one line for each, and below it what failed: the day, the class and both answers. All they said is in the folder named at the end, with the worlds themselves; tests/future/pages.mjs opens one again.
+// The short form of 1 to 3 is part of npm test (tests/unit/future.test.mjs), and that of 4 (tests/unit/messages.test.mjs).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), dir = process.env.FUTURE_DIR ?? join(tmpdir(), 'future'), port = +(process.env.FUTURE_PORT ?? 8112), began = Date.now(), SHOW = 12; mkdirSync(dir, { recursive: true });
-const JOBS = [['today, counted again', '../recount/run.mjs'], ['the real terms, one by one', 'replay.mjs'], ['ten years', 'decade.mjs', '--browser'], ['ten years, nobody adds dates or sizes', 'decade.mjs', '--stopped', '--browser']];
+const JOBS = [['today, counted again', '../recount/run.mjs'], ['the real terms, one by one', 'replay.mjs'], ['ten years', 'decade.mjs', '--browser'], ['ten years, nobody adds dates or sizes', 'decade.mjs', '--stopped', '--browser'], ['what the pages say', 'messages-pages.mjs']];
 const run = ([name, file, ...args], i) => new Promise((ok) => {
   const p = spawn(process.execPath, [at(file), ...args], { env: { ...process.env, FUTURE_DIR: dir, FUTURE_PORT: String(port + i) } }); let out = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (x) => { out += x; });
   p.on('close', (code) => {

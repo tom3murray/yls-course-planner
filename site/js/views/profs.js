@@ -78,7 +78,7 @@ export async function mount(el, { D, store, params }) {
   const said = h('p.sr-only', { role: 'status' }); let shown = { now: [], near: [], before: [] }, plain = false, small = '';
   function draw() { // plain: a name was searched for, and the best match comes first
     const by = (l) => (plain ? l : [...l].sort(ORDER[aged ? 'name' : view.sort])), { now, near, before } = shown, n = now.length + near.length + before.length; order.value = view.sort; sort.parentElement.hidden = plain || aged || n < 3; invalidateRows();
-    list.set([...(now.length ? [{ head: `Teaching in ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: small ? 'Taught a first-year small group' : topic ? 'Taught before' : { yet: `Nothing listed for ${name} yet`, sofar: `Nothing in the ${name} list so far`, never: `Did not teach in ${name}` }[missingIn(D.next)], n: before.length, sub: small || `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
+    list.set([...(now.length ? [{ head: `In ${name}`, n: now.length }, ...by(now)] : []), ...(near.length ? [{ head: `Related classes in ${name}`, n: near.length }, ...by(near)] : []), ...(before.length ? [{ head: small ? 'Taught a first-year small group' : topic ? 'Taught before' : { yet: `Nothing listed for ${name} yet`, sofar: `Nothing in the ${name} list so far`, never: `Did not teach in ${name}` }[missingIn(D.next)], n: before.length, sub: small || `Classes since ${D.terms[0].label}` }, ...by(before)] : [])]);
   }
   // ---- the page as it opens
   let front = null; const home = h('div.prof-home');
@@ -90,7 +90,7 @@ export async function mount(el, { D, store, params }) {
     };
     const first = own.slice(0, MINE).flatMap((p) => { const { now, before } = whoTeaches(null, D, [p]); return [...now, ...before]; });
     mountIn(home, first.length > 0 && h('section', { 'aria-label': 'My professors' }, h('h2.prof-head', 'My professors', own.length > MINE && h('a', { href: '#/profs/mine' }, `See all ${own.length}`)), cols(), first.map(row)),
-      h('h2.prof-head', { id: 'by-subject' }, `Teaching in ${name}`), h('ul.prof-index', { 'aria-labelledby': 'by-subject' }, SUBJECTS.map((s) => [s, who(whoTeaches(about(s, D, search), D, here))]).filter(([, l]) => l).map(([s, l]) => h('li', h('a', { href: '#/profs/' + slug(s) }, h('strong', s), h('span', l)))), h('li', h('a', { href: '#/profs/all' }, h('strong', 'Everyone'), h('span', `All ${D.profs.length} professors since ${D.terms[0].label}`)))));
+      h('h2.prof-head', { id: 'by-subject' }, `In ${name}`), h('ul.prof-index', { 'aria-labelledby': 'by-subject' }, SUBJECTS.map((s) => [s, who(whoTeaches(about(s, D, search), D, here))]).filter(([, l]) => l).map(([s, l]) => h('li', h('a', { href: '#/profs/' + slug(s) }, h('strong', s), h('span', l)))), h('li', h('a', { href: '#/profs/all' }, h('strong', 'Everyone'), h('span', `All ${D.profs.length} professors since ${D.terms[0].label}`)))));
     front = true;
   }
   const refresh = () => {

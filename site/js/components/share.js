@@ -1,5 +1,5 @@
 import { h, announce, dialog, toast, icon } from '../lib/dom.js';
-import { termLabel, date, time, brief, andList, yaleDay } from '../lib/format.js';
+import { termLabel, date, days, time, brief, andList, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, askedIn, roomOf } from '../lib/planops.js';
@@ -60,7 +60,7 @@ function calendarBox(term, list, store, name) {
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
     msg.textContent = 'Downloaded. Open the file to add it to your calendar.';
   };
-  const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
+  const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => days(a, b);
   const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = examList(sat), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
   const part = (title, l) => { const rows = l.filter(Boolean); return rows.length > 0 && h('div', h('h3', title), h('ul', rows.map((x) => h('li', x)))); };
   const held = dated.filter(({ e }) => !e.e && !anyDay(e) && e.at >= 360 && !e.h), guess = held.length > 0 && `The catalog does not say how long ${held.length === 1 ? 'the exam' : 'these exams'}${held.length < dated.length ? ` in ${andList([...new Set(held.map((x) => short(x.o)))])}` : ''} will take. The file holds three hours${held.length > 1 ? ' for each' : ''}, which is a guess.`;
