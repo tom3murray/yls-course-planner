@@ -67,6 +67,15 @@ test('chains, a name that comes back, and terms read late', () => {
   const late = run([a, d]); assert.deepEqual(late.joined, [['art-law', 'museums-and-galleries']]); const all = run([d, a, b], late.map);
   setAutoAliases(all.map); assert.equal(new Set(['Art Law', 'Law of Museums', 'Museums and Galleries'].map((x) => groupId(x))).size, 1); setAutoAliases({});
 });
+test('a name that has come back is its own again: a later professor does not take it apart', () => {
+  const tax = (t, o, title = 'Partnership Taxation') => term(t, c(title, '21582', 'tax', o), filler()), raws = [tax('202603', { num: '20582' }), tax('202801'), tax('202901', {}, 'Partnership Taxation: Algorithmic Governance and Other Matters'), tax('203001'), tax('203101', { instructors: 'New Person' })];
+  const r = run(raws); assert.equal(r.joined.length, 1); for (const o of [{ num: '20582', instructors: 'Third Person' }, { num: '29999', instructors: 'Third Person' }]) assert.deepEqual(run([...raws, tax('203203', o)], structuredClone(r.map)).parted, []);
+  assert.deepEqual(run([...raws.slice(0, 3), tax('203203', { num: '20582', instructors: 'Third Person' })], structuredClone(r.map)).parted, [], 'and it may come back under a new professor, with its number and its text');
+});
+test('a school that offers less from year to year still has full terms, so a rename is found at once', () => {
+  const size = (t, n, title) => term(t, c(title, '21001', 'art'), ...Array.from({ length: n }, (_, i) => c(`Course ${'abcdefghijklmnopqrstuvwxyz'[i]} of its own`, String(22000 + i), `own${i}`, { instructors: `Person ${i}` }))), before = [26, 26, 25, 25, 24, 22, 20, 19, 18].map((n, i) => size(`${2025 + i}03`, n, 'Art Law'));
+  assert.deepEqual(run([...before, size('203403', 16, 'Law of Museums')]).joined, [['art-law', 'law-of-museums']]); assert.deepEqual(run([...before, size('203403', 9, 'Law of Museums')]).joined, [], 'half of a term is not a full one');
+});
 test('a course renamed by hand, and later by itself, stays one in the next run', () => {
   const justice = (t, title, o) => term(t, c(title, '21116', 'justice', o), filler()), RULE = 'Department of Justice, the President, and the Rule of Law';
   const raws = [justice('202401', 'The Department of Justice', { desc: text('older') }), justice('202403', RULE, { num: '20116' }), justice('202601', RULE), justice('202801', 'Law of the Executive Branch')], r = run(raws);

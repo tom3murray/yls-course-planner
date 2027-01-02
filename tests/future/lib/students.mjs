@@ -14,8 +14,8 @@ useSizes(json(data('enrollment.json')).terms);
 let seed = +D.next + book.list.length; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, some = (l) => l[Math.floor(rnd() * l.length)];
 const STRAY = /undefined|NaN|\[object|null (units|enrolled)/, clean = (x) => JSON.stringify(x, (k, v) => (v instanceof Map || v instanceof Set ? [...v] : v)) ?? '';
 
-/** The course of an earlier choice today: whatever it is called by now, it is the one that holds most of the classes it had then. */
-const plain = (t) => t.toLowerCase().replace(/^\W*the\b|[^a-z0-9]/g, ''), classesOf = (g) => D.group.get(g)?.offered.slice(-8) ?? [], today = (x) => { const n = new Map(); for (const id of x.classes) { const g = D.offering.get(id)?.g; if (g) n.set(g, (n.get(g) ?? 0) + 1); } return [...n].sort((a, b) => b[1] - a[1] || (b[0] === canon(x.g)) - (a[0] === canon(x.g)))[0]?.[0] ?? null; }, canon = (g) => D.group.get(g)?.id ?? g;
+/** The course of an earlier choice today: whatever it is called by now, it is the one that holds most of the classes it had then, without those whose number went to another course. */
+const plain = (t) => t.toLowerCase().replace(/^\W*the\b|[^a-z0-9]/g, ''), classesOf = (g) => D.group.get(g)?.offered.slice(-8) ?? [], today = (x) => { const n = new Map(); for (const id of x.classes) { if (book.reused?.includes(id)) continue; const g = D.offering.get(id)?.g; if (g) n.set(g, (n.get(g) ?? 0) + 1); } return [...n].sort((a, b) => b[1] - a[1] || (b[0] === canon(x.g)) - (a[0] === canon(x.g)))[0]?.[0] ?? null; }, canon = (g) => D.group.get(g)?.id ?? g;
 function check(who, s) {
   const bad = (kind, x, more = '') => problems.push(`${who.name}: ${kind}: ${x.title} (${x.kind}, ${termLabel(x.t ?? D.next)}, chosen ${x.on})${more}`);
   for (const x of who.chose) {
