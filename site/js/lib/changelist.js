@@ -3,7 +3,7 @@ import { latestAt } from './changes.js';
 import { termLabel } from './format.js';
 import { lineOf, wholeOf } from './filters.js';
 import { ROOM, canonical, clinicName, isTucked, roomOf, titleOf, whereIn } from './planops.js';
-import { picksOf, schedLabel, shownScheds } from './store.js';
+import { isAway, picksOf, schedLabel, shownScheds } from './store.js';
 
 /** What of the student's this page looks after, by name: { scheds: how many have classes, classes, plan, absent }, each a list of { g, title, o?, t?: the term planned }. classes: on any schedule. plan: planned from next term on or on Want to take, and offered next term. absent: the same, not offered then. A clinic is one class, and a course stands once. */
 export function watched(s, D) {
@@ -11,7 +11,7 @@ export function watched(s, D) {
   const classes = [...new Set(picks.map((o) => (picks.includes(lineOf(o, D)) ? lineOf(o, D) : o)))].map((o) => ({ g: o.g, o, title: picks.some((x) => x !== o && lineOf(x, D) === o) ? wholeOf(o, D).title : o.title }));
   const twice = (x) => classes.some((y) => y !== x && y.title === x.title); for (const x of classes) if (twice(x) && x.o.prof?.length) x.by = x.o.prof.join(' and ');
   const had = new Set(picks.map((o) => canonical(o.g, D))), plan = [], absent = [];
-  for (const [l, when] of [...Object.keys(s.plan).filter((x) => x >= t).sort().map((x) => [s.plan[x], x]), [roomOf(s, D)]]) for (const e of l) {
+  for (const [l, when] of [...Object.keys(s.plan).filter((x) => x >= t && !isAway(s, x)).sort().map((x) => [s.plan[x], x]), [roomOf(s, D)]]) for (const e of l) {
     const g = e.g && canonical(e.g, D); if (!g || had.has(g) || e.live || isTucked(e, l, D)) continue; had.add(g);
     (D.group.get(g)?.off.some((o) => o.t === t) ? plan : absent).push({ g, t: when, title: clinicName(titleOf(e, D)) });
   }

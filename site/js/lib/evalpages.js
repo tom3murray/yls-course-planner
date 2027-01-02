@@ -4,19 +4,23 @@ import { yaleDay } from './format.js';
 import { partOfCourse } from './filters.js';
 import { smallGroup, sizeOf } from './sizes.js';
 
-const EVALS_URL = 'https://oce.law.yale.edu/';
+export const EVALS_URL = 'https://oce.law.yale.edu/';
 export const evalPage = (o) => `${EVALS_URL}CourseEvaluations_review.aspx?crn=${encodeURIComponent(o.crn)}&termCode=${encodeURIComponent(o.t)}`;
 
 /** Yale posts them some weeks after a term, on a day we do not know. Until then none of that term is offered. */
 export const posted = (t, today = yaleDay()) => today >= (t.endsWith('03') ? `${+t.slice(0, 4) + 1}-02-01` : `${t.slice(0, 4)}-07-01`);
-/** Finished classes that can have a page there. Clinics, fieldwork, reading groups and supervised work rarely do. */
-export const hasPage = (o, D) => o.t < D.next && partOfCourse(o.title, [o]) === 0;
+/** Clinics, fieldwork, reading groups and supervised work rarely have evaluations. */
+export const rarely = (o) => partOfCourse(o.title, [o]) !== 0;
+/** Yale shows none for a class with under five students. One whose size nobody told us may have some. */
+export const tooFew = (o, D) => (sizeOf(o, D)?.n ?? 5) < 5;
+/** Finished classes that can have a page there. */
+export const hasPage = (o, D) => o.t < D.next && !rarely(o) && !tooFew(o, D);
 const newest = (a, b) => b.t.localeCompare(a.t) || String(a.sec).localeCompare(String(b.sec));
 const ready = (list, D, today) => list.filter((o) => o.prof.length && hasPage(o, D) && posted(o.t, today)).sort(newest);
 /** THE RULE for which of several classes of one professor to read: the latest with at least half as many students as the largest, and no first-year small group where another class had as many. More answers say more, and newer ones are nearer to what comes. list: newest first. */
 export function telling(list, D) {
-  const n = (o) => sizeOf(o, D)?.n ?? 0, most = Math.max(0, ...list.map(n));
-  return list.find((o) => n(o) * 2 >= most && !(smallGroup(o, D) && list.some((x) => !smallGroup(x, D) && n(x) >= n(o)))) ?? list[0] ?? null;
+  const n = (o) => sizeOf(o, D)?.n, most = Math.max(0, ...list.map((o) => n(o) ?? 0)); // a class whose size nobody told us is not a small one
+  return list.find((o) => (n(o) == null || n(o) * 2 >= most) && !(smallGroup(o, D) && list.some((x) => !smallGroup(x, D) && n(x) >= n(o)))) ?? list[0] ?? null;
 }
 const bestOf = (list, key, D) => { const m = new Map(); for (const o of list) m.set(key(o), [...(m.get(key(o)) ?? []), o]); return [...m.values()].map((l) => telling(l, D)).sort(newest); };
 

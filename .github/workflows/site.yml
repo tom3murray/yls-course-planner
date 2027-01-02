@@ -1,7 +1,8 @@
 name: Update and publish
 # Started by a push, by hand, or by clock.yml (or, as a spare, health.yml) when a reading is due. It also has a schedule of its own, since
 # GitHub drops most timed runs and any of the three may be the one that runs. The price: GitHub sends an email for each of these that fails.
-# test (which code may go live) -> read (no write access) -> deploy the exact files that were checked, save the data -> report.
+# test (which code may go live) -> read (no write access) -> build and check, with nothing installed -> deploy the exact files that were
+# checked, save the data -> report. Packages from npm run in "test" and "read" only, on machines of their own.
 # Plain commands on purpose: GitHub retires add-on actions every year or two, and then a job that names one cannot start.
 # Only the hand-over of files and the publishing itself still need them. "report" and health.yml need none. See docs/RESILIENCE.md.
 on:
@@ -16,6 +17,8 @@ permissions: {}
 concurrency: { group: site, cancel-in-progress: false }
 env:
   REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+  # The one place for the address, besides health.yml: made from the name of the repository. With a domain of your own, set the repository variable SITE_URL.
+  SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
 jobs:
   # Code goes live only after it passed the tests. The tag "tested" remembers the last code that did. If main has other code, it is
   # tested here; if it fails, the site keeps the tested code and still gets new course data. Data alone never runs the tests, so a
@@ -50,7 +53,7 @@ jobs:
     needs: test
     if: ${{ !cancelled() && needs.test.outputs.code }}
     runs-on: ubuntu-latest
-    timeout-minutes: 28 # more than the limits of its steps together, so that the last good copy is still published after a slow reading
+    timeout-minutes: 30 # more than all its parts together
     permissions: { contents: read }
     env: { CODE: '${{ needs.test.outputs.code }}', DATA: '${{ needs.test.outputs.data }}' }
     steps:
@@ -58,49 +61,90 @@ jobs:
         run: |
           git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" "$DATA" && git checkout -q "$CODE"
           [ "$CODE" = "$DATA" ] || { rm -rf data && git checkout -q "$DATA" -- data; } # site/data is built from it below
-      - run: timeout 4m npm install --no-audit --no-fund || echo "::warning::npm did not answer."
+      - run: timeout 3m npm install --no-audit --no-fund || echo "::warning::npm did not answer."
+      # What is published now. Exam dates that were read today are not read again (it takes over a hundred requests), but only if the live ones are the saved ones.
+      - name: Look at the live site
+        run: |
+          get() { curl -fsSL --retry 2 --max-time 60 "${SITE_URL%/}/data/$1.json" -o "$RUNNER_TEMP/$1.json" && jq -e . "$RUNNER_TEMP/$1.json" > /dev/null || rm -f "$RUNNER_TEMP/$1.json"; }
+          exams() { jq -c '[.offerings[] | [.t, .crn, .ex]] | sort' "$1"; }
+          get core; get status
+          [ -f "$RUNNER_TEMP/core.json" ] && cmp -s <(exams "$RUNNER_TEMP/core.json") <(git show "$DATA:site/data/core.json" | exams -) || rm -f "$RUNNER_TEMP/status.json"
       - name: Read the public YLS catalog
         env:
           DATA_DIR: ${{ runner.temp }}/out/data
           OUTCOME_FILE: ${{ runner.temp }}/outcome.json
+          LIVE_STATUS: ${{ runner.temp }}/status.json
           ACCEPT: ${{ inputs.accept && '--accept' || '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/out" && cp -r data site "$RUNNER_TEMP/out/"
           timeout 13m node scraper/scrape.mjs $ACCEPT || echo "::warning::The catalog was not fully read. The last good copy stays online."
+          OUTCOME_FILE= timeout 3m node scripts/good-rules.mjs || true # "build" reports a mistake
           command -v pdftotext > /dev/null || timeout 2m sudo apt-get install -y -qq poppler-utils > /dev/null || true # a later year's calendar is only a PDF
           timeout 3m node scraper/yearly.mjs || echo "::warning::The calendar and the degree rules were not read. The stored ones stay."
+      - uses: actions/upload-artifact@v7
+        with: { name: reading, path: '${{ runner.temp }}/out/data', retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: outcome, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
+
+  # Makes what goes live. It installs nothing: the tested code, the data that was read, and node.
+  build:
+    needs: [test, read]
+    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    env: { CODE: '${{ needs.test.outputs.code }}', DATA: '${{ needs.test.outputs.data }}' }
+    steps:
+      - name: Get the tested code, the saved data and what was read
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" "$DATA" && git checkout -q "$CODE"
+          [ "$CODE" = "$DATA" ] || { rm -rf data && git checkout -q "$DATA" -- data; }
+          fetch() { for try in 1 2 3; do rm -rf "$2"; gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$1" -D "$2" && return 0; sleep $((try * 10)); done; return 1; }
+          mkdir -p "$RUNNER_TEMP/out" && cp -r site "$RUNNER_TEMP/out/" && fetch reading "$RUNNER_TEMP/out/data"
+          if fetch outcome "$RUNNER_TEMP/read"; then mv "$RUNNER_TEMP/read/outcome.json" "$RUNNER_TEMP/outcome.json"; else echo "::warning::The reader left no word."; fi
       - name: Check the data
+        env: { OUTCOME_FILE: '${{ runner.temp }}/outcome.json' }
         run: |
           out="$RUNNER_TEMP/out"
+          timeout 3m node scripts/good-rules.mjs || true
           # A failed read must not make the site look older than what it already showed.
-          curl -fsSL --retry 2 --max-time 60 "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/data/core.json" -o "$RUNNER_TEMP/live.json" || true
-          when() { jq -r ".$1 // empty" "$RUNNER_TEMP/live.json" 2>/dev/null || true; }
+          live="$RUNNER_TEMP/core.json"
+          curl -fsSL --retry 2 --max-time 60 "${SITE_URL%/}/data/core.json" -o "$live" && jq -e . "$live" > /dev/null || rm -f "$live"
+          when() { jq -r ".$1 // empty" "$live" 2>/dev/null || true; }
           classes() { jq -cS .offerings "$1" 2>/dev/null; }
-          build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
+          build() { RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" OUTCOME_FILE="$RUNNER_TEMP/outcome.json" node scripts/build-data.mjs && RAW_DIR="$out/data/raw" OUT_DIR="$out/site/data" node tests/data-integrity.mjs; }
           # The live check time may be kept only if the live list is the very same. Otherwise an older list would look newly checked.
           publish() {
             unset LAST_CHECKED LAST_EXAMS; build || return 1
-            if [ -s "$RUNNER_TEMP/live.json" ] && cmp -s <(classes "$RUNNER_TEMP/live.json") <(classes "$out/site/data/core.json"); then
+            if [ -s "$live" ] && cmp -s <(classes "$live") <(classes "$out/site/data/core.json"); then
               LAST_CHECKED="$(when checkedAt)"; LAST_EXAMS="$(when examsCheckedAt)"; export LAST_CHECKED LAST_EXAMS; build
             else echo "The live list differs from this one, so this one shows its own check time."; fi
           }
           if ! publish; then
             echo "::error::The new course data did not pass the checks. Publishing the last good copy."
             rm -rf "$out/data" "$out/site" && cp -r data site "$out/"
-            node -e 'import("./scraper/causes.mjs").then(({ say }) => process.stdout.write(JSON.stringify({ ok: false, ...say("build") })))' > "$RUNNER_TEMP/outcome.json"
+            node --input-type=module -e '
+              import { readFileSync, writeFileSync } from "node:fs"; import { say } from "./scraper/causes.mjs";
+              let was = {}; try { was = JSON.parse(readFileSync(process.argv[1], "utf8")); } catch {}
+              writeFileSync(process.argv[1], JSON.stringify({ ok: false, ...say("build"), also: was.also }));' "$RUNNER_TEMP/outcome.json"
             publish
           fi
+          cp "$out/data/raw/_status.json" "$out/site/data/status.json" # when each part was read, for the next run
+          node scripts/address.mjs "$out/site"
       - uses: actions/upload-pages-artifact@v5
         with: { path: '${{ runner.temp }}/out/site' }
       - uses: actions/upload-artifact@v7
         with: { name: catalog, path: '${{ runner.temp }}/out/data', retention-days: 7 }
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: outcome, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
+        with: { name: outcome-checked, path: '${{ runner.temp }}/outcome.json', retention-days: 7, if-no-files-found: ignore }
 
+  # If GitHub retires one of the actions above or the one below, no job that names it can start, the live site stays, and "report" says so.
   deploy:
-    needs: read
-    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { pages: write, id-token: write }
@@ -110,8 +154,8 @@ jobs:
         uses: actions/deploy-pages@v5
 
   save:
-    needs: [test, read]
-    if: ${{ !cancelled() && needs.read.result == 'success' }}
+    needs: [test, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { contents: write, actions: read }
@@ -132,7 +176,7 @@ jobs:
           bash "$RUNNER_TEMP/save-data.sh" "$RUNNER_TEMP/data" "$DATA"
 
   report:
-    needs: [test, read, deploy, save]
+    needs: [test, read, build, deploy, save]
     if: ${{ !cancelled() && needs.test.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,6 +186,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MAINTAINERS: ${{ vars.MAINTAINERS }}
           CODE: ${{ needs.test.outputs.code || github.sha }}
           TESTS: ${{ needs.test.outputs.failed && 'failure' || '' }}
           READ: ${{ needs.read.result }}
@@ -149,7 +194,8 @@ jobs:
           DEPLOY: ${{ needs.deploy.result }}
         run: |
           git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" && git checkout -q FETCH_HEAD
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n outcome -D "$RUNNER_TEMP/outcome" || echo "The reader left no word."
+          word() { gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$1" -D "$RUNNER_TEMP/outcome"; } # the reader's word, with what the build found
+          word outcome-checked || word outcome || echo "The reader left no word."
           node scripts/alert.mjs "$RUNNER_TEMP/outcome/outcome.json"
       - name: Keep the clock going
         if: always()

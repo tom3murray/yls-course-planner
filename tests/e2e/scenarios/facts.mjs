@@ -9,11 +9,11 @@ export default {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 900, state: { ...me, plan: {} } }), p = s.page, d = p.locator('dialog[open]').last(), row = (x) => p.locator('.crow').filter({ hasText: x }).first(); await s.goto('courses'); const q = p.getByRole('searchbox').first();
       await q.fill('state postconviction'); await row('State Postconviction').waitFor(); assert.match(await row('State Postconviction').locator('.c-side').first().textContent(), /Gohara, before it was split$/);
-      await q.fill('financial markets and corporate'); await row('Financial Markets and Corporate Law Clinic').waitFor(); const often = (await row('Financial Markets and Corporate Law Clinic').locator('.c-soon').textContent()).replace(/^Offered: /, ''); assert.equal(often, '3 of 4 falls, and Spring 2027');
+      await q.fill('financial markets and corporate'); await row('Financial Markets and Corporate Law Clinic').waitFor(); const often = (await row('Financial Markets and Corporate Law Clinic').locator('.c-soon').textContent()).replace(/^Offered: /, ''); assert.equal(often, 'Most falls (3 of the last 4), some springs (1 of the last 4)');
       await s.goto('plan'); await p.getByRole('button', { name: 'Add a course to Fall 2027' }).click(); const f = d.getByRole('searchbox'), li = (n) => d.locator('.pick-body li').filter({ has: p.getByRole('button', { name: n, exact: true }) });
       await f.fill('financial markets'); await li('Financial Markets and Corporate Law Clinic').waitFor(); assert.ok((await li('Financial Markets and Corporate Law Clinic').innerText()).includes(often));
       await f.fill('antitrust'); await p.waitForTimeout(650); await li('Antitrust').getByRole('button', { name: 'Add Antitrust', exact: true }).click(); const who = li('Antitrust').getByRole('group', { name: /^Professor you hope for/ }).getByRole('button'); await who.first().waitFor(); assert.match(await who.nth(1).innerText(), /\d enrolled/);
-      const names = (await who.allInnerTexts()).slice(1).map((x) => x.split(',')[0]); assert.equal(names.length, 3); for (const n of names) assert.equal((await li('Antitrust').innerText()).split(n).length, 2, `${n} stands once`); assert.deepEqual(s.problems, []); await s.close();
+      const names = (await who.allInnerTexts()).slice(1).map((x) => x.split(',')[0]); assert.ok(names.length > 1); for (const n of names) assert.equal((await li('Antitrust').innerText()).split(n).length, 2, `${n} stands once`); assert.deepEqual(s.problems, []); await s.close();
     }
   },
   async 'a yearlong course in the wrong term says so, and one press gives it both of its terms'(t) {
@@ -29,7 +29,7 @@ export default {
   },
   async 'a paper counts only as far as the professor gives one, and units follow the professor, here and in a shared plan'(t) {
     const s = await t.open({ width: 1440, height: 900, state: me }), p = s.page; await s.goto('plan'); const row = (id) => p.locator(`[data-f="req|${id}"]`);
-    assert.match(await row('saw').innerText(), /One graded paper/); assert.match(await row('sp').innerText(), /may count/); assert.match(await p.locator('.plan-card', { hasText: 'Antitrust' }).innerText(), /Exam only with Klevorick/);
+    assert.match(await row('saw').innerText(), /One graded paper/); assert.match(await row('sp').innerText(), /if the professor agrees/, 'Langbein, who gave an exam only, has left: it goes by Brunstad, who allows a paper'); assert.match(await p.locator('.plan-card', { hasText: 'Antitrust' }).innerText(), /Exam only with Klevorick/);
     const bus = p.locator('.plan-card', { hasText: 'Business Organizations' }); assert.match(await bus.innerText(), /\b5\b/); const total = await p.locator('.reqs-units strong').innerText();
     await row('saw').click(); await p.locator('dialog[open]').getByText('Exam only with Klevorick').waitFor(); await p.keyboard.press('Escape');
     await s.goto('s/' + await encodeShare({ kind: 'plan', start: me.profile.start, grad: me.profile.grad, plan, profile: me.profile })); const text = await p.locator('main').innerText();

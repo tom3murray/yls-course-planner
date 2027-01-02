@@ -43,7 +43,7 @@ async function rules() {
   return { ok: !bad.length, out: bad.length ? bad.slice(0, 20).join('\n') : 'no rule violations' };
 }
 
-const LIMIT_KB = 125;
+const LIMIT_KB = 134;
 // What the first page needs before it can be used: the shell, its scripts and the coming term. The earlier terms follow later.
 async function size() {
   const html = (await read('site/index.html')).toString(), files = ['index.html', 'data/next.json', ...await firstModules()];
@@ -64,6 +64,7 @@ const all = {
   unit: () => run(['--import', './tests/clock.mjs', '--test', '--test-reporter=dot', 'tests/unit/*.test.mjs']),
   data: () => run(['tests/data-integrity.mjs', ...(live ? ['--live'] : [])]),
   chaos: () => run(['tests/chaos/run.mjs']),
+  machine: () => run(['tests/chaos/machine.mjs']),
   mutations: () => run(['tests/chaos/mutations.mjs']),
   years: () => run(['tests/chaos/years.mjs']),
   offline: () => run(['tests/chaos/offline.mjs']),

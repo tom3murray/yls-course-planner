@@ -64,7 +64,9 @@ export function meetsOf(list) {
 }
 
 const NOBODY = /^(staff|faculty|instructors?|professors?|tb[ad]|to be (announced|determined|named)|none|n\/?a|not (yet )?(named|assigned|announced)|unassigned|various|visiting (faculty|professor))\.?$/i;
-const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i, DEGREE = /,\s*(ph\.?\s?d|j\.?\s?d|m\.?\s?d|ll\.?\s?m|j\.?\s?s\.?\s?d|m\.?\s?b\.?\s?a|m\.?\s?p\.?\s?h|m\.?\s?s\.?\s?w|esq)\.?(?=\s*($|,|;|\/|&|and\b))/gi;
+const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i, DEGREE = /,\s*(?:(?:[Pp][Hh]\.?\s?[Dd]|[Jj]\.?\s?[Dd]|[Ee]sq(?:uire)?|LL\.?\s?[BM]|[JS]\.?\s?[SJ]\.?\s?D|M\.?\s?(?:B\.?\s?A|D|P\.?\s?[AHP]|S\.?\s?W|Sc|S|A|Phil|Ed)|B\.?\s?[AS]|D\.?\s?Phil|Ed\.?\s?D|R\.?\s?N)\.?)(?=\s*(?:$|,|;|\/|&|and\b))/g;
+/** The people a text names, one by one. "Jr." stays with the name before it, degrees are left out, and "Staff" and "TBA" are nobody. */
+export const split = (s) => squash(String(s ?? '')).replace(DEGREE, '').split(/\s*,\s*and\s+|\s+and\s+|\s*,(?!\s*(?:Jr|Sr|II|III|IV)\b)\s*/i).map(squash).filter((n) => n && !NOBODY.test(n) && !SUFFIX.test(n));
 /** ANN MCGEE -> Ann McGee, for a name we have not met before. */
 const proper = (n) => (/[a-z]/.test(n) || !/\p{Lu}{3}.*\s|\s.*\p{Lu}{3}/u.test(n) ? n : n.toLowerCase().replace(/(^|[\s'’.-]|\bmc)(\p{L})/gu, (x, a, b) => a + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g, (x) => x.toUpperCase()));
 /** People as we store them, "A, B, and C", whatever the separators, titles or order of first and last name. known: lower-case name -> name. */
@@ -73,7 +75,6 @@ export function namesOf(v, known = new Map()) {
   let s = textOf(v); if (s === undefined || (s.trim() && !/\p{L}/u.test(s))) return undefined;
   const given = s; s = squash(decode(s).replace(/<br\s*\/?>|[\r\n|]+/gi, '; ').replace(/<?[^\s<>,;@]+@[\w.-]+>?/g, ' ').replace(/\((yale|yls|law school|primary|secondary|visiting|instructor|lead)\)/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+([,;])/g, '$1');
   s = s.replace(DEGREE, '').replace(/(^|[,;/&]\s*|\band\s+)(prof(essor|\.)|dr\.)\s+/gi, '$1');
-  const split = (t) => t.split(/\s*,\s*and\s+|\s+and\s+|\s*,\s*(?!(?:Jr|Sr|II|III|IV)\b)/i);
   let parts = s.split(/\s*[;/]\s*|\s+&\s+/).filter(Boolean); const sure = parts.length > 1;
   // "Last, First": one comma in every piece, and one word before or after it.
   const pieces = parts.flatMap((p) => p.split(/\s*,?\s+and\s+/)), flips = pieces.length > 0 && pieces.every((p) => { const c = p.split(/\s*,\s*/); return c.length === 2 && !SUFFIX.test(c[1]) && c[0] && c[1] && (sure ? true : !/\s/.test(c[0]) || !/\s/.test(c[1])); });

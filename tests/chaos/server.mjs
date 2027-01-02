@@ -77,8 +77,8 @@ export async function fakeCatalog(data, mode = {}) {
     }
     if (name in LISTS) { const l = mode.lists && name in mode.lists ? mode.lists[name] : LISTS[name]; return l ? send(200, listAnswer(name, l)) : send(500, {}); }
     if (name.endsWith('GetTerms')) return send(200, { data: { List: { List: [...(mode.menu ?? []), ...terms.map((x) => ({ Id: x.id, Code: x.yale, FullLabel: x.label }))] }, Count: -1 } });
-    if (name.endsWith('GetExams')) { if (mode.exams === false) return send(500, {}); const both = new Set(data[t.code].courses.filter((c) => c.evalType === 'Exam and Paper Required').map((c) => c.crn)), l = data[t.code].exams.filter((e) => !both.has(e.crn)).map((e) => +(t.id + e.crn)); return send(200, { data: { OuputExamIds: { ExamId: { List: l, EmptyListItem: 0 } }, Count: String(l.length) } }); }
-    if (name.endsWith('GetExamById')) { const x = terms.find((y) => y.id === String(v.ExamId).slice(0, 2)), crn = String(v.ExamId).slice(2); return send(200, examAnswer(x, data[x.code].courses.find((c) => c.crn === crn), data[x.code].exams.find((e) => e.crn === crn))); }
+    if (name.endsWith('GetExams')) { if (mode.exams === false) return send(500, {}); const both = new Set(data[t.code].courses.filter((c) => c.evalType === 'Exam and Paper Required').map((c) => c.crn)), l = data[t.code].exams.filter((e) => !both.has(e.crn)).map((e) => +(t.id + e.crn + (e.seq ?? ''))); return send(200, { data: { OuputExamIds: { ExamId: { List: l, EmptyListItem: 0 } }, Count: String(l.length) } }); }
+    if (name.endsWith('GetExamById')) { const x = terms.find((y) => y.id === String(v.ExamId).slice(0, 2)), rest = String(v.ExamId).slice(2), e = data[x.code].exams.find((e) => e.crn + (e.seq ?? '') === rest); return send(200, examAnswer(x, data[x.code].courses.find((c) => c.crn === e.crn), e)); }
     if (name.endsWith('GetChangeLogs')) {
       if (mode.log === null) return send(500, {});
       if (typeof mode.log === 'function') { const a = mode.log(t, send); return a === undefined ? undefined : send(200, a); }

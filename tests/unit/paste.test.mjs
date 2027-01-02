@@ -1,4 +1,5 @@
 // Reading a pasted list or transcript (site/js/lib/paste.js). All text here is invented.
+import { cpu } from '../cpu.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -45,4 +46,4 @@ test('every title of a term, as a transcript would print it, finds its own cours
   let miss = []; for (const t of ['202501', '202503']) for (const o of D.byTerm.get(t)) { if (!D.group.has(o.g) || o.req.includes('first')) continue; const r = read(`${t.endsWith('01') ? 'Spring' : 'Fall'} ${t.slice(0, 4)}\nLAW ${o.num} ${o.title.slice(0, 30)} ${o.u}.00 H ${o.prof[0] ?? ''}`); if (r.found[0]?.g !== o.g && !(r.found[0] && r.found[0].title.slice(0, 30) === o.title.slice(0, 30))) miss.push(`${t} ${o.title} > ${got(r)}`); }
   assert.deepEqual(miss, []);
 });
-test('a huge paste is read quickly', () => { const t0 = performance.now(); read(Array.from({ length: 20000 }, (_, i) => `lorem${i} ipsum dolor sit amet${i} consectetur`).join('\n')); assert.ok(performance.now() - t0 < 10000); }); // a page full of words that are no classes is given up early; the limit leaves room for a busy machine
+test('a huge paste is read quickly', () => { const t0 = cpu(); read(Array.from({ length: 20000 }, (_, i) => `lorem${i} ipsum dolor sit amet${i} consectetur`).join('\n')); assert.ok(cpu() - t0 < 10000); }); // a page full of words that are no classes is given up early; the limit leaves room for a busy machine

@@ -1,0 +1,53 @@
+{
+ "total": {
+  "ok": 1
+ },
+ "after": {
+  "ok": 1
+ },
+ "sched": {
+  "ok": 1
+ },
+ "term": {
+  "ok": 1
+ },
+ "graded": {
+  "ok": 1
+ },
+ "second": {
+  "ok": 1
+ },
+ "first": {
+  "ok": 1
+ },
+ "exp": {
+  "ok": 1
+ },
+ "pr": {
+  "ok": 1
+ },
+ "ccc": {
+  "ok": 1
+ },
+ "paper": {
+  "ok": 1
+ },
+ "super": {
+  "ok": 1
+ },
+ "groups": {
+  "ok": 1
+ },
+ "outside": {
+  "ok": 1
+ },
+ "honors": {
+  "ok": 1
+ },
+ "small": {
+  "ok": 1
+ },
+ "waitlist": {
+  "ok": 1
+ }
+}

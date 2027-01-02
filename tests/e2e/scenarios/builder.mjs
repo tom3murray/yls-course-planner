@@ -1,8 +1,8 @@
 // The schedule builder: a few wishes beside one schedule at a time.
-import { assert, next, data, stateOf, nextOfferings, mainText } from '../helpers.mjs';
-import { datesFor } from '../../../site/js/lib/bids.js';
+import { yearAsk } from '../../../site/js/lib/dates.js';
+import { stageDays, assert, next, data, stateOf, nextOfferings, mainText } from '../helpers.mjs';
 const on = (picks, more = {}) => ({ v: 1, profile: { start: '202603', grad: '202901', joint: false }, sched: { [next]: { active: 0, list: ['A', 'B', 'C'].map((name, i) => ({ name, picks: picks[i] ?? [] })) } }, ...more });
-const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), byCrn = (c) => data.offering.get(`${next}-${c}`), day = (id, k = 'start') => new Date(datesFor(next).find((x) => x.id === id)[k] + 'T12:00:00');
+const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), byCrn = (c) => data.offering.get(`${next}-${c}`), day = (id, k = 'start') => new Date(stageDays(id)[k] + 'T12:00:00');
 const picks = async (p, i) => { const s = (await stateOf(p)).sched[next]; return [...s.list[i ?? s.active].picks].sort(); };
 async function start(t, opt, when) {
   const s = await t.open(opt), p = s.page, d = p.getByRole('dialog', { name: /^Build a schedule/ }); if (when) await p.clock.setFixedTime(when); await s.goto();
@@ -14,7 +14,7 @@ export default {
   async 'the builder: a class year, the wishes, one schedule at a time, and what was chosen is remembered'(t) {
     for (const width of [1280, 390]) {
       const { s, p, d, open, shown, sum, press, tick } = await start(t, { width, height: 844, state: on([], { profile: {} }) }); assert.ok(await d.locator('.sg-picks li').count() > 2, 'a schedule stands there at once');
-      await press('1L', true); assert.equal(await d.getByText('What year are you in now?').isVisible(), false); assert.ok((await shown()).some((c) => /^Criminal Law/.test(byCrn(c).title)));
+      await press('1L', true); assert.equal(await d.getByText(yearAsk().text).isVisible(), false); assert.ok((await shown()).some((c) => /^Criminal Law/.test(byCrn(c).title)));
       await press('No class on Friday'); await d.getByLabel('Starts at or after').selectOption('600'); await d.getByLabel('Ends by').selectOption('1080'); assert.match(await sum(), /Friday/); const ok = (l) => l.map(byCrn).every((o) => o.m.every((m) => m[0] !== 5 && m[1] >= 600 && m[2] <= 1080));
       const first = await shown(); assert.ok(first.length > 2 && ok(first)); assert.equal(await d.locator('.sg-out .week-block').count(), first.map(byCrn).reduce((k, o) => k + o.m.length, 0), 'the week shows each of them');
       await press('Show another'); const second = await shown(); assert.notDeepEqual(second, first); assert.ok(ok(second)); await press('Previous', true); assert.deepEqual(await shown(), first); assert.ok(await p.evaluate(() => document.querySelector('dialog .sg-out').contains(document.activeElement)), 'the focus stays near');

@@ -1,5 +1,6 @@
 name: Clock
-# Starts "Update and publish" when the last run of it is about 4 hours old, or 2 in the months of bidding and add/drop.
+# Starts "Update and publish" when the last run of it is about 4 hours old, or 2 in the months of bidding and add/drop. While Yale refuses
+# the reader it asks three times a day (scripts/start-if-due.sh). The self-check does the same as a spare.
 # GitHub starts timed runs hours late and drops most of them, so the clock also winds itself: a run started by hand or by another run
 # looks, waits in the environment "timer" for as long as its wait timer says, without using a machine, and starts the next one. A timed
 # run, the self-check and every update start that again if it ever stops.
@@ -12,7 +13,7 @@ jobs:
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    permissions: { contents: read, actions: write }
+    permissions: { contents: read, actions: write, issues: read }
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |

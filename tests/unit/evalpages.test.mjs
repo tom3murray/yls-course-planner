@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
-import { useSizes } from '../../site/js/lib/sizes.js';
+import { sizeOf, useSizes } from '../../site/js/lib/sizes.js';
 import * as ep from '../../site/js/lib/evalpages.js';
 
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8'))), late = '2099-01-01';
@@ -18,6 +18,11 @@ test('for every class: a finished class of one of its professors, in the same co
     assert.ok(x.t < D.next && ep.hasPage(x, D) && x.prof.some((n) => o.prof.includes(n)), o.title);
     if (x.g !== o.g) assert.ok(!D.group.get(o.g).off.some((y) => ep.hasPage(y, D) && y.prof.some((n) => o.prof.includes(n))), o.title);
   }
+});
+test('no link leads to a class with under five students, for which Yale shows none', () => {
+  useSizes(JSON.parse(readFileSync(new URL('../fixtures/enrollment.json', import.meta.url), 'utf8')).terms);
+  try { const small = D.offerings.filter((o) => sizeOf(o, D)?.n < 5 && !ep.rarely(o)), all = [...D.groups.flatMap((g) => ep.pagesOfCourse(g, D, late)), ...D.profs.flatMap((p) => ep.pagesOfProf(p, D, late)), ...D.offerings.flatMap((o) => ep.pagesFor(o, D, late).map((p) => p.x))]; assert.ok(small.length > 20 && all.length > 400); assert.deepEqual(all.filter((o) => small.includes(o)).map((o) => o.id), []); } finally { useSizes(null); }
+  const o = { t: '202503', crn: '1', title: 'Evidence', req: [] }; for (const [n, has] of [[0, false], [4, false], [5, true]]) { useSizes({ 202503: { 1: [n, 0] } }); assert.equal(ep.hasPage(o, D), has, String(n)); } useSizes(null); assert.ok(ep.hasPage(o, D), 'a size nobody knows');
 });
 test('course pages name each professor once, those of next semester first', () => {
   for (const g of D.groups) {

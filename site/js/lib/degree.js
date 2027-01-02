@@ -1,17 +1,21 @@
 // The numbers of the degree, for the class a student entered with. They come with the course data, from data/degree-rules.json: a new number, a new requirement or a dropped one
 // needs no change here. The numbers below are what the site knows before the data is there; a test keeps them equal to the file.
-import { termLabel } from './format.js';
+import { termLabel, yaleDay } from './format.js';
 import { came } from './dates.js';
 const BASE = { units: 83, afterFirst: 66, classroom: 64, terms: 6, min: 12, max: 16, first: 17, pr: 2, exp: 6, saw: 3, sp: 2, graded: 51, graded2: 9, student: 5, research: 10, researchTerm: 6, readingTerm: 3, oneProf: 3, intensive: 12, intensiveGraded: 3, groups: 4, outside: 12, oneOutside: 4, language: 6, visit: 24, visitTerms: 2, transfer: 28, transferTerms: 4 };
 const NONE = { numbers: {}, dropped: [], added: [] };
 /** The rules in force for the student at hand: audit() sets them before it counts anything. */
 export const RULES = { ...BASE };
 export const useDegree = (f) => { came.degree = f; };
-/** start: the first term, or null for the newest class. -> {numbers, off: requirements that do not hold, added: new ones that do}. */
+/** The oldest class still in school on its own course. A rule for new classes holds for a student whose first term we do not know only once it holds for this one, and so for everybody here. */
+const oldest = () => { const d = yaleDay(); return `${d.slice(0, 4) - (d.slice(5, 7) < '08') - 2}03`; };
+/** start: the first term, or null when it is not known. -> {numbers, off: requirements that do not hold, added: new ones that do}. */
 export function degreeFor(start) {
-  const s = start ?? '999999', on = (from) => s >= from, numbers = { ...BASE }, file = came.degree ?? NONE; for (const [k, l] of Object.entries(file.numbers)) numbers[k] = l.filter(([from]) => on(from)).at(-1)?.[1] ?? l[0][1];
+  const s = start || oldest(), on = (from) => s >= from, numbers = { ...BASE }, file = came.degree ?? NONE; for (const [k, l] of Object.entries(file.numbers)) numbers[k] = l.filter(([from]) => on(from)).at(-1)?.[1] ?? l[0][1];
   return { numbers, off: new Set(file.dropped.filter(([, from]) => on(from)).map(([id]) => id)), added: file.added.filter((x) => on(x.from)) };
 }
+/** The Bulletin we count by, "2026-27", for a student who started under a later one. '' for everyone else. Their sums stand, but no page tells them that nothing is missing. */
+export const olderRules = (start) => { const y = came.degree?.year; return y && start && +start.slice(0, 4) - !start.endsWith('03') > y ? `${y}-${String(y + 1).slice(2)}` : ''; };
 /** Puts the rules of a class in force, and returns them. */
 export function useClass(start) { const d = degreeFor(start); Object.assign(RULES, d.numbers); return d; }
 const MEANS = { units: 'units to graduate', afterFirst: 'units after the first term', classroom: 'units in regular classes', terms: 'terms in residence', min: 'units in a term at least', max: 'units in a term at most', graded: 'graded units', graded2: 'graded units in the second term', exp: 'experiential units', research: 'units of research and reading at most', groups: 'units of reading groups at most', outside: 'units outside the Law School at most', student: 'ungraded student-directed units at most', pr: 'units of professional responsibility', saw: 'units of Supervised Analytic Writing', sp: 'units of the Substantial Paper' };

@@ -2,7 +2,7 @@ import { h, announce, dialog, toast, icon } from '../lib/dom.js';
 import { termLabel, date, time, brief, andList, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
-import { ROOM, roomOf } from '../lib/planops.js';
+import { ROOM, askedIn, roomOf } from '../lib/planops.js';
 import { changedAt, markCopy } from '../lib/copied.js';
 import { datesFor } from '../lib/bids.js';
 import { eitherWay, mustWrite } from '../lib/exams.js';
@@ -46,7 +46,7 @@ function calendarBox(term, list, store, name) {
   const known = TERM_DATES[term];
   const saved = store.get().prefs.share?.dates?.[term] ?? {};
   const start = h('input.input', { type: 'date', value: saved.start ?? '' }), end = h('input.input', { type: 'date', value: saved.end ?? '' });
-  const msg = h('p', { role: 'status' }), x = schedOf(term), paper = list.filter((o) => x.list[x.active].paper?.includes(o.crn) && eitherWay(o)), add = datesFor(term).find((d) => d.id === 'adddrop' && !d.approx); // what the week and Bidding say of the same days
+  const msg = h('p', { role: 'status' }), x = schedOf(term), paper = list.filter((o) => x.list[x.active].paper?.includes(o.crn) && eitherWay(o)), { add } = datesFor(term); // what the week and Bidding say of the same days
   const go = () => {
     let dates = known;
     if (!known) {
@@ -55,7 +55,7 @@ function calendarBox(term, list, store, name) {
       update('share', (s) => { ((s.prefs.share ??= {}).dates ??= {})[term] = dates; });
     }
     const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : o)), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
-      add ? [{ on: add.start, title: `Add/drop opens, ${termLabel(term)}` }, { on: add.end, title: `Last day to add or drop, ${termLabel(term)}` }] : []);
+      add ? [{ on: add[0], title: `Add/drop opens, ${termLabel(term)}` }, { on: add[1], title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
     msg.textContent = 'Downloaded. Open the file to add it to Apple Calendar or Outlook. Google Calendar takes it on a computer: Settings, then Import.';
@@ -70,7 +70,7 @@ function calendarBox(term, list, store, name) {
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
       ...dated.map((o) => `Exam in ${short(o)}, ${o.ex.e ? `${span(o.ex.s, o.ex.e)}, you choose the day` : `${far(o.ex.s)}${o.ex.at >= 360 ? `, ${time(o.ex.at)}` : ''}`}${eitherWay(o) ? ', or a paper' : ''}`),
-      add && `First and last day of add/drop, ${span(add.start, add.end).replace(' to ', ' and ')}`]),
+      add && `First and last day of add/drop, ${span(...add).replace(' to ', ' and ')}`]),
     part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
     guess && h('p', guess),
     h('p', 'The file does not follow later changes. If a class changes, download it again.'),
@@ -88,9 +88,10 @@ export async function openShare({ D, store, kind, term }) {
     const x = schedOf(term, s); if (shownScheds(term, s).length > 1) which = schedLabel(term, undefined, s);
     obj = { kind, term, crns: list.map((o) => o.crn), ids: Object.fromEntries(list.map((o) => [o.crn, o.g])), name: x.list[x.active]?.name ?? '', paper: x.list[x.active]?.paper, units: Object.fromEntries(withUnits(list, s.plan[term]).flatMap((o, i) => (o === list[i] ? [] : [[o.crn, o.u]]))) };
   } else {
-    const room = roomOf(s, D); if (!room.length && !Object.values(s.plan).some((l) => l.length)) return toast('Add a class first, then share.');
+    const own = get(), plan = { ...s.plan }; for (const t of new Set([...Object.keys(own.plan), ...Object.keys(own.sched)])) { const l = askedIn(own, t, D); if (l.length) plan[t] = [...(plan[t] ?? []).filter((e) => !e.ask), ...l.map((e) => ({ ...e, ask: 1 }))]; } // what was only planned for a term that has begun goes along as just that
+    const room = roomOf(s, D); if (!room.length && !Object.values(plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan: s.plan, name: alt, profile: s.profile, room };
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan, name: alt, profile: s.profile, room };
   }
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), preview = (url) => url + '/preview', see = h('a', { href: preview(first), target: '_blank', rel: 'noopener' }, 'See what they see');

@@ -15,6 +15,10 @@ export function h(tag, props, ...kids) {
 }
 function add(el, kids) { for (const k of kids) { if (k == null || k === false || k === true) continue; Array.isArray(k) ? add(el, k) : el.append(k.nodeType ? k : String(k)); } }
 export const frag = (...kids) => { const f = document.createDocumentFragment(); add(f, kids); return f; };
+/** A sentence with one of its words as a link, which opens beside the page. */
+export const linkIn = (text, word, href) => text.split(word).flatMap((t, i) => (i ? [h('a', { href, target: '_blank', rel: 'noopener' }, word), t] : [t]));
+/** Where to write to the people who run the site. index.html says it, once. */
+export const contact = () => document.querySelector('link[rel=help]')?.href;
 export const mountIn = (el, ...kids) => { el.replaceChildren(frag(...kids)); return el; };
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = { // 20x20 stroke paths
@@ -69,7 +73,7 @@ globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(tru
 export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo. undo: it undoes under another name, such as "Back to Spring 2028"
   hideToast?.(); if (refused) return; let timer, held = 0; if (action?.onClick?.also) msg = `${msg.replace(/\.?$/, '.')} ${action.onClick.also}`;
   const undo = action?.undo || action?.label === 'Undo', act = (quiet) => { const i = steps.indexOf(act); if (i >= 0) steps.splice(i, 1); action.onClick(); hide(); if (undo) { ready = true; if (quiet !== true) announce('Undone.'); noted(); } }, hint = undo && !hinted; if (undo) { act.what = [msg].flat().map((x) => x?.textContent ?? x).join('').replace(/([^A-Z])\. .*$/, '$1').replace(/\.$/, ''); act.undone = action.undone; act.of = action.undos ?? [action.onClick]; steps = [...steps.slice(-19), act]; ready = hinted = true; }
-  let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.platform) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
+  let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.userAgent) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) { hideToast = null; } if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };
   const run = () => { clearTimeout(timer); if (!held) timer = setTimeout(hide, action ? 10000 : 4000); };
   const hold = (bit, on) => () => { held = on ? held | bit : held & ~bit; run(); }; // stays while the pointer or the focus is on it

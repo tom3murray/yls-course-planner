@@ -1,4 +1,5 @@
 // What the degree requirements list shows (site/js/components/reqs.js).
+import { onDay } from '../onday.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -51,7 +52,7 @@ test('an open line says what is missing in a few words', () => {
   const both = paper(at(1) + '03', 3); both.plan[at(3) + '01'] = [{ g: null, custom: 'Paper two', kind: 'research', tag: 'sp', u: 2 }]; assert.match(reqsView(both, D).papers.text, /^Finish one of your two papers by August 1, \d+, the other by the end of Spring \d+\.$/, 'both planned: the dates still hold');
   const done = reqsView(state({}, { credit: { saw: true } }), D); assert.equal(done.papers, null); assert.match(of(done, 'sp'), /^One more paper, 2 units, by the end of Spring \d+$/, 'the date of the second moves once the first is done');
 });
-test('only what can run in time meets a requirement', () => {
+test('only what can run in time meets a requirement', onDay('2027-01-01', () => {
   const row = (s, id) => reqsView(s, D).rows.find((i) => i.id === id), y = +start.slice(0, 4), second = { start: `${y - 1}03`, grad: `${y + 2}01` }, took = { [`${y}01`]: [{ g: null, custom: 'A class', kind: 'class', u: 12 }], [start]: [{ g: null, custom: 'A class', kind: 'class', u: 12 }] };
   const saw = row(state(took, second), 'saw'); assert.equal(saw.due, `August 1, ${y + 1}`); assert.ok(inTime(saw, D.next)); assert.ok(!inTime(saw, `${y + 2}01`), 'the last spring is too late for the first paper'); assert.equal(lateText(saw), `Too late for your first paper, due by August 1, ${y + 1}`);
   const paper = (t) => ({ ...took, [t]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'sp', u: 2 }] });
@@ -61,7 +62,7 @@ test('only what can run in time meets a requirement', () => {
   const pr = D.groups.filter((g) => g.off.at(-1)?.req.includes('pr') && g.off.at(-1).u >= 2 && !g.off.at(-1).req.includes('exp')), here = pr.find((g) => g.off.at(-1).t === D.next), gone = pr.find((g) => g.off.at(-1).t !== D.next); assert.ok(here && gone && clinic);
   assert.deepEqual([reach(here, [D.next], D), reach(gone, [D.next], D)], [2, 0]); const wants = (g) => covered(row({ ...last, interest: { [g.id]: 'want' } }, 'pr')); assert.deepEqual([wants(here), wants(gone)], [true, false], 'a course that is not listed in the last term meets nothing');
   const missed = row(state({ ...took, [start]: [{ g: null, custom: 'Externship', kind: 'field', u: 2 }] }, second), 'ccc'); assert.ok(missed.missed && !inTime(missed, D.next)); assert.equal(missing(missed), 'Was due by your first clinic'); assert.match(missed.help, /mark it as done/);
-});
+}));
 
 // ---- planned, and how sure it is (the real catalog of the fixture)
 import { dependsOn, progress, reopened } from '../../site/js/components/reqs.js';

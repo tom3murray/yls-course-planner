@@ -28,8 +28,8 @@ test('back to back, both classes say it, and only when there is little time', ()
   assert.equal(walkTo(b, [c, d], text), ''); assert.equal(walkTo(a, [c], text), ''); assert.equal(walkTo(a, [b], () => walk), '', 'both are there');
 });
 test('no answer names a street or a room, in any term', () => {
-  const core = JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)));
-  for (const t of new Set(core.offerings.map((o) => o.t))) for (const html of Object.values(JSON.parse(readFileSync(new URL(`../../site/data/desc-${t}.json`, import.meta.url))))) { assert.match(awayOf(html), /^(|usually meets away from the Law School|meets a \d+ to \d+ minute walk from the Law School)$/); assert.match(shortPapers(html), /^(|(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(, one each week|, during the term)?(, and an? (longer )?final (assignment|paper|project))?)$/); }
+  const core = JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)));
+  for (const t of new Set(core.offerings.map((o) => o.t))) for (const html of Object.values(JSON.parse(readFileSync(new URL(`../fixtures/desc-${t}.json`, import.meta.url))))) { assert.match(awayOf(html), /^(|usually meets away from the Law School|meets a \d+ to \d+ minute walk from the Law School)$/); assert.match(shortPapers(html), /^(|(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(, one each week|, during the term)?(, and an? (longer )?final (assignment|paper|project))?)$/); }
 });
 test('the details say that a due date is not posted, once, beside what is missing of the exam', async () => {
   const { workLine } = await import('../../site/js/components/details.js');

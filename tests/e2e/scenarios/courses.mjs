@@ -1,7 +1,6 @@
 // The Courses page: next term's classes (#/next) and every course (#/courses).
-import { assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '../helpers.mjs';
+import { stageDays, assert, clashingPair, data, nav, next, nextOfferings, stateOf } from '../helpers.mjs';
 import { fullName } from '../../../site/js/lib/planops.js';
-import { datesFor } from '../../../site/js/lib/bids.js';
 import { encodeShare } from '../../../site/js/lib/share.js';
 
 const mine = { v: 1, profile: { start: '202603', grad: '202901' } }, L = data.nextTerm.label;
@@ -23,13 +22,13 @@ export default {
     }
   },
   async 'how to enroll: while bidding is ahead the filter finds the clinics whose rows say so, and shows apart those that say nothing'(t) {
-    const s = await t.open({ state: mine }), p = s.page, bid = datesFor(next).find((x) => x.id === 'bidding'); await p.clock.setFixedTime(new Date(bid.start + 'T16:00:00Z')); await s.goto('next/en=permission&part=clinic'); await p.getByRole('heading', { name: 'These do not say how to enroll' }).waitFor({ state: 'attached' });
+    const s = await t.open({ state: mine }), p = s.page, bid = stageDays('bidding'); await p.clock.setFixedTime(new Date(bid.start + 'T16:00:00Z')); await s.goto('next/en=permission&part=clinic'); await p.getByRole('heading', { name: 'These do not say how to enroll' }).waitFor({ state: 'attached' });
     const l = await p.locator('.vlist-row').evaluateAll((rows) => rows.map((r) => (r.querySelector('.cpart') ?? r.querySelector('.c-size')).textContent)), cut = l.indexOf('These do not say how to enroll'), said = l.slice(0, cut).filter((x) => !/^Advanced clinics/.test(x));
     assert.ok(said.length > 10); const at = /permission|Only if you (were in the clinic before|took it in (fall|spring))/i; assert.ok(said.every((x) => at.test(x)), said.find((x) => !at.test(x))); assert.ok(l.slice(cut + 1).every((x) => /Ask the clinic how to enroll|Only if you (were in the clinic before|took it in)/.test(x))); await s.close();
   },
   async 'how to enroll: once bidding is over a clinic says that applications are closed and whom to ask, and the filter asks the same'(t) {
     for (const width of [1280, 390]) {
-      const s = await t.open({ width, height: 844, state: mine }), p = s.page, res = datesFor(next).find((x) => x.id === 'results'); await p.clock.setFixedTime(new Date(res.start + 'T16:00:00Z')); await s.goto('next/en=application&part=clinic'); await p.waitForFunction(() => location.hash === '#/next/en=permission&part=clinic');
+      const s = await t.open({ width, height: 844, state: mine }), p = s.page, res = stageDays('results'); await p.clock.setFixedTime(new Date(res.start + 'T16:00:00Z')); await s.goto('next/en=application&part=clinic'); await p.waitForFunction(() => location.hash === '#/next/en=permission&part=clinic');
       await p.locator('.c-way', { hasText: /^bidding over, ask the clinic$/i }).filter({ visible: true }).first().waitFor(); const l = await p.locator('.crow').evaluateAll((rows) => rows.map((r) => r.querySelector('.c-way')?.textContent ?? r.textContent)), ok = /^Bidding over, ask the (clinic|professor)$|^Only if you (were in the clinic before|took it in (fall|spring))$|^Students were chosen before bidding$|^Apply by /;
       assert.ok(l.length > 20); assert.ok(l.every((x) => ok.test(x)), l.find((x) => !ok.test(x))); assert.equal(await p.getByRole('heading', { name: 'These do not say how to enroll' }).count(), 0); assert.deepEqual(s.problems, []); await s.close();
     }
@@ -103,10 +102,10 @@ export default {
     }
   },
   async 'filters: the number beside a choice is the number of rows it gives, and size, when and how regularly need one press'(t) {
-    for (const [view, width, l] of [['next', 1280, ['15 or fewer', 'Paper']], ['next', 390, ['16 to 30']], ['courses', 1280, ['Not regularly', 'Spring', '15 or fewer', 'Regularly']], ['courses', 390, ['Listed for']]]) {
+    for (const [view, width, l] of [['next', 1280, ['15 or fewer', 'Paper']], ['next', 390, ['16 to 30']], ['courses', 1280, ['Less often, or new', 'Spring', '15 or fewer', 'Every or most years']], ['courses', 390, ['Listed for']]]) {
       const s = await t.open({ width, height: 844, state: mine }), p = s.page; await s.goto(view); await p.locator('.cfilter-btn').click(); await p.waitForTimeout(600);
-      for (const x of l) { const b = p.locator('.cfilters').getByRole('button', { name: new RegExp('^' + x) }), n = /\d+$/.exec((await b.innerText()).trim())[0]; await b.click(); assert.equal(await b.getAttribute('aria-pressed'), 'true'); await p.waitForFunction((n) => document.querySelector('.ckinds .cnum').textContent === n, n); if (x === 'Not regularly') assert.match(await p.locator('.crow .c-soon').first().innerText(), /our estimate/); }
-      if (view === 'courses' && width > 700) assert.equal(await p.getByRole('button', { name: /^Not regularly/ }).getAttribute('aria-pressed'), 'false', 'one or the other');
+      for (const x of l) { const b = p.locator('.cfilters').getByRole('button', { name: new RegExp('^' + x) }), n = /\d+$/.exec((await b.innerText()).trim())[0]; await b.click(); assert.equal(await b.getAttribute('aria-pressed'), 'true'); await p.waitForFunction((n) => document.querySelector('.ckinds .cnum').textContent === n, n); if (x === 'Less often, or new') assert.match(await p.locator('.crow .c-soon').first().innerText(), /some|not lately|new in/i); }
+      if (view === 'courses' && width > 700) assert.equal(await p.getByRole('button', { name: /^Less often, or new/ }).getAttribute('aria-pressed'), 'false', 'one or the other');
       assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -114,12 +113,12 @@ export default {
     const o = nextOfferings.find((x) => x.yl && data.group.get(x.g).yl?.from === 'fall'), s = await t.open({ state: mine }), p = s.page; await s.goto('next/en=open.limited'); await p.getByText(/^Not shown: \d+ class(es)? only for students/).waitFor();
     assert.equal(await p.locator('.crow', { hasText: 'Only if you' }).count(), 0); if (next.endsWith('01') && o) { await nav(p, `next/units=${Math.min(4, o.u)}`); await search(s).fill(o.title); await p.getByText(/^Not shown: \d+ class(es)? only/).waitFor(); await p.getByRole('button', { name: /^Remove filter/ }).click(); await p.locator(`.crow[data-id="${o.id}"]`).waitFor(); }
   },
-  async 'long term: when to expect it, its rows agree, "regularly" narrows, and Spring shows and judges by spring classes'(t) {
-    const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await p.locator('.cfilter-btn').click(); assert.equal(await p.locator('#course-filters legend').nth(1).innerText(), 'When to expect it');
-    const count = async () => parseInt(await p.locator('main .count').innerText(), 10); const press = (x) => p.locator('.cfilters').getByRole('button', { name: new RegExp('^' + x) }).click(); await press('Fall'); const fall = await count(); for (const x of await p.locator('.crow .c-soon').allTextContents()) assert.match(x, /fall/i);
-    const reg = p.getByRole('button', { name: /^Regularly/, includeHidden: true }); await reg.click(); const often = await count(); assert.ok(often < fall && often > 0); await press('Spring'); assert.ok(await count() > often); await p.waitForFunction(() => location.hash === '#/courses/when=fall.spring&reg=1'); await nav(p, 'courses/when=spring.reg&size=large.huge'); assert.equal(await reg.getAttribute('aria-pressed'), 'true', 'an older link'); assert.ok(await count() > 0); assert.equal(await p.locator('.crow').count(), await p.locator('.crow .c-side.is-asked').count()); assert.match(await p.locator('.crow .c-side.is-asked').first().innerText(), /\d+( enrolled|, others|, depends)/);
+  async 'long term: when it has run, its rows agree, "every or most years" narrows, and Spring shows and judges by spring classes'(t) {
+    const s = await t.open({ state: mine }), p = s.page; await s.goto('courses'); await p.locator('.cfilter-btn').click(); assert.equal(await p.locator('#course-filters legend').nth(1).innerText(), 'When it has run');
+    const count = async () => parseInt(await p.locator('main .count').innerText(), 10); const press = (x) => p.locator('.cfilters').getByRole('button', { name: new RegExp('^' + x) }).click(); await press('Fall'); const fall = await count(); for (const x of await p.locator('.crow .c-soon').allTextContents()) assert.match(x, /fall|^New in Spring/i); // a new course has had one fall so far, and then its first semester is named
+    const reg = p.getByRole('button', { name: /^Every or most years/, includeHidden: true }); await reg.click(); const often = await count(); assert.ok(often < fall && often > 0); await press('Spring'); assert.ok(await count() > often); await p.waitForFunction(() => location.hash === '#/courses/when=fall.spring&reg=1'); await nav(p, 'courses/when=spring.reg&size=large.huge'); assert.equal(await reg.getAttribute('aria-pressed'), 'true', 'an older link'); assert.ok(await count() > 0); assert.equal(await p.locator('.crow').count(), await p.locator('.crow .c-side.is-asked').count()); assert.match(await p.locator('.crow .c-side.is-asked').first().innerText(), /\d+ enrolled/);
     await p.getByRole('button', { name: 'Clear all' }).click(); await p.locator('.csort select').selectOption('big'); await p.waitForFunction(() => location.hash === '#/courses/sort=big');
-    const most = await p.locator('.crow').evaluateAll((l) => l.slice(0, 5).map((e) => Math.max(...[...e.querySelectorAll('.c-side small')].flatMap((x) => x.textContent.replace(/(Fall|Spring) \d+/g, '').match(/\d+/g) ?? [0]).map(Number)))); assert.ok(most[0] >= 80, String(most));
+    const most = await p.locator('.crow').evaluateAll((l) => l.slice(0, 5).map((e) => Math.max(...[...e.querySelectorAll('.c-side small')].flatMap((x) => (/(\d+)(?: and (\d+)| to (\d+))? enrolled/.exec(x.textContent) ?? [0, 0]).slice(1).filter(Boolean)).map(Number)))); assert.ok(most[0] >= 80, String(most));
   },
   async 'each view keeps its own words, and no match in next term leads to all years'(t) {
     const old = data.groups.map((g) => data.group.get(g.id)).find((g) => g.off.length > 1 && !g.off.some((o) => o.t === next) && !nextOfferings.some((o) => o.title.includes(g.title)));
@@ -133,7 +132,7 @@ export default {
     await search(s).fill('antitrust'); const row = s.page.locator('article[data-gid="antitrust"]'); await row.getByRole('button', { name: 'Add to plan: Antitrust' }).click(); await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('dialog').getByRole('button', { name: /^Fall 2027/ }).click(); await s.page.getByRole('button', { name: 'Done' }).click();
     await row.getByRole('button', { name: /^In plan: .*In your plan for (Fall|Spring) \d{4}/ }).waitFor(); const has = async () => Object.entries((await stateOf(s.page)).plan).some(([t2, l]) => t2 > next && l.some((e) => e.g === 'antitrust')); assert.ok(await has());
     await row.getByRole('button', { name: /^In plan: Antitrust/ }).click(); await s.page.getByRole('button', { name: 'Remove from plan' }).click(); assert.ok(!(await has()));
-    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByRole('button', { name: /^Regularly/ }).click();
+    await search(s).fill(''); await s.page.getByRole('button', { name: 'Filters' }).click(); await s.page.getByRole('button', { name: /^Every or most years/ }).click();
     assert.ok(parseInt(await s.page.locator('main .count').innerText(), 10) < all);
   },
   async 'long term filters: my plan, counts beside each choice, the address, Back and a shared link'(t) {
@@ -165,7 +164,7 @@ export default {
     core.terms.unshift({ code: '200503', label: 'Fall 2005', season: 'fall', year: 2005 });
     for (let i = 0; i < 3000; i++) { core.groups.push({ id: 'old-' + i, title: 'Old course ' + i }); core.offerings.push({ t: '200503', crn: String(90000 + i), num: '1', sec: '01', g: 'old-' + i, title: 'Old course ' + i, prof: [], ...(i % 2 ? { u: 3 } : {}) }); }
     const s = await t.open({ width: 390, height: 844, state: mine }); await s.page.route('**/core.json', (r) => r.fulfill({ json: core })); await s.goto('courses');
-    assert.match(await s.page.locator('.chead').textContent(), /Offered since Fall 2005/);
+    assert.match(await s.page.locator('.chead').textContent(), /When it has run/);
     await search(s).fill('old course'); await s.page.waitForTimeout(400); assert.ok((await s.page.locator('.crow').count()) <= 120);
     await s.page.evaluate(() => scrollTo(0, 1e5)); await s.page.waitForTimeout(500);
     const at = () => s.page.evaluate(() => document.elementFromPoint(150, 300)?.closest('.crow')?.dataset.gid), was = await at(); assert.ok(was, 'rows where one lands');
@@ -176,10 +175,10 @@ export default {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844 }), p = s.page; await s.goto('courses'); const rows = () => p.locator('.vlist-row').evaluateAll((l) => l.map((r) => ({ head: r.querySelector('.cpart')?.firstChild.textContent, n: +r.querySelector('.cpart .cnum')?.textContent, id: r.querySelector('.crow')?.dataset.gid, rare: !!r.querySelector('.is-rare'), facts: r.querySelector('h2+p')?.textContent })));
       await p.waitForFunction(() => document.querySelectorAll('.crow').length > 500); let l = await rows(); const heads = l.filter((x) => x.head).map((x) => x.head);
-      assert.deepEqual(heads.slice(0, 4), ['Most taken', 'More classes offered regularly', 'Not offered regularly', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
+      assert.deepEqual(heads.slice(0, 4), ['Most taken', 'More classes that ran every or most years', 'Ran less often, or too new to tell', 'Clinics']); const at = heads.slice(0, 4).map((x) => l.findIndex((y) => y.head === x));
       for (let i = 0; i < 3; i++) { const part = l.slice(at[i] + 1, at[i + 1]); assert.equal(part.length, l[at[i]].n); assert.ok(part.every((x) => x.rare === (i === 2)), heads[i]); } assert.ok(l[at[0]].n < 50, 'few enough to read'); assert.match(await p.locator('.cpart').first().innerText(), /50 or more students a year/);
       assert.equal(l.find((x) => x.id === 'evidence').facts, '4 units, exam');
-      await p.locator('.csort select').selectOption('name'); l = await rows(); assert.ok(!l.some((x) => /regularly/.test(x.head)), 'by name it is one alphabet'); assert.deepEqual(s.problems, []); await s.close();
+      await p.locator('.csort select').selectOption('name'); l = await rows(); assert.ok(!l.some((x) => /ran/i.test(x.head ?? '')), 'by name it is one alphabet'); assert.deepEqual(s.problems, []); await s.close();
     }
   },
   async 'a number that can still grow says so, and the choices count what the descriptions found'(t) {
@@ -267,11 +266,10 @@ export default {
       }
     }
   },
-  async 'forecasts: each likely professor with a class size, or a plain sentence that it is not clear, on the course page and in the plan'(t) {
+  async 'the record stands on top of the history on the course page, in a phone, and in the plan'(t) {
     const s = await t.open({ width: 390, height: 844, state: { ...mine, plan: { ...mine.plan, 202801: [{ g: 'evidence' }, { g: 'federal-courts' }] } } }), p = s.page;
     await s.goto('courses'); for (const id of ['evidence', 'federal-courts', 'constitutional-law-i', 'administrative-law']) {
-      await nav(p, 'course/' + id); await p.locator('.course-when td').first().waitFor(); await p.waitForTimeout(400);
-      for (const text of await p.locator('.course-when td').allInnerTexts()) if (/likely|possible/i.test(text) && !/unlikely/i.test(text)) assert.match(text, /(Probably|Usually|Last taught by|Several|\S\sor) [^]*\d|enrollment not known yet|Professor not clear yet/, id);
+      await nav(p, 'course/' + id); assert.match(await p.locator('main .hg-lately').innerText(), /Ran \d of the last \d|Ran all|Ran both/, id); await p.waitForTimeout(400);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await nav(p, 'plan'); for (const i of [0, 1]) { await p.locator(`[data-f="202801|${i}"]`).first().click(); const d = p.getByRole('dialog'); await d.locator('.hg').getByText(/\d enrolled/).first().waitFor(); assert.match(await d.locator('.hg-pick [aria-pressed=true]').innerText(), /^Spring 2028/); assert.ok(await d.evaluate((x) => x.scrollWidth <= x.clientWidth)); await d.getByRole('button', { name: 'Done' }).click(); await d.waitFor({ state: 'detached' }); }
@@ -287,7 +285,7 @@ export default {
         await p.goBack(); await gone(); await p.waitForTimeout(100); assert.match(await p.evaluate(() => location.hash), /^#\/courses/); assert.ok(Math.abs(await top() - y) < 3 && Math.abs(await at() - was) < 3, `the same place, ${width} ${where} ${times}: row ${y} to ${await top()}, page ${was} to ${await at()}`);
       }
       assert.equal(JSON.stringify((await stateOf(p)).interest ?? {}), before, 'the second click added nothing');
-      await search(s).fill('evidence'); const ev = p.locator('article[data-gid="evidence"]'); await ev.locator('.c-soon').dblclick(); await d.getByText(who).first().waitFor(); await d.getByText(/enrolled/).first().waitFor(); await d.getByText('Not offered').first().waitFor(); await d.getByText(/^(Usually )?\d.* units?, .*\.$/i).waitFor();
+      await search(s).fill('evidence'); const ev = p.locator('article[data-gid="evidence"]'); await ev.locator('.c-soon').dblclick(); await d.getByText(who).first().waitFor(); await d.getByText(/enrolled/).first().waitFor(); await d.getByText('Did not run').first().waitFor(); await d.getByText(/^(Usually )?\d.* units?, .*\.$/i).waitFor();
       await d.getByRole('button', { name: /^Add to plan/ }).click(); await d.getByText('Want to take').first().waitFor(); assert.ok((await stateOf(p)).interest.evidence); await d.getByRole('link', { name: 'Full record and description' }).click(); await p.getByRole('heading', { level: 1, name: 'Evidence' }).waitFor(); await p.locator('.course-record .course-facts').first().waitFor(); await p.goBack(); await ev.waitFor();
       const [tab] = await Promise.all([s.context.waitForEvent('page'), ev.locator('h2 a').click({ modifiers: ['ControlOrMeta'] })]); await tab.getByRole('heading', { level: 1, name: 'Evidence' }).waitFor(); assert.equal(await d.count(), 0); assert.deepEqual(s.problems, []); await s.close();
     }
@@ -300,7 +298,7 @@ export default {
     await d.getByRole('button', { name: 'Close' }).focus(); await p.keyboard.press('ArrowDown'); await shows(3, 'from the pane'); const g = await p.locator('.crow:not(:has(.plan-it.is-on))').first().getAttribute('data-gid'); await p.locator(`article[data-gid="${g}"] h2 a`).click();
     await d.getByRole('button', { name: /^Add to plan/ }).click(); const when = d.getByRole('group', { name: /^Semester for/ }); await when.waitFor(); assert.ok((await stateOf(p)).interest[g]); for (const x of ['Fall', 'Spring', 'Either']) { await p.waitForTimeout(650); await when.getByRole('button', { name: x }).click(); assert.equal(await when.locator('[aria-pressed=true]').innerText(), x); assert.equal((await stateOf(p)).prefs.season[g], x.toLowerCase()); }
     await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' }); await p.waitForTimeout(150); assert.equal(await at(), g, 'the focus is on the row that was open last'); assert.equal(await p.locator('.crow.is-open').count(), 0);
-    for (const k of ['fall', 'spring']) { await p.locator('.csort select').selectOption(k); await p.waitForFunction((x) => location.hash === '#/courses/sort=' + x, k); const l = await p.locator('.crow').evaluateAll((e, i) => e.slice(0, 8).map((r) => Math.max(...r.querySelectorAll('.c-side')[i].querySelector('small').textContent.replace(/(Fall|Spring) \d+|, or [\d to]+ with .*$/g, '').match(/\d+/g).map(Number))), k === 'fall' ? 0 : 1); assert.deepEqual(l, [...l].sort((a, b) => b - a), k); }
+    for (const k of ['fall', 'spring']) { await p.locator('.csort select').selectOption(k); await p.waitForFunction((x) => location.hash === '#/courses/sort=' + x, k); const l = await p.locator('.crow').evaluateAll((e, i) => e.slice(0, 8).map((r) => Math.max(...r.querySelectorAll('.c-side')[i].querySelector('small').textContent.match(/(\d+)(?: and (\d+)| to (\d+))? enrolled/).slice(1).filter(Boolean).map(Number))), k === 'fall' ? 0 : 1); assert.deepEqual(l, [...l].sort((a, b) => b - a), k); }
     assert.deepEqual(s.problems, []);
   },
   async 'long term: a row opens its history by keyboard and by a tap'(t) {
@@ -347,11 +345,11 @@ export default {
       await p.getByRole('searchbox').fill('evidence'); const every = kinds.getByRole('button', { name: /^All [1-9]/ }); await every.click(); assert.equal(await every.getAttribute('aria-pressed'), 'true'); await p.locator('.crow h2', { hasText: /^Evidence/ }).first().waitFor();
     }
   },
-  async 'long term: over 60 means regularly, and every row that passes shows the numbers'(t) {
+  async 'long term: over 60 goes by the latest class, and every row that passes shows the numbers'(t) {
     for (const [width, when] of [[1440, 'spring'], [1440, 'fall'], [390, 'spring']]) {
       const s = await t.open({ width, height: 900, state: mine }), p = s.page; await s.goto(`courses/size=over60&when=${when}`); const ids = await p.locator('.crow').evaluateAll((l) => l.map((e) => e.dataset.gid));
-      assert.equal(ids.includes('administrative-law'), when === 'spring'); assert.ok(!ids.includes('federal-courts'), 'one fall of 102 is not regular');
-      for (const text of await p.locator('.c-side.is-asked').evaluateAll((l) => l.filter((e) => e.checkVisibility() && ![...document.querySelectorAll('.cpart')].some((x) => /^These might match/.test(x.textContent) && x.compareDocumentPosition(e) & 4)).map((e) => [...e.querySelectorAll('small')].find((x) => x.checkVisibility()).textContent))) assert.ok(Math.max(...text.replace(/(Fall|Spring) \d+/g, '').match(/\d+/g).map(Number)) > 60, text);
+      assert.equal(ids.includes('administrative-law'), when === 'spring'); if (when === 'fall') assert.ok(!ids.includes('federal-courts'), 'one fall of 102 was not the last one');
+      for (const text of await p.locator('.c-side.is-asked').evaluateAll((l) => l.filter((e) => e.checkVisibility() && ![...document.querySelectorAll('.cpart')].some((x) => /^These might match/.test(x.textContent) && x.compareDocumentPosition(e) & 4)).map((e) => [...e.querySelectorAll('small')].filter((x) => x.checkVisibility()).map((x) => x.textContent).join(' ')))) assert.ok(Math.max(...text.replace(/in \d{4}/g, '').match(/\d+/g).map(Number)) > 60, text);
       assert.deepEqual(s.problems, []); await s.close();
     }
   },
@@ -366,7 +364,7 @@ export default {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 900, state }), p = s.page, row = p.locator('article[data-gid="administrative-law"]'), tall = () => p.locator('.crow').evaluateAll((l) => l.slice(0, 6).map((e) => Math.round(e.getBoundingClientRect().height))); await s.goto('next/q=administrative law'); assert.ok(await p.locator('.ctaken:visible').count() > 0); await nav(p, 'courses');
       assert.match(await row.locator('.ctaken').innerText(), /^Taken\s+in\s+Fall 2026$/); assert.equal(await row.locator('.cadd').isVisible(), false); const was = await tall(); await p.locator('.cadd:visible').first().click(); await p.locator('.toast').waitFor(); assert.deepEqual(await tall(), was);
-      await row.locator('h2 a').click(); const d = p.getByRole('dialog', { name: 'Administrative Law' }); await d.getByText('Taken in Fall 2026.').waitFor(); await d.getByText(/^Our estimate: likely in Fall 2027/).waitFor(); assert.equal(await d.getByRole('button', { name: /Add to plan/ }).count(), 0);
+      await row.locator('h2 a').click(); const d = p.getByRole('dialog', { name: 'Administrative Law' }); await d.getByText('Taken in Fall 2026.').waitFor(); await d.locator('.hg-lately').getByText('Ran 4 of the last 4 falls').waitFor(); assert.equal(await d.getByRole('button', { name: /Add to plan/ }).count(), 0);
       await d.getByRole('link', { name: 'Full record and description' }).click(); await p.getByRole('button', { name: 'Add to plan: Administrative Law' }).click(); await nav(p, 'courses'); assert.match(await row.locator('.cadd').innerText(), /In plan/); assert.deepEqual(s.problems, []); await s.close();
     }
   },

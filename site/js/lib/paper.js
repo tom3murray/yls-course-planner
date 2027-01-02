@@ -10,8 +10,8 @@ const paper = h('div.paper', { 'aria-hidden': 'true' }); document.querySelector(
 const day = (at) => new Date(at).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
 // What a schedule on a wall needs besides its week: when classes run, and until when it can still change.
 function days() {
-  const t = D?.nextTerm, cal = t && TERM_DATES[t.code], add = t && datesFor(t.code).find((x) => x.id === 'adddrop' && !x.approx), far = (x) => date(x, { month: 'long', day: 'numeric' }), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
-  return cal && document.querySelector('.page.next h1')?.textContent.includes(t.label) && `Classes run ${span(cal.start, cal.end)}.${add && yaleDay() <= add.end ? ` Add or drop ${span(add.start, add.end)}, on Yale Hub.` : ''}`;
+  const t = D?.nextTerm, cal = t && TERM_DATES[t.code], add = t && datesFor(t.code).add, far = (x) => date(x, { month: 'long', day: 'numeric' }), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
+  return cal && document.querySelector('.page.next h1')?.textContent.includes(t.label) && `Classes run ${span(cal.start, cal.end)}.${add && yaleDay() <= add[1] ? ` Add or drop ${span(...add)}, on Yale Hub.` : ''}`;
 }
 function draw() {
   const when = [D?.nextTerm && document.querySelector('.page.next:not(.shared)') && /^(#\/)?$/.test(location.hash) && seatNote(get(), D), days()].filter(Boolean).join(' ');

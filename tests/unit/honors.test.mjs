@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { lastSize, sizeOf, useSizes } from '../../site/js/lib/sizes.js'; import { curve, noLimit } from '../../site/js/lib/honors.js'; import { keeps, NONE } from '../../site/js/lib/filters.js';
 import { limitOf } from '../../site/js/components/offer.js'; import { curveOf, usualOf } from '../../site/js/components/coursepane.js'; import { gradingWords } from '../../site/js/components/offered.js'; import { honorsFact } from '../../site/js/views/course.js';
-const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, now = D.byTerm.get(D.next);
+const J = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, now = D.byTerm.get(D.next);
 const limit = (t) => (/even with 15 or fewer|40% get Honors(?! if)/i.test(t) ? 'yes' : /40% get Honors if/i.test(t) ? 'over 15' : /no limit/i.test(t) ? 'no' : /credit\/fail/i.test(t) ? 'cf' : '');
 const last = (o) => lastSize(o, D), of = (o) => curve(o, { size: o.t < D.next ? sizeOf(o, D) : null, last: last(o) });
 

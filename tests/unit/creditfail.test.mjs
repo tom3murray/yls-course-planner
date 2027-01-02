@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import * as P from '../../site/js/lib/planops.js'; import { RULES } from '../../site/js/lib/requirements.js';
 import { inShort, meaning } from '../../site/js/lib/creditfail.js'; import { creditFail } from '../../site/js/lib/rules.js'; import { lineOf, reqsView } from '../../site/js/components/reqs.js'; import { cardLine } from '../../site/js/components/addplan.js';
-const D = indexCore(JSON.parse(readFileSync(new URL('../../site/data/core.json', import.meta.url)))), CRIM = 'criminal-law-and-administration';
+const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), CRIM = 'criminal-law-and-administration';
 const me = (plan) => { const s = blank(); Object.assign(s.profile, { start: '202603', grad: '202901' }); s.plan = { 202603: P.prefill(D, '202603'), ...plan }; return s; }, row = (s, id = 'graded') => lineOf(reqsView(s, D), id);
 
 test('the explanation names the last day of the term that is ahead, and no day that has passed or is not posted', () => {

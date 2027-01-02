@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 const box = new Map(); globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) };
 const json = async (f) => JSON.parse(await readFile(new URL('../fixtures/' + f, import.meta.url), 'utf8')), LINKS = await json('links.json'), CORE = await json('core.json');
-globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(await readFile(new URL(u), 'utf8')) }); // data/old-courses.json
+globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(await readFile(new URL('../fixtures/' + String(u).split('/').pop(), import.meta.url), 'utf8')) }); // data/old-courses.json
 const S = await import('../../site/js/lib/store.js'), { indexCore } = await import('../../site/js/lib/data.js'), { advance, rng } = await import('./lifetime/world.mjs'), { inflate } = await import('../../site/js/lib/inflate.js');
 const { encodeShare, decodeShare, makeBackup, readBackup } = await import('../../site/js/lib/share.js'), { lastCopy, markCopy, sumOf, today } = await import('../../site/js/lib/copied.js'), { idsOf, lacks, nameAll } = await import('../../site/js/lib/lacks.js'), { holds } = await import('../../site/js/views/mydata.js'), { classesOf } = await import('../../site/js/views/shared.js');
 const D = indexCore(structuredClone(CORE)), T = D.next, copy = (x) => JSON.parse(JSON.stringify(x));
@@ -46,7 +46,7 @@ test('a copy whose semester is over is counted by what was taken, and only an em
 });
 let pages = 0; // a fresh page each time
 test('today() says what the store makes of the same saved data, in any later catalog', async () => {
-  for (const [n, seed] of [[1, 1], [2, 2], [4, 3], [9, 4], [20, 5]]) { const X = later(n, n > 8 ? 8 : 99, seed), strip = (s) => { const x = copy(s); for (const t of Object.values(x.sched)) { delete t.g; delete t.c; } return x; };
+  for (const [n, seed] of [[1, 1], [2, 2], [4, 3], [9, 4], [20, 5]]) { const X = later(n, n > 8 ? 8 : 99, seed), strip = (s) => { const x = copy(s); for (const t of Object.values(x.sched)) { delete t.g; delete t.c; delete t.other; } return x; };
     for (const more of [{}, { notes: Object.fromEntries(D.groups.slice(0, 200).map((g) => [g.id, 'on ' + g.id])), plan: { 202703: D.groups.map((g) => ({ g: g.id })) } }]) { const s = S.migrate({ ...copy(SAVED), ...more }); box.clear(); box.set(S.KEY, JSON.stringify(s)); const page = await import(`../../site/js/lib/store.js?page=${++pages}`); page.useCatalog(X); assert.deepEqual(strip(today(S.migrate(copy(s)), X)), strip(page.get()), `${n} terms later`); } }
 });
 test('a new semester alone does not make a copy out of date, and a change of the student does', () => {

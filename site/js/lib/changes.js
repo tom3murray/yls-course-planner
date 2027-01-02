@@ -2,6 +2,8 @@
 // Entry: {at, p?: first shown here, t, crn?, g?, title, kind: 'added'|'removed'|'changed', field?, was?, now?, add?: [names], what?}
 import { loadJSON } from './data.js';
 import { lineOf, otherHalf, wholeOf } from './filters.js';
+import { termOver } from './dates.js';
+import { isAway } from './store.js';
 
 let cache = null;
 const load = () => (cache ??= loadJSON('changes.json').catch((e) => { cache = null; throw e; }));
@@ -23,14 +25,18 @@ export function oneClass(all, D) {
 
 // What this spring's class says of its time, exam or seats means nothing for a term that is years ahead.
 const ONLY_NOW = ['meets', 'exam', 'room', 'cap', 'enroll', 'other'];
+/** A term students can still hear about: the one being planned, and the one that is running until its exams are over. */
+const current = (e, D) => e.t >= D.next || !termOver(e.t);
+/** The news for the page: all of the term being planned, and of the running term what happened to the student's own classes. */
+export const newsFor = (all, state, D) => { const why = matcher(state, D); return all.filter((e) => e.t >= D.next || (current(e, D) && why(e))); };
 /** Which news is the student's, for the page, the number on its tab and the line on Schedule: a function giving 'pick' (this very class is in one of their schedules) | 'section' (another section of one) | 'plan' (planned from next term on) | 'interest' (Want to take) | null. */
 export function matcher(state, D) {
   const picks = new Set(), picked = new Set(), groups = new Set(), planned = new Map();
-  for (const [t, s] of Object.entries(state.sched ?? {})) for (const l of s.list ?? []) for (const crn of l.picks ?? []) { picks.add(`${t}-${crn}`); const g = D.offering?.get(`${t}-${crn}`)?.g; if (g) picked.add(g); }
+  for (const [t, s] of Object.entries(state.sched ?? {})) for (const l of t < D.next ? [s.list?.[s.active]] : s.list ?? []) for (const crn of l?.picks ?? []) { picks.add(`${t}-${crn}`); const g = t >= D.next && D.offering?.get(`${t}-${crn}`)?.g; if (g) picked.add(g); }
   for (const [g, v] of Object.entries(state.interest ?? {})) if (v && v !== 'no') groups.add(g);
-  for (const [t, l] of Object.entries(state.plan ?? {})) for (const e of l ?? []) if (t < D.next) groups.delete(e.g); else if (e.g && !e.live && !(planned.get(e.g) < t)) planned.set(e.g, t);
+  for (const [t, l] of Object.entries(state.plan ?? {})) for (const e of l ?? []) if (t < D.next) { if (!e.ask) { groups.delete(e.g); if (e.crn) picks.add(`${t}-${e.crn}`); } } else if (e.g && !e.live && !isAway(state, t) && !(planned.get(e.g) < t)) planned.set(e.g, t);
   return (e) => {
-    if (picks.has(`${e.t}-${e.crn}`)) return 'pick';
+    if (picks.has(`${e.t}-${e.crn}`)) return 'pick'; if (e.t < D.next) return null; // of a term that has begun, only the student's own classes
     // Another section of a course the student chose matters when it appears or disappears.
     if (!e.g) return null; if (picked.has(e.g)) return e.kind !== 'changed' ? 'section' : null;
     const t = planned.get(e.g); if (t) return t > e.t && ONLY_NOW.includes(e.field) ? null : 'plan';
@@ -49,7 +55,7 @@ export async function newForMe(D, store) {
     const all = oneClass(await loadChanges(), D), seen = store.get().prefs.changes?.seen;
     if (!seen) return 0; // a first visit: the schedule page and the list itself start the count
     const why = matcher(store.get(), D);
-    return all.filter((e) => e.t === D.next && isNew(e, seen) && why(e)).length;
+    return all.filter((e) => (e.t === D.next || (e.t < D.next && current(e, D))) && isNew(e, seen) && why(e)).length;
   } catch (e) { console.warn(e); return 0; }
 }
 
@@ -60,5 +66,5 @@ export const byWeight = (a, b) => (RANK(a) === 0 ? 0 : 1) - (RANK(b) === 0 ? 0 :
 /** Changes that touch the student's picks, plan or interests since they last looked, in terms that are not over. */
 export async function changesFor(state, D) {
   const all = oneClass(await loadChanges(), D), why = matcher(state, D), seen = state.prefs?.changes?.seen;
-  return all.flatMap((e) => { const w = isNew(e, seen) && e.t >= D.next ? why(e) : null; return w ? [{ ...e, why: w }] : []; }).sort(byWeight);
+  return all.flatMap((e) => { const w = isNew(e, seen) && current(e, D) ? why(e) : null; return w ? [{ ...e, why: w }] : []; }).sort(byWeight);
 }

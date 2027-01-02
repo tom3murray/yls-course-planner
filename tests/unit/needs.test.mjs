@@ -1,4 +1,5 @@
 // What is due this term, counted the same way in the checklist and its window (reqsView), on the Schedule page (openNeeds) and in a shared plan, and one course once in the plan.
+import { onDay } from '../onday.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 let raw = null; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { raw = v; } } });
 const { indexCore } = await import('../../site/js/lib/data.js'), S = await import('../../site/js/lib/store.js'), N = await import('../../site/js/lib/nextterm.js'), P = await import('../../site/js/lib/planops.js');
@@ -7,7 +8,7 @@ const codes = ['202401', '202403', '202501', '202503', '202601', '202603', '2027
 const defs = { crim: ['Criminal Law and Administration', { u: 4, req: ['crim'] }], admin: ['Administrative Law', { u: 4 }], biz: ['Business Organizations', { u: 5 }], evid: ['Evidence', { u: 4, ev: 'Paper Required' }], cf: ['Law and Economy', { u: 3, gm: 3 }], choice: ['Graded or Not', { u: 2, gm: 2 }], ranged: ['Two or Three', { u: 2, u2: 3 }], group: ['Reading Group: Courts', { u: 1, gm: 3, req: ['rg'] }], ethics: ['Legal Ethics', { u: 2, req: ['pr'] }], sim: ['Trial Practice', { u: 2, req: ['exp'] }], research: ['Courts: Directed Research', { u: 2 }], cult: ['Race and Law', { u: 2, req: ['ccc'] }] };
 const offerings = [], crn = {}; let n = 10000;
 for (const [g, [title, x]] of Object.entries(defs)) for (const t of codes) for (const sec of g === 'crim' ? ['01', '02'] : ['01']) { const c = String(++n); offerings.push({ id: `${t}-${c}`, t, crn: c, g, sec, title, prof: ['Ann Bell'], m: [], gm: 1, req: [], ev: 'Exam Required', ...x }); if (t === X) crn[g] ??= c; }
-const D = indexCore({ next: X, terms: codes.map((code) => ({ code, label: code, season: code.endsWith('01') ? 'spring' : 'fall', year: +code.slice(0, 4) })), offerings, groups: Object.entries(defs).map(([id, [title]]) => ({ id, title, offered: offerings.filter((o) => o.g === id).map((o) => o.id), fc: { fall: 1, spring: 1 } })), profs: [] });
+const D = indexCore({ next: X, terms: codes.map((code) => ({ code, label: code, season: code.endsWith('01') ? 'spring' : 'fall', year: +code.slice(0, 4) })), offerings, groups: Object.entries(defs).map(([id, [title]]) => ({ id, title, offered: offerings.filter((o) => o.g === id).map((o) => o.id) })), profs: [] });
 S.useCatalog(D);
 const L1 = { start: '202603', grad: '202901', joint: false }, L2 = { start: '202503', grad: '202801', joint: false }, past = { 202601: [{ g: 'crim' }, { g: 'admin' }, { g: 'biz' }], 202603: [{ g: 'evid' }, { g: 'ethics' }, { g: 'sim' }, { g: 'cult' }, { g: 'choice' }] };
 const make = (picks = [], { plan = {}, want = [], profile = L1 } = {}) => S.migrate({ v: 1, profile, plan: structuredClone(plan), interest: Object.fromEntries(want.map((g) => [g, 'want'])), sched: { [X]: { active: 0, list: [{ name: 'A', picks: picks.map((g) => crn[g]) }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } });
@@ -44,13 +45,13 @@ test('the rules of the second term are only for the second term, and not for tra
   assert.equal(dueNow(make([], { profile: L2, plan: past }), D).second, false); assert.equal(dueNow(make([], { profile: { ...L2, transfer: true }, plan: past }), D).second, false); assert.equal(reqsView(make([], { profile: { start: X, grad: '202903' } }), D).now, null, 'the school assigns the first term');
   const over = reqsView(make([], { profile: L2, plan: { ...past, 202601: [{ g: 'admin' }, { g: 'cf' }] } }), D); assert.ok(!over.now.rows.some((i) => i.id === 'graded2')); assert.ok(over.rows.some((i) => i.id === 'graded2' && i.over), 'a finished second term stays with the degree');
 });
-test('others are told what is due now: the date of the first paper, when it is near', () => {
+test('others are told what is due now: the date of the first paper, when it is near', onDay('2027-01-01', () => {
   const s = make([], { profile: L2, plan: past }), v = reqsView(s, D); assert.match(v.now.text, /^Finish one of your two papers by August 1, 2027, the other by the end of Spring 2028\.$/); assert.deepEqual(v.now.rows.map((i) => i.id), ['saw', 'sp']);
   assert.match(line(s), /^Finish one of your two papers by August 1, 2027\. Your degree also needs 6 units of hands-on \(experiential\) work\.$|^Finish one of your two papers by August 1, 2027\. Your degree also needs 4 units of hands-on \(experiential\) work\.$/);
   const ok = make([], { profile: L2, plan: { ...past, [X]: [{ g: null, custom: 'Paper', kind: 'research', tag: 'sp', u: 2 }] } }); assert.equal(reqsView(ok, D).now, null, 'one paper in time'); assert.match(line(ok), /^Your degree still needs .*Supervised Analytic Writing\.$/);
   assert.equal(reqsView(make([], { profile: L2 }), D).now, null, 'nothing is claimed while a finished term is empty'); assert.doesNotMatch(line(make([], { profile: L2 })), /degree|paper|unit/, 'it only asks for what is missing');
   const last = make([], { profile: { start: '202403', grad: X, joint: false }, plan: { ...past, 202501: past[202601], 202503: [{ g: 'evid' }] } }); assert.equal(reqsView(last, D).now, null, 'in the last term everything is due, and the headline says so');
-});
+}));
 test('a first clinic next semester makes the second cross-cultural experience due', () => {
   const s = make(['admin'], { plan: { [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } }); assert.ok(dueNow(s, D).items.some((i) => i.id === 'ccc')); assert.match(line(s), /5 more graded units \(not credit\/fail\) and cross-cultural competency \(a course on working across cultures\), due with your first externship this term, and Criminal Law now or later\.$/);
 });
@@ -80,7 +81,7 @@ test('a repeat on purpose stays, and so does work that is taken again', () => {
   load([], { plan: { 202703: [{ g: 'research' }] } }); S.togglePick(X, crn.research); assert.deepEqual(where('research'), [X, '202703']);
   load(['evid'], { plan: { 202801: [{ g: 'evid' }] } }); assert.deepEqual(where('evid'), [X, '202801'], 'saved data is not rewritten when it loads');
 });
-test('a 2L with a first clinic, the last semester, and finished terms that are missing', () => {
+test('a 2L with a first clinic, the last semester, and finished terms that are missing', onDay('2027-01-01', () => {
   const two = make(['admin'], { profile: L2, plan: { 202601: [{ g: 'crim' }, { g: 'admin' }], 202603: [{ g: 'ethics' }], [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } });
   assert.match(line(two), /^You still need cross-cultural competency \(a course on working across cultures\), due with your first externship this term\. Finish one of your two papers by August 1, 2027\. Your degree also needs 6 units of hands-on \(experiential\) work\.$/);
   assert.equal(line(make([], { profile: L2 })), 'To see what you still need, add what you took in your finished terms.');
@@ -89,6 +90,19 @@ test('a 2L with a first clinic, the last semester, and finished terms that are m
   assert.match(line(at({ ...done, units: 60, graded: 51 }, ['admin'])), /^To graduate this term you still need 19 more units.*\. That is more than fits under the 16-unit limit\. See My plan$/);
   assert.equal(line(at({ ...done, units: 71, graded: 51 }, ['admin', 'biz', 'evid'])), 'Nothing blocks graduation this term. See My plan');
   assert.deepEqual(openNeeds(make([], { profile: { start: '202703', grad: '203001', joint: false } }), D), [], 'starts next fall');
+}));
+test('a class that started under a later Bulletin gets the sums and no verdict', async () => {
+  const { useDegree, olderRules } = await import('../../site/js/lib/degree.js'), { summary } = await import('../../site/js/components/reqs.js'), file = { numbers: {}, dropped: [], added: [] }, { came } = await import('../../site/js/lib/dates.js'), was = came.degree;
+  const credit = { crim: true, pr: true, ccc: true, saw: true, sp: true, exp: 6, asOf: X, units: 71, graded: 51 }, s = make(['admin', 'biz', 'evid'], { profile: { start: '202403', grad: '202701', joint: false, credit } }), OK = /Nothing blocks|cover the degree|On track|Everything|meet the rules/;
+  const one = make(['crim', 'admin', 'biz'], { profile: L1 }), every = () => [s, one, make(['admin'], { profile: L2, plan: { 202601: past[202601] } })].map((x) => JSON.stringify([line(x), audit(x, D), reqsView(x, D).sum])).join(' ');
+  for (const [year, old] of [[2024, ''], [2023, '2023-24']]) { useDegree({ ...file, year }); assert.equal(olderRules('202403'), old); assert.equal(OK.test(line(s)), !old); assert.equal(audit(s, D).items[0].planned, 13, 'the sums stay'); assert.match(reqsView(s, D).sum, old ? /^All of these are planned/ : /^Everything you need is planned/); }
+  assert.doesNotMatch(every(), OK); useDegree({ ...file, year: 2026 }); assert.match(every(), /classes meet the rules/); assert.equal(olderRules('202701'), '', 'a transfer in spring joins that year'); assert.equal(olderRules(undefined), ''); came.degree = was;
+});
+test('nobody is sent to look for a class that counts when YLS tags none', async () => {
+  const bare = indexCore({ next: X, terms: D.terms.map(({ code }) => ({ code })), offerings: offerings.map((o) => (o.t === X ? { ...o, req: o.req.filter((r) => !['pr', 'exp', 'ccc'].includes(r)) } : o)), groups: D.groups.map((g) => ({ id: g.id, title: g.title, offered: g.off.map((o) => o.id) })), profs: [] }), { gaps } = await import('../../site/js/lib/requirements.js');
+  const s = make(['admin'], { profile: L2, plan: { 202601: past[202601], 202603: [{ g: 'evid' }] } }), ids = ['pr', 'exp', 'ccc'], items = reqsView(s, bare).items.filter((i) => ids.includes(i.id));
+  for (const i of items) { assert.equal(i.status, 'short'); assert.match(missing(i), /YLS tags no class for this now$/); assert.match(i.text, /YLS tags no class for this now\.$/); assert.equal(i.need_key, null); }
+  assert.ok(!gaps(s, bare).some((g) => ids.includes(g.key))); assert.ok(gaps(s, D).some((g) => g.key === 'pr')); assert.ok(!openNeeds(s, bare).some((x) => ids.includes(x.key))); assert.doesNotMatch(missing(reqsView(s, D).items.find((i) => i.id === 'pr')), /tags/);
 });
 const { bothOf } = await import('../../site/js/components/pick.js');
 test('a course meets one of four requirements, and the cross-cultural one besides', () => {

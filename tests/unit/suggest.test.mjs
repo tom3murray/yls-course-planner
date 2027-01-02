@@ -1,3 +1,4 @@
+import { cpu } from '../cpu.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,10 +13,10 @@ import { buildSchedules, openWith, defaultsFor, standing, openNeeds, sizeClass, 
 const T = '202701';
 let crn = 100;
 const off = (title, prof, m, x = {}) => ({ t: T, crn: String(++crn), sec: '01', title, g: title.toLowerCase().replace(/[^a-z]+/g, '-'), prof: [prof], u: 4, en: 'open', ev: 'Paper Required', gm: 1, hl: 2, cap: 50, req: [], m, ...x });
-function world(list, fc = {}) {
+function world(list) {
   const offerings = list.map((o) => ({ ...o, id: `${o.t}-${o.crn}` })), groups = new Map(), profs = new Map();
   for (const o of offerings) {
-    if (!groups.has(o.g)) groups.set(o.g, { id: o.g, title: o.title, offered: [], fc: fc[o.g] ?? { fall: 0.8, spring: 0.8 } }); groups.get(o.g).offered.push(o.id);
+    if (!groups.has(o.g)) groups.set(o.g, { id: o.g, title: o.title, offered: [] }); groups.get(o.g).offered.push(o.id);
     for (const p of o.prof) { const id = p.toLowerCase(); if (!profs.has(id)) profs.set(id, { id, name: p, offered: [] }); profs.get(id).offered.push(o.id); }
   }
   return indexCore({ next: T, terms: [{ code: '202603', label: 'Fall 2026', season: 'fall', year: 2026 }, { code: T, label: 'Spring 2027', season: 'spring', year: 2027 }], offerings, groups: [...groups.values()], profs: [...profs.values()] });
@@ -58,7 +59,7 @@ test('exams on the same or the next day are named, and never overlap', () => {
   assert.match(r[0].notes.map((x) => x.text).join(' '), /both have exams on/); assert.match(r[0].notes.map((x) => x.text).join(' '), /back-to-back days/);
 });
 
-const read = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), core = read('core.json'), desc = new Map();
+const read = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), core = read('core.json'), desc = new Map();
 for (const t of core.terms) for (const [c, d] of Object.entries(read(`desc-${t.code}.json`))) desc.set(`${t.code}-${c}`, d);
 relate(core.groups, core.offerings, desc); const real = indexCore(core), N = real.next; useSizes(read('enrollment.json').terms);
 const terms = core.terms.map((t) => t.code).filter((t) => t < N && /0[13]$/.test(t)), y = +N.slice(0, 4) - (N.endsWith('01') ? 1 : 0), student = (year, x = {}) => Object.assign(blank(), { profile: { start: `${y - year + 1}03`, grad: `${y - year + 4}01`, joint: false } }, x);
@@ -93,7 +94,7 @@ test('300 random choices: every suggestion obeys every choice, has no clash, mee
   assert.ok(found > 100 && none > 5, `${found} found, ${none} without`);
 });
 test('fast enough to follow every press', () => {
-  const s = student(3), ms = Array.from({ length: 6 }, () => { const t = performance.now(); buildSchedules({ D: real, state: s }); return performance.now() - t; }); assert.ok(Math.min(...ms) < 1500, `${ms}`); // the best of six, because the machine may be busy
+  const s = student(3), ms = Array.from({ length: 6 }, () => { const t = cpu(); buildSchedules({ D: real, state: s }); return cpu() - t; }); assert.ok(Math.min(...ms) < 150, `${ms}`); // the best of six, because the machine may be busy
 });
 test('good first answers: three schedules for a 1L, 2L and 3L, with what they still need', () => {
   for (const year of [1, 2, 3]) { const state = student(year, { plan: past(year, ['evidence', 'criminal-law-and-administration', 'administrative-law']) }), o = openWith({ D: real, state }), r = buildSchedules({ D: real, state, choices: o.choices }); assert.equal(r.length, 3, 'year ' + year); if (year > 1) assert.ok(r.some((x) => x.covers), 'year ' + year); }

@@ -1,6 +1,7 @@
 // The rules that go by units, in My plan and in a shared plan: what each asks, with the student's own number beside it. Pure, no DOM. The counting is done in lib/requirements.js.
 import { RULES as R } from './requirements.js';
 import { andList, termLabel } from './format.js';
+import { termOver } from './dates.js';
 import { unsure } from './waiting.js';
 import { isTransfer, maxUnits, rangeText, totalUnits } from './planops.js';
 
@@ -25,7 +26,7 @@ export const LOOK = { done: 'Done', ontrack: 'Planned', short: 'Still needed', i
 export const lookOf = (i) => (i.check || i.word === 'Check' ? 'check' : i.status);
 /** {text: the rule, mine: the student's own number, why: what keeps it from being sure or met, met: whether it is kept}. i: an item of audit(), or termLoad(). */
 export function ruleOf(i) {
-  const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'Possible' && !(i.id === 'writingdeadline' && i.status === 'ontrack' && !i.sure);
+  const n = i.have + i.planned, met = ['done', 'ontrack', 'info'].includes(i.status) && !i.unsure && i.word !== 'May count' && !(i.id === 'writingdeadline' && i.status === 'ontrack' && !i.sure);
   const text = SAYS[i.id]?.(i) ?? `${i.title}.`; if (i.id === 'load') return { text, mine: i.mine, why: i.why, met };
   if (i.id === 'writingdeadline') return { text, mine: i.end ? termLabel(i.end) : met ? 'Done' : 'None yet', why: met || !i.end ? '' : i.status === 'short' ? 'Too late' : i.sure ? 'If the professor agrees' : 'Not certain', met };
   const open = i.status === 'ontrack' && n < i.need;
@@ -81,6 +82,6 @@ export function termLoad(state, D, terms, units = null, there = 0) {
   const odd = [...low.filter((t) => !wait(t)), ...over].sort((a, b) => a.code - b.code), why = [odd.length > 2 ? `${odd.length} terms are ${!over.length ? 'under' : over.length === odd.length ? 'over' : 'not within'} ${!over.length ? R.min : over.length === odd.length ? R.max : 'this'}` : andList(odd.map((t) => `${name(t)} has ${says(t).replace(/ units?$/, '')}`)), open ? units && toPlan(units, later, there) : empty.length > 0 && (empty.length > 1 ? `${empty.length} terms are empty` : `${name(empty[0])} is empty`)].filter(Boolean).join('. ');
   const set = full.filter((t) => !wait(t)), lo = Math.min(...set.map((t) => t.lo)), hi = Math.max(...set.map((t) => t.hi)), need = (t) => (!t.hi ? `needs at least ${R.min}` : low.includes(t) ? `${says(t)}${t.code === D.next && unsure(state, D).length ? ' if you get every class' : ''}, ${R.min - t.hi} more needed` : over.includes(t) ? `${says(t)}, ${t.lo - R.max} too many` : says(t));
   const many = over.map((t) => `${name(t)} has ${says(t)}, and ${R.max} is the most`).join('. ');
-  return { id: 'load', title: 'Units in each term', need: R.min, ...(many && { many, high: over[0].code }), have: 0, planned: 0, first: !transfer, status: why || l.some(wait) ? 'short' : l.every((t) => t.code < D.next) ? 'done' : 'ontrack', why, mine: !set.length ? 'None yet' : lo === hi ? String(lo) : `${lo} to ${hi}`,
+  return { id: 'load', title: 'Units in each term', need: R.min, ...(many && { many, high: over[0].code }), have: 0, planned: 0, first: !transfer, status: why || l.some(wait) ? 'short' : l.every((t) => t.code < D.next && termOver(t.code)) ? 'done' : 'ontrack', why, mine: !set.length ? 'None yet' : lo === hi ? String(lo) : `${lo} to ${hi}`,
     text: `Every term needs ${R.min} to ${R.max} units${transfer ? '' : ', except the first'}. That includes the last one, and a full term does not make another one shorter. Anything else needs the registrar’s approval.`, list: l.map((t) => `${name(t)}: ${need(t)}`) };
 }

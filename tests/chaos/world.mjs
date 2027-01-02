@@ -28,7 +28,7 @@ export async function launch() {
     };
     const none = { count: async () => 0, first: () => none, filter: () => none, click: async () => { throw new Error('not there'); }, selectOption: async () => { throw new Error('not there'); }, isDisabled: async () => true };
     return {
-      on: (what, f) => { if (what === 'response') heard.push(f); }, off() {}, url: () => at, context: () => ({ browser: () => browser }), close: async () => {}, waitForTimeout: wait, waitForFunction: async () => {}, title: async () => 'Courses', locator: () => none,
+      on: (what, f) => { if (what === 'response') heard.push(f); }, off() {}, url: () => at, context: () => ({ browser: () => browser }), close: async () => {}, waitForTimeout: wait, waitForFunction: async () => {}, title: async () => 'Courses', content: async () => 'OutSystems', locator: () => none,
       async goto(url) {
         const r = await fetch(url, { signal: AbortSignal.timeout(1500) }), html = await r.text(); at = r.url;
         const crn = new URL(at).searchParams;
@@ -68,11 +68,11 @@ async function tapped(upstream, tap) {
   return { url: `http://127.0.0.1:${srv.address().port}/`, stop: () => new Promise((r) => { srv.closeAllConnections(); srv.close(r); }) };
 }
 
-const run = (file, env, pre = []) => new Promise((done) => execFile(process.execPath, [...pre, '--import', clock, join(root, file)], { env: { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', HTTPS_PROXY: '', https_proxy: '', ...env }, timeout: 45000, maxBuffer: 1 << 26 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
+const run = (file, env, pre = [], args = []) => new Promise((done) => execFile(process.execPath, [...pre, '--import', clock, join(root, file), ...args], { env: { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', HTTPS_PROXY: '', https_proxy: '', ...env }, timeout: 45000, maxBuffer: 1 << 26 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
 export async function world() {
   const dir = await mkdtemp(join(tmpdir(), 'yls-mut-')), raw = join(dir, 'data/raw'), out = join(dir, 'out'), at = (f) => join(dir, f);
   await mkdir(raw, { recursive: true }); await mkdir(out);
-  await copyFile(join(root, 'site/data/enrollment.json'), join(out, 'enrollment.json'));
+  await copyFile(join(root, 'tests/fixtures/enrollment.json'), join(out, 'enrollment.json'));
   for (const [t, d] of Object.entries(base)) await writeFile(join(raw, t + '.json'), JSON.stringify(d));
   await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: OLD, parts: { courses: { at: OLD }, exams: { at: OLD } }, terms: [T, '202603', '202601'].map((code) => ({ code, label: base[code].label })) }));
   const json = async (f) => JSON.parse(await readFile(at(f), 'utf8'));
@@ -81,11 +81,11 @@ export async function world() {
     const good = await run('tests/data-integrity.mjs', env); if (good.code) return { crash: 'integrity', out: good.out };
     return { core: await json('out/core.json'), desc: async (t) => json(`out/desc-${t}.json`), changes: (await json('out/changes.json')).entries };
   };
-  const read = async (data, { tap, shift = 0, stopAt, ...mode } = {}, more = {}) => {
+  const read = async (data, { tap, shift = 0, stopAt, accept, ...mode } = {}, more = {}) => {
     const srv = await fake.fakeCatalog(data, mode), front = tap && await tapped(srv.url, tap);
     await writeFile(at('config.json'), JSON.stringify({ ...config, urls: [(front ?? srv).url], allowedHosts: ['127.0.0.1'], probes: [], attempts: 1, retryMs: 20, openMs: 1500, waitMs: 1500, examMs: 1200, requestMs: 1500, ...more }));
     await rm(at('outcome.json'), { force: true });
-    const r = await run('scraper/scrape.mjs', { DATA_DIR: at('data'), CATALOG_CONFIG: at('config.json'), OUTCOME_FILE: at('outcome.json'), CATALOG_LOCAL: '1', YLS_SHIFT: shifted(shift), YLS_STOP: String(stopAt ?? '') }, ['--import', hook, ...(stopAt ? ['--import', stop] : [])]);
+    const r = await run('scraper/scrape.mjs', { DATA_DIR: at('data'), CATALOG_CONFIG: at('config.json'), OUTCOME_FILE: at('outcome.json'), CATALOG_LOCAL: '1', YLS_SHIFT: shifted(shift), YLS_STOP: String(stopAt ?? '') }, ['--import', hook, ...(stopAt ? ['--import', stop] : [])], accept ? ['--accept'] : []);
     await front?.stop(); await srv.stop();
     return { ...r, outcome: await json('outcome.json').catch(() => ({ ok: false, cause: 'died', detail: r.out.slice(-300), notes: [] })), ...(await publish(shift)), scrapeOut: r.out };
   };

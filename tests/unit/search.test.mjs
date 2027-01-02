@@ -1,3 +1,4 @@
+import { cpu } from '../cpu.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -61,7 +62,7 @@ test('each keystroke is fast', () => {
   let n = 0, total = 0, worst = 0;
   for (const q of ['crim pro', 'business organizations', 'administratve', 'federal income tax', 'gluck', 'constitutionl law']) {
     for (let i = 1; i <= q.length; i++) for (const run of [(s) => S2.groups(s), (s) => S2.offerings(D.next, s), (s) => S2.profs(s)]) {
-      const t = performance.now(); run(q.slice(0, i)); const d = performance.now() - t;
+      const t = cpu(); run(q.slice(0, i)); const d = cpu() - t;
       n++; total += d; worst = Math.max(worst, d);
     }
   }
@@ -70,7 +71,7 @@ test('each keystroke is fast', () => {
   console.log(`search per keystroke: mean ${(total / n).toFixed(2)} ms, worst ${worst.toFixed(1)} ms`);
 });
 test('a pasted page does not freeze the search', () => {
-  const text = Array.from({ length: 4000 }, (_, i) => 'constitutionz' + i.toString(36)).join(' '), t0 = performance.now(); S.offerings(D.next, text); S.groups(text); S.profs(text); assert.ok(performance.now() - t0 < 5000, `${performance.now() - t0} ms`);
+  const text = Array.from({ length: 4000 }, (_, i) => 'constitutionz' + i.toString(36)).join(' '), t0 = cpu(); S.offerings(D.next, text); S.groups(text); S.profs(text); assert.ok(cpu() - t0 < 500, `${cpu() - t0} ms`);
 });
 
 test('the first search on a page finds the same as any later one, whichever list is asked first', () => {

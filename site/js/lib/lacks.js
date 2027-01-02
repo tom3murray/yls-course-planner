@@ -2,13 +2,8 @@
 import { surnames, termLabel } from './format.js';
 import { plansOf, schedLabel, shownScheds } from './store.js';
 import { ROOM, clinicName, isTucked, roomOf, startOf, titleOf } from './planops.js';
-import { loadOld, readOld } from './old.js';
+export { nameAll } from './old.js';
 
-/** Gives every course of these ids a name, also one that left the catalog long after the copy was made: from the record of old courses, or else from its id, which spells the title. */
-export async function nameAll(D, ids) {
-  await loadOld(D, ids); const lost = ids.filter((g) => g && !D.group.has(g) && !D.old?.has(g));
-  if (lost.length) for (const [g, x] of readOld(Object.fromEntries(lost.map((g) => [g, 0])))) (D.old ??= new Map()).set(g, x);
-}
 /** Every course id in a saved state. */
 export const idsOf = (s) => [...Object.keys(s.interest), ...Object.keys(s.notes), ...Object.values(s.sched).flatMap((x) => Object.values(x.g ?? {})), ...plansOf(s).list.flatMap((p) => Object.values(p.plan).flat().map((e) => !e.custom && e.g))].filter(Boolean);
 const own = (e) => [e.u, e.prof, e.tag].map((x) => x ?? '').join('|');

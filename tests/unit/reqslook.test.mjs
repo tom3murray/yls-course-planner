@@ -1,4 +1,5 @@
 // Done, planned and open look and read the same on every list, and what is not sure is never called done.
+import { onDay } from '../onday.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -45,6 +46,6 @@ test('a clinic is one course in every line of a requirement', () => {
   for (const id of ['exp', 'pr', 'ccc']) { const i = item(s, id), on = (i.courses ?? []).filter((c) => c.on), off = (i.courses ?? []).filter((c) => !c.on); assert.ok(oneClinic(on).length < 2 && oneClinic(off).length < 2, id); assert.ok((byWhat(i).match(/Worker and Immigrant/g) ?? []).length < 2, id); assert.doesNotMatch(i.text, /Seminar|Fieldwork/, id); }
   const [one] = oneClinic([...item(s, 'exp').courses]); assert.equal(one.label, 'Worker and Immigrant Rights Advocacy Clinic'); assert.equal(one.u, 4);
 });
-test('the window of a planned first paper says what a missed date costs', () => {
+test('the window of a planned first paper says what a missed date costs', onDay('2027-01-01', () => {
   const s = S({ 202603: [], 202701: [{ g: WORK, tag: 'saw', u: 3 }] }); assert.match(item(s, 'saw').text, /Its final grade must be in by August 1, 2027, or you cannot register for Fall 2027\.$/); assert.match(item(s, 'writingdeadline').text, /by August 1, 2027, or you cannot register for Fall 2027, your next-to-last term\./);
-});
+}));

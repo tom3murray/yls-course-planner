@@ -29,12 +29,12 @@ test('every version of the plan has the same units and paper for a class of a fi
 });
 test('a change to a finished term in one version keeps the work that only another version has', () => {
   const off = [O(A, '20001', 'x', { u2: 4 }), O(B, '30001', 'y')]; begin(list(A, off, G('x', 'y'))); S.togglePick(A, '20001'); edit(A, (l) => { l.push({ g: null, custom: 'Journal', u: 1 }); }); V.addPlan('Tax'); edit(A, (l) => { l.push({ g: null, custom: 'Research', kind: 'research', u: 2 }); }); S.useCatalog(list(B, off, G('x', 'y')));
-  V.setActivePlan(0); edit(A, (l) => { l[0].u = 4; }); edit(A, (l) => { l.splice(l.findIndex((e) => e.custom === 'Journal'), 1); }); V.setActivePlan(1); assert.deepEqual([names(A), S.get().plan[A][0].u], [['Research', 'x'], 4]);
+  V.setActivePlan(0); S.update('plan', (s) => N.answer(s, A, S.catalog(), P.askedIn(s, A, S.catalog()), true)); edit(A, (l) => { l[0].u = 4; }); edit(A, (l) => { l.splice(l.findIndex((e) => e.custom === 'Journal'), 1); }); V.setActivePlan(1); assert.deepEqual([names(A), S.get().plan[A][0].u], [['Research', 'x'], 4]);
 });
 test('own work of one version stays in that version, whichever is open when the term ends and whatever is opened or changed later', () => {
   for (const open of [0, 1]) for (const taken of [true, false]) {
     begin(list(A, [O(A, '20001', 'x', { u2: 4 })], G('x', 'y'))); S.togglePick(A, '20001'); V.addPlan('Tax'); edit(A, (l) => { l.push({ g: null, custom: 'Research', kind: 'research', u: 2 }); }); if (!taken) S.togglePick(A, '20001'); V.setActivePlan(open); S.useCatalog(list(B, [O(A, '20001', 'x', { u2: 4 }), O(B, '30001', 'y')], G('x', 'y')));
-    for (const i of [0, 1, 0, 1]) V.setActivePlan(i); edit(A, (l) => { l[0].u = 4; }); V.setActivePlan(0); assert.deepEqual(S.plansOf().list.map((p) => (p.plan[A] ?? []).map((e) => e.g ?? e.custom).sort()), taken ? [['x'], ['Research', 'x']] : [[], ['Research']]); }
+    for (const i of [0, 1, 0, 1]) V.setActivePlan(i); edit(A, (l) => { if (l[0]) l[0].u = 4; }); V.setActivePlan(0); assert.deepEqual(S.plansOf().list.map((p) => (p.plan[A] ?? []).map((e) => e.g ?? e.custom).sort()), taken ? [['x'], ['Research', 'x']] : [[], ['Research']]); }
 });
 
 // ---- clinics, on the real list

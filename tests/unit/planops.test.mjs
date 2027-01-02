@@ -3,8 +3,8 @@ import { indexCore } from '../../site/js/lib/data.js'; import * as S from '../..
 const T = (code) => ({ code, label: code, season: code.endsWith('03') ? 'fall' : 'spring', year: +code.slice(0, 4) });
 const O = (t, crn, g, x = {}) => ({ id: t + '-' + crn, t, crn, g, title: g, prof: ['A B'], u: 3, req: [], m: [], ...x });
 const off = [O('202603', '1', 'constitutional-law-i', { u: 4, req: ['first'] }), O('202603', '2', 'fallonly'), O('202701', '3', 'springy', { u: 2, u2: 4 }), O('202701', '4', 'biz'), O('202701', '5', 'biz', { u: 4 })];
-const G = (id, fall, spring) => ({ id, title: id, offered: off.filter((o) => o.g === id).map((o) => o.id), fc: { fall, spring } });
-const D = indexCore({ next: '202701', terms: [T('202603'), T('202701')], offerings: off, groups: [G('constitutional-law-i', .8, .03), G('fallonly', .8, .03), G('springy', .03, .8), G('biz', .8, .8)], profs: [] });
+const G = (id) => ({ id, title: id, offered: off.filter((o) => o.g === id).map((o) => o.id) });
+const D = indexCore({ next: '202701', terms: [T('202603'), T('202701')], offerings: off, groups: [G('constitutional-law-i'), G('fallonly'), G('springy'), G('biz')], profs: [] });
 const terms = ['202603', '202701', '202703', '202801', '202803', '202901'];
 const state = (x) => ({ ...blank(), profile: { start: '202603', grad: '202901', joint: false }, ...x });
 
@@ -16,8 +16,8 @@ test('class years come from the next term', () => {
 });
 test('a posted term is a fact, a later one goes by the record, and the better term is open and fits', () => {
   const c = (g, t, prof) => P.conflict(g, t, prof, D, terms);
-  assert.equal(c('springy', '202701'), null); const n = c('fallonly', '202701'); assert.deepEqual([n.level, n.short, n.better], ['no', 'Not listed in Spring 2027', '202703']);
-  const e = c('springy', '202703'); assert.deepEqual([e.level, e.short, e.better], ['unlikely', 'Offered once, in spring', '202801']); assert.equal(c('springy', 'fall').better, 'spring');
+  assert.equal(c('springy', '202701'), null); const n = c('fallonly', '202701'); assert.deepEqual([n.level, n.short, n.better], ['no', 'Not in the list so far', '202703']);
+  const e = c('springy', '202703'); assert.deepEqual([e.level, e.short, e.better], ['season', 'Did not run in the one fall on record', '202801']); assert.equal(c('springy', 'fall').better, 'spring');
   assert.equal(c('fallonly', '202603'), null, 'a finished term is a record'); assert.equal(c('biz', 'either'), null); assert.equal(c('nothing', '202703'), null);
   assert.equal(c('biz', '202701', 'C D').short, 'D is not listed in Spring 2027'); assert.equal(c('biz', '202701', 'A B'), null);
 });
@@ -56,10 +56,6 @@ test('addToWant adds, moves between semesters, leaves a planned course alone and
   S.replaceAll(state({ plan: { 202703: [{ g: 'fallonly' }] } })); S.useCatalog(D); const undo = P.addToWant('springy'); assert.equal(P.whereInPlan('springy').season, 'spring'); P.addToWant('springy', 'either'); assert.equal(P.whereInPlan('springy').season, 'either'); S.undo(); undo(); assert.equal(P.whereInPlan('springy'), null);
   P.addToWant('fallonly', 'spring'); assert.deepEqual(P.whereInPlan('fallonly'), { term: '202703' });
 });
-test('picker ranks saved courses and season, hides first-term courses', () => {
-  const r = P.rankFor('202703', state({ interest: { biz: 'must' } }), D).map((x) => x.g.id); assert.equal(r[0], 'biz'); assert.ok(!r.includes('constitutional-law-i')); assert.ok(!r.includes('springy'));
-});
-
 test('units prefer the listing of that term, and a choice of sections gives a range', () => {
   const o = [O('202603', '1', 'g', { u: 3 }), O('202701', '2', 'g', { u: 4 }), O('202701', '3', 'g', { u: 5 })], E = indexCore({ next: '202701', terms: [T('202603'), T('202701')], offerings: o, profs: [], groups: [{ id: 'g', title: 'g', offered: o.map((x) => x.id) }] });
   assert.equal(P.unitsOf({ g: 'g' }, '202603', E).v, 3); const u = P.unitsOf({ g: 'g' }, '202701', E); assert.deepEqual([u.v, u.max], [4, 5]); const s = state({ plan: { 202701: [{ g: 'g' }, { g: null, custom: 'x', u: 4 }] } }); assert.equal(P.termUnits(s, '202701', E).text, '8–9 units'); assert.equal(P.rangeText(1), '1 unit');

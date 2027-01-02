@@ -1,6 +1,6 @@
-import { assert, seeded, sample, next, data, stateOf, mainText, nextOfferings, clashingPair } from '../helpers.mjs';
+import { yearAsk } from '../../../site/js/lib/dates.js';
+import { stageDays, assert, seeded, sample, next, data, stateOf, mainText, nextOfferings, clashingPair } from '../helpers.mjs';
 import { encodeShare } from '../../../site/js/lib/share.js';
-import { datesFor } from '../../../site/js/lib/bids.js';
 import { clashesWith } from '../../../site/js/lib/schedule.js';
 
 // A student with these classes on schedules A, B and C.
@@ -16,20 +16,20 @@ const ratings = (page) => page.evaluate(() => [...document.querySelectorAll('int
 
 export default {
   async 'a class one waits for stays in sight on the schedule after another is taken for now, and goes back with one press'(t) {
-    const o = nextOfferings.find((x) => /^Evidence$/.test(x.title)), tax = nextOfferings.find((x) => /^Federal Income Tax/.test(x.title)); if (!o || !tax) return; const s = await t.open({ state: { ...on([o.crn]), profile: { start: '202603', grad: '202901', joint: false }, bids: { [next]: { status: { [o.crn]: 'wait' }, swap: { [o.crn]: tax.crn } } }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [tax.crn], out: [o.crn] }] } } } }), p = s.page; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00'));
+    const o = nextOfferings.find((x) => /^Evidence$/.test(x.title)), tax = nextOfferings.find((x) => /^Federal Income Tax/.test(x.title)); if (!o || !tax) return; const s = await t.open({ state: { ...on([o.crn]), profile: { start: '202603', grad: '202901', joint: false }, bids: { [next]: { status: { [o.crn]: 'wait' }, swap: { [o.crn]: tax.crn } } }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [tax.crn], out: [o.crn] }] } } } }), p = s.page; await p.clock.setFixedTime(new Date(stageDays('adddrop').start + 'T12:00:00'));
     await s.goto(); const line = p.locator('.next-missed li'); await line.waitFor(); assert.match(await line.innerText(), /^Waitlisted: Evidence/);
     await line.getByRole('button', { name: 'Put back Evidence' }).click(); await line.waitFor({ state: 'hidden' }); assert.ok((await picks(p)).includes(o.crn));
   },
   async 'the long-term plan asks one question and remembers the answer'(t) {
     const s = await t.open();
     await s.goto('plan');
-    assert.match(await mainText(s.page), /What year of law school are you in now\?/);
+    assert.ok((await mainText(s.page)).includes(yearAsk().text));
     await s.page.getByRole('button', { name: /^1L/ }).first().click();
     await s.page.getByRole('region', { name: data.nextTerm.label }).waitFor();
     const { profile } = await stateOf(s.page);
     assert.equal(profile.start, '202603'); assert.ok(profile.grad, 'graduation term set');
     await s.page.reload(); await t.ready(s.page);
-    assert.doesNotMatch(await mainText(s.page), /What year of law school are you in/); assert.ok(await s.page.getByRole('region', { name: data.nextTerm.label }).isVisible());
+    assert.ok(!(await mainText(s.page)).includes(yearAsk().text)); assert.ok(await s.page.getByRole('region', { name: data.nextTerm.label }).isVisible());
   },
   async 'schedules are separate, only those in use show, and removal can be undone'(t) {
     const { a, b } = sample(), s = await t.open({ state: on([a.crn], [b.crn]) });
@@ -67,14 +67,14 @@ export default {
   },
   async '"Not in" takes a clinic and its fieldwork off the schedule, and an old link to Bidding opens the schedule'(t) {
     const clinic = nextOfferings.find((o) => o.en === 'clinic' && o.pair?.length === 1 && o.m.length && !/^Advanced/.test(o.title)), crim = nextOfferings.find((o) => /^Criminal Law and Admin/.test(o.title) && o.en === 'open'), s = await t.open({ state: on([clinic.crn, clinic.pair[0], crim.crn]) }), p = s.page;
-    await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto('bid'); assert.match(await p.locator('h1').innerText(), / schedule$/);
+    await p.clock.setFixedTime(new Date(stageDays('adddrop').start + 'T12:00:00')); await s.goto('bid'); assert.match(await p.locator('h1').innerText(), / schedule$/);
     await p.getByLabel('Your seat in ' + clinic.title).selectOption({ label: 'Not in' }); assert.deepEqual(await picks(p), [crim.crn]); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Put back');
     assert.match(await p.locator('.next-sum').innerText(), new RegExp(`^${crim.u} units`)); assert.equal(await p.locator('.week-block').count(), crim.m.length); assert.match(await p.locator('.next-missed').innerText(), /Not in: .* and its fieldwork/);
     await p.getByRole('button', { name: 'Put back' }).click(); await p.getByText('is back on your schedule').first().waitFor(); assert.equal((await picks(p)).length, 3); await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [crim.crn]);
     await p.getByRole('button', { name: `Remove ${clinic.title} from this list` }).click(); assert.equal(await p.locator('.next-missed').isVisible(), false);
   },
   async 'each class on the schedule asks "Got a seat?" once results are out, and a waitlisted one is never counted as sure'(t) {
-    const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), ev = pick(/^Evidence$/), admin = pick(/^Administrative Law$/), crim = pick(/^Criminal Law and Admin/), day = (id) => new Date(datesFor(next).find((x) => x.id === id).start + 'T12:00:00');
+    const pick = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open'), ev = pick(/^Evidence$/), admin = pick(/^Administrative Law$/), crim = pick(/^Criminal Law and Admin/), day = (id) => new Date(stageDays(id).start + 'T12:00:00');
     const s = await t.open({ state: { ...on([ev.crn, admin.crn, crim.crn]), profile: { start: '202603', grad: '202901' } } }), p = s.page, seat = p.getByLabel('Your seat in Evidence'), needs = p.locator('.next-needs');
     await p.clock.setFixedTime(day('bidding')); await s.goto(); await p.locator('.next-step', { hasText: /./ }).waitFor(); assert.equal(await p.locator('.seat-pick').count(), 0, 'not while bidding is open');
     await p.clock.setFixedTime(day('adddrop')); await p.reload(); await t.ready(p); await seat.waitFor(); assert.equal(await p.locator('.seat-pick').count(), 3); await p.locator('.next-sum', { hasText: '12 units. Your classes meet the rules for this term.' }).waitFor(); assert.equal(await needs.isVisible(), false, 'said once, beside the units'); for (const [i, o] of [ev, admin, crim].entries()) { const [, a, b] = o.m[0], at = (m) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`; assert.match(await p.locator('.classes li', { hasText: o.title }).locator('.classes-name p').first().innerText(), new RegExp(`${at(a)}.*–${at(b)}`), `start and end in the list, ${i}`); }
@@ -92,8 +92,8 @@ export default {
     await p.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual(await picks(p), [ev.crn, crim.crn].sort()); await p.reload(); await t.ready(p); assert.equal(await color(ev), was, 'the same color after a reload');
   },
   async 'the schedule and a class say what stage enrollment is in'(t) {
-    const s = await t.open({ state: on([]) }), to = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00')), { start, end } = datesFor(next).find((x) => x.id === 'adddrop'), o = nextOfferings.find((x) => x.en === 'limited' && x.m.length);
-    for (const [day, words] of [[end, /^You can add classes with free seats until .*Bidding is over\./], [datesFor(next).find((x) => x.id === 'bidding').start, /^Bidding is open\. Submit your list by /]]) {
+    const s = await t.open({ state: on([]) }), to = (d) => s.page.clock.setFixedTime(new Date(d + 'T12:00:00')), { start, end } = stageDays('adddrop'), o = nextOfferings.find((x) => x.en === 'limited' && x.m.length);
+    for (const [day, words] of [[end, /^You can add classes with free seats until .*Bidding is over\./], [stageDays('bidding').start, /^Bidding is open\. Submit your list by /]]) {
       await to(day); await s.goto(); await s.page.reload(); await t.ready(s.page); await s.page.locator('.next-step', { hasText: /./ }).waitFor(); assert.match(await s.page.locator('.next-step').innerText(), words);
     }
     await to(start); await s.goto('next/en=limited'); await s.page.getByRole('searchbox').fill(o.title); await s.page.locator('.offer-title', { hasText: o.title }).first().click(); const way = s.page.locator('.offer-stage'); await way.locator('strong').waitFor();
@@ -168,19 +168,19 @@ export default {
   async 'dashed means no confirmed seat: the week says so, and from the first answer on only "In" is solid'(t) {
     const of = (re) => nextOfferings.find((o) => re.test(o.title) && o.en === 'open' && o.m.length), ev = of(/^Evidence$/), crim = of(/^Criminal Law and Admin/), limited = nextOfferings.find((o) => o.en === 'limited' && o.m.length && !o.hid && !clashesWith(o, [ev, crim]).length);
     for (const width of [1366, 390]) {
-      const s = await t.open({ width, height: 844, state: on([ev.crn, crim.crn]) }), p = s.page, key = p.locator('.week-key'), dashed = () => p.locator('.week-block.is-wait').evaluateAll((l) => [...new Set(l.map((e) => e.dataset.title))].sort()); await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto();
+      const s = await t.open({ width, height: 844, state: on([ev.crn, crim.crn]) }), p = s.page, key = p.locator('.week-key'), dashed = () => p.locator('.week-block.is-wait').evaluateAll((l) => [...new Set(l.map((e) => e.dataset.title))].sort()); await p.clock.setFixedTime(new Date(stageDays('adddrop').start + 'T12:00:00')); await s.goto();
       const seat = (o) => p.getByLabel(`Your seat in ${o.title}`), held = p.getByText('We cannot see who has a seat.'); await seat(ev).waitFor(); await p.waitForTimeout(300); assert.deepEqual(await dashed(), []); assert.equal(await key.count(), 0, 'nothing to explain'); assert.ok(await held.isVisible());
       await seat(ev).selectOption({ label: 'In' }); assert.deepEqual(await dashed(), [crim.title]); assert.equal(await key.innerText(), 'Dashed: no confirmed seat yet');
       await seat(crim).selectOption({ label: 'In' }); assert.deepEqual(await dashed(), []); assert.equal(await key.count(), 0); assert.equal(await held.count(), 0, 'every seat is known'); await s.close();
     }
     // A class with limited seats is no exception: one dashed class beside solid ones without a seat would call those sure.
-const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn]) }), p = s.page; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto(); await p.locator('.seat-pick').first().waitFor(); assert.equal(await p.locator('.week-block.is-wait').count(), 0);
+const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn]) }), p = s.page; await p.clock.setFixedTime(new Date(stageDays('adddrop').start + 'T12:00:00')); await s.goto(); await p.locator('.seat-pick').first().waitFor(); assert.equal(await p.locator('.week-block.is-wait').count(), 0);
     await p.locator('.seat-pick').first().selectOption({ label: 'In' }); assert.ok(await p.locator('.week-block.is-wait').count() > 0); await s.close();
   },
   async 'seats: the needs and My plan count confirmed ones, a link and a page on paper say they are a plan, and "In my plan" counts a course once'(t) {
     const of = (re, prof = '') => nextOfferings.find((o) => re.test(o.title) && o.prof.join().includes(prof)), ev = of(/^Evidence$/), admin = of(/^Administrative Law$/), crim = of(/^Criminal Law and Administration$/, 'Kahan'); if (![ev, admin, crim].every(Boolean)) return;
     for (const width of [1440, 390]) {
-      const s = await t.open({ width, height: 844, state: { ...on([ev, admin, crim].map((o) => o.crn)), profile: { start: '202603', grad: '202901', joint: false } } }), p = s.page, paper = async () => { await p.evaluate(() => dispatchEvent(new Event('beforeprint'))); return p.locator('.paper').textContent(); }; await p.clock.setFixedTime(new Date(datesFor(next).find((x) => x.id === 'adddrop').start + 'T12:00:00')); await s.goto();
+      const s = await t.open({ width, height: 844, state: { ...on([ev, admin, crim].map((o) => o.crn)), profile: { start: '202603', grad: '202901', joint: false } } }), p = s.page, paper = async () => { await p.evaluate(() => dispatchEvent(new Event('beforeprint'))); return p.locator('.paper').textContent(); }; await p.clock.setFixedTime(new Date(stageDays('adddrop').start + 'T12:00:00')); await s.goto();
       const seat = (o) => p.getByLabel(`Your seat in ${o.title}`); await seat(ev).waitFor(); assert.match(await paper(), /A plan, not proof of a seat in any class\./);
       await seat(ev).selectOption({ label: 'In' }); await seat(admin).selectOption({ label: 'Waitlisted' }); const said = 'Your confirmed seats make 4 of at least 12 units.'; await p.locator('.next-needs').getByText(said).waitFor(); assert.match(await p.locator('.next-needs').innerText(), /You still need 5 more graded units .* and Criminal Law now or later\.$/); assert.match(await paper(), /No confirmed seat yet in Administrative Law and Criminal Law and Administration\./);
       await t.nav(p, 'plan'); await p.getByText(said).waitFor(); await p.getByText('4 with a confirmed seat, 5 more').waitFor(); assert.equal(await p.locator('.plan-card').getByText('No confirmed seat yet').count(), 1);
