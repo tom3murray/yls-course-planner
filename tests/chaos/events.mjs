@@ -155,8 +155,15 @@ export const EVENTS = {
   },
   'a default on every other class': async (w) => {
     const half = rows((x) => { if (+C(x).CRN % 2) { C(x).GradeModeId = 3; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; } }), see = (r) => A.map((c) => { const { gm, en } = off(r, c.crn); return gm + en; }); const was = see(await day(w, 0, copy()));
-    const r = await day(w, 1, copy(), half); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); const few = copy(); few[T].courses.filter((c) => c.gradeMode === 1).slice(0, 6).forEach((c) => { c.gradeMode = 3; });
-    const z = await day(w, 2, few); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(see(z).filter((x, i) => x !== was[i]).length, 6); return 'not believed, and six real changes are';
+    const r = await day(w, 1, copy(), half); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); const few = copy(); few[T].courses.filter((c) => c.gradeMode === 1).slice(0, 3).forEach((c) => { c.gradeMode = 3; });
+    const z = await day(w, 2, few); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(see(z).filter((x, i) => x !== was[i]).length, 3); return 'not believed, and three real changes are';
+  },
+  'a default on only a few classes': async (w) => {
+    const some = (f) => rows((x) => { if (+C(x).CRN * 7919 % 100 < 22) f(x); }), KEYS = ['enroll', 'gradeMode', 'meets', 'desc', 'title', 'instructors', 'uLo', 'uHi'], see = async () => (await w.json(`data/raw/${T}.json`)).courses.map((c) => c.crn + JSON.stringify(KEYS.map((k) => c[k])));
+    const F = { enroll: (x) => { S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; }, grade: (x) => { C(x).GradeModeId = 3; }, hours: (x) => { for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = '09:00:00'; m.EndTime = '10:00:00'; } }, text: (x) => { C(x).Description = 'Error loading text'; }, title: (x) => { C(x).Title = 'Course Title'; }, professor: (x) => { S(x).StringOfInstructors = 'Jane Default'; }, tenfold: (x) => { C(x).LowUnits_New = String(+C(x).LowUnits_New * 10); }, zero: (x) => { C(x).LowUnits_New = '0.0'; } };
+    await day(w, 0, copy()); const was = await see(), list = Object.keys(F); let n = 1;
+    for (const k of list) { const r = await day(w, n++ / 4, copy(), some(F[k])); assert.equal(r.outcome.cause, 'field', k); assert.deepEqual(await see(), was, k); }
+    return `${list.length} kinds, none believed`;
   },
   'every exam gets one kind, length and last day': async (w) => {
     const at = (f) => { const d = copy(); d[T].exams.forEach(f); return d; }, see = async () => (await w.json(`data/raw/${T}.json`)).exams.map((e) => [e.crn, e.kind, e.end, +e.hours].join()); await day(w, 0, copy()); const was = await see(); let n = 0;
