@@ -67,7 +67,7 @@ function course(key, own, whole, terms) {
 const WINDOW = 4;
 /** {window: the terms counted, ran: those it ran in, word, began: true when it is counted from its first listing}. */
 export function season(name, ran, first, terms) {
-  const last = terms.filter((t) => seasonOf(t) === name).slice(-WINDOW), from = last[0], began = terms.indexOf(first) >= 4 && first >= (from ?? ''), window = began ? last.filter((t) => t >= first) : last;
+  const last = terms.filter((t) => seasonOf(t) === name).slice(-WINDOW), from = last[0], began = terms.filter((t) => t < first).length >= 4 && first >= (from ?? ''), window = began ? last.filter((t) => t >= first) : last;
   const hit = window.filter((t) => ran.includes(t)), n = window.length, k = hit.length, lately = window.slice(-2).some((t) => ran.includes(t));
   const word = began && n < 2 ? 'new' : !k ? 'none' : n < 2 ? 'once' : k === n ? 'every' : !lately ? 'not lately' : k > n / 2 ? 'most' : 'some';
   return { window, ran: hit, word, began, first };

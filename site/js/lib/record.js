@@ -16,7 +16,7 @@ export const since = (D) => covered(D).slice(-LAST)[0] ?? '';
 export const recordOf = (g, D) => { const off = g.off ?? [], was = g.was && D.group?.get(g.was); return was ? [...was.off.filter((o) => o.t < (g.since ?? off[0]?.t)), ...off] : off; };
 
 function side(s, on, D, older) {
-  const all = covered(D), win = windowOf(s, D), first = on[0], began = !older && !!first && win.length > 0 && first >= win[0] && (all.indexOf(first) >= FRESH || !!D.goesBack); // its first listing ever is inside the window, and the catalog reaches further back
+  const all = covered(D), win = windowOf(s, D), first = on[0], began = !older && !!first && win.length > 0 && first >= win[0] && (all.filter((t) => t < first).length >= FRESH || !!D.goesBack); // its first listing ever is inside the window, and the catalog reaches further back
   const l = began ? win.filter((t) => t >= first) : win, terms = l.filter((t) => on.includes(t)), ran = terms.length, of = l.length, late = l.slice(-2).some((t) => on.includes(t));
   const level = began && of < 2 ? 'new' : !ran ? 'none' : ran === of && of > 1 ? 'every' : ran * 2 > of && ran < of ? 'most' : late ? 'some' : 'past';
   // whole: these are the last four falls there were, none of them missing from the catalog

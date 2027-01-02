@@ -19,7 +19,7 @@ const STORY = { 202903: 'in three parts', 203101: 'posted, withdrawn, posted aga
 
 export async function decade({ stopped = false, years = 10, seed = 2037, browser = false, until = '999999', frozen = false, dir = join(process.env.FUTURE_DIR ?? tmpdir(), stopped ? 'decade-stopped' : 'decade'), say = console.log } = {}) {
   const read = (f) => JSON.parse(readFileSync(f, 'utf8')), from = join(sourceOf(frozen), 'raw'), raws = readdirSync(from).filter((f) => /^\d{6}\.json$/.test(f)).sort().filter((f) => f.slice(0, 6) <= until).map((f) => read(join(from, f))), cat = new Catalog({ raws, tables, auto: read(join(sourceOf(frozen), 'aliases.json')), seed });
-  const w = new World(dir, frozen), problems = [], rows = [], seen = new Set(), posted = {}, people = join(dir, 'students.json'); let was = null, missed = [], students = { list: [202403, 202503, 202603].map((t) => ({ name: `a student from ${label(String(t))}`, start: String(t), grad: `${Math.floor(t / 100) + 3}01`, chose: [] })) }; writeFileSync(people, JSON.stringify(students));
+  const w = new World(dir, frozen), problems = [], rows = [], seen = new Set(), posted = {}, split = {}, people = join(dir, 'students.json'); let was = null, missed = [], students = { list: [202403, 202503, 202603].map((t) => ({ name: `a student from ${label(String(t))}`, start: String(t), grad: `${Math.floor(t / 100) + 3}01`, chose: [] })) }; writeFileSync(people, JSON.stringify(students));
   for (const r of raws) { w.read(r, r.term.slice(0, 4) - 1 + '-06-01T12:00:00Z'); posted[r.term] = r.courses.length; }
   w.aliases = read(join(sourceOf(frozen), 'aliases.json')); w.log = []; w.save();
 
@@ -28,7 +28,9 @@ export async function decade({ stopped = false, years = 10, seed = 2037, browser
     const bad = [...more], b = await w.build(d, () => onDay(d, 'tests/future/lib/students.mjs', [dir, people])); bad.push(...b.problems);
     if (b.next) {
       bad.push(...nextProblems({ day: d, was, next: b.next, posted, calendar: w.calendar, usualSize: 200 })); was = b.next;
-      const c = await compareWorld({ raw: w.raw, out: w.out, day: d }); const same = identity(cat, c.D); missed = same.missed; bad.push(...c.problems, ...same.problems); for (const n of c.notes) if (!seen.has(n)) { seen.add(n); say('    note: ' + n); }
+      const c = await compareWorld({ raw: w.raw, out: w.out, day: d }); const same = identity(cat, c.D); missed = same.missed; const apart = same.problems.filter((x) => /^a small edit/.test(x)); bad.push(...c.problems, ...same.problems.filter((x) => !apart.includes(x)));
+      // A renamed course is joined again once a whole list shows that the old title is gone (scripts/joins.mjs). Apart for more than a year is a fault.
+      for (const x of apart) { const k = x.replace(/ in \d+$/, ''), first = (split[k] ??= d); if (Date.parse(d) - Date.parse(first) > 380 * 864e5) bad.push(x); else if (first === d) say('    note: for now ' + x); } for (const k in split) if (!apart.some((x) => x.startsWith(k))) { say(`    note: joined again on ${d}, apart since ${split[k]}: ${k.slice(-60)}`); delete split[k]; } for (const n of c.notes) if (!seen.has(n)) { seen.add(n); say('    note: ' + n); }
       const s = b.more; let r; try { r = JSON.parse(s.out.trim().split('\n').at(-1)); } catch { r = { problems: ['the planning code stopped: ' + s.out.slice(-500)] }; } bad.push(...r.problems); for (const n of r.notes ?? []) if (!seen.has(n)) { seen.add(n); say('    note: ' + n); }
       if (browser && BROWSER_ON.includes(d)) { const { pages } = await import('./lib/pages.mjs'), p = await pages({ dir, day: d, students: read(people), say }); bad.push(...p); }
     }
