@@ -9,12 +9,12 @@ const clock = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n 
 const exam = (e) => ({ kind: e.k ?? '', desc: e.d ?? '', start: e.s ?? '', end: e.e ?? e.s ?? '', time: e.at != null ? clock(e.at) + ':00' : '00:00:00', endTime: '', hours: String(e.h ?? '0') });
 const json = (url) => readFile(url, 'utf8').then(JSON.parse).catch(() => null);
 
-/** OUT: the folder of site/data. -> {core, size(term), raw(term), aliases()}. Whatever cannot be read there counts as nothing. */
+/** OUT: the folder of site/data. -> {core, profs: [[name, ...earlier spellings]], size(term), raw(term), aliases()}. Whatever cannot be read there counts as nothing. */
 export async function lastGood(OUT) {
   const core = await json(new URL('core.json', OUT)), past = await json(new URL('past.json', OUT)), by = new Map();
   for (const o of [...(past?.offerings ?? []), ...(core?.offerings ?? [])]) if (/^\d{6}$/.test(o?.t) && o.crn) by.set(o.t, [...(by.get(o.t) ?? []), o]);
   return {
-    core, terms: [...by.keys()].sort(), size: (t) => by.get(t)?.length ?? 0,
+    core, profs: [...(core?.profs ?? []), ...(past?.profs ?? [])].filter((p) => typeof p?.name === 'string').map((p) => [p.name, ...Object.keys(p.was ?? {})]), terms: [...by.keys()].sort(), size: (t) => by.get(t)?.length ?? 0,
     /** {term, label, courses, exams}, or null when this term was never published. */
     async raw(t) {
       const l = by.get(t); if (!l) return null; const desc = (await json(new URL(`desc-${t}.json`, OUT))) ?? {};

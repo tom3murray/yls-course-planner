@@ -1,5 +1,6 @@
 // Turns one value of the catalog into the form we store, in every format it is likely to take.
 // `undefined` always means "could not be read", which is not the same as empty: an empty list of meetings is a fact, an unreadable one is not.
+import { nameKey } from '../scripts/names.mjs';
 const NAMED = { amp: '&', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—', lt: '<', gt: '>', eacute: 'é' };
 export const decode = (s) => String(s).replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,8}));/gi, (x, d, h, n) => { const c = d ? +d : h ? parseInt(h, 16) : 0; return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : NAMED[n?.toLowerCase()] ?? x; });
 const isJSON = (s) => /^\s*[{[]\s*["{[\]}]/.test(s); // a record written out as text is not a text
@@ -67,20 +68,21 @@ export function meetsOf(list) {
 const HOLDS = String.raw`staff|faculty|instructors?|professors?|lecturers?|teachers?|t\.?b\.?[adn]|(?:to|will) be|announced|determined|named|assigned|arranged|confirmed|pending|forthcoming|vacan(?:t|cy)|unknown|unassigned|unnamed|various|multiple|none|n\/?a`, NOBODY = new RegExp(String.raw`^(?=.*(?<!\p{L})(?:${HOLDS})(?!\p{L}))(?:(?:${HOLDS}|members?|visiting|adjunct|guest|other|new|names?|appointment|approval|later|not|yet|no|of|the|by|yale|yls|law school|\d+)(?!\p{L})[\s,.:()–-]*)+$`, 'iu');
 const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i, DEGREE = /,\s*(?:(?:[Pp][Hh]\.?\s?[Dd]|[Jj]\.?\s?[Dd]|[Ee]sq(?:uire)?|LL\.?\s?[BM]|[JS]\.?\s?[SJ]\.?\s?D|M\.?\s?(?:B\.?\s?A|D|P\.?\s?[AHP]|S\.?\s?W|Sc|S|A|Phil|Ed)|B\.?\s?[AS]|D\.?\s?Phil|Ed\.?\s?D|R\.?\s?N)\.?)(?=\s*(?:$|,|;|\/|&|and\b))/g;
 /** The people a text names, one by one. "Jr." stays with the name before it, degrees are left out, and "Staff" and "TBA" are nobody. */
-export const split = (s) => squash(String(s ?? '')).replace(DEGREE, '').split(/\s*,\s*and\s+|\s+and\s+|\s*,(?!\s*(?:Jr|Sr|II|III|IV)\b)\s*/i).map(squash).filter((n) => n && !NOBODY.test(n) && !SUFFIX.test(n));
+export const split = (s) => squash(String(s ?? '')).replace(DEGREE, '').split(/\s*,\s*and\s+|\s+and\s+|\s*,(?!\s*(?:Jr|Sr|II|III|IV)\b)\s*/i).map(squash).filter((n) => /\p{L}/u.test(n) && !NOBODY.test(n) && !SUFFIX.test(n));
 /** ANN MCGEE -> Ann McGee, for a name we have not met before. */
 const proper = (n) => (/[a-z]/.test(n) || !/\p{Lu}{3}.*\s|\s.*\p{Lu}{3}/u.test(n) ? n : n.toLowerCase().replace(/(^|[\s'’.-]|\bmc)(\p{L})/gu, (x, a, b) => a + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g, (x) => x.toUpperCase()));
-/** People as we store them, "A, B, and C", whatever the separators, titles or order of first and last name. known: lower-case name -> name. */
+/** People as we store them, "A, B, and C", whatever the separators, titles or order of first and last name. known: nameKey() -> the name as we have it, which stands in for one in capitals. Another accent or hyphen is taken over: the newest spelling counts. */
 export function namesOf(v, known = new Map()) {
   if (Array.isArray(v)) v = v.map((x) => (x && typeof x === 'object' ? x.FullName ?? x.Name ?? x.Label : x)).filter((x) => typeof x === 'string').join('; ');
   let s = textOf(v); if (s === undefined || (s.trim() && !/\p{L}/u.test(s))) return undefined; if (NOBODY.test(squash(s))) return ''; // before "N/A" is taken for two people
-  const given = s; s = squash(decode(s).replace(/<br\s*\/?>|[\r\n|]+/gi, '; ').replace(/<?[^\s<>,;@]+@[\w.-]+>?/g, ' ').replace(/\((yale|yls|law school|primary|secondary|visiting|instructor|lead)\)/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+([,;])/g, '$1');
+  const given = s; s = squash(decode(s).replace(/<br\s*\/?>|[\r\n|]+/gi, '; ').replace(/<?[^\s<>,;@]+@[\w.-]+>?/g, ' ').replace(/\((yale|yls|law school|primary|secondary|visiting|instructor|lead|(?:she|he|they|her|him|them)\b[^()]*)\)/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+([,;])/g, '$1');
   s = s.replace(DEGREE, '').replace(/(^|[,;/&]\s*|\band\s+)(prof(essor|\.)|dr\.)\s+/gi, '$1');
   let parts = s.split(/\s*[;/]\s*|\s+&\s+/).filter(Boolean); const sure = parts.length > 1;
-  // "Last, First": one comma in every piece, and one word before or after it.
-  const pieces = parts.flatMap((p) => p.split(/\s*,?\s+and\s+/)), flips = pieces.length > 0 && pieces.every((p) => { const c = p.split(/\s*,\s*/); return c.length === 2 && !SUFFIX.test(c[1]) && c[0] && c[1] && (sure ? true : !/\s/.test(c[0]) || !/\s/.test(c[1])); });
-  parts = flips ? pieces.map((p) => { const [l, f] = p.split(/\s*,\s*/); return `${f} ${l}`; }) : parts.flatMap(split);
-  const names = [...new Set(parts.map((p) => squash(p)).filter((p) => p && !NOBODY.test(p)).map((p) => known.get(p.toLowerCase()) ?? proper(p)))];
+  const bits = s.split(/\s*[;,]\s*(?:and\s+)?|\s+and\s+/).filter(Boolean), pairs = bits.length % 2 ? [] : bits.flatMap((l, i) => (i % 2 ? [] : [`${bits[i + 1]} ${l}`])), knows = (n) => known.has(nameKey(n)), ours = (n) => { const k = known.get(nameKey(n)); return k && (k.toLowerCase() === n.toLowerCase() || n === n.toUpperCase() || n === n.toLowerCase()) ? k : proper(n); };
+  // "Last, First": one comma in every piece, and one word before or after it. "Last, First, Last, First" is read in pairs when that gives people we know. Neither where a piece is a whole name that we know: "Ann Lee, Prospera".
+  const pieces = parts.flatMap((p) => p.split(/\s*,?\s+and\s+/)), flips = pieces.length > 0 && !bits.some(knows) && pieces.every((p) => { const c = p.split(/\s*,\s*/); return c.length === 2 && !SUFFIX.test(c[1]) && c[0] && c[1] && (sure ? true : !/\s/.test(c[0]) || !/\s/.test(c[1])); });
+  parts = !flips && pairs.some(knows) && !bits.some(knows) ? pairs : flips ? pieces.map((p) => { const [l, f] = p.split(/\s*,\s*/); return `${f} ${l}`; }) : parts.flatMap(split);
+  const names = [...new Set(parts.map((p) => squash(p)).filter((p) => p && !NOBODY.test(p)).map(ours))];
   const out = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
   return squash(given) === out ? given : out;
 }

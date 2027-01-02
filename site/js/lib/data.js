@@ -33,6 +33,7 @@ export function indexCore(core) {
   let byGroup, byProf;
   for (const g of core.groups) { d.group.set(g.id, g); g.offered ??= (byGroup ??= listed('g')).get(g.id) ?? []; g.off = g.offered.map((id) => d.offering.get(id)); }
   for (const p of core.profs) { d.prof.set(p.id, p); p.offered ??= (byProf ??= listed('prof')).get(p.name) ?? []; p.off = p.offered.map((id) => d.offering.get(id)); }
+  d.named = new Map(); for (const p of core.profs) for (const [n, id] of Object.entries(p.was ?? {})) { d.named.set(n, p.name); if (!d.prof.has(id)) d.prof.set(id, p); } // a professor under an earlier spelling
   for (const g of core.groups) for (const a of g.aliases ?? []) if (!d.group.has(a)) d.group.set(a, g); // old links keep working
   d.nextTerm = d.term.get(core.next);
   d.posting ??= []; // terms the school has started to post: [{code, label, count}]. Not in `terms`, and not to plan on yet.

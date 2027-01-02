@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, splitOf, DIVIDED } from './titles.mjs';
 import { people, listed, realTime } from './diff.mjs';
+import { whoIsWho } from './names.mjs';
 import { mendTerm, mendExam, enrollOf, evalOf, collapsed, forget, inWords, SAID } from './facts.mjs';
 import { relate, signs } from './relations.mjs';
 import { lastGood } from './lastgood.mjs';
@@ -64,12 +65,15 @@ const was = good.core?.next ?? null, yale = today.toLocaleDateString('en-CA', { 
 const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n: size(r) })).filter((t) => t.n), calendar.terms ?? {}, was, yale, calendar.enroll), { posting } = choice, raws = allRaws.filter((r) => choice.use.includes(r.term));
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
+// Every class names a person as the newest term does, whatever it says itself (names.mjs). The earlier spellings go with the person as {name: id}, for old links and saved plans.
+const who = whoIsWho(allRaws.flatMap((r) => r.courses.filter(listed).flatMap((c) => people(c.instructors).map((name) => ({ t: r.term, name })))), good.profs), nameOf = (c) => [...new Set(people(c.instructors).map((n) => who.get(n).name))];
+const nameId = (n) => slug(n) || 'name-' + [...n].map((x) => x.codePointAt(0).toString(36)).join('').slice(0, 80), ids = new Set(), ownId = (n) => { let id = nameId(n); for (let i = 2; ids.has(id); i++) id = `${nameId(n)}-${i}`; ids.add(id); return id; }; // a name without Latin letters still gets an id of its own
 for (const r of raws) {
   const exam = (e) => ({ k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}) });
   const also = (e) => (Array.isArray(e.also) ? e.also : []).map((x) => mendExam({ ...x, crn: e.crn })).filter((x) => x?.start > '2000').map((x) => { const { s, at = null, ...rest } = exam(x); return [s, at, rest]; }); // earlier exams of the class: [day, minute, the rest]. examsOf() in site/js/lib/schedule.js reads them
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = nameOf(c), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
@@ -82,7 +86,7 @@ for (const r of raws) {
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });
     const G = groups.get(g); G.title = splitOf(c.title, c.instructors)?.title ?? baseTitle(c.title); G.offered.push(o.id);
-    for (const n of names) { const p = slug(n); if (!profs.has(p)) profs.set(p, { id: p, name: n, offered: [] }); profs.get(p).offered.push(o.id); }
+    for (const n of names) { if (!profs.has(n)) { const { was } = who.get(n); profs.set(n, { id: ownId(n), name: n, ...(was.length && { was: Object.fromEntries(was.map((x) => [x, nameId(x)])) }), offered: [] }); } profs.get(n).offered.push(o.id); }
   }
   await writeFile(new URL(`desc-${r.term}.json`, OUT), JSON.stringify(desc));
 }
@@ -132,7 +136,7 @@ const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m
 const [groupsNow, groupsGone] = split(groups), [profsNow, profsGone] = split(profs), before = offerings.filter(early);
 await write('core.json', { terms: newest, offerings: offerings.filter((o) => !early(o)), groups: groupsNow, profs: profsNow });
 await write('next.json', { terms: newest, offerings: offerings.filter(ahead), groups: some(groupsNow), profs: some(profsNow) }); // the coming term alone: what the first page needs
-if (before.length) await writeFile(new URL('past.json', OUT), `{"v":1,\n"offerings":${line(slim(before, 'id'))},\n"groups":${line([...groupsGone.values()].map(({ id, title }) => ({ id, title })))},\n"profs":${line([...profsGone.values()].map(({ id, name }) => ({ id, name })))}}\n`);
+if (before.length) await writeFile(new URL('past.json', OUT), `{"v":1,\n"offerings":${line(slim(before, 'id'))},\n"groups":${line([...groupsGone.values()].map(({ id, title }) => ({ id, title })))},\n"profs":${line([...profsGone.values()].map(({ id, name, was }) => ({ id, name, was })))}}\n`);
 // The semester being planned, and the one before it until its exams are over: what changed there after add/drop, such as a moved exam, still matters to its students.
 useDates({ dates }); const running = Object.fromEntries(terms.slice(-2, -1).filter((t) => !termOver(t.code, yale)).map(({ code: t }) => [t, dates[t]?.adddrop?.[1] ?? t.slice(0, 4) + (t.endsWith('03') ? '-09-05' : '-01-28')]));
 const recent = allRaws.filter((r) => r.term >= next || r.term in running);
@@ -144,6 +148,9 @@ while (JSON.stringify(changes).length > 190000) changes = changes.slice(0, Math.
 await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.parts?.log?.at ?? null)},"entries":${line(changes)}}\n`);
 // The switch at the top names the semester, from the first moment of a first visit.
 
+// A name never stops anything. What is odd about one is told.
+{ const now = raws.at(-1), said = now.courses.filter(listed).flatMap((c) => people(c.instructors).filter((n) => !/\S\s+\S/.test(n) || /[\d;&/@()]|\band\b/i.test(n) || n.length > 60).map((n) => `"${n.slice(0, 80)}" (${clean(c.title)})`)), one = new Set(now.courses.filter(listed).flatMap(nameOf).map((n) => who.get(n)).filter((p) => p.joined).map((p) => p.joined.join(' and ')));
+  if (said.length) notes.push(`Odd names of professors, shown as the catalog has them: ${said.slice(0, 8).join(', ')}${said.length > 8 ? ` and ${said.length - 8} more` : ''}.`); if (one.size) notes.push(`Taken for one professor: ${[...one].join('; ')}.`); }
 if (unknownReqs.size) notes.push(`Requirements shown in the catalog's words: ${[...unknownReqs.values()].join(', ')}.`);
 // What the maintainer should know, added to the report of the reading. A problem of the reading itself comes first. Building twice adds it once.
 const few = (l) => `${l.slice(0, 8).join('. ')}${l.length > 8 ? `. And ${l.length - 8} more` : ''}.`, vanished = [...new Set(Object.entries(lost).filter(([t]) => t === next).flatMap(([, k]) => inWords(k)))];
