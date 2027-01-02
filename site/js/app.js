@@ -2,7 +2,7 @@ import { h, mountIn,
 navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
-import { followLost, renumber } from './lib/moved.js';
+import { renumber } from './lib/moved.js';
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
 const ROUTES = {
   '': () => import('./views/next.js'), next: () => import('./views/courses.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
@@ -74,7 +74,7 @@ const styled = () => Promise.all([...document.querySelectorAll('link[data-later]
 // The Schedule tab needs the coming term only. The rest of the list follows once that is on screen, and every other page waits for it.
 const address = () => location.hash.replace(/^#/, '').split('/').slice(1), light = (name = '') => name === '' || !Object.hasOwn(ROUTES, name);
 let whole = false; // are the earlier terms in? Saved classes are matched with the catalog only then
-const everything = async (again) => { await loadAll(again); if (!whole || again) { whole = true; store.useCatalog(D); followLost(D, store).catch((e) => console.warn(e)); } };
+const everything = async (again) => { await loadAll(again); if (!whole || again) { whole = true; store.useCatalog(D); import('./lib/standins.js').then((m) => m.followLost(D, store)).catch((e) => console.warn(e)); } };
 async function route(again) {
   const my = ++token; const [name = '', ...rest] = address(); const params = rest.map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   const first = shown === null; if (!first) { const at = place(); places.set(shown, at); left.set(viewing, at); }
