@@ -1,4 +1,4 @@
-{"logAt":"2027-01-01T23:30:14.635Z","entries":[
+{"logAt":"2027-01-01T23:53:10.154Z","entries":[
 {"at":"2026-12-22T22:29:11.437Z","p":"2026-12-31T16:51:32.409Z","t":"202701","crn":"22221","g":"criminal-procedure-investigation","title":"Criminal Procedure: Investigations","kind":"changed","field":"exam","now":"Scheduled, May 13, 2027 at 9:00 AM"},
 {"at":"2026-12-21T19:09:42.663Z","p":"2026-12-31T16:51:32.409Z","t":"202701","crn":"22300","g":"prosecution-externship-and-instruction","title":"Prosecution Externship and Instruction","kind":"changed","field":"desc"},
 {"at":"2026-12-21T19:09:42.633Z","p":"2026-12-31T16:51:32.409Z","t":"202701","crn":"22091","g":"advanced-media-freedom-and-information-access-clinic","title":"Advanced Media Freedom and Information Access Clinic","kind":"changed","field":"prof","add":["Thomas Mattes"]},

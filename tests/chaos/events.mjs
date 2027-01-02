@@ -129,6 +129,53 @@ export const EVENTS = {
   'a capped list without a count': async (w) => {
     await day(w, 0, copy()); const r = await day(w, 1, copy(), { rows: (l, at) => (at ? [] : l.slice(0, 58)), answer: (l) => ({ data: { GetCoursesList: { CourseList: { List: l } } } }) }); assert.equal(count(r, () => true), A.length); assert.ok(r.outcome.held || r.outcome.cause); return 'nothing is taken away';
   },
+  'a new class among mixed-up titles': async (w) => {
+    const d = copy(); d[T].courses.push({ ...d[T].courses[0], crn: '29999', num: '21777', title: 'Law of the Polar Regions' }); const mixed = { rows: (l) => { const t = l.map((x) => C(x).Title); l.forEach((x, i) => { C(x).Title = t[(i + 1) % t.length]; }); return l; } };
+    await day(w, 0, copy()); const a = await day(w, 1, d, mixed); assert.equal(off(a, '29999'), undefined); assert.equal(a.outcome.cause, 'field'); assert.equal(off(await day(w, 2, d), '29999').title, 'Law of the Polar Regions'); return 'waits for a title of its own';
+  },
+  'one exam page fails for days': async (w) => {
+    const d = copy(), e = d[T].exams.find((x) => x.start > '2000'), c = d[T].courses.find((x) => x.crn === e.crn); c.evalType = 'Exam and Paper Required'; const was = e.start;
+    const broken = { tap: (n, j) => (n === 'DataActionGetExams' ? undefined : n === 'ScreenDataSetGetExamsByCourseId' ? 'Internal Server Error' : undefined) }, hide = (x) => { const y = structuredClone(x); y[T].exams = y[T].exams.filter((q) => q.crn !== e.crn); return y; };
+    await day(w, 0, d); const a = await day(w, 1, hide(d), broken), b = await day(w, 1.5, hide(d), broken), z = await day(w, 2.5, hide(d), broken);
+    for (const r of [a, b, z]) assert.equal(off(r, e.crn).ex.s, was); assert.equal(a.outcome.cause, null, a.outcome.detail); assert.equal(b.outcome.cause, null); assert.equal(z.outcome.cause, 'field'); return 'the date stays, and it is reported after a day';
+  },
+  'one default on every class': async (w) => {
+    const all = rows((x) => { C(x).GradeModeId = 3; C(x).MaxCapacity = 20; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; S(x).RequirementsList.List = [...S(x).RequirementsList.List, 'Meets Professional Responsibility Requirement']; }), see = (r) => A.map((c) => { const { gm, en, req, cap } = off(r, c.crn); return { gm, en, req, cap }; });
+    const was = see(await day(w, 0, copy())); for (const d of [1, 4]) { const r = await day(w, d, copy(), all); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); } assert.deepEqual(see(await day(w, 5, copy())), was);
+    await day(w, 20, copy(), all); await day(w, 24, copy(), all); assert.ok(see(await day(w, 28, copy(), all)).every((o) => [0, 3].includes(o.gm))); return 'not believed until it has lasted a week';
+  },
+  'a new term full of defaults': async (w) => {
+    const fall = (f) => ({ rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') f(x); return l; } }), d = posted(copy(), 64); await day(w, 0, copy());
+    const a = await day(w, 1, d, fall((x) => { C(x).GradeModeId = 3; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; })); assert.equal(a.outcome.cause, 'field'); const t = (await w.json('data/raw/202703.json')).courses; const is = new Map(d['202703'].courses.map((c) => [c.crn, c])); assert.ok(t.length === 64 && t.every((c) => [0, is.get(c.crn).gradeMode].includes(c.gradeMode) && ['', is.get(c.crn).enroll].includes(c.enroll)));
+    const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await w.json('data/raw/202703.json')).courses.some((c) => c.gradeMode === 1)); return 'left open until the catalog tells them apart';
+  },
+  'a new term with one hour for all': async (w) => {
+    const d = posted(copy(), 64), f = { rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = '09:00:00'; m.EndTime = '10:00:00'; } return l; } }, held = () => w.json('data/raw/202703.json').catch(() => null);
+    await day(w, 0, copy()); const a = await day(w, 1, d, f); assert.equal(a.outcome.cause, 'suspicious'); assert.equal(await held(), null); const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await held()).courses.every((c) => JSON.stringify(c.meets) === JSON.stringify(d['202703'].courses.find((x) => x.crn === c.crn).meets))); return 'waits for real hours';
+  },
+  'a default on every other class': async (w) => {
+    const half = rows((x) => { if (+C(x).CRN % 2) { C(x).GradeModeId = 3; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; } }), see = (r) => A.map((c) => { const { gm, en } = off(r, c.crn); return gm + en; }); const was = see(await day(w, 0, copy()));
+    const r = await day(w, 1, copy(), half); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); const few = copy(); few[T].courses.filter((c) => c.gradeMode === 1).slice(0, 6).forEach((c) => { c.gradeMode = 3; });
+    const z = await day(w, 2, few); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(see(z).filter((x, i) => x !== was[i]).length, 6); return 'not believed, and six real changes are';
+  },
+  'every exam gets one kind, length and last day': async (w) => {
+    const at = (f) => { const d = copy(); d[T].exams.forEach(f); return d; }, see = async () => (await w.json(`data/raw/${T}.json`)).exams.map((e) => [e.crn, e.kind, e.end, +e.hours].join()); await day(w, 0, copy()); const was = await see(); let n = 0;
+    for (const f of [(e) => { e.kind = 'SS'; e.desc = 'Self-Scheduled'; }, (e) => { if (e.start > '2000') e.end = '2027-05-20'; }, (e) => { e.hours = '3.0'; }]) { const r = await day(w, 1 + n++ / 4, at(f)); assert.equal(r.outcome.cause, 'field', String(n)); assert.deepEqual(await see(), was); }
+    const some = at((e, i) => { if (i < 3) e.hours = '3.0'; }), r = await day(w, 3, some); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.notDeepEqual(await see(), was);
+    const all = at((e) => { e.hours = '3.0'; }); await day(w, 20, all); await day(w, 24, all); await day(w, 28, all); assert.equal((await day(w, 36, all)).outcome.cause, null); assert.ok((await see()).every((x) => x.endsWith(',3'))); return 'not believed for a week, and three real lengths are at once';
+  },
+  'strange words on some classes, and back': async (w) => {
+    const some = rows((x) => { if (+C(x).CRN % 2 === 0) { S(x).RequirementsList.List = S(x).RequirementsList.List.map((q) => q.replace('Experiential', 'Exper.')); S(x).EnrollmentType = { Id: 0, Label: 'Unknown' }; } }), see = (r) => A.map((c) => { const { en, req } = off(r, c.crn); return en + req; });
+    const was = see(await day(w, 0, copy())); await day(w, 1, copy(), some); const r = await day(w, 2, copy()); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.deepEqual(see(r), was); return 'right again with the first good read';
+  },
+  'a midterm and a final': async (w) => {
+    const d = copy(), e = d[T].exams.find((x) => x.start > '2000'); d[T].exams.push({ ...e, seq: 1, desc: 'Midterm', start: '2027-03-16', end: '2027-03-16' }); await day(w, 0, copy());
+    for (const t of [1, 2]) { const r = await day(w, t, d); assert.equal(off(r, e.crn).ex.s, e.start); assert.ok(r.outcome.notes.some((n) => /several exams/.test(n))); } assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((x) => x.crn === e.crn).length, 1); return 'the final is shown, and the update goes on';
+  },
+  'exams of classes that are missing for days': async (w) => {
+    const some = { rows: (l, at) => (at ? [] : l.filter((x) => !now(x) || +C(x).CRN % 2)) }, n = async () => { const x = (await w.json(`data/raw/${T}.json`)).exams.map((e) => e.crn); assert.equal(new Set(x).size, x.length); return x.length; };
+    await day(w, 0, copy()); const was = await n(), d = copy(); for (const e of d[T].exams.slice(0, 3)) if (e.start > '2000') e.start = e.end = '2027-05-12'; for (const t of [1, 2, 3]) { await day(w, t, d, some); assert.equal(await n(), was); } return 'each is kept once';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {

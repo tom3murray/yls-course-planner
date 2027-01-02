@@ -276,7 +276,7 @@ const KNOWN = {
   // The catalog says too little to go on: the last good copy stays, and an issue says so.
   'stale': ['names: only surnames', 'titles: all "undefined"', 'titles: all "LAW 21434: undefined"', 'titles: all the same', 'names: all the same', 'exams: no record arrives', 'exams: times 1:00 PM', 'times: 1:30, no AM or PM', 'times: ISO in UTC', 'times: minutes since midnight', "days: Yale's own day numbers", 'days: blank', 'CRN: letters in front', 'terms: the coming term is emptied for good', 'terms: the coming term leaves the menu'],
   // A new class shows "not stated" in that place.
-  'blank': ['units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'one field renamed: units, name unknown', 'one field renamed: requirements, name unknown', 'one field renamed: exam type, name unknown', 'one field renamed: grade mode, name unknown', 'descriptions: a sign-in notice in place of all'],
+  'blank': ['units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'one field renamed: units, name unknown', 'one field renamed: exam type, name unknown', 'one field renamed: grade mode, name unknown', 'descriptions: a sign-in notice in place of all'],
   'extra': ['one field renamed: status, name unknown, one class canceled'],
   // The check of the data fails, because every stored time lies in the future. So nothing is published and the live site stays as it is: no student sees a difference. In GitHub's run the report then names the cause "build".
   'SILENT crash': ['clock: a year behind'],

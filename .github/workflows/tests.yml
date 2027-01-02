@@ -6,7 +6,7 @@ permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - run: |
           git init -q . && git fetch -q --depth 1 "${{ github.server_url }}/${{ github.repository }}" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
