@@ -2,6 +2,11 @@
 
 The rule: **a doubtful read never replaces good data.** The site keeps showing the last good copy and says when it was checked.
 
+
+## The principle of the reader
+
+A fact in doubt is not stated, or shown with a mark. A class or a semester is left out only when the list itself cannot be read or is not that of Yale Law School. No rule in `mend()` (`scraper/judge.mjs`) may hide a class or refuse a term, and hiding something true counts as a fault like stating something wrong. A name in doubt is shown with the mark `mixed`. Before adding a rule, ask whether an existing mark does.
+
 ## Reading (scraper/)
 All settings, including the catalog address, are in `scraper/config.json`.
 1. **Without a browser** (`scraper/direct.mjs`): repeats the page's own requests with plain fetch. A browser run writes them down in `data/requests.json`; nothing in it is personal.

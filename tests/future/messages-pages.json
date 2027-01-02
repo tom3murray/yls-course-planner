@@ -842,6 +842,7 @@
  "not seen by the test: lib/catches.js": [
   "May need an application",
   "YLS:Courses now shows a different {}, so check it there",
+  "The name of this class may belong to another course, so check it on YLS:Courses",
   "You are taking this now",
   "You marked this class “Not in”",
   "You took this in {}"

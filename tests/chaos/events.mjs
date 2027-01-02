@@ -131,7 +131,7 @@ export const EVENTS = {
   },
   'a new class among mixed-up titles': async (w) => {
     const d = copy(); d[T].courses.push({ ...d[T].courses[0], crn: '29999', num: '21777', title: 'Law of the Polar Regions' }); const mixed = { rows: (l) => { const t = l.map((x) => C(x).Title); l.forEach((x, i) => { C(x).Title = t[(i + 1) % t.length]; }); return l; } };
-    await day(w, 0, copy()); const a = await day(w, 1, d, mixed); assert.equal(off(a, '29999'), undefined); assert.equal(a.outcome.cause, 'field'); assert.equal(off(await day(w, 2, d), '29999').title, 'Law of the Polar Regions'); return 'waits for a title of its own';
+    await day(w, 0, copy()); const a = await day(w, 1, d, mixed); assert.deepEqual(off(a, '29999').dif, ['mixed']); assert.equal(a.outcome.cause, 'field'); const b = off(await day(w, 2, d), '29999'); assert.equal(b.title, 'Law of the Polar Regions'); assert.equal(b.dif, undefined); return 'shown with a mark until the names are right';
   },
   'one exam page fails for days': async (w) => {
     const d = copy(), e = d[T].exams.find((x) => x.start > '2000'), c = d[T].courses.find((x) => x.crn === e.crn); c.evalType = 'Exam and Paper Required'; const was = e.start;
@@ -151,7 +151,7 @@ export const EVENTS = {
   },
   'a new term with one hour for all': async (w) => {
     const d = posted(copy(), 64), f = { rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = '09:00:00'; m.EndTime = '10:00:00'; } return l; } }, held = () => w.json('data/raw/202703.json').catch(() => null);
-    await day(w, 0, copy()); const a = await day(w, 1, d, f); assert.equal(a.outcome.cause, 'suspicious'); assert.equal(await held(), null); const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await held()).courses.every((c) => JSON.stringify(c.meets) === JSON.stringify(d['202703'].courses.find((x) => x.crn === c.crn).meets))); return 'waits for real hours';
+    await day(w, 0, copy()); const a = await day(w, 1, d, f); assert.equal(a.outcome.cause, 'field'); assert.ok((await held()).courses.length === 64 && (await held()).courses.every((c) => c.odd?.includes('time'))); const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await held()).courses.every((c) => JSON.stringify(c.meets) === JSON.stringify(d['202703'].courses.find((x) => x.crn === c.crn).meets))); return 'the term is there, and its hours are not stated';
   },
   'a default on every other class': async (w) => {
     const half = rows((x) => { if (+C(x).CRN % 2) { C(x).GradeModeId = 3; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; } }), see = (r) => A.map((c) => { const { gm, en } = off(r, c.crn); return gm + en; }); const was = see(await day(w, 0, copy()));
@@ -233,8 +233,8 @@ export const EVENTS = {
   },
   'a term is posted while names are mixed up, and then they are right': async (w) => {
     const turn = { rows: (l) => { const mine = l.filter((x) => S(x).Term.Code === '202703'), v = mine.map((x) => C(x).Title); mine.forEach((x, i) => { C(x).Title = v[(i + 7) % v.length]; }); return l; } }, d = posted(copy(), 60), right = new Map(d['202703'].courses.map((c) => [c.crn, c.title.trim()])), got = async () => (await w.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses;
-    await day(w, 0, copy()); for (const t of [90, 92]) { const r = await day(w, t, posted(copy(), 60), turn); assert.ok(r.outcome.cause); for (const c of await got()) assert.equal(c.title.trim(), right.get(c.crn)); }
-    await day(w, 93, posted(copy(), 60)); const l = await got(); assert.equal(l.length, 60); for (const c of l) assert.equal(c.title.trim(), right.get(c.crn)); return 'no class gets the name of another, and all are there a day later';
+    await day(w, 0, copy()); for (const t of [90, 92]) { const r = await day(w, t, posted(copy(), 60), turn); assert.ok(r.outcome.cause); const l = await got(); assert.equal(l.length, 60); for (const c of l) assert.ok(c.differs?.includes('mixed') || c.title.trim() === right.get(c.crn), c.title); }
+    await day(w, 93, posted(copy(), 60)); const l = await got(); assert.equal(l.length, 60); for (const c of l) assert.ok(c.title.trim() === right.get(c.crn) && !c.differs); return 'every class is there, marked while its name is in doubt';
   },
   'a term is posted with the units or requirements of other classes': async (w) => {
     const turn = (get, set) => ({ rows: (l) => { const mine = l.filter((x) => S(x).Term.Code === '202703'), v = mine.map((x) => structuredClone(get(x))); mine.forEach((x, i) => set(x, v[(i + 7) % v.length])); return l; } }), d = posted(copy(), 60)['202703'].courses, got = async () => (await w.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses, wrong = async (f) => (await got()).filter((c) => !c.odd?.includes(f === 'uLo' ? 'units' : 'requirements') && JSON.stringify(c[f]) !== JSON.stringify(d.find((x) => x.crn === c.crn)[f])).length;
@@ -289,7 +289,7 @@ export const EVENTS = {
   },
   'a new term in which courses really have the descriptions of others': async (w) => {
     const text = (c) => ({ ...c, desc: `The course called ${c.title} treats the law on its subject in depth, with cases, readings and a discussion in every week of the semester.` }), base = () => { const d = copy(); for (const t in d) d[t].courses = d[t].courses.map(text); return d; }; await w.end();
-    const go = async (k, at, more = (c) => c) => { const d = posted(base(), 64, (c) => more(text(c))), l = d['202703'].courses.slice(0, k), v = l.map((c) => c.desc), seen = [], z = await world(); l.forEach((c, i) => { c.desc = v[(i + 1) % k]; }); await day(z, 0, base()); for (const t of at) { await day(z, 90 + t, d); seen.push((await z.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses.filter((c) => c.title).length); } await z.end(); return seen; };
+    const go = async (k, at, more = (c) => c) => { const d = posted(base(), 64, (c) => more(text(c))), l = d['202703'].courses.slice(0, k), v = l.map((c) => c.desc), seen = [], z = await world(); l.forEach((c, i) => { c.desc = v[(i + 1) % k]; }); await day(z, 0, base()); for (const t of at) { await day(z, 90 + t, d); const l = (await z.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses; assert.equal(l.length, 64, 'no class is missing'); seen.push(l.filter((c) => !c.differs).length); } await z.end(); return seen; };
     assert.deepEqual(await go(4, [0, 1.2]), [64, 64], 'the numbers say that the names are right: no class is missing'); assert.deepEqual(await go(40, [0, 9]), [64, 64]);
     const held = await go(40, [0, 2, 9, 20, 27, 29, 31], (c) => ({ ...c, num: String(90000 + +c.crn % 9000) })); assert.ok(held[3] < 40 && held.at(-1) === 64, held.join()); return 'only the descriptions wait, or the names when the numbers are new as well';
   },
@@ -316,6 +316,11 @@ export const EVENTS = {
     for (const [name, told] of [[(t, k) => `${t}, Section ${k}`, false], [(t, k) => `${t} with Professor ${'ABC'[k - 1]}`, true]]) { const z = await world(); await day(z, 0, copy()); await day(z, 90, first(name)); const r = await day(z, 250, first(name)); assert.equal(/do not make up the \d+ units of a first term/.test(r.outcome.detail ?? ''), told, r.outcome.detail); await z.end(); }
     const { groupId } = await import('../../scripts/titles.mjs');
     for (const x of ['Contracts I: Group 2', 'Contracts I, Section 2', 'Contracts I (Group 2)', 'Contracts I - Section B', 'Contracts I: Section 2']) assert.equal(groupId(x), 'contracts-i', x); assert.equal(groupId('Managing Groups and Teams'), 'managing-groups-and-teams'); return 'one course';
+  },
+  'a new term with a true new timetable, and a cancelled class while numbers are slipped': async (w) => {
+    let n = 0; const d = posted(copy(), 64, (c) => (c.meets.length && n++ % 3 === 0 ? { ...c, meets: c.meets.map((m) => ({ ...m, start: m.start.slice(0, 3) + '25' })) } : c)), odd = async () => (await w.json('data/raw/202703.json')).courses; await day(w, 0, copy());
+    await day(w, 90, d); const l = await odd(); assert.equal(l.length, 64, 'the whole term is there'); for (const c of l) assert.ok(c.odd?.includes('time') || c.meets.length === d['202703'].courses.find((x) => x.crn === c.crn).meets.length); await day(w, 92, d); await day(w, 105, d); assert.ok((await odd()).every((c) => !c.odd?.includes('time')), 'believed after two weeks');
+    const z = await world(), slip = () => { const e = copy(), q = e[T].courses, k = q.map((c) => c.crn); q.forEach((c, i) => { c.crn = k[i + 1] ?? String(+k.at(-1) + 1); }); e[T].exams = []; return e; }, off_ = A.findIndex((c) => c.status === 2); await day(z, 0, copy()); const e = slip(); e[T].courses[off_].status = 1; await day(z, 1, e); assert.equal((await z.json(`data/raw/${T}.json`)).courses.find((c) => c.crn === A[off_].crn).status, 1); await z.end(); return 'nothing true is hidden';
   },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;

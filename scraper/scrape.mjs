@@ -122,9 +122,10 @@ async function main() {
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && (!ACCEPT || over)) { first ??= ['suspicious', id.why]; continue; } // nobody can accept other classes for a finished term
       const known = over && prev ? ownNumbers(prev, clean.courses) : { other: new Map() }; if (known.other.size) { clean.courses = known.courses; clean.notes.push(`${known.other.size} classes of this finished term have new numbers in the catalog; the record keeps the ones we know`); }
+      const blank = { units: new Set(clean.courses.filter((c) => c.uLo === undefined).map((c) => c.crn)), time: new Set(clean.courses.filter((c) => c.meets === undefined).map((c) => c.crn)) };
       const before = over ? undefined : sameBefore(t.code), means = translate(clean.courses, prev, lists, mem, now, before), marks = {}, unseen = new Set(), blind = (crn, w) => { const k = `${t.code}-blind-${crn}-${w}`; unseen.add(k); return now - Date.parse(held[k]?.at ?? at) >= L.holdShort * 864e5; }, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known, { past: before, told: means.told, ...(over ? {} : { blind }) });
       seen_ ??= marks;
-      const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted, begun: hasBegun(t.code, now) });
+      const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted, begun: hasBegun(t.code, now), blank });
       if (!prev && mended.courses.length && !mended.courses.some(listed) && mended.courses.every((c) => [1, 3, 4].includes(c.status))) { // put in, and not yet published
         if (!hasBegun(t.code, now)) { log(t.label, 'is not published yet, skipping'); return null; }
       }
@@ -214,15 +215,16 @@ async function main() {
 
   // Renames: the same CRN in the same term with a new title.
   const fresh = () => [...new Map([...past, ...results.map((r) => [r.data.term, r.data])]).values()]; let renamed = damaged.includes('aliases.json') ? 1 : 0;
+  const sure_ = (c) => !c.differs?.includes('mixed'), sureOnly = (d) => ({ ...d, courses: d.courses.filter(sure_) }); // a name in doubt is no rename
   for (const r of results) if (r.prev) {
-    const inUse = (g) => [...past.values()].some((f) => f.term !== r.data.term && f.courses.some((c) => listed(c) && groupId(c.title, `${f.term}-${c.crn}`, c.instructors) === g)), back = takenBack(r.prev, r.data, aliases, ownId, inUse);
+    const inUse = (g) => [...past.values()].some((f) => f.term !== r.data.term && f.courses.some((c) => listed(c) && groupId(c.title, `${f.term}-${c.crn}`, c.instructors) === g)), back = takenBack(sureOnly(r.prev), sureOnly(r.data), aliases, ownId, inUse);
     for (const [a, b] of back) { renamed++; notes.push(`Renamed back: ${a} no longer leads to ${b}.`); }
-    for (const [from, to] of renames(r.prev, r.data, groupId, inUse, (g, c) => stillIs(fresh(), r.data.term, g, c, listed))) if (!back.some(([a, b]) => a === to && b === from)) { addAlias(aliases, from, to); renamed++; notes.push(`Renamed: ${from} is now ${to}.`); }
+    for (const [from, to] of renames(sureOnly(r.prev), sureOnly(r.data), groupId, inUse, (g, c) => stillIs(fresh(), r.data.term, g, c, listed))) if (!back.some(([a, b]) => a === to && b === from)) { addAlias(aliases, from, to); renamed++; notes.push(`Renamed: ${from} is now ${to}.`); }
   }
   setAutoAliases(aliases);
   // Renames between terms, over every stored term, so that a missed term or a fresh copy heals too.
   try {
-    const { joined, parted } = joinTerms(fresh(), aliases, listed);
+    const { joined, parted } = joinTerms(fresh(), aliases, (c) => listed(c) && sure_(c));
     for (const [a, b] of joined) { renamed++; notes.push(`Renamed between terms: ${a} is now ${b}.`); }
     for (const [a, b] of parted) { renamed++; notes.push(`Not the same course after all: ${a} and ${b} are listed side by side.`); }
   } catch (e) { notes.push(`Renames between terms were not checked: ${e.message}.`); }
