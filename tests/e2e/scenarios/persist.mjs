@@ -45,4 +45,13 @@ export default {
     const other = await s.context.newPage(); await other.goto(p.url()); await t.ready(other); await other.evaluate(async () => { const S = await import('./js/lib/store.js'), D = S.catalog(); for (const x of D.groups) S.get().notes[x.id] ?? 0; S.update('note', (s) => { for (const x of D.groups) s.notes[x.id] = 'from tab two'; }); });
     await p.waitForFunction(() => document.querySelector('#offer-note').value === 'from tab two'); await p.keyboard.press('Escape'); await p.waitForTimeout(700); assert.ok(Object.values((await stateOf(p)).notes).every((x) => x === 'from tab two'), g);
   },
+  async 'storage emptied while the page is open: the plan can be brought back, with what was added since'(t) {
+    const s = await t.open({ state: seeded() }); await s.goto('next'); const p = s.page, had = await stateOf(p), note = p.getByRole('alert').filter({ hasText: 'storage was emptied' }); await p.evaluate(() => localStorage.clear());
+    await add(p).click(); await note.waitFor(); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + 'gone.png' }); const term = Object.keys(had.sched)[0], one = (await stateOf(p)).sched[term].list[0].picks; assert.equal(one.length, 1, 'nothing comes back unasked');
+    await note.getByRole('button', { name: 'Bring it back' }).click(); await note.waitFor({ state: 'detached' }); const now = await stateOf(p); assert.deepEqual([...now.sched[term].list[0].picks].sort(), [...new Set([...had.sched[term].list[0].picks, ...one])].sort()); assert.deepEqual([now.plan, now.notes, now.interest, now.profile], [had.plan, had.notes, had.interest, had.profile]); assert.deepEqual(s.problems, []);
+  },
+  async 'Start over in one tab is not taken for an accident by another'(t) {
+    const s = await t.open({ state: seeded() }); await s.goto('plan'); const other = await s.context.newPage(); await other.goto(s.page.url().replace('#/plan', '#/data')); await t.ready(other);
+    await other.evaluate(async (k) => { const S = await import('./js/lib/store.js'); S.replaceAll(S.blank()); localStorage.removeItem(k); }, KEY); await s.page.waitForTimeout(600); await s.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await s.page.waitForTimeout(200); assert.equal(await s.page.getByText('storage was emptied').count(), 0); assert.equal(await s.page.evaluate(async () => Object.keys((await import('./js/lib/store.js')).get().plan).length), 0);
+  },
 };

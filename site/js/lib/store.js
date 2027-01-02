@@ -165,14 +165,16 @@ export const renamed = (l, to) => { const moved = new Set(), all = l.map((e) => 
 /** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. leave(t): a term that stays as it is. Returns whether anything changed. */
 export function follow(s, now, leave = () => false) {
   let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; };
-  for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const c in x.g ?? {}) x.g[c] = to(x.g[c]) ?? x.g[c];
-  for (const o of [s.interest, s.notes, s.prefs.blackletter].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; const has = inMap(o, g); o[g] = o === s.notes && has && has !== o[old] ? `${has}\n\n${o[old]}` : has ?? o[old]; delete o[old]; }
+  for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const o of [x.g, x.other]) for (const c in o ?? {}) o[c] = to(o[c]) ?? o[c];
+  const wants = [s.prefs, ...s.plans.list.map((p) => p.want)].filter(isObj); for (const w of wants) if (Array.isArray(w.room)) w.room = renamed(w.room.filter(isObj), to); // also of the versions that are not on screen
+  for (const o of [s.interest, s.notes, s.prefs.blackletter, ...wants.flatMap((w) => [w.season, w.interest]), ...s.plans.list.map((p) => p.seen)].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; const has = inMap(o, g); o[g] = o === s.notes && has && has !== o[old] ? `${has}\n\n${o[old]}` : has ?? o[old]; delete o[old]; }
   for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to);
   return n > 0;
 }
 export function applyAliases(D) {
   const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
-  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (m.size && go(structuredClone(get()))) update('renamed courses', go);
+  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (!m.size || !go(structuredClone(get()))) return;
+  const { was, now } = update('renamed courses', go); let copied; try { copied = was && localStorage.getItem('yls-planner.copied'); } catch {} if (copied) import('./copied.js').then((c) => c.sameCopy(was, now)).catch(() => {});
 }
 // Whether something in a saved state had to be left out because it has the wrong form.
 const lost = (r, m) => { const kept = JSON.stringify(m); return (JSON.stringify(r).match(/"(?:[^"\\]|\\.)*"/g) ?? []).some((word) => !kept.includes(word)); };
@@ -182,10 +184,20 @@ let spoilt = null;
 /** The stored text when nothing in it could be read, so that the page does not look like a first visit without a word. */
 export const unreadable = () => get() && spoilt;
 export const get = () => { if (!mem) { const raw = read(); mem = (raw === undefined ? null : load(raw)) ?? blank(); base = snap(); } return mem; };
+// The browser, or a program that cleans it, emptied the storage while this tab was open. What the tab still had is kept until it closes, and app.js offers it. It is not saved again unasked: the student may have meant it, on a computer that others use.
+let gone = null;
+const holds = (text) => { const has = ({ v, prefs, plans, ...s }) => JSON.stringify([s, plans.list.map(({ plan, want }) => [plan, want])]); return has(JSON.parse(text)) !== has(norm(blank())); };
+export function bringBack() { // what the tab had, with what was added since
+  if (!gone) return; const had = JSON.parse(gone), cur = JSON.parse(snap()), none = norm(blank()), one = (s) => s.plans.list[s.plans.active]; gone = null;
+  for (const x of [cur, none]) Object.assign(one(x), { id: one(had).id, name: one(had).name });
+  for (const [t, x] of Object.entries(cur.sched)) { x.list.forEach((l, i) => { l.name = had.sched[t]?.list[i]?.name ?? l.name; }); none.sched[t] = { active: x.active, list: x.list.map(({ name }) => ({ name, picks: [] })) }; }
+  const s = takeBack(cur, none, had); replaceAll({ ...s, plan: one(s).plan });
+}
 // Another tab may have saved since (a sleeping tab gets no storage events). Start from its data, and add what this tab could not save yet.
 const fresh = () => {
   get(); const raw = read(); if (raw === undefined || raw === seen) return false;
   const mine = snap(), was = base, m = load(raw); if (!m && raw) return false; // spoiled: what is on screen is better
+  if (raw === null ? holds(mine) : gone) { gone = raw === null ? mine : null; setTimeout(tell, 0, gone ? 'store-gone' : 'store-ok'); }
   mem = m ?? blank(); base = snap(); if (mine !== was) mem = migrate(takeBack(JSON.parse(mine), JSON.parse(was), JSON.parse(base))); return true;
 };
 // The state with each plan stored once.
@@ -268,7 +280,7 @@ const emit = (what) => { for (const f of [...subs]) f(mem, what); };
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 if (typeof addEventListener === 'function' && typeof document !== 'undefined') {
   const look = () => { if (mem && fresh()) emit('other tab'); };
-  addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) look(); });
+  addEventListener('storage', (e) => { if (e.key !== KEY && e.key !== null) return; if (mem && e.newValue && read() === null) { const m = load(e.newValue); if (m) { mem = m; base = snap(); } } look(); }); // “Start over” in another tab empties the plan and then the storage: that was meant
   addEventListener('pageshow', look); document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 }
 // ---- shared selectors and actions
