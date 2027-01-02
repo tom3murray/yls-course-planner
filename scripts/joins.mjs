@@ -96,11 +96,13 @@ export function joinTerms(raws, aliases, listed = () => true) {
   const together = (a, b) => side.some((ids) => { let x = false, y = false; for (const id of ids) { const g = follow(id); x ||= g === a; y ||= g === b; } return x && y; });
 
   const sizes = terms.map((t) => t.rows.length).sort((a, b) => a - b), usual = sizes[sizes.length >> 1] ?? 0;
+  // While a term is being posted, a missing name may only not be there yet. A short term is settled once a full one follows it: then it was short, and not unfinished.
+  const full = (t) => t.rows.length >= usual * 0.85, lastFull = terms.findLastIndex(full), after = (i, id) => terms.slice(i + 1).some((t) => t.rows.some((r) => follow(r.own) === id));
   const past = new Map(); // id -> {id, t, c, nums}: its latest class, and every number it has had
-  for (const t of terms) {
+  for (const [i, t] of terms.entries()) {
     const here = new Map(); for (const { own, c } of t.rows) { const id = follow(own); if (!here.has(id)) here.set(id, { id, t, c, nums: new Set() }); here.get(id).nums.add(c.num); }
-    if (past.size && t.rows.length >= usual * 0.85) { // while a term is being posted, a missing name may only not be there yet
-      const pairs = [], fresh = [...here.values()].filter((x) => !past.has(x.id) && !apart.has(x.id)), gone = [...past.values()].filter((x) => !here.has(x.id) && !apart.has(x.id));
+    if (past.size && i <= lastFull) {
+      const pairs = [], fresh = [...here.values()].filter((x) => !past.has(x.id) && !apart.has(x.id)), gone = [...past.values()].filter((x) => !here.has(x.id) && !apart.has(x.id) && (full(t) || !after(i, x.id))); // in a short term most names are missing, so one that returns was not renamed
       for (const to of fresh) for (const from of gone) if (isSame(from, to)) pairs.push([from.id, to.id]);
       // One course that became two, or two that became one: nobody can say which is which, so they stay apart.
       for (const [a, b] of pairs) if (pairs.filter((p) => p[0] === a || p[1] === b).length === 1 && sameKind(a, b) && !together(a, b) && !another(a, b, standsFor(a))) {

@@ -31,6 +31,13 @@ test('a name that comes back as another course is a course of its own, in every 
   // A title that was wrong for a day left "Space Law" pointing here. When a real Space Law is listed, it is not this course.
   const wrong = { 'space-law': 'art-law' }; assert.deepEqual(run([a, term('202901', c('Space Law', '21077', 'space', { instructors: 'New Person' }), filler())], wrong).map, {});
 });
+test('a rename in a term with few classes is found once a full term is posted, and only if the old name is gone for good', () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => c(`Course ${String.fromCharCode(65 + i)}x`, String(30000 + i), 'course' + i)), a = term('203503', c('Law', '21001', 'art'), ...many(9)), b = term('203601', c('Laws', '21001', 'art'), ...many(3));
+  assert.deepEqual(run([a, b]).joined, [], 'the old name may still be posted'); const next = term('203603', ...many(9)), r = run([a, b, next]); assert.deepEqual(r.joined, [['law', 'laws']], 'also when the full term has neither'); assert.deepEqual(run([a, b, next], r.map).joined, []);
+  assert.deepEqual(run([a, b, term('203603', c('Laws', '21001', 'art'), ...many(9))]).joined, [['law', 'laws']]);
+  assert.deepEqual(run([a, b, term('203603', c('Law', '21001', 'art'), ...many(9))]).joined, [], 'the old name is listed again'); assert.deepEqual(run([a, b, term('203603', c('Law', '21001', 'art'), c('Laws', '21005', 'art'), ...many(9))]).map, {}, 'both are listed');
+  assert.deepEqual(run([a, term('203601', c('Space Law', '21001', 'space'), ...many(3)), next]).joined, [], 'another course with the same number'); assert.deepEqual(run([term('203501', ...many(10)), term('203503', c('Law', '21001', 'art'), ...many(9)), b, term('203603', ...many(2))]).joined, [], 'a second short term settles nothing');
+});
 test('the same words in another order, even with no text', () => {
   const e = { text: '' }; assert.equal(run([term('202801', c('RdgGrp: Poetry and the Lyre', '21001', e)), term('202901', c('RdgGrp: The Lyre and Poetry', '21001', e))]).joined.length, 1);
 });
