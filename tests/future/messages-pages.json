@@ -802,7 +802,8 @@
   "YLS is posting {}: {} so far.",
   "Your {} classes are in My plan{}.",
   "in My plan.",
-  "{} classes are posted. This page moves to them once add/drop ends."
+  "{} classes are posted. This page moves to them once add/drop ends.",
+  "{}, which you marked Waitlisted, {} not among them."
  ],
  "not seen by the test: components/versions.js": [
   "Now on {}.",
@@ -943,6 +944,7 @@
   "the courses you do not want",
   "the plan “{}”",
   "the units you finished earlier",
+  "your answer that you did not take {}",
   "your answer that you took {}",
   "your answers on seats",
   "your choices of a paper",
@@ -950,7 +952,8 @@
   "your note on {}",
   "your professor, units or grading for {}",
   "your terms away, transfer or joint degree",
-  "your {} schedule as it is"
+  "your {} schedule as it is",
+  "{} as the one in use"
  ],
  "not seen by the test: lib/longfilters.js": [
   "Only sometimes counts toward {}. It did in {}.",
@@ -1200,6 +1203,7 @@
   "On this device now",
   "That is not a planner backup file, or it is damaged. Choose the .json file you downloaded from this page.",
   "That link could not be read. It may have been cut off. Make a new one on your other device.",
+  "The same courses, but a choice or a name is different.",
   "This browser has no room to keep what is here now. Download a backup first.",
   "This deletes {}, and any evaluations. It cannot be undone.",
   "This device already has everything in that backup.",

@@ -73,6 +73,13 @@ const cases = {
     for (const x of [{ profile: { start: later(next, -1), grad: null, joint: false } }, { sched: { [past]: { active: 0, list: [{ name: 'A', picks }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } } }]) { await seed(p, a, { ...blank, ...x }); await p.goto(a.url); await at(p, b); await h1(p, BRING); await p.waitForSelector('.data-confirm'); }
     await seed(p, a, { ...blank, plans: { active: 0, list: [{ id: 'My plan', name: 'My plan', plan: null }] } }); await p.goto(a.url); await at(p, b); await p.waitForSelector('[data-view="home"] h1'); // nothing of theirs: straight on
   },
+  'a semester ended between the last visit and the move: it is settled as it would be without a move': async ({ a, b, p, move }) => {
+    const past = core.terms.map((t) => t.code).filter((t) => t < next).at(-1), ps = core.offerings.filter((o) => o.t === past).slice(0, 5).map((o) => o.crn), s = student({ plans: 2 });
+    s.sched = { [past]: { active: 0, list: [{ name: 'A', picks: ps }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } }; s.bids = { [past]: { status: { [ps[0]]: 'in', [ps[1]]: 'in', [ps[2]]: 'wait' } } }; s.plan[past] = [{ custom: 'Supervised research', u: 2 }];
+    const settled = async () => { await p.goto(b.url + '#/plan'); await p.waitForSelector('[data-view="plan"] h1'); await p.waitForTimeout(500); const x = JSON.parse(await saved(p)); return { sched: x.sched, bids: x.bids, plan: x.plan, plans: x.plans, profile: x.profile, asks: (await p.innerText('main')).split(/\nSaved (?:only )?in this browser/)[0] }; };
+    await seed(p, b, s); const stayed = await settled(); assert.ok(stayed.sched[past].done && stayed.plan[past].length > 1, 'the semester was settled'); await p.evaluate(() => localStorage.clear());
+    await seed(p, a, s); move(); await p.goto(a.url); await at(p, b); await h1(p, BRING); await press(p, 'Load it on this device'); await h1(p, HERE); assert.deepEqual(await settled(), stayed);
+  },
   'the plan changed at the old address after it was sent': async ({ a, b, p, move }) => { await seed(p, a, student()); move(); await p.goto(a.url); await at(p, b); await h1(p, BRING); await seed(p, { url: a.url }, student({ notes: 5 })); await p.goto(a.url); await at(p, b); await h1(p, BRING); },
   'on a phone': async ({ a, b, c, move }) => {
     const s = student({ plans: 2, notes: 12, size: 20 }), m = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }), q = await m.newPage();

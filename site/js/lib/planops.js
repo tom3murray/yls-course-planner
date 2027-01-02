@@ -59,9 +59,9 @@ export function prefill(D, start, plan = {}) { // plan: of Criminal Law and Tort
   return l.filter((e) => D.group.has(e.g));
 }
 export const sections = (g, term, D) => { const x = D.group.get(g); return x ? x.off.filter((o) => o.t === term) : []; };
-export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (s.length === 1 ? s[0] : !s.length && e.crn ? gone(e, term, D) : null); };
+export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (e.crn && gone(e, term, D)) || (s.length === 1 ? s[0] : null); };
 // A class of a term that the list no longer has, once its page has loaded the older ones (lib/past.js): the same course alone, so that a finished term keeps its units and grading for good.
-const gone = (e, term, D) => { const o = term < D.next && D.offering.get(`${term}-${e.crn}`); return o && canonical(o.g, D) === canonical(e.g, D) ? o : null; };
+const gone = (e, term, D) => { const o = term < D.next && (D.offering.get(`${term}-${e.crn}`) ?? D.past?.off.find((x) => x.t === term && x.crn === e.crn)); return o && canonical(o.g, D) === canonical(e.g, D) ? o : null; };
 // The listing an entry stands for: the chosen section, else that term's own listing, else the course's latest one.
 export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sections(e.g, term, D)[0] ?? D.group.get(e.g)?.off.at(-1) ?? null : null);
 // The only unit math in the site. v is what we count; max is higher while a variable-unit course (or a choice of sections) is still open.

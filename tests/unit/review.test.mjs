@@ -29,6 +29,12 @@ test('a what-if left open neither counts nor hides the other schedule', async ()
 test('a class marked In and then taken off the open schedule is asked about while another still has it', async () => {
   const [A] = await begin(); for (const [c, i] of [['10001', 0], ['10002', 0], ['10001', 1]]) A.S.togglePick(X, c, i); A.S.update('bids', (s) => { s.bids[X] = { status: { 10001: 'in', 10002: 'in' } }; }); on('2027-09-08'); A.S.setActive(X, 0); A.S.togglePick(X, '10001'); assert.deepEqual(end(A), [['b'], ['a']]);
 });
+test('a copy of the schedule does not bring back a class marked In that was taken off the open one', async () => {
+  const two = async () => { const [A] = await begin(); for (const i of [0, 1]) for (const c of ['10001', '10002']) A.S.togglePick(X, c, i); A.S.update('bids', (s) => { s.bids[X] = { status: { 10001: 'in', 10002: 'in' } }; }); A.S.setActive(X, 0); return A; }, off = (A) => A.S.get().sched[X].off;
+  for (const go of [(A) => A.S.togglePick(X, '10001'), (A) => A.S.update('plan', (s) => A.N.edit(s, X, A.D, (l) => { l.splice(l.findIndex((e) => e.g === 'a'), 1); }))]) { const A = await two(); go(A); A.reload(); assert.deepEqual(end(A), [['b'], ['a']]); assert.equal(off(A), undefined, 'the note has done its work'); }
+  for (const back of [(A, u) => u(), (A) => A.S.togglePick(X, '10001'), (A) => A.S.setActive(X, 1)]) { const A = await two(), u = A.S.togglePick(X, '10001'); assert.deepEqual(off(A), ['10001']); back(A, u); assert.equal(off(A), undefined); assert.deepEqual(end(A), [['a', 'b'], []]); }
+  const A = await two(); A.S.setActive(X, 1); A.S.togglePick(X, '10004'); assert.equal(off(A), undefined, 'another schedule on screen says nothing'); assert.deepEqual(end(A), [['a', 'b'], ['d']]);
+});
 test('units chosen for one class confirm nothing about a course that was only planned', async () => {
   const [A] = await begin(); A.S.update('plan', (s) => { s.plan[X] = [{ g: 'c' }]; }); A.S.togglePick(X, '10002'); on('2027-09-01'); A.S.update('plan', (s) => A.N.edit(s, X, A.D, (l) => { l.find((e) => e.g === 'b').u = 3; })); assert.ok(end(A)[1].includes('c'));
 });

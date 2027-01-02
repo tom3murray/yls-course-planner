@@ -14,7 +14,7 @@ export function writeNext(s, D, list) { // call inside store.update
   slot.picks = [...new Set([...slot.picks.filter((c) => !known(c)), ...l.filter((e) => e.live).map((e) => e.crn)])];
   // What the student noted about a class that is only on another of their schedules, or that they did not get, waits here until that one is open again.
   const wait = was.filter((e) => e.live && (e.tag || e.u != null) && !slot.picks.includes(e.crn) && sc.list.some((x) => x.picks.includes(e.crn) || x.out?.includes(e.crn)));
-  if (wait.length || l.some((e) => !e.live || e.tag || e.u != null || e.from)) s.plan[t] = [...l, ...wait]; else delete s.plan[t];
+  if (wait.length || l.some((e) => !e.live || e.tag || e.u != null || e.from || !known(e.crn))) s.plan[t] = [...l, ...wait]; else delete s.plan[t];
 }
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
@@ -39,7 +39,7 @@ export function edit(s, term, D, fn) {
   if (x.list.some((y) => y.picks.length)) slot.picks = [...new Set([...slot.picks.filter((c) => !D.offering.has(`${term}-${c}`) || held.includes(c)), ...crns])]; // its week shows what was taken
   s.plan[term] = [...l, ...asks]; x.done = 1;
   (s.plans?.list ?? []).forEach((p, i) => { if (i === s.plans.active || !p.plan) return; const o = (p.plan[term] ?? (done ? [] : l)).filter((e) => !e.ask); // the classes are the same in every version; of the own work, only what this change was about
-    p.plan[term] = structuredClone([...l.flatMap((e) => (e.g || !in_(had, e) ? e : !in_(o, e) ? [] : alike(e, in_(had, e)) ? in_(o, e) : e)), ...o.filter((e) => !e.g && !in_(had, e) && !in_(l, e)), ...rest(p.plan)]); });
+    p.plan[term] = structuredClone([...l.flatMap((e) => (e.g || !in_(had, e) ? e : !in_(o, e) ? [] : alike(e, in_(had, e)) ? in_(o, e) : e)), ...o.filter((e) => !e.g && !in_(had, e) && !in_(l, e)), ...(done ? rest(p.plan) : structuredClone(asks))]); });
 }
 const same = (a, b) => (b.g ? a.g === b.g : !a.g && a.custom === b.custom && a.kind === b.kind);
 /** The answer to "Which did you take?" for some of what was asked. It holds in every plan. */
