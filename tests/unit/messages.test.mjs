@@ -84,3 +84,7 @@ test('when Yale changes its numbers, every message has the new ones', () => {
   const numbers = structuredClone(core.degree.numbers), set = { units: 88, afterFirst: 71, min: 11, max: 18, graded: 53, graded2: 10, classroom: 67, exp: 7, pr: 3, saw: 4, sp: 3, research: 14, groups: 5, student: 7, outside: 13 }; for (const [k, v] of Object.entries(set)) numbers[k] = [['', v]];
   assert.deepEqual(walk({ ...core.degree, numbers }, [FROM]).bad.slice(0, 40), []);
 });
+test('a limit that next semester breaks is said in its term, once, as in every later term', () => {
+  const D = catalog(core.next, core.degree), s = store.blank(), own = (custom, kind, u, prof) => ({ custom, kind, u, prof }), at = setClock; Object.assign(s.profile, { start: '202503', grad: '202801' }); s.plan[D.next] = [own('Work with Amar', 'research', 4, 'Amar'), own('Work with Koh', 'research', 3, 'Koh'), own('History', 'outside', 3), own('Art', 'outside', 3)];
+  at(Date.parse('2027-01-08T17:00:00Z'), true); store.replaceAll(s); const l = draw(mount, { D, store, params: [], go() {} }).lines; for (const re of [/^At most 6 units of supervised research and reading are allowed in a term/, /^Ordinarily only one course outside the Law School is allowed/]) assert.equal(l.filter((x) => re.test(typeof x === 'string' ? x : x.text)).length, 1, String(re));
+});

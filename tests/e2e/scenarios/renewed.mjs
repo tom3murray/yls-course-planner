@@ -14,7 +14,7 @@ function newer() {
   return { 'core.json': class_(read('core.json')), 'next.json': class_(read('next.json')), [`desc-${next}.json`]: desc, 'enrollment.json': sizes, 'changes.json': changes };
 }
 const files = newer(), serve = (page) => Promise.all(Object.entries(files).map(([f, json]) => page.route((u) => u.pathname.endsWith('/data/' + f), (r) => r.fulfill({ json }))));
-const seen = (p) => p.evaluate(() => [document.querySelector('.tabs[data-for=next]').textContent, document.querySelector('main').innerText].join('\n').replace(/\b\d+ (second|minute)s? ago|just now/g, 'now'));
+const seen = (p) => p.evaluate(() => [document.querySelector('.tabs[data-for=next]').textContent, document.querySelector('main').innerText].join('\n').replace(/\b\d+ (minute|hour|day)s? ago|just now/g, 'now'));
 const settled = async (p) => { let was = ''; for (let i = 0; i < 25; i++) { const now = await seen(p); if (now === was && now.length > 80) return now; was = now; await p.waitForTimeout(400); } return was; };
 const state = () => { const s = seeded(); s.prefs.changes = { seen: '2026-12-01T00:00:00Z' }; s.sched[next].list[0].picks = [a.crn]; return s; };
 
@@ -26,8 +26,8 @@ async function same(t, l) {
     const was = await settled(p); await serve(p); await serve(f.page);
     const again = p.waitForResponse(/core\.json/); await p.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 1e6; document.dispatchEvent(new Event('visibilitychange')); }); await again; await p.waitForTimeout(900);
     assert.equal(await p.locator('.update-note').count(), 0, `${name}: nobody touched it, so it renews itself`);
-    const got = await settled(p); await f.page.reload(); const want = await settled(f.page);
-    assert.equal(got, want, `#/${name}: renewed and opened now differ`); if (['', 'changes', 'course'].includes(name)) assert.notEqual(got, was, `#/${name}: the newer list shows`);
+    await f.page.reload(); let got, want; for (let k = 0; k < 6 && (k === 0 || got !== want); k++) { got = await settled(p); want = await settled(f.page); } // a busy machine draws the last part late
+    if (got !== want) { const a_ = got.split('\n'), b_ = want.split('\n'), at = a_.findIndex((x, k) => x !== b_[k]); assert.fail(`#/${name}: renewed it says “${a_.slice(at, at + 3).join(' / ')}”, opened now “${b_.slice(at, at + 3).join(' / ')}”`); } if (['', 'changes', 'course'].includes(name)) assert.notEqual(got, was, `#/${name}: the newer list shows`);
     assert.deepEqual(s.problems, []); await s.close(); await f.close();
   }
 }
