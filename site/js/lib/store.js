@@ -144,7 +144,7 @@ const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return {
 export const onNext = (s) => new Map(!cat || isAway(s, cat.next) || ahead(s, cat.next) ? [] : picksOf(cat.next, undefined, s).map((c) => cat.offering.get(`${cat.next}-${c}`)).filter((o) => o && (o.yl ? twoOf(o.g) : !AGAIN.test(o.title))).map((o) => [o.g, o.crn]));
 export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t) => t > cat.next).sort().reverse().flatMap((t) => s.plan[t].filter((e) => e.g).map((e) => [gidOf(e.g), t]))); // the first of several
 export function once(s, was, later, what) {
-  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end); let also;
+  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), back = []; let also;
   for (const [g, crn] of now) {
     const two = twoOf(g); if (was.has(g) || (two ? mine : !later.has(g))) continue; let from = null, kept = {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
@@ -152,10 +152,10 @@ export function once(s, was, later, what) {
     e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });
   }
   for (const g of was.keys()) {
-    if (twoOf(g) && !now.has(g) && !mine) for (const { plan: p } of s.plans.list) { if (p?.[nextTermCode(end)]?.some((e) => gidOf(e.g) === g)) continue; const l = p?.[end], x = l?.filter((e) => gidOf(e.g) !== g); if (x && x.length < l.length) { p[end] = x; if (p === s.plan) also = `Its second term, ${termLabel(end)}, left My plan too.`; } }
+    if (twoOf(g) && !now.has(g) && !mine) for (const { plan: p } of s.plans.list) { if (p?.[nextTermCode(end)]?.some((e) => gidOf(e.g) === g)) continue; const l = p?.[end], x = l?.filter((e) => gidOf(e.g) !== g); if (x && x.length < l.length) { p[end] = x; if (p === s.plan) also = `The second term of ${cat.group.get(g).title}, ${termLabel(end)}, left My plan too.`; } }
     const i = now.has(g) ? -1 : (s.plan[t] ?? []).findIndex((e) => e.from && e.g && gidOf(e.g) === g); if (i < 0) continue;
     const [{ from, crn, live, ...own }] = s.plan[t].splice(i, 1); if (!s.plan[t].length) delete s.plan[t];
-    if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); also = `It is back in ${termLabel(from)} and ${termLabel(e)} of My plan.`; } }
+    if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); also = `It is back in ${termLabel(from)} and ${termLabel(e)} of My plan.`; } else { back.push(g); also = back.length > 1 ? `${back.length} of its courses are back in later terms of My plan.` : `${cat.group.get(g)?.title ?? 'It'} is back in ${termLabel(from)} of My plan.`; } }
   }
   return also;
 }
@@ -320,7 +320,9 @@ export const shownScheds = (term, s = get()) => { const x = schedOf(term, s); re
 export const schedLabel = (term, i, s = get()) => { const x = schedOf(term, s), n = x.list[i ?? x.active].name; return shownScheds(term, s).length < 2 ? 'my schedule' : n.length === 1 ? `Schedule ${n}` : n; };
 export const picksOf = (term, i, s = get()) => { const x = schedOf(term, s); return x.list[i ?? x.active]?.picks ?? []; };
 /** Returns Undo. Its `from`: the later term the course was planned for, if it moved here from one. */
-export const togglePick = (term, crn, i) => { const undo = update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); if (k < 0) return l.push(crn); l.splice(k, 1); const m = s.bids[term]?.status; if (m?.[crn] === 'in' && !x.list.some((y) => y.picks.includes(crn))) delete m[crn]; });
+/** Called inside update: a class that no schedule of term t holds any more loses its "In". */
+export const offSeat = (s, t, crns) => { const m = s.bids[t]?.status; for (const c of crns) if (m?.[c] === 'in' && !s.sched[t].list.some((y) => y.picks.includes(c))) delete m[c]; };
+export const togglePick = (term, crn, i) => { const undo = update('schedule', (s) => { const x = (s.sched[term] ??= schedOf(term, s)); const l = x.list[i ?? x.active].picks; const k = l.indexOf(crn); if (k < 0) return l.push(crn); l.splice(k, 1); offSeat(s, term, [crn]); });
   undo.from = get().plan[term]?.find((e) => e.crn === crn)?.from; return undo; };
 export const setActive = (term, i) => update('schedule', (s) => { (s.sched[term] ??= schedOf(term, s)).active = i; });
 export const setNote = (g, t) => update('note', (s) => { t.trim() ? (s.notes[g] = t) : delete s.notes[g]; });

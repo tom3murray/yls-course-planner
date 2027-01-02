@@ -73,7 +73,7 @@ export async function openScheduleBuilder({ D, store }) {
   const label = (i) => schedLabel(term, i, { sched: { [term]: { ...schedOf(term, state()), list: schedOf(term, state()).list.map((l) => ({ ...l, open: true })) } } }); // also names one that is still empty
   function use(r, to, adds) {
     save(); const was = schedOf(term, state()).list[to].picks.length, one = state().sched[term]?.list?.every((l, i) => i === to || !l.picks.length) ?? true; close();
-    const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)), l = y.list[to]; l.picks = [...r.crns]; if (!adds) delete l.out; delete l.backup; delete l.paper; y.active = to; });
+    const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)), l = y.list[to], old = l.picks; l.picks = [...r.crns]; store.offSeat(s, term, old); if (!adds) { delete l.out; delete l.paper; } delete l.backup; y.active = to; });
     toast(adds ? (one ? 'Added to your schedule' : `Added to ${label(to)}`) : was ? `${label(to).replace(/^m/, 'M')} replaced` : `Saved as ${label(to)}`, { label: 'Undo', onClick: undo });
   }
   function useRow(r) {
@@ -90,7 +90,7 @@ export async function openScheduleBuilder({ D, store }) {
   function row(x, r, os, color) {
     const o = os.some((y) => y !== x && lineOf(y, D) === x) ? wholeOf(x, D) : x, mine = now.includes(x.crn), work = examLine(o) || 'No exam or paper listed';
     return h('li', h('i.classes-dot.week-t' + color.get(x.g), { 'aria-hidden': 'true' }), h('div', h('button.offer-title', { type: 'button', 'data-f': 'o' + x.crn, onClick: () => openOffering(x, { D, store, look: true }) }, o.title), mine && h('span.sg-mine', 'Yours'),
-      h('p', `${who(o)}. ${meets(o.m) || 'No set time'}`), h('p', [n(o.u, 'unit').replace(/^(\d+)/, o.u2 ? `$1 to ${o.u2}` : '$1'), work, size(o)].filter(Boolean).join(' · '))),
+      h('p', `${who(o)}. ${meets(o.m) || 'No set time'}`), h('p', [o.u2 ? `${o.u} to ${n(o.u2, 'unit')}` : n(o.u, 'unit'), work, size(o)].filter(Boolean).join(' · '))),
       !isIn(x.crn) && h('button.btn.icon-btn', { type: 'button', 'aria-label': `Leave out ${o.title} and build again`, title: 'Leave out', onClick: () => { leave(x); results.focus({ preventScroll: true }); } }, icon('x')));
   }
   const change_ = (f) => { if (f.drop) keep = keep.filter((x) => !f.drop.includes(x)); if (f.allow) { not.clear(); twin.clear(); } if (f.patch) { const { off, from, until } = f.patch; if (off) own.off = off; if (from !== undefined) own.from = one(from ?? 0); if (until !== undefined) own.until = one(until ?? 0); asked = true; } again(); results.focus({ preventScroll: true }); };
@@ -102,7 +102,7 @@ export async function openScheduleBuilder({ D, store }) {
     paintWishes(); const r = made[at], f = results.contains(document.activeElement) && document.activeElement.dataset.f;
     if (!r) { mountIn(results, nothing()); if (say) announce(results.textContent); return; }
     const os = r.crns.map(of), store_ = { c: { ...schedOf(term, state()).c }, g: {}, list: [{ picks: r.crns }] }; for (const o of os) store_.g[o.crn] = o.g; assignTones(store_); const color = tones(os); for (const o of os) color.set(o.g, color.get(o.g) ?? inMap(store_.c, o.g));
-    const sum = [n(r.units, 'unit'), ...workCount(os, true).map((x) => x.join(' ')), r.days.length && `${andList(r.days.map((d) => DAYS_LONG[d]))} free`].filter(Boolean).join(', '), end = done && at === made.length - 1;
+    const sum = [r.upTo > r.units ? `${r.units} to ${n(r.upTo, 'unit')}` : n(r.units, 'unit'), ...workCount(os, true).map((x) => x.join(' ')), r.days.length && `${andList(r.days.map((d) => DAYS_LONG[d]))} free`].filter(Boolean).join(', '), end = done && at === made.length - 1;
     wk.set({ offerings: os, fill: innerWidth < 761 ? 300 : Math.max(260, Math.min(400, innerHeight - 440)) });
     mountIn(results, h('header', h('h3', sum), h('div.sg-step', at > 0 && h('button.btn', { type: 'button', 'data-f': 'back', onClick: () => { at--; paint(true); } }, 'Previous'), h('button.btn', { type: 'button', 'data-f': 'next', disabled: end, onClick: () => { at++; more(); paint(true); } }, end ? 'No more' : 'Show another'))),
       wk.el, r.notes.length > 0 && h('ul.sg-notes', r.notes.map((t) => h('li', icon('warn'), h('span', t)))),

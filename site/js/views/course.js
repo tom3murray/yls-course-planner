@@ -107,7 +107,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(usual, honorsTerm([most.text, countsLine(g, D), !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn])), texts && timeLine(textsOf(latest, texts, D))].filter(Boolean).join(' '))); // the rules of a listed class stand with its button
   };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
-  const paint = () => { ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };
+  const paint = () => { planBtn.hidden = tracksOf(g, D).length > 0 && !planWords(g.id, ctx); /* it is given under other names now */ ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };
 
   const again = () => { drawWhen(); paint(); }; addEventListener('evals-changed', again);
   drawWhen(); sized.then(again); loadDesc(latest.t).then((m) => { texts = m; again(); }, () => { texts = {}; again(); });

@@ -62,3 +62,7 @@ test('a class that the list has lost stays in My plan when something else there 
   begin('2027-01-10', X); A.S.togglePick(X, '10001'); A.S.togglePick(X, '10002'); type(A, X, { g: null, custom: 'Journal', u: 1 }); A.show(list(A, X, (l) => l.filter((o) => o.crn !== '10001'))); A.S.update('next semester', (s) => A.N.settle(s, A.D));
   const names = () => A.N.entriesOf(A.S.get(), X, A.D).map((e) => e.g ?? e.custom).sort().join(); assert.equal(names(), 'Journal,a,b'); A.S.update('plan', (s) => A.N.edit(s, X, A.D, (l) => { l.splice(l.findIndex((e) => e.custom), 1); })); assert.equal(names(), 'a,b');
 });
+test('another section in a finished semester is a difference between two copies, a number that only one of them has is none', async () => {
+  const { lacks } = await import('../../site/js/lib/lacks.js'), { indexCore } = await import('../../site/js/lib/data.js'), { blank, migrate } = await import('../../site/js/lib/store.js'), D = list({ index: indexCore }, Y);
+  const s = (crn) => migrate({ ...blank(), sched: { [X]: { done: 1, active: 0, list: [] } }, plan: { [X]: [{ g: 'a', ...(crn && { crn }) }] } }); assert.deepEqual(lacks(s('10001'), s('10009'), D), ['your section of Course a']); for (const [a, b] of [['10001', '10001'], ['10001'], [undefined, '10001']]) assert.deepEqual(lacks(s(a), s(b), D), []);
+});

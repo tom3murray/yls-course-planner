@@ -154,7 +154,7 @@ function one(ctx) {
   const { D, who, topics } = ctx, can = (want) => find(ctx, want); let want = { apart: distinct(ctx), quick: true }, hit = ctx.seen.length ? can(want) : null; if (!hit) hit = can(want = { apart: fresh(ctx) }); if (!hit) return null;
   const last = who.ahead < 2 && !who.unknown, needs = ['crim', 'pr', 'exp', 'ccc'].filter((k) => GOAL[k] && who.needs.some((x) => x.key === k)), ask = (more) => { const y = can({ ...want, ...more }); if (y) { want = { ...want, ...more }; hit = y; } return !!y; }, goal = (b) => ask({ goals: (want.goals ?? 0) | b });
   if (ctx.kept.some((o) => markOf(o, ctx.state) === 'wait')) ask({ sure: RULES.min }); if (who.second) ask({ graded: RULES.graded2 }); if (last) for (const k of needs) goal(GOAL[k]);
-  const none = topics.flatMap((t, i) => (goal(1 << i) ? [] : [{ word: t.word, fits: !!find(ctx, { goals: 1 << i }) }])); if (!last && needs.includes('crim')) goal(GOAL.crim);
+  const none = topics.flatMap((t, i) => (goal(1 << i) || ctx.kept.some((o) => t.crns.includes(o.crn)) ? [] : [{ word: t.word, fits: !!find(ctx, { goals: 1 << i }) }])); if (!last && needs.includes('crim')) goal(GOAL.crim);
   return report(hit, none, ctx);
 }
 
@@ -163,7 +163,7 @@ const REQS = { torts: 'Torts', crim: 'Criminal Law', pr: 'professional responsib
 function forDegree(os, state, D) {
   if (!state.profile?.start) return [];
   const { items } = audit(state, D), exp = items.find((i) => i.id === 'exp'), on = (i) => (i?.courses ?? []).filter((k) => k.on && k.term === D.next), units = on(exp).reduce((k, y) => k + y.u, 0), by = (i) => [...new Set(on(i).map((k) => { const o = os.find((y) => y.title === k.title); return o ? nameOf(o, D) : k.title; }))];
-  return [...items.filter((i) => REQS[i.id] && ['done', 'ontrack'].includes(i.status) && on(i).length).map((i) => ({ key: i.id, text: REQS[i.id], by: by(i) })), ...(units ? [{ key: 'exp', text: `${units} of ${exp.need} experiential (hands-on) units`, by: by(exp) }] : [])];
+  return [...items.filter((i) => REQS[i.id] && ['done', 'ontrack'].includes(i.status) && on(i).length).map((i) => ({ key: i.id, text: REQS[i.id], by: by(i) })), ...(units ? [{ key: 'exp', text: `${units} experiential (hands-on) ${units === 1 ? 'unit' : 'units'}`, by: by(exp) }] : [])];
 }
 /** "Meets professional responsibility and cross-cultural competency (Human Rights Law), and 3 of 6 experiential (hands-on) units (Negotiating)": a class is named once. */
 export function meetsLine(meets) {
@@ -188,7 +188,7 @@ function report(s, none, ctx) {
     const way = wayOf(o, { D, state }); if (way?.text === 'Limited seats') few.push(name(o)); const says = [way && way.text !== 'Limited seats' && way.text, ...against.filter((y) => ['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair', 'far'].includes(y.k)).map((y) => y.text)].filter(Boolean); if (says.length) by.set(name(o), [...new Set([...(by.get(name(o)) ?? []), ...says])]);
   }
   if (few.length) notes.push(`Limited seats: ${list([...new Set(few)])}.`); notes.push(...whole, ...[...by].map(([t, l]) => `${t}: ${l.join('. ')}.`));
-  return { crns, courses: courses(l), free: free(l), units: s.units, other: ctx.other, sure: s.sure, days: freeDays(os), meets: forDegree(os, state, D), none, notes: [...new Set(notes)].filter(Boolean) };
+  return { crns, courses: courses(l), free: free(l), units: s.units, upTo: s.units + withUnits(os, ctx.state.plan?.[D.next]).reduce((k, x) => k + Math.max(0, (x.u2 ?? 0) - x.u), 0), other: ctx.other, sure: s.sure, days: freeDays(os), meets: forDegree(os, state, D), none, notes: [...new Set(notes)].filter(Boolean) };
 }
 
 /** Two kept classes that cannot both stay: {a, b}, or null. */

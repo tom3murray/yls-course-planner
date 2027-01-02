@@ -358,7 +358,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     none.hidden = rows.length > 0 || !!thin && !thin.hidden || !!q.trim() && !!answered && found.also !== 'reading' && !countFilters(F); if (none.hidden) return;
     const on = countFilters(F), free = q.trim() && on ? (next ? classes({ ...NONE, q }) : courses(LONG, q).yes).length : 0, quoted = `“${q.trim()}”`;
     if (found.also === 'reading') return mountIn(none, h('p.muted', 'No title matches. Reading the course descriptions.'));
-    mountIn(none, h('p', next && !on && smallSays(q) || (q.trim() ? `Nothing${next ? ` in ${name}` : ''} matches ${quoted}${on ? ' with these filters' : ''}${Array.isArray(found.also) ? ' in a title or a description' : ''}.` : `No ${w1} passes every filter.`)),
+    mountIn(none, h('p', next && !on && smallSays(q) || (q.trim() ? `Nothing${next ? ` in ${name}` : ` since ${termLabel(D.terms[0].code)}`} matches ${quoted}${on ? ' with these filters' : ''}${Array.isArray(found.also) ? ' in a title or a description' : ''}.` : `No ${w1} passes every filter.`)),
       free > 0 ? h('button.btn', { type: 'button', onClick: () => { set({ ...empty, part: F.part, q }); input.focus({ preventScroll: true }); } }, `Show ${free === 1 ? 'the 1 match' : `all ${free} matches`}`) : null,
       h('div.row', h('button.btn', { type: 'button', onClick: reset }, !q.trim() ? 'Clear filters' : on ? 'Clear search and filters' : 'Clear search'),
         next && q.trim() && h('a.btn', { href: '#/courses', onClick: () => { kept.q.long = q; kept.long = { ...LONG }; } }, 'Search all years')));

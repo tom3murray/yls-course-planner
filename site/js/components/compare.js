@@ -1,7 +1,7 @@
 // Two or three of the student's own schedules side by side (openCompare): a small week for each, a row for each fact that differs,
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
-import { DAYS_LONG, surnames, termLabel, workWords } from '../lib/format.js';
+import { DAYS_LONG, doubtsOf, surnames, termLabel, workWords } from '../lib/format.js';
 import { n, totals, unitSum, withUnits, waitWords, conflicts, examDays, examList, examSays, freeDays, hasExam } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, noSize, sizeWords, fewSeats } from '../lib/sizes.js';
@@ -54,7 +54,7 @@ export function compareRows(cols, { D, state, term, texts }) {
   const section = (o) => nameOf(o, D).slice(o.title.length).replace(/^ \(|\)$/g, ''); // with the time, where the schedules have different sections of a course
   const writes = (c, o) => paperOf(state, term, c.i).includes(o.crn); // a backup built on the paper in place of the exam
   return [
-    row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : surnames(o.prof), g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
+    row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : surnames(o.prof), g: o.g })), notes: (c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : []).concat(c.os.flatMap((o) => doubtsOf(o).map((x) => `${name(c, o)}: ${x}`))) })),
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
     row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: unitSum(t) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const l = c.os.filter((o) => hasExam(o) && !writes(c, o)), each = [...examList(l).map(({ o, e }) => [o, { ex: e }]), ...l.filter((o) => !o.ex).map((o) => [o, o])];

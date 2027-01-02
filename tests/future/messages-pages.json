@@ -397,7 +397,7 @@
   "You already have {}, so nothing fits beside them.",
   "starts at {}",
   "{} ({} of {})",
-  "{} of {} experiential (hands-on) units"
+  "{} experiential (hands-on) {}"
  ],
  "the window of a class": [
   ", but the description names other graded work",
@@ -417,13 +417,11 @@
   "Coming to the first class counts for the waitlist.",
   "Credit/fail only on request",
   "Credit/fail: you pass or fail, without a grade",
+  "Date not listed",
+  "Earlier called {}",
   "Enrolled last time",
   "Find another class at this time",
-  "since first listed here",
-  "Date not listed",
   "First listed {} in {}",
-  "{}, and did not run",
-  "Earlier called {}",
   "Look for free seats on YLS:Courses.",
   "No limit on Honors",
   "Open in YLS:Courses",
@@ -448,14 +446,16 @@
   "You cannot drop this class once you enroll",
   "at most 40% get Honors",
   "on your {}",
+  "since first listed here",
   "the last {} {}{}",
   "the last {}{}",
+  "the {} {} {}",
   "{} earlier on the course page",
   "{} enrolled in {}{}",
+  "{}, and did not run",
   "{}, on {}{}",
   "{}no limit on Honors",
   "{}{} in all",
-  "the {} {} {}",
   "{}{} in all"
  ],
  "the window of a course": [
@@ -639,6 +639,7 @@
  "not seen by the test: components/evals.js": [
   "Evaluation of this section:",
   "Past average for this professor teaching this course:",
+  "Student evaluations: {} may not be posted yet.",
   "You loaded ratings of {} {}. They show here, in this browser only.",
   "class time value {} out of 5",
   "class time {} of 5",
@@ -646,7 +647,6 @@
   "professor {} of 5",
   "workload {} of 5",
   "workload {} out of 5",
-  "Student evaluations: {} may not be posted yet.",
   "{} percent recommend",
   "{}: evaluations of {} on Yale’s site, opens in a new tab"
  ],
@@ -725,7 +725,7 @@
   "Enter the first and last day of classes, with the last day after the first.",
   "Exam in {}, because you chose the paper",
   "Exam in {}, no date here yet",
-  "Exam in {}, {}{}{}",
+  "Exam in {}, {}{}{}{}",
   "First and last day of add/drop, {}",
   "First day of classes",
   "In the file",
@@ -753,11 +753,13 @@
   "You have too much saved for a link.",
   "Your name (optional)",
   "and load it on the other device.",
+  "one of its times is not clear",
   "what you said under “Got a seat?”",
   "your plan: courses, the professors you hope for, {}{} and the degree checklist",
   "your units with those you finished earlier",
   "your units with those you transferred",
-  "{} is there for every week of the Law School’s term. Its description says: {}"
+  "{} is there for every week of the Law School’s term. Its description says: {}",
+  "{}, {}, see YLS:Courses"
  ],
  "not seen by the test: components/suggest.js": [
   ", you are in",
@@ -834,13 +836,12 @@
  ],
  "not seen by the test: lib/catches.js": [
   "May need an application",
-  "YLS:Courses now shows a different {}, so check it there",
-  "The name of this class may belong to another course, so check it on YLS:Courses",
   "You are taking this now",
   "You marked this class “Not in”",
   "You took this in {}"
  ],
  "not seen by the test: lib/changelist.js": [
+  "A class on your {} may have changed",
   "Another section of a class on your schedule",
   "Exams and papers",
   "On your list “{}”",
@@ -914,7 +915,10 @@
   "Graded or credit/fail",
   "How to enroll is not stated",
   "New York bar ethics",
-  "No set meeting time"
+  "No set meeting time",
+  "Requirements not stated, see YLS:Courses",
+  "The name of this class may belong to another course, so check it on YLS:Courses",
+  "YLS:Courses now shows a different {}, so check it there"
  ],
  "not seen by the test: lib/honors.js": [
   "40% if over 15 enroll",
@@ -933,6 +937,7 @@
   "The catalog lists this exam as “{}”.",
   "The length is not posted.",
   "The start time is not posted.",
+  "This date is as of {}.",
   "This entry goes by the Law School’s calendar, every week of the term. The description says: {}",
   "This entry holds three hours as a placeholder.",
   "You choose when to take this exam, between these dates.",
@@ -949,6 +954,7 @@
   "your choices on black letter",
   "your note on {}",
   "your professor, units or grading for {}",
+  "your section of {}",
   "your terms away, transfer or joint degree",
   "your {} schedule as it is",
   "{} as the one in use"
@@ -1000,9 +1006,9 @@
  "not seen by the test: lib/record.js": [
   "Did not run in the one {} on record",
   "No class on record",
-  "Ran in the one {} since first listed here",
   "No {}{} {}",
-  "Ran in the one {} on record"
+  "Ran in the one {} on record",
+  "Ran in the one {} since first listed here"
  ],
  "not seen by the test: lib/relations.js": [
   "Yearlong: you enroll for both fall and spring",
@@ -1064,7 +1070,9 @@
   "Electives, not chosen yet",
   "It is back in {} and {} of My plan.",
   "Its second term, {}, is in My plan.",
-  "Its second term, {}, left My plan too.",
+  "The second term of {}, {}, left My plan too.",
+  "{} is back in {} of My plan.",
+  "{} of its courses are back in later terms of My plan.",
   "you are at another law school in {}",
   "you are away in {}",
   "you start in {}"
@@ -1102,6 +1110,7 @@
  "not seen by the test: views/changes.js": [
   "About {}, and your plan has it in {}",
   "Also in your plan",
+  "May have changed",
   "No changes match.",
   "Nothing had changed in {} when we last checked.",
   "Nothing new since you last opened this page.",

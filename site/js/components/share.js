@@ -1,5 +1,5 @@
 import { h, announce, dialog, toast, icon } from '../lib/dom.js';
-import { termLabel, date, days, time, brief, andList, yaleDay } from '../lib/format.js';
+import { termLabel, date, days, time, brief, andList, yaleDay, doubtsOf } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, askedIn, roomOf } from '../lib/planops.js';
@@ -61,7 +61,7 @@ function calendarBox(term, list, store, name) {
     msg.textContent = 'Downloaded. Open the file to add it to your calendar.';
   };
   const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => days(a, b);
-  const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = examList(sat), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
+  const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = examList(sat), unclear = list.filter((o) => o.m.some((m) => !m[0])), timed = totals(list.filter((o) => o.m.some((m) => m[0]))).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
   const part = (title, l) => { const rows = l.filter(Boolean); return rows.length > 0 && h('div', h('h3', title), h('ul', rows.map((x) => h('li', x)))); };
   const held = dated.filter(({ e }) => !e.e && !anyDay(e) && e.at >= 360 && !e.h), guess = held.length > 0 && `The catalog does not say how long ${held.length === 1 ? 'the exam' : 'these exams'}${held.length < dated.length ? ` in ${andList([...new Set(held.map((x) => short(x.o)))])}` : ''} will take. The file holds three hours${held.length > 1 ? ' for each' : ''}, which is a guess.`;
   return h('section.share-cal',
@@ -71,9 +71,10 @@ function calendarBox(term, list, store, name) {
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
       ...list.filter((o) => o.own && o.m.length).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
-      ...dated.map(({ o, e }) => `Exam in ${short(o)}, ${e.e ? span(e.s, e.e) : `${far(e.s)}${e.at >= 360 && !anyDay(e) ? `, ${time(e.at)}` : ''}`}${examSays({ ex: e })}${eitherWay(o) ? ', or a paper' : ''}`),
+      ...list.flatMap((o) => doubtsOf(o).map((x) => `${short(o)}: ${x}`)),
+      ...dated.map(({ o, e }) => `Exam in ${short(o)}, ${e.e ? span(e.s, e.e) : `${far(e.s)}${e.at >= 360 && !anyDay(e) ? `, ${time(e.at)}` : ''}`}${examSays({ ex: e })}${o.exo ? ` (as of ${far(o.exo)}, so check YLS:Courses)` : ''}${eitherWay(o) ? ', or a paper' : ''}`),
       add && `First and last day of add/drop, ${span(...add).replace(' to ', ' and ')}`]),
-    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date here yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
+    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date here yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), ...unclear.map((o) => `${o.title}, ${o.m.some((m) => m[0]) ? 'one of its times is not clear' : 'time not clear'}, see YLS:Courses`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
     guess && h('p', guess),
     h('p', 'The file does not follow later changes. If a class changes, download it again.'),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
