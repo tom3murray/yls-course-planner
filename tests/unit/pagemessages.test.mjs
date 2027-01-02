@@ -51,8 +51,8 @@ test('once every term on screen is later than the last class sizes, no term is n
   const size = Object.keys(read('enrollment.json').terms).sort().at(-1); useSizes(read('enrollment.json').terms); const end = { ...D, next: '203701', terms: [{ code: '203103' }, { code: '203601' }, { code: '203603' }, { code: '203701' }] }; assert.equal(sizesNote(end), 'This site has no recent class sizes.', size);
   assert.equal(sizesNote({ ...end, terms: [{ code: '202501' }, ...end.terms] }), `Class sizes here stop at ${label(size)}.`);
 });
-test('a link for a term that is no longer in the list finds its classes by name, and never a class of another term', () => {
-  const t = D.terms[0].code, o = D.offerings.find((x) => x.t === t), less = { ...D, term: new Map([...D.term].filter(([k]) => k !== t)) }, c = classesOf({ term: t, crns: [o.crn], ids: { [o.crn]: o.g } }, less); assert.deepEqual([c.list, c.names], [[], [D.group.get(o.g).title]]);
+test('a link for a term that is no longer in the list still finds its classes, and never another course', () => {
+  const t = D.terms[0].code, o = D.offerings.find((x) => x.t === t), less = { ...D, term: new Map([...D.term].filter(([k]) => k !== t)) }, c = classesOf({ term: t, crns: [o.crn], ids: { [o.crn]: o.g } }, less); assert.deepEqual([c.list.map((x) => x.title), c.names], [[o.title], []], 'its classes are read from past.json'); const other = classesOf({ term: t, crns: [o.crn], ids: { [o.crn]: D.offerings.find((x) => x.g !== o.g).g } }, less); assert.deepEqual([other.list.length, other.names.length], [0, 1], 'the number of another course is not the class that was sent');
 });
 test('two people with one surname are told apart', () => {
   const core = read('core.json'), names = [...new Set(core.offerings.flatMap((x) => x.prof))], last = (n) => n.split(' ').at(-1), a = names.find((n) => names.some((m) => m !== n && last(m) === last(n))), b = names.find((m) => m !== a && last(m) === last(a)), t = core.next, mine = core.groups.find((g) => { const l = core.offerings.filter((o) => o.g === g.id && o.t === t); return l.length === 2 && l.every((o) => o.prof.length === 1); });
