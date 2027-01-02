@@ -101,6 +101,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   const doubted = (c) => c.differs?.includes('mixed'), said = new Map(rows.map((c) => [c, c.title]));
   const old = new Map((prev?.courses ?? []).filter((c) => !doubted(c)).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
+  const unsaid = new Set(rows.filter((c) => c.meets === undefined)); // the catalog itself gives no time that can be read, which says nothing against the times of the others
   // "Description forthcoming" on many classes is what the catalog says, but it is never put in place of a real description.
   alike(rows, 'desc', noText); alike(rows, 'instructors');
   const real = rows.filter((c) => !isBlank(was(c)?.desc) && was(c).desc !== c.desc); alike(real, 'desc', () => false, rows.length);
@@ -161,7 +162,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   const asBefore = (l) => { const o = l.filter((c) => past.has(key(c.title))), eq = (c, x) => x.uLo === past.get(key(c.title)).uLo && top(x) === top(past.get(key(c.title))); return o.length >= 3 && o.filter((c) => eq(c, c)).length >= o.length * 0.8 && o.filter((c) => eq(c, was(c))).length < o.length * 0.5; };
   for (const [f, name] of Object.entries(FIELDS)) {
     const unread = rows.filter((c) => c[f] === undefined), had = both.filter((c) => !isBlank(was(c)[f])), fresh = rows.filter((c) => !old.has(c.crn) || isBlank(was(c)[f])), lost = had.filter((c) => c[f] !== undefined && isBlank(c[f]));
-    if (many(unread.length, rows.length)) { kept.add(f); issues.push({ field: f, text: `the ${name} of ${unread.length} of ${rows.length} classes could not be read` }); if (f === 'meets') doubt(f, rows); }
+    if (many(unread.length, rows.length)) { kept.add(f); issues.push({ field: f, text: `the ${name} of ${unread.length} of ${rows.length} classes could not be read` }); if (f === 'meets' && (prev || unread.some((c) => !unsaid.has(c)))) doubt(f, rows); }
     if (['instructors', 'meets', 'uLo', 'enroll', 'evalType', 'reqs', 'desc', 'gradeMode', 'honors', 'num'].includes(f) && many(lost.length, had.length) && !(lost.length < had.length * 0.9 && believe(f + '!', lost.map((c) => c.crn), L.holdLong * 4))) { kept.add(f); issues.push({ field: f, text: `${lost.length} of ${had.length} classes lost their ${name}` }); doubt(f, [...lost, ...fresh.filter((c) => isBlank(c[f]))]); }
     if (['title', 'instructors', 'meets', 'uLo', 'cap'].includes(f)) { // the Honors limit has few values, see one()
       const moved = had.filter((c) => c[f] !== undefined && !isBlank(c[f]) && !whole.has(f + c.crn) && !(f === 'uLo' ? c.uLo === was(c).uLo && (c.uHi === undefined || top(c) === top(was(c))) : sameValue(f, was(c)[f], c[f])));
