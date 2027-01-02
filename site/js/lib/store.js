@@ -40,7 +40,7 @@ export function migrate(s) {
   b.sched = {}; for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
     const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i] ?? `Schedule ${i + 1}`, picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{3,12}$/.test(c)), ...(l.out != null && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{3,12}$/.test(c)) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.other && { other: keep(x.other, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
+    b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.off && { off: [x.off].flat().map(String) }), ...(x.other && { other: keep(x.other, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
   }
   b.bids = keep(s.bids, (v, k) => isObj(v) && isTerm(k));
   const list = []; for (const x of (Array.isArray(s.plans?.list) ? s.plans.list : []).filter(isObj)) { const name = freeName(planName(x.name) || (list.length ? `Plan ${list.length + 1}` : 'My plan'), list); const y = { ...x, id: freeName(planName(x.id) || name, list, 'id'), name, plan: planTerms(x.plan) }; for (const k of ['want', 'seen']) if (!isObj(y[k])) delete y[k]; list.push(y); } // id: undo finds a plan by it, also under a new name
@@ -96,7 +96,7 @@ export function sorted(s, t, D, plan = s.plan[t] ?? []) {
   if (x && t < FIRST && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
   const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [];
   const gid = (c) => D.offering.get(`${t}-${c}`)?.g ?? x.g?.[c], on = [...picks]; if (x) for (const l of got.length ? [{ picks: got }, x.list[x.active]] : begin ? [] : x.list) { const had = new Set(on.map(gid)); on.push(...l.picks.filter((c) => !on.includes(c) && (mark[c] === 'in' || !had.has(gid(c))))); } // every schedule, for nothing says which it was
-  const all = x ? scheduled(s, t, D, plan, true, on) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x?.other?.[e.crn] ?? x?.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old && on.some((c) => c !== e.crn && isSame(old, gid(c), D))) continue; /* another class of it is there */ if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[given(e) || (live && !canceled(e, t, D) && mark[e.crn] === 'in' && picks.includes(e.crn)) ? 'took' : 'ask'].push(e); } return out;
+  const all = x ? scheduled(s, t, D, plan, true, on) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x?.other?.[e.crn] ?? x?.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old && on.some((c) => c !== e.crn && isSame(old, gid(c), D))) continue; /* another class of it is there */ if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[given(e) || (live && !canceled(e, t, D) && mark[e.crn] === 'in' && picks.includes(e.crn) && !x?.off?.includes(e.crn)) ? 'took' : 'ask'].push(e); } return out;
 }
 /** A class that the list of its term does not have any more. */
 export const canceled = (e, t, D) => !!e.g && !!e.crn && D.byTerm?.get(t)?.length > 0 && !D.offering.has(`${t}-${e.crn}`);
@@ -111,7 +111,7 @@ export function finish(s, t, D) {
   const now = plans.map((p) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
   const class_ = (l, e) => l.find((y) => y.ask === e.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
-  if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; if (isAway(s, t)) s.sched[t].away = 1; /* settled as a term away, and not if that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
+  if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; delete s.sched[t].off; if (isAway(s, t)) s.sched[t].away = 1; /* settled as a term away, and not if that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
 }
 /** Was the record emptied by a tab with the code of before January 2, 2027? The schedule tells what was there. */
 const emptied = (s, t) => { const x = s.sched[t]; return !x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length); };
@@ -256,7 +256,7 @@ export const settledSince = (was, now, cur) => Object.keys(cur.sched).filter((t)
 function records(was, now, cur, go) {
   const on = (x) => x.plans.list[x.plans.active].plan ?? {}, has = (x, p) => x.plans.list.some((y) => y.id === p.id), in_ = (l, e) => l.some((y) => idOf(y) === idOf(e)), over = Object.keys(cur.sched).filter((t) => cur.sched[t].done && !(cat && ahead(cur, t)));
   for (const t of over) {
-    if (cat && now.sched[t]?.done && was.sched[t] && !was.sched[t].done) { was.plan = on(was); finish(was, t, cat); was.plans.list[was.plans.active].plan = was.plan; delete was.plan; }
+    if (cat && now.sched[t]?.done && was.sched[t] && !was.sched[t].done && !isAway(was, t)) { was.plan = on(was); finish(was, t, cat); was.plans.list[was.plans.active].plan = was.plan; delete was.plan; }
     const rec = on(cur)[t] ?? [];
     for (const p of was.plans.list) if (!has(now, p)) { const mine = p.plan?.[t] ?? [], g = (l) => (l ?? []).filter((e) => e.g), mineG = now.sched[t]?.done && g(takeBack(g(rec), g(on(now)[t]), g(mine))); /* recorded before: its own record, with what was said since. A course that was only planned is asked about in the versions that planned it */
       const l = mineG ? [...mineG, ...rec.filter((e) => e.g && !e.ask && !in_(mineG, e)), ...mine.filter((e) => !e.g)] : [...rec.filter((e) => e.g), ...mine.filter((e) => !in_(rec, e)).map(({ live, from, ...e }) => ({ ...e, ask: 1 })), ...rec.filter((e) => !e.g && in_(mine, e))]; l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
@@ -284,8 +284,15 @@ function rewrites(was, now, but) {
 }
 const ended = (text) => Object.values(JSON.parse(text).sched).filter((x) => x.done).length;
 // update('what', (s) => { mutate s }) returns undo.
+/** A class marked In that was taken off the open schedule, while another schedule still has it: `off` keeps that, and the term asks about it when it is over. Back on the open schedule, it is as before. */
+function dropped(was, s) {
+  for (const [t, x] of Object.entries(s.sched)) {
+    const o = was.sched?.[t], on = x.list[x.active].picks, m = s.bids[t]?.status ?? {}; if (x.done || !o) continue;
+    const gone = o.active === x.active ? o.list[o.active].picks : [], l = [...new Set([...(Array.isArray(x.off) ? x.off : []), ...gone])].filter((c) => !on.includes(c) && m[c] === 'in' && x.list.some((y) => y.picks.includes(c))); l.length ? (x.off = l) : delete x.off;
+  }
+}
 export function update(what, fn) {
-  const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); cleared(JSON.parse(before), mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
+  const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); cleared(JSON.parse(before), mem); dropped(JSON.parse(before), mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   if (locked() || rewrites(JSON.parse(before), norm(mem))) { mem = migrate(JSON.parse(before)); if (reread) emit('other tab'); tell('store-newer'); return () => {}; }
   const back = change(before, after, what), old = seen; back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what);
