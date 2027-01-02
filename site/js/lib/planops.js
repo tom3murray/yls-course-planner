@@ -66,7 +66,8 @@ export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sectio
 export function unitsOf(e, term, D) { // {v, lo, hi, max}
   if (!e.g) { const v = Math.max(0, Number(e.u) || 0); return { v, lo: 0, hi: 8, max: v }; }
   const g = D.group.get(e.g), total = g?.yl?.u; if (total && !/^\d/.test(term)) return { v: total, lo: total, hi: total, max: total }; // on the list: both terms of a yearlong course together
-  const all = sections(e.g, term, D), told = all.filter((o) => o.u != null), s = told.length ? told : all, one = offeringOf(e, term, D), his = e.prof ? s.filter((o) => o.prof.includes(e.prof)) : [], from = one ? [one] : his.length ? his : s.length ? s : [usualClass(g, D, e.prof) ?? listingOf(e, term, D)];
+  const all = sections(e.g, term, D); if (!all.length && g && term === D.next && missingIn(term) !== 'yet') return { v: 0, lo: 0, hi: 0, max: 0 }; // next semester's list stands and this course is not in it, so it adds nothing, here as on the Schedule page
+  const told = all.filter((o) => o.u != null), s = told.length ? told : all, one = offeringOf(e, term, D), his = e.prof ? s.filter((o) => o.prof.includes(e.prof)) : [], from = one ? [one] : his.length ? his : s.length ? s : [usualClass(g, D, e.prof) ?? listingOf(e, term, D)];
   const lo = Math.min(...from.map((o) => { const x = o ?? D.old?.get(e.g); return x ? x.u ?? 0 : 3; })), /* a class whose units the catalog does not state counts as none, as on the Schedule page, and both say so */ hi = Math.max(lo, ...from.map((o) => o?.u2 ?? o?.u ?? lo)), set = e.u != null && Number.isFinite(+e.u), fit = (n) => Math.min(hi, Math.max(lo, n)), half = !set && term > D.next && lo !== hi ? halfUnits(g, term) : null, v = set ? fit(+e.u) : half ? fit(half) : lo;
   return { v, lo, hi, max: set || half ? v : hi };
 }
