@@ -41,7 +41,7 @@ export class World {
   read(next, at) {
     const t = next.term, now = Date.parse(at), prev = this.stored(t), over = isOver(t, now), refused = (why) => ({ verdict: 'refused', why, left: [], renamed: [] }), past = new Map(this.terms().map((x) => [x, this.stored(x)]));
     const clean = tidy(structuredClone(next.courses), prev, LIMITS); if (clean.bad) return refused(clean.bad); const others = [...past.values()].filter((o) => o.term !== t), id = whose(prev, clean.courses, LIMITS, { over, others }); if (id?.verdict === 'refuse') return refused(id.why); if (prev && over) clean.courses = ownNumbers(prev, clean.courses).courses;
-    const before = new Map(others.filter((o) => o.term < t).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c]))); translate(clean.courses, prev, {}, this.mem, now, over ? undefined : before);
+    const own_ = (d) => d && ({ ...d, courses: d.courses.map((c) => (c.differs?.includes('description') ? { ...c, desc: '' } : c)) }), before = new Map(others.filter((o) => o.term < t).flatMap((o) => o.courses.filter(listed).map((c) => [key(c.title), c]))); translate(clean.courses, prev, {}, this.mem, now, over ? undefined : before);
     const asked = new Set(), mended = mend(clean.courses, prev, LIMITS, (f, ids, days) => { const k = `${t}-${f}`, h = this.held[k]; asked.add(k); if (!h || !similar(h.crns, ids)) this.held[k] = { at, crns: ids }; return now - Date.parse(this.held[k].at) >= days * 864e5; }); for (const k in this.held) if (k.startsWith(t + '-') && !asked.has(k)) delete this.held[k]; // as the scraper does: what stays for some days is believed
     const v = id ?? judge(prev, mended.courses, LIMITS, { over, others }), left = [...clean.notes, ...mended.notes].filter((n) => /skipped/.test(n)).concat(mended.issues.filter((i) => i.field === 'class').map((i) => i.text)); if (v.verdict === 'refuse') return refused(v.why);
     let { courses } = mended, held = false; const ids = courses.filter(listed).map((c) => c.crn), h = this.held[t], same = h && similar(h.crns, ids);
@@ -49,8 +49,8 @@ export class World {
     if (prev && over) courses = withPast(prev, courses);
     this.aliases = json(join(this.dir, 'data/aliases.json')); setAutoAliases(this.aliases); const data = { ...next, courses }, all = [...past.set(t, data).values()], renamed = [];
     if (prev) { const inUse = (g) => others.some((f) => f.courses.some((c) => listed(c) && groupId(c.title, `${f.term}-${c.crn}`, c.instructors) === g)), back = takenBack(prev, data, this.aliases, ownId, inUse);
-      for (const [from, to] of renames(prev, data, groupId, inUse, (g, c) => stillIs(all, t, g, c, listed))) if (!back.some(([a, b]) => a === to && b === from)) { addAlias(this.aliases, from, to); renamed.push([from, to]); } }
-    setAutoAliases(this.aliases); renamed.push(...joinTerms(all, this.aliases, listed).joined);
+      for (const [from, to] of renames(own_(prev), own_(data), groupId, inUse, (g, c) => stillIs(all.map(own_), t, g, c, listed))) if (!back.some(([a, b]) => a === to && b === from)) { addAlias(this.aliases, from, to); renamed.push([from, to]); } }
+    setAutoAliases(this.aliases); renamed.push(...joinTerms(all.map(own_), this.aliases, listed).joined);
     setAutoAliases(this.aliases); if (prev || this.labels.size) this.log.push(...diffTerm(prev, data, at).map((e) => ({ ...e, since: at })));
     put(this.file(t), data); this.labels.set(t, next.label); this.save(); return { verdict: held ? 'held' : 'ok', why: v.why, days: v.days, left, renamed };
   }

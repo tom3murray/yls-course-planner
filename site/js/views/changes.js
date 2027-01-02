@@ -47,7 +47,7 @@ export async function mount(el, { D, store }) {
     const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), later = !why && e.g && plans.get(e.g), sub = [dayOf(e.at), why && !told && whyWords(e, why, store.get(), D), later && `About ${termLabel(e.t)}, and your plan has it in ${termLabel(later)}`, e.t !== D.next && e.field !== 'term' && termLabel(e.t)].filter(Boolean).join('. ');
     return h('li' + (o ? '.is-open' : ''), { onClick: opens(o) }, h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, section(e, o), ' ', describe(e)), h('p.muted.small', sub));
   }
-  const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`]);
+  const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`, x.doubt && ` (${x.doubt})`]);
   const line = (label, ...kids) => h('div', h('dt', label), h('dd', kids));
   function draw() {
     const s = store.get(), has = watched(s, D), why = matcher(s, D); let any = has.classes.length + has.plan.length + has.absent.length > 0;
@@ -55,11 +55,12 @@ export async function mount(el, { D, store }) {
     told = has.scheds < 2 && [...ours.values()].every((w) => w === 'pick');
     plans = new Map(has.plan.flatMap((x) => (x.t > D.next ? [[x.g, x.t]] : [])));
     const mine = [...ours].map(([e, w]) => ({ ...e, why: w, e })).sort((a, b) => (a.field === 'desc') - (b.field === 'desc') || byWeight(a, b)).map((x) => x.e);
-    const hit = new Set(mine.flatMap((e) => (ours.get(e) === 'pick' ? [e.crn] : ours.get(e) === 'section' ? [] : [e.g]))), same = (l) => l.filter((x) => !hit.has(x.o ? x.o.crn : x.g)), on = same(has.classes), plan = same(has.plan), absent = same(has.absent), still = mine.length ? 'Unchanged on' : 'On';
+    const hit = new Set(mine.flatMap((e) => (ours.get(e) === 'pick' ? [e.crn] : ours.get(e) === 'section' ? [] : [e.g]))), same = (l) => l.filter((x) => !hit.has(x.o ? x.o.crn : x.g)), all_ = same(has.classes), on = all_.filter((x) => !x.doubt), odd = all_.filter((x) => x.doubt), plan = same(has.plan), absent = same(has.absent), still = mine.length ? 'Unchanged on' : 'On';
     mountIn(top,
-      any ? h('section.changes-mine', h('h2', !mine.length && icon('check'), answer(has, mine.map((e) => ours.get(e)), since, until)), mine.length > 0 && h('ul', mine.map(row)))
+      any ? h('section.changes-mine', h('h2', !mine.length && !odd.length && icon('check'), answer(has, mine.map((e) => ours.get(e)), since, until)), mine.length > 0 && h('ul', mine.map(row)))
         : h('p', h('a', { href: '#/next' }, 'Add classes'), ' or ', h('a', { href: '#/plan' }, 'plan courses'), ', and changes to them will stand here first.'),
       h('dl.changes-watch',
+        odd.length > 0 && line('May have changed', names(odd)),
         on.length > 0 && line(`${still} your ${has.scheds > 1 ? `${has.scheds} schedules` : 'schedule'}`, names(on)),
         plan.length > 0 && line(mine.length ? 'Also in your plan' : 'In your plan', names(plan)),
         absent.length > 0 && line(`In your plan, ${notListed(D.next).replace(/^./, (x) => x.toLowerCase())}`, names(absent)),

@@ -103,7 +103,7 @@ function strictFields(x) {
 /** The weekly meetings among those of a record. One that is switched off, or that takes place within one week, is not weekly. undefined: there are only such. */
 function weekly(l) {
   if (!Array.isArray(l) || !l.some(isRec)) return l; const day = (m, re) => { const v = flat(m).find(([p]) => re.test(p.at(-1)))?.[1]; return /^20\d\d-\d\d-\d\d/.test(v) ? Date.parse(String(v).slice(0, 10)) : NaN; };
-  const on = l.filter((m) => !isRec(m) || !flat(m).some(([p, v]) => /^(is)?active$/.test(p.at(-1)) && bool(v) === false)), own = on.filter((m) => !isRec(m) || !(day(m, /^(end|last|to)date$/) - day(m, /^(start|begin|first|from)date$/) < 7 * 864e5)); return on.length && !own.length ? undefined : own;
+  const on = l.filter((m) => !isRec(m) || !flat(m).some(([p, v]) => /^(is)?active$/.test(p.at(-1)) && bool(v) === false)), own = on.filter((m) => !isRec(m) || !(day(m, /^((end|last|to|meeting|session|class)?date)$/) - day(m, /^((start|begin|first|from|meeting|session|class)?date)$/) < 7 * 864e5)); return on.length && !own.length ? undefined : own;
 }
 const code = (v) => (v === null || v === '' || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
 /** One class of the catalog in our form. A field that could not be read is undefined. `shape`: some of it was found under another name. null: not a record. */

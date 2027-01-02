@@ -1,7 +1,7 @@
 // What one saved copy holds that another does not, by name, so that nobody has to guess what loading a copy would cost. Pure, no DOM.
 import { surnames, termLabel } from './format.js';
 import { plansOf, schedLabel, shownScheds } from './store.js';
-import { ROOM, clinicName, isTucked, roomOf, startOf, titleOf } from './planops.js';
+import { ROOM, clinicName, isTucked, offeringOf, roomOf, startOf, titleOf } from './planops.js';
 export { nameAll } from './old.js';
 
 /** Every course id in a saved state. */
@@ -12,7 +12,7 @@ function places(s, D) {
   const out = new Map(), put = (name, place, note = '') => { const m = out.get(name) ?? out.set(name, new Map()).get(name); m.set(place, note); };
   for (const [t, x] of Object.entries(s.sched)) if (t >= D.next) for (const c of new Set(x.list.flatMap((l) => l.picks))) {
     const o = D.offering.get(`${t}-${c}`), many = o?.prof.length && D.byTerm.get(t).some((y) => y.g === o.g && y !== o); put(o ? clinicName(titleOf(o, D)) + (many ? ` with ${surnames(o.prof)}` : '') : x.g?.[c] ? titleOf({ g: x.g[c] }, D) : `class ${c}`, termLabel(t), own(s.plan[t]?.find((e) => e.crn === c) ?? {})); }
-  const term = (l, at, t) => { for (const e of l) if (!isTucked(e, l, D) && !(t && e.g && startOf(s, e.g, t, D))) put(e.custom || clinicName(titleOf(e, D)), at, own(e)); };
+  const term = (l, at, t) => { for (const e of l) if (!isTucked(e, l, D) && !(t && e.g && startOf(s, e.g, t, D))) put(e.custom || clinicName(titleOf(e, D)), at, own(t && t < D.next ? { ...e, prof: e.prof ?? offeringOf(e, t, D)?.prof?.join() } : e)); }; // in a finished term the section says who taught it
   for (const [t, l] of Object.entries(s.plan)) term(t === D.next ? l.filter((e) => !e.crn) : l, termLabel(t), t);
   term(roomOf(s, D), ROOM); return out;
 }
@@ -24,6 +24,8 @@ export function lacks(a, b, D) {
     if (gone.length) out.push(`${name} (${gone.join(', ')})`); else if (took) out.push(`your answer that you took ${name}`); else if (noted) out.push(`your professor, units or grading for ${name}`);
   }
   for (const [t, x] of Object.entries(b.sched)) if (x.done && a.sched[t]?.done) for (const e of b.plan[t] ?? []) if (e.ask && !(a.plan[t] ?? []).some((y) => (e.g ? y.g === e.g : y.custom === e.custom))) out.push(`your answer that you did not take ${e.custom || clinicName(titleOf(e, D))}`);
+  // Another section of a course in a finished term, where both have a number: one alone may be filled in by the site, or never have been known.
+  for (const [t, x] of Object.entries(a.sched)) if (x.done && b.sched[t]?.done) for (const e of a.plan[t] ?? []) { const one = (l) => { const m = (l ?? []).filter((y) => y.g && y.g === e.g); return m.length === 1 ? m[0].crn : null; }, [n, m] = [one(a.plan[t]), one(b.plan[t])]; if (n && m && n !== m) out.push(`your section of ${clinicName(titleOf(e, D))}`); }
   // A schedule whose classes are all there, but not together.
   const sets = (s) => (s.sched[D.next]?.list ?? []).map((l) => [...l.picks].sort().join()), had = new Set(sets(b)), all = new Set(sets(b).join().split(','));
   for (const [i, k] of sets(a).entries()) if (k && !had.has(k) && k.split(',').every((c) => all.has(c))) out.push(shownScheds(D.next, a).length > 1 ? schedLabel(D.next, i, a) : `your ${termLabel(D.next)} schedule as it is`);

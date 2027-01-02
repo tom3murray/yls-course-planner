@@ -9,19 +9,21 @@ import { lastDay, TERM_DATES } from '../lib/dates.js';
 import { askTime } from '../lib/data.js';
 import { nextTermCode, termLabel, yaleDay } from '../lib/format.js';
 
-/** -> {head?, text, link, after, every?, tell?} or null. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
+/** -> {head?, text, link, after, every?, tell?, more?} or null. more: what else is so, in the same form. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
 export function ageOf(D, today = yaleDay()) {
   const f = D.freshness, t = D.next, then = nextTermCode(t), name = termLabel(t), over = today > lastDay(t), since = f.on ? ` ${f.on}` : ' a day we do not know';
   const bid = bidStart(then), due = today >= bid; // has bidding for the semester after it begun?
   if (f.old && ((due && !(f.at >= bid)) || (f.month && (over || due)))) return { head: 'This site is out of date.', text: ` Its newest classes are ${name}, last read on${since}. `, link: 'See YLS:Courses', after: ' for current ones.', every: true, tell: f.month };
-  if (f.old) return { text: `This course list is from${since}. `, link: 'See YLS:Courses', after: ' for changes since then.', tell: f.month };
-  if (over) return { text: `${name} is over. ${termLabel(then)} classes will show here once YLS has posted most of them. `, link: 'See YLS:Courses', after: ' for what is there now.' };
-  return f.examsOld ? { text: `Exam dates were last checked on${since && f.examsOn ? ` ${f.examsOn}` : since}. `, link: 'Confirm yours on YLS:Courses', after: '.' } : f.kept ? { text: f.kept + ' ', link: 'See YLS:Courses', after: ' for the current ones.' } : TERM_DATES[t]?.doubt ? { text: `The dates of ${name} may have changed. `, link: 'Check them on the YLS calendar', href: TERM_DATES[t].doubt.url, after: '.' } : null;
+  if (!f.old && over) return { text: `${name} is over. ${termLabel(then)} classes will show here once YLS has posted most of them. `, link: 'See YLS:Courses', after: ' for what is there now.' };
+  const [first, ...more] = [f.old && { text: `This course list is from${since}. `, link: 'See YLS:Courses', after: ' for changes since then.', tell: f.month },
+    f.examsOld && { text: `Exam dates were last checked on${f.examsOn ? ` ${f.examsOn}` : since}. `, link: 'Confirm yours on YLS:Courses', after: '.' }, f.kept && { text: f.kept + ' ', link: 'See YLS:Courses', after: ' for the current ones.' },
+    !over && TERM_DATES[t]?.doubt && { text: `The dates of ${name} may have changed. `, link: 'Check them on the YLS calendar', href: TERM_DATES[t].doubt.url, after: '.' }].filter(Boolean);
+  return first ? { ...first, ...(more.length && { more }) } : null;
 }
 let asked = false;
 /** Puts the line above the page, or takes it away. The first time it asks the server what day it is, because the clock of the device may be wrong, and the saved list of a repeat visit cannot tell. -> was the day wrong? */
 export async function showAge(D, main) {
   const fixed = !asked && ((asked = true), await askTime()), x = ageOf(D), now = document.querySelector('.age');
-  const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), x.text, h('a', { href: x.href ?? SEATS, target: '_blank', rel: 'noopener' }, x.link), x.after, x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
+  const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), [x, ...(x.more ?? [])].map((y, i) => [i > 0 && ' ', y.text, h('a', { href: y.href ?? SEATS, target: '_blank', rel: 'noopener' }, y.link), y.after]), x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
   if (now) now.replaceWith(line || ''); else if (line) main.before(line); return fixed;
 }

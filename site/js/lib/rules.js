@@ -66,7 +66,7 @@ export function aim(u, l) {
 export const coming = (state, D, terms) => terms.filter((t) => !t.away && t.code >= D.next && !addOver(t.code) && (isTransfer(state) || t.code !== state.profile.start));
 /** THE ONE ANSWER to "do the units that are missing still fit?": one sentence when they do not, else ''. there: what the other school of a joint degree can still supply. */
 export function tight(u, l, there = 0) {
-  const gap = u.need - u.have - u.planned, room = l.reduce((n, t) => n + Math.max(0, R.max - t.lo), 0), only = `Only ${room} units fit in the terms you have left${there ? ' here' : ''}, at ${R.max} each`;
+  const gap = u.need - u.have - u.planned, room = l.reduce((n, t) => n + Math.max(0, R.max - t.lo), 0), only = `Only ${room} ${room === 1 ? 'unit fits' : 'units fit'} in the terms you have left${there ? ' here' : ''}, at ${R.max} each`;
   return gap <= room ? '' : !l.length && !there ? 'No term is left to add them in' : !there ? only : gap <= room + there ? `${only}, so at least ${gap - room} must come from your other degree` : `${only}, and your other degree can add at most ${there}`;
 }
 /** Units that the other school can still supply. items: from audit(). */
