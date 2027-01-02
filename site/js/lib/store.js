@@ -96,7 +96,7 @@ export function sorted(s, t, D, plan = s.plan[t] ?? []) {
   if (x && t < FIRST && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
   const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [];
   const gid = (c) => D.offering.get(`${t}-${c}`)?.g ?? x.g?.[c], on = [...picks]; if (x) for (const l of got.length ? [{ picks: got }, x.list[x.active]] : begin ? [] : x.list) { const had = new Set(on.map(gid)); on.push(...l.picks.filter((c) => !on.includes(c) && (mark[c] === 'in' || !had.has(gid(c))))); } // every schedule, for nothing says which it was
-  const all = x ? scheduled(s, t, D, plan, true, on) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x?.other?.[e.crn] ?? x?.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[given(e) || (live && !canceled(e, t, D) && mark[e.crn] === 'in' && picks.includes(e.crn)) ? 'took' : 'ask'].push(e); } return out;
+  const all = x ? scheduled(s, t, D, plan, true, on) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x?.other?.[e.crn] ?? x?.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old && on.some((c) => c !== e.crn && isSame(old, gid(c), D))) continue; /* another class of it is there */ if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[given(e) || (live && !canceled(e, t, D) && mark[e.crn] === 'in' && picks.includes(e.crn)) ? 'took' : 'ask'].push(e); } return out;
 }
 /** A class that the list of its term does not have any more. */
 export const canceled = (e, t, D) => !!e.g && !!e.crn && D.byTerm?.get(t)?.length > 0 && !D.offering.has(`${t}-${e.crn}`);
@@ -111,7 +111,7 @@ export function finish(s, t, D) {
   const now = plans.map((p) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
   const class_ = (l, e) => l.find((y) => y.ask === e.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
-  if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
+  if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; if (isAway(s, t)) s.sched[t].away = 1; /* settled as a term away, and not if that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
 }
 /** Was the record emptied by a tab with the code of before January 2, 2027? The schedule tells what was there. */
 const emptied = (s, t) => { const x = s.sched[t]; return !x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length); };
@@ -163,7 +163,7 @@ export function once(s, was, later, what) {
 /** An entry with the professor hoped for under the newest spelling. What a student typed in themselves stays as it is. */
 const spelled = (e, named) => { const prof = e?.g && named(e.prof); return prof ? { ...e, prof } : e; };
 /** The entries of one term. One that the term has already under the new id does not come twice, but two classes stay two. */
-export const renamed = (l, to, named = () => null) => { l = l.map((e) => spelled(e, named)); const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e) => !moved.has(e) || !all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn))); };
+export const renamed = (l, to, named = () => null) => { l = l.map((e) => spelled(e, named)); const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e, i) => !moved.has(e) || (!all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn)) && !(e.crn && all.slice(0, i).some((x) => x.g === e.g && x.crn === e.crn)))); };
 /** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. named(name): a professor's newest spelling. leave(t): a term that stays as it is. Returns whether anything changed. */
 export function follow(s, now, leave = () => false, named = () => null) {
   let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; }, call = (x) => { const y = named(x); return y && y !== x ? (n++, y) : null; };
@@ -206,7 +206,7 @@ const fresh = () => {
   get(); const raw = read(); if (raw === undefined || raw === seen) return false;
   const mine = snap(), was = base, m = load(raw); if (!m && raw) return false; // spoiled: what is on screen is better
   const now = idNow(); if ((raw === null || (id && !kin(id, now))) && !now?.startsWith('-') && !kin(gone?.id, now) && holds(mine)) { gone = { id: gone?.id ?? id, at: gone?.at ?? last, texts: [...(gone?.texts ?? []), mine] }; setTimeout(tell, 0, 'store-gone'); } else if (gone && (kin(gone.id, now) || (m && JSON.stringify(norm(m)) === gone.texts.at(-1)))) { gone = null; setTimeout(tell, 0, 'store-ok'); } id = now; last = changedAt();
-  mem = m ?? blank(); base = snap(); if (mine !== was) mem = migrate(takeBack(JSON.parse(mine), JSON.parse(was), JSON.parse(base))); return true;
+  mem = m ?? blank(); base = snap(); if (mine !== was) { const a = JSON.parse(mine), b = JSON.parse(base), x = takeBack(a, JSON.parse(was), structuredClone(b)), sure = (y, t, e) => y.sched[t]?.done && y.plans.list.some((p) => p.plan?.[t]?.some((z) => !z.ask && idOf(z) === idOf(e))); for (const t in x.sched) if (x.sched[t].done) for (const p of x.plans.list) if (p.plan?.[t]) p.plan[t] = p.plan[t].map((e) => { if (e.ask || sure(a, t, e) || sure(b, t, e)) return e; const { live, from, ...own } = e; return { ...own, ask: 1 }; }); mem = migrate(x); } return true;
 };
 // The state with each plan stored once.
 export const norm = (s) => { const { plan, plans, ...rest } = s; return { ...rest, plans: plansOf(s) }; };
@@ -252,12 +252,23 @@ export function takeBack(was, now, cur) { // was -> now is the change; cur is wh
 }
 /** The terms that a change touched and that were recorded since, which undo leaves. */
 export const settledSince = (was, now, cur) => Object.keys(cur.sched).filter((t) => cur.sched[t].done && !now.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || !same(was.plans.list.map((p) => p.plan?.[t]), now.plans.list.map((p) => p.plan?.[t]))));
+/** The record of a finished term is the same in every version. Undo keeps it so: for a version it brings back, for one that was made since, and where the change was the first thing said about the term. */
+function records(was, now, cur, go) {
+  const on = (x) => x.plans.list[x.plans.active].plan ?? {}, has = (x, p) => x.plans.list.some((y) => y.id === p.id), in_ = (l, e) => l.some((y) => idOf(y) === idOf(e)), over = Object.keys(cur.sched).filter((t) => cur.sched[t].done && !(cat && ahead(cur, t)));
+  for (const t of over) {
+    if (cat && now.sched[t]?.done && was.sched[t] && !was.sched[t].done) { was.plan = on(was); finish(was, t, cat); was.plans.list[was.plans.active].plan = was.plan; delete was.plan; }
+    const rec = on(cur)[t] ?? [];
+    for (const p of was.plans.list) if (!has(now, p)) { const own = (p.plan?.[t] ?? []).filter((e) => !in_(rec, e) && !(e.g && now.sched[t]?.done)).map(({ live, from, ...e }) => (now.sched[t]?.done ? e : { ...e, ask: 1 })); (p.plan ??= {})[t] = [...rec.filter((e) => e.g), ...own, ...rec.filter((e) => !e.g && in_(p.plan[t] ?? [], e))]; if (!p.plan[t].length) delete p.plan[t]; }
+  }
+  const id = now.plans.list[now.plans.active].id, its = (x) => x.plans.list.find((p) => p.id === id)?.plan ?? on(x), out = go(); /* its: one version before and after, as the change may have been to put another on screen */ for (const p of out.plans.list) if (!has(now, p) && !has(was, p)) for (const t of over) { const g = (l) => (l ?? []).filter((e) => e.g), l = [...takeBack(g(its(was)[t]), g(its(now)[t]), g(p.plan?.[t])), ...(p.plan?.[t] ?? []).filter((e) => !e.g)]; /* own work is each version's own */ l.length ? ((p.plan ??= {})[t] = l) : delete p.plan?.[t]; }
+  return out;
+}
 /** Takes back a change, given as the text of snap() before and after it. */
 export function putBack(before, after, what) {
   fresh(); const was = JSON.parse(before), now = JSON.parse(after); if (cat) for (const x of [was, now]) renumber(x, cat); // it may be from before a class got a new number
   for (const t in now.sched) was.sched[t] ??= emptySched(); // a term's three schedules appear with its first pick; that is not a change to take back
   const cur = JSON.parse(snap()); if (what !== 'import') for (const t of settledSince(was, now, cur)) { if (ahead(cur, t)) return tell('store-newer'); for (const k of ['sched', 'bids']) now[k][t] === undefined ? delete was[k][t] : (was[k][t] = now[k][t]); for (const p of was.plans.list) { const x = now.plans.list.find((y) => y.id === p.id)?.plan; if (x) x[t] ? ((p.plan ??= {})[t] = x[t]) : delete p.plan?.[t]; } } // the rest of it is taken back
-  const next = migrate(takeBack(was, now, cur)); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
+  const back = what === 'import' ? takeBack(was, now, cur) : records(was, now, cur, () => takeBack(was, now, cur)), next = migrate(back); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
   mem = next; commit('undo ' + what);
 }
 function change(before, after, what) {

@@ -26,6 +26,7 @@ export function saveDates({ D, store }, { visits, ...p }) {
     const was = P.isTransfer(s), old = s.profile.start, had = s.plan[old];
     if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.eitherOf(old)].includes(e.g))))) delete s.plan[old]; // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
     s.profile = { ...s.profile, joint: false, transfer: false, away: [], solo: undefined, ...p }; if (!s.profile.solo) delete s.profile.solo;
+    for (const [t, x] of Object.entries(s.sched)) if (x.away && !store.isAway(s, t)) { delete x.done; delete x.none; delete x.away; } // it is settled anew, by the schedule and the answers on seats
     for (const t of Object.keys(s.plan)) if (!s.profile.joint || !s.profile.away.includes(t)) { s.plan[t] = s.plan[t].filter((e) => e.custom !== P.JOINT); if (!s.plan[t].length) delete s.plan[t]; } // credit from the other school goes with its term
     if (first && first !== p.start || was !== !!p.transfer) moveDates(s, was !== !!p.transfer ? null : (t) => { let n = at(p.start) - at(first); for (; n > 0; n--) t = P.addTerms(t, 1); for (; n < 0; n++) t = lastTerm(t); return t; });
     // A transfer student took the first-term courses elsewhere: they count through the units YLS accepted, not twice.

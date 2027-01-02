@@ -59,7 +59,7 @@ export function prefill(D, start, plan = {}) { // plan: of Criminal Law and Tort
   return l.filter((e) => D.group.has(e.g));
 }
 export const sections = (g, term, D) => { const x = D.group.get(g); return x ? x.off.filter((o) => o.t === term) : []; };
-export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (s.length === 1 ? s[0] : null); };
+export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && (s.find((o) => o.crn === e.crn) ?? D.past?.off.find((o) => o.t === term && o.crn === e.crn && canonical(o.g, D) === canonical(e.g, D)))) || (s.length === 1 ? s[0] : null); };
 // The listing an entry stands for: the chosen section, else that term's own listing, else the course's latest one.
 export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sections(e.g, term, D)[0] ?? D.group.get(e.g)?.off.at(-1) ?? null : null);
 // The only unit math in the site. v is what we count; max is higher while a variable-unit course (or a choice of sections) is still open.

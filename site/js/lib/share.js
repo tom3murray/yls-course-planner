@@ -116,7 +116,10 @@ const NEWER = { kind: 'newer' }, later = (state, format) => state?.v > 1 || form
 /** A browser that cannot unpack, or not this kind, does it in plain JavaScript. */
 const unzip = async (bytes) => { try { return await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_LINK_TEXT); } catch { return (await import('./inflate.js')).inflate(bytes, MAX_LINK_TEXT); } };
 // -> object, {kind: 'newer'}, or null for anything damaged, oversized or unrecognised.
-export async function decodeShare(s) {
+export async function decodeShare(s) { // a "_" or "-" that stood around the link looks like a part of it
+  let x = await decodeOne(s); for (let i = 0; i < 2 && !x && /[-_][^\w-]*$/.test(s); i++) x = await decodeOne(s = s.replace(/[-_][^\w-]*$/, '')); return x;
+}
+async function decodeOne(s) {
   try {
     s = typeof s === 'string' && s.replace(/(%3E|[^\w-])+$/i, ''); // what a mail program or a sentence put behind the link
     if (!s || s.length > MAX_BACKUP || !/^\d[\w-]+$/.test(s)) return null;
