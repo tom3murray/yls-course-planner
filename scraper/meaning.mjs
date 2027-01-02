@@ -14,7 +14,7 @@ const KINDS = {
   work: { field: 'evalType', words: table(EVALS), name: 'exam or paper type', none: '' },
 };
 const STORED = new Map(REQS.toReversed().map(([l, t]) => [t, l])); // tag -> the label we store
-const negates = (label) => /\b(not|no longer|never|except|without|non|only if|unless|former(ly)?|under review|pending|suspended|ineligible|excluded)\b/i.test(label) && !tagOf(label);
+export const negates = (label) => /\b(not|no longer|never|except|without|non|only if|unless|former(ly)?|under review|pending|suspended|ineligible|excluded)\b/i.test(label) && !tagOf(label);
 /** Does a new word say something else than the value whose classes it took over? Then it is not a new name for it. */
 const contrary = (kind, t, v) => { const l = typeof t === 'string' ? t : ''; return kind === 'grade' ? (v === 1 ? /credit|fail|pass|ungraded/i.test(l) : v === 3 ? /letter|\bgraded\b/i.test(l) : false) : kind === 'enroll' ? /clos|full|wait|cancel|suspend/i.test(l) : kind === 'work' ? /exam/i.test(l) !== /exam/i.test(v) && /exam|paper/i.test(l) : false; };
 /** What a new word for grading says in plain terms, or undefined. */
@@ -23,6 +23,7 @@ export const blank = () => ({ v: 1, lists: {}, status: {}, grade: {}, honors: {}
 /** Stored knowledge, whatever state the file is in. */
 export function sound(m) { const b = blank(); for (const k in b) if (k !== 'v' && m?.[k] && typeof m[k] === 'object' && !Array.isArray(m[k])) b[k] = Object.assign(Object.create(null), m[k]); return b; }
 const top = (values) => { const n = new Map(); for (const v of values) n.set(v, (n.get(v) ?? 0) + 1); const [v, c] = [...n].sort((a, b) => b[1] - a[1])[0] ?? [undefined, 0]; return [v, values.length ? c / values.length : 0]; };
+const OFF = /cancel|inactive|withdr|postpon|suspend|delet|remov|drop|hidden|draft|archiv|expired|unpublish|discontinu|\bnew\b|\b(under|in) review\b/i, ON = /^(full|open|active|closed|wait ?list(ed)?|offered|published.*|posted|listed|available|scheduled)$/i; // words for a class that is not given, and for one that is
 const show = (kind, v) => (typeof v === 'string' ? `"${v}"` : `"${[...KINDS[kind].words].find(([, x]) => x === v)?.[0] ?? v}"`);
 
 /**
@@ -80,6 +81,7 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
       strange.set(t, [...(strange.get(t) ?? []), c]); if (text) c[f] = t; // new words are shown as they are
       else c[f] = undefined;
       // A word we do not know tells us that the class is no longer what it was. A bare number, or a word on a great many classes, tells us nothing.
+      if (kind === 'status' && t[0] !== '#' && !OFF.test(t) && !negates(t)) { c[f] = was ?? (ON.test(t) ? 2 : K.none); continue; } // "Full" does not take a class away
       if (contrary(kind, t, was)) { if (!text) c[f] = K.none; } else if (!text && t[0] !== '#' && !gone.size) c[f] = K.none; else if (was !== undefined && (!text || gone.has(was))) c[f] = was; else if (!text) c[f] = K.none;
     }
     for (const [t, l] of strange) issues.push({ kind, token: t, n: l.length, text: `${K.name} ${typeof t === 'string' && t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} on ${l.length} class${l.length === 1 ? '' : 'es'}, for example CRN ${l[0].crn}` });

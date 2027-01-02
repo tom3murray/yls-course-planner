@@ -177,6 +177,19 @@ export const EVENTS = {
     const hours = ['08:10', '09:10', '10:10', '12:10', '13:10', '14:10', '16:10', '18:10'], days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'], d = copy(); let n = 0; d[T].courses.forEach((c, i) => { if (!c.meets.length || i % 2) return; const h = hours[(n * 3) % 8]; c.meets = [{ day: days[n++ % 4], start: h, end: later(h, 100).slice(0, 5) }]; });
     await day(w, 0, copy()); const a = await day(w, 1, d); assert.equal(a.outcome.cause, 'field'); assert.ok(a.core.offerings.some((o) => o.dif?.includes('time'))); const b = await day(w, 2.2, d); const late = d[T].courses.filter((c) => c.meets.length && off(b, c.crn).m.length !== c.meets.length || off(b, c.crn).dif); assert.equal(late.length, 0, b.outcome.detail); return `${n} new times, believed after a day`;
   },
+  'a new status word, and words in front of titles': async (w) => {
+    const ids = A.slice(0, 4).map((c) => c.crn), word = (l) => ({ ...rows((x) => { if (ids.slice(0, 2).includes(String(C(x).CRN))) C(x).CourseStatusId = 9; }), lists: { ScreenDataSetDropdown_Registrar_GetCourseStatus: { 1: 'Recently Canceled', 2: 'Published', 3: 'Inactive', 4: 'New', 9: l } } });
+    await day(w, 0, copy()); const a = await day(w, 1, copy(), word('Full')); assert.ok(ids.every((i) => off(a, i))); assert.equal(a.outcome.cause, 'meaning'); const b = await day(w, 2, copy(), word('Withdrawn by Faculty')); assert.ok(!off(b, ids[0]) && off(b, ids[2]));
+    const z = await day(w, 3, copy(), rows((x) => { if (String(C(x).CRN) === ids[2]) C(x).Title = 'NOT OFFERED: ' + C(x).Title; })); assert.ok(!off(z, ids[2]) && off(z, ids[0])); return 'a full class stays, a withdrawn one goes';
+  },
+  'the classes of another school in the list': async (w) => {
+    const d = copy(), n = d[T].courses.length; for (let i = 0; i < 130; i++) d[T].courses.push({ ...structuredClone(A[i % 40]), crn: String(50000 + i), num: String(40000 + i), title: `Chemistry Laboratory ${i}`, instructors: 'Pat Example' }); await day(w, 0, copy());
+    const a = await day(w, 1, d); assert.ok(['suspicious', 'partial'].includes(a.outcome.cause), a.outcome.cause); assert.equal(count(a, () => true), n); return 'not published, and reported';
+  },
+  'a finished term is emptied': async (w) => {
+    const d = copy(), t = '202601', n = d[t].courses.length; await day(w, 0, copy()); d[t].courses = []; d[t].exams = []; const r = await day(w, 1, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(count(r, () => true, t), n); assert.ok(r.outcome.notes.some((x) => /record stays/.test(x)));
+    for (const c of d[T].courses) c.title = 'x'; const z = await day(w, 2, d); assert.match(z.outcome.detail ?? '', /^Spring 2027/); return 'its record stays, and it hides no other fault';
+  },
   'every exam gets one kind, length and last day': async (w) => {
     const at = (f) => { const d = copy(); d[T].exams.forEach(f); return d; }, see = async () => (await w.json(`data/raw/${T}.json`)).exams.map((e) => [e.crn, e.kind, e.end, +e.hours].join()); await day(w, 0, copy()); const was = await see(); let n = 0;
     for (const f of [(e) => { e.kind = 'SS'; e.desc = 'Self-Scheduled'; }, (e) => { if (e.start > '2000') e.end = '2027-05-20'; }, (e) => { e.hours = '3.0'; }]) { const r = await day(w, 1 + n++ / 4, at(f)); assert.equal(r.outcome.cause, 'field', String(n)); assert.deepEqual(await see(), was); }

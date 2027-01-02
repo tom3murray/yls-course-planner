@@ -110,9 +110,10 @@ export function keepFeed(cal, { grading, terms }, source, day) {
 }
 /** Links to the calendars on the page that lists them -> [{year, url, pdf}], pages before PDFs. */
 export function calendarLinks(html, base) {
-  const out = []; for (const [, href] of html.matchAll(/href="([^"]+)"/g)) { const m = /(20\d\d)-(20\d\d)-academic-calendar/.exec(href) ?? /(\d\d)-(\d\d)_?calendar[^/]*\.pdf/i.exec(href); if (!m) continue;
-    const year = m[1].length === 2 ? 2000 + +m[1] : +m[1]; if (+m[2] % 100 !== (year + 1) % 100) continue; const url = new URL(href, base).href; if (!out.some((x) => x.url === url)) out.push({ year, url, pdf: /\.pdf$/i.test(href) }); }
-  return out.sort((a, b) => a.pdf - b.pdf || a.year - b.year);
+  const out = []; for (const [, href] of html.matchAll(/href="([^"]+)"/g)) { const m = /(20\d\d)-(20\d\d)-academic-calendar(-\d+)?\/?(?:\.\w+)?(?:[?#].*)?$/.exec(href) ?? /(\d\d)-(\d\d)_?calendar[^/]*\.pdf/i.exec(href); if (!m) continue;
+    const year = m[1].length === 2 ? 2000 + +m[1] : +m[1]; if (+m[2] % 100 !== (year + 1) % 100) continue; const url = new URL(href, base).href; if (!out.some((x) => x.url === url)) out.push({ year, url, pdf: /\.pdf$/i.test(href), copy: !!m[3] }); }
+  // A copy of a page ("-0") counts only where there is no other.
+  return out.filter((x) => !x.copy || !out.some((y) => y.year === x.year && !y.copy && y.pdf === x.pdf)).map(({ copy, ...x }) => x).sort((a, b) => a.pdf - b.pdf || a.year - b.year);
 }
 
 // ---- bidding and add/drop, as the catalog itself enforces them

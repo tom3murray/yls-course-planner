@@ -4,6 +4,7 @@ import { mend as sound, ODD } from '../scripts/facts.mjs';
 import { namesOf, textOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
 import { key, tagOf, REQS, ENROLLS, EVALS } from '../scripts/labels.mjs';
+import { negates } from './meaning.mjs';
 import { numbered, alikeCourse } from '../scripts/joins.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
 
@@ -154,7 +155,7 @@ function one(rows, was, past, L, found) {
       const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...turned, ...rows.filter((c) => !was(c) && mine(c))], turned.map((c) => c.crn), 'part'); break; }
-      if (f === 'reqs' && !used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once
+      if (f === 'reqs' && !used.has(v) && !negates(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once
       if (used.has(v) && turned.length >= L.same) { found(f, v, turned, turned.map((c) => c.crn), 'few'); break; }
     }
   }
@@ -259,9 +260,11 @@ export function whose(prev, rows, L, { over = false, others = [] } = {}) {
  * May this list of classes replace the stored one? {verdict: 'ok' | 'refuse' | 'hold', why, days}. 'hold': believable only if reads over
  * that many days say the same. others: the other stored terms. short: "30 of 96 courses", when the catalog itself says there are more.
  */
-export function judge(prev, courses, L, { over = false, others = [], short = null, uncounted = false } = {}) {
+export function judge(prev, courses, L, { over = false, others = [], short = null, uncounted = false, begun = false } = {}) {
   const a = (prev?.courses ?? []).filter(listed), b = courses.filter(listed); if (!courses.length) return no('the list is empty');
-  if (!b.length && (a.length || courses.length >= L.smallTerm)) return a.length ? hold(L.holdLong, 'every course is marked as not published') : no('every course is marked as not published');
+  if (!b.length && (a.length || courses.length >= L.smallTerm)) return a.length ? begun ? no('every course of a term that has begun is marked as not published') : hold(L.holdLong * 4, 'every course is marked as not published') : no('every course is marked as not published');
+  const most = Math.max(...others.map((o) => o.courses.filter(listed).length), a.length), much = b.length > Math.max(most, 60) * 1.5 && (others.length || a.length) ? `${b.length} courses, and no stored term has more than ${most}` : null; // another school's courses, perhaps
+  if (much && !over) return b.length > most * 3 ? no(much) : hold(L.holdLong, much);
   if (!a.length) {
     // A term seen for the first time has no earlier copy of itself. Its courses ran before, mostly with the same units, and most of its professors taught before.
     const blind = (w) => b.filter((c) => c.odd?.includes(w)).length; for (const w of ['units', 'time']) if (blind(w) >= L.fewest && blind(w) > b.length * L.shareFall) return no(`a new term, and the ${w} of ${blind(w)} of ${b.length} classes could not be read`);

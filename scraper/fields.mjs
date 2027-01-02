@@ -13,7 +13,7 @@ export function crnOf(v, term) {
   s = s.replace(/^0+(?=\d)/, ''); return /^[1-9]\d{2,8}$/.test(s) ? s : undefined;
 }
 
-const CANCELED = /^\W*cancell?ed\b\W+|\W+cancell?ed\W*$/i;
+const CANCELED = /^\W*cancell?ed\b\W+|\W+cancell?ed\W*$|^[\W_]*(withdrawn|postponed|not (being )?offered|will not be offered|no longer offered)(?: (?:in|for|this|spring|fall|summer|term|semester|year|until|to|20\d\d))*\s*[:\])*–—-]+\s*/i;
 /** {title, canceled}. */
 export function titleOf(v) {
   let s = textOf(v); if (s === undefined) return {};

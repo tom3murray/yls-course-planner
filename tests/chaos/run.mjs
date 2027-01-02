@@ -229,6 +229,8 @@ Object.assign(scenarios, {
   'exams: read today already': async (w) => {
     await learn(w); const live = await liveStatus(w, 5), r = await w.read(copy(), {}, {}, live); fine(r); assert.equal(details(r), 0); assert.equal(r.core.examsCheckedAt, JSON.parse(await readFile(live.LIVE_STATUS, 'utf8')).parts.exams.at); assert.ok(r.core.offerings.some((o) => o.t === T && o.ex)); assert.notEqual(r.core.checkedAt, r.core.examsCheckedAt);
     const d = copy(), c = d[T].courses.find((x) => d[T].exams.some((e) => e.crn === x.crn)); c.title += ' II'; const s = await w.read(d, {}, {}, live); fine(s); const n = details(s); assert.ok(n > 0 && n <= d[T].exams.length + 11, `${n}`); // only the term with the change
+    const e = s.core.offerings.find((o) => o.t === T && o.ex), news = (h) => ({ log: [{ act: 1, what: 'Exam Date', now: '', at: new Date(Date.now() - h * 36e5).toISOString(), title: e.title, crn: e.crn }] }); // an exam in Yale's own log that is newer than the last reading: read at once
+    assert.equal(details(await w.read(d, news(9), {}, live)), 0); assert.ok(details(await w.read(d, news(1), {}, live)) > 0);
     for (const env of [await liveStatus(w, 21), await liveStatus(w, 5, { odd: 1 }), { LIVE_STATUS: '/none' }]) { const q = await w.read(d, {}, {}, env); fine(q); assert.ok(details(q) > n, 'all of them'); assert.ok(Date.now() - Date.parse(q.core.examsCheckedAt) < 6e4); } return 'not again, except for a term whose classes changed, and all of them the next day';
   },
 });
