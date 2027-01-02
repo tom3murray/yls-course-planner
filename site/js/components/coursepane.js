@@ -3,7 +3,7 @@ import { h, dialog, linkIn, mountIn, toast, clearToast } from '../lib/dom.js';
 import { wayWord, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve, noLimit, limitMoved, LIMIT_NEWS } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
-import { loadDesc } from '../lib/data.js';
+import { loadDesc, onNewList } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
@@ -62,6 +62,7 @@ let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now()
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 
 let howIn = () => ''; const texts = new Map(); // term -> its course descriptions
+onNewList(() => () => texts.clear());
 let pane = null; // the one that stands beside the list: {id, show(g)}. On a phone the sheet covers the list, and there is none
 /** Is it this course that stands beside the list? */
 export const isBeside = (id) => pane?.id === id;

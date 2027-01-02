@@ -49,6 +49,7 @@ Goals, in order: (1) next semester planned in minutes, (2) a full three-year pla
 - `lib/halves.js` (the two halves of a clinic) is apart from `lib/filters.js` and `lib/relations.js`, which pass it on, so that the Schedule tab opens without those two. A module of the first page imports it from `halves.js`.
 - `index.html` preloads the modules of the Schedule tab. After changing an import, run `node scripts/preload.mjs`; a unit test fails until you do.
 - Repeat visits open from the saved copy (`site/sw.js`, docs/RESILIENCE.md). `scripts/font.py` made the font file.
+- **A page that renews itself is as one opened now.** An untouched page takes a newer list without a reload (`renew` in app.js, `loadAll(true)`). What is worked out from a list is kept by its `D`, in a WeakMap. A module that keeps a file of `data/`, or something made from one, in a variable of its own registers it with `onNewList()` in lib/data.js. `tests/e2e/scenarios/renewed.mjs` compares every page with a reloaded one.
 - `node scripts/perf.mjs` measures all of this at phone speed.
 
 ## Front-end contracts

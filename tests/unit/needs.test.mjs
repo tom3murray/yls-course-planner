@@ -125,3 +125,10 @@ test('a course meets one of four requirements, and the cross-cultural one beside
   const say = (...l) => bothOf(l.map((id) => ({ id })));
   assert.equal(say('exp', 'ccc'), 'experiential units and cross-cultural competency'); assert.equal(say('pr', 'exp'), 'professional responsibility or experiential units'); assert.equal(say('pr', 'exp', 'ccc'), 'professional responsibility or experiential units, and cross-cultural competency'); assert.equal(say('ccc'), 'cross-cultural competency');
 });
+test('a doubt about the rules that has waited for months does not hide a new one, and two notes are the most', async () => {
+  const { ruleNotes } = await import('../../site/js/components/reqs.js'), { ruleNews } = await import('../../site/js/lib/dates.js'), was = { ...ruleNews }, more = { since: '2026-12-01', see: 'x' }, changed = [{ what: '83 units to graduate', page: 'the Bulletin', see: 'x', since: '2026-06-01' }];
+  try {
+    Object.assign(ruleNews, { more, changed }); const l = ruleNotes('202503').map(([x]) => x); assert.equal(l.length, 2); assert.match(l[0], /does not know of it yet/); assert.match(l[1], /83 units to graduate/);
+    assert.equal(ruleNotes('203503').length, 2); Object.assign(ruleNews, { more, changed: [] }); assert.equal(ruleNotes('202503').length, 1); Object.assign(ruleNews, { more: undefined, changed }); assert.equal(ruleNotes('202503').length, 1);
+  } finally { Object.assign(ruleNews, { more: undefined }, was); }
+});

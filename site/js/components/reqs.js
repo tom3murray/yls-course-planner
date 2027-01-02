@@ -198,6 +198,14 @@ export function says(i) {
   if (i.id === 'graded') return missing(i); const by = MAIN.includes(i.id) ? byWhat(i) : '', lack = i.note || missing(i); if (lack) return lack + (by && !i.note ? `. So far ${by}` : '');
   return i.word || i.check || i.named || !by ? (i.check || i.word || i.ask || i.unsure) && progress(i) : `${progress(i)}: ${by}`;
 }
+/** What speaks against the rules we count by: [[sentence, address, name of the page, end]]. Each fact stands for itself, so one that has waited for months never hides a new one. Two at most, the newest doubt first. */
+export function ruleNotes(start) {
+  const day = (d) => date(d, { month: 'long', day: 'numeric', year: 'numeric' }), { more, changed, at } = ruleNews, old = olderRules(start), one = changed.length === 1, { url } = SOURCES.bulletin, ask = ' or ask the registrar.';
+  return [more && [`Yale has changed what it says about the degree since ${day(more.since)}, and this list does not know of it yet.`, more.see, 'the Bulletin', ask],
+    changed.length > 0 && [`Yale no longer words ${one ? 'this rule' : 'these rules'} the way we know ${one ? 'it' : 'them'}: ${changed.map((x) => x.what).join('; ')}.`, changed[0].see, changed[0].page, ask],
+    old && [`These are the rules of the ${old} Bulletin. Yours may differ.`, url, 'the newest one', '.'],
+    !old && !more && !changed.length && at && clock() - Date.parse(at) > RULES_OLD && [`We last compared these rules with Yale’s pages on ${day(at)}.`, url, 'the Bulletin', ' for newer ones.']].filter(Boolean).slice(0, 2);
+}
 let kept = null; // on a phone: open or folded, as the student left it during this visit
 export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { // reader: someone else's plan, so nothing asks to be filled in
   // all: no fold on a phone
@@ -229,10 +237,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
       blank.length > 0 && h('p.reqs-blank', reader ? `${andList(blank.map(termLabel))} ${blank.length > 1 ? 'are' : 'is'} not entered, so the units taken may be higher.` : headline.text),
       news.length > 0 && h('div.reqs-news', { role: 'note' }, icon('warn'), h('div', h('p', h('strong', news[0])), h('ul', news.slice(1).map((t) => h('li', t))), h('p', 'Your courses are as you left them. What is still needed is counted by the new rules. ', h('button.btn.link', { type: 'button', onClick: () => { stamp(); last = null; refresh(); } }, 'Got it')))),
       notes.filter((n) => n.fresh).map((n) => h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', h('strong', `${n.title}. `), n.text, ' ', h('a', { href: n.url, target: '_blank', rel: 'noopener' }, 'Read the rule'), '.'))),
-      olderRules(s.profile.start) && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `These are the rules of the ${olderRules(s.profile.start)} Bulletin. Yours may differ, so check `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'the newest one'), '.')),
-      !olderRules(s.profile.start) && !ruleNews.changed.length && ruleNews.at && clock() - Date.parse(ruleNews.at) > RULES_OLD && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `We last compared these rules with Yale’s pages on ${date(ruleNews.at, { month: 'long', day: 'numeric', year: 'numeric' })}. Check `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'the Bulletin'), ' for newer ones.')),
-      ruleNews.more && !ruleNews.changed.length && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `Yale has changed what it says about the degree since ${date(ruleNews.more.since, { month: 'long', day: 'numeric', year: 'numeric' })}, and this list does not know of it yet. Check `, h('a', { href: ruleNews.more.see, target: '_blank', rel: 'noopener' }, 'the Bulletin'), ' or ask the registrar.')),
-      ruleNews.changed.length > 0 && h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', `Yale no longer words ${ruleNews.changed.length === 1 ? 'this rule' : 'these rules'} the way we know ${ruleNews.changed.length === 1 ? 'it' : 'them'}: ${ruleNews.changed.map((x) => x.what).join('; ')}. Check `, h('a', { href: ruleNews.changed[0].see, target: '_blank', rel: 'noopener' }, ruleNews.changed[0].page), ' or ask the registrar.')),
+      ruleNotes(s.profile.start).map(([text, see, page, tail]) => h('p.reqs-news', { role: 'note' }, icon('warn'), h('span', text, ' Check ', h('a', { href: see, target: '_blank', rel: 'noopener' }, page), tail))),
       h('details.reqs-limits', { open: fold, onToggle: (e) => { const el_ = e.currentTarget; if (el_.open && !fold) el_.scrollIntoView({ block: 'nearest' }); fold = el_.open; } }, h('summary', { 'data-f': 'req|more' }, h('span', 'Unit limits'), icon('down')),
           h('ul.reqs-rules', limits.map(ruleRow), notes.filter((n) => !n.fresh).map((n) => h('li', h('p', h('strong', n.title)), h('p', n.text))))), // beside the total, where one looks for how much is allowed
       h('div.reqs-body', h('ul', list),

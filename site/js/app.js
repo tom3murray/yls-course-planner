@@ -91,21 +91,22 @@ async function route(again) {
     const to = el.querySelector('h1') ?? main; to.tabIndex = -1; to.focus({ preventScroll: true });
     if (turned) announce(`${root.dataset.space === 'long' ? 'Long term' : D.nextTerm.label} pages.`);
   }
-  restore(back, my); aged();
+  restore(back, my); aged(); if (again) recount();
   idle(() => { if (Object.hasOwn(LIKELY, name)) LIKELY[name].forEach(ahead); });
 }
 // How old the list is, in one line above the page, once that is worth saying (components/age.js). A wrong clock that it finds out about draws the page again.
 const aged = () => import('./components/age.js').then((m) => m.showAge(D, main)).then((wrong) => wrong && (inUse() ? warn('The clock of this device is wrong.', ' Reload the page to see the right dates.', 'Reload', () => location.reload()) : route(true))).catch((e) => console.warn(e));
 const ahead = (name) => { if (!navigator.connection?.saveData) ROUTES[name]().catch(() => {}); };
 
-// How many changes to the student's own classes they have not seen yet, on the Catalog changes tab.
+// How many changes to the student's own classes they have not seen yet, on the Catalog changes tab. recount: a page that is drawn again, with a newer list or on another day, counts them again.
+let recount = () => {};
 function badge() {
   const tab = document.querySelector('[data-nav=changes]'); let last = 0;
   const count = async () => {
     const my = ++last, n = await (await import('./lib/changes.js')).newForMe(D, store); if (my !== last) return;
     tab.querySelector('.badge')?.remove(); if (n) tab.append(h('span.badge', String(n), h('span.sr-only', ' new for you')));
   };
-  store.subscribe((_, what) => { if (/schedule|changes|plan|undo|import|other tab/.test(what)) count(); }); count();
+  recount = count; store.subscribe((_, what) => { if (/schedule|changes|plan|undo|import|other tab/.test(what)) count(); }); count();
 }
 
 // Evaluations the student imported into this browser. Never blocks the first screen.
