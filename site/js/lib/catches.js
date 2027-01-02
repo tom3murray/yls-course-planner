@@ -1,6 +1,6 @@
 // THE ONE PLACE that says what speaks against a class of the coming term for this student. Every page asks here, so that no page is silent about what another one says,
 // and nothing comes up only after a class was added. Each catch has one short wording. Pure, no DOM. It is loaded after the first screen.
-import { sayAll, ENROLL, inMap, wayWord, andList, seasonOf, termLabel, yaleDay } from './format.js';
+import { sayAll, ENROLL, inMap, wayWord, andList, doubtsOf, UNREAD, seasonOf, termLabel, yaleDay } from './format.js';
 import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, preNote, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
@@ -46,8 +46,8 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   const far = walkTo(o, rest.filter((x) => !c.includes(x)), (x) => (x === o && html) || descNow(o.t)?.[x.crn]);
   return [
     twin && twin !== swap && { k: 'twin', text: 'Another section is on your schedule' },
-    o.dif?.includes('mixed') && { k: 'mixed', soft: true, text: 'The name of this class may belong to another course, so check it on YLS:Courses' },
-    o.dif?.some((x) => x !== 'mixed') && { k: 'differs', soft: true, text: `YLS:Courses now shows a different ${andList(o.dif.filter((x) => x !== 'mixed'))}, so check it there` },
+    ...doubtsOf(o).map((text) => ({ k: 'differs', soft: true, text })),
+    all.some((x) => x.unk?.length) && { k: 'unk', soft: true, text: UNREAD },
     c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
     ...[way && way.k !== 'limited' && way],
     state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },

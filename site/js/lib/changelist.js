@@ -1,14 +1,14 @@
 // How the Catalog changes tab divides and words its list. Apart from lib/changes.js, which the first page loads too.
 import { latestAt } from './changes.js';
-import { clock, termLabel } from './format.js';
+import { clock, doubtsOf, termLabel } from './format.js';
 import { lineOf, wholeOf } from './filters.js';
 import { ROOM, canonical, clinicName, isTucked, roomOf, titleOf, whereIn } from './planops.js';
 import { isAway, picksOf, schedLabel, shownScheds } from './store.js';
 
-/** What of the student's this page looks after, by name: { scheds: how many have classes, classes, plan, absent }, each a list of { g, title, o?, t?: the term planned }. classes: on any schedule. plan: planned from next term on or on Want to take, and offered next term. absent: the same, not offered then. A clinic is one class, and a course stands once. */
+/** What of the student's this page looks after, by name: { scheds: how many have classes, classes, plan, absent }, each a list of { g, title, o?, t?: the term planned, doubt?: what the catalog now shows otherwise }. classes: on any schedule. plan: planned from next term on or on Want to take, and offered next term. absent: the same, not offered then. A clinic is one class, and a course stands once. */
 export function watched(s, D) {
   const t = D.next, all = shownScheds(t, s).filter((i) => picksOf(t, i, s).length), picks = [...new Set(all.flatMap((i) => picksOf(t, i, s)))].map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean);
-  const classes = [...new Set(picks.map((o) => (picks.includes(lineOf(o, D)) ? lineOf(o, D) : o)))].map((o) => ({ g: o.g, o, title: picks.some((x) => x !== o && lineOf(x, D) === o) ? wholeOf(o, D).title : o.title }));
+  const classes = [...new Set(picks.map((o) => (picks.includes(lineOf(o, D)) ? lineOf(o, D) : o)))].map((o) => ({ g: o.g, o, title: picks.some((x) => x !== o && lineOf(x, D) === o) ? wholeOf(o, D).title : o.title, doubt: doubtsOf(o)[0] ?? picks.filter((x) => x !== o && lineOf(x, D) === o).flatMap(doubtsOf)[0] }));
   const twice = (x) => classes.some((y) => y !== x && y.title === x.title); for (const x of classes) if (twice(x) && x.o.prof?.length) x.by = x.o.prof.join(' and ');
   const had = new Set(picks.map((o) => canonical(o.g, D))), plan = [], absent = [];
   for (const [l, when] of [...Object.keys(s.plan).filter((x) => x >= t && !isAway(s, x)).sort().map((x) => [s.plan[x], x]), [roomOf(s, D)]]) for (const e of l) {
@@ -31,6 +31,7 @@ const span = (since, until) => (!until ? `since ${since}` : until === since ? `o
 export function answer(has, mine, since, until = '') {
   const at = (sched, plan, wait) => [sched && `on your ${has.scheds > 1 ? 'schedules' : 'schedule'}`, wait && 'on your waitlist', plan && 'in your plan'].filter(Boolean).join(mine.length ? ' and ' : ' or '), here = mine.filter((w) => /pick|section/.test(w)).length, wait = mine.filter((w) => w === 'wait').length;
   const nothing = () => `Nothing ${at(has.classes.length, has.plan.length + has.absent.length)}`;
+  if (!mine.length && has.classes.some((x) => x.doubt)) return `A class on your ${has.scheds > 1 ? 'schedules' : 'schedule'} may have changed`;
   return mine.length ? `${mine.length} change${mine.length > 1 ? 's' : ''} ${at(here, here + wait < mine.length, wait)} ${span(since, until)}` : until ? `${nothing()} changed ${span(since, until)}` : `${nothing()} has changed since ${since}`;
 }
 

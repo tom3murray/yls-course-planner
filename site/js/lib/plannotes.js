@@ -35,7 +35,7 @@ export function cardNotes(e, term, state, D) {
   const w = paper && term >= D.next && paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }), said = w && ['no', 'some'].includes(w.v); if (said) out.push({ text: w.short });
   const rep = repeats(as, state, D); if (rep) out.push({ text: REPEATS(rep) });
   const on = dependsOn(e, term, state, D), asks = on?.k === 'in' && !(P.isFieldwork(e, term, D) && !P.partners(e, term, D, list).length) ? on.text ? [{ text: on.text, clash: !!on.late }] : [] : !said && paper && !few ? [{ text: askPaper(e.tag) }] : [];
-  if (term <= D.next) return [...out, ...says.filter((x) => ['clash', 'two'].includes(x.k)).map((x) => ({ ...x, clash: true })), ...(c && only ? [] : asks), ...says.filter((x) => ['pre', 'exam', 'noexp'].includes(x.k))].map(({ text, clash }) => ({ text, clash }));
+  if (term <= D.next) return [...out, ...says.filter((x) => ['clash', 'two'].includes(x.k)).map((x) => ({ ...x, clash: true })), ...says.filter((x) => x.k === 'differs'), ...(c && only ? [] : asks), ...says.filter((x) => ['pre', 'exam', 'noexp', 'unk'].includes(x.k))].map(({ text, clash }) => ({ text, clash }));
   const rare = !c && P.unsureIn(e.g, term, D, state), pre = preNote(as, state, D), met = metTogether(e, term, list, D); if (rare) out.push({ text: rare.short }); if (pre) out.push({ text: pre, clash: true }); if (met) out.push({ text: met.short, clash: true });
   return [...out, ...asks];
 }
