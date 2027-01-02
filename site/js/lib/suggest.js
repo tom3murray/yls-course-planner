@@ -257,7 +257,7 @@ function report({ s, l }, ctx) {
   for (const x of l) for (const o of x.os) {
     if (/fieldwork/i.test(o.title) && os.includes(otherHalf(o, D))) continue;
     const against = catchesOf(o, { D, state: own }), kept = x.role === 'kept', has = (k) => against.find((y) => y.k === k); if (has('ccc')) first.add(has('ccc').text); if (kept) continue;
-    const way = wayOf(o, { D, state }); if (way && way.k !== 'limited') tell(o, way.text); else if (o.en === 'limited') tell(o, c.closed ? 'Limited seats, and bidding is over' : 'Limited seats, filled mostly by your rank in bidding'); else if (needsAsking(o) && !way) tell(o, 'Limited seats');
+    const way = wayOf(o, { D, state }); if (way && way.k !== 'limited') tell(o, way.text); else if (o.en === 'limited') tell(o, c.closed ? 'Limited seats, and bidding is over' : 'Limited seats'); else if (needsAsking(o) && !way) tell(o, 'Limited seats');
     if (way?.k !== 'only') for (const y of against) if (['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
   }
   const doubt = l.filter((x) => unsure(x, ctx)), sure = s.lo - riskOf(l, ctx);

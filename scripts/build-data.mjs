@@ -17,6 +17,7 @@ import { firstTerms } from './firstterm.mjs';
 import { readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
 import { tagOf } from './labels.mjs';
+import { ownDates } from './owndates.mjs';
 import { catalogOf, LINK } from '../scraper/terms.mjs';
 import { FIELDS, isOver } from '../scraper/judge.mjs';
 import { termOver, useDates } from '../site/js/lib/dates.js';
@@ -66,12 +67,13 @@ const offerings = [], groups = new Map(), profs = new Map();
 for (const r of raws) {
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [];
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
       gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...(odd.includes('requirements') ? { unk: ['exp', 'pr', 'ccc'] } : {}),
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
+      ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description
       ...(c.hidden ? { hid: 1 } : {}), ...(c.wlOpen ? { wl: 1 } : {}), 
       ...(e && e.start > '2000' ? { ex: { k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
     };

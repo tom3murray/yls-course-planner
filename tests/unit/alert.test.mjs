@@ -88,5 +88,5 @@ test('the links to evaluations: any answer is enough, and only a look at them cl
 });
 test('who is told, and everything else that is wrong is in the same text', () => {
   assert.deepEqual(names('ann, @ben  cat-2;'), ['ann', 'ben', 'cat-2']); assert.deepEqual(names(undefined), []); assert.deepEqual(names('a@yale.edu <x>'), []);
-  const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a degree rule\.\*\*[^]*Also: The dates of the coming term/);
+  const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a rule\.\*\*[^]*Also: The dates of the coming term/);
 });
