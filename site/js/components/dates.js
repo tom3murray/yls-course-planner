@@ -18,11 +18,13 @@ const REQ_KEYS = [['crim', 'Criminal Law and Administration'], ['pr', 'Professio
 // p: {start, grad, joint, transfer, away, credit, visits}. visits: the terms at another law school, each with one entry for its units; without it they stay as they are. Fills in the required first-term courses. Returns undo.
 export function saveDates({ D, store }, { visits, ...p }) {
   const new_ = (visits ?? []).filter((t) => !P.isVisit(store.get(), t)), over = visits ? Object.keys(store.get().plan).filter((t) => P.isVisit(store.get(), t) && !visits.includes(t)) : [];
-  const gone = [...(p.away ?? []).filter((t) => !store.isAway(store.get(), t)), ...new_].filter((t) => t > D.next), change = (s) => {
-    keepDates(s); const first = s.profile.start; // the other versions of the plan keep their own
+  const gone = [...(p.away ?? []).filter((t) => !store.isAway(store.get(), t)), ...new_].filter((t) => t > D.next), leave = (s) => {
     for (const t of over) edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.kind !== 'visit')); });
-    for (const t of gone) for (const e of [...(s.plan[t] ?? [])]) { edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
+    for (const t of gone) for (const e of [...(s.plan[t] ?? [])].filter((x) => !x.g || P.startOf(s, x.g, t, D) !== D.next)) { /* the second term of a course that starts next semester stays, with the warning that one is away */ edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
     for (const t of new_) edit(s, t, D, (l) => { l.push({ g: null, custom: P.KINDS.visit, u: RULES.min, kind: 'visit' }); });
+  }, change = (s) => {
+    keepDates(s); const first = s.profile.start; // the other versions of the plan keep their own
+    (gone.length ? P.together(D, leave, edit) : leave)(s); // before the dates change: a term away shows nothing, and the other half of a yearlong course would go with it
     const was = P.isTransfer(s), old = s.profile.start, had = s.plan[old];
     if (old && old !== p.start && (P.isPrefill(old, had) || (!was && had?.every((e) => !e.crn && !e.tag && [...P.requiredOf(old), ...P.eitherOf(old)].includes(e.g))))) delete s.plan[old]; // the assigned courses of a year that was chosen by mistake, with the answer to "Criminal Law or Torts"
     s.profile = { ...s.profile, joint: false, transfer: false, away: [], solo: undefined, ...p }; if (!s.profile.solo) delete s.profile.solo;
@@ -33,7 +35,7 @@ export function saveDates({ D, store }, { visits, ...p }) {
     if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.assignedEver().has(e.g) && !(t === old && !e.crn && P.requiredOf(old).includes(e.g))); if (!x[t].length) delete x[t]; }
     if (!p.transfer && firstOf(p.start) && !stillListing(p.start) && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
   };
-  return store.update('dates', gone.length ? P.together(D, change, edit) : change);
+  return store.update('dates', change);
 }
 
 /** " But you need 1 more term at the Law School to graduate.", when these dates hold too few of the six terms. */
@@ -103,7 +105,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     const mine = () => P.roomOf(store.get(), D).filter((e, _, l) => !P.isTucked(e, l, D)).map((e) => P.clinicName(P.titleOf(e, D))), had = mine(), paper = () => { const i = !first && audit(store.get(), D).items.find((x) => x.id === 'writingdeadline'); return i && i.status !== 'done' ? i : null; }, due = paper();
     close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: left, credit: c, visits, ...(joint && spare && { solo: spare }) }), moved = mine().filter((x) => !had.includes(x)), now = paper();
     const few = tooFewTerms(store.get(), D), kept = `${moved.length ? ` ${andList(moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more`] : moved)} ${moved.length > 1 ? 'are' : 'is'} now in ${P.ROOM}.` : ''}${few ? few : paperMoved(due, now, joint)}`;
-    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.${few}` : fresh.length && !joint ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${kept}` : anew.length ? `${andList(anew.map(termLabel))} ${anew.length > 1 ? 'are' : 'is'} at another law school, if the dean agrees.${kept}` : `Dates saved.${kept}`, { label: 'Undo', onClick: undo }); onDone?.();
+    toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.${few}` : fresh.length && !joint && !fresh.some((t) => store.get().plan[t]?.length) ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${kept}` : anew.length ? `${andList(anew.map(termLabel))} ${anew.length > 1 ? 'are' : 'is'} at another law school, if the dean agrees.${kept}` : `Dates saved.${kept}`, { label: 'Undo', onClick: undo }); onDone?.();
   } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(!on).findIndex((x) => x.start === start); transfer = on; spare = null; if (on) credit.open = true;
     if (start) { const x = classCards(on)[i < 0 ? 1 : i]; start = x.off ? null : x.start; if (start) grad = usual(); } draw();
