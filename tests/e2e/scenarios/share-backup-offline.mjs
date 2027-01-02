@@ -204,10 +204,10 @@ export default {
     for (const [term, x] of Object.entries(want.sched)) { const { g, c, ...rest } = got?.sched?.[term] ?? {}; assert.deepEqual(rest, x, `sched.${term} restored`); }
     for (const k of ['profile', 'interest', 'notes', 'plan']) for (const [kk, v] of Object.entries(want[k])) assert.deepEqual(got?.[k]?.[kk], v, `${k}.${kk} restored`);
   },
-  async 'a device link and a backup whose semester is over still load, as what was taken'(t) {
+  async 'a device link and a backup whose semester is over still load, as what is to be confirmed'(t) {
     const state = { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [plainClass.crn] }], g: { [plainClass.crn]: plainClass.g } } } }, link = 'data/' + await encodeShare({ kind: 'backup', state });
     for (const n of [1, 8]) {
-      const s = await t.open({ width: n > 1 ? 390 : 1280, height: 844 }), p = s.page; await inLater(s, n, 8); await s.goto(link); assert.match(await mainText(p), /In your link\s+1 course taken\./); await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor();
+      const s = await t.open({ width: n > 1 ? 390 : 1280, height: 844 }), p = s.page; await inLater(s, n, 8); await s.goto(link); assert.match(await mainText(p), /In your link\s+1 course not confirmed\./); await p.getByRole('button', { name: 'Load it on this device' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor();
       const now = await stateOf(p); assert.deepEqual(now.sched[next].list[0].picks, [plainClass.crn]); assert.equal(now.plan[next][0].crn, plainClass.crn); assert.equal(now.sched[next].done, 1); assert.deepEqual(s.problems, []); await s.close();
     }
     const s = await t.open(), p = s.page; await s.goto('data'); const put = (text) => p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
@@ -239,7 +239,18 @@ export default {
   async 'a small change to a loaded copy is kept too when a later copy takes its place'(t) {
     const one = seeded(), two = seeded(), at = Date.now() - 36e5; two.notes['federal-courts'] = 'later'; const s = await t.open({ state: { v: 1, notes: { evidence: 'only here' } } }), p = s.page, load = async (state, x) => { await t.nav(p, 'data/' + await encodeShare({ kind: 'backup', state, at: x })); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.getByRole('link', { name: 'Open my plan' }).waitFor(); };
     await s.goto(); await load(one, at); await p.evaluate(() => { const k = 'yls-planner.v1', x = JSON.parse(localStorage.getItem(k)); x.prefs = { ...x.prefs, mine: 'small' }; localStorage.setItem(k, JSON.stringify(x)); }); await p.reload(); await t.ready(p);
-    await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).click(); await p.waitForTimeout(200); const now = await stateOf(p); assert.equal(now.prefs.mine, 'small'); assert.deepEqual(now.notes, one.notes); assert.deepEqual(s.problems, []);
+    await load(two, at + 1000); await p.reload(); await t.ready(p); await p.getByRole('button', { name: 'Bring it back' }).first().click(); await p.waitForTimeout(200); const now = await stateOf(p); assert.equal(now.prefs.mine, 'small'); assert.deepEqual(now.notes, one.notes); assert.deepEqual(s.problems, []);
+  },
+  async 'after two different backups, both of what was here are offered, and the student’s own work is never the one that goes'(t) {
+    const own = { v: 1, notes: { evidence: 'only here' } }, one = { ...seeded(), notes: { torts: 'one' } }, two = { ...seeded(), notes: { property: 'two' } }, three = { ...seeded(), notes: { contracts: 'three' } }, s = await t.open({ state: own }), p = s.page, back = p.getByRole('button', { name: 'Bring it back' }), notes = async () => (await stateOf(p)).notes;
+    const load = async (state) => { await p.setInputFiles('input[aria-label="Backup file"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(makeBackup(state)) }); await p.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await p.waitForTimeout(250); };
+    await s.goto('data'); await load(one); assert.equal(await back.count(), 1); await load(two); assert.equal(await back.count(), 2); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + 'kept.png', fullPage: true }); await load(three); assert.equal(await back.count(), 2);
+    await back.nth(1).click(); await p.waitForTimeout(250); assert.deepEqual(await notes(), own.notes); assert.equal(await back.count(), 2); await back.first().click(); await p.waitForTimeout(250); assert.deepEqual(await notes(), three.notes); await p.reload(); await t.ready(p); await back.first().click(); await p.waitForTimeout(250); assert.deepEqual(await notes(), own.notes); assert.deepEqual(s.problems, []);
+  },
+  async 'the question about a link stays when a newer course list arrives'(t) {
+    const s = await t.open(), p = s.page; await p.route('**/next.json?now', async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, json: { ...(await x.json()), builtAt: '2030-01-01T00:00:00Z' } }); });
+    await s.goto('data/' + await encodeShare({ kind: 'backup', state: seeded() })); const ask = p.getByRole('button', { name: 'Load it on this device' }); await ask.waitFor(); await p.waitForTimeout(1500);
+    const asked = p.waitForResponse(/next\.json\?now/); await p.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 1e6; document.dispatchEvent(new Event('visibilitychange')); }); await asked; await p.waitForTimeout(1500); await ask.click(); await p.getByRole('link', { name: 'Open my schedule' }).waitFor(); assert.deepEqual((await stateOf(p)).notes, seeded().notes);
   },
   async 'a page that may not save still shows the plan of a later version'(t) {
     const later = seeded(); later.v = 2; delete later.prefs?.degree; const s = await t.open({ state: later }); await s.goto('plan'); assert.match(await mainText(s.page), /requirements/i); assert.equal((await stateOf(s.page)).v, 2); assert.deepEqual(s.problems, []);

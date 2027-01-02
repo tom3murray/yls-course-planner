@@ -12,21 +12,27 @@ import { moveBox, saveFile } from '../components/share.js';
 const n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 /** What a saved state holds, in words a student can check: "4 classes for Spring 2027, 5 courses taken, 6 planned, 1 note". '' only when there is nothing of theirs in it. */
 export function holds(s, D) {
-  const over = (t) => t < D.next || !!s.sched[t]?.done, count = (l, t) => l.filter((e) => !e.ask && !isTucked(e, l, D) && !(e.g && startOf(s, e.g, t, D))).length, sum = (f) => Object.entries(s.plan).reduce((k, [t, l]) => k + (f(t) ? count(l, t) : 0), 0); // a yearlong course is one
+  const over = (t) => t < D.next || !!s.sched[t]?.done, count = (l, t, ask) => l.filter((e) => !e.ask === !ask && !isTucked(e, l, D) && !(e.g && startOf(s, e.g, t, D))).length, sum = (f, ask) => Object.entries(s.plan).reduce((k, [t, l]) => k + (f(t) ? count(l, t, ask) : 0), 0); // a yearlong course is one
   const classes = [...new Set([D.next, ...Object.keys(s.sched)])].filter((t) => !s.sched[t]?.done).sort().map((t) => { // a copy from a newer course list may have a later semester
     const lists = (s.sched[t]?.list ?? []).filter((l) => l.picks.length), crns = [...new Set(lists.flatMap((l) => l.picks))], known = crns.map((c) => D.offering.get(`${t}-${c}`)).filter(Boolean), picks = totals(known).count + crns.length - known.length;
     return picks && `${n(picks, 'class', 'classes')} for ${termLabel(t)}${lists.length > 1 ? ` in ${lists.length} schedules` : ''}`; });
-  const taken = sum(over), later = sum((t) => t > D.next && !over(t)), room = courseCount(roomOf(s, D), D), notes = Object.keys(s.notes).length, p = s.profile, some = (o) => Object.keys(o ?? {}).length > 0;
-  const main = [...classes, taken && `${n(taken, 'course')} taken`, later && `${n(later, 'course')} planned for later`, room && `${n(room, 'course')} on “${ROOM}”`, s.plans?.list.length > 1 && `${s.plans.list.length} plans`, notes && n(notes, 'note')].filter(Boolean);
+  const taken = sum(over), open = sum(over, true), later = sum((t) => t > D.next && !over(t)), room = courseCount(roomOf(s, D), D), notes = Object.keys(s.notes).length, p = s.profile, some = (o) => Object.keys(o ?? {}).length > 0;
+  const main = [...classes, taken && `${n(taken, 'course')} taken`, open && `${n(open, 'course')} not confirmed`, later && `${n(later, 'course')} planned for later`, room && `${n(room, 'course')} on “${ROOM}”`, s.plans?.list.length > 1 && `${s.plans.list.length} plans`, notes && n(notes, 'note')].filter(Boolean);
   const small = () => [s.plan[D.next]?.length && `your plan for ${termLabel(D.next)}`, p.start && 'your class year', some(p.credit) && 'the units you finished earlier', p.away?.length && 'your terms away', Object.values(s.bids).some((b) => some(b.status)) && 'your answers on seats', (some(s.interest) || some(s.prefs.blackletter)) && 'your marks on courses'].filter(Boolean); // said only when there is nothing else
   return (main.length ? main : small()).join(', ');
 }
 /** Is there anything at all in it, also what this page has no words for? */
 const isBlank = (s, store) => JSON.stringify(s) === JSON.stringify(store.migrate({ v: 1 }));
-// What was here before something else was loaded. It stays in this browser until it is brought back or everything is deleted. safe: what is here now is to the last detail a copy from elsewhere, and the new one has all of it, so the older work that it replaced is worth more.
+// What was here before something else was loaded: the last two, newest first. They stay in this browser until they are brought back or everything is deleted. safe: what is here now is to the last detail a copy from elsewhere, and the new one has all of it, so it is not kept. Of three, the one that goes is a copy from elsewhere (`copy`), for the student's own work is nowhere else.
 const BEFORE = 'yls-planner.before';
-const keepNow = (store, safe) => { try { if (safe && before()) return true; const old = localStorage.getItem(BEFORE); localStorage.setItem(BEFORE, makeBackup(store.get(), new Date(), changedAt())); try { if (old) localStorage.setItem(BEFORE + '.old', old); } catch { /* no room for a second one */ } return true; } catch { return false; } };
-const before = () => { try { const b = readBackup(localStorage.getItem(BEFORE) ?? ''); return b?.state ? b : null; } catch { return null; } };
+const PLACES = [BEFORE, BEFORE + '.old'], texts = () => PLACES.map((k) => { try { return localStorage.getItem(k); } catch { return null; } });
+const putTexts = (l) => PLACES.forEach((k, i) => (l[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, l[i])));
+const befores = () => texts().flatMap((text) => { const b = readBackup(text ?? ''); return b?.state ? [{ ...b, text, copy: JSON.parse(text).copy }] : []; });
+/** back: the text of the one that is being brought back, which needs no place any more. */
+const keepNow = (store, safe, back) => { const was = texts(); try {
+  let l = befores().filter((b) => b.text !== back); if (safe && l.length) { putTexts(l.map((b) => b.text)); return true; }
+  const now = JSON.stringify({ ...JSON.parse(makeBackup(store.get(), new Date(), changedAt())), ...(untouched() && { copy: 1 }) }); l = [{ text: now }, ...l]; if (l.length > 2) l.splice(l.findIndex((b, i) => i && b.copy) > 0 ? l.findIndex((b, i) => i && b.copy) : 2, 1);
+  try { putTexts(l.map((b) => b.text)); } catch { putTexts([null, null]); localStorage.setItem(BEFORE, now); } return true; } catch { try { putTexts([null, null]); putTexts(was); } catch { /* as it was, as far as there is room */ } return false; } };
 /** "January 1, 3:12 PM", on this device's clock. */
 const moment = (at) => new Date(at).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }).replace(' at ', ', ');
 const few = (l) => andList(l.length > 8 ? [...l.slice(0, 7), `${l.length - 7} more`] : l);
@@ -55,23 +61,23 @@ export function downloadBackup(store) { saveFile(`yls-planner-backup-${dayIn(new
 
 export async function mount(el, { D, store, params }) {
   const coming = params[0] && params[0] !== 'backup', data = coming ? await decodeShare(params[0]) : null; if (coming && data?.kind !== 'newer') history.replaceState(history.state, '', '#/data'); // the private link does not stay in the address or the history, unless a reload is to open it
-  await nameAll(D, [data?.state, store.get(), before()?.state].flatMap((s) => (s ? idsOf(store.migrate(s)) : []))); // a copy may be older than the catalog
+  await nameAll(D, [data?.state, store.get(), ...befores().map((b) => b.state)].flatMap((s) => (s ? idsOf(store.migrate(s)) : []))); // a copy may be older than the catalog
   const title = h('h1'), incoming = h('div'), restoreSlot = h('div'), moveSlot = h('div', { role: 'status' }), wipeSlot = h('div'), kept = h('section'), rest = h('div');
   const name = (text) => { title.textContent = text ?? 'New device or backup'; document.title = `${title.textContent} · YLS Course Planner`; for (const x of rest.children) x.hidden = !!text && x !== kept; if (!text) { mountIn(incoming); drawMove(); } }; // text: a link has arrived, and nothing else asks for attention
   const say = (slot, text) => mountIn(slot, h('p.tag.warn.data-wrap', { role: 'alert' }, text));
 
   const ready = (raw) => today(store.migrate(raw), D), newer = (what) => `${what} was made with a newer version of this site. Nothing has changed here. Reload this page, then try again.`;
   function drawKept() {
-    const b = before(), old = b && ready(b.state), has = b && holds(old, D);
-    mountIn(kept, has && [h('h2', 'What was here before'), h('p', `Kept on this device since ${dayOf(b.saved) || 'you loaded something else'}: ${has}. Bringing it back puts it in place of what is here now, which is then kept the same way.`),
-      h('button.btn', { type: 'button', onClick: () => { load(old, 'This is what was here before.', b.at, { back: true }); name(); title.tabIndex = -1; title.focus({ preventScroll: true }); } }, 'Bring it back')]);
+    const l = befores().map((b) => ({ ...b, old: ready(b.state) })).map((b) => ({ ...b, has: holds(b.old, D) })).filter((b) => b.has);
+    mountIn(kept, l.length > 0 && [h('h2', 'What was here before'), l.map((b, i) => [h('p', i > 0 && { style: { marginTop: 'var(--s4)' } }, `Kept on this device since ${(l.length > 1 ? moment(Date.parse(b.saved)) : dayOf(b.saved)) || 'you loaded something else'}: ${b.has}.${i ? '' : ` Bringing ${l.length > 1 ? 'one' : 'it'} back puts it in place of what is here now, which is then kept the same way.`}`),
+      h('button.btn', { type: 'button', ...(l.length > 1 && { 'aria-label': `Bring it back, kept since ${moment(Date.parse(b.saved))}` }), onClick: () => { load(b.old, 'This is what was here before.', b.at, { back: b.text }); name(); title.tabIndex = -1; title.focus({ preventScroll: true }); } }, 'Bring it back')])]);
   }
   function load(state, said, at, { back, safe } = {}) { // at: when it was last changed. back: it was here before, so it is no copy from elsewhere. safe: see keepNow. false when it could not keep what is here, and then nothing changes
     if (store.get().v > 1) { toast(newer('What is saved on this device')); return false; }
-    const had = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, was = had(BEFORE), mine = holds(store.get(), D);
-    if ((mine || Object.keys(store.get().bids).length) && !keepNow(store, safe)) { toast('This browser has no room to keep what is here now. Download a backup first.'); return false; }
+    const had = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, was = texts(), mine = holds(store.get(), D);
+    if ((mine || Object.keys(store.get().bids).length) && !keepNow(store, safe, back)) { toast('This browser has no room to keep what is here now. Download a backup first.'); return false; }
     const copies = had('yls-planner.copied'), then = changedAt(), undo = store.replaceAll(state); setChanged(at); back ? dropCopy('got') : markCopy('got'); drawKept(); drawMove();
-    toast(said, { label: 'Undo', onClick: () => { undo(); setChanged(then); try { copies === null ? localStorage.removeItem('yls-planner.copied') : localStorage.setItem('yls-planner.copied', copies); } catch {} name(); try { was === null ? localStorage.removeItem(BEFORE) : localStorage.setItem(BEFORE, was); } catch {} drawKept(); } });
+    toast(said, { label: 'Undo', onClick: () => { undo(); setChanged(then); try { copies === null ? localStorage.removeItem('yls-planner.copied') : localStorage.setItem('yls-planner.copied', copies); } catch {} name(); try { putTexts(was); } catch {} drawKept(); } });
   }
   // The same question for a link and for a file: which copy is newer, and what only one of them has. The main button is the one that costs nothing.
   function offer(slot, { state: raw, at, saved }, from, after, loaded) {
@@ -108,7 +114,7 @@ export async function mount(el, { D, store, params }) {
     kept,
     h('section', backup, fileText,
       h('div.row', h('button.btn', { type: 'button', onClick: () => { downloadBackup(store); drawMove(); } }, 'Download backup'), h('button.btn', { type: 'button', onClick: () => file.click() }, 'Load a backup')), file, restoreSlot),
-    h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => { const all = [holds(store.get(), D) || 'everything saved here', before() && 'the copy of what was here before'].filter(Boolean).join(', and '); confirmBox(wipeSlot, h('p', `This deletes ${all}, and any evaluations. It cannot be undone.`), { text: 'Delete everything on this device', run: () => { wipe(store); } }); } }, 'Delete everything on this device')), wipeSlot); import('../components/evals.js').then((m) => rest.append(m.evalsKept())).catch(() => {});
+    h('p.data-wipe', h('button.btn.link', { type: 'button', onClick: () => { const all = [holds(store.get(), D) || 'everything saved here', befores().length > 0 && 'the copy of what was here before'].filter(Boolean).join(', and '); confirmBox(wipeSlot, h('p', `This deletes ${all}, and any evaluations. It cannot be undone.`), { text: 'Delete everything on this device', run: () => { wipe(store); } }); } }, 'Delete everything on this device')), wipeSlot); import('../components/evals.js').then((m) => rest.append(m.evalsKept())).catch(() => {});
   name(); mountIn(el, h('div.page.data', title, incoming, rest)); drawKept();
   if (!canSave()) dispatchEvent(new Event('store-full')); // app.js shows the warning, on every page
 

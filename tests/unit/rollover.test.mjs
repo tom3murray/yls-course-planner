@@ -36,7 +36,7 @@ test('a plan without any schedule never becomes taken by itself: it is asked, an
   reply([{ g: 'two' }], true); assert.deepEqual([taken(), asked()], [['d', 'two'], ['old']]); reply([{ g: 'old' }], false); assert.deepEqual([taken(), asked()], [['d', 'two'], []]); S.useCatalog(catalog(Y)); assert.deepEqual([taken(), asked()], [['d', 'two'], []]);
 });
 test('marks decide: In is the record whichever schedule was open, and the others are asked', () => {
-  begin(['21997', '22034']); S.togglePick(X, '22000', 1); S.update('x', (s) => { s.bids[X] = { status: { 21997: 'in', 22034: 'in' } }; s.sched[X].active = 1; }); assert.deepEqual(roll(), ['b', 'var']); assert.deepEqual(asked(), [], 'another schedule was an alternative'); assert.equal(S.get().sched[X].active, 0, 'its week is the one of the classes marked In');
+  begin(['21997', '22034']); S.togglePick(X, '22000', 1); S.update('x', (s) => { s.bids[X] = { status: { 21997: 'in', 22034: 'in' } }; s.sched[X].active = 1; }); assert.deepEqual(roll(), ['b', 'var']); assert.deepEqual(asked(), ['c'], 'the schedule on screen has one more, so that is asked'); assert.equal(S.get().sched[X].active, 0, 'its week is the one of the classes marked In');
 });
 test('the open schedule is empty and another is not: that one counts, and among several the student is asked', () => {
   begin(); S.togglePick(X, '22034', 1); S.togglePick(X, '22000', 1); assert.equal(S.schedOf(X).active, 0); assert.deepEqual(roll(), ['b', 'c']); assert.equal(S.get().sched[X].active, 1);
@@ -76,7 +76,7 @@ const old = (state) => { const j = JSON.parse(makeBackup(state)); delete j.forma
 test('an old backup, which has no live marks, does not bring back removed classes or merge two plans', () => {
   begin(['21997', '22034']); plan((l) => { l[0].u = 4; }); S.togglePick(X, '22034'); const f = old(S.get()); begin(); S.replaceAll(readBackup(f).state); S.update('x', (s) => N.settle(s, D)); assert.deepEqual(S.picksOf(X), ['21997']);
   const two = { ...S.blank(), profile: { start: '202603', grad: '202901', joint: false }, plan: { 202603: [{ g: 'old', crn: '10001' }], [X]: [{ g: 'var', crn: '21997', u: 4 }] }, sched: { [X]: { active: 0, list: [{ name: 'A', picks: ['21997'] }] } } };
-  two.plans = { active: 0, list: [{ name: 'One', plan: two.plan }, { name: 'Two', plan: { [X]: [{ g: 'c', crn: '22000', u: 3 }, { g: 'd' }, { custom: 'Journal', u: 1 }], [Y]: [{ g: 'later' }] } }] };
+  two.sched[X].sure = 1; two.plans = { active: 0, list: [{ name: 'One', plan: two.plan }, { name: 'Two', plan: { [X]: [{ g: 'c', crn: '22000', u: 3 }, { g: 'd' }, { custom: 'Journal', u: 1 }], [Y]: [{ g: 'later' }] } }] };
   begin(); S.replaceAll(readBackup(old(two)).state); V.setActivePlan(1); S.update('x', (s) => N.settle(s, D)); assert.deepEqual(S.picksOf(X), ['21997']); assert.deepEqual(N.readNext(S.get(), D).map((e) => e.g ?? e.custom), ['var', 'Journal']); assert.equal(S.get().plan[Y][0].g, 'later');
   V.setActivePlan(0); assert.deepEqual(S.get().plan['202603'], [{ g: 'old', crn: '10001' }]); assert.deepEqual(roll(), ['var']); assert.deepEqual(S.plansOf().list[1].plan[X].filter((e) => !e.ask).map((e) => e.g ?? e.custom), ['var'], 'a finished term is the same in every plan');
 });

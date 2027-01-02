@@ -1,6 +1,6 @@
 // The student's own data, only in this browser. Every change goes through update().
 import { inMap, nextTermCode, seasonOf, termLabel } from './format.js';
-import { termOver } from './dates.js';
+import { bidsOver, termOver } from './dates.js';
 import { assignTones } from './tones.js';
 export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
 // The shape: docs/ARCHITECTURE.md, "Saved data". v stays 1: only add optional fields, and keep every field that is not known here.
@@ -40,7 +40,7 @@ export function migrate(s) {
   b.sched = {}; for (const [t, x] of Object.entries(keep(s.sched, (v, k) => isObj(v) && isTerm(k)))) {
     const list = (Array.isArray(x.list) ? x.list : []).filter(isObj).map((l, i) => ({ ...l, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 40) : 'ABC'[i] ?? `Schedule ${i + 1}`, picks: [...new Set((Array.isArray(l.picks) ? l.picks : []).map(String))].filter((c) => /^\d{3,12}$/.test(c)), ...(l.out != null && { out: (Array.isArray(l.out) ? l.out : []).map(String).filter((c) => /^\d{3,12}$/.test(c)) }) }));
     while (list.length < 3) list.push({ name: 'ABC'[list.length], picks: [] });
-    b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.other && { other: keep(x.other, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
+    b.sched[t] = { ...x, active: Number.isInteger(x.active) && list[x.active] ? x.active : 0, list, ...(x.g && { g: keep(x.g, (v) => typeof v === 'string') }), ...(x.auto && { auto: (Array.isArray(x.auto) ? x.auto : []).map(String) }), ...(x.other && { other: keep(x.other, (v) => typeof v === 'string') }), ...(x.c && { c: keep(x.c, (v) => Number.isInteger(v) && v >= 0 && v < 8) }) };
   }
   b.bids = keep(s.bids, (v, k) => isObj(v) && isTerm(k));
   const list = []; for (const x of (Array.isArray(s.plans?.list) ? s.plans.list : []).filter(isObj)) { const name = freeName(planName(x.name) || (list.length ? `Plan ${list.length + 1}` : 'My plan'), list); const y = { ...x, id: freeName(planName(x.id) || name, list, 'id'), name, plan: planTerms(x.plan) }; for (const k of ['want', 'seen']) if (!isObj(y[k])) delete y[k]; list.push(y); } // id: undo finds a plan by it, also under a new name
@@ -87,15 +87,15 @@ const FIRST = '202701'; // the first term this site planned: what a saved plan h
 const enrolled = (s, t) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}, got = (i) => x.list[i].picks.filter((c) => m[c] === 'in').length, best = x.list.reduce((a, _, i) => (got(i) > got(a) ? i : a), x.active), full = x.list.flatMap((l, i) => (l.picks.length ? [i] : [])); return x.list[best].picks.length || !full.length ? best : full[0]; };
 /** Nothing says which: the open schedule is empty, and several others are not. Then all their classes are asked about. */
 const unsure = (s, t) => { const x = s.sched[t]; return !x.list[x.active].picks.length && x.list.filter((l) => l.picks.length).length > 1; };
-/** A term the site has moved on from, {took, ask}. took: its record, which is what the student entered, the classes on the schedule (those marked In, on whichever schedule, once one is) and the assigned first term.
- *  ask: what was only planned or waitlisted. It counts for nothing, and My plan asks about it. Once the term is settled (`done`), such entries carry `ask: 1`. A class that the catalog took down was canceled, so it is asked about too, under its name. What is typed in for a term that has begun settles it there and then (edit in lib/nextterm.js), so the time of the last change says nothing: it may have been a note. */
+/** A term the site has moved on from, {took, ask}. took: its record, which is what the student entered, the assigned first term, and of the schedule the classes marked In (on whichever schedule). Without such a mark it is all of them, but only if the student changed the schedule after bidding closed (`sure`): before that it says what they wanted.
+ *  ask: everything else that was planned, waitlisted, on the schedule on screen, put there by the site (`auto`), or chosen under a number that the school then gave to another course (`other`). It counts for nothing, and My plan asks about it. Once the term is settled (`done`), such entries carry `ask: 1`. A class that the catalog took down was canceled, so it is asked about too, under its name. What is typed in for a term that has begun settles it there and then (edit in lib/nextterm.js), so the time of the last change says nothing: it may have been a note. */
 export function sorted(s, t, D, plan = s.plan[t] ?? []) {
   const x = s.sched[t], picks = picksOf(t, x && enrolled(s, t), s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
   if (isAway(s, t)) return t < FIRST ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
   if (!x && (t < FIRST || (t === s.profile.start && !isTransfer(s)))) return yes(plan);
   if (x && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
   const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [], first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
-  const all = x ? scheduled(s, t, D, plan, true, [...new Set([...(got.length || !unsure(s, t) ? picks : x.list.flatMap((l) => l.picks)), ...got])]) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) out[first ? 'took' : live && canceled(e, t, D) ? 'ask' : live && (got.length || !(x && unsure(s, t))) && (got.length ? mark[e.crn] === 'in' : mark[e.crn] !== 'wait') ? 'took' : 'ask'].push(e); return out;
+  const all = x ? scheduled(s, t, D, plan, true, [...new Set([...(got.length || !unsure(s, t) ? picks : x.list.flatMap((l) => l.picks)), ...got, ...(got.length ? x.list[x.active].picks : [])])]) : plan, sure = (c) => (got.length ? mark[c] === 'in' : (t < FIRST || (x?.sure && !unsure(s, t))) && mark[c] !== 'wait' && !x.auto?.includes(c)), out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x.other?.[e.crn] ?? x.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[first || (live && !canceled(e, t, D) && sure(e.crn)) ? 'took' : 'ask'].push(e); } return out;
 }
 /** A class of a plan that is not in the list of its term any more, while the term is. Without the list of a term of long ago nothing can be said. */
 export const canceled = (e, t, D) => !!e.g && !!e.crn && D.byTerm?.get(t)?.length > 0 && !D.offering.has(`${t}-${e.crn}`);
@@ -122,7 +122,7 @@ export function finishAll(s, D, next = D.next) {
     finish(s, t, D);
   }
 }
-const sameAs = (old, id) => gidOf(old) === id || cat.group.get(id)?.was === gidOf(old); // under a new name, or one half of a course that was divided
+const isSame = (old, id, D) => { const now = D.group.get(old)?.id ?? old; return now === id || D.group.get(id)?.was === now; }, sameAs = (old, id) => isSame(old, id, cat); // under a new name, or one half of a course that was divided
 /** A finished term that the student has just emptied in My plan stays empty. */
 function cleared(was, s) { const some = (x, t) => x.plans.list.some((p) => p.plan?.[t]?.length); for (const [t, x] of Object.entries(s.sched)) if (x.done) { if (some(s, t)) delete x.none; else if (some(was, t)) x.none = 1; } }
 function tend(s) {
@@ -130,7 +130,7 @@ function tend(s) {
   for (const [t, x] of Object.entries(s.sched)) {
     if (ahead(s, t)) continue; const g = {}; for (const c of new Set(x.list.flatMap((l) => [...l.picks, ...(l.out ?? [])]))) { const id = cat.offering.get(`${t}-${c}`)?.g, was = x.g?.[c]; if (id ?? was) g[c] = id ?? was; if (id && was && !x.done && !sameAs(was, id)) (x.other ??= {})[c] ??= was; } // which course a pick was, should its class leave the catalog
     for (const c of Object.keys(x.other ?? {})) if (!g[c] || x.done || sameAs(x.other[c], g[c])) delete x.other[c]; if (x.other && !Object.keys(x.other).length) delete x.other; // other: what the student chose, where the school has since given the number to another course. The Schedule tab asks (views/next.js)
-    Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
+    Object.keys(g).length ? (x.g = g) : delete x.g; if (x.auto && !(x.auto = x.auto.filter((c) => g[c])).length) delete x.auto; assignTones(x);
   }
   finishAll(s, cat);
 }
@@ -242,11 +242,14 @@ export function takeBack(was, now, cur) { // was -> now is the change; cur is wh
   }
   return cur; // changed again since: the later edit wins
 }
+/** The terms that a change touched and whose record the site has written since. Taking that change back would spoil the record. */
+export const settledSince = (was, now, cur) => Object.keys(cur.sched).filter((t) => cur.sched[t].done && !now.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || !same(was.plans.list.map((p) => p.plan?.[t]), now.plans.list.map((p) => p.plan?.[t]))));
 /** Takes back a change, given as the state before and after it (the text of snap()). */
 export function putBack(before, after, what) {
   fresh(); const was = JSON.parse(before), now = JSON.parse(after);
   for (const t in now.sched) was.sched[t] ??= emptySched(); // a term's three schedules appear with its first pick; that is not a change to take back
-  const cur = JSON.parse(snap()), next = migrate(takeBack(was, now, cur)); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
+  const cur = JSON.parse(snap()); if (what !== 'import') for (const t of settledSince(was, now, cur)) { if (ahead(cur, t)) return tell('store-newer'); for (const k of ['sched', 'bids']) now[k][t] === undefined ? delete was[k][t] : (was[k][t] = now[k][t]); for (const p of was.plans.list) { const x = now.plans.list.find((y) => y.id === p.id)?.plan; if (x) x[t] ? ((p.plan ??= {})[t] = x[t]) : delete p.plan?.[t]; } } // the rest of it is taken back
+  const next = migrate(takeBack(was, now, cur)); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
   mem = next; commit('undo ' + what);
 }
 function change(before, after, what) {
@@ -259,10 +262,12 @@ function rewrites(was, now, but) {
   const spoils = (t) => { const old = was.plans.list.map((p) => [p.id, p.plan?.[t] ?? []]); return now.plans.list.some((p) => { const l = old.find(([id]) => id === p.id)?.[1] ?? [], x = p.plan?.[t] ?? []; return !same(l, x) && (l.length > 0 || !old.some(([, y]) => same(x, y))); }); }; // a version without the record may take it from another
   return Object.keys(was.sched).some((t) => ahead(was, t) && !but?.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || spoils(t)));
 }
+/** sure: the student changed the schedule of the coming term when bidding for it was over, so it is the one they have, not the one they wanted. */
+function chosen(what, was, s) { const t = cat?.next, l = (x) => JSON.stringify(x.sched[t]?.list.map((y) => y.picks) ?? []); if (/^(schedule|plan|units|bids)$/.test(what) && s.sched[t] && !s.sched[t].done && l(was) !== l(s) && bidsOver(t)) s.sched[t].sure = 1; }
 const ended = (text) => Object.values(JSON.parse(text).sched).filter((x) => x.done).length;
 // update('what', (s) => { mutate s }) returns undo.
 export function update(what, fn) {
-  const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); cleared(JSON.parse(before), mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
+  const reread = fresh(), before = snap(); let also; try { const was = onNext(mem), later = laterOf(mem); fn(mem); settle(mem); sync(mem); cleared(JSON.parse(before), mem); chosen(what, JSON.parse(before), mem); tend(mem); also = once(mem, was, later, what); } catch (e) { mem = migrate(JSON.parse(before)); throw e; } const after = snap();
   if (before === after) { if (reread) emit('other tab'); return () => {}; }
   if (locked() || rewrites(JSON.parse(before), norm(mem))) { mem = migrate(JSON.parse(before)); if (reread) emit('other tab'); tell('store-newer'); return () => {}; }
   const back = change(before, after, what), old = seen; back.also = also; if (what === 'term seen') hist.pop(); /* the site's own note, not a step to take back */ commit(what);

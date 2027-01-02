@@ -126,7 +126,7 @@ async function evals() {
 // takes its place; after that nothing may move under their hands, so a note offers a reload.
 let touched = false;
 for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'input']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true }); // click, input: a screen reader, dictation
-const inUse = () => touched || !!document.querySelector('dialog[open]');
+const inUse = () => touched || !!document.querySelector('dialog[open],.data-confirm');
 
 // The page could not open: its saved code may be too old for the list. The worker asks the server first next time, and an untouched page tries that once by itself.
 function failed() {

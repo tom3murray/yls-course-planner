@@ -19,7 +19,7 @@ export function writeNext(s, D, list) { // call inside store.update
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
   if (!s.plan[D.next]?.length || P.isAway(s, D.next) || s.sched[D.next]?.done) return; // done: this page has an older course list, and the term is over
-  writeNext(s, D, readNext(s, D));
+  const t = D.next, on = () => s.sched[t].list[s.sched[t].active].picks, had = s.sched[t] ? [...on()] : []; writeNext(s, D, readNext(s, D)); const more = on().filter((c) => !had.includes(c)); if (more.length) s.sched[t].auto = [...(s.sched[t].auto ?? []), ...more]; // auto: put there by the site, because the course has one class. Nobody said that they take it
 }
 export const entriesOf = (s, term, D) => (term === D.next && !P.isAway(s, term) ? readNext(s, D) : P.effectiveTerm(s, term, D).entries);
 // Electives not chosen yet hold the units of a later term. Whatever is added there, from any page, takes its units from them, and two of them in one term are one.
@@ -32,7 +32,7 @@ function hold(l, had, term, D) {
 export function edit(s, term, D, fn) {
   const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); if (term > D.next) hold(l, had, term, D);
   if (term === D.next) return writeNext(s, D, l);
-  if (term > D.next) return void (s.plan[term] = l);
+  if (term > D.next) { const gone = had.filter((e) => e.live && e.crn && !l.some((x) => x.crn === e.crn)).map((e) => e.crn), x = s.sched[term]; if (x && gone.length) x.list[x.active].picks = x.list[x.active].picks.filter((c) => !gone.includes(c)); return void (s.plan[term] = l); } // on a page with an older list, a class can be on a schedule that it does not show
   const done = s.sched[term]?.done, in_ = (x, e) => x.find((y) => !y.g && y.custom === e.custom), alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const open = (e) => !l.some((x) => same(x, e)), asks = P.askedIn(s, term, D).filter(open).map((e) => ({ ...e, ask: 1 })), rest = (p) => (p[term] ?? []).filter((e) => e.ask && open(e));
   const x = (s.sched[term] ??= schedOf(term, s)), slot = x.list[x.active], crns = l.filter((e) => e.crn && D.offering.has(`${term}-${e.crn}`)).map((e) => e.crn), held = [...crns, ...asks.map((e) => e.crn)];
