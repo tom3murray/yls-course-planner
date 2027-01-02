@@ -165,6 +165,18 @@ export const EVENTS = {
     for (const k of list) { const r = await day(w, n++ / 4, copy(), some(F[k])); assert.equal(r.outcome.cause, 'field', k); assert.deepEqual(await see(), was, k); }
     return `${list.length} kinds, none believed`;
   },
+  'real new times, and times that follow one pattern': async (w) => {
+    const spots = [['Monday', '08:10', '10:00'], ['Tuesday', '10:10', '12:00'], ['Wednesday', '13:10', '15:00'], ['Thursday', '15:10', '17:00'], ['Friday', '09:10', '11:00'], ['Monday', '12:10', '13:00'], ['Tuesday', '18:10', '20:00'], ['Wednesday', '08:35', '10:00'], ['Thursday', '12:10', '14:00']];
+    const d = copy(), some = d[T].courses.filter((c) => c.meets.length).slice(0, 9); some.forEach((c, i) => { const [day_, start, end] = spots[i]; c.meets = [{ day: day_, start, end }]; }); await day(w, 0, copy());
+    const a = await day(w, 1, d); assert.equal(a.outcome.cause, null, a.outcome.detail); for (const c of some) assert.equal(off(a, c.crn).m.length, 1); // different changes in different classes: at once
+    const hour = rows((x) => { if (some.slice(0, 5).some((c) => +c.crn === +C(x).CRN)) for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = later(m.StartTime, 60); m.EndTime = later(m.EndTime, 60); } });
+    const b = await day(w, 2, d, hour); assert.equal(b.outcome.cause, 'field'); for (const c of some.slice(0, 5)) { assert.deepEqual(off(b, c.crn).m, off(a, c.crn).m); assert.deepEqual(off(b, c.crn).dif, ['time']); } assert.equal(b.core.kept, undefined); assert.equal(off(b, some[7].crn).dif, undefined);
+    const z = await day(w, 10, d, hour); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.notDeepEqual(off(z, some[0].crn).m, off(a, some[0].crn).m); assert.equal(off(z, some[0].crn).dif, undefined); return 'nine real ones at once; five moved by an hour wait a week, and their pages say so';
+  },
+  'most of the timetable is set anew': async (w) => {
+    const hours = ['08:10', '09:10', '10:10', '12:10', '13:10', '14:10', '16:10', '18:10'], days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'], d = copy(); let n = 0; d[T].courses.forEach((c, i) => { if (!c.meets.length || i % 2) return; const h = hours[(n * 3) % 8]; c.meets = [{ day: days[n++ % 4], start: h, end: later(h, 100).slice(0, 5) }]; });
+    await day(w, 0, copy()); const a = await day(w, 1, d); assert.equal(a.outcome.cause, 'field'); assert.ok(a.core.offerings.some((o) => o.dif?.includes('time'))); const b = await day(w, 2.2, d); const late = d[T].courses.filter((c) => c.meets.length && off(b, c.crn).m.length !== c.meets.length || off(b, c.crn).dif); assert.equal(late.length, 0, b.outcome.detail); return `${n} new times, believed after a day`;
+  },
   'every exam gets one kind, length and last day': async (w) => {
     const at = (f) => { const d = copy(); d[T].exams.forEach(f); return d; }, see = async () => (await w.json(`data/raw/${T}.json`)).exams.map((e) => [e.crn, e.kind, e.end, +e.hours].join()); await day(w, 0, copy()); const was = await see(); let n = 0;
     for (const f of [(e) => { e.kind = 'SS'; e.desc = 'Self-Scheduled'; }, (e) => { if (e.start > '2000') e.end = '2027-05-20'; }, (e) => { e.hours = '3.0'; }]) { const r = await day(w, 1 + n++ / 4, at(f)); assert.equal(r.outcome.cause, 'field', String(n)); assert.deepEqual(await see(), was); }
