@@ -37,7 +37,8 @@ const past = new Set((await json('site/data/past.json').catch(() => ({ offerings
 for (const r of everything) if (r.sound && !held.includes(r.term) && !raws.includes(r) && !(past.has(r.term) && r.term < core.terms[0].code) && !core.posting?.some((p) => p.code === r.term) && r.courses.length > usual * 0.6 && !r.term.endsWith('02')) fail('terms', `${r.term} has ${r.courses.length} courses but is left out`);
 for (const t of core.terms) if (t.code.endsWith('02')) fail('terms', 'a summer term must not be a planning term');
 for (const k of ['checkedAt', 'examsCheckedAt', 'builtAt']) if (!(Date.parse(core[k]) <= Date.now() + 6e5)) fail('terms', `${k} is not a past time: ${core[k]}`);
-if (count.get(core.next) < usual * 0.35) fail('terms', `${core.next} lists too few courses to plan with`);
+// The reader waits for weeks before it believes a list that shrank so much. Refusing it here as well would stop every later update, of all terms.
+if (count.get(core.next) < usual * 0.35) { const say = `${core.next} lists too few courses to plan with`; if (count.get(core.next) < usual * 0.15) fail('terms', say); else warns.push(['terms', say]); }
 // next.json, which the first page opens with, must say exactly what core.json says about the coming term.
 {
   const first = await json('site/data/next.json'), { offerings, groups, profs, ...rest } = core, coming = offerings.filter((o) => o.t === core.next), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

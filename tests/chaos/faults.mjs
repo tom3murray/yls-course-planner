@@ -16,6 +16,21 @@ const FAULTS = {
   'no grade mode': each((x) => { C(x).GradeModeId = 0; }), 'one grade mode': each((x) => { C(x).GradeModeId = 3; }), 'one Honors limit': each((x) => { C(x).HonorsGradeLimitId = '2'; }), 'no units': each((x) => { C(x).LowUnits_New = '0.0'; }), 'units tenfold': each((x) => { C(x).LowUnits_New = String(+C(x).LowUnits_New * 10); }), 'a unit more': each((x) => { C(x).LowUnits_New = String(+C(x).LowUnits_New + 1); }),
   'no upper units': each((x) => { C(x).HighUnits_New = '0.0'; }), 'an unknown state': each((x) => { C(x).CourseStatusId = 7; }), 'listed twice': (l) => l.flatMap((x) => { const y = structuredClone(x); S(y).StringOfInstructors = 'Zed Zoe'; return [x, y]; }), 'the number of the next class': turn((x) => C(x).CRN, (x, v) => { C(x).CRN = v; }),
 };
+/** The same for the exams of the running term: on 45% and on all that have a date. */
+const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), exam = (f) => (l) => l.forEach(f), swap = (...k) => (l) => { const v = l.map((e) => k.map((x) => e[x])); l.forEach((e, i) => k.forEach((x, j) => { e[x] = v[(i + 1) % v.length][j]; })); };
+const EXAMS = {
+  'dates turn': swap('start', 'end'), 'whole exams turn': swap('kind', 'desc', 'start', 'end', 'time', 'hours'), 'a day later': exam((e) => { e.start = plus(e.start, 1); if (e.kind !== 'SS') e.end = plus(e.end, 1); }), 'a week later': exam((e) => { e.start = plus(e.start, 7); e.end = plus(e.end, 7); }), 'the year before': exam((e) => { e.start = plus(e.start, -365); e.end = plus(e.end, -365); }),
+  'an hour early': exam((e) => { e.time = hour(e.time, -1); }), 'at night': exam((e) => { e.time = hour(e.time, 12); }), 'no hour': exam((e) => { e.time = '00:00:00'; }), 'one hour for all': exam((e) => { e.time = '12:00:00'; }), 'one day for all': exam((e) => { e.start = e.end = '2027-05-05'; }), 'no date': exam((e) => { e.start = e.end = '1900-01-01'; }),
+  'no kind': exam((e) => { e.kind = e.desc = ''; }), 'no last day': exam((e) => { e.end = '1900-01-01'; }), 'the end before the start': exam((e) => { e.end = plus(e.start, -3); }), 'no exams': (l, all) => { for (const e of l) all.splice(all.indexOf(e), 1); }, 'under the next class': swap('crn'), 'under other classes': (l, all, free) => l.forEach((e, i) => { if (free[i]) e.crn = free[i]; }),
+};
+async function hitExams(name, share) {
+  const w = await world(); try {
+    await w.read(copy(), { shift: 0 }); const d = copy(), all = d[T].exams, has = new Set(all.map((e) => e.crn)), at = Math.ceil(all.length * share / 100), read = async () => (await w.json(`data/raw/${T}.json`)).exams, was = await read(); EXAMS[name](all.filter((e) => e.start > '2000').slice(0, at), all, d[T].courses.map((c) => c.crn).filter((n) => !has.has(n)));
+    const r = await w.read(d, { shift: 864e5 }); if (r.crash) return ['it crashed: ' + r.crash]; const got = new Map((await read()).map((e) => [e.crn, e])), bad = [...got.keys()].filter((n) => !was.some((e) => e.crn === n)).map((n) => `${n} has an exam`);
+    for (const e of was) { const g = got.get(e.crn); if (!g) bad.push(`${e.crn} has none`); else for (const k of ['kind', 'start', 'end', 'time']) if (g[k] !== e[k]) bad.push(`${e.crn} ${k} ${g[k]}, not ${e[k]}`); }
+    return bad.length && !r.outcome.cause ? [...bad, 'and no alert'] : bad;
+  } finally { await w.end(); }
+}
 const SAME = ['title', 'instructors', 'uLo', 'uHi', 'enroll', 'evalType', 'gradeMode', 'honors', 'meets', 'reqs', 'num', 'desc'], top = (c) => (c.uHi > c.uLo ? c.uHi : 0);
 /** On about a sixth of the classes, a fault may look like the ordinary changes of a day: this many wrong facts are then no surprise. */
 const LET = { 15: 16, 45: 0, 100: 0 };
@@ -29,8 +44,8 @@ async function hit(name, share) {
 }
 /** Returns [[name, null or the error, what happened]]. */
 export async function faults(filter) {
-  const all = Object.keys(FAULTS).filter((n) => !filter || n.includes(filter)), todo = all.flatMap((n) => [15, 45, 100].map((p) => [n, p])), bad = new Map(all.map((n) => [n, []])); let i = 0;
-  await Promise.all(Array.from({ length: 4 }, async () => { while (i < todo.length) { const [n, p] = todo[i++], l = await hit(n, p).catch((e) => [e.message]); if (l.length) bad.get(n).push(`on ${p}%: ${l.length} wrong facts, for example ${l.slice(0, 3).join('; ')}`); } }));
+  const all = [...Object.keys(FAULTS), ...Object.keys(EXAMS).map((n) => `exams: ${n}`)].filter((n) => !filter || n.includes(filter)), todo = all.flatMap((n) => (n.startsWith('exams: ') ? [45, 100] : [15, 45, 100]).map((p) => [n, p])), bad = new Map(all.map((n) => [n, []])); let i = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => { while (i < todo.length) { const [n, p] = todo[i++], l = await (n.startsWith('exams: ') ? hitExams(n.slice(7), p) : hit(n, p)).catch((e) => [e.message]); if (l.length) bad.get(n).push(`on ${p}%: ${l.length} wrong facts, for example ${l.slice(0, 3).join('; ')}`); } }));
   return all.map((n) => [`fault: ${n}`, bad.get(n).join('. ') || null, 'no stored fact changes']);
 }
 if (process.argv[1]?.endsWith('faults.mjs')) { const got = await faults(process.argv[2]); for (const [n, e, s] of got) console.log(n.padEnd(50), e ? 'FAIL  ' + e : 'ok    ' + s); process.exit(got.some(([, e]) => e) ? 1 : 0); }

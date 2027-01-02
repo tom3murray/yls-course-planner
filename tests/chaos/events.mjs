@@ -274,6 +274,19 @@ export const EVENTS = {
   'the Honors limit is settled after add/drop': async (w) => {
     await day(w, 0, copy()); const two = A.filter((c) => c.honors === 2).slice(0, 12).map((c) => c.crn), r = await day(w, 1, copy(), rows((x) => { if (two.includes(String(C(x).CRN))) C(x).HonorsIndicator = true; })); assert.deepEqual(two.map((n) => off(r, n).hl), two.map(() => 1)); assert.equal(r.outcome.cause, null, r.outcome.detail); return 'as on Yale\'s own page';
   },
+  'a unit more for a fifth of the classes, read every few hours for two days': async (w) => {
+    await day(w, 0, copy()); const d = copy(), hit = d[T].courses.filter((c, i) => i % 5 === 0 && c.uLo > 0); for (const c of hit) { c.uLo++; if (c.uHi) c.uHi++; } const was = new Map(A.map((c) => [c.crn, c])), bad = new Set();
+    for (let h = 2; h <= 60; h += h < 24 ? 11 : 4) { await day(w, h / 24, d); for (const c of (await w.json(`data/raw/${T}.json`)).courses) { const o = was.get(c.crn); if (c.uLo !== o.uLo || c.uHi !== o.uHi) bad.add(c.crn); } }
+    assert.equal(bad.size, 0, `${bad.size} of ${hit.length} got wrong units`); return 'both ends of the units wait together';
+  },
+  'all exams are taken down for good': async (w) => {
+    await day(w, 0, copy()); const d = copy(); d[T].exams = []; let r; for (let t = 1; t <= 13; t += 0.5) { r = await day(w, t, d); if (t === 3) assert.ok((await w.json(`data/raw/${T}.json`)).exams.some((e) => e.start > '2000')); }
+    assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((e) => e.start > '2000').length, 0); return 'the old dates stay for a week, then they go';
+  },
+  'four classes move to one new time in add/drop': async (w) => {
+    await day(w, 0, copy()); const d = copy(), l = d[T].courses.filter((c) => c.meets.length === 1 && c.meets[0].start < '12').slice(0, 4); for (const c of l) c.meets[0] = { ...c.meets[0], day: 'Friday', start: '13:10', end: '15:00' };
+    const r = await day(w, 1, d); assert.equal(l.filter((c) => { const s = (off(r, c.crn).m ?? []); return JSON.stringify(s).includes('790'); }).length, 4); return 'shown the same day';
+  },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
     for (const t of [0, 40]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, needs).exn, undefined); }

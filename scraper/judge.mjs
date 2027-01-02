@@ -131,7 +131,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
     const unread = rows.filter((c) => c[f] === undefined), had = both.filter((c) => !isBlank(was(c)[f])), fresh = rows.filter((c) => !old.has(c.crn) || isBlank(was(c)[f])), lost = had.filter((c) => c[f] !== undefined && isBlank(c[f]));
     if (many(unread.length, rows.length)) { kept.add(f); issues.push({ field: f, text: `the ${name} of ${unread.length} of ${rows.length} classes could not be read` }); if (f === 'meets') doubt(f, rows); }
     if (['instructors', 'meets', 'uLo', 'enroll', 'evalType', 'reqs', 'desc', 'gradeMode', 'honors', 'num'].includes(f) && many(lost.length, had.length) && !(lost.length < had.length * 0.9 && believe(f + '!', lost.map((c) => c.crn), L.holdLong * 4))) { kept.add(f); issues.push({ field: f, text: `${lost.length} of ${had.length} classes lost their ${name}` }); doubt(f, [...lost, ...fresh.filter((c) => isBlank(c[f]))]); }
-    if (['title', 'instructors', 'meets', 'uLo', 'honors'].includes(f)) {
+    if (['title', 'instructors', 'meets', 'uLo'].includes(f)) { // the Honors limit has few values, see one()
       const moved = had.filter((c) => c[f] !== undefined && !isBlank(c[f]) && !whole.has(f + c.crn) && !(f === 'uLo' ? c.uLo === was(c).uLo && (c.uHi === undefined || top(c) === top(was(c))) : sameValue(f, was(c)[f], c[f])));
       if (many(moved.length, had.length) && !(f === 'uLo' && asBefore(moved)) && !(!(f === 'uLo' && moved.length > had.length * 0.6) && !(f === 'meets' && hours(moved, was, had.length)) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(f === 'uLo' ? [c.uLo, top(c)] : c[f])}`), ['instructors', 'uLo'].includes(f) ? L.holdLong * 4 : f === 'meets' && !strange.has(f) && !(shuffled(moved, was).length >= moved.length * 0.8) ? L.holdShort : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
     }
@@ -155,19 +155,20 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
        believe(f + '<past', other.map((c) => c.crn), L.holdLong)) continue;
     few.add(f); issues.push({ field: f, text: `the ${FIELDS[f]} of ${other.length} of ${known_.length} new classes differ from the same courses in earlier terms, for example CRN ${other[0].crn}` }); for (const c of other) { c[f] = undefined; if (f === 'uLo') c.uHi = undefined; wait.set(c.crn, (wait.get(c.crn) ?? new Set()).add(f)); }
   }
+  const waits_ = (c, f) => wait.get(c.crn)?.has(f === 'uHi' ? 'uLo' : f); // both ends of the units wait together
   const unread = new Map(); // fact -> the classes for which it could not be read, where the rest of the term could
   for (const c of rows) {
     for (const f in SIDE) c[f] ??= was(c)?.[f] ?? SIDE[f];
     const o = was(c), miss = Object.keys(FIELDS).filter((f) => c[f] === undefined);
     // What nobody could read yet is named in `odd`, and the site says "not stated" (scripts/facts.mjs). It goes as soon as the fact is read.
     // A stored fact stands in for an unreadable one for a day. After that it would be an old fact under a new date, unless the whole field is kept and dated.
-    const alone = miss.filter((f) => ODD[f] && !kept.has(f) && !wait.get(c.crn)?.has(f)), old_ = new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f])), gone = new Set([...new Set(alone.map((f) => ODD[f]))].filter((w) => o && !old_.has(w) && blind(c.crn, w)));
+    const alone = miss.filter((f) => ODD[f] && !kept.has(f) && !waits_(c, f)), old_ = new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f])), gone = new Set([...new Set(alone.map((f) => ODD[f]))].filter((w) => o && !old_.has(w) && blind(c.crn, w)));
     for (const w of new Set(alone.map((f) => ODD[f]))) unread.set(w, [...(unread.get(w) ?? []), c.crn]);
     const odd = [...old_, ...gone]; delete c.odd; if (odd.length) c.odd = odd;
     for (const f of miss) c[f] = (gone.has(ODD[f]) ? undefined : o?.[f]) ?? (f === 'status' ? 2 : structuredClone(EMPTY[f])); // the public list shows published classes only
     if (c.differs) c.differs = [...c.differs]; // what the catalog says now, and we do not repeat: the page of the class says so
     const m = sound(c); if (!m.row) { notes.push(`CRN ${c.crn}: ${m.aside}; ${o ? 'kept the stored row' : 'skipped'}`); if (o) out.push(structuredClone(o)); continue; }
-    out.push(m.row); const l = [...new Set(miss.filter((f) => !kept.has(f) && !wait.get(c.crn)?.has(f)).map((f) => FIELDS[f]))]; if (l.length) notes.push(`CRN ${c.crn}: ${l.join(', ')} not readable; ${odd.length ? 'not stated on the site' : 'kept the stored value'}`);
+    out.push(m.row); const l = [...new Set(miss.filter((f) => !kept.has(f) && !waits_(c, f)).map((f) => FIELDS[f]))]; if (l.length) notes.push(`CRN ${c.crn}: ${l.join(', ')} not readable; ${odd.length ? 'not stated on the site' : 'kept the stored value'}`);
   }
   for (const [w, l] of unread) issues.push({ field: w, text: `the ${w} of ${l.length} of ${rows.length} classes could not be read: CRN ${l.slice(0, 5).join(', ')}${l.length > 5 ? ' and others' : ''}` });
   return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept], few: [...few] };
@@ -194,7 +195,8 @@ function one(rows, was, past, L, found) {
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...new Set([...turned, ...filled, ...rows.filter((c) => !was(c) && mine(c))])], turned.map((c) => c.crn), 'part'); break; }
       if (f === 'reqs' && !used.has(v) && !negates(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once
-      if (used.has(v) && turned.length >= L.same) { found(f, v, [...new Set([...turned, ...filled])], turned.map((c) => c.crn), 'few'); break; }
+      if (used.has(v) && turned.length >= (f === 'cap' ? L.fewest : L.same)) { // sizes change in every add/drop period
+        found(f, v, [...new Set([...turned, ...filled])], turned.map((c) => c.crn), 'few'); break; }
     }
   }
 }
@@ -231,7 +233,8 @@ function patterns(rows, was, gone, L) {
     if (['meets', 'reqs', 'uLo', 'instructors'].includes(f)) { const all = known.filter((c) => c[f] !== undefined && was(c)[f] != null && (f === 'uLo' ? whole(f, c) !== whole(f, was(c)) : !sameValue(f, was(c)[f], c[f]))), l = shuffled(all, was, f); if (l.length >= all.length * 0.5) for (const c of l) put('to what the others of them had', c, c.crn); }
     if (f !== 'uLo' && f !== 'title') for (const c of known) if (c[f] !== undefined && isBlank(c[f]) && ok(was(c))) put('by losing them', c, c.crn);
     const hit = new Map(); let text = ''; // a text that several different classes now share is wrong whatever else happens
-    for (const [k, l] of groups) if (l.filter(([, o]) => o !== null).length >= least && new Set(l.map(([, o]) => o)).size >= Math.min(3, least)) { text ||= k; for (const [c] of l) hit.set(c.crn, c); }
+    // In add/drop, a few classes do move to one hour on one day. The same step for several is still no accident.
+    for (const [k, l] of groups) if (l.filter(([, o]) => o !== null).length >= (f === 'meets' && /^to (?!what)/.test(k) ? L.fewest : least) && new Set(l.map(([, o]) => o)).size >= Math.min(3, least)) { text ||= k; for (const [c] of l) hit.set(c.crn, c); }
     if (f === 'uLo') { // a slipped decimal point, and units that fall to nothing
       const most = (c) => Math.max(c?.uLo ?? 0, c?.uHi ?? 0), limit = Math.max(...known.map((c) => most(was(c)))), paid = known.filter((c) => was(c).uLo > 0 && c.uLo !== undefined), none = paid.filter((c) => c.uLo === 0);
       for (const c of paid) if (most(c) > limit && (most(c) >= 3 * most(was(c)) || c.uLo >= 3 * was(c).uLo) || none.length >= 2 && c.uLo === 0) { text ||= `to ${most(c)}`; hit.set(c.crn, c); }
@@ -244,8 +247,17 @@ function patterns(rows, was, gone, L) {
 
 const EXAM = { kind: ['kinds', (e) => !e.kind], desc: ['descriptions', (e) => !e.desc], start: ['dates', (e) => !(e.start > '2000')], end: ['last days', (e, was) => was && !(e.end > e.start) && was.end > was.start && e.start === was.start], time: ['times', (e) => !realTime(e.time)], endTime: ['end times', () => false], hours: ['lengths', (e) => !(+e.hours)] };
 /** As mend(), for exam records: what most of them lost at once stays as stored. In place. Returns a list of issues. */
-export function mendExams(list, stored, L, believe = () => true) {
+export function mendExams(list, stored, L, believe = () => true, gone = []) {
   const old = new Map(stored.map((e) => [e.crn, e])), out = [], dated = (e) => e?.start > '2000', slot = (e) => `${e.start} ${realTime(e.time) ? e.time.slice(0, 5) : ''}`;
+  // gone: the stored exams that the catalog no longer has, of classes that are still there. Several on one day, perhaps given to others: the exams were put
+  // under wrong classes. For a week they all stay as they were.
+  if (gone.length >= 4) {
+    const fresh = list.filter((e) => dated(e) && !old.has(e.crn)), lost = new Set(gone.map((e) => e.crn));
+    if (believe(['exams gone'])) list.splice(0, list.length, ...list.filter((e) => !lost.has(e.crn)));
+    else { const rest = (fresh.length >= 4 ? list.filter((e) => !dated(e) && !old.has(e.crn)) : list).filter((e) => !lost.has(e.crn)); list.splice(0, list.length, ...rest, ...(fresh.length >= 4 ? stored : gone).map((e) => structuredClone(e))); return [`${gone.length} classes lost their exams at once${fresh.length >= 4 ? `, and ${fresh.length} others got one` : ''}, for example CRN ${gone[0].crn}`]; }
+  }
+  const night = list.filter((e) => realTime(e.time) && (e.time < '07' || e.time >= '19') && old.get(e.crn)?.time !== e.time); // no exam begins at night
+  for (const e of night.length >= 4 ? list.filter((x) => old.has(x.crn) && x.time !== old.get(x.crn).time) : night) e.time = undefined; // several: that day's other new hours are no better
   // Exams do not all have one length, filled in on one day: that is a default until it has lasted. Lengths that change are judged below.
   const long = list.filter((e) => +e.hours > 0), filled = long.filter((e) => !(+old.get(e.crn)?.hours > 0));
   if (long.length >= 12 && filled.length >= 8 && new Set(long.map((e) => +e.hours)).size === 1 && !believe(filled.map((e) => `${e.crn}:${+e.hours} hours`))) for (const e of long) if (+old.get(e.crn)?.hours !== +e.hours) e.hours = undefined;
@@ -254,10 +266,18 @@ export function mendExams(list, stored, L, believe = () => true) {
   // A kind, a length or a last day tells students as much as the first day. One that is filled in where there was none is not a change.
   const facts = ['end', 'kind', 'desc', 'hours'], changed = (e, o) => facts.filter((f) => other(e, o, f) && !(f === 'end' && !(e.end > e.start))), moved = both.filter((e) => { const o = old.get(e.crn); return (slot(e) !== slot(o) && realTime(e.time) >= realTime(o.time)) || changed(e, o).length > 0; });
   const zone = () => { const n = new Map(), at = (e) => +e.time.slice(0, 2) * 60 + +e.time.slice(3, 5); for (const e of moved) { const o = old.get(e.crn), d = e.start === o.start && realTime(o.time) ? at(e) - at(o) : 1; n.set(d, (n.get(d) ?? 0) + 1); } return [...n].some(([d, k]) => d !== 0 && d % 60 === 0 && k > both.length * 0.6); }; // as hours()
-  if (moved.length >= 4 && moved.length > both.length * L.shareFall && (zone() || !believe(moved.map((e) => `${e.crn}:${slot(e)}${changed(e, old.get(e.crn)).map((f) => ' ' + e[f]).join('')}`)))) {
+  // A few that change in one and the same way are no accident either: the same step for several dates, one date or hour for all, or nothing at all.
+  const min = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), ways = new Map(), way = (k, e, was) => ways.set(k, [...(ways.get(k) ?? []), [e, was]]);
+  for (const e of list) { const o = old.get(e.crn); if (!dated(o) || e.start === undefined) continue;
+    if (!dated(e)) way('no date', e, e.crn); else if (e.start !== o.start) { way(`by ${(Date.parse(e.start) - Date.parse(o.start)) / 864e5} days`, e, o.start); way(`to ${e.start}`, e, o.start); if (stored.some((x) => x.crn !== e.crn && x.start === e.start && x.kind !== 'SS')) way('dates of others', e, e.crn); }
+    if (e.time !== undefined && realTime(o.time)) { if (!realTime(e.time)) { if (clean(e.kind) === clean(o.kind)) way('no time', e, e.crn); } else if (e.time !== o.time) way(`by ${min(e.time) - min(o.time)} minutes`, e, e.crn); } if (o.kind && e.kind === '') way('no kind', e, e.crn); }
+  const alike_ = new Set([...ways].filter(([k, l]) => l.length >= 4 && new Set(l.map(([, w]) => w)).size >= 3).flatMap(([, l]) => l.map(([e]) => e)));
+  if (!(moved.length >= 4 && moved.length > both.length * L.shareFall)) moved.splice(0, moved.length, ...alike_); else for (const e of alike_) if (!moved.includes(e)) moved.push(e);
+  if (moved.length >= 4 && (zone() || !believe(moved.map((e) => `${e.crn}:${slot(e)}${changed(e, old.get(e.crn)).map((f) => ' ' + e[f]).join('')}`)))) {
     const all = (e) => [slot(e), ...changed(moved[0], old.get(moved[0].crn)).map((f) => e[f])].join(' ');
     out.push(`${moved.length} of ${both.length} exams moved or changed at once, for example that of CRN ${moved[0].crn} from ${all(old.get(moved[0].crn))} to ${all(moved[0])}`);
-    for (const e of moved) { const o = old.get(e.crn), { start, end, time, endTime } = o; Object.assign(e, { start, end, time, endTime }); for (const f of ['kind', 'desc', 'hours']) if (other(e, o, f)) e[f] = o[f]; }
+    if (moved.length > both.length * L.shareFall) for (const e of list) { const o = old.get(e.crn); if (o && !moved.includes(e) && ['start', 'end', 'time', 'hours'].some((f) => e[f] !== undefined && clean(e[f]) !== clean(o[f]))) moved.push(e); } // then none of that day's news is believed
+    for (const e of moved) { const o = old.get(e.crn), { start, end, time, endTime } = o; Object.assign(e, { start, end, time, endTime }); for (const f of ['kind', 'desc', 'hours']) if (other(e, o, f) || o[f] && !(f === 'hours' ? +e[f] : e[f])) e[f] = o[f]; }
   }
   for (const [f, [name, none]] of Object.entries(EXAM)) {
     const had = list.filter((e) => { const o = old.get(e.crn); return o && (f === 'end' ? o.end > o.start : !none(o)); }), lost = had.filter((e) => e[f] === undefined || none(e, old.get(e.crn))), all = lost.length >= 4 && lost.length > had.length * L.shareFall;
