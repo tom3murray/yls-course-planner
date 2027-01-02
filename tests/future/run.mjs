@@ -5,7 +5,7 @@
 //   4. messages-pages.mjs   what the pages say on ten days of three of those years, read by rules; every text of the code stands in messages-pages.json
 // Run it after a change to the build, the title rules, the record, the saved plans or the choice of the next semester. Nothing may fail.
 // They run side by side. Here stands one line for each, and below it what failed: the day, the class and both answers. All they said is in the folder named at the end, with the worlds themselves; tests/future/pages.mjs opens one again.
-// The short form of 1 to 3 is part of npm test (tests/unit/future.test.mjs), and that of 4 (tests/unit/messages.test.mjs).
+// The short form of 1 to 3 is part of npm test (tests/unit/future.test.mjs), and that of 4 (tests/unit/pagemessages.test.mjs).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

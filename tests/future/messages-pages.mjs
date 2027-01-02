@@ -3,7 +3,7 @@
 // by someone who comes years after its last reading. On each day one or two of five students open the pages and some windows, and every text on the screen is read by the rules of lib/messages.mjs.
 //   --list      writes into messages-pages.json on which page each text of the code was seen. A text that is not in the list makes the test fail
 //   --unseen    with it: also takes in the texts that no page showed, under the module they stand in. Read them first
-// The short form, without a browser, is tests/unit/messages.test.mjs. My plan and the degree requirements have a test of their own.
+// The short form, without a browser, is tests/unit/pagemessages.test.mjs. My plan and the degree requirements have a test of their own.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, extname } from 'node:path';
