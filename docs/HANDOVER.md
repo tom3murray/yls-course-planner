@@ -10,30 +10,31 @@ If something needs you, the site writes a **note**: an entry under **Issues** on
 
 | When | What |
 |---|---|
-| Never | **Do not delete or rename the GitHub account or the repository**, and do not transfer it. The web address contains both names, and students' plans are stored under it. They would be out of reach, and a stranger could take the old name and put any page there. Publish no other website from this account: it could read or erase the plans. |
+| Never | **Do not delete or rename the GitHub account or the repository**, and do not transfer it. The web address contains both names, and students' plans are stored under it. They would be out of reach, and a stranger could take the old name and put any page there. Publish no other website from this account: it could read or erase the plans. Do not give the site a domain of its own (such as `ylsplanner.com`) either: once nobody pays for it, a stranger can buy it and read the plans. |
 | An email from GitHub comes | Open the newest note and do what it says. Most close by themselves. |
-| August and January, five minutes | Open the site. Is it the right semester? Does **About this site** say that the list was read today? Send yourself a test. |
+| August and January, five minutes | Open the site. Is it the right semester? Does **About this site** say that the list was read today? Send yourself a test. Then open `.github/workflows/health.yml` and press **History**: was the last change of its `cron` line made by one of you two? GitHub sends real alarms to that person only, and the test does not show it. |
 | Once a year | **Code**, **Download ZIP**, and keep the file. It is a copy of everything, also of semesters that Yale no longer lists. Students' plans are not in it. |
 | Before you graduate | Find the next person, and go through the list below together. |
 
 Optional, once a term: someone who can sign in to the catalog may add class sizes, with Claude Code (docs/ARCHITECTURE.md, "Refreshing enrollment").
 
-**Send yourself a test.** **Actions**, **Self-check**, **Run workflow**, tick the box, **Run workflow**. Two emails come within minutes: one to everyone in `MAINTAINERS` (below), one about a failed run to one person. The red cross is on purpose. Look in spam too.
+**Send yourself a test.** **Actions**, **Self-check**, **Run workflow**, tick the box, **Run workflow**. Two emails come within minutes: one to everyone in `MAINTAINERS` (below), and one about a failed run to you, because you started it. In a real alarm the second one goes to whoever last changed the time of the self-check (step 5 below). The red cross is on purpose. Look in spam too.
 
 ## When you inherit the site
 1. **Be a second person, and have one.** The owner opens **Settings**, **Collaborators**, **Add people**. That person accepts by email.
-2. Only the owner can change the settings. So the owner keeps the account for good, with an email address that works after Yale. Only an organization gives two people full rights, and that means "Moving".
+2. Only the owner can change the settings. So the owner keeps the account for good, with an email address that works after Yale. Turn on two-factor sign-in, save its **recovery codes** where you will find them in five years (without them GitHub cannot let you back in), and name the other person under your own **Settings**, **Account**, **Successor settings**. Only an organization gives two people full rights, and that means "Moving".
 3. Both of you: **Watch**, **All Activity** on the repository's page.
 4. The owner: **Settings**, **Secrets and variables**, **Actions**, **Variables**, **New repository variable**. Name `MAINTAINERS`, value the GitHub names of both, for example `ann ben`.
 5. The email about a failed run goes to whoever last changed its time. To become that person, open `.github/workflows/health.yml`, press the pencil, change only the `43` in the line with `cron` to another number below 60, and press **Commit changes**.
 6. Send yourself a test.
 
-If the owner cannot be reached, make a copy: press **Fork**, keep the name, tick **Issues** under **Settings**, **General**, choose **GitHub Actions** under **Settings**, **Pages**, set the timer (**Settings**, **Environments**, **New environment**, name it exactly `timer`, tick **Wait timer**, enter `60`, and save), enable all workflows under **Actions**, and run "Update and publish". It has an address of its own, and the old site stays.
+If the owner cannot be reached, make a copy: press **Fork**, keep the name, tick **Issues** under **Settings**, **General**, choose **GitHub Actions** under **Settings**, **Pages**, set the timer (**Settings**, **Environments**, **New environment**, name it exactly `timer`, tick **Wait timer**, enter `60`, and save), enable all workflows under **Actions**, and run "Update and publish". It has an address of its own, and the old site stays. Students' plans stay at the old address: each student opens the old address with `#/data/backup` at its end, presses **Download backup**, and does the same on the new address with **Load a backup**. Say so wherever you announce the new address.
 
 ## When something is wrong
 - **The site is old and there is no note.** **Actions**: open "Clock", "Update and publish" and "Self-check", and press **Enable workflow** wherever you see it. Then "Update and publish", **Run workflow**. Wait half an hour.
 - **A change made the site worse.** **Pull requests**, **Closed**, open it, **Revert**, and merge what GitHub proposes. If it was not a pull request, ask Claude Code to "undo this commit with a new one". It is live after the tests, usually within an hour. Students' plans stay. Never bring back an older `site/data`.
 - **A note says to ask Claude Code or a developer.** Claude Code is an AI program that changes code when told in plain words (claude.ai/code, with a paid account). Connect it to GitHub, choose this repository, and paste the whole note. It proposes a pull request. Open it on GitHub, wait until "Tests" is green, and press **Merge**.
+- **Somebody asks you to take something down** (Yale, a professor, a student). Answer the same day, and ask what exactly and why. Have only that content removed, with Claude Code if need be, and say when it is gone. Do not delete the repository or the site: students would lose their plans. If GitHub itself writes to you, answer within the time it gives, or it may close the repository.
 - **Someone without a GitHub account wants to write to you.** Make a mailbox that both of you can open, and ask Claude Code to show it under **About this site**.
 
 ## When a degree rule changes

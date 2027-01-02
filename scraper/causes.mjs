@@ -41,6 +41,6 @@ export const CAUSES = {
   test: ['Test alert: nothing is wrong', 'Nothing: this only checks that alerts reach you. The issue closes by itself.'],
   unknown: ['The catalog reader stopped with an unexpected error', LAYOUT],
 };
-export const say = (cause, detail = '') => ({ cause, title: (CAUSES[cause] ?? CAUSES.unknown)[0], todo: (CAUSES[cause] ?? CAUSES.unknown)[1], detail, kept: KEPT });
+export const say = (cause, detail = '') => ({ cause, title: (CAUSES[cause] ?? CAUSES.unknown)[0], todo: (CAUSES[cause] ?? CAUSES.unknown)[1], detail, kept: cause === 'site' ? '' : KEPT });
 /** An expected failure with a cause from the list above. */
 export class ReadError extends Error { constructor(cause, detail) { super(detail); this.cause = cause; } }

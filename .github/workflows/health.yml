@@ -25,8 +25,10 @@ jobs:
           LOOK_AT_LINKS: 'yes'
           WHAT: ${{ inputs.test && '--test' || '--health' }}
         run: |
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
-          git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || { echo "::warning::GitHub did not answer."; exit 0; }
+          # with the token, since GitHub may turn nameless requests away
+          url="https://x-access-token:$GH_TOKEN@${GITHUB_SERVER_URL#*//}/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
+          for try in 1 2 3 4 5; do git clone -q --depth 1 -b tested "$url" code || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" code && break; sleep $((try * 10)); done
+          cd code || { echo "::error::GitHub does not hand out the code, so nobody looked at the website."; exit 1; } # an alarm that cannot look must not seem calm
           node scripts/alert.mjs "$WHAT" "${SITE_URL:-https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}}"
   # The spare for clock.yml. Also, GitHub turns off schedules in a public repository after 60 days without activity. The monthly
   # heartbeat commit is that activity; this switches a schedule on again if it was turned off all the same. One that is on is left
@@ -42,7 +44,7 @@ jobs:
             at="repos/$GITHUB_REPOSITORY/actions/workflows/$f"; state="$(gh api "$at" --jq .state || echo unknown)"; echo "$f: $state"
             if [ "$state" = disabled_inactivity ]; then gh api -X PUT "$at/enable" || true; fi
           done
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          url="https://x-access-token:$GH_TOKEN@${GITHUB_SERVER_URL#*//}/$GITHUB_REPOSITORY"
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || exit 0
           bash scripts/start-if-due.sh 360 || true
           bash scripts/keep-clock.sh || true
