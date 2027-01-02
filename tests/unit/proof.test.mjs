@@ -36,3 +36,7 @@ test('undo from before a term ended never reaches its record, and takes back the
 test('a class that a page with an older list takes out of a later term leaves the schedule too', () => {
   const old = site('202701', [O('202701', '30001', 'd')]); begin('2027-07-20'); pick('10001', '10002'); S.update('plan', (s) => N.edit(s, X, D, (l) => { l.forEach((e) => { e.tag = 'sp'; }); })); const s = S.migrate(JSON.parse(S.snap())); N.edit(s, X, old, (l) => { l.splice(l.findIndex((e) => e.g === 'a'), 1); }); assert.deepEqual(names(N.readNext(s, D)), ['b']);
 });
+test('the page opens when a semester ends whose class is in the plan and whose schedule is gone, and the class is asked about', () => {
+  begin('2027-10-01', { plan: undefined, plans: { active: 0, list: [{ id: 'My plan', name: 'My plan', plan: { [X]: [{ g: 'a', crn: '10001', tag: 'sp', live: 1 }] } }] }, sched: {} });
+  assert.deepEqual(end(), [[], ['a']]);
+});
