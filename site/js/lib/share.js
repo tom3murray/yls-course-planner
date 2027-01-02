@@ -62,6 +62,7 @@ const day = (x) => typeof x === 'string' && /^20\d\d-[01]\d-[0-3]\d$/.test(x) &&
 const named = (l, crns) => { const x = isObj(l) ? Object.entries(l).filter(([c, g]) => crns.includes(c) && gid(g)) : []; return x.length ? Object.fromEntries(x) : undefined; };
 function pack(o) {
   if (o.kind === 'schedule') { const p = written(o.paper, o.crns), ids = named(o.ids, o.crns), a = ['s', o.term, o.crns, o.name ?? '', by(o.by), chosen(o.units, o.crns) ?? 0, p.length ? p : 0, day(o.on) ? o.on : 0, ids ? o.crns.map((c) => ids[c] ?? 0) : 0]; while (a.length > 4 && !a.at(-1)) a.pop(); return a; }
+  if (o.kind === 'plan' && term(o.next)) { const a = pack({ ...o, next: 0 }); for (const x of ['', 0, 0, '', 0, 0].slice(a.length - 4)) a.push(x); return [...a, o.next]; } // the coming term when the link was made: what it has for an earlier one and does not ask about was taken
   const rows = (plan) => Object.fromEntries(Object.entries(plan).map(([t, l]) => [t, l.map(row)])), open = o.kind === 'plan' ? rows(asked(o.plan)) : {};
   if (Object.keys(open).length) { const a = pack({ ...o, plan: cleanPlan(o.plan) }); for (const x of ['', 0, 0, '', 0].slice(a.length - 4)) a.push(x); return [...a, open]; }
   if (o.kind === 'plan' && day(o.on)) { const a = pack({ ...o, on: '' }); for (const x of ['', 0, 0, ''].slice(a.length - 4)) a.push(x); return [...a, o.on]; }
@@ -82,7 +83,7 @@ function unpack(a) {
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
     const plan = cleanPlan(raw), open = isObj(a[9]) ? cleanPlan(Object.fromEntries(Object.entries(a[9]).map(([t, l]) => [t, unrow(l)]))) : {}; for (const t in open) plan[t] = [...(plan[t] ?? []), ...open[t].map((e) => ({ ...e, ask: 1 }))];
     const room = (Array.isArray(a[6]) ? a[6] : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
-    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }) } : null;
+    return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }), ...(term(a[10]) && { next: a[10] }) } : null;
   }
   if (a[0] === 'b') { if (later(a[1], a[2])) return NEWER; const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
   return /^[a-z]$/.test(a[0]) ? NEWER : null;

@@ -46,6 +46,6 @@ test('until bidding opens, a course that is missing from the new term is not lis
 });
 test('a shared plan: a term that had begun is its owner’s record, one that was only planned then counts for nothing', async () => {
   globalThis.matchMedia ??= () => ({ matches: false }); const { readPlan } = await import('../../site/js/views/shared.js'), D = site('202801', [O('202701', '1', 'a'), O('202703', '2', 'b'), O('202801', '3', 'c')]), plan = { 202603: [{ g: 'a' }], 202701: [{ g: 'a', crn: '1' }], 202703: [{ g: 'b', crn: '2' }], 202801: [{ g: 'c', crn: '3' }] };
-  on('2027-10-20'); const held = (on_) => { const { theirs } = readPlan({ start: '202603', grad: '202901', plan: structuredClone(plan), on: on_ }, D); return ['202603', '202701', '202703', '202801'].map((t) => P.effectiveTerm(theirs, t, D).entries.length); };
-  assert.deepEqual(held('2027-06-10'), [1, 1, 0, 1]); assert.deepEqual(held('2027-10-10'), [1, 1, 1, 1]); assert.deepEqual(held(undefined), [1, 0, 0, 1], 'an old link, made before January 2027');
+  on('2027-10-20'); const held = (on_, next) => { const { theirs } = readPlan({ start: '202603', grad: '202901', plan: structuredClone(plan), on: on_, next }, D); return ['202603', '202701', '202703', '202801'].map((t) => P.effectiveTerm(theirs, t, D).entries.length); };
+  assert.deepEqual(held('2027-02-10'), [1, 0, 0, 1], 'made during the term, before they had confirmed it'); assert.deepEqual(held('2027-07-10'), [1, 1, 0, 1]); assert.deepEqual(held('2027-06-10', '202703'), [1, 1, 0, 1], 'the link says which term was next'); assert.deepEqual(held('2027-10-18', '202801'), [1, 1, 1, 1]); assert.deepEqual(held('2027-10-10', '202703'), [1, 1, 0, 1]); assert.deepEqual(held(undefined), [1, 0, 0, 1], 'an old link, made before January 2027');
 });

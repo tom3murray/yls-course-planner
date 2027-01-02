@@ -22,7 +22,7 @@ import { aim, coming, creditFail } from '../lib/rules.js';
 import { totals, clashPairs, examDays, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
 import { workLine } from '../lib/exams.js';
-import { TERM_DATES } from '../lib/dates.js';
+import { wasOver } from '../lib/dates.js';
 import { stageLine, SEATS } from '../lib/bids.js';
 import { PLAN_ONLY } from '../lib/waiting.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
@@ -146,8 +146,8 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   return { unmount() { off(); removeEventListener('resize', fit); removeEventListener('sizes-changed', drawTable); } };
 }
 
-/** Had this term begun when the link was made? Then it says what its owner took. Otherwise it was only a plan, and counts for nothing once the term has begun. */
-const knew = (data, t) => (t === data.start && !data.profile?.transfer) || (TERM_DATES[t]?.start ?? t.slice(0, 4) + (t.endsWith('03') ? '-08-25' : '-01-15')) <= (data.on ?? '2026-12-31');
+/** Had the site moved on from this term when the link was made? Then it says what its owner took. Otherwise it was only a plan, and counts for nothing now. */
+const knew = (data, t) => (t === data.start && !data.profile?.transfer) || (data.next ? t < data.next : wasOver(t, data.on ?? '2026-12-31'));
 /** A student with the plan of a link, for the same checklist and counts that its owner sees. {theirs, room} */
 export function readPlan(data, D) {
   const next = D.next, theirs = Object.assign(blank(), { unsaid: true }); Object.assign(theirs.profile, { start: data.start, grad: data.grad }, data.profile); theirs.plan = Object.fromEntries(Object.entries(data.plan).map(([t, l]) => [t, t < next && !knew(data, t) ? l.map((e) => ({ ...e, ask: 1 })) : l])); for (const t of Object.keys(data.plan)) if (t < next) theirs.sched[t] = { active: 0, done: 1, list: [{ name: 'A', picks: [] }] }; { const l = (data.plan[next] ?? []).map((e) => P.offeringOf(e, next, D)?.crn).filter(Boolean); if (l.length) theirs.sched[next] = { active: 0, list: [{ name: 'A', picks: l }] }; } // their classes of next semester, so that a clash is said here too
