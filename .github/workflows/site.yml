@@ -38,7 +38,7 @@ jobs:
           git fetch -q --depth 1 origin +refs/tags/tested:refs/tags/tested || echo "No code has been marked as tested yet."
           tested="$(git rev-parse -q --verify 'refs/tags/tested^{commit}' || true)"
           # What a run writes by itself is data. The other files in site/data are made by hand, so they count as code.
-          if [ -n "$tested" ] && git diff --quiet "$tested" "$main" -- . ':!data' ':!site/data/core.json' ':!site/data/next.json' ':!site/data/changes.json' ':!site/data/desc-*.json'; then
+          if [ -n "$tested" ] && git diff --quiet "$tested" "$main" -- . ':!data' ':!site/data/core.json' ':!site/data/next.json' ':!site/data/past.json' ':!site/data/changes.json' ':!site/data/desc-*.json'; then
             echo "This code already passed the tests."; echo "code=$main" >> "$GITHUB_OUTPUT"
           elif timeout 30m bash scripts/test.sh; then
             printf '%s\n' "code=$main" passed=yes >> "$GITHUB_OUTPUT"
@@ -194,7 +194,7 @@ jobs:
           SAVE: ${{ needs.save.result }}
           DEPLOY: ${{ needs.deploy.result }}
         run: |
-          git init -q . && git fetch -q --depth 1 "$REPO_URL" "$CODE" && git checkout -q FETCH_HEAD
+          git init -q . && git fetch -q --depth 1 "https://x-access-token:$GH_TOKEN@${REPO_URL#*//}" "$CODE" && git checkout -q FETCH_HEAD # with the token, since GitHub may turn nameless requests away
           word() { gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$1" -D "$RUNNER_TEMP/outcome"; } # the reader's word, with what the build found
           word outcome-checked || word outcome || echo "The reader left no word."
           node scripts/alert.mjs "$RUNNER_TEMP/outcome/outcome.json"

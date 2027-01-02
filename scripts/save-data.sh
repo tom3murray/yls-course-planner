@@ -31,7 +31,7 @@ for try in 1 2 3 4 5; do
   # Code on main that failed its tests must not hold back the data. The site builds its own copy from it anyway.
   node scripts/build-data.mjs || { echo "::warning::site/data was not rebuilt."; git checkout -q -- site/data; }
   git add data site/data
-  git commit -q -m "$message"
+  git commit -q --allow-empty -m "$message" # a heartbeat may have nothing to say
   if git push -q origin "HEAD:$main"; then echo "Saved: $message"; exit 0; fi
   echo "$main moved, trying again ($try)"; sleep $((try * 3))
 done
