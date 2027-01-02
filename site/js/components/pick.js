@@ -1,6 +1,6 @@
 // The one place to add a course to the plan. Opened from a degree requirement or from "Want to take", it asks which course, never when: the course
 // goes on "Want to take", in the semester that suits it, and its row then offers the other places, one press each. A requirement that is due next semester (`now`) lists that semester's classes, and adds to the schedule. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
-import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
+import { h, around, icon, toast, announce, mountIn } from '../lib/dom.js';
 import { inMap, termLabel, seasonOf, surnames, meets, nextTermCode, andList, lastName } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
@@ -170,7 +170,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
   const open0 = view().rows.filter((i) => i.status !== 'done' && !i.missed); // what is not done when the window comes up: a course keeps what it counts for when it is added, or when something else is planned for it
   const unmet = need && need !== 'graded2' ? [] : view().rows.filter((i) => ['crim', 'torts', 'pr', 'exp', 'ccc'].includes(i.id) && i.status === 'short' && !i.missed); // as it was when the window opened, so that no line loses it by being added
   function line(v) {
-    const { g, halves, title, r, hist } = v, id = g.id + (v.sec?.crn ?? ''), cutAt = title.lastIndexOf(' ') + 1, li = h('li', { onClick: (e) => { const on = e.target.closest('.pick-name'); if (e.target.closest('.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(id, li); name.focus({ preventScroll: true }); } }),
+    const { g, halves, title, r, hist } = v, id = g.id + (v.sec?.crn ?? ''), cutAt = title.lastIndexOf(' ') + 1, li = h('li', { onClick: (e) => { const on = around(e, '.pick-name'); if (around(e, '.btn,a,.pick-hist') || (!on && String(getSelection()))) return; unfold(id, li); name.focus({ preventScroll: true }); } }),
       name = h('button.pick-name', { type: 'button' }, title.slice(0, cutAt), h('span', title.slice(cutAt), icon('down'))), record = h('div.pick-hist'), secs = v.sec ? [v.sec] : only ? classes(g.id) : [],
       about = h('div.pick-about'), tell = () => { const o = hist.off.findLast((x) => x.g === g.id && seasonOf(x.t) === season) ?? last(g); if (about.dataset.on) return; about.dataset.on = 1; loadDesc(o.t).then((m) => { // what the course is, in its latest professor's words: the first lines, and the rest on demand
         if (!m[o.crn]) return; const text = descNode(m[o.crn]), all = btn('.link', 'Read all', () => { text.classList.remove('is-cut'); text.tabIndex = -1; text.focus({ preventScroll: true }); all.remove(); }); text.classList.add('is-cut');

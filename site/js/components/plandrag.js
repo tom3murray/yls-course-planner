@@ -1,7 +1,7 @@
 // Dragging on My plan, with a mouse, a pen or a finger. The page says what can be picked up and where it may go; this file only follows the pointer.
 // Everything a drag can do is also in the course's own dialog, for keyboards and for phones where the terms are far apart.
 // A mouse drags after a few pixels. A finger scrolls the page as usual, and picks a course up after a short press, or at once by its handle.
-import { h } from '../lib/dom.js';
+import { h, around } from '../lib/dom.js';
 
 const PRESS = 320, SLOP = 6, EDGE = 84, RIM = 20, HAND = 180;
 /** mark(item): words on the page that stay for the drag; returns what takes them off again. bar(item): an element at the top edge that is there only during the drag, or null. pick(el) -> item or null. aim(item, el under the pointer, y) -> { show(), drop(), el: the place on the page } or null. Returns stop(). */
@@ -43,8 +43,8 @@ export function dragOn(page, { pick, aim, clear, bar, mark }) {
   const during = [['pointermove', reach], ['pointerup', (e) => { if (e.pointerId === d?.id) end(true); }], ['pointercancel', (e) => { if (e.pointerId === d?.id) end(); }], ['blur', (e) => { if (e.target === window) end(); }],
     ['keydown', (e) => { if (e.key === 'Escape' && d?.ghost) { e.preventDefault(); e.stopPropagation(); end(); } }]];
   const down = (e) => {
-    if (d) return end(); if (e.button || !e.isPrimary) return; const el = e.target.closest?.('[data-drag]'), item = el && pick(el); if (!item) return;
-    const grip = !!e.target.closest('.plan-grip'), touch = e.pointerType === 'touch' && !grip;
+    if (d) return end(); if (e.button || !e.isPrimary) return; const el = around(e, '[data-drag]'), item = el && pick(el); if (!item) return;
+    const grip = !!around(e, '.plan-grip'), touch = e.pointerType === 'touch' && !grip;
     d = { el, item, id: e.pointerId, touch, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
     if (touch) d.timer = setTimeout(lift, PRESS);
     for (const [k, f] of during) addEventListener(k, f, true);

@@ -3,6 +3,7 @@
 import { picksOf, AGAIN, isTransfer } from './store.js';
 import { andList, termLabel } from './format.js';
 import { firstOf, termOver } from './dates.js';
+export { missingPair, halvesWith } from './halves.js';
 
 export const YEARLONG = 'Yearlong: you enroll for both fall and spring'; // what to say where an offering has `yl`
 
@@ -45,16 +46,6 @@ export function preNote(o, state, D) {
 // [course, one the student has, what a description says of the two].
 const PR = 'property-and-regulation', SAME = 'Covers much the same as', FIT = 'federal-income-taxation', OVER = [['property', PR, SAME], [PR, 'property', SAME], [FIT + '-business-and-finance-basics', FIT, 'Not open to those who have taken']];
 const overlap = (o, state, D) => OVER.filter((x) => x[0] === o.g && D.group.has(x[1])).map(([g, other, words]) => { const at = (k) => coursesIn(state, D).find((x) => x.g === k)?.t, t = at(other); return t && t <= (at(g) ?? t) ? `${words} ${D.group.get(other).title}` : ''; })[0] ?? '';
-/** The other half that must be taken in the same term. Several results are alternatives: any one is enough. picks: crns or offerings. */
-export function missingPair(o, picks, D) {
-  if (!o.pair?.length) return []; const have = new Set((picks ?? []).map((x) => x?.crn ?? x));
-  return o.pair.some((c) => have.has(c)) ? [] : o.pair.map((c) => D.offering.get(`${o.t}-${c}`)).filter(Boolean);
-}
-/** The other half of o that is in `list` only because of it, so that it goes where o goes. */
-export function halvesWith(o, list) {
-  const pair = (a, b) => !!(a.pair?.includes(b.crn) || b.pair?.includes(a.crn));
-  return list.filter((x) => x.crn !== o.crn && pair(o, x) && !list.some((y) => y.crn !== o.crn && y.crn !== x.crn && pair(y, x)));
-}
 const topic = (t) => t.toLowerCase().replace(/ (i|ii)$/, '').replace(/^(u\.s\.|the) /, '');
 // ---- THE ONE PLACE that says two courses are the same one to a student. Only what the catalog states:
 // 1. It marks both for the same required first-year subject. The sentences: docs/ARCHITECTURE.md, Prerequisites.

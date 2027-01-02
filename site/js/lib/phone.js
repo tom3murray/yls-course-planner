@@ -2,7 +2,7 @@
 const root = document.documentElement, small = matchMedia('(max-width:760px)'), css = (k, v) => (v === null ? root.style.removeProperty(k) : root.style.setProperty(k, v));
 const sheets = document.createElement('link'); sheets.rel = 'stylesheet'; sheets.href = new URL('../../css/sheet.css', import.meta.url); document.head.append(sheets);
 
-import { clearToast } from './dom.js';
+import { clearToast, around } from './dom.js';
 
 // The top row leaves while you scroll down and returns as soon as you scroll up.
 let y = scrollY, up = 0;
@@ -24,7 +24,7 @@ big(); addEventListener('resize', big);
 
 // A tap on the tab you are on goes back to the top.
 document.querySelector('.top').addEventListener('click', (e) => {
-  if (small.matches && e.target.closest('.tabs a')?.getAttribute('href') === (location.hash || '#/')) scrollTo({ top: 0, behavior: scrollY > 6000 || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
+  if (small.matches && around(e, '.tabs a')?.getAttribute('href') === (location.hash || '#/')) scrollTo({ top: 0, behavior: scrollY > 6000 || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
 });
 
 // The keyboard covers the bottom of the screen without telling the page. Sheets sit on top of it.

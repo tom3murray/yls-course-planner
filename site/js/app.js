@@ -1,7 +1,8 @@
-import { h, mountIn, 
-navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
+import { h, around, mountIn, styled, navigate, announce, nameOf, undoLast, forgetUndo, clearToast, toast } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
+if (document.documentElement.hasAttribute('data-old')) throw new Error('This browser is too old.'); // index.html has said so
+if (!HTMLElement.prototype.showPopover) import('./lib/popover.js').catch(() => {});
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
 const ROUTES = {
   '': () => import('./views/next.js'), next: () => import('./views/courses.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),
@@ -34,7 +35,7 @@ history.scrollRestoration = 'manual';
 const places = new Map(), isPhone = matchMedia('(max-width:760px)');
 // On a phone a tab returns to where you left it, as in an app: after a look at the schedule, the same place in the list.
 const left = new Map(); let tapped = null, viewing = '';
-addEventListener('click', (e) => { tapped = isPhone.matches && e.target.closest?.('.tabs a,.switch a,a.next-open') ? e.timeStamp : null; }, true);
+addEventListener('click', (e) => { tapped = isPhone.matches && around(e, '.tabs a,.switch a,a.next-open') ? e.timeStamp : null; }, true);
 function entry() {
   let k = history.state?.vk;
   if (!k) { k = Math.random().toString(36).slice(2); history.replaceState({ ...history.state, vk: k }, ''); }
@@ -64,11 +65,6 @@ function restore({ y = 0, rows = [], on } = {}, my) {
   };
   step();
 }
-
-// Style sheets that the Schedule tab can do without (index.html). Every other page waits for them.
-const styled = () => Promise.all([...document.querySelectorAll('link[data-later]')].map((l) => new Promise((ok) => {
-  const on = () => { l.media = 'all'; l.removeAttribute('data-later'); ok(); }; if (l.sheet) return on(); l.addEventListener('load', on); l.addEventListener('error', on); setTimeout(on, 5000); // a page with less style beats no page
-})));
 
 // The Schedule tab needs the coming term only. The rest of the list follows once that is on screen, and every other page waits for it.
 const address = () => location.hash.replace(/^#/, '').split('/').slice(1), light = (name = '') => name === '' || !Object.hasOwn(ROUTES, name);
@@ -126,25 +122,29 @@ async function evals() {
 // takes its place; after that nothing may move under their hands, so a note offers a reload.
 let touched = false;
 for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'input']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true }); // click, input: a screen reader, dictation
+const worker = (() => { try { return navigator.serviceWorker ?? null; } catch { return null; } })(); // a browser that refuses all storage may refuse even the question
 const inUse = () => touched || !!document.querySelector('dialog[open],.data-confirm');
 
 // The page could not open: its saved code may be too old for the list. The worker asks the server first next time, and an untouched page tries that once by itself.
 function failed() {
-  const sw = navigator.serviceWorker?.controller; if (!sw) return; sw.postMessage({ type: 'failed' }); if (inUse()) return;
+  const sw = worker?.controller; if (!sw) return; sw.postMessage({ type: 'failed' }); if (inUse()) return;
   try { if (Date.now() - sessionStorage.getItem('retried') < 864e5) return; sessionStorage.setItem('retried', Date.now()); } catch { return; }
   setTimeout(() => { if (!inUse()) location.reload(); }, 500);
 }
 
 // Offline copy and instant repeat visits (sw.js). Off on localhost unless the address has ?sw, so edits show at once.
 function offline() {
-  const sw = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw') ? null : navigator.serviceWorker ?? null; let news = null;
-  const renew = async () => { await everything(true); if (inUse()) return false; await route(true); return true; }, watch = () => (news ??= import('./lib/uptodate.js').then((m) => m.watch({ sw, inUse, renew }))); idle(() => watch().catch(() => {}));
+  const sw = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw') ? null : worker; let news = null;
+  const renew = async () => { await everything(true); if (inUse()) return false; await route(true); return true; }, watch = () => (news ??= import('./lib/uptodate.js').then((m) => m.watch({ sw, inUse, renew, redraw: () => route(true) }))); idle(() => watch().catch(() => {}));
   if (!sw) return;
   sw.addEventListener('message', async (e) => { try { (await watch())(e.data?.type); } catch (x) { console.warn(x); } });
   sw.startMessages?.();
   const register = () => sw.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).catch((e) => console.warn(e));
   document.readyState === 'complete' ? idle(register) : addEventListener('load', () => idle(register), { once: true });
 }
+
+// A button whose window comes in a file of its own: without a connection, or where that file is of a newer version by now, it says so and does not stay silent.
+addEventListener('unhandledrejection', (e) => { if (touched && /import|export|fetch|load|network|\.json \d/i.test(e.reason?.message)) toast('This did not load. Check your connection, then reload the page.'); });
 
 // Undo from the keyboard: the changes that messages on this page offered to undo, the last one first, also once the message is gone, until something else changes.
 addEventListener('keydown', (e) => {
@@ -165,7 +165,7 @@ addEventListener('store-full', () => {
   warn('This browser is not saving your changes.', ' Its storage is full or blocked, so they will be gone when you close this tab.', 'Download a backup', async () => (await import('./views/mydata.js')).downloadBackup(store));
 });
 addEventListener('store-newer', () => { // lib/store.js. The worker then asks the server first, so that the reload brings the newest page
-  navigator.serviceWorker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date, so your change was not saved.', ' Reload it, then make the change again.', 'Reload', () => location.reload());
+  worker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date, so your change was not saved.', ' Reload it, then make the change again.', 'Reload', () => location.reload());
 });
 addEventListener('store-gone', () => warn('This browser’s storage was emptied, and your plan with it.', ' This tab still has it.', 'Bring it back', async () => { const { bringBack } = await import('./lib/emptied.js'); unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); bringBack(); }));
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
@@ -173,10 +173,11 @@ addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 idle(() => import('./lib/paper.js').catch(() => {})); offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
 try {
+  if (!light(address()[0])) styled(); // at the same time as the list
   await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (what === 'other tab') clearToast(); if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
-    const a = e.target.closest?.('a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));
+    const a = around(e, 'a[href^="#"]:not([href^="#/"])'); const to = a && a.hash && document.getElementById(a.hash.slice(1));
     if (to) { e.preventDefault(); to.focus(); to.scrollIntoView(); }
   });
   addEventListener('hashchange', () => { if (!location.hash || location.hash.startsWith('#/')) route(); });

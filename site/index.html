@@ -37,39 +37,35 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <link rel="modulepreload" href="js/lib/store.js">
 <link rel="modulepreload" href="js/lib/format.js">
 <link rel="modulepreload" href="js/lib/schedule.js">
-<link rel="modulepreload" href="js/lib/changes.js">
 <link rel="modulepreload" href="js/lib/sizes.js">
 <link rel="modulepreload" href="js/lib/dates.js">
-<link rel="modulepreload" href="js/lib/relations.js">
-<link rel="modulepreload" href="js/lib/filters.js">
+<link rel="modulepreload" href="js/lib/halves.js">
 <link rel="modulepreload" href="js/components/week.js">
 <link rel="modulepreload" href="js/components/offer.js">
 <link rel="modulepreload" href="js/components/menu.js">
-<link rel="modulepreload" href="js/components/changes.js">
 <link rel="modulepreload" href="js/lib/record.js">
 <link rel="modulepreload" href="js/lib/degree.js">
 <link rel="modulepreload" href="js/lib/tones.js">
-<link rel="modulepreload" href="js/lib/honors.js">
 <!-- /modules -->
 <!-- With no script at work, this line in <main> shows itself. app.js replaces it. -->
 <style>.slow{visibility:hidden;margin:0;font-size:0;animation:late 0s 12s forwards}@keyframes late{to{visibility:visible;margin:0 0 16px;font-size:16px}}</style>
-<!-- data-later: not for the Schedule tab, so the first screen does not wait for it. js/app.js turns it on. Each keeps its place in the order here. -->
+<!-- data-href: not for the Schedule tab, so it is fetched only after the first screen, or before a page or window that needs it: styled() in js/lib/dom.js. Each keeps its place in the order here. -->
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/views/next.css">
 <link rel="stylesheet" href="css/views/week.css">
-<link rel="stylesheet" href="css/views/plan.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/reqs.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/suggest.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/courses.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/profs.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/offered.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/evals.css" media="not all" data-later>
+<link rel="stylesheet" data-href="css/views/plan.css">
+<link rel="stylesheet" data-href="css/views/reqs.css">
+<link rel="stylesheet" data-href="css/views/suggest.css">
+<link rel="stylesheet" data-href="css/views/courses.css">
+<link rel="stylesheet" data-href="css/views/profs.css">
+<link rel="stylesheet" data-href="css/views/offered.css">
+<link rel="stylesheet" data-href="css/views/evals.css">
 <link rel="stylesheet" href="css/views/share.css">
-<link rel="stylesheet" href="css/views/shared.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/paper.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/changes.css" media="not all" data-later>
+<link rel="stylesheet" data-href="css/views/shared.css">
+<link rel="stylesheet" data-href="css/views/paper.css">
+<link rel="stylesheet" data-href="css/views/changes.css">
 <link rel="stylesheet" href="css/views/history.css">
-<link rel="stylesheet" href="css/views/vlist.css" media="not all" data-later>
+<link rel="stylesheet" data-href="css/views/vlist.css">
 <link rel="stylesheet" href="css/phone.css" media="(max-width:760px),(pointer:coarse)">
 <script type="module" src="js/app.js"></script>
 </head>
@@ -90,6 +86,17 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <a href="#/plan" data-nav="plan"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg>My plan</a>
 </div></nav></header>
 <main id="main" tabindex="-1"><div class="page"><p class="slow">This is taking longer than it should. Reload the page, or try another browser. All classes are also on <a href="https://courses.law.yale.edu/">YLS:Courses</a>.</p><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel,.slow{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
+<script>
+// A browser that cannot run the planner says so at once. In words that old browsers know. Which ones: docs/LONGTERM.md, Browsers.
+(function () {
+  var good = false, line = document.querySelector('.slow'), page = line.parentNode;
+  try { new RegExp('(?<=a)b'); good = 'noModule' in document.createElement('script') && !!([].findLast && Object.hasOwn && window.structuredClone && window.HTMLDialogElement); } catch (e) {}
+  if (good) return;
+  document.documentElement.setAttribute('data-old', ''); // js/app.js stops here
+  line.firstChild.nodeValue = 'This browser is too old for the planner. Update it, or open this page in another browser. What you saved here stays. All classes are also on ';
+  line.className = ''; line.setAttribute('role', 'alert'); page.removeChild(page.querySelector('.sr-only')); page.removeChild(page.querySelector('.skel'));
+})();
+</script>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">About this site</a></div></footer>
 <nav class="more" id="more" popover aria-label="Menu"><a href="#/profs" data-nav="profs">Professors</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
 <script>

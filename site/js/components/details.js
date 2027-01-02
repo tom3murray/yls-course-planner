@@ -1,5 +1,5 @@
 // Everything about one offering. On a computer a panel beside the page, on a phone a sheet. Opened through openOffering in offer.js.
-import { h, dialog, mountIn, toast } from '../lib/dom.js';
+import { h, around, dialog, mountIn, toast } from '../lib/dom.js';
 import { inMap, meets, units, termLabel, catalogURL, REQ, surnames, workWords, andList } from '../lib/format.js';
 import { loadDesc } from '../lib/data.js';
 import { descNode } from '../lib/desc.js';
@@ -87,7 +87,7 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
     const body = h('div.offer-full', h('div.offer-lead', who, when, stage, facts), notes, h('section', h('h3', 'Description'), desc), past,
       h('section', h('h3', h('label', { for: 'offer-note' }, 'My note')), note),
       h('div.offer-foot', add, h('a.btn.link', { href: catalogURL(o, D), target: '_blank', rel: 'noopener' }, 'Open in YLS:Courses'), g && h('a.btn.link', { href: '#/course/' + encodeURIComponent(o.g) }, 'Course page')));
-    body.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (a && look) a.target = '_blank'; else if (a) { save(); close(); } });
+    body.addEventListener('click', (e) => { const a = around(e, 'a[href^="#"]'); if (a && look) a.target = '_blank'; else if (a) { save(); close(); } });
     queueMicrotask(() => body.closest('dialog')?.addEventListener('close', () => { save(); unsub(); removeEventListener('sizes-changed', paint); }));
     return body;
   }, { side: true, key: o.id });

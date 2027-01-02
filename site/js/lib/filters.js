@@ -2,7 +2,8 @@
 import { lastSize } from './sizes.js';
 import { curve, noLimit } from './honors.js';
 import { clashesWith, examIssues } from './schedule.js';
-import { halvesWith } from './relations.js';
+import { halvesWith } from './halves.js';
+export { otherHalf, lineOf, wholeOf, howIn } from './halves.js';
 
 export const NONE = { q: '', fit: false, plan: false, dom: [], off: [], from: [], until: [], units: [], work: [], size: [], nocap: false, en: [], req: [], at: '', part: '' };
 export const COUNTS = { exp: 'Experiential (hands-on)', pr: 'Professional responsibility (ethics)', ccc: 'Cross-cultural competency', crim: 'Criminal Law' };
@@ -22,26 +23,6 @@ const SIMULATION = /trial practice|pretrial litigation|simulat|crisis management
 export const PARTS = ['Classes', 'Clinics', 'Reading groups, workshops, research'], PART = { class: 0, clinic: 1, group: 2 };
 export const partOfCourse = (title, l) => (l.some(isClinic) || /fieldwork|externship|legal partnership/i.test(title) ? 1 : /directed (research|reading)|supervised|independent (writing|study|research)|reading group|rdggrp/i.test(title) || (/forum|colloquium|workshop/i.test(title) && !l.some((o) => o.req?.includes('exp'))) ? 2 : 0);
 export const isClinic = (o) => (o.en === 'clinic' || /\bclinic\b/i.test(o.title)) && !SIMULATION.test(o.title);
-// ---- a clinic whose seminar and fieldwork are taken together is one line of the list
-const wholes = new WeakMap();
-/** The other half of a class next term: the fieldwork of a seminar, or the seminar of a fieldwork. Null unless the catalog ties exactly these two to each other. */
-export function otherHalf(o, D) {
-  if (!wholes.has(D)) wholes.set(D, new Map()); const m = wholes.get(D), of = (id) => (id ? D.offering.get(id) : null); if (m.has(o.id)) return of(m.get(o.id)); // kept by id: the list is read again when the earlier terms arrive
-  const to = (x) => (x?.pair?.length === 1 ? D.offering.get(`${x.t}-${x.pair[0]}`) : null), x = to(o), field = (y) => /fieldwork/i.test(y.title);
-  m.set(o.id, x && to(x)?.id === o.id && field(x) !== field(o) ? x.id : null); return of(m.get(o.id));
-}
-/** The class that stands in the list for this one: a fieldwork stands on its seminar's line. */
-export const lineOf = (o, D) => (/fieldwork/i.test(o.title) ? otherHalf(o, D) : null) ?? o;
-/** What the line says, both halves added up. half: the fieldwork. A class without one is itself. */
-export function wholeOf(o, D) {
-  const f = otherHalf(o, D); if (!f) return o; const hi = (o.u2 ?? o.u) + (f.u2 ?? f.u), u = o.u + f.u;
-  return { ...o, title: o.title.replace(/(:| [-–—])? *\bseminar$/i, ''), half: f, u, u2: hi > u ? hi : undefined, m: [...o.m, ...f.m.filter((x) => !o.m.some((y) => x.join() === y.join()))], req: [...new Set([...(o.req ?? []), ...(f.req ?? [])])] };
-}
-/** How one gets into a clinic, by its description. */
-export function howIn(html) {
-  const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
-  return perm ? `Needs the professor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'Ask the clinic how to enroll';
-}
 /** The hours to choose from, here and in the builder: when the first class of a day may start, and when the last one has to end. Minutes of the day. */
 export const EARLIEST = [540, 600, 660, 720, 780, 840], LATEST = [720, 780, 840, 900, 960, 1020, 1080];
 export const OFF = [1, 2, 3, 4, 5];

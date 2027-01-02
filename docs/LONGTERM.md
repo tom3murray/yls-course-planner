@@ -83,7 +83,14 @@ Plans and notes of a made-up student with seven semesters take 12 KB of the brow
 
 The pages load nothing from another host: no fonts, scripts or analytics. Links to Yale and GitHub open only when pressed.
 
-- Needed: modules, popover, `dialog`, `:has()`, container queries, nested CSS, `light-dark()`. All are standards that browsers keep. `light-dark()` and popover came last, in 2024. An older browser shows plain colours or a menu that does not open.
+- **The oldest browsers that work: Safari and every browser on iOS 16.4 (March 2023), Chrome and Edge 111 (March 2023), Firefox 121 (December 2023).** Worked out from what the code uses, and tried by taking those features away from a new Chrome (`tests/e2e/scenarios/odd-browsers.mjs`), not in the old browsers themselves.
+- What sets the limit: `(?<=…)` in regular expressions (Safari 16.4; an older one cannot even read the scripts), `color-mix()` (Chrome 111), `:has()` (Firefox 121). Also needed: modules, `dialog`, container queries, `structuredClone`, `findLast`. Just below the limit the pages may open and look wrong in places.
+- `light-dark()` is from 2024 (Safari 17.5, Chrome 123, Firefox 120). Without it every color would be missing, so `@supports not (color:light-dark(...))` in `css/base.css`, `week.css` and `plan.css` gives the light ones, also on a dark device. A new color needs its light value there: `tests/unit/oldbrowsers.test.mjs` fails until it has one.
+- Popover is from 2023 and 2024 (Chrome 114, Safari 17, Firefox 125). Without it `js/lib/popover.js` opens and closes the menu and the words that explain themselves.
+- Milder without: nested CSS (Safari 16.5, Chrome 112; only for large text, a crowded printed plan and the filter window), `subgrid` (Chrome 117; rows of cards do not line up), `text-wrap`, `field-sizing`, `content-visibility`.
+- A browser that cannot run the scripts reads at once that it is too old: the script under `<main>` in `index.html`, in words that old browsers know. Not used, because too new: `toSorted`, `Object.groupBy`, the `v` flag, iterator helpers. The same test watches for them.
 - Used only where present: `CompressionStream` (else share links are longer), `requestIdleCallback`, `checkVisibility`, `navigator.connection`.
 - Removed: `navigator.platform`, which is deprecated.
-- If the scripts do not run, the page itself shows a message after 12 seconds, with the way to YLS:Courses. If the browser blocks storage, the site works and says at the first change that nothing is saved.
+- If the scripts do not run, the page itself shows a message after 12 seconds, with the way to YLS:Courses. If the browser blocks storage or cookies, or the storage is full, the site works and says at the first change that nothing is saved. Without the offline worker (a private window) it loads from the server, and a button whose file does not arrive says so. Nobody can tell a private window from another one, so only About says that closing it erases the plan.
+- A page left open over midnight at Yale is drawn again when it is looked at next, but not under an open window (`lib/uptodate.js`). One that comes back with the Back button reads the saved plan again.
+- A browser that translates the page replaces its words. So a press is found with `around()` in `lib/dom.js` and not with `event.target.closest`, and no code decides by a word on the screen.

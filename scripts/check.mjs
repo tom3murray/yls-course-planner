@@ -43,11 +43,11 @@ async function rules() {
   return { ok: !bad.length, out: bad.length ? bad.slice(0, 20).join('\n') : 'no rule violations' };
 }
 
-const LIMIT_KB = 136;
+const LIMIT_KB = 128;
 // What the first page needs before it can be used: the shell, its scripts and the coming term. The earlier terms follow later.
 async function size() {
   const html = (await read('site/index.html')).toString(), files = ['index.html', 'data/next.json', ...await firstModules()];
-  for (const m of html.matchAll(/(?:href|src)="((?:css|fonts)\/[^"]+)"(?! media="not all")/g)) files.push(m[1]); // those wait for the first screen
+  for (const m of html.matchAll(/\s(?:href|src)="((?:css|fonts)\/[^"]+)"/g)) files.push(m[1]); // data-href waits for the first screen
   let total = 0;
   for (const f of files) {
     let buf; try { buf = await read('site/' + f); } catch { return { ok: false, out: 'first load refers to a missing file: ' + f }; }
