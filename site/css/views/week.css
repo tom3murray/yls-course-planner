@@ -45,6 +45,7 @@
 .week-t5{--fill:light-dark(#fde5ef,#4b2739);--edge:light-dark(#b84c7c,#ea8bb1);--text:light-dark(#46182c,#fbe4ee)}
 .week-t6{--fill:light-dark(#e6ecff,#2d324f);--edge:light-dark(#616cbd,#97a4f3);--text:light-dark(#232849,#e6eafc)}
 .week-t7{--fill:light-dark(#eaf1d4,#31380f);--edge:light-dark(#6f7c2d,#a4b55d);--text:light-dark(#292f07,#e9eedb)}
+@supports not (color:light-dark(#000,#fff)){.week-grid{background:#fff}.week-t0{--fill:#ddefff;--edge:#3178ba;--text:#112d48}.week-t1{--fill:#def3e3;--edge:#2c894e;--text:#0f341c}.week-t2{--fill:#f0e8ff;--edge:#8261b1;--text:#312344}.week-t3{--fill:#fbf0c3;--edge:#a37f0a;--text:#3a2c00}.week-t4{--fill:#d5f4f5;--edge:#00868d;--text:#003437}.week-t5{--fill:#fde5ef;--edge:#b84c7c;--text:#46182c}.week-t6{--fill:#e6ecff;--edge:#616cbd;--text:#232849}.week-t7{--fill:#eaf1d4;--edge:#6f7c2d;--text:#292f07}}
 /* A clash keeps the color of its class, so that the class is known again on its other days. */
 .week-block.week-clash{border:2px solid var(--accent);padding-block:2px}.week-block.week-more{--fill:var(--accent-bg);border-color:var(--accent);padding:4px 0 0;text-align:center;font-weight:600}.week-more::before{display:none}
 .week-block.is-wait{border:1.5px dashed color-mix(in srgb,var(--text),transparent 35%)}

@@ -2,6 +2,8 @@ import { h, mountIn, styled,
 navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
+if (document.documentElement.hasAttribute('data-old')) throw new Error('This browser is too old.'); // index.html has said so
+if (!HTMLElement.prototype.showPopover) import('./lib/popover.js').catch(() => {});
 // route -> lazy view module. Each exports mount(el, { D, store, params, go, view }) and may return { unmount(), refresh(), space }.
 const ROUTES = {
   '': () => import('./views/next.js'), next: () => import('./views/courses.js'), plan: () => import('./views/plan.js'), courses: () => import('./views/courses.js'),

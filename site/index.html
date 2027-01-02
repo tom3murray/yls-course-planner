@@ -85,6 +85,17 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <a href="#/plan" data-nav="plan"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h3.500v12h-3.500zM8.250 4h3.500v8h-3.500zM13 4h3.500v10h-3.500z"/></svg>My plan</a>
 </div></nav></header>
 <main id="main" tabindex="-1"><div class="page"><p class="slow">This is taking longer than it should. Reload the page, or try another browser. All classes are also on <a href="https://courses.law.yale.edu/">YLS:Courses</a>.</p><p class="sr-only">Loading the course list…</p><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><noscript><style>.skel,.slow{display:none}</style><p>This planner needs JavaScript. Turn it on for this site, then reload.</p></noscript></div></main>
+<script>
+// A browser that cannot run the planner says so at once. In words that old browsers know. Which ones: docs/LONGTERM.md, Browsers.
+(function () {
+  var good = false, line = document.querySelector('.slow'), page = line.parentNode;
+  try { new RegExp('(?<=a)b'); good = 'noModule' in document.createElement('script') && !!([].findLast && Object.hasOwn && window.structuredClone && window.HTMLDialogElement); } catch (e) {}
+  if (good) return;
+  document.documentElement.setAttribute('data-old', ''); // js/app.js stops here
+  line.firstChild.nodeValue = 'This browser is too old for the planner. Update it, or open this page in another browser. What you saved here stays. All classes are also on ';
+  line.className = ''; line.setAttribute('role', 'alert'); page.removeChild(page.querySelector('.sr-only')); page.removeChild(page.querySelector('.skel'));
+})();
+</script>
 <footer class="foot"><div>Unofficial and student-run. Not affiliated with Yale. <a href="#/about">About this site</a></div></footer>
 <nav class="more" id="more" popover aria-label="Menu"><a href="#/profs" data-nav="profs">Professors</a><a href="#/data" data-nav="data">New device or backup</a><a href="#/about" data-nav="about">About this site</a></nav>
 <script>
