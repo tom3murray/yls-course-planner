@@ -6,7 +6,7 @@ import { ROOM, askedIn, roomOf } from '../lib/planops.js';
 import { changedAt, markCopy } from '../lib/copied.js';
 import { datesFor } from '../lib/bids.js';
 import { eitherWay, mustWrite } from '../lib/exams.js';
-import { choosesDay, oddKind, hasExam, totals, withUnits } from '../lib/schedule.js';
+import { anyDay, examList, examSays, hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
 
 export const siteBase = () => location.origin + location.pathname;
@@ -61,9 +61,9 @@ function calendarBox(term, list, store, name) {
     msg.textContent = 'Downloaded. Open the file to add it to Apple Calendar or Outlook. Google Calendar takes it on a computer: Settings, then Import.';
   };
   const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
-  const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = sat.filter((o) => o.ex?.s).sort((a, b) => a.ex.s.localeCompare(b.ex.s)), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
+  const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = examList(sat), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
   const part = (title, l) => { const rows = l.filter(Boolean); return rows.length > 0 && h('div', h('h3', title), h('ul', rows.map((x) => h('li', x)))); };
-  const held = dated.filter((o) => !o.ex.e && o.ex.at >= 360 && !o.ex.h), guess = held.length > 0 && `The catalog does not say how long ${held.length === 1 ? 'the exam' : 'these exams'}${held.length < dated.length ? ` in ${andList(held.map(short))}` : ''} will take. The file holds three hours${held.length > 1 ? ' for each' : ''}, which is a guess.`;
+  const held = dated.filter(({ e }) => !e.e && !anyDay(e) && e.at >= 360 && !e.h), guess = held.length > 0 && `The catalog does not say how long ${held.length === 1 ? 'the exam' : 'these exams'}${held.length < dated.length ? ` in ${andList([...new Set(held.map((x) => short(x.o)))])}` : ''} will take. The file holds three hours${held.length > 1 ? ' for each' : ''}, which is a guess.`;
   return h('section.share-cal',
     !known && h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
       h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
@@ -71,7 +71,7 @@ function calendarBox(term, list, store, name) {
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
       ...list.filter((o) => o.own).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
-      ...dated.map((o) => `Exam in ${short(o)}, ${o.ex.e ? `${span(o.ex.s, o.ex.e)}${choosesDay(o) ? ', you choose the day' : ''}` : `${far(o.ex.s)}${o.ex.at >= 360 ? `, ${time(o.ex.at)}` : ''}`}${oddKind(o) && `, ${oddKind(o)}`}${eitherWay(o) ? ', or a paper' : ''}`),
+      ...dated.map(({ o, e }) => `Exam in ${short(o)}, ${e.e ? span(e.s, e.e) : `${far(e.s)}${e.at >= 360 && !anyDay(e) ? `, ${time(e.at)}` : ''}`}${examSays({ ex: e })}${eitherWay(o) ? ', or a paper' : ''}`),
       add && `First and last day of add/drop, ${span(...add).replace(' to ', ' and ')}`]),
     part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
     guess && h('p', guess),

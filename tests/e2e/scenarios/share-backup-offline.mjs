@@ -148,6 +148,15 @@ export default {
       assert.match(inside, /3 classes, January 19 to April 26/); assert.match(inside, /First and last day of add\/drop, January 14 and 26/); assert.equal(inside.match(/Exam in/g).length, 1); assert.match(out, /no date posted yet/); assert.match(out, /because you chose the paper/); assert.match(out, /download it again/, 'before the press'); assert.match(out, /The file holds three hours, which is a guess/); assert.match(out, /When papers are due, because the catalog has no dates/);
       const [f] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]), ics = await readFile(await f.path(), 'utf8'); assert.equal(ics.match(/^UID:.*-exam@/gm).length, 1); assert.match(ics, /DTSTART;VALUE=DATE:20270114/); assert.match(ics, /SUMMARY:Last day to add or drop/); assert.match(ics, /DTSTART;VALUE=DATE:20270126/); await s.close(); }
   },
+  async 'a midterm stands beside the final on the schedule, in the calendar window, in the file and in a shared schedule'(t) {
+    const of = (f) => nextOfferings.find((o) => f(o) && o.m.length && !o.pair && !o.yl && o.ex?.at >= 360 && o.ex.k === 'SE' && /^Exam Required/.test(o.ev)), a = of(() => true), b = of((o) => o.g !== a.g && o.ex?.s !== a.ex.s), kind = { k: 'SE', d: 'Scheduled', h: 2 };
+    const s = await t.open({ state: { v: 1, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [a.crn, b.crn] }] } } } }), p = s.page;
+    await p.route('**/core.json', async (r) => { const j = await (await r.fetch()).json(); for (const o of j.offerings) if (o.t === next && [a.crn, b.crn].includes(o.crn)) o.ex.also = [[`${next.slice(0, 4)}-03-03`, 600, kind]]; await r.fulfill({ json: j }); });
+    await s.goto(); await p.locator('.classes-exam').first().waitFor(); assert.equal(await p.getByText(/and an earlier one \w+, Mar 3, 10:00 AM/).count(), 2); assert.match(await p.locator('main').innerText(), /exams at the same time on March 3\.|in class and in the March 3 exam\./); assert.match(await p.locator('.next-mine header').innerText(), /4 exams/);
+    await p.locator('.next-more > button').click(); await p.getByRole('button', { name: 'Add to calendar' }).click(); const d = p.getByRole('dialog'); assert.equal((await d.innerText()).match(/Exam in/g).length, 4); assert.equal((await d.innerText()).match(/March 3, 10:00 AM/g).length, 2);
+    const [f] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]); assert.equal((await readFile(await f.path(), 'utf8')).match(/^UID:.*-exam(-1)?@/gm).length, 4); await p.keyboard.press('Escape');
+    await t.nav(p, 's/' + await encodeShare({ kind: 'schedule', term: next, crns: [a.crn, b.crn] })); await p.locator('.shared').waitFor(); const shown = await p.locator('.shared').innerText(); assert.match(shown, /March 3\.|March 3 exam\./); assert.match(shown, /4 exams/); assert.deepEqual(s.problems, []); await s.close();
+  },
   async 'two versions of a plan stand side by side, and the other one is used with one press'(t) {
     const state = { v: 1, profile: { start: '202603', grad: '202901' }, plan: { 202703: [{ g: 'evidence' }, { g: 'antitrust' }], 202801: [{ g: 'federal-courts' }] }, plans: { active: 0, list: [{ name: 'My plan', id: 'a' }, { name: 'Other way', id: 'b', plan: { 202703: [{ g: 'evidence' }], 202801: [{ g: 'federal-courts' }] } }] } };
     for (const width of [1280, 390]) { const s = await t.open({ width, height: 844, state }), p = s.page; await s.goto('plan'); await p.getByRole('button', { name: 'Compare', exact: true }).click(); const d = p.getByRole('dialog', { name: 'Compare plans' }); await d.waitFor();
@@ -243,6 +252,11 @@ export default {
   },
   async 'a page that may not save still shows the plan of a later version'(t) {
     const later = seeded(); later.v = 2; delete later.prefs?.degree; const s = await t.open({ state: later }); await s.goto('plan'); assert.match(await mainText(s.page), /requirements/i); assert.equal((await stateOf(s.page)).v, 2); assert.deepEqual(s.problems, []);
+  },
+  async 'a device that still asks what was taken is not up to date with one that knows'(t) {
+    const at = '202603', state = (e) => ({ v: 1, profile: { start: '202503', grad: '202801' }, sched: { [at]: { active: 0, list: [], done: 1 } }, plan: { [at]: [{ g: 'evidence', ...e }] } });
+    const s = await t.open({ state: state({ ask: 1 }) }); await s.goto('data/' + await encodeShare({ kind: 'backup', state: state({}), at: Date.now() })); await s.page.getByText(/your answer that you took Evidence/).waitFor(); assert.doesNotMatch(await mainText(s.page), /up to date|already has everything/);
+    await s.page.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await s.page.getByRole('link', { name: 'Open my plan' }).waitFor(); assert.equal((await stateOf(s.page)).plan[at][0].ask, undefined); assert.deepEqual(s.problems, []);
   },
   async 'second visit works with the server gone'(t) {
     const own = await t.startServer(0, { SEND_DATE: '1' });

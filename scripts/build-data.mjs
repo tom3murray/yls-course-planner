@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, splitOf, DIVIDED } from './titles.mjs';
 import { heldSince, people, listed, realTime } from './diff.mjs';
-import { mendTerm, enrollOf, evalOf, collapsed, forget, inWords, SAID } from './facts.mjs';
+import { mendTerm, mendExam, enrollOf, evalOf, collapsed, forget, inWords, SAID } from './facts.mjs';
 import { relate, signs } from './relations.mjs';
 import { lastGood } from './lastgood.mjs';
 import { say } from '../scraper/causes.mjs';
@@ -65,7 +65,8 @@ const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n:
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
 for (const r of raws) {
-  const also = (e) => (Array.isArray(e.also) ? e.also : []).filter((x) => /^20\d\d-\d\d-\d\d$/.test(x?.start)).map((x) => [x.start, ...(realTime(x.time) ? [mins(x.time)] : [])]); // earlier exams of the class: [day, minute]
+  const exam = (e) => ({ k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}) });
+  const also = (e) => (Array.isArray(e.also) ? e.also : []).map((x) => mendExam({ ...x, crn: e.crn })).filter((x) => x?.start > '2000').map((x) => { const { s, at = null, ...rest } = exam(x); return [s, at, rest]; }); // earlier exams of the class: [day, minute, the rest]. examsOf() in site/js/lib/schedule.js reads them
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
     const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
@@ -76,7 +77,7 @@ for (const r of raws) {
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
       ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description
       ...(c.hidden ? { hid: 1 } : {}), ...(Array.isArray(c.was) && c.was.length ? { was: c.was.map(String).filter((n) => /^\d{3,12}$/.test(n)) } : {}), ...(c.wlOpen ? { wl: 1 } : {}), ...(Array.isArray(c.differs) && c.differs.length ? { dif: c.differs.filter((x) => typeof x === 'string') } : {}), // facts that the catalog now gives differently, and that the reader does not believe yet
-      ...(e && e.start > '2000' ? { ex: { k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}), ...(also(e).length ? { also: also(e) } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
+      ...(e && e.start > '2000' ? { ex: { ...exam(e), ...(also(e).length ? { also: also(e) } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
     };
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });

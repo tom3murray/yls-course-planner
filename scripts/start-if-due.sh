@@ -4,7 +4,7 @@
 repo="repos/$GITHUB_REPOSITORY" site="repos/$GITHUB_REPOSITORY/actions/workflows/site.yml" wait="$1"
 # While Yale refuses the reader, ask only about three times a day. The open issue remembers that.
 if gh api "$repo/issues?labels=catalog-update&state=open" --jq '.[0].body // ""' | grep -q '<!-- cause:blocked -->' && [ "$wait" -lt 480 ]; then wait=480; echo "Yale refuses the reader, so the pace is slow."; fi
-if runs="$(gh api "$site/runs?per_page=20" --jq '.workflow_runs[] | [.id, .status, (.conclusion // "none"), .created_at] | @tsv')"; then
+if runs="$(gh api "$site/runs?branch=$GITHUB_REF_NAME&per_page=20" --jq '.workflow_runs[] | [.id, .status, (.conclusion // "none"), .created_at] | @tsv')"; then
   at="$(awk -F'\t' '$3 != "cancelled" { print $4; exit }' <<< "$runs")"
   last=0; [ -z "$at" ] || last="$(date -d "$at" +%s || echo 0)"
   age=$(( ($(date +%s) - last) / 60 )); echo "Last run $age minutes ago; the next is due after $wait."

@@ -36,7 +36,7 @@ const examDay = (e) => {
 const FIELDS = [
   ['title', (c) => clean(c.title)], ['prof', profs], ['meets', when], ['units', units],
   ['cap', (c) => (c.showCap && c.cap ? String(c.cap) : 'not shown')], ['enroll', enroll], ['eval', (c) => clean(c.evalType) || 'not stated'],
-  ['exam', (c, e) => examDay(e)], ['req', reqs], ['grading', (c) => GRADE[c.gradeMode] ?? 'not stated'], ['honors', honors],
+  ['exam', (c, e) => [examDay(e), ...(e?.also ?? []).map(examDay)].join(', and an earlier one ')], ['req', reqs], ['grading', (c) => GRADE[c.gradeMode] ?? 'not stated'], ['honors', honors],
 ];
 
 export const FACT = { title: 'name', prof: 'professor', meets: 'time', units: 'units', cap: 'seats', enroll: 'enrollment type', eval: 'exam or paper', req: 'requirements', grading: 'grading', honors: 'Honors limit' }; // field -> its name in `odd` and `differs`

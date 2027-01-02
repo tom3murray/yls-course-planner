@@ -19,7 +19,7 @@ import { addPlan } from '../lib/plans.js';
 import { schoolYear, yearText } from '../components/history.js';
 import { lineOf, reqsPanel, reqsView, courseList, nameOf } from '../components/reqs.js';
 import { aim, coming, creditFail } from '../lib/rules.js';
-import { totals, conflicts, examDays, examIssues, unitLine, withUnits } from '../lib/schedule.js';
+import { totals, clashPairs, examDays, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
 import { workLine } from '../lib/exams.js';
 import { TERM_DATES } from '../lib/dates.js';
@@ -84,9 +84,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
       names.length > 0 && h('ul', names.map((x) => h('li', x))), h('div.row', ahead && h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'), h('a.btn', { href: '#/' }, 'Open my schedule')))); return; }
   const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true, data.paper), examPeriod(list, data.paper), ...examDays(list.filter((o) => !data.paper?.includes(o.crn))).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
   // What is wrong with it, in the words of the owner's own page: two classes that clash in class, in the exam or in both.
-  const pairs = new Map(), pair = (a, b) => { const k = [a.id, b.id].sort().join(), x = pairs.get(k) ?? { a, b }; pairs.set(k, x); return x; };
-  for (const [a, b] of conflicts(list)) if (a.g !== b.g) pair(a, b).meet = true; for (const { k, a, b } of examIssues(list)) if (k === 'overlap' && a.g !== b.g) pair(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });
-  const clashes = [...pairs.values()].map(({ a, b, meet, exam }) => `${brief(a.title)} and ${brief(b.title)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`);
+  const clashes = clashPairs(list, (o) => brief(o.title)).map((x) => x.text);
   const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store: own_, look: preview }) });
   const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
   // Each class has the button that it has in Courses, and says before the press what speaks against it. Nobody has to take all of them.

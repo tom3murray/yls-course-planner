@@ -205,7 +205,7 @@ export const EVENTS = {
   },
   'a midterm and a final': async (w) => {
     const d = copy(), e = d[T].exams.find((x) => x.start > '2000'); d[T].exams.push({ ...e, seq: 1, desc: 'Midterm', start: '2027-03-16', end: '2027-03-16' }); await day(w, 0, copy());
-    for (const t of [1, 2]) { const r = await day(w, t, d); assert.equal(off(r, e.crn).ex.s, e.start); assert.equal(off(r, e.crn).ex.also[0][0], '2027-03-16'); assert.ok(r.outcome.notes.some((n) => /several exams/.test(n))); } assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((x) => x.crn === e.crn).length, 1); return 'both are shown, and the update goes on';
+    for (const t of [1, 2]) { const r = await day(w, t, d); assert.equal(off(r, e.crn).ex.s, e.start); assert.deepEqual(off(r, e.crn).ex.also.map(([s, , x]) => [s, x.d]), [['2027-03-16', 'Midterm']]); assert.ok(r.outcome.notes.some((n) => /several exams/.test(n))); } assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((x) => x.crn === e.crn).length, 1); return 'both are shown, and the update goes on';
   },
   'exams of classes that are missing for days': async (w) => {
     const some = { rows: (l, at) => (at ? [] : l.filter((x) => !now(x) || +C(x).CRN % 2)) }, n = async () => { const x = (await w.json(`data/raw/${T}.json`)).exams.map((e) => e.crn); assert.equal(new Set(x).size, x.length); return x.length; };

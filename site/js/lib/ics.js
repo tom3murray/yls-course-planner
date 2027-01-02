@@ -1,7 +1,7 @@
 // Calendar (.ics) export. Pure functions; safe in Node tests.
 import { TERM_DATES } from './dates.js';
 import { eitherWay } from './exams.js';
-import { kindOf } from './schedule.js';
+import { anyDay, examsOf, kindOf } from './schedule.js';
 export { TERM_DATES };
 const DAY = 86400000, BY = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const utc = (iso) => Date.parse(iso + 'T00:00:00Z');
@@ -67,15 +67,15 @@ const EXAM = { SS: 'You choose when to take this exam, between these dates.', RS
 const SET = ['SE', 'BS', 'US'];
 export const examWords = (e) => { const k = kindOf(e); return k === null ? e.d && `The catalog lists this exam as “${e.d}”.` : EXAM[{ SB: 'SS', SU: 'SS' }[k] ?? k] ?? (SET.includes(k) && !e.e ? 'Exam at a set time.' : ''); };
 const HELD = 180, CHECK = 'Check the details on YLS:Courses.', hours = (n) => `${Math.floor(n) || ''}${{ 0.25: '¼', 0.5: '½', 0.75: '¾' }[n % 1] ?? ''} ${n === 1 ? 'hour' : 'hours'}`;
-function examEvent(o, stamp) {
-  const e = o.ex;
-  if (!e?.s || !isoDate(e.s)) return [];
-  const head = ['BEGIN:VEVENT', `UID:${o.id}-exam@yls-course-planner`, 'DTSTAMP:' + stamp], timed = !e.e && e.at >= 360; // a time just after midnight is a placeholder, not a start time
+// before: how many exams the class has after this one. The last keeps the name it has in files saved earlier, so that a new file replaces it.
+function examEvent(o, e, before, stamp) {
+  const open = anyDay(e); if (!e?.s || !isoDate(e.s)) return [];
+  const head = ['BEGIN:VEVENT', `UID:${o.id}-exam${before ? '-' + before : ''}@yls-course-planner`, 'DTSTAMP:' + stamp], timed = !e.e && !open && e.at >= 360; // a time just after midnight is a placeholder, not a start time
   const long = !e.h ? 'The length is not posted.' : e.h <= 48 ? `Length: ${hours(e.h)}.` : ''; // some entries give the whole window as the length
-  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}${eitherWay(o) ? ', or a paper' : ''}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
+  const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e || open ? 'Exam window' : 'Exam'}: ${o.title}${eitherWay(o) ? ', or a paper' : ''}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
   if (!timed) {
     const last = e.e && isoDate(e.e) ? e.e : e.s;
-    return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(SET.includes(kindOf(e)) ? '' : examWords(e), !e.e && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
+    return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(SET.includes(kindOf(e)) ? '' : examWords(e), !e.e && !open && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
   }
   const stop = Math.min(e.at + (e.h ? e.h * 60 : HELD), 1439);
   return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary(e.h ? '' : ' (length not posted)'),
@@ -86,7 +86,7 @@ export function makeICS(offerings, term, dates = TERM_DATES[term], now = new Dat
   if (!dates || !isoDate(dates.start) || !isoDate(dates.end) || dates.end < dates.start || utc(dates.end) - utc(dates.start) > 250 * DAY) return null;
   const stamp = now.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YLS Course Planner//EN', 'CALSCALE:GREGORIAN', ...VTIMEZONE,
-    ...offerings.flatMap((o) => [...classEvents(o, dates, stamp, wait.includes(o.crn)), ...examEvent(o, stamp)]),
+    ...offerings.flatMap((o) => [...classEvents(o, dates, stamp, wait.includes(o.crn)), ...examsOf(o).flatMap((e, i, l) => examEvent(o, e, l.length - 1 - i, stamp))]),
     ...days.flatMap((x) => ['BEGIN:VEVENT', `UID:${term}-${x.on}@yls-course-planner`, 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(utc(x.on)), 'DTEND;VALUE=DATE:' + ymd(utc(x.on) + DAY), 'SUMMARY:' + escapeText(x.title), 'TRANSP:TRANSPARENT', 'END:VEVENT']), 'END:VCALENDAR'];
   return lines.map(fold).join('\r\n') + '\r\n';
 }

@@ -181,7 +181,7 @@ jobs:
     if: ${{ !cancelled() && needs.test.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { contents: read, issues: write, actions: read }
+    permissions: { contents: read, issues: write, actions: write }
     steps:
       - name: Open, update or close the one issue about updates
         env:
@@ -198,3 +198,7 @@ jobs:
           word() { gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$1" -D "$RUNNER_TEMP/outcome"; } # the reader's word, with what the build found
           word outcome-checked || word outcome || echo "The reader left no word."
           node scripts/alert.mjs "$RUNNER_TEMP/outcome/outcome.json"
+      - name: Keep the clock going
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: if [ -f scripts/keep-clock.sh ]; then bash scripts/keep-clock.sh; fi

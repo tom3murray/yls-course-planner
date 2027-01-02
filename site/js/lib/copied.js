@@ -7,10 +7,10 @@ import { date, dayIn } from './format.js';
 export { changedAt };
 const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-/** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. at: when the copy was last changed. */
-export function today(s, D, next = D.next, at = 0) {
+/** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
+export function today(s, D, next = D.next) {
   follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done); renumber(s, D);
-  finishAll(s, D, next, at);
+  finishAll(s, D, next);
   return s;
 }
 const sorted = (o) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -19,7 +19,7 @@ const hash = (text) => { let n = 5381; for (let i = 0; i < text.length; i++) n =
 export const untouched = () => read().got?.whole === hash(JSON.stringify(get()));
 /** A short number for what the student chose. What the site fills in or tidies by itself is left out, so it never counts as a change. */
 export function sumOf(s) {
-  const entry = (e) => [e.g ?? e.custom, e.u, e.prof, e.tag, e.kind], filled = ([, v]) => String(v) !== '';
+  const entry = (e) => [e.g ?? e.custom, e.u, e.prof, e.tag, e.kind, ...(e.ask ? ['ask'] : [])], filled = ([, v]) => String(v) !== '';
   const { active, list } = plansOf(s), own = list.some((p) => p.want) && list.map((p, i) => (i === active ? [sorted(s.interest), sorted(s.prefs?.season)] : [sorted(p.want?.interest), sorted(p.want?.season)]).map((l) => l.filter(([, v]) => v !== 'no'))), dated = list.some((p) => p.want?.dates), OWN = ['grad', 'joint', 'away', 'solo'], when = (d) => [d?.grad, !!d?.joint, String(d?.away ?? ''), d?.solo]; // each version's "Want to take", whichever is on screen
   const text = JSON.stringify([...(own ? [own] : []), ...(dated ? [list.map((p, i) => when(i === active ? s.profile : p.want?.dates ?? s.profile))] : []), sorted(s.sched).map(([t, x]) => [t, (x.list ?? []).map((l) => [l.name, [...l.picks].sort(), l.out])]), list.map((p) => sorted(p.plan).map(([t, l]) => [t, l.filter((e) => !e.live).map(entry)]).filter((x) => x[1].length)),
     own ? sorted(s.interest).filter(([, v]) => v === 'no') : sorted(s.interest), sorted(s.notes), sorted(s.bids).map(([t, b]) => [t, sorted(b.status), sorted(b.order), sorted(b.skip)]).filter((x) => x.slice(1).some((l) => l.length)), own ? [] : sorted(s.prefs?.season), sorted(s.profile).filter(([k, v]) => v && !(dated && OWN.includes(k))).filter(filled)]);
@@ -27,7 +27,7 @@ export function sumOf(s) {
   const all = more.some((l) => l.flat().length) ? text + JSON.stringify(more) : text;
   return hash(all);
 }
-const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z', changedAt())));
+const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z')));
 /** how: 'link' or 'file' made here, 'got' loaded here. then: the numbers this copy will have as its semesters end one by one, when the site records what was taken. That is no change of the student's. */
 export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
 /** What is here now is a copy that came from elsewhere, last changed at that time. */

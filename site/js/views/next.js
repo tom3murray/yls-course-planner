@@ -1,7 +1,7 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, mountIn, announce } from '../lib/dom.js';
-import { andList, brief, termLabel, date } from '../lib/format.js';
-import { n, unitLine, waitWords, conflicts, examIssues, examDays, totals, withUnits } from '../lib/schedule.js';
+import { andList, brief, termLabel } from '../lib/format.js';
+import { n, unitLine, waitWords, clashPairs, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll, loadDesc } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { sizesNote } from '../lib/sizes.js';
@@ -66,12 +66,8 @@ export function mount(el, { D, store }) {
     for (const c of lost) add(`${goneTitle(c)} is no longer in the YLS catalog.`, 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c);
     for (const o of mine) { const was = s.sched[term]?.other?.[o.crn]; if (!was || D.group.get(was)?.id === o.g) continue; const t = D.group.get(was)?.title; // the school gave the number to another course
       add(`Class ${o.crn} is now ${o.title}. ${t ? `It was ${t}` : 'It had another title'} when you chose it.`, 'Remove it', () => drop(o.crn, o.title), 'other' + o.crn); out.at(-1).lastChild.append(' ', h('button.btn.link', { type: 'button', onClick: () => store.update('schedule', (y) => { delete y.sched[term].other[o.crn]; }) }, 'Keep it')); }
-    // One sentence for two classes, whether they clash in class, in the exam or in both.
-    const both = new Map(), pairOf = (a, b) => { const k = [a.id, b.id].sort().join(), x = both.get(k) ?? { a, b }; both.set(k, x); return x; };
-    for (const [a, b] of conflicts(mine)) if (a.g !== b.g) pairOf(a, b).meet = true;
-    for (const { k, a, b } of examIssues(mine)) if (k === 'overlap' && a.g !== b.g) pairOf(a, b).exam = date(a.ex.s, { month: 'long', day: 'numeric' });
     const say = ({ title: t }) => (mine.some((x) => x.title !== t && x.title.startsWith(brief(t))) ? t : brief(t)); // two with one short name have their full titles
-    for (const { a, b, meet, exam } of both.values()) add(`${say(a)} and ${say(b)} ${!exam ? 'meet at the same time' : meet ? `clash, in class and in the ${exam} exam` : `have exams at the same time on ${exam}`}.`, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
+    for (const { a, b, text } of clashPairs(mine, say)) add(text, 'Choose one', () => openClash(a, b, ctx), `pick${a.crn}/${b.crn}`);
     mine.forEach((o, i) => { const k = mine.findIndex((y) => y.g === o.g); if (k < i) add(`Two sections of ${o.title} are on this schedule.`, 'Choose one', () => openClash(mine[k], o, ctx), `pick${mine[k].crn}/${o.crn}`); });
     const two = new Set(); for (const o of mine) {
       const pair = missingPair(o, mine, D);
