@@ -16,7 +16,7 @@
  "sched": {
   "ok": 1,
   "says": [
-   "At least 64 of these credit hours shall be in courses that require attendance in regularly scheduled classroom sessions or direct faculty instruction.1 A maximum of 10 of the 83 units required for graduation may be for supervised research and reading."
+   "At least 64 of these credit hours shall be in courses that require attendance in regularly scheduled classroom sessions or direct faculty instruction."
   ]
  },
  "term": {
@@ -71,7 +71,7 @@
  "super": {
   "ok": 1,
   "says": [
-   "At least 64 of these credit hours shall be in courses that require attendance in regularly scheduled classroom sessions or direct faculty instruction.1 A maximum of 10 of the 83 units required for graduation may be for supervised research and reading."
+   "A maximum of 10 of the 83 units required for graduation may be for supervised research and reading."
   ]
  },
  "groups": {
