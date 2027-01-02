@@ -10,7 +10,7 @@ export const COUNTS = { exp: 'Experiential (hands-on)', pr: 'Professional respon
 export const askedFor = (k) => (COUNTS[k] ? { req: [k] } : k === 'fit' ? { fit: true } : k === 'writing' ? { work: ['noexam'] } : k === 'small' ? { nocap: true } : /^at-\d+$/.test(k ?? '') ? { at: k.slice(3) } : null);
 export const counts = (o, k) => (o.req ?? []).includes(k) || (k === 'crim' && /^criminal law and administration/i.test(o.title));
 export const UNITS = [1, 2, 3, 4]; // 4 stands for 4 or more
-export const inUnits = (o, u) => (u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1);
+export const inUnits = (o, u) => o.u != null && ((u === 4 ? (o.u2 ?? o.u) >= 4 : o.u <= u && u <= (o.u2 ?? o.u)) || (u === 1 && o.u < 1));
 /** What a class is finished with: ['exam', 'paper'] when the student may choose, and when both are required. */
 export const works = (ev = '') => [/exam/i.test(ev) && 'exam', /paper/i.test(ev) && 'paper'].filter(Boolean);
 /** The four class sizes one can ask for. The Honors limit begins above 15, and a class of 16 to 30 has the tightest curve. */

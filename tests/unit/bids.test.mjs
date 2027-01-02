@@ -1,16 +1,17 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { clinicSays } from '../../site/js/lib/clinics.js';
-import { KEY_DATES, phaseFor, detectMaterials, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass } from '../../site/js/lib/bids.js';
+import { useDates, came, TERM_DATES } from '../../site/js/lib/dates.js'; import { phaseFor, detectMaterials, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
+// The days of two terms as Yale gave them. 202703 has none, and then nothing says at which stage it is.
+useDates({ enroll: { 202603: { bidding: ['2026-06-25', '2026-07-09'], adddrop: ['2026-08-24', '2026-09-03'] }, 202701: { bidding: ['2026-10-22', '2026-10-29'], adddrop: ['2027-01-14', '2027-01-26'] } }, usual: { fall: { bidding: ['06-25', '07-09'], adddrop: ['08-24', '09-03'] }, spring: { bidding: ['10-22', '10-29'], adddrop: ['01-14', '01-26'] } } });
 const o = (crn, extra) => ({ id: crn, crn, g: 'g' + crn, t: '202701', sec: '01', title: 'C' + crn, prof: [], u: 3, en: 'open', req: [], m: [], ...extra });
 const list = [o('1', { en: 'limited', m: [[1, 600, 700]] }), o('2', { en: 'limited' }), o('3', { m: [[1, 650, 750]] }), o('4'), o('5', { en: 'permission', wl: 1 })];
 const D = { byTerm: new Map([['202701', list]]) };
 
-test('phases for Spring 2027 and an estimated term', () => {
+test('phases, and none for a term without official dates', () => {
   const p = (d) => phaseFor('202701', d).id;
-  assert.deepEqual(['2026-10-01', '2026-10-29', '2026-11-05', '2026-12-31', '2027-01-20', '2027-03-01'].map(p), ['before', 'bidding', 'review', 'results', 'adddrop', 'done']);
-  assert.equal(phaseFor('202703', '2026-12-31').estimate, false);
-  assert.ok(KEY_DATES.every((x) => x.term && x.id && x.label && x.start && x.source));
+  assert.deepEqual(['2026-10-01', '2026-10-29', '2026-11-05', '2026-12-31', '2027-01-20', '2027-03-01'].map(p), ['before', 'bidding', 'results', 'results', 'adddrop', 'done']);
+  for (let d = Date.parse('2027-01-01T12:00Z'); d < Date.parse('2027-12-31T12:00Z'); d += 864e5) { const day = new Date(d).toISOString().slice(0, 10); assert.equal(phaseFor('202703', day).id, 'unknown', day); } assert.equal(phaseFor('202703', '2028-01-01').id, 'done', 'the term is over');
 });
 test('detects materials with a short quote', () => {
   const m = detectMaterials('About the course. Course Application Information: Students should submit a statement of interest and a CV by Friday.');
@@ -25,30 +26,39 @@ test('add/drop periods follow the official calendar', () => {
 });
 test('deadlines follow the day at Yale, not on the device', async () => {
   const { yaleDay } = await import('../../site/js/lib/format.js'), late = new Date('2026-10-30T03:30:00Z'); // 11:30 PM on October 29 in New Haven
-  assert.equal(yaleDay(late), '2026-10-29'); assert.equal(phaseFor('202701', late).id, 'bidding'); assert.equal(phaseFor('202701', new Date('2026-10-30T04:30:00Z')).id, 'review');
+  assert.equal(yaleDay(late), '2026-10-29'); assert.equal(phaseFor('202701', late).id, 'bidding'); assert.equal(phaseFor('202701', new Date('2026-10-30T04:30:00Z')).id, 'results');
 });
 
 test('a class on the schedule says what it needs, and nothing once the student is in', () => {
   const o = { en: 'limited' }, p = { en: 'permission' };
-  assert.equal(seatStep(o, 'bidding'), 'Rank it when you bid'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), ''); assert.equal(seatStep(p, 'adddrop'), 'Ask if a place is still free'); assert.equal(seatStep({ en: 'clinic' }, 'results'), 'Ask if a place is still free');
+  assert.equal(seatStep(o, 'bidding'), 'Bid for it'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), ''); assert.equal(seatStep(p, 'adddrop'), 'Ask if a place is still free'); assert.equal(seatStep({ en: 'clinic' }, 'results'), 'Ask if a place is still free');
   assert.equal(seatStep(o, 'adddrop', 'wait'), ''); assert.match(seatStep(o, 'adddrop', 'wait', '', 'Students on the waiting list must attend the first class.'), /^Go to the first class/); for (const x of [seatStep(o, 'results', 'in'), seatStep(o, 'done'), seatStep({ en: 'open' }, 'bidding')]) assert.equal(x, '');
 });
 
 test('every stage says what one can still do and when, from the dates', () => {
   const at = (d, t = '202701') => stageLine(t, d);
   assert.equal(at('2026-10-01'), 'Bidding runs October 22 to 29.'); assert.equal(at('2026-10-29'), 'Bidding is open. Submit your list by October 29.');
-  assert.match(at('2026-11-10'), /^Bidding is over, and results come out about November 23\./); assert.equal(at('2027-01-01'), 'You can add classes with free seats from January 14 to 26. Bidding is over.');
+  assert.equal(at('2026-11-10'), at('2027-01-01')); assert.equal(at('2027-01-01'), 'You can add classes with free seats from January 14 to 26. Bidding is over.');
   assert.equal(at('2027-01-20'), 'You can add classes with free seats until January 26. Bidding is over.'); assert.equal(at('2027-01-27'), 'Add/drop ended January 26.');
-  assert.equal(at('2027-03-01', '202703'), 'Bidding runs about June 25 to July 9.', 'dates we only estimate say so');
+  assert.equal(at('2027-07-12', '202703'), 'Bidding is usually from late June to early July. See YLS:Courses for the dates.'); assert.equal(at('2027-10-25', '202801'), 'Bidding is usually in late October. See YLS:Courses for the dates.');
+});
+test('from a guess nothing says that bidding is over, or that there is time left', () => {
+  const html = 'Students should submit a CV.', FLAT = /Bidding (is|was|over|runs)(?! usually)|is open|until|\bfrom [A-Z]\w+ \d|ended|Rank|list\b/;
+  for (let m = 1; m < 13; m++) { const day = `2027-${String(m).padStart(2, '0')}-12`; assert.equal(askNow('202703', day), false); assert.doesNotMatch(stageLine('202703', day), FLAT);
+    for (const en of ['open', 'limited', 'permission', 'clinic']) { const x = { ...o('9', { en }), t: '202703' }; assert.doesNotMatch(wayIn(x, { html, today: day }), FLAT, en); assert.doesNotMatch(wayTag(x, html, day) ?? '', FLAT); assert.doesNotMatch(seatStep(x, phaseFor('202703', day).id), FLAT); } }
+  TERM_DATES['202703'] = { start: '2027-08-25' }; assert.match(stageLine('202703', '2027-08-26'), /^Add\/drop is usually from late August to early September\. See/); delete TERM_DATES['202703'];
+  const was = came.enroll; came.enroll = { 202703: { bidding: ['2027-06-24', '2027-07-08'] } }; assert.equal(stageLine('202703', '2027-07-09'), 'Bidding is over. Add/drop is usually from late August to early September. See YLS:Courses for the dates.'); assert.match(wayIn({ ...o('9', { en: 'limited' }), t: '202703' }, { today: '2027-07-09' }), /You can add this class in add\/drop if a seat is free\. Add\/drop is usually/);
+  came.enroll = { 202703: { adddrop: ['2027-08-24', '2027-09-03'] } }; assert.equal(stageLine('202703', '2027-07-09'), 'You can add classes with free seats from August 24 to September 3.'); assert.equal(stageLine('202703', '2027-09-04'), 'Add/drop ended September 3.');
+  came.enroll = was; const u = came.usual; came.usual = {}; assert.equal(stageLine('202703', '2027-07-09'), 'YLS:Courses has the dates of bidding.'); came.usual = u;
 });
 test('the way into one class follows the stage, how it enrolls and its description', () => {
   const way = (x, html, today = '2027-01-01', D) => wayIn(o('9', x), { D, html, today }), ran = (...t) => ({ group: new Map([['g9', { off: t.map((x) => ({ t: x })) }]]) });
   const cv = 'Permission of the instructors required. Students should submit a CV by 4:30 p.m. on the last day of the bidding period.';
   assert.equal(way({ en: 'limited' }), 'Bidding is over. You can add this class from January 14 to 26 if a seat is free. YLS:Courses shows free seats after you sign in.');
-  assert.match(way({ wl: 1 }, '', '2027-01-20'), /until January 26 if a seat is free, or join its waitlist\./); assert.match(way({ en: 'limited' }, '', '2026-10-25'), /^Bidding is open until October 29\. Seats go mostly by/);
+  assert.match(way({ wl: 1 }, '', '2027-01-20'), /until January 26 if a seat is free, or join its waitlist\./); assert.match(way({ en: 'limited' }, '', '2026-10-25'), /^Bidding is open until October 29\. Put this class on your list\. Seats are limited\.$/);
   assert.match(way({ en: 'permission' }, cv), /^Bidding is over\. Ask the professor/);
-  assert.match(way({ en: 'clinic' }, cv, undefined, ran('202603', '202701')), /The next chance is normally bidding for Fall 2027, about June 25 to July 9\.$/);
-  assert.match(way({ en: 'clinic' }, cv, undefined, ran('202601', '202701')), /bidding for Spring 2028, about October 22 to 29\.$/); assert.match(way({ en: 'clinic' }, cv, undefined, ran('202301')), /Ask the clinic when it next takes students\.$/);
+  assert.match(way({ en: 'clinic' }, cv, undefined, ran('202603', '202701')), /The next chance is normally bidding for Fall 2027, usually from late June to early July\.$/);
+  assert.match(way({ en: 'clinic' }, cv, undefined, ran('202601', '202701')), /bidding for Spring 2028, usually in late October\.$/); assert.match(way({ en: 'clinic' }, cv, undefined, ran('202301')), /Ask the clinic when it next takes students\.$/);
   assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'Open only to students who have completed the Aid Clinic.'), /^Only if you were in the clinic before\./);
   assert.match(way({ en: 'clinic', title: 'Advanced Aid Clinic' }, 'The Fall term section is open to new students. Continuing students rank it last.'), /^Bidding is over/);
   assert.match(way({ en: 'clinic' }, 'Permission of the instructors is not required for this course.'), /You can add this class from/); assert.equal(way({ en: 'limited' }, '', '2027-02-10'), 'Add/drop ended January 26.');

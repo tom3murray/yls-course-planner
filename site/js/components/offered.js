@@ -6,7 +6,7 @@ import { h, mountIn } from '../lib/dom.js';
 import { entryWord, wayOf } from '../lib/catches.js';
 import { meets, units, termLabel, workWords } from '../lib/format.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
-import { lastSize, loadSizes, sizesLoaded, sizeOf } from '../lib/sizes.js';
+import { lastSize, loadSizes, sizesEnd, sizesLoaded, sizesOld, sizeOf } from '../lib/sizes.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
 
 const SHOWN = 10, SPARE = 2; // on screen, more rows than this wait behind one button (paper has them all), unless there are only a couple more
@@ -32,7 +32,7 @@ function row(x, { D, multi, rated, slugs, loading, prof }) {
     cell('past-work', workWords(o) === 'None' ? [extra('Exam or paper: '), quiet('None listed')] : workWords(o)),
     cell('past-type', (coming && wayOf(o, { D })?.text) || entryWord(o)),
     cell('past-limit', extra('Grading: '), /^(Not|No|Credit|Graded)/.test(limit) ? quiet(limit) : limit),
-    n != null || wait ? h('td.past-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('past-n.is-none', quiet(coming ? 'Not known yet' : 'Not known')),
+    n != null || wait ? h('td.past-n', { role: 'cell' }, h('strong', n ?? '\u00a0'), n != null && extra(' enrolled' + (cap ? ',' : ''))) : cell('past-n.is-none', quiet(coming ? 'Not known yet' : sizesOld(D) && o.t > sizesEnd(D) ? '' : 'Not known')),
     cell('past-cap' + (cap || (n == null && !wait) ? '' : '.is-none'), wait && !cap ? '' : cap ? [String(cap), extra(cap === 1 ? ' seat' : ' seats')] : [extra('Seats: '), quiet('Not posted')]),
     rated && cell('past-rate', rating != null && rating !== false ? [extra('Rated '), rating.toFixed(1), extra(' of 5')] : [extra('Rating: '), quiet('None')]));
 }

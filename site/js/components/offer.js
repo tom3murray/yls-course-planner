@@ -1,11 +1,11 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, announce } from '../lib/dom.js';
-import { meets, units, time, date, DAYS, ENROLL, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
+import { meets, ownLine, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
-import { examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
+import { choosesDay, oddKind, examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
 import { missingPair } from '../lib/relations.js';
 import { lineOf, otherHalf, wholeOf, howIn } from '../lib/filters.js';
 export { howIn };
@@ -21,7 +21,7 @@ export const picksIn = (o, D, store) => store.picksOf(o.t).map((c) => D.offering
 // The course title, plus professor and first meeting when the term has more than one section of it.
 export function nameOf(o, D) {
   const many = D.byTerm.get(o.t).filter((x) => x.g === o.g).length > 1; if (!many) return o.title;
-  return `${o.title} (${[o.prof.length ? surnames(o.prof) : `section ${o.sec}`, o.m[0] && `${DAYS[o.m[0][0]]} ${time(o.m[0][1])}`].filter(Boolean).join(', ')})`;
+  return `${o.title} (${[o.prof.length ? surnames(o.prof) : `section ${o.sec}`, o.m[0]?.[0] > 0 && `${DAYS[o.m[0][0]]} ${time(o.m[0][1])}`].filter(Boolean).join(', ')})`;
 }
 // Exam or paper for a line of facts. '' when there is neither.
 export const workOf = (o) => { const w = workWords(o); return w === 'None' ? '' : w; };
@@ -48,7 +48,7 @@ function wantTexts(D) {
 export const textOf = (o) => descNow(o.t)?.[o.crn];
 /** How to enroll, short enough for a table: "Limited", "Permission and application". */
 export function enrollHow(o, html = textOf(o)) {
-  if (o.en !== 'clinic') return ENROLL[o.en] ?? '';
+  if (o.en !== 'clinic') return wayWord(o.en);
   if (html === undefined && !descNow(o.t)) return ENROLL.clinic;
   const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'Ask the clinic';
 }
@@ -82,11 +82,11 @@ export function unitPick(o, ctx, props) {
   return h('select.input.unit-pick', { 'aria-label': `Units for ${nameOf(o, ctx.D)}`, ...props, onChange: (e) => setUnits(o, +e.target.value, ctx) }, h('option', { value: '' }, `${o.u} to ${o.u2} units`), unitChoices(o).map((n) => h('option', { value: String(n), selected: n === now }, unitWord(n))));
 }
 /** What a class that is not open to all needs next, in one line. '' when adding it is enough. phase: phaseFor() in lib/bids.js. own: its own last day to apply, when that is still ahead. */
-export function nextFor(o, { id, dates }, how = enrollHow(o), own = null) {
+export function nextFor(o, { id, add }, how = enrollHow(o), own = null) {
   if (own) return `You can still apply, until ${date(own, { month: 'long', day: 'numeric' })}. The description says how.`;
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
-  const early = id === 'before' || id === 'bidding', add = dates.find((x) => x.id === 'adddrop'), day = (add.approx ? 'about ' : '') + date(add.start, { month: 'long', day: 'numeric' });
-  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : `from ${day}`} if a seat is free.`;
+  const early = id === 'before' || id === 'bidding'; if (id === 'unknown') return o.en === 'limited' ? 'Seats are limited.' : 'Its description says how to apply.';
+  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : add ? `from ${date(add[0], { month: 'long', day: 'numeric' })}` : 'in add/drop'} if a seat is free.`;
   if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the professor'} if a place is still free.`;
   const permission = /permission/i.test(how), apply = /application/i.test(how);
   return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';
@@ -154,7 +154,7 @@ export { hasExam };
 const SHORT = { month: 'short', day: 'numeric' }, FAR = { month: 'long', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". */
-export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
+export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e && choosesDay(o) ? ', you choose the day' : ''}${oddKind(o) && `, ${oddKind(o)}`}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */
@@ -171,7 +171,7 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
     const walk = onRemove && C?.rowWalk(o, store.get(), D);
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
-      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '. ' : ', no set time '), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
+      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '. ' : ', no set time '), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), o.own && h('p.classes-how', ownLine(o)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
       h('div.classes-u', open.length ? open.map((x) => unitPick(x, { D, store }, { 'data-f': 'u' + x.crn })) : said(o, two && f, whole)),
       h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o).replace(/(\w+)( \d+ to )\1 /, '$1$2'))), // "May 5 to 19"
       h('div.classes-size', h('span', roomWords(o, D) || seats(o)), todo && h('p.classes-do', todo)), seat && h('div.classes-seat', seat(o)), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + (two ? whole.title : nameOf(o, D)), onClick: () => onRemove(o) }, icon('x'))));

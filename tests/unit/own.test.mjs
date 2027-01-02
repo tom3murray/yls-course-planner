@@ -49,7 +49,7 @@ test('in a search a clinic and its advanced version are two lines', () => {
   const l = D.groups.filter((g) => /immigrant rights clinic/i.test(g.title)), t = lines(l, D, { keepAdvanced: true }); assert.ok(t.some((v) => v.adv) && t.some((v) => !v.adv)); assert.ok(!lines(l, D).some((v) => v.adv));
 });
 test('a small class comes before a large one for a paper', () => {
-  const g = (n) => ({ id: 'a' + n, title: 'A', off: [{ id: `202503-z${n}`, t: '202503', crn: 'z' + n, g: 'a' + n, title: 'A', req: [], prof: [] }] }); useSizes({ 202503: { z1: [9, 0], z2: [25, 0], z3: [90, 0] } });
+  const g = (n) => ({ id: 'a' + n, title: 'A', off: [{ id: `202503-z${n}`, t: '202503', crn: 'z' + n, g: 'a' + n, title: 'A', req: [], prof: [] }] }); useSizes({ 202503: { z1: [9, 0], z2: [25, 0], z3: [90, 0] }, 202603: { z9: [5, 0] } });
   assert.deepEqual([1, 2, 3, 4].map((n) => roomy(g(n), '', D)), [0, 1, 2, 1], 'not known: in the middle'); useSizes(null);
 });
 test('research counts as graded only when the student says so, a Supervised Analytic Writing paper always, and two supervisors are not one', () => {

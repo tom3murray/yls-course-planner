@@ -1,5 +1,6 @@
 // "Black letter" is our judgment call, never a catalog fact. Students can override it (prefs.blackletter).
 import { update } from './store.js';
+import { inMap } from './format.js';
 import { curve } from './honors.js';
 import { lastSize } from './sizes.js';
 
@@ -30,7 +31,7 @@ export function guessBlackLetter(group) {
   return { v: false, why: 'It is not on our list of core doctrinal courses and does not look like a large exam course.' };
 }
 export function isBlackLetter(group, state) {
-  const own = state?.prefs?.blackletter?.[group?.id];
+  const own = inMap(state?.prefs?.blackletter, group?.id);
   return typeof own === 'boolean' ? { v: own, why: 'You set this yourself.', userSet: true } : { ...guessBlackLetter(group), userSet: false };
 }
 export const setBlackLetter = (store, gid, v) => (store?.update ?? update)('black letter', (s) => {

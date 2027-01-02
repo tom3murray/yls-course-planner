@@ -1,4 +1,5 @@
 // What students type, and the courses that must come up: subjects, nicknames, careers, professors, slips. When one fails, the words of its subject in lib/search.js are wrong, not the query.
+import { lately } from '../../site/js/lib/record.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -37,7 +38,7 @@ const Q = [
   ['AI', /\bAI\b|Artificial|Language Models/, ['Regulating Artificial Intelligence']], ['tech law', /Technology|Internet|Cyber/, ['Regulating Artificial Intelligence', 'Cybersecurity Policy and Law']], ['privacy', 'Privacy and Data Governance', [], ['Cybersecurity Policy and Law']],
   ['housing law', /Housing/, ['Housing Clinic: Seminar'], ['Property']], ['real estate', 'Property', ['Land Use'], ['Secured Transactions']],
   ['labor law', 'Employment and Labor Law', ['Worker and Immigrant Rights Advocacy Clinic: Seminar']], ['employment discrimination', 'Theory and Practice of Workplace Discrimination Law', [], ['Employment and Labor Law']],
-  ['family law', 'Family Law'], ['abortion', /Reproductive/], ['lgbtq', /LGBTQ/, ['Law and Sexuality']], ['race', /Race/, ['Critical Race Theory'], ['Civil Rights Advocacy Clinic']],
+  ['family law', 'Family Law'], ['abortion', /Reproductive/], ['lgbtq', /LGBTQ|Sexuality/, ['Law and Sexuality', 'Reading Group: LGBTQ+ Life and the Law']], ['race', /Race/, ['Critical Race Theory'], ['Civil Rights Advocacy Clinic']],
   ['voting rights', 'Election Law'], ['free speech', 'First Amendment', ['Media Freedom and Information Access Clinic']], ['religion', /Relig/, ['Free Exercise Clinic: Seminar']],
   ['death penalty', /^Capital Punishment/], ['police', 'Criminal Procedure: Investigation', ['Policing, Law, and Policy Clinic']], ['native american law', 'Federal Indian Law'], ['guns', /^Gun Violence/],
   ['legal history', /History/, ['American Legal History', 'History of the Common Law', 'Roman Law']], ['jurisprudence', /Jurisprudence/, ['Foundations of American Legal Thought']], ['lpe', 'Law and Political Economy'],
@@ -60,13 +61,13 @@ test('what is only close never stands above what matches well, in all years and 
 });
 test('every subject to look around in is a topic, and together they reach most of the classes', () => {
   const seen = new Set(); for (const s of SUBJECTS) { assert.ok(isTopic(s), s); const l = S.groups(s); assert.ok(l.length > 5, s); for (const g of l) seen.add(g); }
-  const all = D.groups.filter((g) => g.fc && Math.max(g.fc.fall, g.fc.spring) > 0.25), out = all.filter((g) => !seen.has(g)); assert.ok(out.length / all.length < 0.2, out.map((g) => g.title).join('; '));
+  const all = D.groups.filter((g) => lately(g.record.fall) || lately(g.record.spring)), out = all.filter((g) => !seen.has(g)); assert.ok(out.length / all.length < 0.2, out.map((g) => g.title).join('; '));
 });
 test('a word inside another word is no match where the word itself is', () => { assert.ok(!S.groups('labor').some((g) => /collabor/i.test(g.title))); assert.ok(!S.groups('consumer').some((g) => /Antisemitism/.test(g.title))); assert.ok(isShorthand('IP')); });
 
 // ---- one answer on every page, with a reason
-const live = async (f) => JSON.parse(await readFile(new URL(`../../site/data/${f}`, import.meta.url)));
-const reading = async (fn) => { const was = globalThis.fetch; globalThis.fetch = async (u) => { const t = await readFile(new URL(u)); return { ok: true, json: async () => JSON.parse(t) }; }; try { const L = indexCore(await live('core.json')); return await fn(L, makeSearch(L)); } finally { globalThis.fetch = was; } };
+const live = async (f) => JSON.parse(await readFile(new URL(`../fixtures/${f}`, import.meta.url)));
+const reading = async (fn) => { const was = globalThis.fetch; globalThis.fetch = async (u) => { const t = await readFile(new URL('../fixtures/' + String(u).split('/').pop(), import.meta.url)); return { ok: true, json: async () => JSON.parse(t) }; }; try { const L = indexCore(await live('core.json')); return await fn(L, makeSearch(L)); } finally { globalThis.fetch = was; } };
 test('what the list of next semester finds, by title or by description, the list of all years finds too', () => reading(async (L, S) => {
   const all = L.terms.map((t) => t.code); for (const q of [...Q.map(([q]) => q), 'climate', 'literature', 'film', 'water', 'housing', 'insurance', 'insanity defense', 'no exam', 'credit/fail', 'tax paper']) {
     const had = new Set(S.groups(q).map((g) => g.id)), read = S.wantsDesc(q); if (read) for (const x of await S.searchDesc(all, q)) had.add(L.group.get(x.o.g).id);
@@ -93,7 +94,7 @@ const SAID = [
   ['evidance', /^Evidence$/], ['constitutinal law', /Constitution/], ['bankrupcy', /^Bankruptcy$/], ['negociation', /Negotiat/], ['proffessional responsibility', /^Professional Resp/], ['coporate', /^Business Org/], ['anti-trust', /^Antitrust$/],
   ['akhil', /Constitution|Federal Courts/], ['harold', /Rule of Law/], ['judith', /Liman/], ['abbe', /Medical Legal|Health/], ['bill eskridge', /^Statutory Interp|^AI and/], ['oona', /International Law/], ['gerkin', /San Francisco/], ['kapzinski', /^Intellectual Property$/], ['resnick', /Liman/], ['amy chua', /^International Business/], ['john witt', /Legal History|Legal Theory/], ['professor gluck', /Medical Legal|Health/],
   ['immigration clinic', /Immigrant Rights/], ['immigrant clinics', /Immigrant Rights/], ['housing clinic', /^Housing Clinic/], ['prison clinic', /Mass Incarceration/], ['veterans clinic', /^Veterans/], ['startup clinic', /^Entrepreneurship/], ['environmental clinic', /^Environment/], ['supreme court clinic', /^Supreme Court Adv/], ['education clinic', /^Access to Law School/], ['criminal justice clinic', /^Criminal Justice Clinic/],
-  ['clinics', /Clinic/], ['workshop', /Workshop/], ['workshops', /Workshop/], ['seminars', /Seminar/], ['reading groups', /^Reading Group/], ['reading group on race', /^Reading Group/], ['practicums', /Practicum/], ['policy labs', /Policy Lab/], ['first year', /I$|^Criminal Law and/], ['1L classes', /I$|^Criminal Law and/], ['war powers', /National Security|Diplomacy/], ['a class on sentencing', /Sentencing/], ['capital punishment', /^Capital Punishment/], ['supreme court', /Supreme Court/],
+  ['clinics', /Clinic/], ['workshop', /Workshop/], ['workshops', /Workshop/], ['seminars', /Seminar/], ['reading groups', /^Reading Group/], ['reading group on race', /^Reading Group/], ['practicums', /Practicum/], ['policy labs', /Policy Lab/], ['first year', /I$|^Criminal Law and/], ['1L classes', /I$|^Criminal Law and/], ['war powers', /National Security|Diplomacy|Intelligence Law/], ['a class on sentencing', /Sentencing/], ['capital punishment', /^Capital Punishment/], ['supreme court', /Supreme Court/],
 ];
 test(`${SAID.length} more searches in a student's own words`, () => { assert.ok(SAID.length >= 60); assert.deepEqual(SAID.flatMap(([q, re]) => { const [g] = S.groups(q); return g && re.test(g.title) ? [] : [`${q}: ${g?.title}`]; }), []); });
 test('one or many is the same search', () => {

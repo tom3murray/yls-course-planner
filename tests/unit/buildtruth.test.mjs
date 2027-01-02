@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { useSizes } from '../../site/js/lib/sizes.js'; import { makeSearch } from '../../site/js/lib/search.js'; import { lineOf } from '../../site/js/lib/filters.js';
 import { buildSchedules, goalFor, leadOf, openWith, CHOICES } from '../../site/js/lib/suggest.js';
-const J = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, N = D.next, S = makeSearch(D), all = D.byTerm.get(N), y0 = +N.slice(0, 4) - (N.endsWith('01') ? 1 : 0);
+const J = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url))), D = indexCore(J('core.json')), E = J('enrollment.json').terms, N = D.next, S = makeSearch(D), all = D.byTerm.get(N), y0 = +N.slice(0, 4) - (N.endsWith('01') ? 1 : 0);
 const DAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], crimG = 'criminal-law-and-administration';
 const exam = (o) => !!(o.ex || o.exu || /^Exam/.test(o.ev ?? '')), choice = (o) => /^Exam with Paper Option/i.test(o.ev ?? ''), hit = (a, b) => a.m.some((x) => b.m.some((y) => x[0] === y[0] && x[1] < y[2] && y[1] < x[2])), short = (t) => t.split(': ')[0].replace(/^\[(The|A)\] /, '');
 const isCrim = (o) => o.g === crimG || o.req.includes('crim'), of = (crn) => D.offering.get(`${N}-${crn}`), minutes = (t) => { const [, h, m, p] = /(\d+):(\d+) ([AP]M)/.exec(t); return (+h % 12) * 60 + +m + (p === 'PM' ? 720 : 0); };

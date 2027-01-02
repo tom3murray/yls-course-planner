@@ -1,11 +1,12 @@
 // The one quiet line on the Schedule page: the year while it is not known, then what is due this term, and only then what the degree needs over the years. Pure, no DOM.
 import { audit, dueNow, gradedGap, unitsToCome } from './requirements.js';
-import { confirmed } from './waiting.js';
-import { classChoices, offeringOf, readNext, sections, titleOf, isAway, totalUnits, maxUnits, HIGH } from './planops.js';
-import { termsOf } from './store.js';
+import { confirmed, listed } from './waiting.js';
+import { missingIn } from './dates.js';
+import { classChoices, clinicName, effectiveTerm, filling, halfOf, isAway, isTucked, lacksTerm, offeringOf, readNext, sections, titleOf, totalUnits, maxUnits, HIGH } from './planops.js';
+import { idle, termsOf } from './store.js';
 import { sound } from './catches.js';
 import { counts } from './filters.js';
-import { seasonOf, andList } from './format.js';
+import { seasonOf, andList, termLabel } from './format.js';
 import { RULES } from './degree.js';
 
 const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, NAME = { crim: 'Criminal Law', torts: 'Torts', pr: 'professional responsibility (ethics)', ccc: 'cross-cultural competency', saw: 'Supervised Analytic Writing', sp: 'Substantial Paper' };
@@ -13,20 +14,22 @@ const PLAN = { before: '', text: 'See My plan', href: '#/plan' };
 /** The line in parts: [{before, text?, key?, href?}], where a part with a key or an href is a link (key: a list of its own on the Courses tab, #/next/key). [] when there is nothing to say.
  *  A part {ask} is the question for the year, which the page shows as buttons. met: good news, which stands only while nothing speaks against the schedule.
  *  It counts with audit(), like My plan, its windows and a shared plan. A student who has not said their year, but has classes, is also told what a 1L needs. */
-export function openNeeds(state, D) { const a = loose(state, D), b = seated(state, D); return a.length && b[0]?.before ? [...a, { ...b[0], before: ` ${b[0].before}` }, ...b.slice(1)] : [...a, ...b]; }
+export function openNeeds(state, D) { const off = idle(state, D.next); if (off) return off; state = listed(state, D); const a = loose(state, D), b = seated(state, D).filter((x) => !a.length || !x.met); return a.length && b[0]?.before ? [...a, { ...b[0], before: ` ${b[0].before}` }, ...b.slice(1)] : [...a, ...b]; }
 // What is still needed, by one rule: once the student has said where they have a seat, only confirmed seats count. Where that changes the answer, it first says how many units those make.
 function seated(state, D) {
   const c = confirmed(state, D), l = degree(c?.state ?? state, D); if (!c || (!c.short && JSON.stringify(l) === JSON.stringify(degree(state, D)))) return l;
   return [{ before: `${c.text} ` }, ...l.filter((x) => !x.met)];
 }
 /** The same in one text, for My plan. '' while no seat is unsure. */
-export const seatNeeds = (state, D) => { const l = confirmed(state, D) ? seated(state, D) : []; return l.some((x) => x.met) ? '' : l.map((x) => x.before + (x.text ?? '')).join('').trim(); };
+export const seatNeeds = (state, D) => { state = listed(state, D); const l = confirmed(state, D) ? seated(state, D) : []; return l.some((x) => x.met) ? '' : l.map((x) => x.before + (x.text ?? '')).join('').trim(); };
 // What My plan holds for this term and the schedule cannot show, so that the two never disagree in silence: a course without a section, and one that is not listed after all.
 function loose(state, D) {
-  if (isAway(state, D.next)) return []; const l = readNext(state, D).filter((e) => e.g && D.group.has(e.g) && !offeringOf(e, D.next, D)), pick = l.filter((e) => sections(e.g, D.next, D).length), gone = l.filter((e) => !pick.includes(e)), it = (x) => (x.length > 1 ? 'them' : 'it');
+  const l = readNext(state, D).filter((e) => e.g && D.group.has(e.g) && !offeringOf(e, D.next, D)), pick = l.filter((e) => sections(e.g, D.next, D).length), gone = l.filter((e) => !pick.includes(e)), it = (x) => (x.length > 1 ? 'them' : 'it');
   const own = readNext(state, D).filter((e) => !e.g), extra = totalUnits(own, D.next, D), lo = totalUnits(pick, D.next, D), hi = maxUnits(pick, D.next, D), out = pick.map((e, i) => ({ before: i ? ' and of ' : 'Choose a section of ', text: titleOf(e, D), href: `#/course/${encodeURIComponent(e.g)}` })); if (pick.length) out.push({ before: `. My plan already counts ${pick.length > 1 ? 'their' : 'its'} ${lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`}.` });
   if (extra && totalUnits(readNext(state, D), D.next, D) > HIGH) out.push({ before: `${pick.length ? ' ' : ''}My plan also counts ${n(extra, 'unit')} of ${andList(own.map((e) => titleOf(e, D)))}.` });
-  if (gone.length) out.push({ before: `${pick.length ? ' ' : ''}${andList(gone.map((e) => titleOf(e, D)))} ${gone.length > 1 ? 'are' : 'is'} not offered this term. `, text: `Move ${it(gone)} in My plan`, href: '#/plan' }, { before: '.' });
+  if (gone.length) out.push({ before: `${pick.length ? ' ' : ''}${andList(gone.map((e) => titleOf(e, D)))} ${gone.length > 1 ? 'are' : 'is'} ${{ yet: 'not listed yet.', sofar: 'not in the list so far. ', never: 'not offered this term. ' }[missingIn(D.next)]}` }, ...(filling(D.next, D) ? [] : [{ before: '', text: `Move ${it(gone)} in My plan`, href: '#/plan' }, { before: '.' }]));
+  const t = termsOf(state).filter((x) => x < D.next).at(-1), goes = (t ? effectiveTerm(state, t, D).entries : []).filter((e, _, all) => e.g && !isTucked(e, all, D) && lacksTerm(state, e.g, t, D) === D.next && sections(e.g, D.next, D).length); // begun in the term before, and its second one is not on the schedule
+  if (goes.length) out.push(...goes.map((e, i) => ({ before: i ? (i === goes.length - 1 ? ' and ' : ', ') : out.length ? ' ' : '', text: halfOf(e.g, D) ? clinicName(titleOf(e, D)) : titleOf(e, D), href: `#/course/${encodeURIComponent(e.g)}` })), { before: goes.length > 1 ? ` are yearlong. Add their second term, ${termLabel(D.next)}.` : ` is yearlong. Add its second term, ${termLabel(D.next)}.` });
   return out;
 }
 const row = (l, lead, end) => l.map((x, i) => ({ ...x, before: i ? (i === l.length - 1 ? ' and ' : ', ') : lead })).concat(l.length ? { before: end } : []);
@@ -47,7 +50,7 @@ function degree(state, D) {
     const u = unitsToCome(Math.max(0, gap('units')), gradedGap(open.get('graded'))), l = [u && { text: u }, gap('units') <= 0 && gap('classroom') > 0 && { text: `${n(gap('classroom'), 'more unit')} in regular classes` }, ...req, exp, open.has('ccc') && link('ccc'), paper].filter(Boolean);
     return l.length ? [...row(l, 'To graduate this term you still need ', a.headline.over ? `. That is more than fits under the ${RULES.max}-unit limit. ` : '.'), ...(a.headline.over ? [PLAN] : [])] : a.headline.tone === 'ok' && sound(state, D) === true ? [{ ...PLAN, before: 'Nothing blocks graduation this term. ', met: true }] : [];
   }
-  const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && i.pen > D.next), ccc = now.find((i) => i.id === 'ccc' && i.status === 'short');
+  const now = dueNow(state, D, a).items, due = now.find((i) => i.id === 'writingdeadline' && !i.passed), ccc = now.find((i) => i.id === 'ccc' && i.status === 'short');
   const out = [...(ccc ? [{ before: 'You still need ', ...link('ccc') }, { before: `${withClinic(ccc)}.` }] : []), ...(due ? [{ before: `${ccc ? ' ' : ''}Finish `, key: 'writing', text: 'one of your two papers' }, { before: ` by ${due.due}.` }] : [])];
   return [...out, ...row([...req, exp, !ccc && open.has('ccc') && link('ccc')].filter((x) => x?.key).concat(paper && !due ? paper : []), out.length ? ' Your degree also needs ' : 'Your degree still needs ', '.')];
 }

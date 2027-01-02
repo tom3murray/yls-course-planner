@@ -8,11 +8,13 @@ export const eitherWay = (o) => hasExam(o) && /paper option/i.test(o.ev ?? '');
 export const mustSit = (o) => hasExam(o) && !eitherWay(o);
 /** A paper that is asked for, short ones and those beside an exam too. */
 export const mustWrite = (o) => /paper/i.test(o.ev ?? '') && !eitherWay(o);
+/** The catalog says something here that is neither, or the site could not read it. Then there may be an exam. */
+const unsure = (o) => !!o.ev && !hasExam(o) && !/paper|not applicable/i.test(o.ev);
 /** [[1, 'exam'], [2, 'exam or paper']], and [['No', 'exams']] when there is neither. papers: count those as well.
  *  write: the numbers of the classes where the student is to write the paper in the place of the exam. They are papers: [5, 'papers (choose the paper in 2)']. */
 export function workCount(list, papers, write) {
   const k = (f) => list.filter(f).length, w = k((o) => eitherWay(o) && write?.includes(o.crn)), [e, x, p] = [k(mustSit), k(eitherWay) - w, k(mustWrite) + w];
-  return [e ? [e, e === 1 ? 'exam' : 'exams'] : !x && ['No', 'exams'], x && [x, 'exam or paper'], (papers || w > 0) && p && [p, `paper${p === 1 ? '' : 's'}${w ? ` (choose the paper${p === 1 ? '' : ` in ${w}`})` : ''}`]].filter(Boolean);
+  return [e ? [e, e === 1 ? 'exam' : 'exams'] : !x && ['No', list.some(unsure) ? 'exams that we know of' : 'exams'], x && [x, 'exam or paper'], (papers || w > 0) && p && [p, `paper${p === 1 ? '' : 's'}${w ? ` (choose the paper${p === 1 ? '' : ` in ${w}`})` : ''}`]].filter(Boolean);
 }
 /** "1 exam, 2 exam or paper" */
 export const workLine = (list, papers, write) => workCount(list, papers, write).map((x) => x.join(' ')).join(', ');

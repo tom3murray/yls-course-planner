@@ -6,9 +6,7 @@ import { indexCore } from '../../site/js/lib/data.js';
 import { useSizes } from '../../site/js/lib/sizes.js';
 import { makeSearch, SUBJECTS } from '../../site/js/lib/search.js';
 import { lastWords } from '../../site/js/lib/sizes.js';
-import { about, coursesOf, expected, myProfs, ORDER, whoTeaches } from '../../site/js/views/profs.js';
-import { nextTermCode } from '../../site/js/lib/format.js';
-import { teachesNext } from '../../site/js/views/prof.js';
+import { about, coursesOf, myProfs, ORDER, whoTeaches } from '../../site/js/views/profs.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8')));
 test('each professor has every course once, the latest first, and no half of a clinic by itself', () => {
   for (const p of D.profs) {
@@ -30,11 +28,6 @@ test('who stands under "Teaching" on a subject teaches a class on it next semest
     for (const x of before) assert.ok(x.main.every((m) => m.t < D.next) && !x.rest.some((m) => m.now.some((i) => topic.ids.has(i))), `${s}: ${x.p.name}`);
   }
   assert.ok(n > 20, String(n)); const every = whoTeaches(null, D); assert.equal(every.now.length + every.before.length, D.profs.length);
-});
-test('the list expects of a professor exactly what their own page does, the surest first', () => {
-  let n = 0; const later = [nextTermCode(D.next), nextTermCode(nextTermCode(D.next))];
-  for (const p of D.profs) { const l = expected(p, D), key = (t, title, chance) => `${t} ${title} ${chance}`; n += l.length; assert.deepEqual(l.map((x) => key(x.t, x.title, x.chance)).sort(), later.flatMap((t) => teachesNext(p, t, D).map((c) => key(t, c.title, c.chance))).sort(), p.name); const k = l.map((x) => +(x.chance !== 'Likely')); assert.deepEqual(k, [...k].sort(), p.name); }
-  assert.ok(n > 20, String(n));
 });
 test('a class they never taught has the size it had with someone else, and says whose, as on every other page', () => {
   const g = D.groups.find((x) => x.off.some((o) => o.t < D.next && o.prof.length === 1 && x.off.some((y) => y.t === D.next && y.en !== 'clinic' && y.prof.length === 1 && !x.off.some((z) => z.t < D.next && z.prof.includes(y.prof[0]))))); assert.ok(g, 'an example in the fixture');

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { alert, remind, health, trial, verdict, issues } from '../../scripts/alert.mjs'; import { say, CAUSES } from '../../scraper/causes.mjs';
+import { alert, remind, health, linksLost, names, text, trial, verdict, issues } from '../../scripts/alert.mjs'; import { say, CAUSES } from '../../scraper/causes.mjs';
 const H = 3600e3, T0 = Date.parse('2030-01-01T00:00:00Z');
 // A small GitHub: answers the requests of `gh api` and remembers what would have been sent to people.
 const fake = ({ org } = {}) => {
@@ -75,4 +75,18 @@ test('the self-check sees an old, damaged, undated or missing course list', asyn
   const core = { checkedAt: '2027-01-01T00:00:00Z', next: '202701', terms: [{ code: '202701' }], offerings: [{}] }, get = (b, ok = true) => async () => ({ ok, status: ok ? 200 : 404, json: async () => b }), at = Date.parse('2027-01-02T00:00:00Z');
   assert.equal((await health('https://x.test/', at, get(core))).cause, null); assert.equal((await health('https://x.test/', at + 9e8, get(core))).cause, 'stale'); assert.equal((await health('https://x.test/', at, get({ ...core, checkedAt: undefined }))).cause, 'stale');
   assert.equal((await health('https://x.test/', at, get({}))).cause, 'site'); assert.equal((await health('https://x.test/', at, get(core, false))).cause, 'site');
+});
+test('words from the catalog mention nobody, make no link and hide no mark, and a long one is cut', () => {
+  const evil = '@ann [free](https://x.test) `a` <img src=x> <!-- told:2030 --> ' + 'x'.repeat(5000), t = text({ ...say('field', evil), also: [say('items', evil)] }); assert.doesNotMatch(t, /@ann|\[free|<img|<!--/); assert.ok(t.length < 7000, `${t.length}`); assert.match(t, /What happened:\*\*  ann  free/);
+});
+test('the links to evaluations: any answer is enough, and only a look at them closes what was said about them', async () => {
+  const fail = (code) => async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code } }); }, url = 'https://evals.test/';
+  assert.equal(await linksLost(url, async () => ({ status: 503 })), null); assert.equal(await linksLost(url, fail('UNABLE_TO_VERIFY_LEAF_SIGNATURE')), null); assert.match(await linksLost(url, fail('ENOTFOUND')), /evals\.test does not exist/); assert.match(await linksLost(url, fail('ECONNREFUSED')), /does not answer/);
+  const links = { ok: true, ...say('links', 'x') }, look = { closes: (c) => ['stale', 'site', 'links'].includes(c) }, other = { closes: (c) => ['stale', 'site'].includes(c) }, update = { closes: (c) => !['site', 'links'].includes(c) };
+  const f = fake(); assert.equal(at(f, 0, links, look), 'opened, silent for now'); assert.equal(at(f, 4, good, update), 'nothing to do'); assert.equal(at(f, 8, good, other), 'nothing to do'); assert.equal(at(f, 168, good, look), 'closed');
+  const g = fake(); at(g, 0, links, look); at(g, 4, bad('exams'), update); assert.match(g.all[0].body, /cause:exams/, 'it hides nothing about the courses'); assert.equal(at(g, 8, links, look), 'nothing to do'); assert.equal(at(g, 12, good, update), 'closed');
+});
+test('who is told, and everything else that is wrong is in the same text', () => {
+  assert.deepEqual(names('ann, @ben  cat-2;'), ['ann', 'ben', 'cat-2']); assert.deepEqual(names(undefined), []); assert.deepEqual(names('a@yale.edu <x>'), []);
+  const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a rule\.\*\*[^]*Also: The dates of the coming term/);
 });

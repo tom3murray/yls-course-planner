@@ -1,53 +1,441 @@
 {
  "total": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "To qualify for the J.D. degree, students must at all times meet the conditions for continuation as a degree candidate, complete a total of 83 units of satisfactory work, satisfy the writing requirements and other requirements specified below, spend at least six full terms or the equivalent thereof in residence, and be recommended for the degree by the faculty.",
+   "As a condition for graduation, a student must successfully complete a course of study of not fewer than 83 credit hours.",
+   "Quantitative (Pace) Measures Each student in the J.D. program must complete a minimum of 83 credit hours over the course of six terms in residence (or the equivalent)."
+  ]
  },
  "after": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "To graduate, students must, after the first term, satisfactorily complete at least 66 units of credit."
+  ]
  },
  "sched": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "At least 64 of these credit hours shall be in courses that require attendance in regularly scheduled classroom sessions or direct faculty instruction.1 A maximum of 10 of the 83 units required for graduation may be for supervised research and reading."
+  ]
  },
  "term": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Each term, including the final term in residence, a student must enroll for no fewer than 12 and no more than 16 units of credit, unless approval is given by the appropriate dean and the registrar.",
+   "To maintain full-time status in good standing, each student must be enrolled in the five required courses in the first term (17 credit hours) and in 12 to 16 credit hours in each subsequent term, generally averaging 13 or 14 credit hours per term over the five terms after the first term in residence."
+  ]
  },
  "graded": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "After the first term, a student must satisfactorily complete at least 51 units of graded work."
+  ]
  },
  "second": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "At least 9 graded units must be taken in the second term of law school."
+  ]
  },
  "first": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "To maintain full-time status in good standing, each student must be enrolled in the five required courses in the first term (17 credit hours) and in 12 to 16 credit hours in each subsequent term, generally averaging 13 or 14 credit hours per term over the five terms after the first term in residence."
+  ]
  },
  "exp": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Students are free to select their own curriculum, but each student must complete Criminal Law and Administration, a course of at least 2 units substantially devoted to issues of legal ethics or professional responsibility, one or more experiential courses totaling at least 6 credit hours (see below), and the writing requirements described below."
+  ]
  },
  "pr": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Students are free to select their own curriculum, but each student must complete Criminal Law and Administration, a course of at least 2 units substantially devoted to issues of legal ethics or professional responsibility, one or more experiential courses totaling at least 6 credit hours (see below), and the writing requirements described below."
+  ]
  },
  "ccc": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "To graduate, students matriculating in fall 2023 or later must also complete at least two educational experiences devoted to concerns about bias, cross-cultural competency, and racism."
+  ]
  },
  "paper": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "J.D. students may not register for their penultimate term unless they have completed one of the two writing requirements (see Writing Requirements, below)."
+  ]
  },
  "super": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "At least 64 of these credit hours shall be in courses that require attendance in regularly scheduled classroom sessions or direct faculty instruction.1 A maximum of 10 of the 83 units required for graduation may be for supervised research and reading."
+  ]
  },
  "groups": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "No more than 4 of these 10 units may be for participation in reading groups."
+  ]
  },
  "outside": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Only one outside course per term is ordinarily allowed, and at most 12 units of credit for such courses may be counted toward the 83 units required for the degree."
+  ]
  },
  "honors": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Effective fall 2025, courses with more than fifteen students are limited to 40 percent Honors grades."
+  ]
  },
  "small": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Courses with fifteen or fewer students may be exempt from this limit at the instructor's discretion."
+  ]
  },
  "waitlist": {
-  "ok": 1
+  "ok": 1,
+  "says": [
+   "Waiting lists: With the exception of experiential courses as well as some limited enrollment and permission of instructor courses, waitlists are maintained by the registrar's office."
+  ]
+ },
+ "degree": {
+  "ok": 1,
+  "says": [
+   {
+    "s": "Requirements for the Degree of Juris Doctor (J.D.).",
+    "f": "list 0",
+    "w": "degree doctor juris requirements"
+   },
+   {
+    "s": "Requirements for Graduate Degrees.",
+    "f": "list 0",
+    "w": "degrees graduate requirements"
+   },
+   {
+    "s": "J.D. students may not register for their penultimate term",
+    "f": "1 2 unless list 0",
+    "w": "below completed have penultimate register requirements students term their they unless writing"
+   },
+   {
+    "s": "After that time period, a student may not add",
+    "f": "12 16 max min unless list 3",
+    "w": "academic adding affairs after another application approve associate cause concurs course dean drop dropping establish good instructor least more number period recommendation registrar retains student term than that time units unless"
+   },
+   {
+    "s": "Students may list three choices for courses designated as",
+    "f": "3 4 4 max list 0",
+    "w": "choices courses designated enrollment experiential four have instructor list maximum other permission require requiring restrictions students than that three"
+   },
+   {
+    "s": "In a credit/fail course, a student will not be",
+    "f": "unless list 0",
+    "w": "allowed analytic case course credit fail grade graded meets must receive requirement student supervised unless which will writing"
+   },
+   {
+    "s": "Grades given in satisfaction of the Supervised Analytic Writing",
+    "f": "list 0",
+    "w": "analytic classes exempt from given grades limit requirement satisfaction supervised writing"
+   },
+   {
+    "s": "A “credit hour” is the amount of work that",
+    "f": "1 1 15 2 50 min list 1",
+    "w": "academic activities amount approximates award class classroom clinical credit curricular definition different direct equivalent established faculty field fifteen fifty hour hours including institution instruction leading least less minutes other over placement reasonably required simulation student subparagraph than that this time week weeks work"
+   },
+   {
+    "s": "Teaching block times are designed to calculate the 750",
+    "f": "1 13 750 list 0",
+    "w": "additional block calculate calculation complete course credit designed either equivalent examination final instruction minutes needed paper plus required requirement research seat seminar substantial such supervision teaching that thirteen time times unit week weeks where"
+   },
+   {
+    "s": "To qualify for the J.D. degree, students must at",
+    "f": "6 83 min list 0",
+    "w": "below candidate complete conditions continuation degree equivalent faculty full least meet must other qualify recommended requirements residence satisfactory satisfy specified spend students terms thereof times total units work writing"
+   },
+   {
+    "s": "Each term, including the final term in residence, a",
+    "f": "12 16 max min unless list 0",
+    "w": "appropriate approval credit dean each enroll fewer final given including more must registrar residence student term than units unless"
+   },
+   {
+    "s": "Each student must take Constitutional Law, Contracts, Procedure, and",
+    "f": "list 0",
+    "w": "constitutional contracts each must procedure regulation student take torts"
+   },
+   {
+    "s": "In addition, each student must take Introduction to Legal",
+    "f": "list 0",
+    "w": "addition analysis each introduction legal must student take writing"
+   },
+   {
+    "s": "To graduate, students must, after the first term, satisfactorily",
+    "f": "66 min no. 1 list 0",
+    "w": "after complete credit first graduate least must satisfactorily students term units"
+   },
+   {
+    "s": "As a condition for graduation, a student must successfully",
+    "f": "83 min list 0",
+    "w": "complete condition course credit fewer graduation hours must student study successfully than"
+   },
+   {
+    "s": "At least 64 of these credit hours shall be",
+    "f": "1 10 64 83 max min list 0",
+    "w": "attendance classroom courses credit direct faculty graduation hours instruction least maximum reading regularly require required research scheduled sessions shall supervised that these units"
+   },
+   {
+    "s": "Students are free to select their own curriculum, but",
+    "f": "2 6 min list 0",
+    "w": "administration below complete course courses credit criminal curriculum described devoted each ethics experiential free hours issues least legal more must professional requirements responsibility select student students substantially their totaling units writing"
+   },
+   {
+    "s": "Students should consult the YLS: Courses site to ascertain",
+    "f": "list 0",
+    "w": "ascertain consult courses credit ethics experiential legal meet professional requirements responsibility should site students which"
+   },
+   {
+    "s": "To graduate, students matriculating in fall 2023 or later",
+    "f": "2 enter fall2023 later min list 0",
+    "w": "about also bias competency complete concerns cross cultural devoted educational experiences fall graduate later least matriculating must racism students"
+   },
+   {
+    "s": "In any case, for students engaged in clinics or",
+    "f": "no. 1 no. 2 list 0",
+    "w": "before bias case clinic clinics competency concerning concurrently cross cultural educational engaged enrollment field first must occasion part place placement placements racism second students take their with"
+   },
+   {
+    "s": "To be designated as a course that meets the",
+    "f": "302 list 0",
+    "w": "being clinic concepts course designated develop doctrine engage ethics evaluation experiential field identified integrate legal meets more multiple must nature opportunities performance placement primarily professional provide requirement self simulation skills standard students taught that theory underlying"
+   },
+   {
+    "s": "To receive experiential credit for clinical fieldwork, students must",
+    "f": "list 0",
+    "w": "clinical corresponding credit experiential fieldwork must performed receive same seminar students take term"
+   },
+   {
+    "s": "A student may not use a course to satisfy",
+    "f": "1 6 list 0",
+    "w": "analytic course credit experiential following hours more paper professional requirements responsibility satisfy student substantial supervised than writing"
+   },
+   {
+    "s": "In calculating the 64 credit hours of regularly scheduled",
+    "f": "305 307 311 64 max list 5",
+    "w": "activities affiliated another calculating candidate classroom college competition compliance conditions continuing country coursework court credit curricular department direct earned faculty field higher hours include including institution instruction learning limited moot other outside participation placements purpose regularly related review scheduled school sessions shall standard states studies study such that through trial united university which with"
+   },
+   {
+    "s": "Quantitative (Pace) Measures Each student in the J.D. program",
+    "f": "6 83 min list 0",
+    "w": "complete course credit each equivalent hours measures minimum must over pace program quantitative residence student terms"
+   },
+   {
+    "s": "To maintain full-time status in good standing, each student",
+    "f": "12 13 14 16 17 5 5 no. 1 list 0",
+    "w": "after averaging courses credit each enrolled first five full generally good hours maintain must over required residence standing status student subsequent term terms time"
+   },
+   {
+    "s": "Each student in the J.D. program must complete 75",
+    "f": "75 75 no. 1 no. 2 list 0",
+    "w": "attempted complete credit each first hours must percent program second student study year"
+   },
+   {
+    "s": "One of the two writing requirements, the Substantial Paper",
+    "f": "1 2 list 0",
+    "w": "analytic before certified completed must paper penultimate program register requirements students substantial supervised term their writing"
+   },
+   {
+    "s": "All students may access the Yale Degree Audit, which",
+    "f": "list 0",
+    "w": "access audit been completed credit degree have hours includes indication number progress requirements specific students toward well which yale"
+   },
+   {
+    "s": "After the first term, a student must satisfactorily complete",
+    "f": "51 min no. 1 list 0",
+    "w": "after complete first graded least must satisfactorily student term units work"
+   },
+   {
+    "s": "At least 9 graded units must be taken in",
+    "f": "9 min no. 2 list 0",
+    "w": "graded least must school second taken term units"
+   },
+   {
+    "s": "No more than a total of 5 units of",
+    "f": "5 max list 0",
+    "w": "counted credit degree directed more programs student than total toward ungraded units"
+   },
+   {
+    "s": "Credit/fail work will not be accepted toward fulfillment of",
+    "f": "list 0",
+    "w": "accepted analytic credit fail fulfillment requirement supervised toward will work writing"
+   },
+   {
+    "s": "The Substantial Paper requirement may be satisfied by a",
+    "f": "list 0",
+    "w": "basis course credit fail offered paper program requirement research satisfied substantial supervised written"
+   },
+   {
+    "s": "Writing Requirements.",
+    "f": "list 0",
+    "w": "requirements writing"
+   },
+   {
+    "s": "For graduation, each student must complete 3 units of",
+    "f": "2 3 min list 0",
+    "w": "analytic complete each graduation least must paper prepare student substantial supervised units writing"
+   },
+   {
+    "s": "At least one of these writing requirements must be",
+    "f": "1 min list 0",
+    "w": "before least must penultimate register requirements satisfied school student term these writing"
+   },
+   {
+    "s": "Specifically, the Law School requires that the supervisor of",
+    "f": "1 list 0",
+    "w": "above before certification certify completion faculty final grade include must paper penultimate project projects register registration requires school specifically student successful supervisor term that those writing"
+   },
+   {
+    "s": "For students who will enter their penultimate term in",
+    "f": "1 august list 0",
+    "w": "august certification deadline enter examination fall final last penultimate period spring students term their those whose will"
+   },
+   {
+    "s": "A Supervised Analytic Writing paper for 3 units involves",
+    "f": "3 list 0",
+    "w": "analytic character closely concentration descriptive designed field increase involves legal paper professor proficiency purely reasoning research single student supervised that units work writing"
+   },
+   {
+    "s": "Supervised Analytic Writing papers may not be submitted on",
+    "f": "list 0",
+    "w": "analytic basis certified credit fail final grade higher must papers pass submitted supervised with writing"
+   },
+   {
+    "s": "Students are strongly encouraged to begin their Supervised Analytic",
+    "f": "off list 0",
+    "w": "analytic begin beginning encouraged later paper penultimate strongly students supervised term than their writing"
+   },
+   {
+    "s": "Many faculty members require a two-term commitment for Supervised",
+    "f": "2 list 0",
+    "w": "analytic beginning commitment faculty last many members papers require students supervise supervised term their will writing"
+   },
+   {
+    "s": "A Substantial Paper for 2 units of credit, although",
+    "f": "2 list 0",
+    "w": "although analytic credit criteria meeting must necessarily paper project significant substantial supervised units writing written"
+   },
+   {
+    "s": "If a Substantial Paper is certified on a graded",
+    "f": "list 0",
+    "w": "basis certified final grade graded higher must paper pass substantial"
+   },
+   {
+    "s": "Work done in courses outside the Law School will",
+    "f": "list 0",
+    "w": "accepted courses done outside requirements satisfaction school will work writing"
+   },
+   {
+    "s": "No more than 10 units of credit for such",
+    "f": "10 83 max list 0",
+    "w": "counted credit graduation more programs reading required research such than toward units"
+   },
+   {
+    "s": "No more than 4 of these 10 units may",
+    "f": "10 4 max list 0",
+    "w": "groups more participation reading than these units"
+   },
+   {
+    "s": "In any term, a student may take at most",
+    "f": "3 6 max list 0",
+    "w": "more most reading research student supervised take term than units which"
+   },
+   {
+    "s": "The registrar's permission is required for a student to",
+    "f": "3 list 0",
+    "w": "more permission reading registrar required research single student supervised supervisor take term than units with"
+   },
+   {
+    "s": "In the case of an approved reading group, each",
+    "f": "1 max list 0",
+    "w": "approved case credit each group more must participating reading receive student than ungraded unit which"
+   },
+   {
+    "s": "As noted above, no more than 4 units of",
+    "f": "4 83 max list 0",
+    "w": "above counted credit graduation groups more noted reading required than toward units"
+   },
+   {
+    "s": "The number of units to be graded will be",
+    "f": "3 9 max min list 2",
+    "w": "credit credits determined direct faculty graded least more must number paper performed receive research student supervised supervision supervisor than under ungraded units will work"
+   },
+   {
+    "s": "The faculty-supervised written work may, with the approval of",
+    "f": "list 0",
+    "w": "analytic application approval being designated faculty instructor paper requirement satisfaction substantial supervised undertaken with work writing written"
+   },
+   {
+    "s": "Only one outside course per term is ordinarily allowed,",
+    "f": "1 12 83 max list 0",
+    "w": "allowed counted course courses credit degree most only ordinarily outside required such term toward units"
+   },
+   {
+    "s": "Of the 12 possible units of outside credit, no",
+    "f": "12 6 max list 0",
+    "w": "counted credit enroll faculty foreign independent language more outside possible practicum school students study supervised than toward undertake units with"
+   },
+   {
+    "s": "The total time in residence and the details of",
+    "f": "list 0",
+    "w": "arts department details director each graduate must program relevant residence school sciences studies study taken time total with"
+   },
+   {
+    "s": "Yale Law School requires students to complete their work",
+    "f": "6 list 0",
+    "w": "complete degree equivalent requires residence school students terms their thereof work yale"
+   },
+   {
+    "s": "Such petitions are subject to the following conditions: All",
+    "f": "no. 1 list 0",
+    "w": "basis complete conditions first following full load must petitions required students subject such term work"
+   },
+   {
+    "s": "Upon satisfactory completion of the first term, a student",
+    "f": "1 12 min no. 1 list 0",
+    "w": "completion fewer first from minimum normal petition reduce satisfactory student term units upon work"
+   },
+   {
+    "s": "Students who receive permission to pursue some of their",
+    "f": "8 max list 0",
+    "w": "basis complete eight load more must permission pursue receive reduced required residence satisfactory some students terms than their units work"
+   },
+   {
+    "s": "A student wishing to obtain credit toward the J.D.",
+    "f": "list 0",
+    "w": "another credit dean degree done must obtain permission petition school student toward wishing work"
+   },
+   {
+    "s": "To grant such permission, the dean must find that",
+    "f": "24 max list 0",
+    "w": "acceptable count credit dean degree find grant meeting more must permission program proposed requirements school study such than that toward units will yale"
+   },
+   {
+    "s": "No more than one year of residence and the",
+    "f": "1 max list 0",
+    "w": "another associated credit granted more residence school taken than units will work year"
+   },
+   {
+    "s": "Work done at another law school will not be",
+    "f": "list 0",
+    "w": "accepted another done requirements satisfaction school will work writing"
+   }
+  ]
+ },
+ "bulletin": {
+  "ok": 1,
+  "year": 2026
  }
 }

@@ -1,33 +1,34 @@
 // #/changes: did anything change for me? The answer first, then what changed with its old and new value, then by name what did not, the next date, and everyone else's changes in one fold.
-import { h, icon, mountIn } from '../lib/dom.js';
+import { h, icon, linkIn, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
-import { stageLine } from '../lib/bids.js';
-import { surnames, termLabel } from '../lib/format.js';
+import { stageLine, SEATS } from '../lib/bids.js';
+import { notListed } from '../lib/planops.js';
+import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
-import { loadChanges, logReadAt, matcher, isNew, byWeight, oneClass } from '../lib/changes.js';
+import { soonLine } from '../components/turn.js';
+import { loadChanges, logReadAt, matcher, newsFor, isNew, byWeight, oneClass } from '../lib/changes.js';
 import { describe } from '../lib/changewords.js';
 import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWords, answer, inShort } from '../lib/changelist.js';
 
 const PAGE = 5, MANY = 25, n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 export async function mount(el, { D, store }) {
-  const term = termLabel(D.next), fresh = D.freshness, title = [h('h1', `Changes to ${term} classes`), h('p.changes-lead', `When YLS adds, cancels or changes a ${term} class, it is listed here. Your own classes come first.`)];
+  const term = termLabel(D.next), title = [h('h1', `Changes to ${term} classes`), h('p.changes-lead', `When YLS adds, cancels or changes a ${term} class, it is listed here. Your own classes come first.`)];
   let all, logAt;
   try { [all, logAt] = await Promise.all([loadChanges(), logReadAt()]); } catch (e) {
     console.warn(e);
     mountIn(el, h('div.page.changes-page', title, h('p', 'The list of changes did not load. Check your connection, then reload.'))); return;
   }
-  all = oneClass(all, D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
+  all = newsFor(oneClass(all, D), store.get(), D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
-  const late = !logAt || Date.now() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
+  const late = D.freshness.old ? false : !logAt || clock() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
   const notes = [
-    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} We also compare the course list itself, last checked ${ago(D.checkedAt)}, so changes still appear here.`),
-    fresh.note && h('p.changes-notice', fresh.note),
-    ...D.posting.filter((t) => !t.code.endsWith('02')).map((t) => h('p.changes-notice', `${t.label} is being posted: ${n(t.count, 'course')} so far. You can plan with it here once most courses are listed.`))], notice = D.notice && ['Notice from YLS:Courses', D.notice];
-  const asOf = h('p.muted.changes-asof', [!late && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
-  const next = !/^Add\/drop ended/.test(stage) && h('p', stage);
+    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} We also compare the course list itself, last checked ${ago(D.checkedAt)}${D.freshness.old ? '.' : ', so changes still appear here.'}`),
+    soonLine(D) && h('p.changes-notice', soonLine(D))], notice = D.notice && !D.freshness.old && ['Notice from YLS:Courses', D.notice];
+  const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
+  const next = !/^Add\/drop (has )?ended/.test(stage) && h('p', linkIn(stage, 'YLS:Courses', SEATS));
   if (!all.length) {
-    mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), `Nothing has changed in ${term} so far.`), h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
+    mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), D.freshness.old ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), !D.freshness.old && h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;
   }
 
@@ -49,8 +50,8 @@ export async function mount(el, { D, store }) {
   const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`]);
   const line = (label, ...kids) => h('div', h('dt', label), h('dd', kids));
   function draw() {
-    const s = store.get(), has = watched(s, D), why = matcher(s, D), any = has.classes.length + has.plan.length + has.absent.length > 0;
-    ours = new Map(all.flatMap((e) => { const w = why(e); return w ? [[e, w]] : []; }));
+    const s = store.get(), has = watched(s, D), why = matcher(s, D); let any = has.classes.length + has.plan.length + has.absent.length > 0;
+    ours = new Map(all.flatMap((e) => { const w = why(e); return w ? [[e, w]] : []; })); any ||= ours.size > 0;
     plans = new Map(has.plan.flatMap((x) => (x.t > D.next ? [[x.g, x.t]] : [])));
     const mine = [...ours].map(([e, w]) => ({ ...e, why: w, e })).sort((a, b) => (a.field === 'desc') - (b.field === 'desc') || byWeight(a, b)).map((x) => x.e);
     const hit = new Set(mine.flatMap((e) => (ours.get(e) === 'pick' ? [e.crn] : ours.get(e) === 'section' ? [] : [e.g]))), same = (l) => l.filter((x) => !hit.has(x.o ? x.o.crn : x.g)), on = same(has.classes), plan = same(has.plan), absent = same(has.absent), still = mine.length ? 'Unchanged on' : 'On';
@@ -60,7 +61,7 @@ export async function mount(el, { D, store }) {
       h('dl.changes-watch',
         on.length > 0 && line(`${still} your ${has.scheds > 1 ? `${has.scheds} schedules` : 'schedule'}`, names(on)),
         plan.length > 0 && line(mine.length ? 'Also in your plan' : 'In your plan', names(plan)),
-        absent.length > 0 && line(`In your plan, not offered in ${term}`, names(absent)),
+        absent.length > 0 && line(`In your plan, ${notListed(D.next).replace(/^./, (x) => x.toLowerCase())}`, names(absent)),
         next && line('Next date', next), notice && line(...notice)),
       notes,
       any && h('p.muted', `We send no email. A number on the “Catalog changes” tab means news for you${absent.length ? `, also when a course of your plan is added to ${term}` : ''}.`));

@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { textOf, crnOf, titleOf, unitsOf, timeOf, daysOf, meetsOf, namesOf, reqsOf, dateOf } from '../../scraper/fields.mjs';
-import { tidy, mend, mendExams, examsIn, whose, judge, withPast, renames, isOver } from '../../scraper/judge.mjs';
-import { translate, successors, blank, sound } from '../../scraper/meaning.mjs';
-import { tagOf, REQS } from '../../scripts/labels.mjs';
+import { tidy, mend, mendExams, examsIn, whose, judge, withPast, ownNumbers, renames, isOver } from '../../scraper/judge.mjs';
+import { oddExams, translate, successors, blank, sound } from '../../scraper/meaning.mjs';
+import { people } from '../../scripts/diff.mjs'; import { tagOf, REQS } from '../../scripts/labels.mjs';
 import { groupId, isPlaceholder } from '../../scripts/titles.mjs';
 
 const L = JSON.parse(readFileSync(new URL('../../scraper/config.json', import.meta.url))).limits;
@@ -44,11 +44,19 @@ test('numbers mean what the catalog\'s own list says', () => {
 test('one field that cannot be read does not stop the others', () => {
   const rows = copy().courses; for (const c of rows) c.instructors = undefined; rows[0].title = 'A Newer Title'; rows.push({ ...structuredClone(rows[1]), crn: '29998', title: 'Brand New', instructors: undefined });
   const m = mend(rows, T, L); assert.deepEqual(m.kept, ['instructors']); assert.equal(m.courses.find((c) => c.crn === T.courses[0].crn).title, 'A Newer Title'); assert.equal(m.courses.find((c) => c.crn === T.courses[0].crn).instructors, T.courses[0].instructors); assert.equal(m.courses.find((c) => c.crn === '29998').instructors, '');
-  const u = copy().courses; for (const c of u) { c.uLo *= 2; c.uHi *= 2; } u.push({ ...structuredClone(u[1]), crn: '29998', title: 'Brand New' }); const x = mend(u, T, L); assert.ok(x.courses.every((c) => c.uLo === T.courses.find((o) => o.crn === c.crn).uLo)); assert.ok(!x.courses.some((c) => c.crn === '29998'), 'its units are in the doubted form too');
+  const u = copy().courses; for (const c of u) { c.uLo *= 2; c.uHi *= 2; } u.push({ ...structuredClone(u[1]), crn: '29998', title: 'Brand New' }); const x = mend(u, T, L); assert.ok(x.courses.every((c) => c.uLo === (T.courses.find((o) => o.crn === c.crn)?.uLo ?? null)));
+  const late = x.courses.find((c) => c.crn === '29998'); assert.equal(late.uLo, null, 'its units are in the doubted form too'); assert.deepEqual(late.odd, ['units'], 'the class is shown, and its units are not stated'); assert.equal(m.courses.find((c) => c.crn === '29998').odd[0], 'professor');
+  const again = mend([...copy().courses, { ...structuredClone(T.courses[1]), crn: '29998', uLo: 2, uHi: 0 }], { ...T, courses: x.courses }, L).courses.find((c) => c.crn === '29998'); assert.equal(again.uLo, 2); assert.equal(again.odd, undefined, 'read at last');
+  const still = mend([...copy().courses, { ...structuredClone(T.courses[1]), crn: '29998', uLo: undefined }], { ...T, courses: x.courses }, L).courses.find((c) => c.crn === '29998'); assert.deepEqual(still.odd, ['units'], 'as long as nobody can read it');
 });
 test('a row that cannot be placed gives way, and the rest goes on', () => {
   const rows = copy().courses; rows[0].crn = undefined; rows[1].title = '\uFFFD'; const t = tidy(rows, T, L); assert.ok(!t.bad); assert.equal(t.courses.length, T.courses.length); assert.equal(t.courses.find((c) => c.crn === T.courses[1].crn).title, T.courses[1].title);
-  const fresh = copy().courses.slice(0, 40); for (const c of fresh.slice(0, 5)) c.crn = undefined; const f = tidy(fresh, null, L); assert.equal(f.courses.length, 35); assert.equal(f.issues.length, 1); for (const c of fresh.slice(0, 20)) c.crn = undefined; assert.ok(tidy(fresh, null, L).bad);
+  const fresh = copy().courses.slice(0, 40); for (const c of fresh.slice(0, 5)) c.crn = undefined; const f = tidy(fresh, null, L); assert.equal(f.courses.length, 35); assert.equal(f.left, 5, 'the site can say that they are missing'); assert.equal(f.issues.length, 1); for (const c of fresh.slice(0, 20)) c.crn = undefined; assert.ok(tidy(fresh, null, L).bad);
+});
+test('a whole new term with units nobody can read is not taken, and capitals are no new titles', () => {
+  const rows = copy().courses; for (const c of rows) c.uLo = undefined; const m = mend(rows, null, L); assert.ok(m.courses.every((c) => c.odd.includes('units'))); assert.match(judge(null, m.courses, L).why, /units of/);
+  const loud = copy().courses; for (const c of loud) c.title = c.title.toUpperCase(); loud.push({ ...structuredClone(loud[0]), crn: '29998', title: 'LAW OF THE SEA: AN INTRODUCTION TO U.S. AND EU RULES' }); const t = tidy(loud, T, L).courses;
+  assert.equal(t.find((c) => c.crn === '29998').title, 'Law of the Sea: An Introduction to U.S. and EU Rules'); for (const c of T.courses) assert.equal(t.find((x) => x.crn === c.crn).title.toLowerCase(), c.title.toLowerCase()); assert.ok(t.filter((c) => c.title === T.courses.find((o) => o.crn === c.crn)?.title).length >= T.courses.length - 2);
 });
 test('whose courses are these, and may they replace ours', () => {
   const others = [base['202603'], base['202601']]; assert.equal(whose(T, copy().courses, L, { others }), null); assert.match(whose(T, base['202603'].courses, L, { others }).why, /these are the courses of Fall 2026/);
@@ -56,6 +64,11 @@ test('whose courses are these, and may they replace ours', () => {
   assert.equal(cut(n).verdict, 'ok'); assert.equal(cut(Math.round(n * 0.9)).verdict, 'ok'); assert.deepEqual([cut(Math.round(n * 0.7)).days, cut(Math.round(n * 0.45)).days, cut(Math.round(n * 0.2)).days], [1, 7, 28]); assert.equal(judge(T, [], L).verdict, 'refuse');
   assert.equal(judge(T, copy().courses.slice(0, 5), L, { over: true }).verdict, 'ok'); assert.equal(withPast(T, copy().courses.slice(0, 5)).length, n, 'a finished term loses nothing');
   assert.ok(isOver('202603', Date.parse('2027-02-01'))); assert.ok(!isOver('202603', Date.parse('2027-01-31'))); assert.ok(!isOver('202701', Date.parse('2027-06-30')));
+});
+test('a finished term with new numbers keeps its own, and a class that is really new is added', () => {
+  const next = (f) => copy().courses.map((c, i) => ({ ...c, crn: f(c, i) })), all = ownNumbers(T, next((c) => String(+c.crn + 5000))); assert.deepEqual(all.courses, T.courses); assert.equal(all.other.size, T.courses.length);
+  assert.deepEqual(ownNumbers(T, next((c, i) => T.courses[(i + 1) % T.courses.length].crn)).courses, T.courses, 'numbers that went from class to class'); assert.equal(whose(T, next((c) => String(+c.crn + 5000)), L, { over: true }), null); assert.equal(whose(T, next((c) => String(+c.crn + 5000)), L).verdict, 'hold', 'a coming term is another matter');
+  const rows = [...copy().courses, { ...copy().courses[0], crn: '29998', title: 'A Late Addition' }], r = ownNumbers(T, rows); assert.equal(r.courses, rows); assert.equal(r.other.size, 0);
 });
 test('exam records keep what the catalog stopped showing for most of them, and no date outside the semester', () => {
   const l = structuredClone(T.exams); for (const e of l) e.time = undefined; l.push({ ...l[0], crn: '29998', end: undefined }); const said = mendExams(l, T.exams, L); assert.equal(said.length, 1); assert.match(said[0], /exam times/);
@@ -67,4 +80,12 @@ test('classes without a name are not one course', () => {
   assert.ok(isPlaceholder('Title TBD')); assert.ok(isPlaceholder('Course To Be Announced')); assert.ok(!isPlaceholder('Forthcoming Law of the Sea')); assert.ok(!isPlaceholder('Property'));
   assert.notEqual(groupId('Title TBD', '202701-1'), groupId('Title TBD', '202701-2')); const a = copy(), b = copy(); a.courses[0].title = 'Title TBD'; b.courses[0].title = 'The Law of New Names';
   assert.deepEqual(renames(a, b, groupId, () => false), [[groupId('Title TBD', `202701-${a.courses[0].crn}`), 'the-law-of-new-names'].map((x) => (x === 'the-law-of-new-names' ? groupId('The Law of New Names') : x))]);
+});
+test('a kind of exam we do not know is reported, with its classes', () => {
+  const e = (crn, kind, desc) => ({ crn, kind, desc }); assert.deepEqual(oddExams([e('1', 'SE', 'Scheduled'), e('2', 'OR', 'Oral Exam'), e('3', '', ''), e('4', 'SB', '')]), []);
+  assert.deepEqual(oddExams([e('5', 'TH', 'Take-Home'), e('6', 'SS', 'Take-Home'), e('7', 'ZZ', '')]).map((i) => i.text), ['kind of exam "Take-Home" on 2 classes, for example CRN 5', 'kind of exam "ZZ" on 1 class, for example CRN 7']);
+});
+test('words that stand where a name would are nobody, and real names stay', () => {
+  for (const n of ['Faculty Member', 'Instructor Pending', 'To Be Announced', 'Staff', 'Staff 2', 'N/A', 'T.B.A.', 'Professor TBA', 'Various Instructors', 'Law School Staff', 'Not yet assigned']) { assert.equal(namesOf(n), '', n); assert.deepEqual(people(n), [], n); }
+  for (const n of ['Ann Staff', 'Noah Member', 'Will Pending', 'Nona Tban', 'Ann Faculty-Jones', 'New Haven']) { assert.equal(namesOf(n), n); assert.deepEqual(people(n), [n]); } assert.equal(namesOf('Ann Lee and Faculty Member'), 'Ann Lee');
 });

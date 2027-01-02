@@ -4,7 +4,7 @@
 //   2. what was learned before (data/meanings.json);
 //   3. the classes themselves: they are read again and again, so if a value vanishes and its classes now all carry one new value, that is its new name.
 // What none of them explains is `unknown`: reported, and the stored value of a class stays.
-import { key, tagOf, REQS, STATUS, GRADES, ENROLLS, EVALS } from '../scripts/labels.mjs';
+import { key, tagOf, REQS, STATUS, GRADES, ENROLLS, EVALS } from '../scripts/labels.mjs'; import { kindOf } from '../site/js/lib/schedule.js'; import { clean } from '../scripts/titles.mjs';
 const table = (rows) => new Map(rows.flatMap(([v, ...words]) => words.map((w) => [key(w), v])));
 const KINDS = {
   status: { field: 'status', words: table(STATUS), name: 'class status', values: [1, 2, 3, 4], none: 0 },
@@ -46,10 +46,10 @@ export function successors(pairs, know, { least = 5, sure = 0.9 } = {}) {
 /**
  * Translates the classes of one term, in place. prev: the stored term or null. lists: the catalog's own, as read now. mem: sound().
  * past: title -> the same course in the newest earlier term. A new name may begin with a new term, where no class has an earlier copy of itself.
- * Returns {notes, issues}: a note is worth a line in the log, an issue is reported to the maintainer.
+ * Returns {kept, told, notes, issues}: told = fields in which the catalog itself explains a new word, a note is worth a line in the log, an issue is reported to the maintainer.
  */
 export function translate(rows, prev, lists, mem, now = Date.now(), past = new Map()) {
-  const kept = {}, notes = [], issues = [], old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn));
+  const kept = {}, told = new Set(), notes = [], issues = [], old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn));
   for (const [kind, K] of Object.entries(KINDS)) {
     const text = K.none === '', list = lists?.[kind], f = K.field, learned = mem[kind];
     const label = (c) => { // the catalog's word for this class's value, or '#5' when it gives none
@@ -62,7 +62,7 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
     if (kind !== 'status') for (const [t, v] of successors(rows.filter((c) => said.get(c) && past.get(key(c.title))?.[f]).map((c) => [[past.get(key(c.title))[f]], [said.get(c)]]), base).learned) if (!found.has(t)) found.set(t, v);
     for (const [t, v] of [...found]) if (contrary(kind, t, v)) { found.delete(t); gone.add(v); } // also what an earlier version learned
     for (const t of Object.keys(learned)) if (contrary(kind, t, learned[t])) delete learned[t];
-    if (kind === 'grade') for (const t of new Set(said.values())) if (typeof t === 'string' && t[0] !== '#' && !K.words.has(key(t)) && graded(t)) { learned[t] = graded(t); found.delete(t); gone.clear(); }
+    if (kind === 'grade') for (const t of new Set(said.values())) if (typeof t === 'string' && t[0] !== '#' && !K.words.has(key(t)) && graded(t)) { learned[t] = graded(t); told.add(f); found.delete(t); gone.clear(); } // the catalog says so in words
     // A word learned for another one, and both are in use side by side: two things after all.
     if (kind === 'enroll' || kind === 'work') { const n = new Map(); for (const t of said.values()) n.set(key(t), (n.get(key(t)) ?? 0) + 1); for (const t of Object.keys(learned)) if ([...K.words].some(([w, v]) => v === learned[t] && w !== key(t) && n.get(w) >= 3) && n.has(key(t))) delete learned[t]; }
     for (const [t, v] of found) { learned[t] = v; notes.push(`${K.name}: ${t} now stands where ${show(kind, v)} stood, in the same classes. It is read as that.`); }
@@ -84,7 +84,7 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
     }
     for (const [t, l] of strange) issues.push({ kind, token: t, n: l.length, text: `${K.name} ${typeof t === 'string' && t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} on ${l.length} class${l.length === 1 ? '' : 'es'}, for example CRN ${l[0].crn}` });
     // What was learned is a good guess, not knowledge. It is reported for a month.
-    if (kind !== 'status') for (const t of new Set(said.values())) if (t && K.words.get(key(t)) === undefined && learned[t] !== undefined) issues.push({ kind, token: t, n: 0, mild: true, text: `${K.name} ${t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} is new and is read as ${show(kind, learned[t])}, judging by its words or its classes` });
+    if (kind !== 'status') for (const t of new Set(said.values())) if (t && K.words.get(key(t)) === undefined && learned[t] !== undefined) issues.push({ kind, token: t, n: 0, mild: true, text: `${K.name} ${t[0] === '#' ? `number ${t.slice(1)}` : `"${t}"`} is new and ${kind === 'grade' ? `probably means ${show(kind, learned[t])}. Where too many classes would change at once, the website does not state their grading` : `is read as ${show(kind, learned[t])}, judging by its words or its classes`}` });
     if (list) mem.lists[kind] = { ...list };
   }
 
@@ -118,5 +118,10 @@ export function translate(rows, prev, lists, mem, now = Date.now(), past = new M
   // A word that is merely new, and shown as it is, is reported for a month. What may be wrong is reported as long as it lasts.
   // A new term without any labels may only be unfinished, so that is reported when it lasts.
   const mild = (i) => i.mild || i.later || !/^(#|gone)/.test(i.token) && ['req', 'enroll', 'work'].includes(i.kind);
-  return { kept, notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}${/^gone before/.test(i.token) ? ' ' + new Date(now).getUTCFullYear() + (new Date(now).getUTCMonth() < 7 ? 'a' : 'b') : ''}`; mem.seen[k] ??= new Date(now).toISOString(); const old_ = now - Date.parse(mem.seen[k]) >= 30 * 864e5; return i.later ? old_ : !old_; }) };
+  return { kept, told, notes, issues: issues.filter((i) => { if (!mild(i)) return true; const k = `${i.kind} ${i.token}${/^gone before/.test(i.token) ? ' ' + new Date(now).getUTCFullYear() + (new Date(now).getUTCMonth() < 7 ? 'a' : 'b') : ''}`; mem.seen[k] ??= new Date(now).toISOString(); const old_ = now - Date.parse(mem.seen[k]) >= 30 * 864e5; return i.later ? old_ : !old_; }) };
+}
+/** Kinds of exam we do not know: [{token, text}]. Students see the catalog's own words for them (oddKind in site/js/lib/schedule.js). Said as long as it lasts, like unknown grading. */
+export function oddExams(exams) {
+  const by = new Map(); for (const e of exams) { const k = clean(e.kind), d = clean(e.desc); if (kindOf({ k, d }) === null) by.set(d || k, [...(by.get(d || k) ?? []), e]); }
+  return [...by].map(([w, l]) => ({ token: w, text: `kind of exam "${w}" on ${l.length} class${l.length === 1 ? '' : 'es'}, for example CRN ${l[0].crn}` }));
 }

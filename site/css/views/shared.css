@@ -19,4 +19,5 @@
 /* Two people's weeks side by side. */
 .shared-cmp p{margin:0;max-width:none}.shared-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s5)}.shared-two section>p{margin-bottom:var(--s2)}.shared-two ul{list-style:none;margin:var(--s3) 0 0;padding:0;display:grid;gap:6px;font-size:15px;line-height:1.35}.shared-two li{display:flex;gap:var(--s2)}.shared-two .classes-dot{flex:none;width:3px;border-radius:2px;align-self:stretch}.shared-two strong{display:block}.shared-both{display:block;font-size:14px;color:var(--ok)}.shared-two .sg-day{height:170px}.shared-two .week-block{justify-content:center;padding-left:6px;font-style:normal}@media(max-width:760px){.shared-two .week-block{color:transparent}.shared-two{gap:14px}.shared-two .sg-day{height:120px}}
 @media print{.shared-adds,.shared-note,.shared-cmp{display:none}.shared .page,.shared h1{margin-bottom:4px}}
+.shared-made{margin-bottom:var(--s3)!important;color:var(--muted);font-size:15px;line-height:22px}
 .shared-preview{margin-bottom:var(--s4)!important;padding:var(--s2) var(--s3);border:1px solid var(--link);border-radius:8px;background:var(--tint)}

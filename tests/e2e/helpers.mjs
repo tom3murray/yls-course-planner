@@ -1,4 +1,5 @@
 // Shared pieces of the browser harness: server, contexts that record every problem, seeded state.
+import { datesFor } from '../../site/js/lib/bids.js';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -12,9 +13,9 @@ export const KEY = 'yls-planner.v1';
 export const data = indexCore(JSON.parse(await readFile(new URL('site/data/core.json', root), 'utf8')));
 
 const freePort = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
-export async function startServer(port) {
+export async function startServer(port, env) {
   port ||= await freePort();
-  const proc = spawn(process.execPath, ['scripts/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+  const proc = spawn(process.execPath, ['scripts/serve.mjs', String(port)], { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { proc.stdout.once('data', ok); proc.once('exit', (c) => no(new Error('server exited ' + c))); });
   return { base: `http://127.0.0.1:${port}/`, stop: () => new Promise((ok) => { if (proc.exitCode !== null || proc.signalCode !== null) return ok(); proc.once('exit', ok); proc.kill(); }) };
 }
@@ -58,6 +59,8 @@ export const mainText = (page) => page.locator('main').innerText();
 // ---- data picks
 export const next = data.next;
 export const nextOfferings = data.offerings.filter((o) => o.t === next && !o.hid);
+/** First and last day of a stage of the coming term: 'bidding', 'results' (bidding is over, add/drop has not begun) or 'adddrop'. */
+export const stageDays = (id) => { const { bid, add } = datesFor(next), after = (d) => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10), [start, end] = id === 'bidding' ? bid : id === 'adddrop' ? add : [after(bid[1]), bid[1]]; return { start, end }; };
 const overlap = (a, b) => a.m.some(([d, s, e]) => b.m.some(([d2, s2, e2]) => d === d2 && s < e2 && s2 < e));
 export function clashingPair() {
   for (const a of nextOfferings) { if (!a.m.length) continue; const b = nextOfferings.find((x) => x.crn !== a.crn && x.g !== a.g && overlap(a, x)); if (b) return [a, b]; }

@@ -1,11 +1,11 @@
-// Courses renamed between two terms, found without a person. Pure functions. The rule and how it was tested: docs/FORECAST.md.
-import { clean, baseTitle, slug, follow, addAlias, setAutoAliases, ALIASES, SPLITS, DIVIDED, isPlaceholder } from './titles.mjs';
+// Courses renamed between two terms, found without a person. Pure functions. The rule and how it was tested: docs/RECORD.md.
+import { clean, follow, ownId, slug, baseTitle, splitOf, addAlias, setAutoAliases, ALIASES, SPLITS, DIVIDED, isPlaceholder } from './titles.mjs';
 
 const RUN = 4; // texts are compared by runs of four words
 const words = (html) => String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/&#?\w+;/g, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
 const runs = (html) => { const w = words(html), out = new Set(); for (let i = 0; i + RUN <= w.length; i++) out.add(w.slice(i, i + RUN).join(' ')); return out; };
 const people = (c) => clean(c.instructors).toLowerCase();
-const apart = new Set([...Object.entries(DIVIDED).flat(), ...Object.values(SPLITS).map(([id]) => id)]); // decided by hand
+const apart = new Set([...Object.entries(DIVIDED).flat(), ...Object.values(SPLITS).map((x) => x.id)]); // decided by hand
 const part = (id) => id.match(/fieldwork|seminar/)?.[0], has = (id, re) => re.test(id), SOLO = /directed-(research|reading)/, GROUP = /^reading-group/, ADVANCED = /^advanced-/;
 
 const COUNT = /^([ivx]+|\d{1,2}|one|two|three|first|second|third|fall|spring|summer|winter|autumn)$/;
@@ -31,7 +31,7 @@ function sameKind(from, to) {
 /** Classes of each term as {own, c}: `own` is the id its title gives before any rename is followed. */
 function read(raws, listed) {
   return [...raws].sort((a, b) => a.term.localeCompare(b.term)).map((r) => ({
-    term: r.term, rows: r.courses.filter((c) => listed(c) && !isPlaceholder(c.title) && !Object.hasOwn(SPLITS, `${r.term}-${c.crn}`)).map((c) => ({ own: slug(baseTitle(c.title)), c })).filter((x) => x.own),
+    term: r.term, rows: r.courses.filter((c) => listed(c) && !isPlaceholder(c.title) && !splitOf(c.title, c.instructors)).map((c) => ({ own: ownId(c.title), c })),
   }));
 }
 /** How many different courses of a term use each run of words. Clinics share whole paragraphs, which say nothing about which clinic it is. */
@@ -46,17 +46,24 @@ function shared(ta, a, tb, b) {
 }
 const LITTLE = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'to', 'for', 's']);
 /** The words of a name in any order: "Poetry and the Law" and "Law and Poetry" are one name. */
-const name = (id) => [...new Set(id.split('-').filter((w) => !LITTLE.has(w)).map((w) => w.replace(/(?<=\w{3})s$/, '')))].sort().join(' ');
+const nameWords = (id) => [...new Set(id.split('-').filter((w) => !LITTLE.has(w)).map((w) => w.replace(/(?<=\w{3})s$/, '')))].sort(), name = (id) => nameWords(id).join(' ');
+const PLAIN = new Set(['law', 'legal', 'seminar', 'clinic', 'fieldwork', 'advanced', 'reading', 'group', 'directed', 'research']), akin = (a, b) => { const w = nameWords(b); return nameWords(a).some((x) => !PLAIN.has(x) && w.includes(x)); };
 function isSame(from, to) {
   const num = clean(to.c.num) !== '' && from.nums.has(to.c.num), who = people(to.c) !== '' && people(from.c) === people(to.c);
   if (!num && !who) return false;
   if (name(from.id) === name(to.id)) return true;
   const [x, y, n] = shared(from.t, from.c, to.t, to.c), most = Math.max(x, y), least = Math.min(x, y);
   if (num) return (n >= 8 && most >= 0.5 && least >= 0.15) || (who && n >= 20 && least >= 0.3);
-  // Without the number it takes nearly the same text.
-  return has(from.id, ADVANCED) === has(to.id, ADVANCED) && n >= 20 && least >= 0.9;
+  // Without the number it takes nearly the same text, and a name that is not wholly another one: a new topic can stand over the old description for a while.
+  return akin(from.id, to.id) && has(from.id, ADVANCED) === has(to.id, ADVANCED) && n >= 20 && least >= 0.9;
 }
 
+/** Is class `c` of `term` the course that other terms list under `id`? Asked when a class gets a new title. raws: every stored term. */
+export function stillIs(raws, term, id, c, listed = () => true) {
+  const terms = read(raws, listed), here = terms.find((t) => t.term === term), rows = terms.filter((t) => t !== here).flatMap((t) => t.rows.filter((x) => follow(x.own) === id).map((x) => ({ t, c: x.c }))); if (!rows.length || !here) return false;
+  here.rows = [...here.rows.filter((x) => x.c.crn !== c.crn), { own: ownId(c.title), c }]; // judged beside the other classes of its term
+  return isSame({ id, ...rows.at(-1), nums: new Set(rows.map((x) => x.c.num)) }, { id: ownId(c.title), t: here, c });
+}
 /**
  * Brings data/aliases.json up to date with every stored term. `aliases` is changed in place and becomes the map in use.
  * Returns {joined: [[old id, new id]], parted: [[old id, new id]]}. Running it again changes nothing.
@@ -75,17 +82,30 @@ export function joinTerms(raws, aliases, listed = () => true) {
       parted.push([cut, aliases[cut]]); delete aliases[cut]; again = true; break;
     }
   }
+  // A name that is listed again after the course it led to, and is not that course: a title that was wrong for a day, or an old title that a new course took.
+  const another = (a, b, names) => { // names: the ids that stand for a
+    let was = null; const nums = new Set();
+    for (const t of terms) {
+      for (const x of t.rows) if (was && names.has(x.own) && !isSame({ id: b, ...was, nums }, { id: x.own, t, c: x.c })) return true;
+      for (const x of t.rows) if (!names.has(x.own) && follow(x.own) === b) { was = { t, c: x.c }; nums.add(x.c.num); }
+    }
+    return false;
+  };
+  for (const a of Object.keys(aliases)) { const b = follow(a); if (b !== a && !Object.hasOwn(ALIASES, a) && another(a, b, new Set([a]))) { parted.push([a, b]); delete aliases[a]; } }
+  const standsFor = (id) => new Set(terms.flatMap((t) => t.rows.map((r) => r.own)).filter((x) => follow(x) === id));
   const together = (a, b) => side.some((ids) => { let x = false, y = false; for (const id of ids) { const g = follow(id); x ||= g === a; y ||= g === b; } return x && y; });
 
   const sizes = terms.map((t) => t.rows.length).sort((a, b) => a - b), usual = sizes[sizes.length >> 1] ?? 0;
+  // While a term is being posted, a missing name may only not be there yet. A short term is settled once a full one follows it: then it was short, and not unfinished.
+  const full = (t) => t.rows.length >= usual * 0.85, lastFull = terms.findLastIndex(full), after = (i, id) => terms.slice(i + 1).some((t) => t.rows.some((r) => follow(r.own) === id));
   const past = new Map(); // id -> {id, t, c, nums}: its latest class, and every number it has had
-  for (const t of terms) {
+  for (const [i, t] of terms.entries()) {
     const here = new Map(); for (const { own, c } of t.rows) { const id = follow(own); if (!here.has(id)) here.set(id, { id, t, c, nums: new Set() }); here.get(id).nums.add(c.num); }
-    if (past.size && t.rows.length >= usual * 0.85) { // while a term is being posted, a missing name may only not be there yet
-      const pairs = [], fresh = [...here.values()].filter((x) => !past.has(x.id) && !apart.has(x.id)), gone = [...past.values()].filter((x) => !here.has(x.id) && !apart.has(x.id));
+    if (past.size && i <= lastFull) {
+      const pairs = [], fresh = [...here.values()].filter((x) => !past.has(x.id) && !apart.has(x.id)), gone = [...past.values()].filter((x) => !here.has(x.id) && !apart.has(x.id) && (full(t) || !after(i, x.id))); // in a short term most names are missing, so one that returns was not renamed
       for (const to of fresh) for (const from of gone) if (isSame(from, to)) pairs.push([from.id, to.id]);
       // One course that became two, or two that became one: nobody can say which is which, so they stay apart.
-      for (const [a, b] of pairs) if (pairs.filter((p) => p[0] === a || p[1] === b).length === 1 && sameKind(a, b) && !together(a, b)) {
+      for (const [a, b] of pairs) if (pairs.filter((p) => p[0] === a || p[1] === b).length === 1 && sameKind(a, b) && !together(a, b) && !another(a, b, standsFor(a))) {
         addAlias(aliases, a, b); joined.push([a, b]); here.get(b).nums = new Set([...past.get(a).nums, ...here.get(b).nums]); past.delete(a);
       }
     }

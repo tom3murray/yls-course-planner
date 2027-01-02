@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { blank } from '../../site/js/lib/store.js';
 import { relate } from '../../scripts/relations.mjs';
+import { howIn } from '../../site/js/lib/filters.js';
+import { accessOf, dependsOn } from '../../site/js/lib/requirements.js';
 import { missingPre, preNote, missingPair, repeatOf, siblingOf, sameIn, sameWords, needWords } from '../../site/js/lib/relations.js';
 
-const read = (f) => JSON.parse(readFileSync(new URL('../../site/data/' + f, import.meta.url), 'utf8'));
+const read = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url), 'utf8'));
 const core = read('core.json'), desc = new Map(); for (const t of core.terms) for (const [c, d] of Object.entries(read(`desc-${t.code}.json`))) desc.set(`${t.code}-${c}`, d);
 relate(core.groups, core.offerings, desc); const D = indexCore(core), g = (id) => D.group.get(id), sec = (id, t) => g(id).off.find((o) => !t || o.t === t);
 
@@ -67,4 +69,8 @@ test('what may be taken in the same term, what is only advised, and what is no c
   const E = sec('entrepreneurship-and-innovation-clinic-seminar', '202701'), s = blank(); assert.equal(preNote(E, s, D), 'Usually needs Business Organizations, Intellectual Property, or Copyright Law before or in the same term');
   s.plan['202701'] = [{ g: 'business-organizations' }]; assert.equal(preNote(E, s, D), ''); const B = sec('burden-of-proof-appreciating-and-understanding-evidence-in-a-seemingly-post-truth-world', '202701');
   assert.equal(preNote(B, s, D), 'Evidence first is advised, not required'); assert.equal(missingPre(B, s, D).length, 0); s.plan['202603'] = [{ g: 'evidence' }]; assert.equal(preNote(B, s, D), ''); assert.equal(preNote({ g: 'global-financial-crisis', t: '202703' }, s, D), 'Usually needs introductory economics first');
+});
+test('My plan says of a clinic what its panel says', () => {
+  let n = 0; for (const x of D.groups) { const o = x.off.at(-1); if (o.en !== 'clinic') continue; const how = howIn(desc.get(o.id)); assert.equal(x.how, /^Needs/.test(how) ? how : undefined, x.id); if (x.how && !x.early) { assert.equal(accessOf(x, 'clinic'), how); n++; } } assert.ok(n > 60);
+  const s = blank(); s.profile = { start: '202603', grad: '202901', joint: false, away: [] }; assert.equal(dependsOn({ g: 'veterans-legal-services-clinic-seminar' }, '202801', s, D).text, 'Needs the professor’s permission and an application');
 });

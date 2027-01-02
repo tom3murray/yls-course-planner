@@ -56,3 +56,15 @@ test('a change that fails halfway leaves nothing behind', () => {
 test('the time of the last change follows the student, not what the site tidies', () => {
   reset(); at = 0; S.update('catalog', (s) => { s.prefs.x = 1; }); S.update('changes seen', (s) => { s.prefs.y = 1; }); assert.equal(at, 0); add(A, 'x'); assert.ok(at > 0); at = 0; S.togglePick(A, '11111'); assert.ok(at > 0);
 });
+
+test('a class number that the school gives to another course: what was chosen is remembered until the student answers, and a new name alone is no other course', () => {
+  const cat = (title, extra = {}) => indexCore({ next: A, terms: [{ code: A }], profs: [], groups: [{ id: title, title, ...extra }], offerings: [{ id: A + '-10001', t: A, crn: '10001', g: title, title, prof: [], req: [], m: [], u: 2 }] }), x = () => S.get().sched[A];
+  const choose = () => { reset(); S.useCatalog(cat('torts')); S.togglePick(A, '10001'); assert.equal(x().g['10001'], 'torts'); };
+  choose(); S.useCatalog(cat('torts')); assert.equal(x().other, undefined); S.useCatalog(cat('property')); assert.deepEqual(x().other, { 10001: 'torts' }); assert.deepEqual(saved().sched[A].other, { 10001: 'torts' }); assert.deepEqual(x().list[0].picks, ['10001'], 'nothing is taken off unasked');
+  S.useCatalog(cat('evidence')); assert.deepEqual(x().other, { 10001: 'torts' }, 'the first choice stays'); S.useCatalog(cat('torts')); assert.equal(x().other, undefined, 'the school put it back');
+  S.useCatalog(cat('property')); S.update('schedule', (s) => { delete s.sched[A].other['10001']; }); assert.equal(x().other, undefined); S.useCatalog(cat('property')); assert.equal(x().other, undefined, 'kept: not asked again');
+  choose(); S.useCatalog(cat('property')); S.togglePick(A, '10001'); S.togglePick(A, '10001'); assert.equal(x().other, undefined, 'taken off and chosen again');
+  choose(); S.useCatalog(cat('torts-two', { aliases: ['torts'] })); assert.equal(x().other, undefined, 'a new name'); choose(); S.useCatalog(cat('torts-half', { was: 'torts' })); assert.equal(x().other, undefined, 'a half of a divided course');
+  choose(); S.update('plan', (s) => { s.plan[A] = [{ g: 'torts', crn: '10001', live: 1 }]; }); const D = cat('property'); S.useCatalog(D); assert.deepEqual(S.scheduled(S.get(), A, D).map((e) => e.g), ['property'], 'one number is one class, not two');
+  assert.equal('other' in (S.migrate({ sched: { [A]: { list: [], other: { 1: 2 } } } }).sched[A].other ?? {}), false);
+});

@@ -18,6 +18,8 @@ function without(state, D, gone) {
   return { ...state, sched: { ...state.sched, [t]: { ...x, list: x.list.map((l, i) => (i === x.active ? { ...l, picks: l.picks.filter((c) => !crns.has(c)) } : l)) } },
     plan: { ...state.plan, [t]: (state.plan[t] ?? []).filter((e) => !crns.has(e.crn) && !(gs.has(e.g) && !e.crn)) } };
 }
+/** The same student without the classes that the catalog took down: nobody has a seat in those, whatever the schedule still holds. */
+export function listed(state, D) { const gone = picksOf(D.next, undefined, state).filter((c) => !D.offering.has(`${D.next}-${c}`)); return gone.length ? without(state, D, gone.map((crn) => ({ crn, g: 0 }))) : state; }
 /** The classes without a confirmed seat: those on a waitlist, and, once one is marked In, whatever is not. Before that the student has not said, so nothing else is called unsure. */
 export function unsure(state, D) {
   const t = D.next, mark = state.bids?.[t]?.status ?? {}, l = picksOf(t, undefined, state); const some = l.some((c) => mark[c] === 'in');
@@ -25,7 +27,7 @@ export function unsure(state, D) {
 }
 /** The student with the confirmed seats alone, {state, short, text}: what the needs of the term are counted by. text: "Your confirmed seats make 4 of at least 12 units." null while nothing is unsure. */
 export function confirmed(state, D) {
-  const t = D.next, gone = unsure(state, D); if (!gone.length || isAway(state, t)) return null;
+  state = listed(state, D); const t = D.next, gone = unsure(state, D); if (!gone.length || isAway(state, t)) return null;
   const s = without(state, D, gone), of = (x) => { const e = effectiveTerm(x, t, D).entries; return [totalUnits(e, t, D), maxUnits(e, t, D)]; }, [lo, hi] = of(s), short = hi < LOW, own = (s.plan[t] ?? []).some((e) => !e.g && e.u), some = picksOf(t, undefined, state).some((c) => state.bids[t].status[c] === 'in'), n = lo === hi ? lo : `${lo} to ${hi}`;
   return { state: s, short, some, text: !some && picksOf(t, undefined, s).length ? `Without ${names(gone, D).length > 1 ? 'the classes you are' : 'the class you are'} waitlisted for, you have ${n}${short ? ` of at least ${LOW}` : ''} units.` : !picksOf(t, undefined, s).length && !own ? 'You have no confirmed seat yet.' : `Your confirmed seats${own ? ' and other work' : ''} make ${n}${short && of(state)[1] >= LOW ? ` of at least ${LOW} units` : hi === 1 ? ' unit' : ' units'}.` };
 }

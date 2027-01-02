@@ -26,11 +26,11 @@ export function grouped(yls) {
   return out;
 }
 
-/** own: our comparisons. yls: the catalog's log. raws: the terms to publish. Newest first. */
-export function publishedChanges({ own, yls, raws, next, max = 400 }) {
+/** own: our comparisons. yls: the catalog's log. raws: the terms to publish. running: {code: day}, the terms before `next` that are not over, with what changed after that day (a moved exam). Newest first. */
+export function publishedChanges({ own, yls, raws, next, running = {}, max = 400 }) {
   const live = new Map(), exams = new Map(), terms = new Map(raws.map((r) => [r.term, r]));
   for (const r of raws) { for (const c of r.courses.filter(listed)) live.set(`${r.term}|${c.crn}`, c); for (const e of r.exams ?? []) exams.set(`${r.term}|${e.crn}`, e); }
-  const id = (e) => `${e.t}|${e.crn}`, wanted = (e) => e.t >= next, mine = own.filter(wanted).map((e) => ({ ...e })).sort((a, b) => a.at.localeCompare(b.at));
+  const id = (e) => `${e.t}|${e.crn}`, wanted = (e) => e.t >= next || (e.t in running && etDay(e.at) > running[e.t]), mine = own.filter(wanted).map((e) => ({ ...e })).sort((a, b) => a.at.localeCompare(b.at));
   let logged = grouped(yls.filter(wanted));
 
   // A term being posted is one piece of news, not a hundred.
@@ -74,6 +74,6 @@ export function publishedChanges({ own, yls, raws, next, max = 400 }) {
   return [...mine, ...news, ...only].sort((a, b) => b.at.localeCompare(a.at) || String(a.title).localeCompare(String(b.title))).slice(0, max).map((e) => {
     if (e.field === 'desc' && (e.was || e.now) && ++quotes > 100) e = { ...e, was: null, now: null };
     const c = live.get(id(e)), title = clean(c?.title ?? e.title);
-    return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now }).filter(([, v]) => v != null && v !== ''));
+    return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`, c?.instructors) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now }).filter(([, v]) => v != null && v !== ''));
   });
 }
