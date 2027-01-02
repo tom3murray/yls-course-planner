@@ -3,14 +3,15 @@ import { h, icon, toast, announce, linkIn, mountIn } from '../lib/dom.js';
 import { yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
 import { addOver, phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
-import { setResult, forget, offText } from '../lib/results.js';
+import { canAnswer, setResult, forget, offText } from '../lib/results.js';
 import { paperOf, workLine } from '../lib/exams.js';
 import { openOffering, enrollHow, textOf } from './offer.js';
 
 const ANSWERS = [['', 'Got a seat?'], ['in', 'In'], ['wait', 'Waitlisted'], ['out', 'Not in']];
 /** says: () -> what the top of the page now says. */
 export function seats(ctx, { heading, says }) {
-  const { D, store, term, left } = ctx, { id } = phaseFor(term, yaleDay()), late = id === 'results' || id === 'adddrop', marks = () => store.get().bids[term]?.status ?? {}, was = new Set(), missed = h('ul.next-missed', { role: 'list', 'aria-label': 'Not on this schedule' });
+  const { D, store, term, left } = ctx, { id } = phaseFor(term, yaleDay()), late = id === 'results' || id === 'adddrop', marks = () => store.get().bids[term]?.status ?? {}, asked = () => (open ||= canAnswer(store.get(), term)), was = new Set(), missed = h('ul.next-missed', { role: 'list', 'aria-label': 'Not on this schedule' });
+  let open = false; // stays true once it was, so that taking back the last answer does not take away the question
   const act = (fn, said) => { const undo = store.update('schedule', fn); toast(said + left(), { label: 'Undo', onClick: undo }); };
   function set(o, v) { was[marks()[o.crn] === 'wait' ? 'add' : 'delete'](o.crn); // was: waitlisted until now, and so again with "Put back"
     // "Not in" takes the class off the schedule, and the line under My classes has the way back
@@ -32,7 +33,7 @@ export function seats(ctx, { heading, says }) {
       const x = store.schedOf(term), paper = x.list[x.active].paper?.includes(o.crn) && h('span.is-advice', 'Choose the paper, not the exam'), l = [ask(o), paper].filter(Boolean);
       return l.length ? l.map((t, i) => [i > 0 && ' ', t]) : '';
     },
-    pick: late && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }),
+    get pick() { return asked() && ((o) => { const now = marks()[o.crn] ?? ''; return h('select.input.seat-pick' + (now ? '' : '.is-unset'), { 'aria-label': `Your seat in ${o.title}`, 'data-f': 's' + o.crn, onChange: (e) => set(o, e.target.value || null) }, ANSWERS.map(([v, text]) => h('option', { value: v, selected: v === now }, text))); }); },
     /** What stands under the classes: those that are off the schedule, one quiet line each, then where one's seats show, and the school's notice when it is about a waitlist the student is on. */
     foot(mine) {
       const x = store.schedOf(term), m = marks(), swap = store.get().bids[term]?.swap ?? {}, all = (x.list[x.active].out ?? []).map((c) => D.offering.get(term + '-' + c)).filter(Boolean), half = (o) => /fieldwork/i.test(o.title) && all.some((y) => halvesWith(y, all).includes(o));

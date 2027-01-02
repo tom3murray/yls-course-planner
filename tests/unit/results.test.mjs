@@ -56,3 +56,8 @@ test('"Not in" says when a class leaves more than one schedule, and the seats st
   await with51(); const { roomWords } = await import('../../site/js/lib/sizes.js'), kahan = pro(CRIM, 'Kahan'), s = student([kahan.crn]); assert.match(R.offText(kahan, s), / is off your schedule$/); s.sched[T].list[1].picks = [kahan.crn]; assert.match(R.offText(kahan, s), / is off all your schedules$/);
   assert.equal(roomWords(kahan, D), '34 enrolled in Spring 2026', '150 is what Yale gives most open classes');
 });
+test('the answer to "Got a seat?" can be given once bidding is over and corrected ever after, also where the dates are not known', async () => {
+  const { came } = await import('../../site/js/lib/dates.js'), addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), blank = student([]), said = student([now[0].crn], { bids: { [T]: { status: { [now[0].crn]: 'wait' } } } }), kept = came.enroll;
+  const end = came.enroll[T].bidding[1], done = addDays(came.enroll[T].adddrop[1], 20); assert.equal(R.canAnswer(blank, T, end), false, 'bidding is still open'); assert.equal(R.canAnswer(blank, T, addDays(end, 1)), true); assert.equal(R.canAnswer(blank, T, done), true, 'after add/drop');
+  came.enroll = {}; try { assert.equal(R.canAnswer(blank, T, addDays(end, -40)), false); assert.equal(R.canAnswer(said, T, addDays(end, -40)), true, 'an answer that is there can be corrected'); assert.equal(R.canAnswer(blank, T, done), true); } finally { came.enroll = kept; }
+});
