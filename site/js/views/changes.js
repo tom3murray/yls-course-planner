@@ -28,7 +28,8 @@ export async function mount(el, { D, store }) {
   const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || (been && !until)) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since you last opened this page.` : 'Nothing new since you last opened this page.')].filter(Boolean).join(' '));
   const next = !addOver(D.next) && h('p', linkIn(stage, 'YLS:Courses', SEATS));
   if (!all.length) {
-    mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), until ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), !D.freshness.old && h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
+    const odd = watched(store.get(), D).classes.filter((x) => x.doubt);
+    mountIn(el, h('div.page.changes-page', title, asOf, odd.length > 0 ? h('p.changes-notice', odd.map((x) => `${x.title}: ${x.doubt}.`).join(' ')) : h('p.changes-none', icon('check'), until ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), !D.freshness.old && h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;
   }
 

@@ -93,14 +93,14 @@ const scenarios = {
 // ---- a mistake in the rules file, and the steps of the workflow that build what is published
 const sh = (cwd, s) => execFileSync('bash', ['-ec', s], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' } });
 /** A repository with the real site, in which a person edits the rules file; then what the jobs "read" and "build" do around the reading, each on a machine of its own. */
-async function publish(dir, { rules = [], without = [], spoil, live = {}, env = {}, outcome = { ok: true, cause: null } } = {}) {
+async function publish(dir, { rules = [], dates, without = [], spoil, live = {}, env = {}, outcome = { ok: true, cause: null } } = {}) {
   const hub = join(dir, 'hub'), job = join(dir, 'job'), temp = join(dir, 'temp'); await mkdir(hub); await mkdir(temp);
   for (const f of ['site', 'scripts', 'scraper', 'tests/data-integrity.mjs', 'package.json']) await cp(join(root, f), join(hub, f), { recursive: true });
   for (const f of without) await rm(join(hub, f));
   // The frozen courses, and rules that no person edits: what is in the catalog today must not decide whether code goes live.
   for (const f of await readdir(join(hub, 'site/data'))) if (/^(core|next|past|changes|desc-\d+)\.json$/.test(f)) await rm(join(hub, 'site/data', f));
   await cp(join(root, 'tests/fixtures/data'), join(hub, 'data'), { recursive: true }); for (const f of await readdir(join(root, 'tests/fixtures'))) if (/^(core|next|changes|enrollment|desc-\d+)\.json$/.test(f)) await cp(join(root, 'tests/fixtures', f), join(hub, 'site/data', f));
-  sh(hub, 'git init -q -b main; git config uploadpack.allowFilter true; git config uploadpack.allowAnySHA1InWant true; git add .; git commit -q -m start'); for (const t of rules) { await writeFile(join(hub, 'data/degree-rules.json'), t); sh(hub, 'git commit -qam person'); }
+  sh(hub, 'git init -q -b main; git config uploadpack.allowFilter true; git config uploadpack.allowAnySHA1InWant true; git add .; git commit -q -m start'); for (const t of rules) { await writeFile(join(hub, 'data/degree-rules.json'), t); sh(hub, 'git commit -qam person'); } if (dates) { await writeFile(join(hub, 'data/calendar.json'), dates); sh(hub, 'git commit -qam dates'); }
   const sha = sh(hub, 'git rev-parse HEAD').trim(), srv = await serve((q, s) => { const a = live[q.url.split('/').pop()]; s.writeHead(a ? 200 : 404); s.end(a); }); sh(dir, 'git clone -q hub job');
   const e = { RUNNER_TEMP: temp, REPO_URL: 'file://' + hub, GIT_ALLOW_PROTOCOL: 'file', // git fetches single versions only from a server it trusts
     CODE: sha, DATA: sha, SITE_URL: srv.url + '/planner', GITHUB_OUTPUT: join(dir, 'x'), ...env, OUTCOME_FILE: join(temp, 'outcome.json') }, bash = (s, cwd = job, more = {}) => run('bash', ['-e', '-c', s], { cwd, env: { ...e, ...more } });
@@ -120,6 +120,11 @@ Object.assign(scenarios, {
   'publish: older code under the newest workflow': async (d) => { const r = await publish(d, { without: ['scripts/address.mjs', 'scripts/good-rules.mjs'] }); assert.equal(r.code, 0, r.out); assert.ok((await r.core()).offerings.length); return 'when new code fails its tests, the tested code is still published, without scripts it does not have yet'; },
   'publish: the reader left no word': async (d) => { const r = await publish(d, { outcome: null }); assert.equal(r.code, 0, r.out); assert.ok((await r.core()).offerings.length); return 'published all the same'; },
   'publish: a mistake in the rules file': async (d) => { const r = await publish(d, { rules: [RULE.replace('"means": "Units to graduate"', '"means": "Units to graduate at YLS"'), units('83'), RULE.slice(0, 900)] }); assert.equal(r.code, 0, r.out); assert.equal(r.outcome.cause, 'rulesFile'); assert.match(r.outcome.detail, /not readable/); assert.equal((await r.core()).degree.numbers.units[0][1], JSON.parse(RULE).numbers.units.is[0].is); return 'the version before it is used, and everything else is published'; },
+  'publish: a missing comma in the calendar file': async (d) => {
+    const was = await json(join(root, 'tests/fixtures/data/calendar.json')), r = await publish(d, { dates: JSON.stringify(was, null, 1).replace('},', '}') }), job = join(d, 'job'), out = join(d, 'reading-data'); assert.equal(r.code, 0, r.out); assert.equal(r.outcome.cause, 'calendarFile'); assert.match(r.outcome.detail, /calendar\.json is not readable/);
+    await cp(join(job, 'data'), out, { recursive: true }); const g = await run('bash', ['-ec', 'OUTCOME_FILE= node scripts/good-rules.mjs'], { cwd: job, env: { REPO_URL: 'file://' + join(d, 'hub'), GIT_ALLOW_PROTOCOL: 'file', DATA: sh(job, 'git rev-parse HEAD').trim(), DATA_DIR: out } }); assert.equal(g.code, 0, g.out);
+    assert.deepEqual(await json(join(out, 'calendar.json')), was, 'as the job "read" does before the calendar is read anew'); return 'the dates before it stay, and the person is told';
+  },
   'publish: a slip in the rules file': async (d) => { const r = await publish(d, { rules: [units(38)], outcome: { ok: false, cause: 'down' } }); assert.equal(r.code, 0, r.out); assert.equal(r.outcome.cause, 'down'); assert.equal(r.outcome.also[0].cause, 'rulesFile'); assert.match(r.outcome.also[0].detail, /from 60 to 120/); return 'the same, beside another problem'; },
 });
 

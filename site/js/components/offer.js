@@ -84,7 +84,7 @@ function askUnits(o, ctx, more, then) {
   if (then) box.closest('dialog').addEventListener('close', async () => { await saved; if (location.hash === at && ctx.store.picksOf(o.t).includes(o.crn)) then(); });
 }
 /** What a class needs next, for the message after it was added. */
-const nextText = (o, { D, store }) => (o.en === 'open' && !o.yl ? Promise.resolve('') : import('../lib/bids.js').then((m) => m.wayShort(o, { D, html: textOf(o), state: store.get() })).catch(() => ''));
+const nextText = (o, { D, store }) => import('../lib/bids.js').then((m) => (o.en === 'open' && !o.yl && !m.addOver(o.t) ? '' : m.wayShort(o, { D, html: textOf(o), state: store.get() }))).catch(() => '');
 /** What the schedule holds now, in units. */
 const unitsNow = (o, { D, store }) => { const { plan, bids } = store.get(), t = totals(withUnits(picksIn(o, D, store), plan[o.t], bids[o.t]?.status), plan[o.t]); return unitSum(t) + waitWords(t); };
 /** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. first: what else the change did, said before the rest. One message says it all, because a second one would take its place, and its Undo with it. */
@@ -119,7 +119,7 @@ export function toggle(o, ctx) {
   if (otherHalf(o, D)) return wholeToggle(o, ctx, !had);
   const name = store.schedLabel(o.t), before = had ? null : withCatches().then((m) => m.notesOf(o, ctx, true).filter((x) => x.k !== 'pair'), () => []);
   const pair = had ? [] : missingPair(o, [...picksIn(o, D, store), o], D);
-  const undo = store.togglePick(o.t, o.crn); ignoreSecond(); if (store.picksOf(o.t).includes(o.crn) === had) return; // refused: this page is out of date
+  const undo = store.togglePick(o.t, o.crn); ignoreSecond(350); if (store.picksOf(o.t).includes(o.crn) === had) return; // refused: this page is out of date
   if (had) toast(`${o.title} removed${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.

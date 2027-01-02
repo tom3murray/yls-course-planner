@@ -116,14 +116,11 @@ export function finish(s, t, D) {
 }
 /** Was the record emptied by a tab with the code of before January 2, 2027? The schedule tells what was there. */
 const emptied = (s, t) => { const x = s.sched[t]; return !x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length); };
-/** Away only in the version on screen, and a class is marked In: the student was here. */
-const apart = (s, t) => isAway(s, t) && s.plans.list.some((p, i) => i !== s.plans.active && p.want?.dates && !p.want.dates.away?.includes(t)) && s.sched[t].list.some((l) => l.picks.some((c) => s.bids[t]?.status?.[c] === 'in'));
 /** Settles each term that is over once. next: where "over" ends. */
 export function finishAll(s, D, next = D.next) {
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
   for (const t of new Set([...Object.keys(s.sched), ...plans.flatMap(Object.keys)])) {
-    const x = s.sched[t]; if (t < next && x && !x.done && apart(s, t)) s.profile.away = s.profile.away.filter((y) => y !== t);
-    if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
+    const x = s.sched[t]; if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
     finish(s, t, D);
   }
 }
@@ -148,9 +145,9 @@ const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return {
 export const onNext = (s) => new Map(!cat || isAway(s, cat.next) || ahead(s, cat.next) ? [] : picksOf(cat.next, undefined, s).map((c) => cat.offering.get(`${cat.next}-${c}`)).filter((o) => o && (o.yl ? twoOf(o.g) : !AGAIN.test(o.title))).map((o) => [o.g, o.crn]));
 export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t) => t > cat.next).sort().reverse().flatMap((t) => s.plan[t].filter((e) => e.g).map((e) => [gidOf(e.g), t]))); // the first of several
 export function once(s, was, later, what) {
-  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), back = new Set(), gone = new Map(); let also;
+  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), wants = new Set(), back = new Set(), gone = new Map(); let also;
   for (const [g, crn] of now) {
-    const two = twoOf(g); if (was.has(g) || (two ? mine || s.plan[prevTerm(t)]?.some((e) => e.g && gidOf(e.g) === g) : !later.has(g))) continue; /* its second term */ let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
+    const two = twoOf(g); if (was.has(g) || (two ? mine || s.plan[prevTerm(t)]?.some((e) => e.g && !e.ask && gidOf(e.g) === g) : !later.has(g))) continue; /* its second term */ let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
     if (two && stays) { const { crn: _, live, from: _f, ...own } = kept; (s.plan[end] ??= []).push(halfOf(g, own)); also = `Its second term, ${termLabel(end)}, is in My plan.`; } if (!from || (two && from === end && cat.group.get(g).yl.from)) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
     e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });
@@ -159,9 +156,10 @@ export function once(s, was, later, what) {
     if (twoOf(g) && !now.has(g) && !mine) for (const { plan: p } of s.plans.list) { if (p?.[nextTermCode(end)]?.some((e) => gidOf(e.g) === g)) continue; const l = p?.[end], x = l?.filter((e) => gidOf(e.g) !== g); if (x && x.length < l.length) { p[end] = x; if (p === s.plan) gone.set(g, cat.group.get(g).title.replace(/:? (Seminar|Fieldwork)$/, '')); } }
     const i = now.has(g) ? -1 : (s.plan[t] ?? []).findIndex((e) => e.from && e.g && gidOf(e.g) === g); if (i < 0) continue;
     const [{ from, crn, live, ...own }] = s.plan[t].splice(i, 1); if (!s.plan[t].length) delete s.plan[t];
-    if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); back.add(e); } back.add(from); gone.delete(g); }
+    if (!mine && from > t && isAway(s, from) && !laterOf(s).has(g)) { s.interest[g] = 'want'; if (!Array.isArray(s.prefs.room)) s.prefs.room = []; s.prefs.room.push({ ...own, g }); wants.add(cat.group.get(g).title); } // as when a term is marked away
+    else if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); back.add(e); } back.add(from); gone.delete(g); }
   }
-  if (gone.size) also = `The second term of ${andList([...new Set(gone.values())].sort())}, ${termLabel(end)}, left My plan too.`; if (back.size) also = `${also ? also + ' ' : ''}What you had planned for ${andList([...back].sort().map(termLabel))} is back in My plan.`;
+  if (gone.size) also = `The second term of ${andList([...new Set(gone.values())].sort())}, ${termLabel(end)}, left My plan too.`; if (back.size) also = `${also ? also + ' ' : ''}What you had planned for ${andList([...back].sort().map(termLabel))} is back in My plan.`; if (wants.size) also = `${also ? also + ' ' : ''}${andList([...wants].sort())} ${wants.size > 1 ? 'are' : 'is'} in “Want to take”, because you are away in the term it was planned for.`;
   return also;
 }
 // The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
@@ -280,7 +278,7 @@ export function putBack(before, after, what, blind) { // made without the catalo
 function change(before, after, what) {
   let used = false; const blind = !cat;
   const back = () => { if (used) return; used = true; const i = hist.indexOf(back); if (i >= 0) hist.splice(i, 1); putBack(before, after, what, blind); };
-  back.was = before; back.now = after; hist.push(back); if (hist.length > 50) hist.shift(); return back;
+  Object.assign(back, { was: before, now: after, what }); hist.push(back); if (hist.length > 50) hist.shift(); return back;
 }
 /** Does a change reach the record of a finished term that is ahead on this page? but: one whose records are its own doing. */
 function rewrites(was, now, but) {
@@ -304,7 +302,9 @@ export function update(what, fn) {
   if (old && !failed && (what === 'renamed courses' || ended(after) > ended(before))) try { stash(SITE, old, (k, x) => localStorage.setItem(k, x)); } catch {}
   return back;
 }
-export const lastChange = () => hist.at(-1);
+export const lastChange = () => hist.findLast((x) => !SILENT.includes(x.what));
+/** What the site tidies by itself. */
+export const SILENT = ['catalog', 'next semester', 'renamed courses'];
 export const undo = () => { const b = hist.at(-1); b?.(); return !!b; };
 export const replaceAll = (state) => { fresh(); const before = snap(); mem = migrate(JSON.parse(JSON.stringify(state))); tend(mem); const back = change(before, snap(), 'import'); commit('import'); return back; };
 

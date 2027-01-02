@@ -21,7 +21,7 @@ const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 
 export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept, unsaid, left }, now = clock()) {
   const days = (iso) => { const d = (now - Date.parse(iso)) / DAY; return Number.isNaN(d) ? Infinity : d; }, known = days(at) < Infinity, old = days(at) >= 7, on = known ? longDate(at) : '';
   const facts = [kept && `Since ${longDate(kept.at)} we could not read: ${kept.what.join(', ')}.`, unsaid?.length && `Not known for this term: ${unsaid.join(', ')}.`, left > 0 && `${left === 1 ? 'One class' : `${left} classes`} of this term could not be read and ${left === 1 ? 'is' : 'are'} missing here.`].filter(Boolean).join(' ') || null; // what the reader could not read, or reads no more (scripts/facts.mjs)
-  return { at, examsAt, kept: facts, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, month: days(at) >= 30, examsOld: !old && days(examsAt) >= 7, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
+  return { at, examsAt, kept: facts, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, month: days(at) >= 30, examsOld: !old && days(examsAt) >= 7, examsSince: kept?.what.includes('exam dates') ? kept.at.slice(0, 10) : days(examsAt) >= 7 ? examsAt?.slice(0, 10) : undefined, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
 }
 export function indexCore(core) {
   useDates({ ...core, rules: core.rules && { more: undefined, ...core.rules } }); useClass(null); // until the class of the student is known

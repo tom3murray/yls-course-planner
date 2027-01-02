@@ -32,7 +32,7 @@ test('deadlines follow the day at Yale, not on the device', async () => {
 test('a class on the schedule says what it needs, and nothing once the student is in', () => {
   const o = { en: 'limited' }, p = { en: 'permission' };
   assert.equal(seatStep(o, 'bidding'), 'Bid for it'); assert.equal(seatStep(p, 'before', undefined, 'Permission and application'), 'Ask for permission and apply'); assert.equal(seatStep(o, 'results'), ''); assert.equal(seatStep(p, 'adddrop'), 'Ask if a place is still free'); assert.equal(seatStep({ en: 'clinic' }, 'results'), 'Ask if a place is still free');
-  assert.equal(seatStep(o, 'adddrop', 'wait'), ''); assert.match(seatStep(o, 'adddrop', 'wait', '', 'Students on the waiting list must attend the first class.'), /^Coming to the first class counts/); for (const x of [seatStep(o, 'results', 'in'), seatStep(o, 'done'), seatStep({ en: 'open' }, 'bidding')]) assert.equal(x, '');
+  assert.equal(seatStep(o, 'adddrop', 'wait'), ''); assert.match(seatStep(o, 'adddrop', 'wait', '', 'Students on the waiting list must attend the first class.'), /^Go to the first class/); for (const x of [seatStep(o, 'results', 'in'), seatStep(o, 'done'), seatStep({ en: 'open' }, 'bidding')]) assert.equal(x, '');
 });
 
 test('every stage says what one can still do and when, from the dates', () => {
@@ -86,7 +86,7 @@ test('a row says in a few words how a clinic stands, and never more than its det
 test('one asks a professor by name, and a waitlisted class never reads as if one could simply add it', () => {
   assert.equal(askWho({ en: 'clinic', prof: [] }), 'the clinic'); assert.equal(askWho({ en: 'clinic', prof: ['Ann Lee', 'Bo Ray'] }), 'Ann Lee or Bo Ray'); assert.equal(askWho({ prof: ['A B', 'C D', 'E F'] }), 'A B, C D or another of its professors');
   const say = (x, status, html = '', today = '2027-01-01') => wayIn(o('9', x), { html, status, today }); assert.match(say({ en: 'clinic', prof: ['Ann Lee'] }), /Ask Ann Lee if a place is still free/); assert.equal(say({ en: 'limited' }, 'in'), '');
-  assert.equal(say({ en: 'limited' }, 'wait'), 'You are on the waitlist. Answer any offer you get.'); assert.match(say({ en: 'limited' }, 'wait', 'First-day attendance is required to hold a place in the class or on the waiting list.'), /Coming to the first class counts/);
+  assert.equal(say({ en: 'limited' }, 'wait'), 'You are on the waitlist. Answer any offer you get.'); assert.match(say({ en: 'limited' }, 'wait', 'First-day attendance is required to hold a place in the class or on the waiting list.'), /Go to the first class/);
   assert.equal(firstClass('The first class is on Monday. Ask about the waiting list.'), false);
 });
 test('a clinic says how much time it takes, only in the words of its description', () => {

@@ -10,9 +10,22 @@ test('a class taken off before the whole catalog is here goes back to the term i
   const t = await begin(c0, '2027-01-04'), X = c0.next, Y = '202703', [o] = easy(t, X, 1); save(t); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g, tag: 'sp' }); })); t.S.togglePick(X, o.crn); assert.deepEqual(names(t.S.get().plan[Y]), []);
   for (const undo of [false, true]) { const u = await T.openTab(root), off = u.S.togglePick(X, o.crn); go(u, c0, '2027-01-04'); assert.deepEqual(names(u.S.get().plan[Y]), [o.g]); assert.equal(u.S.get().plan[Y][0].tag, 'sp'); if (undo) continue; off(); assert.deepEqual([u.S.picksOf(X), names(u.S.get().plan[Y])], [[o.crn], []]); }
 });
-test('a what-if with a term away does not hide the classes one was in', async () => {
-  const t = await begin(c1, '2027-07-01'), X = c1.next, l = easy(t, X, 3); save(t); enroll(t, X, l); t.V.addPlan('What if'); save(t, { grad: '202903', away: [X] }); go(t, c2, '2028-01-05');
-  for (const i of [1, 0]) { t.V.setActivePlan(i); assert.equal(t.S.isAway(t.S.get(), X), false); assert.deepEqual(names(t.P.effectiveTerm(t.S.get(), X, t.D).entries).sort(), l.map((o) => o.g).sort()); }
+test('a leave stays a leave at the semester switch, also where another version has none', async () => {
+  const t = await begin(c1, '2027-07-01'), X = c1.next, l = easy(t, X, 3); save(t); enroll(t, X, l); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); go(t, c2, '2028-01-05'); assert.equal(t.S.isAway(t.S.get(), X), true); assert.deepEqual(t.P.effectiveTerm(t.S.get(), X, t.D).entries, []);
+});
+test('the answer for one schedule records the section of that schedule', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, two = t.D.groups.map((g) => t.P.sections(g.id, X, t.D).filter((o) => !o.pair)).find((l) => l.length > 1 && !t.D.group.get(l[0].g).yl); save(t); t.S.togglePick(X, two[0].crn); t.S.togglePick(X, two[1].crn, 1); go(t, c1, '2027-07-01');
+  const [e] = t.P.askedIn(t.S.get(), X, t.D); assert.equal(e.crn, two[0].crn); t.S.update('plan', (s) => t.N.answer(s, X, t.D, [{ ...e, crn: two[1].crn }], true)); assert.deepEqual(t.S.get().plan[X].map((x) => [x.crn, x.ask]), [[two[1].crn, undefined]]);
+});
+test('a course typed in instead of answered keeps what was noted about it', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, [o] = easy(t, X, 1); save(t); t.S.togglePick(X, o.crn); t.S.update('plan', (s) => t.N.edit(s, X, t.D, (l) => { l[0].tag = 'sp'; })); go(t, c1, '2027-07-01');
+  t.S.update('plan', (s) => t.N.edit(s, X, t.D, (l) => { l.push({ g: o.g, crn: o.crn }); })); assert.deepEqual(t.S.get().plan[X].map((x) => [x.g, x.tag, x.ask]), [[o.g, 'sp', undefined]]);
+});
+test('graded or not stays with work that waits in "Want to take"', async () => {
+  const t = await begin(c0, '2027-01-04'); save(t); t.S.update('plan', (s) => t.P.editRoom(s, t.D, (l) => { t.P.putIn(l, { g: null, custom: 'Supervised research', kind: 'research', u: 2, gr: 'g' }, 'fall'); })); assert.equal(t.P.roomOf(t.S.get(), t.D)[0].gr, 'g');
+});
+test('a visit is remembered while a joint degree is planned', async () => {
+  const t = await begin(c0, '2027-01-04'), Y = '202703'; save(t, { visits: [Y] }); save(t, { joint: true, grad: '203001', away: [Y], visits: [], solo: { grad: '202901', away: [], visits: [Y] } }); assert.deepEqual([t.P.isVisit(t.S.get(), Y), t.S.get().profile.solo.visits], [false, [Y]]);
 });
 test('what is saved for a coming term away stays when something is added there', async () => {
   const t = await begin(c0, '2027-01-04'), X = c0.next, [o] = easy(t, X, 1); save(t); t.S.update('plan', (s) => t.N.edit(s, X, t.D, (l) => { l.push({ g: null, custom: 'Journal', u: 1 }); })); save(t, { away: [X] });
@@ -27,4 +40,11 @@ test('a visit that did not happen can be taken off after its term', async () => 
 test('another order of "Want to take", and another class of a finished term, make a copy out of date', async () => {
   const { sumOf } = await import('../../site/js/lib/copied.js'), { blank, migrate } = await import('../../site/js/lib/store.js'), sum = (room, crn) => sumOf(migrate({ ...blank(), prefs: { room: room.map((g) => ({ g, season: 'fall' })) }, sched: { 202603: { done: 1, active: 0, list: [] } }, plan: { 202603: [{ g: 'x', crn }] } }));
   assert.equal(sum(['a', 'b'], '1'), sum(['a', 'b'], '1')); assert.notEqual(sum(['a', 'b'], '1'), sum(['b', 'a'], '1')); assert.notEqual(sum(['a', 'b'], '1'), sum(['a', 'b'], '2'));
+});
+test('Undo is offered for what the student did last, not for what the site tidied after it', async () => {
+  const t = await begin(c0, '2027-01-04'); save(t); t.V.addPlan('Second'); const undo = t.V.removePlan(1); t.S.update('next semester', (s) => { s.notes.x = 'tidied'; }); assert.equal(t.S.lastChange(), undo);
+});
+test('a class taken off again goes to "Want to take" when the student is away in the term it was planned for', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, Y = '202703', [o] = easy(t, X, 1); save(t); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g, tag: 'sp' }); })); t.S.togglePick(X, o.crn); save(t, { grad: '202903', away: [Y] }); const u = t.S.togglePick(X, o.crn);
+  assert.deepEqual(names(t.S.get().plan[Y]), []); assert.deepEqual(t.P.roomOf(t.S.get(), t.D).map((e) => [e.g, e.tag]), [[o.g, 'sp']]); assert.match(u.also, /Want to take/); u(); assert.deepEqual([t.S.picksOf(X), t.P.roomOf(t.S.get(), t.D)], [[o.crn], []]);
 });

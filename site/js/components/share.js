@@ -17,17 +17,17 @@ export function saveFile(name, type, text) {
 }
 // The button itself says that it worked: a message would lie over what stands beside it.
 const said = new WeakMap();
-export async function copyText(text, input, btn) {
-  try { await navigator.clipboard.writeText(text); clearTimeout(said.get(btn)); btn.textContent = 'Link copied'; announce('Link copied'); said.set(btn, setTimeout(() => { btn.textContent = 'Copy link'; }, 4000)); }
+export async function copyText(text, input, btn, sent = () => {}) {
+  try { await navigator.clipboard.writeText(text); sent(); clearTimeout(said.get(btn)); btn.textContent = 'Link copied'; announce('Link copied'); said.set(btn, setTimeout(() => { btn.textContent = 'Copy link'; }, 4000)); }
   catch { if (input) { input.hidden = false; input.select(); } toast('Select the link, then copy it.'); }
 }
 // Copy link and, where the device has one, the system share sheet. The address itself shows only where the browser does not let us copy it, or when `shown`. link(url) on the node puts another link in it.
-export function linkBox(url, title, shown = true) {
-  const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
+export function linkBox(url, title, shown = true, sent = () => {}) { // sent: it was copied or shared
+  const input = h('input.input', { onCopy: sent, type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
   const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
-  const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, icon('share'), 'Share'),
-    h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: (e) => copyText(url, input, e.currentTarget) }, 'Copy link'),
-    navigator.share && !sys && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).catch(() => {}) }, 'Share')), input);
+  const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).then(sent, () => {}) }, icon('share'), 'Share'),
+    h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: (e) => copyText(url, input, e.currentTarget, sent) }, 'Copy link'),
+    navigator.share && !sys && h('button.btn', { type: 'button', onClick: () => navigator.share({ title, url }).then(sent, () => {}) }, 'Share')), input);
   box.link = (to) => { url = input.value = to; }; return box;
 }
 
@@ -35,8 +35,8 @@ export function linkBox(url, title, shown = true) {
 export async function moveBox() {
   const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: get(), at: changedAt() });
   if (url.length > 60000) return h('p', 'You have too much saved for a link. ', h('a', { href: '#/data/backup' }, 'Download a backup file'), ' and load it on the other device.');
-  markCopy('link'); return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
-    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. It is a copy of today.'));
+  return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
+    linkBox(url, 'Link to move your data', true, () => markCopy('link')), h('p.small.muted', 'Send it only to yourself. It is a copy of today.'));
 }
 let lastName = ''; // the name typed last, until the page is closed, so that a second link does not ask again, and for the head of a printed page (lib/paper.js). It is never saved
 /** Prints the page under the open window. */
@@ -54,7 +54,7 @@ function calendarBox(term, list, store, name) {
       dates = { start: start.value, end: end.value };
       update('share', (s) => { ((s.prefs.share ??= {}).dates ??= {})[term] = dates; });
     }
-    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : o)), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
+    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : { ...o, exo: o.exo ?? (o.t === D.next ? D.freshness.examsSince : undefined) })), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
       add ? [{ on: add[0], title: `Add/drop opens, ${termLabel(term)}` }, { on: add[1], title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);

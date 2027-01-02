@@ -279,7 +279,7 @@
   "Choose the {}",
   "Class sizes here stop at {}.",
   "Classes on {}, between {} and {}.{}",
-  "Coming to the first class counts for the waitlist",
+  "Go to the first class, or you may lose your place",
   "Criminal Law and Administration",
   "Dashed: no confirmed seat yet",
   "Date not posted yet",
@@ -413,7 +413,7 @@
   "Bidding is open until {}.",
   "Bidding is over. You can add this class {} if a seat is free{}.{}",
   "Clashes with {}",
-  "Coming to the first class counts for the waitlist.",
+  "Go to the first class, or you may lose your place.",
   "Credit/fail only on request",
   "Credit/fail: you pass or fail, without a grade",
   "Date not listed",
@@ -442,7 +442,7 @@
   "Usually no limit on Honors, confirm on YLS:Courses",
   "You are on the waitlist. Answer any offer you get.{}",
   "You can still apply, until {}. The description says how.",
-  "You cannot drop this class once you enroll",
+  "No-drop class. Its description says from when",
   "at most 40% get Honors",
   "on your {}",
   "since first listed here",
@@ -910,7 +910,7 @@
   "No set meeting time",
   "Requirements not stated, see YLS:Courses",
   "The name of this class may belong to another course, so check it on YLS:Courses",
-  "YLS:Courses now shows a different {}, so check it there"
+  "YLS:Courses now shows something else for the {}, so check it there"
  ],
  "not seen by the test: lib/honors.js": [
   "40% if over 15 enroll",
@@ -1062,10 +1062,11 @@
   "Electives, not chosen yet",
   "Its second term, {}, is in My plan.",
   "The second term of {}, {}, left My plan too.",
-  "{}What you had planned for {} is back in My plan.",
   "you are at another law school in {}",
   "you are away in {}",
-  "you start in {}"
+  "you start in {}",
+  "{}What you had planned for {} is back in My plan.",
+  "{}{} {} in “Want to take”, because you are away in the term it was planned for."
  ],
  "not seen by the test: lib/suggest.js": [
   "Allow classes from {}",
@@ -1178,6 +1179,7 @@
   "{} with your schedule"
  ],
  "not seen by the test: views/mydata.js": [
+  "Backup made. Check that it is in your downloads.",
   "Bring it back, kept since {}",
   "Bring your planner to this device",
   "Bringing {} back puts it in place of what is here now, which is then kept the same way.",
@@ -1288,7 +1290,7 @@
   "When you are both free",
   "Which schedule should it replace?",
   "You have no class in common.",
-  "Yours has not changed.",
+  "It is now open. Your own has not changed.",
   "class in this link is",
   "classes are under way",
   "classes in this link are",

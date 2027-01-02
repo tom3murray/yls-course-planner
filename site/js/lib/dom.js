@@ -80,7 +80,7 @@ globalThis.addEventListener?.('hashchange', () => { clearToast(); forgetUndo(tru
 /** What was done, for the name of Undo: the first sentence of its message. A dot in a title ends nothing ("Marbury v. Madison", "Canada Const. Law"): our own first sentences end in a whole small word, a number or a quotation mark. */
 export const firstSentence = (text) => text.replace(/(\b[a-z]{3,}|\d|[”)])\. .*$/, '$1').replace(/\.$/, '');
 export function toast(msg, action) { // action: {label, onClick, more: a second {label, onClick} before it}, e.g. Undo. undo: it undoes under another name, such as "Back to Spring 2028". what: what was done, where the message does not open with it
-  hideToast?.(); if (action) ignoreSecond(); if (refused) return; let timer, held = 0; if (action?.onClick?.also) msg = `${msg.replace(/\.?$/, '.')} ${action.onClick.also}`;
+  hideToast?.(); if (action) ignoreSecond(350); if (refused) return; let timer, held = 0; if (action?.onClick?.also) msg = `${msg.replace(/\.?$/, '.')} ${action.onClick.also}`;
   const undo = action?.undo || action?.label === 'Undo', act = (quiet) => { const i = steps.indexOf(act); if (i >= 0) steps.splice(i, 1); action.onClick(); hide(); if (undo) { ready = true; if (quiet !== true) announce('Undone.'); noted(); } }, hint = undo && !hinted; if (undo) { act.what = action.what ?? firstSentence([msg].flat().map((x) => x?.textContent ?? x).join('')); act.undone = action.undone; act.of = action.undos ?? [action.onClick]; steps = [...steps.slice(-19), act]; ready = hinted = true; }
   let came = null; const t = h('div.toast', h('span', msg, hint && h('span.sr-only', ` ${/Mac/.test(navigator.userAgent) ? 'Command' : 'Control'} Z undoes it. `)), action?.more && h('button.btn.link', { type: 'button', onClick: () => { hide(); action.more.onClick(); } }, action.more.label), action && h('button.btn.link', { type: 'button', 'aria-keyshortcuts': undo && 'Control+Z Meta+Z', onClick: act }, action.label));
   const hide = () => { clearTimeout(timer); const had = t.contains(document.activeElement); t.remove(); if (hideToast === hide) { hideToast = null; } if (!had) return; if (came?.el.isConnected && came.el.checkVisibility?.()) came.el.focus({ preventScroll: true }); else refocus(came); };
@@ -94,7 +94,7 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
 
 // ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
 // that has just closed, or a button that now says something else. It presses nothing, and it selects no text, on a row or a card either.
-let changed = -1e4; export const ignoreSecond = () => { changed = performance.now(); };
+let changed = -1e4; export const ignoreSecond = (ms = 600) => { changed = Math.max(changed, performance.now() - 600 + ms); }; // ms: less where the next row may rightly be pressed soon
 const second = (e) => { if (!(e.detail > 1)) return; if (performance.now() - changed < 600) { e.preventDefault(); e.stopImmediatePropagation(); } else if (e.type === 'mousedown' && around(e, '.crow,.plan-card')) e.preventDefault(); };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 

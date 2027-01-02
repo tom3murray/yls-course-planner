@@ -121,8 +121,8 @@ const hasTerm = (state, t) => { const span = termsOf(state); return isHere(state
 export const hasTotal = (s) => !isTransfer(s) && !!s.profile.credit?.units;
 /** Is this term inside that total? It goes through the term before credit.asOf. */
 export const inTotal = (s, t, D) => hasTotal(s) && t < (s.profile.credit.asOf ?? D.next);
-/** Terms here that are over, or closed for add/drop, and hold nothing or a question that is still open, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
-export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => (t < D.next || (t === D.next && addOver(t))) && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && (!effectiveTerm(s, t, D).entries.length || askedIn(s, t, D).length)));
+/** Terms here that are over, or closed for add/drop, by the list or by the calendar (the list may have stopped), and hold nothing or a question that is still open, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
+export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => (t < D.next || addOver(t)) && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && (!effectiveTerm(s, t, D).entries.length || askedIn(s, t, D).length)));
 /** The second term that a yearlong course in `term` still lacks in the plan, or null. */
 export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
 /** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */
@@ -169,7 +169,7 @@ const people = (l) => (l.length > 3 ? surnames(l) : andList(l));
  *  'year', a yearlong course that cannot start then, or that would have no second term. state: whose plan it is; the second term of a course that started before never conflicts.
  *  better: the nearest open term (or the other season, for a season) that has no conflict, or null. */
 export function conflict(gid, when, prof, D, open = [], state = get()) {
-  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && startOf(state, gid, term, D))) return null;
+  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && (!D.term.has(term) || sections(gid, term, D).length) && startOf(state, gid, term, D))) return null;
   const r = record(g, D), o = OTHER[s], L = term ? termLabel(term) : s,
     all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && shortName(prof);
   const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : lately(r[seasonOf(t)])) && !conflict(gid, t, prof, D, [], state);
@@ -212,7 +212,7 @@ export const termSeason = (t) => (['fall', 'spring'].includes(seasonOf(t)) ? sea
 const wantKey = (e, D) => (e.g ? canonical(e.g, D) : 'own:' + e.custom);
 export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.interest[g]);
 const isObj = (x) => !!x && typeof x === 'object', text = (x) => typeof x === 'string' && x.trim() !== '';
-const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), ...(KINDS[e.kind] && { kind: e.kind }) }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
+const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), ...(KINDS[e.kind] && { kind: e.kind }) }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(['g', 'cf'].includes(e.gr) && { gr: e.gr }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
 function placedAnywhere(state, D) { // Map(group id -> {term} or {term, taken}): what is still ahead comes before what was taken
   const m = new Map();
   for (const t of [...new Set([D.next, ...Object.keys(state.plan).filter((t) => t > D.next)])].sort()) for (const e of effectiveTerm(state, t, D).entries) if (e.g) { const g = canonical(e.g, D); if (!m.has(g)) m.set(g, { term: t }); }
