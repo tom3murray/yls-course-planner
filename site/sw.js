@@ -57,11 +57,12 @@ const snapshot = () => (checking ??= (async () => {
   const s = await state();
   const { files, name } = await collect('no-cache'), done = () => { s.checked = Date.now(); s.size = files.size; s.current = name; return save(); };
   if (s.current === name && await whole(name, files.size)) { await done(); return false; } // one that the browser threw away, or a part of it, is filled again
+  // no-store: a page that comes back with the Back button must not mix files the browser kept with those of a newer version.
   // A new version may be going live at this very moment. Keep it only when two downloads in a row are the same.
   const again = await collect('no-cache');
   if (again.name !== name) throw new Error('the site is being updated');
   const c = await caches.open(name);
-  try { await Promise.all([...files].map(([url, f]) => c.put(url, new Response(f.body, { headers: { 'content-type': f.type } })))); }
+  try { await Promise.all([...files].map(([url, f]) => c.put(url, new Response(f.body, { headers: { 'content-type': f.type, ...(!url.endsWith('.html') && { 'cache-control': 'no-store' }) } })))); }
   catch (e) { if (s.current !== name) await caches.delete(name); throw e; } // storage is full: half a version only takes up room
   const had = !!s.current && s.current !== name; await done();
   return had;
@@ -102,7 +103,7 @@ async function signature(res) {
 
 async function download(url) {
   const res = await fetch(url, { cache: 'no-cache' });
-  if (await sound(url, res)) { const copy = res.clone(); await caches.open(DATA).then((c) => c.put(url, copy)).catch(() => {}); return res; }
+  if (await sound(url, res)) { const copy = res.clone(); await caches.open(DATA).then((c) => c.put(url, copy).catch(() => c.delete(url))).catch(() => {}); return res; } // storage is full: without the older copy, or the page would be told of news again and again
   return res.ok ? new Response('The file did not arrive whole', { status: 502 }) : res;
 }
 
@@ -132,7 +133,7 @@ async function served(id, res) {
   if (!id) return;
   const sig = await signature(res), s = await state();
   s.clients[id] = { ...s.clients[id], sig, at: Date.now() };
-  await save();
+  await save().catch(() => {});
 }
 async function compare(id, res) {
   const had = (await state()).clients[id]?.sig, now = await signature(res); if (!had?.what) return;

@@ -30,7 +30,7 @@ const usualLine = (term, k) => { const u = usually(term, k); return u ? `${k ===
 const unsure = (term, today, add) => {
   if (add) return `You can add classes with free seats from ${spanOf(add)}.`;
   const after = (k) => { const d = usualOf(term, k)?.[1]; return !!d && Date.parse(today) > Date.parse(d) + 14 * 864e5; } /* the days move by a week or two each year */, begun = today >= (TERM_DATES[term]?.start ?? '9');
-  return after('adddrop') ? `Add/drop has usually ended by now. ${LOOK}` : usualLine(term, begun || after('bidding') ? 'adddrop' : 'bidding');
+  return after('adddrop') ? `Add/drop is usually over by now. ${LOOK}` : usualLine(term, begun || after('bidding') ? 'adddrop' : 'bidding');
 };
 /** Where enrollment for a term stands and what a student can still do, in one or two short sentences. For any page where classes are chosen. */
 export function stageLine(term, today = yaleDay()) {

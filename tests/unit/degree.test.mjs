@@ -22,6 +22,10 @@ test('a new requirement for new classes only, counted by its courses or told', (
   assert.deepEqual(degreeNews(was, '202603').slice(1), ['New requirement: Proof.', 'New requirement: Technology.']);
 });
 test('a dropped requirement, for new classes only', () => { const f = fresh(); f.dropped.push({ rule: 'crossCultural', 'classes starting': 'Fall 2026' }); useDegree(now); const was = degreeStamp('202603'); useDegree(readDegree(f)); assert.ok(item(old, 'ccc')); assert.equal(item(young, 'ccc'), undefined); assert.deepEqual(degreeNews(was, '202603').slice(1), ['Cross-cultural competency: no longer required.']); });
+test('a dropped rule no longer uses up a course that can count for another', () => {
+  const g = D.groups.find((x) => { const o = x.off.find((o) => o.t < D.next && o.req.includes('pr') && o.req.includes('exp') && o.u >= 2); return !!o; }); assert.ok(g, 'a course that counts for both');
+  const s = student('202603'); s.plan = { 202801: [{ g: g.id }] }; useDegree(now); const before = item(s, 'exp').planned; const f = fresh(); f.dropped.push({ rule: 'professionalResponsibility', 'classes starting': 'Fall 2026' }); useDegree(readDegree(f)); assert.ok(item(s, 'exp').planned > before, `${g.id}: ${before}`);
+});
 test('a rule for new classes is not applied to a student whose first term is not known', onDay('2029-10-01', () => {
   const f = fresh(); add(f, 'units', 85, 'Fall 2029'); add(f, 'afterFirst', 68, 'Fall 2029'); f.dropped.push({ rule: 'crossCultural', 'classes starting': 'Fall 2029' }); f.added.push({ id: 'tech', title: 'Technology', 'classes starting': 'Fall 2029', explain: 'One.', source: 'https://law.yale.edu/x' }); useDegree(readDegree(f));
   const d = degreeFor(null); assert.deepEqual([d.numbers.units, d.numbers.afterFirst, d.numbers.first], [83, 66, 17]); assert.equal(d.off.size + d.added.length, 0); assert.equal(degreeFor('202903').numbers.units, 85);

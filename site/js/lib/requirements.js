@@ -232,7 +232,7 @@ export function audit(state, D) {
   // Fall 2024, and the student has not said yet which of the two it was: its units still count.
   else if (firstOnes.length && !stale && asksEither(start, firstOnes) && sum(byTerm.get(start)) + firstOf(start).u <= C.first) byTerm.get(start).push({ term: start, title: 'Criminal Law or Torts', u: firstOf(start).u, hi: firstOf(start).u, kind: 'class', req: ['first'], gm: 3 });
   const every = [...byTerm.values()].flat(); markRepeats(every, state, D);
-  for (const x of every) if (x.year && ['saw', 'sp'].includes(x.tag)) for (const y of every) if (y !== x && y.year && !y.tag && y.g && canonical(y.g, D) === canonical(x.g, D)) y.tag = x.tag; // one paper over both terms: the mark on one half stands for the whole
+  for (const x of every) if (x.year && ['saw', 'sp'].includes(x.tag) && x.u < R[x.tag]) for (const y of every) if (y !== x && y.year && !y.tag && y.g && canonical(y.g, D) === canonical(x.g, D)) y.tag = x.tag; // one paper over both terms: the mark on one half stands for the whole, unless that half has all the units the paper needs
   for (const l of byTerm.values()) join(l, D);
   const all = every.filter((x) => !x.again), past = (x) => x.term < next && termOver(x.term), begun = (x) => x.term < next, later = transfer ? all : start ? all.filter((x) => x.term > start) : all.filter((x) => !x.req.includes('first'));
   // Earlier credit. A transfer's comes from another school, so it adds to everything here. For anyone else it is the total so far
@@ -241,7 +241,7 @@ export function audit(state, D) {
   // past: taken. begun: no longer planned, so it is taken or being taken now.
   const is_ = (x) => (past(x) ? 'Taken' : begun(x) ? 'Taking now' : 'Planned');
   const on = new Map(), rests = (x) => { if (past(x)) return null; if (!on.has(x)) on.set(x, dependsOn(x.entry, x.term, state, D)); return on.get(x); }, risk = (x) => { const d = past(x) ? null : dependsOn(x.entry, x.term, state, D); return d?.late ? 2.5 : RISK[d?.k] ?? 0; }; // what a planned course still depends on
-  const jobs = assign(all, next, { pr: !!credit.pr, exp: (l) => early(credit.exp, l), weak: (x) => risk(x) > 0 }), job = (id) => all.filter((x) => jobs.get(x) === id && fits(x, id));
+  const jobs = assign(all, next, { pr: !!credit.pr || off.has('pr'), exp: (l) => (off.has('exp') ? Infinity : early(credit.exp, l)), weak: (x) => risk(x) > 0 }), job = (id) => all.filter((x) => jobs.get(x) === id && fits(x, id));
   const extra = {}, other1 = (l, x, id) => { const y = l.find((z) => z !== x && !x.set?.has(z) && z.title !== x.title && !begun(z) && risk(z) < 2.5 && certain(z, id, D)); return y && nm(y); }; // another planned course that could take its place
   const items = [], split = (l) => [sum(l.filter(past)), sum(l.filter((x) => !past(x)))];
   const FIX = { crim: 'crim', torts: 'torts', pr: 'pr', exp: 'exp', ccc: 'ccc', sp: 'writing' };
