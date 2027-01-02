@@ -62,7 +62,7 @@ export function counted(r) {
 export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level) && r.ran < r.of ? `: ${andList(r.terms.map((t) => t.slice(0, 4)))}` : '');
 /** A course that began lately, and no term of season s since. Where such a term was there and its list is missing, nobody can say more than what is on record. */
 export const noneSince = (x, s, D) => `No ${s}${nextTermCode(x[OTHER[s]].first || x.last) < (covered(D).at(-1) ?? '') ? ' on record' : ''} ${began(x[s])}`;
-const gone = (x) => (x.listed ? `Last listed for ${termLabel(x.listed)}` : 'No class on record');
+const gone = (x) => (x.listed ? `Last listed in ${termLabel(x.listed)}` : 'No class on record');
 /** What `regular` means, and its opposite, as headings and filters say it. Never "years": a course that ran each year, now in fall and now in spring, is not regular. */
 export const MOSTLY = 'Ran every or most years', RARELY = 'Ran less often, or newly listed';
 /** Beside a season that is counted, the one chance of the other: "Ran in the one fall since first listed here". */

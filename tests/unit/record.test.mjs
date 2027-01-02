@@ -22,7 +22,7 @@ test('the words: every, most, some, not lately, and nothing in the window', () =
   // each of these but "gone" has run before the window too, so that it is not new
   const E = make(T28, { four: [T28[0], ...f], three: [T28[0], ...pick(0, 1, 2)], two: [T28[0], ...pick(0, 3)], first: [T28[0], ...pick(0, 1)], one: [T28[0], ...pick(3)], past: [T28[0], ...pick(1)], gone: falls(T28).slice(0, 5) });
   const w = (id) => word(E.group.get(id).record.fall); assert.deepEqual(['four', 'three', 'two', 'first', 'one', 'past', 'gone'].map(w), ['Every fall', 'Most falls', 'Some falls', 'Not in the last 2 falls', 'Some falls', 'Not in the last 2 falls', '']);
-  assert.equal(runsWords(E.group.get('gone'), E), 'Last listed for Fall 2027'); assert.equal(counted(E.group.get('gone').record.fall), 'Did not run in the last 4 falls'); assert.equal(runsWords(D.group.get('never'), D), 'No class on record');
+  assert.equal(runsWords(E.group.get('gone'), E), 'Last listed in Fall 2027'); assert.equal(counted(E.group.get('gone').record.fall), 'Did not run in the last 4 falls'); assert.equal(runsWords(D.group.get('never'), D), 'No class on record');
   assert.equal(withYears(E.group.get('two').record.fall), `Ran 2 of the last 4 falls: ${f[0].slice(0, 4)} and ${f[3].slice(0, 4)}`); assert.equal(counted(E.group.get('four').record.fall), 'Ran 4 of the last 4 falls');
 });
 test('new: one chance or none yet, counted only from the first listing, and only when the catalog reaches further back', () => {
