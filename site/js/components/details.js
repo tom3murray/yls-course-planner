@@ -60,7 +60,7 @@ export function openOffering(x, ctx) { // a clinic is one thing: its seminar and
     const load = () => loadDesc(o.t).then((m) => {
       posted = m[o.crn] ?? m[f?.crn]; ready = true; // the catalog's own field says graded or credit/fail. Whether a graded class also offers credit/fail is only in some descriptions
       if (next) who_ = clinicSays(o, `${posted ?? ''} ${(f && m[f.crn]) ?? ''}`);
-      if (o.gm !== 3 && /credit\s?\/\s?fail/i.test(posted ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(posted) ? 'You cannot take it credit/fail' : 'The description says more about taking it credit/fail'; else if (o.gm === 1 && next) choice = 'Credit/fail only on request'; paint();
+      if (o.gm !== 3 && /(credit|pass)\s?\/\s?fail/i.test(posted ?? '')) choice = /not available on a credit\s?\/\s?fail/i.test(posted) ? 'You cannot take it credit/fail' : 'The description says more about taking it credit/fail'; else if (o.gm === 1 && next) choice = 'Credit/fail only on request'; paint();
       if (!posted) return mountIn(desc, h('p.muted', 'No description is posted.'));
       const text = h('div.offer-clip', descNode(posted)), all = h('button.btn.link', { type: 'button', onClick: () => { text.classList.remove('offer-clip'); if (all === document.activeElement) { text.tabIndex = -1; text.focus({ preventScroll: true }); } all.remove(); } }, 'Read the full description');
       mountIn(desc, text, all); requestAnimationFrame(() => { if (text.scrollHeight < text.clientHeight + 40) all.click(); }); // a long one must not push the past terms out of reach

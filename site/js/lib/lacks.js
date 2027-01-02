@@ -1,7 +1,7 @@
 // What one saved copy holds that another does not, by name, so that nobody has to guess what loading a copy would cost. Pure, no DOM.
 import { surnames, termLabel } from './format.js';
 import { plansOf, schedLabel, shownScheds } from './store.js';
-import { ROOM, clinicName, isTucked, roomOf, startOf, titleOf } from './planops.js';
+import { ROOM, clinicName, isTucked, offeringOf, roomOf, startOf, titleOf } from './planops.js';
 export { nameAll } from './old.js';
 
 /** Every course id in a saved state. */
@@ -12,7 +12,7 @@ function places(s, D) {
   const out = new Map(), put = (name, place, note = '') => { const m = out.get(name) ?? out.set(name, new Map()).get(name); m.set(place, note); };
   for (const [t, x] of Object.entries(s.sched)) if (t >= D.next) for (const c of new Set(x.list.flatMap((l) => l.picks))) {
     const o = D.offering.get(`${t}-${c}`), many = o?.prof.length && D.byTerm.get(t).some((y) => y.g === o.g && y !== o); put(o ? clinicName(titleOf(o, D)) + (many ? ` with ${surnames(o.prof)}` : '') : x.g?.[c] ? titleOf({ g: x.g[c] }, D) : `class ${c}`, termLabel(t), own(s.plan[t]?.find((e) => e.crn === c) ?? {})); }
-  const term = (l, at, t) => { for (const e of l) if (!isTucked(e, l, D) && !(t && e.g && startOf(s, e.g, t, D))) put(e.custom || clinicName(titleOf(e, D)), at, own(e)); };
+  const term = (l, at, t) => { for (const e of l) if (!isTucked(e, l, D) && !(t && e.g && startOf(s, e.g, t, D))) put(e.custom || clinicName(titleOf(e, D)), at, own(t && t < D.next ? { ...e, prof: e.prof ?? offeringOf(e, t, D)?.prof?.join() } : e)); }; // in a finished term the section says who taught it
   for (const [t, l] of Object.entries(s.plan)) term(t === D.next ? l.filter((e) => !e.crn) : l, termLabel(t), t);
   term(roomOf(s, D), ROOM); return out;
 }
