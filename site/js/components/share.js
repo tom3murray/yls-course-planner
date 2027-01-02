@@ -23,7 +23,7 @@ export async function copyText(text, input, btn, sent = () => {}) {
 }
 // Copy link and, where the device has one, the system share sheet. The address itself shows only where the browser does not let us copy it, or when `shown`. link(url) on the node puts another link in it.
 export function linkBox(url, title, shown = true, sent = () => {}) { // sent: it was copied or shared
-  const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
+  const input = h('input.input', { onCopy: sent, type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
   const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
   const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).then(sent, () => {}) }, icon('share'), 'Share'),
     h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: (e) => copyText(url, input, e.currentTarget, sent) }, 'Copy link'),
