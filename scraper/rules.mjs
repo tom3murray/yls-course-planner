@@ -1,48 +1,91 @@
-// Is each degree rule still on Yale's own pages? Every rule the site counts with has the words that state it. While they are there, the rule was checked today.
-// When they are gone, Yale has reworded or changed it: the site says so beside the rule, and the owner gets a note with what to read. Nothing changes by itself.
+// Is each degree rule still on Yale's own pages? For every rule the site counts with we keep the sentence that states it. While its numbers, its years and the students it
+// speaks of are the same, the rule was checked today, however it is worded. When they differ, the site says so beside the rule, and the owner gets both sentences. Nothing changes by itself.
 import { readFileSync } from 'node:fs';
 const REG = 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/';
 export const PAGES = {
-  bulletin: { name: 'the Bulletin', see: 'https://bulletin.yale.edu/bulletins/law/academic-requirements-and-options', urls: ['https://catalog.yale.edu/law/academic-requirements-options/', 'https://bulletin.yale.edu/bulletins/law/academic-requirements-and-options'] },
+  bulletin: { name: 'the Bulletin', see: 'https://catalog.yale.edu/law/academic-requirements-options/', urls: ['https://catalog.yale.edu/law/academic-requirements-options/', 'https://bulletin.yale.edu/bulletins/law/academic-requirements-and-options'] },
   grades: { name: 'the registrar’s page on grades', see: REG + 'grades-yale-law-school' },
   registration: { name: 'the registrar’s page on registration', see: REG + 'course-registration' },
 };
-const U = '(?:units?|credit hours?|credits?)';
-// The numbers stand in data/degree-rules.json, and the page is searched for those of the newest class. So a rule is changed in one place.
-const at = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), published = () => ({ numbers: Object.fromEntries(Object.entries(at('../site/data/core.json').degree.numbers).map(([k, l]) => [k, { is: l.map(([, is]) => ({ is })) }])) });
-const FILE = (() => { try { const f = at('../data/degree-rules.json'); if (f.numbers) return f; } catch {} return published(); })(), filled = (s) => s.replace(/\{(\w+)\}(?!\d)/g, (m, k) => FILE.numbers[k]?.is.at(-1).is ?? m);
-/** id: [page, what it says in our words, the words on the page]. */
+const U = '(?:units?|credit hours?|credits?)', WORDS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' '), TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const TEN = `(${TENS.join('|')})(?:[- ](${WORDS.slice(1, 10).join('|')}))?`, N = `(?:\\d+|${TEN.replace(/\((?!\?)/g, '(?:')}|${WORDS.slice(1).join('|')})`;
+// The numbers stand in data/degree-rules.json, so a rule is changed in one place. In the words below {units} is any number, so that a changed one is found and shown, and {=units} is the one of the newest class.
+const at = (f) => JSON.parse(readFileSync(f, 'utf8')), published = () => ({ numbers: Object.fromEntries(Object.entries(at(new URL('../site/data/core.json', import.meta.url)).degree.numbers).map(([k, l]) => [k, { is: l.map(([, is]) => ({ is })) }])) });
+const FILE = (() => { try { const f = at(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url)); if (f.numbers) return f; } catch {} return published(); })(), newest = (k, f = FILE) => f.numbers[k]?.is.at(-1).is;
+const KEY = /\{=?([a-zA-Z]\w*)\}/g, filled = (s) => s.replace(KEY, (m, k) => newest(k) ?? m), searched = (s) => s.replace(KEY, (m, k) => (m[1] === '=' ? newest(k) : N)), drop = (name) => `It has no number. If new classes no longer need it, add "${name}" to "dropped" in data/degree-rules.json, as its first lines explain.`, ask = 'It has no number to change. If the rule itself changed, ask Claude Code (or a developer) to change it on the website.';
+/** id: [page, what it says in our words, the words on the page, the names of its numbers, what to do when it changed and has no number]. */
 export const RULES = Object.fromEntries(Object.entries({
-  total: ['bulletin', '{units} units to graduate', `\\b{units} (?:units|credit hours)`],
-  after: ['bulletin', '{afterFirst} units after the first term', `at least {afterFirst} ${U}`],
-  sched: ['bulletin', '{classroom} units in scheduled classes', `at least {classroom} of these`],
-  term: ['bulletin', '{min} to {max} units a term', `(?:fewer|less) than {min} and no more than {max} units|{min} to {max} (?:units|credit hours)`],
+  total: ['bulletin', '{units} units to graduate', `total of {units} units of satisfactory|(?:not|no) fewer than {units} credit hours|minimum of {units} credit hours over|\\b{=units} (?:units|credit hours)(?! required)`],
+  after: ['bulletin', '{afterFirst} units after the first term', `after the first term, satisfactorily complete at least {afterFirst} ${U}|at least {=afterFirst} ${U}(?! of graded)`],
+  sched: ['bulletin', '{classroom} units in scheduled classes', `at least {classroom} of these (?:units|credit hours)`],
+  term: ['bulletin', '{min} to {max} units a term', `(?:fewer|less) than {min} and no more than {max} units|in {min} to {max} (?:units|credit hours)|{=min} to {=max} (?:units|credit hours)`],
   graded: ['bulletin', '{graded} graded units after the first term', `at least {graded} units of graded work`],
   second: ['bulletin', '{graded2} graded units in the second term', `at least {graded2} graded units must be taken in the second term`],
-  first: ['bulletin', 'the five classes of the first term, {first} units', `five required courses in the first term \\({first} credit hours\\)`],
+  first: ['bulletin', 'the five classes of the first term, {first} units', `five required courses in the first term \\({first} credit hours`],
   exp: ['bulletin', '{exp} experiential units', `experiential courses? totaling at least {exp} credit hours`],
-  pr: ['bulletin', 'a course in legal ethics or professional responsibility', `legal ethics (?:or|and) professional responsibility`],
-  ccc: ['bulletin', 'two experiences in cross-cultural competency', `at least two educational experiences devoted to concerns about bias, cross-cultural competency`],
-  paper: ['bulletin', 'one of two writing requirements before the penultimate term', `penultimate term unless they have completed one of the two writing requirements`],
+  pr: ['bulletin', 'a course in legal ethics or professional responsibility', `legal ethics (?:or|and) professional responsibility`, drop('professionalResponsibility')],
+  ccc: ['bulletin', 'two experiences in cross-cultural competency', `at least two educational experiences devoted to concerns about bias, cross-cultural competency`, drop('crossCultural')],
+  paper: ['bulletin', 'one of two writing requirements before the penultimate term', `penultimate term unless they have completed one of the two writing requirements`, ask],
   super: ['bulletin', '{research} units of supervised research and reading', `maximum of {research} of the {units} units`],
   groups: ['bulletin', '{groups} units of reading groups', `no more than {groups} of these {research} units`],
   outside: ['bulletin', '{outside} units from outside the Law School', `at most {outside} units of credit for such courses`],
-  honors: ['grades', 'at most 40% Honors in classes of more than 15', `more than fifteen students are limited to 40 percent Honors`],
-  small: ['grades', 'classes of 15 or fewer may be exempt', `fifteen or fewer students may be exempt`],
-  waitlist: ['registration', 'the registrar keeps the waitlists', `waitlists are maintained by the registrar`],
-}).map(([id, [page, what, re]]) => [id, [page, filled(what), filled(re)]]));
-/** The Bulletin whose rules are all worded as we know them, by the year its fall is in: when its pages name exactly one school year, no later than this one. null otherwise, and then the last one we know stays. */
+  honors: ['grades', 'at most 40% Honors in classes of more than 15', `more than fifteen students are limited to ${N} percent Honors`, ask],
+  small: ['grades', 'classes of 15 or fewer may be exempt', `fifteen or fewer students may be exempt`, ask],
+  waitlist: ['registration', 'the registrar keeps the waitlists', `waitlists are maintained by the registrar`, ask],
+}).map(([id, [page, what, re, todo]]) => [id, [page, filled(what), searched(re), [...new Set([...re.matchAll(KEY)].map((m) => m[1]))], todo, [...what.matchAll(KEY)].map((m) => m[1])]])); // the last: the numbers that are the rule itself
+/** A sentence worded anew is the same rule only while it still speaks of this. */
+const ABOUT = { total: ['unit|credit'], after: ['after the first term'], sched: ['class|scheduled'], term: ['term'], graded: ['(?<!un)graded'], second: ['(?<!un)graded', 'second'], first: ['first term'], exp: ['experiential'], pr: ['ethics', 'professional responsibility'], ccc: ['cross-cultural'], paper: ['penultimate', 'writing'], super: ['supervised'], groups: ['reading group'], outside: ['outside|such courses'], honors: ['honors'], small: ['exempt'], waitlist: ['waitlist|waiting list', 'registrar'] };
+const flat = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+// ---- what a sentence says, apart from its wording
+const ORDER = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 }, SAYS = { min: /at least|(?:no|not) (?:fewer|less) than|minimum/, max: /at most|(?:no|not) more than|maximum|up to|limited to|not exceed/, unless: /unless|except/, off: /no longer|not (?:be )?(?:required|apply)|optional|waive|suspend|discontinu|encouraged/,
+  enter: /matriculat|entering|who (?:enter|start|began|begin)|class(?:es)? of (?:19|20)\d\d/, later: /(?:or|and) (?:later|after|thereafter|beyond)|onwards?\b/, earlier: /(?:or|and) (?:earlier|before)|before (?:fall|spring|20\d\d)|prior to (?:fall|spring|20\d\d)/, transfer: /transfer student/, joint: /joint[- ]degree/, 'LL.M.': /ll\.m/, 'J.S.D.': /j\.s\.d/, 'M.S.L.': /m\.s\.l/, 'Ph.D.': /ph\.d/, '1L': /first-year/, '2L': /second-year/, '3L': /third-year/ };
+/** The numbers, the years and the students a sentence speaks of. Two wordings of one rule have the same. */
+export function factsOf(sentence) {
+  const s = flat(sentence).toLowerCase().replace(/\((?:\d|[a-h]|[ivx]+)\)/g, ' ').replace(/\bone or more\b/g, '').replace(new RegExp(`\\b${TEN}\\b`, 'g'), (_, t, u) => (TENS.indexOf(t) + 2) * 10 + (u ? WORDS.indexOf(u) : 0)).replace(new RegExp(`\\b(${WORDS.join('|')})\\b`, 'g'), (w) => WORDS.indexOf(w)).replace(/\bboth\b/g, '2').replace(/\b(fall|spring)(?: term)?(?: of)? (?=20\d\d)/g, '$1');
+  return [...[...s.matchAll(/(?:fall|spring)?\d+(?:\.\d+)?/g)].map((m) => m[0]), ...Object.keys(ORDER).filter((w) => new RegExp(`\\b${w}\\b(?!-year)`).test(s)).map((w) => 'no. ' + ORDER[w]), ...Object.keys(SAYS).filter((k) => SAYS[k].test(s))].sort().join(' ');
+}
+const SHORT = /(?:^|[\s(.])(?:[A-Z]|LL|Ph|Prof|No|Dr|St|Mr|Ms)\.[)"']?$/, CLASS = /(?:matriculat|enter|start|began|begin|admitted|class(?:es)? of)[^.]{0,40}\b20\d\d/i;
+/** The part of the Bulletin about the J.D.: other degrees have numbers of their own. Their heading stands on a line by itself, and the last one counts, since a list of contents may come before. */
+export const aboutJD = (text) => { const l = text.split('\n'), i = l.findLastIndex((x) => /^\W*(?:Requirements for (?:the )?(?:Graduate|Advanced) Degrees|Graduate (?:Degrees|Programs))\W*$/i.test(x)); return i > 0 && l.slice(0, i).join('').length > 1500 ? l.slice(0, i).join('\n') : text; };
+function sentences(text) {
+  const out = []; for (const x of flat(text.replace(/^([ \t]*[A-Z][^\n]{1,90}[^\s.,;:!?|])[ \t]*\n(?=\s*["(]?[A-Z])/gm, '$1.\n')).split(/(?<=[.!?][*"')\]]{0,2}) (?=["(]?[A-Z\d])/)) if (out.length && SHORT.test(out.at(-1))) out[out.length - 1] += ' ' + x; else out.push(x); // a heading ends like a sentence, "J.D." does not
+  return out.map((x) => x.trim());
+}
+const words = (s) => new Set(s.toLowerCase().match(/[a-z]{4,}/g) ?? []), alike = (a, b) => { const x = words(a), y = words(b); return (2 * [...x].filter((w) => y.has(w)).length) / (x.size + y.size || 1); };
+/** The sentences that state a rule today: those with its words, a later one that names a class of students, and what became of a sentence we knew. */
+function stated(all, re, knew) {
+  const has = new RegExp(re, 'i'), own = Object.values(RULES).map((r) => new RegExp(r[2], 'i')), out = new Set(); all.forEach((s, i) => { if (has.test(s)) out.add(all[i + 1] && CLASS.test(all[i + 1]) && !own.some((r) => r.test(all[i + 1])) ? `${s} ${all[i + 1]}` : s); });
+  const here = new Set([...out].map(factsOf)), known = new Set(knew.map(factsOf)), others = all.filter((x) => ![...out].some((y) => y.includes(x))).concat([...out].filter((y) => !known.has(factsOf(y))));
+  for (const s of knew.filter((k) => !here.has(factsOf(k)))) { const [best] = others.reduce((b, x) => { const a = alike(s, x); return a > b[1] ? [x, a] : b; }, [null, 0.6]); if (best) out.add(best); }
+  return [...out];
+}
+const yearsIn = (t) => [...t.matchAll(/\b(20\d\d)\s*[-–—\/]\s*(?:20)?(\d\d)\b/g)].filter((m) => +m[2] === (+m[1] + 1) % 100).map((m) => +m[1]);
+/** Two addresses may show two years. The newest decides, and one older than the year we know of confirms nothing. A page names its year at the top; one that names none is taken for the current one. -> the texts that count */
+export function newestBulletin(texts, known = 0) { const l = texts.map((t) => [yearsIn(t)[0] ?? Infinity, t]), top = Math.max(known, FILE.bulletin?.is ?? 0, ...l.map(([y]) => (y === Infinity ? 0 : y))); return l.filter(([y]) => y >= top).map(([, t]) => t); }
+/** The Bulletin whose rules all still stand, by the year its fall is in: when its pages name exactly one school year, no later than this one. null otherwise, and then the last one we know stays. */
 export function bulletinYear(texts, rules, day) {
-  const named = new Set((texts.bulletin ?? []).flatMap((t) => [...t.matchAll(/\b(20\d\d)\s*[-–—\/]\s*(?:20)?(\d\d)\b/g)].filter((m) => +m[2] === (+m[1] + 1) % 100).map((m) => +m[1]))), [y] = named;
+  const named = new Set((texts.bulletin ?? []).flatMap(yearsIn)), [y] = named;
   return named.size === 1 && y <= +day.slice(0, 4) && Object.entries(RULES).every(([id, [page]]) => page !== 'bulletin' || rules[id]?.ok) ? y : null;
 }
-const flat = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+// Words that stand in the text of the page itself, not only in the menu that every page of the school has.
+const MARKS = { bulletin: [5000, /juris doctor/i, /units of|credit hours/i], grades: [1500, /low pass/i, /grading/i, /honors/i], registration: [1500, /waitlist|waiting list/i, /add\/drop/i, /limited enrollment/i] };
 /** Is this text the page we mean? A sign-in page, an error page, an empty shell or a page that lost most of its rules at once says nothing about any rule. */
-export const isPage = (id, text) => { const t = flat(text), mine = Object.values(RULES).filter((r) => r[0] === id); return t.length > 1500 && { bulletin: /units of|credit hours/i, grades: /honors/i, registration: /waitlist/i }[id].test(t) && (mine.length < 4 || mine.filter((r) => new RegExp(r[2], 'i').test(t)).length >= mine.length / 2); };
-/** texts: {page: [plain text of each address that answered]}. prev: {id: {ok, since}}. -> the same for today. A page that did not answer changes nothing. */
-export function checkRules(texts, prev = {}, day) {
-  const out = {}; for (const [id, [page, , re]] of Object.entries(RULES)) {
-    const all = (texts[page] ?? []).map(flat).filter((t) => t.length > 1500), was = prev[id]; if (!all.length) { if (was) out[id] = was; continue; }
-    out[id] = all.every((t) => new RegExp(re, 'i').test(t)) ? { ok: 1 } : { ok: 0, since: was?.since ?? day };
+export const isPage = (id, text) => { const t = flat(text), mine = Object.values(RULES).filter((r) => r[0] === id), [least, ...marks] = MARKS[id]; return t.length > least && marks.every((m) => m.test(t)) && (mine.length < 4 || mine.filter((r) => new RegExp(r[2], 'i').test(t)).length >= mine.length / 2); };
+/** texts: {page: [plain text of each address that counts]}. prev: {id: {ok, says: [sentences], since?, now?}}. -> the same for today. A page that did not answer changes nothing.
+ *  A difference is settled when Yale takes it back, or when a person has changed the numbers of the rule or put a day under "compared" since. */
+export function checkRules(texts, prev = {}, day, file = FILE) {
+  const out = {}, seen = file.compared?.is <= day ? file.compared.is : '', read = Object.fromEntries(Object.entries(texts).map(([p, l]) => [p, l.flatMap((t) => sentences(p === 'bulletin' ? aboutJD(t) : t))]));
+  for (const [id, [page, , re, keys, , main]] of Object.entries(RULES)) {
+    const was = prev[id], all = read[page] ?? []; if (!all.length) { if (was) out[id] = was; continue; }
+    const n = JSON.stringify(keys.map((k) => file.numbers[k]?.is)), knew = was?.says, now = stated(all, re, knew ?? []), here = new Set(now.map(factsOf)), nums = now.map((s) => factsOf(s).split(' ')), done = !knew || (!was.ok && (seen >= was.since || was.n !== n)), facts = new Set((knew ?? []).map(factsOf));
+    const agrees = now.length ? main.every((k) => nums.some((l) => l.includes(String(newest(k, file))))) : !!knew && (!knew.length || seen >= was.since), same = now.length ? now.every((s) => facts.has(factsOf(s)) && (new RegExp(re, 'i').test(s) || ABOUT[id].every((w) => new RegExp(w, 'i').test(s)))) && (knew ?? []).every((k) => here.has(factsOf(k)) || !now.some((s) => alike(k, s) > 0.6)) : !knew?.length;
+    if (agrees && (same || done)) out[id] = { ok: 1, says: done ? now : [...now, ...knew.filter((s) => !here.has(factsOf(s)))] }; // a sentence that is missing today may be back tomorrow
+    else out[id] = { ok: 0, since: was?.since ?? day, n: was?.ok === 0 && was.n ? was.n : n, says: knew ?? [], now };
   } return out;
+}
+const quote = (l) => l.map((s) => `"${s.replace(/[<>`@*_[\]]/g, '').slice(0, 700)}"`).join(' and ');
+/** A rule that differs, for the owner: the page with its address, the old and the new sentence, and what to do. */
+export function tellRule(id, r) {
+  const [page, what, , keys, todo] = RULES[id], p = PAGES[page], says = r.says ?? [], all = r.now ?? [], facts = new Set(says.map(factsOf)), fresh = all.filter((s) => !facts.has(factsOf(s))), now = fresh.length ? fresh : all.filter((s) => !says.includes(s)), before = now.length ? [...new Set(now.map((s) => says.reduce((b, x) => (alike(s, x) > alike(s, b) ? x : b), says[0] ?? '')))].filter(Boolean) : says;
+  return `Since ${r.since}, ${p.name} (${p.see}) no longer says it the way we know it: ${what}. ${now.length || !all.length ? `Before: ${before.length ? quote(before) : 'not known'}. Now: ${now.length ? quote(now) : 'this sentence is gone'}.` : `It says: ${quote(all)}. That is not the number in data/degree-rules.json.`} ${todo ?? `If the number changed, change ${keys.map((k) => `"${k}"`).join(' or ')} in data/degree-rules.json, as its first lines explain.`}`;
 }

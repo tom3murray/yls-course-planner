@@ -92,7 +92,7 @@ test('no other damaged file stops an update, and the renames are not forgotten',
   for (const f of ['core', 'next', 'changes', 'enrollment', `desc-${NEXT}`]) { const r = await build(t, good, { edit: ({ out }) => writeFile(join(out, f + '.json'), '{"v":') }); assert.equal(r.code, 0, `${f}\n${r.out}`); assert.equal(r.core.offerings.length, r.before.offerings.length, f); }
 });
 test('a slip in the degree rules keeps the last good ones, and the report names it', { timeout: 9e5 }, async (t) => {
-  const text = await read(join(root, 'data/degree-rules.json')); for (const bad of [text.slice(0, 900), text.replace(/"units"/, '"unts"'), ' ']) { const r = await build(t, good, { edit: () => {}, degree: bad }); assert.equal(r.code, 0, r.out); assert.deepEqual(r.core.degree, r.before.degree); assert.equal(r.outcome.cause, 'rulesFile'); assert.match(r.outcome.detail, /degree-rules/); }
+  const text = await read(join(root, 'tests/fixtures/degree-rules.json')); for (const bad of [text.slice(0, 900), text.replace(/"units"/, '"unts"'), ' ']) { const r = await build(t, good, { edit: () => {}, degree: bad }); assert.equal(r.code, 0, r.out); assert.deepEqual(r.core.degree, r.before.degree); assert.equal(r.outcome.cause, 'rulesFile'); assert.match(r.outcome.detail, /degree-rules/); }
 });
 test('no title breaks what classes have to do with each other, and the check notices when it is gone', { timeout: 9e5 }, async (t) => {
   const raws = structuredClone(good); raws[NEXT].courses[3].title = 'Introduction to the Regulatory State'; raws[NEXT].courses[4].title = 'International Law and Foreign Relations in Practice'; raws[NEXT].courses[5].desc = 'Prerequisites: Introduction to the Regulatory State and Administrative Law.';

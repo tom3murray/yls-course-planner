@@ -24,10 +24,11 @@ When something stays wrong for a day, GitHub emails you. One note under **Issues
 **A note says to ask Claude Code or a developer.** Give them the address of the repository and the text of the note.
 
 ## When a degree rule changes
-The note names the rule and Yale's page. Read the page first. Often only the wording changed.
+The note names the rule and Yale's page, with the sentence as it was and as it is now. Open the page first.
 
 1. Open `data/degree-rules.json` on GitHub and press the pencil. The first lines explain the file.
-2. Changed for everyone: change the number after `"is"`. Changed for new classes only: add a second entry, as in the examples there. Students who started earlier keep the old number.
+2. Changed for everyone: change the number after `"is"`. Changed for new classes only: add a second entry, as in the examples there. Students who started earlier keep the old number. Nothing to change, or a rule without a number: the note says what to do.
+   Then put today's date after `"is"` under `"compared"`, such as `"2029-08-15"`. That ends the note on the website.
 3. **Commit changes**. The site has it within half an hour. If you made a mistake, you get an email and a note that says what to correct. Until then the site uses the version before yours.
 
 ## A second person
