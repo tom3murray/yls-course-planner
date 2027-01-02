@@ -236,6 +236,11 @@ export const EVENTS = {
     await day(w, 0, copy()); for (const t of [90, 92]) { const r = await day(w, t, posted(copy(), 60), turn); assert.ok(r.outcome.cause); for (const c of await got()) assert.equal(c.title.trim(), right.get(c.crn)); }
     await day(w, 93, posted(copy(), 60)); const l = await got(); assert.equal(l.length, 60); for (const c of l) assert.equal(c.title.trim(), right.get(c.crn)); return 'no class gets the name of another, and all are there a day later';
   },
+  'a term is posted with the units or requirements of other classes': async (w) => {
+    const turn = (get, set) => ({ rows: (l) => { const mine = l.filter((x) => S(x).Term.Code === '202703'), v = mine.map((x) => structuredClone(get(x))); mine.forEach((x, i) => set(x, v[(i + 7) % v.length])); return l; } }), d = posted(copy(), 60)['202703'].courses, got = async () => (await w.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses, wrong = async (f) => (await got()).filter((c) => !c.odd?.includes(f === 'uLo' ? 'units' : 'requirements') && JSON.stringify(c[f]) !== JSON.stringify(d.find((x) => x.crn === c.crn)[f])).length;
+    await day(w, 0, copy()); for (const [t, f, m] of [[90, 'uLo', turn((x) => [C(x).LowUnits_New, C(x).HighUnits_New], (x, v) => { [C(x).LowUnits_New, C(x).HighUnits_New] = v; })], [92, 'reqs', turn((x) => S(x).RequirementsList, (x, v) => { S(x).RequirementsList = v; })]]) { const r = await day(w, t, posted(copy(), 60), m); assert.match(r.outcome.cause, /field|suspicious/); assert.equal(await wrong(f), 0, f); await day(w, t + 1, posted(copy(), 60)); assert.equal(await wrong('uLo') + await wrong('reqs'), 0); assert.equal((await got()).filter((c) => !c.odd?.includes('units')).length, 60); }
+    return 'none of them is published, and the right ones a day later';
+  },
   'letters nobody can see, and letters that only look the same': async (w) => {
     const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {

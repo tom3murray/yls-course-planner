@@ -102,7 +102,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   for (const c of rows) { const o = !was(c) && c.title && c.title === c.title.toUpperCase() && past.get(key(c.title)); if (o) c.title = o.title; }
   // A new class whose name breaks off inside a word of a course we know has that course's name.
   // With several such courses nobody can say which one it is, and the class waits for a week.
-  const cutNew = []; for (const c of rows) if (!was(c) && clean(c.title).length >= 12 && /\p{L}$/u.test(clean(c.title)) && !past.has(key(c.title))) { const b = clean(c.title), l = [...new Set([...past.values()].map((o) => clean(o.title)).filter((a) => a.startsWith(b) && /^\p{Ll}{2}/u.test(a.slice(b.length))))]; if (l.length === 1) c.title = l[0]; else if (l.length) cutNew.push(c); }
+  const cutNew = []; for (const c of rows) if (!was(c) && clean(c.title).length >= 12 && /\p{L}$/u.test(clean(c.title)) && !past.has(key(c.title))) { const b = clean(c.title), l = [...new Set([...past.values()].map((o) => clean(o.title)).filter((a) => a.startsWith(b) && /^\p{Ll}(\p{Ll}|\s)/u.test(a.slice(b.length))))]; if (l.length === 1) c.title = l[0]; else if (l.length) cutNew.push(c); }
   if (cutNew.length && !believe('title<new', cutNew.map((c) => c.crn), L.holdLong)) { few.add('title'); issues.push({ field: 'title', text: `the names of ${cutNew.length} new classes look cut off, for example CRN ${cutNew[0].crn}, ${say('title', cutNew[0])}` }); for (const c of cutNew) c.title = undefined; }
   // A course keeps its description from year to year. New classes that have the name of one known course and the description of another are mixed up.
   const texts = new Map(); for (const o of past.values()) if (clean(o.desc).length >= 80) texts.set(clean(o.desc), (texts.get(clean(o.desc)) ?? new Set()).add(clean(o.title)));
@@ -142,6 +142,16 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   for (const { f, text, classes, days } of odd_) { if (told.has(f)) continue;
     const mine = classes.filter((c) => c[f] !== undefined && (!was(c) || !sameValue(f, was(c)[f], c[f]) || f === 'uLo' && top(c) !== top(was(c)))), sure = believe(f + '~', classes.map((c) => c.crn), days); if (!mine.length || sure || f === 'uLo' && asBefore(mine)) continue;
     if (!kept.has(f)) { few.add(f); issues.push({ field: f, text: `${mine.length} of ${rows.length} classes changed their ${FIELDS[f]} in one and the same way, ${text}, for example CRN ${mine[0].crn}` }); } waits(f, mine);
+  }
+  // Courses mostly return as they were: in eight terms, at most a fifth had other requirements, and fewer had other units or types. New classes of which
+  // many differ were not read right. They say so for a week, and then what the catalog says is true.
+  const tags = (c) => (c.reqs ?? []).map((x) => tagOf(x) ?? clean(x)), ago = rows.map((c) => past.get(key(c.title))).filter(Boolean), then_ = new Set(ago.flatMap(tags)), both_ = new Set(rows.flatMap(tags).filter((x) => then_.has(x))); // a label that came or went has its own rule in meaning.mjs
+  const plain = { uLo: (c) => `${c.uLo} ${top(c)}`, enroll: (c) => key(c.enroll), gradeMode: (c) => c.gradeMode, evalType: (c) => key(c.evalType ?? ''), reqs: (c) => tags(c).filter((x) => both_.has(x)).sort().join() };
+  for (const [f, say_] of Object.entries(plain)) { if (told.has(f)) continue;
+    const known_ = rows.filter((c) => (!was(c) || was(c).odd?.includes(ODD[f])) && c[f] !== undefined && past.has(key(c.title))), other = known_.filter((c) => say_(c) !== say_(past.get(key(c.title))));
+    const filled = (l) => l.filter((c) => !isBlank(c[f])).length; if (filled(other) < L.fewest || filled(other) < filled(known_) * 0.4 || // what is still empty in a term that is being prepared proves nothing
+       believe(f + '<past', other.map((c) => c.crn), L.holdLong)) continue;
+    few.add(f); issues.push({ field: f, text: `the ${FIELDS[f]} of ${other.length} of ${known_.length} new classes differ from the same courses in earlier terms, for example CRN ${other[0].crn}` }); for (const c of other) { c[f] = undefined; if (f === 'uLo') c.uHi = undefined; }
   }
   const unread = new Map(); // fact -> the classes for which it could not be read, where the rest of the term could
   for (const c of rows) {
