@@ -11,7 +11,8 @@ import { enrollWords, rulesLine, seatsOf, usualOf } from '../components/coursepa
 import { planButton, planWords } from '../components/addplan.js';
 import { bidsOf, wayShort } from '../lib/bids.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
-import { filling, fullName, halfOf, yearUnits } from '../lib/planops.js';
+import { MISSING, missingIn } from '../lib/dates.js';
+import { fullName, halfOf, yearUnits } from '../lib/planops.js';
 import { clinicRule } from '../lib/requirements.js';
 import { limitOf, paintAdd, swapFor, toggle, wholeToggle, howIn } from '../components/offer.js';
 import { bothSay } from '../components/details.js';

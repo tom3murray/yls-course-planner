@@ -35,7 +35,7 @@ export default {
   },
   async 'without any class sizes no heading and no order speaks of them'(t) {
     const s = await t.open({ width: 1280, height: 900 }), p = s.page; await p.route('**/data/enrollment.json', (r) => r.fulfill({ contentType: 'application/json', body: '{}' })); await s.goto('courses'); await p.locator('.crow').first().waitFor();
-    assert.deepEqual(await p.locator('.csort option').allTextContents(), ['Most often offered first', 'Name']); assert.match(await p.locator('.cpart').first().innerText(), /^Classes that ran every or most years/); assert.doesNotMatch(await p.locator('main').innerText(), /Most taken|students a year|Class sizes here stop/);
+    assert.deepEqual(await p.locator('.csort option').allTextContents(), ['Most often offered first', 'Name']); assert.match(await p.locator('.cpart').first().innerText(), /^Classes that ran every or most of the last 4 years/); assert.doesNotMatch(await p.locator('main').innerText(), /Most taken|students a year|Class sizes here stop/);
   },
   async 'the terms of a course just added stand above the foot of the window'(t) {
     for (const [width, height] of [[390, 844], [1280, 700]]) { const s = await t.open({ width, height, state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: {}, sched: {} } }), p = s.page; await s.goto('plan'); await p.locator('[data-f="req|pr"]').click(); const d = p.locator('dialog[open]'), add = d.locator('.pick-body [data-add]'); await add.nth(5).waitFor();
