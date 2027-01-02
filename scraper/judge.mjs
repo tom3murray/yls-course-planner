@@ -30,7 +30,7 @@ export function tidy(rows, prev, L, titles = []) {
     const why = !c.crn ? 'no usable CRN' : !goodTitle(c.title) ? 'no usable title' : null;
     if (why) { bad.push([c, why]); continue; }
     const a = seen.get(c.crn); if (!a) { seen.set(c.crn, c); continue; }
-    if (clean(a.title) !== clean(c.title)) { const was = old.get(c.crn); if (was && clean(was.title) === clean(c.title)) seen.set(c.crn, c); notes.push(`CRN ${c.crn}: listed twice with different titles; ${was ? 'kept the one we know' : 'kept the first'}`); continue; }
+    if (clean(a.title) !== clean(c.title)) { const was = old.get(c.crn), known = !!was && clean(was.title) === clean(c.title); if (known) seen.set(c.crn, c); bad.push([{ ...(known ? a : c), crn: undefined }, `the number of another class, ${c.crn}`]); notes.push(`CRN ${c.crn}: listed twice with different titles; ${was ? 'kept the one we know' : 'kept the first'}`); continue; } // the other has lost its number, and may be one we know
     // One row for each professor, meeting or requirement.
     for (const k of ['meets', 'reqs']) a[k] = a[k] && c[k] && [...new Map([...a[k], ...c[k]].map((x) => [JSON.stringify(x), x])).values()];
     if (a.instructors !== undefined && c.instructors !== undefined) a.instructors = namesOf([...new Set([...people(a.instructors), ...people(c.instructors)])].join('; ')); else a.instructors = undefined;

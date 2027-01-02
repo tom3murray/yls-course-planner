@@ -337,6 +337,11 @@ export const EVENTS = {
       const z = await world(); await day(z, 0, copy()); const r = await day(z, 90, posted(copy(), 64, make), mode), l = (await z.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses; assert.ok(l.length >= size, `${n}: ${l.length}, ${r.outcome.detail}`); assert.ok(r.outcome.cause, n); if (n === 'no units') assert.ok(l.every((c) => c.uLo !== 0)); await z.end();
     } return 'what cannot be read is not stated, and a person is told';
   },
+  'some classes get the number of another class, which is listed as well': async (w) => {
+    const f = (l) => { const t = l.filter((x) => S(x).Term.Code === T); if (t.length > 40) for (const i of [3, 9, 15, 21, 27, 33]) C(t[i]).CRN = C(t[i + 1]).CRN; return l; };
+    await day(w, 0, copy()); const r = await day(w, 3, copy(), { rows: f }), gone = async () => { const l = (await w.json(`data/raw/${T}.json`)).courses; return copy()[T].courses.filter((c) => !l.some((x) => x.crn === c.crn && x.title.replace(/\s+/g, ' ').trim() === c.title.replace(/\s+/g, ' ').trim())).map((c) => c.crn); }; assert.deepEqual(await gone(), []); assert.match(r.outcome.detail, /the number of another class/);
+    await day(w, 4, copy()); assert.deepEqual(await gone(), []); return 'none of them is lost, and a person is told';
+  },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
     for (const t of [0, 40]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, needs).exn, undefined); }
