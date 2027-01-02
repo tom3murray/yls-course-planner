@@ -241,6 +241,15 @@ export const EVENTS = {
     await day(w, 0, copy()); for (const [t, f, m] of [[90, 'uLo', turn((x) => [C(x).LowUnits_New, C(x).HighUnits_New], (x, v) => { [C(x).LowUnits_New, C(x).HighUnits_New] = v; })], [92, 'reqs', turn((x) => S(x).RequirementsList, (x, v) => { S(x).RequirementsList = v; })]]) { const r = await day(w, t, posted(copy(), 60), m); assert.match(r.outcome.cause, /field|suspicious/); assert.equal(await wrong(f), 0, f); await day(w, t + 1, posted(copy(), 60)); assert.equal(await wrong('uLo') + await wrong('reqs'), 0); assert.equal((await got()).filter((c) => !c.odd?.includes('units')).length, 60); }
     return 'none of them is published, and the right ones a day later';
   },
+  'new class numbers while a short list is held, while the exams fail, and after the term': async (w) => {
+    const no = '31000', c = A.find((x) => copy()[T].exams.some((e) => e.crn === x.crn && e.start > '2000') && A.filter((y) => y.title === x.title).length === 1), move = (d, n = no) => { for (const x of [...d[T].courses, ...d[T].exams]) if (x.crn === c.crn) x.crn = n; return d; }, short = (d) => { let k = 0; d[T].courses = d[T].courses.filter((x) => x.crn === no || k++ % 2); return d; };
+    await day(w, 0, copy()); const a = await day(w, 1, short(move(copy()))); assert.deepEqual(off(a, no)?.was, [c.crn]); assert.equal(off(a, c.crn), undefined); const b = await day(w, 2, move(copy()), { exams: false }); assert.ok(off(b, no).ex, 'the exam moved along'); assert.ok(!b.changes.some((e) => e.field === 'exam')); assert.deepEqual(off(await day(w, 3, move(copy())), no).was, [c.crn]);
+    assert.deepEqual(off(await day(w, 200, posted(move(copy()), 64)), no).was, [c.crn]); return 'the class is followed each time';
+  },
+  'a semester that never appears': async (w) => {
+    const said = (r) => [r.outcome, ...(r.outcome.also ?? [])].filter((p) => p.cause === 'absent').map((p) => p.detail).join(); await day(w, 0, copy()); assert.equal(said(await day(w, 180, copy())), ''); // June 30
+    assert.match(said(await day(w, 200, copy())), /Fall 2027 should be in the catalog/); assert.equal(said(await day(w, 201, posted(copy(), 64))), ''); assert.match(said(await day(w, 340, posted(copy(), 64))), /Spring 2028/); return 'reported from July 15 and from December 1';
+  },
   'letters nobody can see, and letters that only look the same': async (w) => {
     const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {

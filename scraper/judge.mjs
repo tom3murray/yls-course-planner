@@ -151,7 +151,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
     const known_ = rows.filter((c) => (!was(c) || was(c).odd?.includes(ODD[f])) && c[f] !== undefined && past.has(key(c.title))), other = known_.filter((c) => say_(c) !== say_(past.get(key(c.title))));
     const filled = (l) => l.filter((c) => !isBlank(c[f])).length; if (filled(other) < L.fewest || filled(other) < filled(known_) * 0.4 || // what is still empty in a term that is being prepared proves nothing
        believe(f + '<past', other.map((c) => c.crn), L.holdLong)) continue;
-    few.add(f); issues.push({ field: f, text: `the ${FIELDS[f]} of ${other.length} of ${known_.length} new classes differ from the same courses in earlier terms, for example CRN ${other[0].crn}` }); for (const c of other) { c[f] = undefined; if (f === 'uLo') c.uHi = undefined; }
+    few.add(f); issues.push({ field: f, text: `the ${FIELDS[f]} of ${other.length} of ${known_.length} new classes differ from the same courses in earlier terms, for example CRN ${other[0].crn}` }); for (const c of other) { c[f] = undefined; if (f === 'uLo') c.uHi = undefined; wait.set(c.crn, (wait.get(c.crn) ?? new Set()).add(f)); }
   }
   const unread = new Map(); // fact -> the classes for which it could not be read, where the rest of the term could
   for (const c of rows) {
@@ -170,6 +170,10 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   for (const [w, l] of unread) issues.push({ field: w, text: `the ${w} of ${l.length} of ${rows.length} classes could not be read: CRN ${l.slice(0, 5).join(', ')}${l.length > 5 ? ' and others' : ''}` });
   return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept], few: [...few] };
 }
+/** The semester that must be in the catalog on this day, when it has no more than a few classes: the fall from July 15, the spring from December 1. null: all is well. */
+export function absentTerm(now, classes, L) {
+  const d = new Date(now).toISOString(), y = +d.slice(0, 4), code = d.slice(5, 10) >= '12-01' ? `${y + 1}01` : d.slice(5, 10) >= '07-15' ? `${y}03` : `${y}01`; return classes(code) < L.fewest ? code : null;
+}
 /**
  * Classes never all have one enrollment type, exam type, grading, size or requirement. When they seem to, a default stands in for what the
  * catalog did not fill in. Compared with the stored class or, for a new one, the same course in an earlier term.
@@ -184,7 +188,7 @@ function one(rows, was, past, L, found) {
     for (const [v, k] of n) {
       const filled = rows.filter((c) => was(c) && !vals(was(c)).length && vals(c).includes(v)); // had none, and has the doubtful one now
       const all = k >= rows.length * 0.98, other = (c) => { const o = before(c); return o && !vals(o).includes(v); }, mine = (c) => vals(c).includes(v);
-      const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c) && !(f === 'honors' && v === 1 && c.curbed && was(c).honors === 2 && settled) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open
+      const changed = rows.filter((c) => mine(c) && other(c)), again = (c) => f === 'reqs' && !vals(was(c)).length && vals(past.get(key(c.title))).includes(v), turned = stored.filter((c) => mine(c) && other(c) && !again(c) && !(f === 'honors' && v === 1 && c.curbed && was(c).honors === 2 && settled) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open, and so is a label that the course had last year, in a term that is being filled in
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...new Set([...turned, ...filled, ...rows.filter((c) => !was(c) && mine(c))])], turned.map((c) => c.crn), 'part'); break; }
       if (f === 'reqs' && !used.has(v) && !negates(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once
@@ -308,7 +312,7 @@ export function newNumbers(prev, courses) {
     const by = (l) => { const m = new Map(); for (const c of l) m.set(key(c), [...(m.get(key(c)) ?? []), c]); return m; }, a = by(gone.filter((c) => ![...to.values()].includes(c))), b = by(fresh.filter((c) => !to.has(c.crn)));
     for (const [k, l] of b) if (l.length === 1 && a.get(k)?.length === 1) to.set(l[0].crn, a.get(k)[0]);
   }
-  for (const c of courses) { const o = to.get(c.crn) ?? old.get(c.crn), l = [...new Set([...(Array.isArray(o?.was) ? o.was : []), ...(to.has(c.crn) ? [o.crn] : [])])].filter((n) => n !== c.crn && !here.has(n)); if (l.length) c.was = l; else delete c.was; }
+  for (const c of courses) { const o = to.get(c.crn) ?? old.get(c.crn), l = [...new Set([...(Array.isArray(o?.was) ? o.was : []), ...(to.has(c.crn) ? [o.crn] : []), ...(c.was ?? [])])].filter((n) => n !== c.crn && !here.has(n)); if (l.length) c.was = l; else delete c.was; }
   return to.size;
 }
 /** Is this the term we asked for? Asked of the rows as they were read, before anything stored is mixed in. null: yes, as far as one can tell. */

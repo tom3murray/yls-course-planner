@@ -46,6 +46,9 @@ In this order, for each term on its own:
 - **Late exams** (`examsLate`): an issue from 30 days before the exams when over half of the classes that have one are without a date, and when those of a running term were not read for a week. The class itself says so too (`exn`, `exo` in `scripts/build-data.mjs`).
 - **New numbers** (`newNumbers`): a class of a coming term that comes back under another CRN keeps its earlier ones in `was`, when title and professors are the same and no other class fits. Schedules follow (`renumber` in `site/js/lib/store.js`).
 - **Cut off**: a title, name or description that ends in the middle of a word or sentence stays as stored for a week, marked on the class, and is then believed.
+- **A newly posted term** has nothing stored to compare with, so its classes are compared with the same courses in earlier terms: names against descriptions, and units, enrollment, grading, exam type and requirements where 40% or more differ. Those classes say "not stated" for a week. Half a name of a professor or course that we know is never published in that week.
+- **A missing semester** (`absentTerm`): an issue from July 15 for the fall and from December 1 for the spring.
+- **The first paper** is due on the day in Yale's calendar. When a calendar gives none, the site says "about August 1", sends students to the registrar, and an issue opens.
 - A finished term never loses classes or exams. If it comes back with new numbers (CRNs), its classes keep the ones we know (`ownNumbers`), and even with **accept** nothing takes their place.
 - A person who has compared the catalog can run "Update and publish" with **accept** ticked.
 

@@ -1,6 +1,7 @@
 // What is due this term, counted the same way in the checklist and its window (reqsView), on the Schedule page (openNeeds) and in a shared plan, and one course once in the plan.
 import { onDay } from '../onday.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { useDates } from '../../site/js/lib/dates.js'; useDates({ certify: { 202603: '2026-08-01', 202703: '2027-08-01', 202803: '2028-08-01', 202903: '2029-08-01' } }); // as Yale's calendar gives them
 let raw = null; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => raw, setItem: (k, v) => { raw = v; } } });
 const { indexCore } = await import('../../site/js/lib/data.js'), S = await import('../../site/js/lib/store.js'), N = await import('../../site/js/lib/nextterm.js'), P = await import('../../site/js/lib/planops.js');
 const { audit, dueNow } = await import('../../site/js/lib/requirements.js'), { openNeeds } = await import('../../site/js/lib/needs.js'), { reqsView, missing, progress, linedText, says } = await import('../../site/js/components/reqs.js'), { encodeShare, decodeShare } = await import('../../site/js/lib/share.js');

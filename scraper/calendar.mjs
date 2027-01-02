@@ -115,14 +115,14 @@ export function keepFeed(cal, { grading, terms }, source, day) {
 }
 /**
  * Links to the calendars on the page that lists them -> [{year, url, pdf, revised?}], pages before PDFs and a revised PDF last. The year comes from the
- * address or the words of the link, in any form: "27-28calendar.pdf", "2021-22_academic_calendar_spring_revised.pdf", "Fall 2026–Spring 2027 Calendar".
+ * address or the words of the link, in any form. known: an address we already read from, whatever else its link says now: "27-28calendar.pdf", "2021-22_academic_calendar_spring_revised.pdf", "Fall 2026–Spring 2027 Calendar".
  */
-export function calendarLinks(html, base) {
+export function calendarLinks(html, base, known = () => false) {
   const out = [], pair = (s) => { for (const [, a, b] of s.matchAll(/(?<!\d)(?:20)?(\d\d)(?:\s*[-_–—/]\s*|\s*[-–—]?\s*(?:spring|to|and)\s+)(?:20)?(\d\d)(?!\d)/gi)) if (+b === (+a + 1) % 100) return 2000 + +a; return null; };
   for (const [, tag, inner] of html.matchAll(/<a\b([^>]*)>(.*?)(?:<\/a>|$)/gis)) {
     const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.replace(/&amp;/g, '&'); if (!href || /^(mailto|tel|#|javascript)/i.test(href)) continue; let url; try { url = new URL(href, base); } catch { continue; }
     const name = decodeURIComponent(url.pathname.replace(/%(?![\da-f]{2})/gi, '%25')).split('/').filter(Boolean).at(-1) ?? '', text = inner.replace(/<[^>]+>|&nbsp;/g, ' ').replace(/&ndash;/g, '–').replace(/\s+/g, ' ').trim(), both = `${name} ${text}`.replace(/_/g, ' ');
-    if (!/calendar/i.test(both) || /\b(ll\.?m|j\.?s\.?d|m\.?s\.?l|ph\.?d|visiting|holidays?|religious|events?|bid(ding)?|college|undergraduate|university|graduate|clinics?|exam(ination)?s?|employment|interview|moot)\b|-(llm|jsd|msl)\b/i.test(both.replace(/-/g, ' ') + ' ' + name)) continue;
+    if (!/calendar/i.test(both) || !known(url.href) && /\b(ll\.?m|j\.?s\.?d|m\.?s\.?l|ph\.?d|visiting|holidays?|religious|events?|bid(ding)?|college|undergraduate|university|graduate|clinics?|exam(ination)?s?|employment|interview|moot)\b|-(llm|jsd|msl)\b/i.test(both.replace(/-/g, ' ') + ' ' + name)) continue;
     const year = pair(name) ?? pair(text), pdf = /\.pdf$/i.test(url.pathname); if (!year || out.some((x) => x.url === url.href)) continue;
     out.push({ year, url: url.href, pdf, ...(/revis|updat|amend|correct/i.test(both) ? { revised: 1 } : {}), copy: !pdf && /calendar-\d+$/i.test(name) });
   }
