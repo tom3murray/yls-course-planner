@@ -48,10 +48,12 @@ const LITTLE = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'to', 'for', 
 /** The words of a name in any order: "Poetry and the Law" and "Law and Poetry" are one name. */
 const nameWords = (id) => [...new Set(id.split('-').filter((w) => !LITTLE.has(w)).map((w) => w.replace(/(?<=\w{3})s$/, '')))].sort(), name = (id) => nameWords(id).join(' ');
 const PLAIN = new Set(['law', 'legal', 'seminar', 'clinic', 'fieldwork', 'advanced', 'reading', 'group', 'directed', 'research']), akin = (a, b) => { const w = nameWords(b); return nameWords(a).some((x) => !PLAIN.has(x) && w.includes(x)); };
+/** By the whole title: the id of a long one is cut, and ends in a sign of its own. */
+const fullName = (c) => name(words(baseTitle(c.title)).join('-'));
 function isSame(from, to) {
   const num = clean(to.c.num) !== '' && from.nums.has(to.c.num), who = people(to.c) !== '' && people(from.c) === people(to.c);
   if (!num && !who) return false;
-  if (name(from.id) === name(to.id)) return true;
+  if (name(from.id) === name(to.id) || fullName(from.c) === fullName(to.c)) return true;
   const [x, y, n] = shared(from.t, from.c, to.t, to.c), most = Math.max(x, y), least = Math.min(x, y);
   if (num) return (n >= 8 && most >= 0.5 && least >= 0.15) || (who && n >= 20 && least >= 0.3);
   // Without the number it takes nearly the same text, and a name that is not wholly another one: a new topic can stand over the old description for a while.
@@ -104,8 +106,9 @@ export function joinTerms(raws, aliases, listed = () => true) {
     if (past.size && i <= lastFull) {
       const pairs = [], fresh = [...here.values()].filter((x) => !past.has(x.id) && !apart.has(x.id)), gone = [...past.values()].filter((x) => !here.has(x.id) && !apart.has(x.id) && (full(t) || !after(i, x.id))); // in a short term most names are missing, so one that returns was not renamed
       for (const to of fresh) for (const from of gone) if (isSame(from, to)) pairs.push([from.id, to.id]);
-      // One course that became two, or two that became one: nobody can say which is which, so they stay apart.
-      for (const [a, b] of pairs) if (pairs.filter((p) => p[0] === a || p[1] === b).length === 1 && sameKind(a, b) && !together(a, b) && !another(a, b, standsFor(a))) {
+      // One course that became two, or two that became one: nobody can say which is which, so they stay apart. Unless just one of them has kept its name.
+      const sure = (a, b) => { const l = pairs.filter((p) => p[0] === a || p[1] === b), named = l.filter((p) => name(p[0]) === name(p[1])); return l.length === 1 || (named.length === 1 && named[0][0] === a && named[0][1] === b); };
+      for (const [a, b] of pairs) if (sure(a, b) && sameKind(a, b) && !together(a, b) && !another(a, b, standsFor(a))) {
         addAlias(aliases, a, b); joined.push([a, b]); here.get(b).nums = new Set([...past.get(a).nums, ...here.get(b).nums]); past.delete(a);
       }
     }

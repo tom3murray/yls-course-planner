@@ -7,14 +7,14 @@ const [, , world, file] = process.argv, json = (f) => JSON.parse(readFileSync(f,
 let raw = null; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'yls-planner.v1' ? raw : null), setItem: (k, v) => { if (k === 'yls-planner.v1') raw = v; } } }); globalThis.dispatchEvent ??= () => true; globalThis.addEventListener ??= () => {};
 globalThis.fetch = async (url) => { const f = data(String(url).split('/data/')[1]); return existsSync(f) ? { ok: true, json: async () => json(f) } : { ok: false, status: 404 }; }; // the site's files are those of this world
 
-const lib = (f) => import(new URL('../../../site/js/lib/' + f, import.meta.url)), { indexCore } = await lib('data.js'), S = await lib('store.js'), N = await lib('nextterm.js'), P = await lib('planops.js'), { useSizes } = await lib('sizes.js'), { audit, dueNow } = await lib('requirements.js'), { cardNotes } = await lib('plannotes.js'), { catchesOf } = await lib('catches.js'), { openNeeds } = await lib('needs.js'), { stageLine } = await lib('bids.js'), { termLabel, nextTermCode } = await lib('format.js'), { loadOld } = await lib('old.js');
+const lib = (f) => import(new URL('../../../site/js/lib/' + f, import.meta.url)), { indexCore } = await lib('data.js'), S = await lib('store.js'), N = await lib('nextterm.js'), P = await lib('planops.js'), { useSizes } = await lib('sizes.js'), { audit, dueNow } = await lib('requirements.js'), { cardNotes } = await lib('plannotes.js'), { catchesOf } = await lib('catches.js'), { openNeeds } = await lib('needs.js'), { stageLine } = await lib('bids.js'), { termLabel, nextTermCode } = await lib('format.js'), { nameAll } = await lib('old.js');
 const D = indexCore(json(data('core.json'))), book = json(file), problems = [], notes = [];
 useSizes(json(data('enrollment.json')).terms);
 let seed = +D.next + book.list.length; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, some = (l) => l[Math.floor(rnd() * l.length)];
 const STRAY = /undefined|NaN|\[object|null (units|enrolled)/, clean = (x) => JSON.stringify(x, (k, v) => (v instanceof Map || v instanceof Set ? [...v] : v)) ?? '';
 
 /** The course of an earlier choice today: whatever it is called by now, it is the one that holds most of the classes it had then. */
-const plain = (t) => t.toLowerCase().replace(/^\W*the\b|[^a-z0-9]/g, ''), classesOf = (g) => D.group.get(g)?.offered.slice(-8) ?? [], today = (x) => { const n = new Map(); for (const id of x.classes) { const g = D.offering.get(id)?.g; if (g) n.set(g, (n.get(g) ?? 0) + 1); } return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; }, canon = (g) => D.group.get(g)?.id ?? g;
+const plain = (t) => t.toLowerCase().replace(/^\W*the\b|[^a-z0-9]/g, ''), classesOf = (g) => D.group.get(g)?.offered.slice(-8) ?? [], today = (x) => { const n = new Map(); for (const id of x.classes) { const g = D.offering.get(id)?.g; if (g) n.set(g, (n.get(g) ?? 0) + 1); } return [...n].sort((a, b) => b[1] - a[1] || (b[0] === canon(x.g)) - (a[0] === canon(x.g)))[0]?.[0] ?? null; }, canon = (g) => D.group.get(g)?.id ?? g;
 function check(who, s) {
   const bad = (kind, x, more = '') => problems.push(`${who.name}: ${kind}: ${x.title} (${x.kind}, ${termLabel(x.t ?? D.next)}, chosen ${x.on})${more}`);
   for (const x of who.chose) {
@@ -24,7 +24,7 @@ function check(who, s) {
     const l = [...N.entriesOf(s, x.t, D), ...(x.t < D.next ? P.askedIn(s, x.t, D) : [])], here = l.some((e) => e.g && (canon(e.g) === g || (x.crn && e.crn === x.crn))); // a class that got a new title is still the class that was chosen
     if (x.kind === 'pick' && x.t < D.next) { if (x.at || book.reused?.includes(`${x.t}-${x.crn}`) && D.offering.get(`${x.t}-${x.crn}`).title !== x.title) continue; if (!here) bad('a class that was taken is not in the finished term', x); else if (!s.sched[x.t]?.done) bad('a finished term is not marked as taken', x); continue; }
     if (x.kind === 'plan' && x.t < D.next) { if (!here && !S.picksOf(x.t, undefined, s).length) bad('a planned course is gone from a finished term without a schedule', x); continue; } // once there was a schedule, a planned course that was not on it was not taken
-    if (x.kind === 'plan' && !here) { const on = S.onNext(s); if (Object.values(s.sched[D.next]?.other ?? {}).some((o) => canon(o) === g)) notes.push('a number was given to another course, and the Schedule tab asks'); else if (!on.has(g)) bad('a planned course is gone', x); } // on next semester's schedule it leaves its later term, by design
+    if (x.kind === 'plan' && !here) { const on = S.onNext(s); if (Object.values(s.sched[D.next]?.other ?? {}).some((o) => canon(o) === g)) notes.push('a number was given to another course, and the Schedule tab asks'); else if (l.some((e) => e.g === x.g)) notes.push('the only class of a planned course became another course, and the plan keeps the name it had'); else if (!on.has(g)) bad('a planned course is gone', x); } // on next semester's schedule it leaves its later term, by design
   }
   for (const [t, l] of Object.entries(s.plan)) for (const e of l) if (e.g && !D.group.has(e.g) && !D.old?.has(e.g)) if (e.crn && t < D.next && D.term.has(t) && !D.offering.has(`${t}-${e.crn}`)) notes.push('a class was canceled, the student never took it off, and the finished term asks about it'); else problems.push(`${who.name}: a course of ${termLabel(t)} has no name any more: ${e.g}`);
 }
@@ -46,7 +46,7 @@ function choose(who, day) {
 const day = (process.env.TEST_DAY ?? '').slice(0, 10);
 for (const who of book.list) {
   raw = who.raw ?? JSON.stringify({ ...S.blank(), profile: { start: who.start, grad: who.grad, joint: false } });
-  try { S.replaceAll(S.migrate(JSON.parse(raw))); S.useCatalog(D); S.update('open', (s) => N.settle(s, D)); const plans = S.plansOf().list.flatMap((x) => Object.entries(x.plan ?? {})); await loadOld(D, plans.flatMap(([, l]) => l.filter((e) => !e.custom).map((e) => e.g)).concat(Object.keys(S.get().interest)), plans.map(([t]) => t)); /* as views/plan.js does */ } catch (e) { problems.push(`${who.name}: the saved plan does not open: ${e.message}`); continue; }
+  try { S.replaceAll(S.migrate(JSON.parse(raw))); S.useCatalog(D); S.update('open', (s) => N.settle(s, D)); const plans = S.plansOf().list.flatMap((x) => Object.entries(x.plan ?? {})); await nameAll(D, plans.flatMap(([, l]) => l.filter((e) => !e.custom).map((e) => e.g)).concat(Object.keys(S.get().interest)), plans.map(([t]) => t)); /* as views/plan.js does */ } catch (e) { problems.push(`${who.name}: the saved plan does not open: ${e.message}`); continue; }
   check(who, S.get()); read(who, S.get()); choose(who, day); read(who, S.get()); check(who, S.get());
   S.get(); who.raw = raw;
 }

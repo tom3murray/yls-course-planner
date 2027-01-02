@@ -14,7 +14,7 @@ import { termLabel } from '../site/js/lib/format.js';
 import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
 import { firstTerms } from './firstterm.mjs';
-import { readDegree } from './degree.mjs';
+import { parseDegree, readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
 import { tagOf } from './labels.mjs';
 import { ownDates } from './owndates.mjs';
@@ -65,6 +65,7 @@ const choice = chooseNext(allRaws.map((r) => ({ term: r.term, label: r.label, n:
 const terms = raws.map((r) => ({ code: r.term, label: r.label, season: r.term.endsWith('03') ? 'fall' : r.term.endsWith('01') ? 'spring' : 'summer', year: +r.term.slice(0, 4) }));
 const offerings = [], groups = new Map(), profs = new Map();
 for (const r of raws) {
+  const also = (e) => (Array.isArray(e.also) ? e.also : []).filter((x) => /^20\d\d-\d\d-\d\d$/.test(x?.start)).map((x) => [x.start, ...(realTime(x.time) ? [mins(x.time)] : [])]); // earlier exams of the class: [day, minute]
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
   for (const c of r.courses.filter(listed)) {
     const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
@@ -75,7 +76,7 @@ for (const r of raws) {
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
       ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description
       ...(c.hidden ? { hid: 1 } : {}), ...(c.wlOpen ? { wl: 1 } : {}), 
-      ...(e && e.start > '2000' ? { ex: { k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
+      ...(e && e.start > '2000' ? { ex: { k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}), ...(also(e).length ? { also: also(e) } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
     };
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });
@@ -115,7 +116,7 @@ const gone = raws.at(-1).gone ?? 0; // classes of the coming term that could not
 const write = (file, { terms, offerings, groups, profs }) => writeFile(new URL(file, OUT), `{"v":1,"builtAt":${JSON.stringify(builtAt)},"checkedAt":${JSON.stringify(checkedAt)},"examsCheckedAt":${JSON.stringify(examsCheckedAt)},"notice":${JSON.stringify(notice)},${opt("catalog", isUsual(where) ? null : where)}${opt("kept", kept)}${opt("unsaid", unsaid.length ? unsaid : null)}${opt("left", gone)}${opt("held", held.length ? held : null)}${opt("labels", unknownReqs.size ? Object.fromEntries(unknownReqs) : null)}"posting":${JSON.stringify(posting)},"next":"${next}","dates":${JSON.stringify(dates)},"grading":${JSON.stringify(calendar.grading ?? {})},"enroll":${JSON.stringify(enroll)},"usual":${JSON.stringify(usual)},"first":${JSON.stringify(first)},${opt('certify', certify)}${file === 'next.json' ? '' : `"rules":${JSON.stringify(rules)},"degree":${JSON.stringify(degree)},`}\n"goesBack":${JSON.stringify(goesBack)},"sizes":${JSON.stringify(sizes)},"terms":${line(terms)},\n"offerings":${line(slim(offerings, "id"))},\n"groups":${line(slim([...groups.values()].sort((a, b) => a.title.localeCompare(b.title)), 'offered'))},\n"profs":${line(slim([...profs.values()].sort((a, b) => a.name.localeCompare(b.name)), 'offered'))}}\n`);
 // The dates of this term, the one before and later ones, and which degree rules Yale's pages still state (scraper/yearly.mjs). Extras: without them the site says that it does not know.
 // People edit that file by hand. A slip in it must not stop the course list, so the rules published last stay until it is put right.
-let degree, slip; try { degree = readDegree(JSON.parse(await readFile(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url), 'utf8'))); } catch (e) { slip = e instanceof SyntaxError ? `data/degree-rules.json is not readable: ${e.message}` : e.message; if (!(degree = good.core?.degree)) throw e; }
+let degree, slip; try { degree = readDegree(parseDegree(await readFile(process.env.DEGREE_FILE ?? new URL('../data/degree-rules.json', import.meta.url), 'utf8'))); } catch (e) { slip = e.message; if (!(degree = good.core?.degree)) throw e; }
 const known = await extra('rules.json'), last = terms.at(-2)?.code ?? next;
 const dates = Object.fromEntries(Object.entries(calendar.terms ?? {}).filter(([t]) => t >= last));
 // Bidding and add/drop. The catalog's own days come first, then the calendar's. usual: month and day of the newest year of each season, for a term without dates.

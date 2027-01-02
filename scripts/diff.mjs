@@ -39,6 +39,8 @@ const FIELDS = [
   ['exam', (c, e) => examDay(e)], ['req', reqs], ['grading', (c) => GRADE[c.gradeMode] ?? 'not stated'], ['honors', honors],
 ];
 
+const FACT = { prof: 'professor', meets: 'time', units: 'units', cap: 'seats', enroll: 'enrollment type', eval: 'exam or paper', req: 'requirements', grading: 'grading', honors: 'Honors limit' }; // field -> its name in `odd` (facts.mjs)
+
 const ENTITY = { amp: '&', quot: '"', '#39': "'", rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—' };
 const sentences = (html) => flat(html).replace(/&(#?\w+);/g, (x, k) => ENTITY[k] ?? x).split(/(?<=[.!?][”"’)]?)\s+(?=[“"(]?\p{Lu})/u).filter(Boolean);
 const clip = (l, max = 320) => { const s = l.join(' '); return !s ? null : s.length <= max ? s : s.slice(0, max).replace(/\s+\S*$/, '') + ' …'; };
@@ -60,15 +62,16 @@ export function diffTerm(prev, next, at) {
   // A term filling up is one piece of news, not a hundred.
   const filling = fresh.length > 30 && fresh.length > size * 0.4;
   if (filling) out.push({ at, t, crn: null, g: null, title: `${next.label || termLabel(t)}: more courses are now listed`, kind: 'added', field: 'term', was: null, now: `${fresh.length} more sections` });
+  const unread = (c, o, w) => c.odd?.includes?.(w) && !o.odd?.includes?.(w); // that we cannot read a fact any more is no news from the catalog
   for (const c of next.courses.filter(listed)) {
     const o = old.get(c.crn);
     old.delete(c.crn);
     if (!o) { if (!filling) entry(c, 'added', null, null, `${profs(c)}; ${when(c)}`); continue; }
     for (const [field, show] of FIELDS) {
-      const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
+      if (unread(c, o, FACT[field])) continue; const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
       if (flat(was) !== flat(now)) entry(c, 'changed', field, was, now);
     }
-    const said = descDiff(o.desc, c.desc); if (said.some(Boolean)) entry(c, 'changed', 'desc', ...said);
+    const said = unread(c, o, 'description') ? [] : descDiff(o.desc, c.desc); if (said.some(Boolean)) entry(c, 'changed', 'desc', ...said);
   }
   for (const c of old.values()) entry(c, 'removed', canceled.has(c.crn) ? 'canceled' : null, `${profs(c)}; ${when(c)}`, null);
   return out;
