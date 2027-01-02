@@ -29,6 +29,9 @@ export function taughtIn(p, s, D) {
   return [...out.values()].map((x) => ({ ...x, terms: x.terms.sort().reverse() })).sort((a, b) => a.first - b.first || b.terms[0].localeCompare(a.terms[0]) || b.terms.length - a.terms.length || a.title.localeCompare(b.title));
 }
 
+/** "2026 and 2025. 60 enrolled in 2026". One year is said once: "13 enrolled in 2025". */
+export const yearsSaid = ({ terms, size }) => [(terms.length > 1 || size?.t !== terms[0]) && andList(terms.map((t) => t.slice(0, 4))), sizeSaid(size)].filter(Boolean).join('. ');
+
 export async function mount(el, { D, store, params }) {
   const p = D.prof.get(params[0]), back = backLink('#/profs', 'Professors');
   if (!p && D.goesBack) try { const { off, prof } = await loadPast(D), name = prof.get(params[0]); if (name) return void el.append(h('div.page.prof-page', back, h('h1', name), h('p', `No class since ${D.terms[0].label}.`), pastList(off.filter((o) => o.prof.includes(name)), true))); } catch (e) { console.warn(e); }
@@ -41,7 +44,7 @@ export async function mount(el, { D, store, params }) {
   // Next semester is a fact, with the time and the size of the last time. Beside it stands the record of the last four falls and springs.
   const NOTHING = { yet: 'Nothing listed yet.', sofar: 'Nothing in the list so far.', never: 'Did not teach.' };
   const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D), name = one ? fullName(one, D) : o.title; return h('li', link(one?.id ?? o.g, name), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), o.own && h('p', ownLine(o)), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() })), addTo(o, name)); });
-  const taught = (s) => taughtIn(p, s, D).map((c) => h('li', link(c.g, c.title), h('p', [andList(c.terms.map((t) => t.slice(0, 4))), sizeSaid(c.size)].filter(Boolean).join('. '))));
+  const taught = (s) => taughtIn(p, s, D).map((c) => h('li', link(c.g, c.title), h('p', yearsSaid(c))));
   function ahead() {
     const held = box.contains(document.activeElement) && (document.activeElement.getAttribute('href') ?? document.activeElement.dataset.crn), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
     mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `${NOTHING[missingIn(D.next)]}${last ? ` ${isRunning(last, D) ? 'Teaching' : 'Last taught'} in ${termLabel(last)}.` : ''}`)),

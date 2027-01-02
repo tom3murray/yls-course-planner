@@ -37,14 +37,14 @@ export async function mount(el, { D, store }) {
   const top = h('div.changes-list'), others = h('div.changes-list'), whole = new Set(), since = dayOf(all.at(-1).at); // whole: the kinds shown to the end
   const query = h('input.input', { type: 'search', 'aria-label': 'Search the changes', placeholder: 'Search by class or professor', onInput: () => drawOthers() }), status = h('p.sr-only', { role: 'status' });
   const sum = h('summary'), fold = h('details.changes-others', sum, all.length >= MANY && h('div.changes-filters', query), status, others);
-  let ours = new Map(), plans = new Map(); // plans: the term of each course planned for later
+  let ours = new Map(), plans = new Map(), told = false; // told: the heading says already why each row is there. plans: the term of each course planned for later
 
   // A link, so that a long name wraps like text. It opens the class here; in a new tab it opens the course page.
   const opens = (o) => (ev) => { if (!o || ev.metaKey || ev.ctrlKey || ev.shiftKey || (ev.type === 'click' && String(getSelection()))) return; ev.preventDefault(); openOffering(o, { D, store }); };
   const section = (e, o) => (o?.prof.length && e.field !== 'prof' && D.byTerm.get(e.t).some((x) => x.g === o.g && x !== o) ? ` with ${surnames(o.prof)}` : ''); // which one, where a course has two
   function row(e) {
     const o = classOf(e), href = courseHref(e, D), why = ours.get(e);
-    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), later = !why && e.g && plans.get(e.g), sub = [dayOf(e.at), why && whyWords(e, why, store.get(), D), later && `About ${termLabel(e.t)}, and your plan has it in ${termLabel(later)}`, e.t !== D.next && e.field !== 'term' && termLabel(e.t)].filter(Boolean).join('. ');
+    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), later = !why && e.g && plans.get(e.g), sub = [dayOf(e.at), why && !told && whyWords(e, why, store.get(), D), later && `About ${termLabel(e.t)}, and your plan has it in ${termLabel(later)}`, e.t !== D.next && e.field !== 'term' && termLabel(e.t)].filter(Boolean).join('. ');
     return h('li' + (o ? '.is-open' : ''), { onClick: opens(o) }, h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, section(e, o), ' ', describe(e)), h('p.muted.small', sub));
   }
   const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`]);
@@ -52,6 +52,7 @@ export async function mount(el, { D, store }) {
   function draw() {
     const s = store.get(), has = watched(s, D), why = matcher(s, D); let any = has.classes.length + has.plan.length + has.absent.length > 0;
     ours = new Map(all.flatMap((e) => { const w = why(e); return w ? [[e, w]] : []; })); any ||= ours.size > 0;
+    told = has.scheds < 2 && [...ours.values()].every((w) => w === 'pick');
     plans = new Map(has.plan.flatMap((x) => (x.t > D.next ? [[x.g, x.t]] : [])));
     const mine = [...ours].map(([e, w]) => ({ ...e, why: w, e })).sort((a, b) => (a.field === 'desc') - (b.field === 'desc') || byWeight(a, b)).map((x) => x.e);
     const hit = new Set(mine.flatMap((e) => (ours.get(e) === 'pick' ? [e.crn] : ours.get(e) === 'section' ? [] : [e.g]))), same = (l) => l.filter((x) => !hit.has(x.o ? x.o.crn : x.g)), on = same(has.classes), plan = same(has.plan), absent = same(has.absent), still = mine.length ? 'Unchanged on' : 'On';
