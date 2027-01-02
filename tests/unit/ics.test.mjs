@@ -49,3 +49,5 @@ test('a kind of exam we do not know is shown in Yale’s words, and nothing is c
   assert.match(examLine({ ev: 'Exam Required', ex: { k: 'RS', d: 'Self-Scheduled Remote', s: '2027-05-05', e: '2027-05-19' } }), /19, you choose the day$/); assert.equal(examLine({ ev: 'Exam Required', exu: 'Oral Exam' }), 'Exam, date not posted yet');
   assert.doesNotMatch(text({ k: '', d: '', s: '2027-05-05', e: '2027-05-19' }), /You choose/, 'no kind named');
 });
+
+test('an earlier exam of a class is named beside its last one', () => assert.match(examLine({ ev: 'Exam Required', ex: { k: 'SE', d: 'Scheduled', s: '2027-05-05', at: 540, also: [['2027-03-16', 600]] } }), /May 5, 9:00 AM, and an earlier one .*Mar 16, 10:00 AM$/));
