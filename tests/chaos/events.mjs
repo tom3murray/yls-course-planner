@@ -122,6 +122,16 @@ export const EVENTS = {
   'a capped list without a count': async (w) => {
     await day(w, 0, copy()); const r = await day(w, 1, copy(), { rows: (l, at) => (at ? [] : l.slice(0, 58)), answer: (l) => ({ data: { GetCoursesList: { CourseList: { List: l } } } }) }); assert.equal(count(r, () => true), A.length); assert.ok(r.outcome.held || r.outcome.cause); return 'nothing is taken away';
   },
+  'a new class among mixed-up titles': async (w) => {
+    const d = copy(); d[T].courses.push({ ...d[T].courses[0], crn: '29999', num: '21777', title: 'Law of the Polar Regions' }); const mixed = { rows: (l) => { const t = l.map((x) => C(x).Title); l.forEach((x, i) => { C(x).Title = t[(i + 1) % t.length]; }); return l; } };
+    await day(w, 0, copy()); const a = await day(w, 1, d, mixed); assert.equal(off(a, '29999'), undefined); assert.equal(a.outcome.cause, 'field'); assert.equal(off(await day(w, 2, d), '29999').title, 'Law of the Polar Regions'); return 'waits for a title of its own';
+  },
+  'one exam page fails for days': async (w) => {
+    const d = copy(), e = d[T].exams.find((x) => x.start > '2000'), c = d[T].courses.find((x) => x.crn === e.crn); c.evalType = 'Exam and Paper Required'; const was = e.start;
+    const broken = { tap: (n, j) => (n === 'DataActionGetExams' ? undefined : n === 'ScreenDataSetGetExamsByCourseId' ? 'Internal Server Error' : undefined) }, hide = (x) => { const y = structuredClone(x); y[T].exams = y[T].exams.filter((q) => q.crn !== e.crn); return y; };
+    await day(w, 0, d); const a = await day(w, 1, hide(d), broken), b = await day(w, 1.5, hide(d), broken), z = await day(w, 2.5, hide(d), broken);
+    for (const r of [a, b, z]) assert.equal(off(r, e.crn).ex.s, was); assert.equal(a.outcome.cause, null, a.outcome.detail); assert.equal(b.outcome.cause, null); assert.equal(z.outcome.cause, 'field'); return 'the date stays, and it is reported after a day';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {
