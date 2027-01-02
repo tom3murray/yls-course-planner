@@ -3,7 +3,7 @@ import { h, toast, dialog, mountIn } from '../lib/dom.js';
 import { andList, termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit } from '../lib/nextterm.js';
-import { firstOf, yearAsk } from '../lib/dates.js';
+import { firstOf, termOver, yearAsk } from '../lib/dates.js';
 import { UNDECIDED } from '../lib/store.js';
 import { keepDates, moveDates } from '../lib/plans.js';
 import { audit, RULES, SOURCES, visitRule } from '../lib/requirements.js';
@@ -42,7 +42,7 @@ const at = (t) => +t.slice(0, 4) * 2 + t.endsWith('03');
 const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4) - 1 + '03');
 let uid = 0;
 export function openDates({ D, store, onDone, preset }) { // preset: {transfer, joint, start, grad}, what the student said before opening it. leave: a term away is why it opens, with the term when one is known
-  const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, before = lastTerm(D.next), first = !store.get().profile.start, c0 = pr.credit ?? {};
+  const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, last = lastTerm(D.next), before = termOver(last) ? last : lastTerm(last) /* the last term that is over: of one that still runs nobody has a total yet */, first = !store.get().profile.start, c0 = pr.credit ?? {};
   let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, there = new Set(Object.keys(store.get().plan).filter((t) => t > (pr.start ?? '') && P.isVisit(store.get(), t))), away = new Set([...(pr.away ?? []), ...(pr.leave > (pr.start ?? '') && /^\d/.test(pr.leave) ? [pr.leave] : [])]), start = pr.start, grad = pr.grad;
   let spare = pr.solo ?? null; // the dates without the joint degree, or with it, whichever is not on screen: unticking brings back what the tick changed
   const late = (n) => { if (joint || !start) return; for (let k = n; k > 0; k--) grad = P.addTerms(grad, 1); for (let k = n; k < 0; k++) grad = lastTerm(grad); };
@@ -93,7 +93,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     e.preventDefault(); if (!start) { problem.textContent = 'Choose your year first.'; cards.querySelector('input').focus(); return; }
     const c = {}; for (const i of credit.querySelectorAll('input')) if (i.type === 'checkbox') { if (i.checked) c[i.name] = true; } else if (+i.value > 0) c[i.name] = +i.value;
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
-    if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : D.next; }
+    if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : P.addTerms(before, 1); }
     const left = [...away].filter((t) => t > start && t <= grad).sort(), fresh = left.filter((t) => !store.isAway(store.get(), t));
     const visits = joint ? undefined : [...there].filter((t) => t > start && t <= grad).sort(), anew = (visits ?? []).filter((t) => !P.isVisit(store.get(), t));
     const mine = () => P.roomOf(store.get(), D).filter((e, _, l) => !P.isTucked(e, l, D)).map((e) => P.clinicName(P.titleOf(e, D))), had = mine(), paper = () => { const i = !first && audit(store.get(), D).items.find((x) => x.id === 'writingdeadline'); return i && i.status !== 'done' ? i : null; }, due = paper();

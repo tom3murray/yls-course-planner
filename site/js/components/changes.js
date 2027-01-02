@@ -16,7 +16,7 @@ export async function changeBanner({ D, store }) {
   if (!mine.length) return null;
   const { describe } = await import('../lib/changewords.js'), [e] = mine, titles = [...new Set(mine.map((x) => x.title))];
   const el = h('div.changes-line', { role: 'status' },
-    h('p', mine.length === 1 ? `${e.title}${e.t < D.next ? `, ${termLabel(e.t)},` : ''} ${describe(e)}${{ pick: '', wait: ` You ${e.kind === 'removed' ? 'were' : 'are'} on its waitlist.` }[e.why] ?? ' It is in your plan.'}` : `News on ${titles.length > 3 ? `${titles.slice(0, 2).join(', ')} and ${titles.length - 2} more classes` : [titles.slice(0, -1).join(', '), titles.at(-1)].filter(Boolean).join(' and ')} since your last visit.`),
+    h('p', mine.length === 1 ? `${e.title}${e.t < D.next ? `, ${termLabel(e.t)},` : ''} ${describe(e)}${{ pick: '', wait: ` You ${e.kind === 'removed' ? 'were' : 'are'} on its waitlist.` }[e.why] ?? ' It is in your plan.'}` : `News on ${titles.length > 3 ? `${titles.slice(0, 2).join(', ')} and ${titles.length - 2} more classes` : [titles.slice(0, -1).join(', '), titles.at(-1)].filter(Boolean).join(' and ')}.`),
     mine.length > 1 && h('a.btn.link', { href: '#/changes' }, 'See what changed'),
     h('button.btn.link', { type: 'button', onClick: () => { markSeen(store, latestAt(all, D)); el.remove(); document.querySelector('main h1').focus({ preventScroll: true }); } }, 'Got it'));
   return el;

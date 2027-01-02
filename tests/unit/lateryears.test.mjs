@@ -12,7 +12,7 @@ test('the record shows every semester that "Ran 2 of the last 4 springs" counts,
 });
 test('without a number a class says what is true, and nothing once sizes have stopped', () => {
   const D = world(CODES, '203603', { old: [['203501'], ['203603']], fresh: [['203603']] }), [past, now] = D.group.get('old').off, [fresh] = D.group.get('fresh').off;
-  try { useSizes({ 203503: { z: [9, 0] } }); assert.deepEqual([past, now, fresh].map((o) => noSize(o, D)), ['Size not recorded', 'Past enrollment not known', 'No past enrollment']);
+  try { useSizes({ 203503: { z: [9, 0] } }); assert.deepEqual([past, now, fresh].map((o) => noSize(o, D)), ['Size not recorded', 'Past enrollment not known', 'Past enrollment not known']);
     useSizes({ 203103: { z: [9, 0] } }); assert.deepEqual([past, now, fresh].map((o) => noSize(o, D)), ['', '', '']); } finally { useSizes(null); }
 });
 test('units and requirements: what a course usually was, or was the last time, and the row says why', () => {

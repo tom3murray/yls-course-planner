@@ -15,8 +15,6 @@ export function shortPapers(html) {
 export const saysDue = (html) => split(html).some((s) => !denies(s) && /\b(?:papers?|essays?|responses?|reflections?|drafts?)\b/i.test(s) && /\b(?:due|deadline|no later than)\b(?! process)|\bweekly (?:[\w-]+ ){0,3}(?:papers|responses|essays)\b|\beach week, students\b/i.test(s));
 /** Does it grade weekly response papers, and no longer one? YLS:Courses calls some of these classes just "Paper Required". */
 export const weeklyPapers = (html) => split(html).some((s) => !denies(s) && /\bweekly (?:response|reaction|reflection|short|discussion) (?:papers|essays)\b/i.test(s) && !/\b(?:final|longer|research|substantial|term) (?:paper|essay|project)\b/i.test(s));
-/** What the seats of most open classes are worth, in the class window and on the course page. Of 42 open classes of Spring 2027, 34 have this number. */
-export const SEATS_150 = 'Yale lists 150 seats for most open classes, so this is no promise of a place';
 const PLACES = new RegExp(`\\b(?:accept up to|(?:enrollment (?:is |will be )?)?(?:limited|capped) (?:to|at)) ${N} (?:law )?(?:students|participants)\\b`, 'i');
 /** How many students it says it takes, or 0. */
 export const placesIn = (html) => number(PLACES.exec(sure(plain(html)))?.[1] ?? '');

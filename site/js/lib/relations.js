@@ -39,12 +39,9 @@ const names = (l, any) => { const all = l.map((g) => g.title.replace(/(:| [-â€“â
 export const preText = (o, l, D) => { const g = D.group.get(o.g); return `Usually needs ${names(l, g?.preAny)} ${g?.near ? 'before or in the same term' : 'first'}`; };
 /** What a class asks to have been taken before, as every page says it: what it needs, else what it only advises. '' when nothing is missing. */
 export function preNote(o, state, D) {
-  const l = missingPre(o, state, D); if (l.length) return preText(o, l, D); const g = D.group.get(o.g), over = overlap(o, state, D); if (over || !g?.rec) return over;
+  const l = missingPre(o, state, D); if (l.length) return preText(o, l, D); const g = D.group.get(o.g); if (!g?.rec) return '';
   const before = placed(o, state, D, g.recWith), miss = g.rec.filter((x) => D.group.has(x) && !met(x, before, state, D, o.t)).map((x) => D.group.get(x)); return miss.length ? `${names(miss)} ${g.recWith ? 'in the same term' : 'first'} is advised, not required` : '';
 }
-// [course, one the student has, what a description says of the two].
-const PR = 'property-and-regulation', SAME = 'Covers much the same as', FIT = 'federal-income-taxation', OVER = [['property', PR, SAME], [PR, 'property', SAME], [FIT + '-business-and-finance-basics', FIT, 'Not open to those who have taken']];
-const overlap = (o, state, D) => OVER.filter((x) => x[0] === o.g && D.group.has(x[1])).map(([g, other, words]) => { const at = (k) => coursesIn(state, D).find((x) => x.g === k)?.t, t = at(other); return t && t <= (at(g) ?? t) ? `${words} ${D.group.get(other).title}` : ''; })[0] ?? '';
 /** The other half that must be taken in the same term. Several results are alternatives: any one is enough. picks: crns or offerings. */
 export function missingPair(o, picks, D) {
   if (!o.pair?.length) return []; const have = new Set((picks ?? []).map((x) => x?.crn ?? x));

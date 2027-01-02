@@ -255,7 +255,7 @@ const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn
     const o = nextOfferings.find((x) => x.u2 && x.m.length && !x.req.includes('first')), s = await t.open({ state: on([o.crn]), width: 1440, height: 900 }), p = s.page; await s.goto();
     await p.locator('.next-sum button').click(); const pick = p.locator(`[data-f="u${o.crn}"]`); assert.ok(await pick.evaluate((e) => e === document.activeElement)); await pick.selectOption(String(o.u2)); await p.locator('.next-sum button').waitFor({ state: 'detached' });
     await t.nav(p, 'next'); const left = () => p.locator('.crow h2').first().evaluate((e) => e.getBoundingClientRect().left), was = await left(), top = await p.evaluate(() => scrollY); await p.locator('.crow .offer-title').nth(1).click(); await p.locator('dialog.side').waitFor(); assert.equal(await left(), was); assert.ok(Math.abs(await p.evaluate(() => scrollY) - top) <= 1, 'the page does not move');
-    assert.match(await p.locator('.offer-facts li').first().innerText(), /enrolled|No past enrollment/);
+    assert.match(await p.locator('.offer-facts li').first().innerText(), /enrolled|Past enrollment not known/);
   },
   async 'what speaks against a class is said on every page: fall starters only, too many units, another section'(t) {
     const all = data.offerings.filter((o) => o.t === next), second = all.find((o) => o.yl && o.en === 'limited' && data.group.get(o.g).yl?.from === 'fall'), crim = all.filter((o) => o.g === 'criminal-law-and-administration'), a = crim.find((o) => o.en === 'open'), b = crim.find((o) => o.en === 'permission');

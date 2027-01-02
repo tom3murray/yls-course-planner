@@ -61,7 +61,7 @@ test('a name too long for its block loses whole words, and a word too wide for a
 test('what to do next for a class that is not open to all, by the time of year', () => {
   const at = (id) => ({ id, add: ['2027-01-14', '2027-01-26'] }), say = (en, id, how) => nextFor(o({ crn: '1', en }), at(id), how);
   assert.equal(say('open', 'bidding'), ''); assert.equal(say('limited', 'done'), ''); assert.equal(say('limited', 'bidding'), 'Seats are limited, so rank it high when you bid.');
-  assert.equal(say('limited', 'results'), 'Bidding is over. Add it on Yale Hub from January 14 if a seat is free.');
+  assert.equal(say('limited', 'results'), 'Bidding is over. You can add it from January 14 if a seat is free.');
   assert.equal(say('limited', 'unknown'), 'Seats are limited.'); assert.equal(say('clinic', 'unknown', 'Application'), 'Its description says how to apply.');
   assert.equal(say('permission', 'results'), 'Bidding is over. Ask the professor if a place is still free.'); assert.equal(say('permission', 'before'), 'Ask the professor for permission and rank it when you bid.');
   assert.equal(say('clinic', 'bidding', 'Permission and application'), 'Ask the professor for permission, with an application, and rank it when you bid.'); assert.equal(say('clinic', 'adddrop', 'Application'), 'Bidding is over. Ask the clinic if a place is still free.'); assert.equal(say('clinic', 'bidding', 'Ask the clinic'), 'Its description says how to apply.');

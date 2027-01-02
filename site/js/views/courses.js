@@ -7,7 +7,7 @@ import { timesControl, timeWords } from '../components/times.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, offOf, EARLIEST, LATEST } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, countsNot, seasonFor, unitsThen, whenOf, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { lately, MOSTLY, RARELY, ranWords, record, recordOf, runsWords } from '../lib/record.js';
+import { lately, MOSTLY, notIn, RARELY, ranWords, record, recordOf, runsWords } from '../lib/record.js';
 import { unitSpan } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
@@ -99,7 +99,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     DOMAIN,
     ...timeGroups([], 'Past days and times', ', last time'),
     ['when', 'When it has run', 'two', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`]]],
-    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Every or most years', MOSTLY], ['rare', 'Less often, or new', RARELY]]],
+    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Most falls or springs', MOSTLY], ['rare', 'Fewer, or new', RARELY]]],
     ['kind', 'Only black letter (core legal rules)', 'one', [['bl', 'Black letter (our estimate)']]],
     ['size', 'Class size, last time', 'two', sizeOpts],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['paper', 'Paper'], ['cf', 'Credit/fail']]],
@@ -143,7 +143,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const FOOT = next ? { en: 'Open to anyone does not mean that a seat is free.' } : {};
   const resort = () => { if (next) { mineFirst = new Set(mine()); kept.clash = clash = clashing(); } }; // a new list: my own classes stand on top of it
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
-  // "Every or most years" and "Less often" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
+  // "Most falls or springs" and "Fewer, or new" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
   const isOn = (k, v) => (k !== 'reg' ? F[k].includes(v) : v === 'yes' ? F.reg : F.when.includes('rare')), flipped = (k, v) => (k !== 'reg' ? { [k]: flip(F[k], v) } : v === 'yes' ? { reg: !F.reg } : { when: flip(F.when, v) });
   // How many classes each choice has by itself, with the other filters as they are.
   let told = null; const countsOf = (k, opts) => { if (!next) return (told ??= filters().tally(inPart([...new Set([...base, ...found.rows])].filter((x) => !ended(x))), F, !!kept.q.long.trim()))[k]; const l = inPart([...new Set([...(hitsFor(F.q) ?? lines), ...found.rows])]); return Object.fromEntries(opts.map(([v]) => [v, fits(l, { ...F, [k]: v === true ? v : k === 'work' ? [...F.work.filter((x) => (x === 'cf') !== (v === 'cf')), v] : [v] }).length])); };
@@ -224,7 +224,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const metWords = (half) => { const l = lastMet(half), o = l.find((x) => x.m.length && keepsFree(x, offOf(F))) ?? l[0]; return `${o.t === term ? 'Meets' : 'Met'} ${o.m.length ? meets(o.m) : 'at no set time'} in ${termLabel(o.t)}`; };
   // Fall and Spring stand side by side, because a student picks the semester by who teaches it and how many enroll.
   function sideCell(g, s) {
-    const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : 'Not offered')); }
+    const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : notIn(record(g, D)[s]))); }
     const x = whoIn(g, s, D), [a] = x.many ? [] : x.people, b = a && otherOf(x.people), link = (prof) => (phone ? prof.map((p, i) => [sep(i, prof.length), p]) : profLinks({ prof }, D)); // the same answer as in My plan and on the course page. On a phone the whole row opens the record, so a name in it is no link of its own
     const who = x.many ? 'Several professors' : !a ? (half.off.at(-1).prof.length ? '' : 'Professor not known') /* whoever taught it has left: the year and the size alone */ : a.names.length > 2 ? [link([a.names.find((y) => found.who.includes(y)) ?? a.names[0]]), ' and others'] : link(a.names), { t, size } = a ?? x, year = t.slice(0, 4), own = size?.t === t && !size.with; // of a team the one who was searched for
     return cell(cls + (lately(record(g, D)[s]) ? '' : '.is-not'), w(name + ': '), h('span', who), who && h('span.cw.c-comma', ', '), h('small.c-long', own ? sizeSaid(size) : [`In ${year}`, size && `Last count: ${sizeSaid(size)}`].filter(Boolean).join('. ')), h('small.c-brief', size && !size.with ? [size.n, sr(' enrolled'), ` in ${size.when}`] : `in ${year}`), b && h('small.c-long', b.ran > a.ran && b.t !== t ? `${oftenSaid(b)}${b.size ? `, ${sizeSaid(b.size)}` : ''}` : `${b.t === t ? 'Also' : 'Earlier'} ${personSaid(b)}`), offOf(F).length > 0 && h('small.c-met', metWords(half)));
@@ -296,7 +296,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const by = (l) => l.sort((a, b) => a.part - b.part || a.tier - b.tier || (kept.sort.long === 'common' && further(a) - further(b)) || (named ? a.g.title.localeCompare(b.g.title) : big ? most.get(b) - most.get(a) || often(a, b) : fit(b) - fit(a) || often(a, b))); return { yes: by(out.yes), maybe: by(out.maybe) };
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
-    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !aged && !F.at && usualSize(o) == null ? 'No past enrollment, or not comparable' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
+    const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !aged && !F.at && usualSize(o) == null ? 'Past enrollment not known, or not comparable' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
     const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; if (t) out.push(x.tier ? { ...TIERS[x.tier], head: x.tier === 2 && !list.some((y) => y.tier === 1) ? MOSTLY.replace('Ran', 'Classes that ran') : t, n: list.filter((y) => y.tier === x.tier).length } : { head: t }); } out.push(x); } return out; // my own classes are on top, marked by their rows and not by a heading
   };
   // What a search found beyond titles. who: the professors it names. also: classes whose description has the words, read only when few titles do, a moment after the typing stops.

@@ -50,7 +50,7 @@ export async function mount(el, { D, store, params }) {
   }
   ahead(); const again = () => box.isConnected && ahead(); loadSizes().then(again, () => {}); if (now.length) loadDesc(D.next).then(again, () => {}); // how one gets into a clinic is in its description
   el.append(h('div.page.prof-page', back, h('div.prof-top', h('h1', p.name), h('button.btn', { type: 'button', onClick: () => print() }, 'Print')),
-    page && h('p.no-print', h('a', { href: page, target: '_blank', rel: 'noopener' }, 'Profile on law.yale.edu'), ', where most professors give an email address'),
+    page && h('p.no-print', h('a', { href: page, target: '_blank', rel: 'noopener' }, 'Profile on law.yale.edu')),
     box, profEvals(p, D), h('h2', 'Every class since ' + D.terms[0].label), sizesNote(D) && h('p.muted.small', sizesNote(D)), profTable(p, { D }), earlier(p, D, true)));
   return { unmount: subscribe(again) };
 }

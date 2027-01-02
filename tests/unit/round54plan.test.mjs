@@ -21,8 +21,3 @@ test('on paper the line on credit/fail opens with what is left, as on the screen
 test('no card calls a professor probable for a course that is itself only possible', () => {
   let n = 0; for (const g of D.groups) for (const t of ['202703', '202801']) { const line = [cardLine({ g: g.id }, t, D)].flat(3).join(''), may = !g.yl && (P.unsureIn(g.id, t, D, blank()) || P.conflict(g.id, t, null, D, [], blank())?.level === 'off'); if (may) { n++; assert.doesNotMatch(line, /^(Probably|Usually)/, `${g.id} ${t}`); } else assert.doesNotMatch(line, /^If it runs/, `${g.id} ${t}`); } assert.ok(n > 100);
 });
-test('Property and Property and Regulation: each says so of the other, on the later card alone', () => {
-  const [a, b] = ['property', 'property-and-regulation'], note = (g, t, plan) => preNote({ g, t }, make(plan), D);
-  assert.equal(note(a, '202703', { 202603: [{ g: b }] }), 'Covers much the same as Property and Regulation'); assert.equal(note(b, N, { 202703: [{ g: a }] }), 'Covers much the same as Property', 'said before it is added, whichever term the other is in');
-  const both = { 202703: [{ g: a }], 202801: [{ g: b }] }; assert.equal(note(a, '202703', both), ''); assert.equal(note(b, '202801', both), 'Covers much the same as Property'); assert.equal(note(a, '202703', {}), '');
-});

@@ -86,7 +86,7 @@ export function nextFor(o, { id, add }, how = enrollHow(o), own = null) {
   if (own) return `You can still apply, until ${date(own, { month: 'long', day: 'numeric' })}. The description says how.`;
   if (id === 'done' || !['limited', 'permission', 'clinic'].includes(o.en)) return '';
   const early = id === 'before' || id === 'bidding'; if (id === 'unknown') return o.en === 'limited' ? 'Seats are limited.' : 'Its description says how to apply.';
-  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. Add it on Yale Hub ${id === 'adddrop' ? 'now' : add ? `from ${date(add[0], { month: 'long', day: 'numeric' })}` : 'in add/drop'} if a seat is free.`;
+  if (o.en === 'limited') return early ? 'Seats are limited, so rank it high when you bid.' : `Bidding is over. You can add it ${id === 'adddrop' ? 'now' : add ? `from ${date(add[0], { month: 'long', day: 'numeric' })}` : 'in add/drop'} if a seat is free.`;
   if (!early) return `Bidding is over. Ask ${o.en === 'clinic' ? 'the clinic' : 'the professor'} if a place is still free.`;
   const permission = /permission/i.test(how), apply = /application/i.test(how);
   return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';

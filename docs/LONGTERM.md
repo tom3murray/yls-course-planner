@@ -44,7 +44,6 @@ Looked for on January 2, 2027, outside tests, docs and data. Examples in comment
 | `lib/share.js`, and the patterns `20\d\d` | Dates up to the year 2099 count as dates | Right until then |
 | `scripts/degree.mjs` | The Bulletin's year must be from 2020 to 2100 | Right until then |
 | `lib/evalpages.js`, `lib/dates.js`, `scripts/nextterm.mjs`, `scraper/judge.mjs`, `clock.yml` | Days and months of any year, such as February 1, used where Yale's calendar is missing | Right while the school year keeps its shape |
-| `SEATS_150` in `lib/says.js` | Yale lists 150 seats for most open classes | Said only beside a class with exactly 150. Wrong if Yale stops doing so |
 | `scraper/requests.seed.json` | The catalog's requests as of January 1, 2027 | A spare. If Yale's page has changed by then, it no longer helps, and the browser reads |
 | `package.json`, `uses:` in `site.yml` | Versions of Playwright and of GitHub's actions | They stop working one day. Without Playwright the plain requests go on, but new code cannot pass its tests. Without an action nothing is published, and a note says which to renew |
 

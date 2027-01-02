@@ -36,7 +36,7 @@ export async function moveBox() {
   const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: get(), at: changedAt() });
   if (url.length > 60000) return h('p', 'You have too much saved for a link. ', h('a', { href: '#/data/backup' }, 'Download a backup file'), ' and load it on the other device.');
   markCopy('link'); return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
-    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. It is a copy of today. My plan tells you when it is out of date.'));
+    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. It is a copy of today.'));
 }
 let lastName = ''; // the name typed last, until the page is closed, so that a second link does not ask again, and for the head of a printed page (lib/paper.js). It is never saved
 /** Prints the page under the open window. */
@@ -58,7 +58,7 @@ function calendarBox(term, list, store, name) {
       add ? [{ on: add[0], title: `Add/drop opens, ${termLabel(term)}` }, { on: add[1], title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
-    msg.textContent = 'Downloaded. Open the file to add it to Apple Calendar or Outlook. Google Calendar takes it on a computer: Settings, then Import.';
+    msg.textContent = 'Downloaded. Open the file to add it to your calendar.';
   };
   const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
   const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = examList(sat), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));

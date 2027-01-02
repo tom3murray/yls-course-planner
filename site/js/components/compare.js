@@ -6,7 +6,7 @@ import { n, totals, withUnits, waitWords, conflicts, examDays, examList, examSay
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, noSize, sizeWords, fewSeats } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
-import { audit } from '../lib/requirements.js';
+import { audit, RULES } from '../lib/requirements.js';
 import { termsOf, isAway } from '../lib/store.js';
 import { wayOf } from '../lib/catches.js';
 import { eitherWay, mustWrite, paperOf, workLine } from '../lib/exams.js';
@@ -16,9 +16,10 @@ import { nameOf as reqName } from './reqs.js';
 import { nicks, tones } from './week.js';
 import { miniWeek } from './suggest.js';
 
-const and = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`), MIN = 12, MAX = 16;
-/** Units against the 12 to 16 of a term, in words. '' when they fit. */
+const and = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
+/** Units against what a term may have, in words. '' when they fit. */
 export function unitNote({ lo, hi, count }) {
+  const { min: MIN, max: MAX } = RULES;
   if (!count) return '';
   if (hi < MIN) return `${n(MIN - hi, 'unit')} short of the minimum of ${MIN}`;
   if (lo > MAX) return `${n(lo - MAX, 'unit')} over the maximum of ${MAX}`;
