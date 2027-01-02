@@ -1,5 +1,5 @@
 // Short histories: several reads on different days, each an event that once led to a false fact, or to a true one refused forever.
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict'; import { writeFile } from 'node:fs/promises';
 import { world, copy, T } from './world.mjs';
 const S = (x) => x.STR_CourseInfoForCourseDetailForStudentWB, C = (x) => S(x).Course, DAY = 864e5, now = (x) => S(x).Term.Code === T;
 const off = (r, crn, t = T) => r.core.offerings.find((o) => o.t === t && o.crn === crn), count = (r, f, t = T) => r.core.offerings.filter((o) => o.t === t && f(o)).length;
@@ -234,6 +234,16 @@ export const EVENTS = {
   },
   'the Honors limit is settled after add/drop': async (w) => {
     await day(w, 0, copy()); const two = A.filter((c) => c.honors === 2).slice(0, 2).map((c) => c.crn), r = await day(w, 1, copy(), rows((x) => { if (two.includes(String(C(x).CRN))) C(x).HonorsIndicator = true; })); assert.deepEqual(two.map((n) => off(r, n).hl), [1, 1]); return 'as on Yale\'s own page';
+  },
+  'a term that never gets exam dates': async (w) => {
+    const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
+    for (const t of [0, 40]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, needs).exn, undefined); }
+    for (const t of [95, 118]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, 'exams'); assert.match(r.outcome.detail, /without a date/); assert.equal(off(r, needs).exn, 1); } return 'reported from a month before the exams, and the page says so';
+  },
+  'the exams of the running term cannot be read for weeks': async (w) => {
+    await day(w, 0, copy()); await day(w, 30, copy()); const r = await day(w, 45, copy(), { exams: false }); assert.equal(r.outcome.cause, 'exams'); assert.equal(off(r, copy()[T].exams.find((e) => e.start > '2000').crn).exo, undefined); // the page of the coming term has its own line
+    const d = copy(); d['202703'] = { term: '202703', label: 'Fall 2027', exams: [], courses: copy()['202603'].courses.map((c) => ({ ...c, crn: String(+c.crn + 40000) })) }; const gone = copy(); gone['202703'] = d['202703']; delete gone[T]; let q; for (const t of [88, 89, 97, 98]) q = await day(w, t, t < 90 ? d : gone);
+    assert.equal(q.core.next, '202703'); assert.ok(q.outcome.cause, JSON.stringify(q.outcome)); assert.match(JSON.stringify(q.outcome), /Spring 2027/); assert.ok(q.core.offerings.some((o) => o.t === T && o.exo), 'dated'); return 'reported, and the dates carry their age';
   },
 };
 /** Returns [[name, null or the error, what happened]]. */

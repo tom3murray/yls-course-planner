@@ -10,6 +10,7 @@ import { mendTerm, mendExam, enrollOf, evalOf, collapsed, forget, inWords, SAID 
 import { relate, signs } from './relations.mjs';
 import { lastGood } from './lastgood.mjs';
 import { say } from '../scraper/causes.mjs';
+import { examDays, hasBegun } from '../scraper/judge.mjs';
 import { termLabel } from '../site/js/lib/format.js';
 import { publishedChanges } from './changes.mjs';
 import { chooseNext } from './nextterm.mjs';
@@ -68,6 +69,8 @@ for (const r of raws) {
   const exam = (e) => ({ k: e.kind, d: clean(e.desc), s: e.start, ...(e.end > e.start ? { e: e.end } : {}), ...(realTime(e.time) ? { at: mins(e.time) } : {}), ...(+e.hours ? { h: +e.hours } : {}) });
   const also = (e) => (Array.isArray(e.also) ? e.also : []).map((x) => mendExam({ ...x, crn: e.crn })).filter((x) => x?.start > '2000').map((x) => { const { s, at = null, ...rest } = exam(x); return [s, at, rest]; }); // earlier exams of the class: [day, minute, the rest]. examsOf() in site/js/lib/schedule.js reads them
   const ex = new Map(r.exams.map((e) => [e.crn, e])), desc = {}; if (r.term >= terms.at(-1).code) { notes.push(...r.notes.map((x) => `${r.label}: ${x}`)); left.push(...r.aside.map((x) => `${r.label}: ${x}`)); }
+  // With exams a month away, a class without a date is no longer one whose date may still come. And dates of this term that were not read for a week are old.
+  const [examFrom, examTo] = examDays(r.term, calendar), near = yale <= examTo && Date.parse(examFrom) - today < 30 * 864e5, readAt = status.parts?.terms?.[r.term]?.exams, stale = yale <= examTo && r.term < raws.at(-1).term && hasBegun(r.term, today) && today - Date.parse(readAt) > 7 * 864e5 ? readAt.slice(0, 10) : null;
   for (const c of r.courses.filter(listed)) {
     const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = people(c.instructors), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
     const o = {
@@ -79,6 +82,7 @@ for (const r of raws) {
       ...(c.hidden ? { hid: 1 } : {}), ...(Array.isArray(c.was) && c.was.length ? { was: c.was.map(String).filter((n) => /^\d{3,12}$/.test(n)) } : {}), ...(c.wlOpen ? { wl: 1 } : {}), ...(Array.isArray(c.differs) && c.differs.length ? { dif: c.differs.filter((x) => typeof x === 'string') } : {}), // facts that the catalog now gives differently, and that the reader does not believe yet
       ...(e && e.start > '2000' ? { ex: { ...exam(e), ...(also(e).length ? { also: also(e) } : {}) } } : clean(e?.desc) ? { exu: clean(e.desc) } : {}),
     };
+    if (/exam/i.test(c.evalType)) { if (!o.ex && near) o.exn = 1; if (o.ex && stale) o.exo = stale; }
     offerings.push(o); desc[c.crn] = c.desc ?? '';
     if (!groups.has(g)) groups.set(g, { id: g, title: '', offered: [] });
     const G = groups.get(g); G.title = splitOf(c.title, c.instructors)?.title ?? baseTitle(c.title); G.offered.push(o.id);

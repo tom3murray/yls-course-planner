@@ -236,6 +236,18 @@ export function examsIn(code, list, stored = []) {
 }
 /** Has a term begun? Before that its list can be taken down again. */
 export const hasBegun = (code, now) => new Date(now).toISOString().slice(0, 10) >= `${code.slice(0, 4)}-${{ '01': '01-10', '02': '05-15', '03': '08-20' }[code.slice(4)]}`;
+/** The exam period of a term, by Yale's calendar or else by what is usual: [first day, last day]. */
+export const examDays = (code, cal) => { const e = cal?.terms?.[code]?.exams; return Array.isArray(e) && /^\d{4}-\d\d-\d\d$/.test(e[0]) && e[1] >= e[0] ? e : code.endsWith('03') ? [`${code.slice(0, 4)}-12-08`, `${code.slice(0, 4)}-12-22`] : [`${code.slice(0, 4)}-04-28`, `${code.slice(0, 4)}-05-14`]; };
+/**
+ * What is wrong with the exam dates of a term, whatever its last read said: with exams a month away, most classes that end in one need a date (in eight terms,
+ * 84% to 100% had one), and the dates of a running term must not be a week old. null: nothing. part: what the status file says of the term.
+ */
+export function examsLate(r, part, cal, now) {
+  const [from, to] = examDays(r.term, cal), day = new Date(now).toISOString().slice(0, 10), stale = (at) => !(now - Date.parse(at) < 7 * 864e5); if (r.term.endsWith('02') || day > to) return null;
+  const need = r.courses.filter((c) => listed(c) && /exam/i.test(c.evalType)), dated = new Set((r.exams ?? []).filter((e) => e.start > '2000').map((e) => e.crn)), none = need.filter((c) => !dated.has(c.crn));
+  if (Date.parse(from) - now < 30 * 864e5 && need.length >= 5 && none.length > need.length * 0.5) return `exams begin on ${from}, and ${none.length} of the ${need.length} classes that have one are without a date`;
+  return hasBegun(r.term, now) && need.length && stale(part?.exams) ? `the exam dates of this running term were last read ${part?.exams?.slice(0, 10) ?? 'never'}` : null;
+}
 /** Is a term over? Its record is history then. */
 export const isOver = (code, now) => new Date(now).toISOString().slice(0, 7) >= ({ '01': `${code.slice(0, 4)}-07`, '02': `${code.slice(0, 4)}-10`, '03': `${+code.slice(0, 4) + 1}-02` }[code.slice(4)] ?? '9999');
 const nameOf = (c) => c.crn + '|' + clean(c.title);
