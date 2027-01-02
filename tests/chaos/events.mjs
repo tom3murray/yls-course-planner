@@ -245,6 +245,25 @@ export const EVENTS = {
     const d = copy(); d['202703'] = { term: '202703', label: 'Fall 2027', exams: [], courses: copy()['202603'].courses.map((c) => ({ ...c, crn: String(+c.crn + 40000) })) }; const gone = copy(); gone['202703'] = d['202703']; delete gone[T]; let q; for (const t of [88, 89, 97, 98]) q = await day(w, t, t < 90 ? d : gone);
     assert.equal(q.core.next, '202703'); assert.ok(q.outcome.cause, JSON.stringify(q.outcome)); assert.match(JSON.stringify(q.outcome), /Spring 2027/); assert.ok(q.core.offerings.some((o) => o.t === T && o.exo), 'dated'); return 'reported, and the dates carry their age';
   },
+  'a title loses its last letters, and a description its end': async (w) => {
+    const [x, y] = [A.find((c) => / \w{8,}$/.test(c.title)), A.filter((c) => c.desc.length > 50).at(-1)], d = copy(), set = (n, v) => Object.assign(d[T].courses.find((c) => c.crn === n), v); await day(w, 0, copy()); set(y.crn, { desc: y.desc.replace(/<[^>]*>/g, '').slice(0, 42).replace(/\W+\w*$/, '') }); set(x.crn, { title: x.title.slice(0, -4) });
+    const r = await day(w, 1, d); assert.equal(off(r, x.crn).title, x.title); assert.deepEqual(off(r, x.crn).dif, ['name']); assert.deepEqual(off(r, y.crn).dif, ['description']); assert.equal(r.outcome.cause, 'field'); await day(w, 5, d);
+    const z = await day(w, 9, d); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(off(z, x.crn).title, d[T].courses.find((c) => c.crn === x.crn).title); assert.equal(off(z, y.crn).dif, undefined); return 'marked for a week, and then believed';
+  },
+  'a few classes trade their times, requirements or units, and a default type fills the blanks': async (w) => {
+    const some = A.filter((c) => c.reqs.length || c.uHi > 0).slice(0, 9).map((c) => +c.crn), turn = (get, set) => ({ rows: (l) => { const mine = l.filter((x) => now(x) && some.includes(+C(x).CRN)), v = mine.map((x) => structuredClone(get(x))); mine.forEach((x, i) => set(x, v[(i + 1) % v.length])); return l; } }), see = async () => JSON.stringify((await w.json(`data/raw/${T}.json`)).courses.map(({ crn, meets, reqs, uLo, uHi, evalType }) => [crn, meets, reqs, uLo, uHi, evalType]));
+    await day(w, 0, copy()); const was = await see(); let n = 1;
+    for (const f of [turn((x) => S(x).STR_MeetingInfoList, (x, v) => { S(x).STR_MeetingInfoList = v; }), turn((x) => S(x).RequirementsList, (x, v) => { S(x).RequirementsList = v; }), turn((x) => [C(x).LowUnits_New, C(x).HighUnits_New], (x, v) => { [C(x).LowUnits_New, C(x).HighUnits_New] = v; }), rows((x) => { if (+C(x).CRN % 5) S(x).ExamType = { Id: 1, Label: 'Paper Required' }; })]) {
+      const r = await day(w, n++, copy(), { ...f }); assert.equal(r.outcome.cause, 'field', String(n)); assert.equal(await see(), was, String(n)); } return 'none is believed at first';
+  },
+  'the times of all classes are shuffled': async (w) => {
+    const d = copy(), l = d[T].courses.filter((c) => c.meets.length), m = l.map((c) => c.meets); let s = 7; for (let i = m.length - 1; i; i--) { s = (s * 48271) % 2147483647; const j = s % (i + 1); [m[i], m[j]] = [m[j], m[i]]; } l.forEach((c, i) => { c.meets = m[i]; }); await day(w, 0, copy());
+    for (const t of [1, 2.5, 5]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, 'field'); for (const c of A.slice(0, 40)) assert.deepEqual(off(r, c.crn).m.length, c.meets.length); } return 'not believed for a week';
+  },
+  'a class is deferred, and one has a status nobody knows': async (w) => {
+    await day(w, 0, copy()); const f = { lists: { ScreenDataSetDropdown_Registrar_GetCourseStatus: { 1: 'Recently Canceled', 2: 'Published', 3: 'Inactive', 4: 'New', 5: 'Deferred', 6: 'Floating' } }, ...rows((x) => { if (String(C(x).CRN) === A[0].crn) C(x).CourseStatusId = 5; if (String(C(x).CRN) === A[1].crn) C(x).CourseStatusId = 6; }) };
+    const r = await day(w, 1, copy(), f); assert.equal(off(r, A[0].crn), undefined); assert.deepEqual(off(r, A[1].crn).dif, ['status']); assert.equal(r.outcome.cause, 'meaning'); return 'the first is off the list, the second is marked';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {
