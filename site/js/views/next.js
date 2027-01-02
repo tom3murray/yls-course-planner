@@ -1,7 +1,7 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, mountIn, announce, styled } from '../lib/dom.js';
 import { andList, brief, termLabel } from '../lib/format.js';
-import { RANGE, n, unitLine, waitWords, clashPairs, examDays, totals, withUnits } from '../lib/schedule.js';
+import { RANGE, lostLine, lostTitle, n, unitLine, waitWords, clashPairs, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll, loadDesc } from '../lib/data.js';
 import { sizesNote } from '../lib/sizes.js';
 import { yearAsk } from '../lib/dates.js';
@@ -56,11 +56,11 @@ export function mount(el, { D, store }) {
       many && ['Rename', versions('rename')],
       many ? [`Delete ${label()}`, versions('remove'), 'next-clear'] : full && ['Clear', versions('clear'), 'next-clear']].filter(Boolean);
   });
-  const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
+  const goneTitle = (crn) => gone.get(crn) ?? lostTitle(crn, term, store.get(), D); // a class that has left the catalog
   let allBad = false, fresh, asks = ''; // fresh: the list of the server at this moment (lib/uptodate.js), asked once for each class that is missing here: it may be newer than an open page
   function problems(mine, lost, paper) { // only what is wrong and can be fixed here
     const s = store.get(), rows = asLines(mine, D), out = [], add = (text, label, fn, key, soft) => out.push(h('li' + (soft ? '.is-soft' : ''), icon('warn'), h('p', text, label && [' ', h('button.btn.link', { type: 'button', 'data-f': key, onClick: fn }, label)])));
-    for (const c of lost) fresh?.has(c) === false ? add(`${goneTitle(c)} is no longer in the YLS catalog.`, 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c) : add(`${fresh?.get(c) ?? goneTitle(c)} is not in the list on this page, which may be old.`, 'Reload', () => location.reload(), 'gone' + c);
+    for (const c of lost) fresh?.has(c) === false ? add(lostLine(c, goneTitle(c), fresh), 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c) : add(lostLine(c, goneTitle(c), fresh), 'Reload', () => location.reload(), 'gone' + c);
     for (const o of mine) { const was = s.sched[term]?.other?.[o.crn]; if (!was || D.group.get(was)?.id === o.g) continue; const t = D.group.get(was)?.title; // the school gave the number to another course
       add(`Class ${o.crn} is now ${o.title}. ${t ? `It was ${t}` : 'It had another title'} when you chose it.`, 'Remove it', () => drop(o.crn, o.title), 'other' + o.crn); out.at(-1).lastChild.append(' ', h('button.btn.link', { type: 'button', onClick: () => store.update('schedule', (y) => { delete y.sched[term].other[o.crn]; }) }, 'Keep it')); }
     const say = ({ title: t }) => (mine.some((x) => x.title !== t && x.title.startsWith(brief(t))) ? t : brief(t)); // two with one short name have their full titles

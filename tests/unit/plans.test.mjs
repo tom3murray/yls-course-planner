@@ -26,9 +26,18 @@ test('a repeat on purpose stays when versions are switched, and one that an olde
   begin({ sched: { [N]: { active: 0, list: [{ name: 'A', picks: [tax.crn] }] } } }); S.update('plan', (s) => { s.plan[F] = [{ g: TAX }]; }); V.addPlan(); V.setActivePlan(0); assert.deepEqual(ids(F), [TAX]);
   begin({ sched: { [N]: { active: 0, list: [{ name: 'A', picks: [tax.crn] }] } }, plans: { active: 0, list: [{ name: 'My plan', plan: null }, { name: 'Shared plan', plan: { [F]: [{ g: TAX }] } }] } }); V.setActivePlan(1); assert.deepEqual(ids(F), []);
 });
-test('a new name keeps Undo working, one plan left alone is "My plan", and there is a limit', () => {
+test('a new name keeps Undo working, one plan left alone keeps its name, and there is a limit', () => {
   begin(); const u1 = S.update('plan', (s) => { s.plan[F] = [{ g: 'evidence' }]; }); V.renamePlan(0, ' Tax '); V.addPlan(); u1(); assert.deepEqual(S.plansOf().list.map((p) => [p.name, p.plan[F]?.length ?? 0]), [['Tax', 0], ['Plan B', 1]]);
-  V.removePlan(0); assert.deepEqual(S.plansOf().list.map((p) => [p.name, p.plan[F].length]), [['My plan', 1]]); for (let i = 1; i < S.MAX_PLANS; i++) assert.ok(V.addPlan()); assert.equal(V.addPlan(), null); assert.equal(new Set(S.plansOf().list.map((p) => p.id)).size, S.MAX_PLANS);
+  V.removePlan(0); assert.deepEqual(S.plansOf().list.map((p) => [p.name, p.plan[F].length]), [['Plan B', 1]]); for (let i = 1; i < S.MAX_PLANS; i++) assert.ok(V.addPlan()); assert.equal(V.addPlan(), null); assert.equal(new Set(S.plansOf().list.map((p) => p.id)).size, S.MAX_PLANS);
+});
+test('a name is never given twice, nor changed by what happens to another version', () => {
+  const names = () => S.plansOf().list.map((p) => p.name); begin(); V.addPlan(); V.addPlan(); V.removePlan(1); assert.deepEqual(names(), ['My plan', 'Plan C']); V.addPlan(); assert.deepEqual(names(), ['My plan', 'Plan C', 'Plan B']);
+  V.renamePlan(1, 'Clerkship'); V.removePlan(2); V.removePlan(0); assert.deepEqual(names(), ['Clerkship'], 'the student chose it'); V.addPlan(); assert.deepEqual(names(), ['Clerkship', 'Plan B']);
+});
+test('the same plan copied twice is there once, and one that was changed since stays beside the new copy', () => {
+  const copy = () => V.addPlan('Ana’s plan', (s, setWant) => { for (const t of Object.keys(s.plan)) if (t > N) delete s.plan[t]; s.plan[F] = [{ g: 'antitrust' }]; setWant(); P.editRoom(s, D, (l) => { l.push({ g: 'evidence', season: 'fall' }); }); }), names = () => S.plansOf().list.map((p) => p.name);
+  begin({ plan: { [F]: [{ g: 'administrative-law' }] } }); copy(); V.setActivePlan(0); const undo = copy(); assert.deepEqual([names(), S.plansOf().active, ids(F), room()], [['My plan', 'Ana’s plan'], 1, ['antitrust'], ['evidence']]); undo(); assert.deepEqual([names(), S.plansOf().active, ids(F)], [['My plan', 'Ana’s plan'], 0, ['administrative-law']]);
+  V.setActivePlan(1); S.update('plan', (s) => { s.plan[F].push({ g: 'bankruptcy' }); }); V.setActivePlan(0); copy(); assert.deepEqual(names(), ['My plan', 'Ana’s plan', 'Ana’s plan 2']);
 });
 test('a backup carries every version with its list, and looking at another version is not a change', () => {
   begin({ interest: { evidence: 'want' } }); V.addPlan(); S.update('plan', (s) => { s.plan[F] = [P.leaveRoom(s, 'evidence', D)]; }); const sum = sumOf(S.get()); V.setActivePlan(0); assert.equal(sumOf(S.get()), sum);

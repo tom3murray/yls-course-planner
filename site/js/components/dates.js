@@ -37,6 +37,8 @@ export function saveDates({ D, store }, { visits, ...p }) {
 
 /** " But you need 1 more term at the Law School to graduate.", when these dates hold too few of the six terms. */
 export const tooFewTerms = (state, D) => { const i = audit(state, D).items.find((x) => x.id === 'terms'), n = i?.status === 'short' ? i.need - i.have - i.planned : 0; return n > 0 ? ` But you need ${n} more ${n === 1 ? 'term' : 'terms'} at the Law School to graduate.` : ''; };
+/** What new dates do to the day the first paper is due. was, now: the item writingdeadline of audit(), or null. Nothing when that day has passed: My plan says so. */
+export const paperMoved = (was, now, joint) => (was && now && !now.passed && was.due !== now.due ? ` Your first paper is now due by ${now.due}, before you register for ${termLabel(now.pen)}, your ${joint ? 'fourth term here' : 'next-to-last term'}.` : '');
 const FIVE = RULES.terms - 1; // at the Law School, for a joint degree
 const at = (t) => +t.slice(0, 4) * 2 + t.endsWith('03');
 const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4) - 1 + '03');
@@ -99,7 +101,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     const visits = joint ? undefined : [...there].filter((t) => t > start && t <= grad).sort(), anew = (visits ?? []).filter((t) => !P.isVisit(store.get(), t));
     const mine = () => P.roomOf(store.get(), D).filter((e, _, l) => !P.isTucked(e, l, D)).map((e) => P.clinicName(P.titleOf(e, D))), had = mine(), paper = () => { const i = !first && audit(store.get(), D).items.find((x) => x.id === 'writingdeadline'); return i && i.status !== 'done' ? i : null; }, due = paper();
     close(); const undo = saveDates({ D, store }, { start, grad, joint, transfer, away: left, credit: c, visits, ...(joint && spare && { solo: spare }) }), moved = mine().filter((x) => !had.includes(x)), now = paper();
-    const few = tooFewTerms(store.get(), D), kept = `${moved.length ? ` ${andList(moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more`] : moved)} ${moved.length > 1 ? 'are' : 'is'} now in ${P.ROOM}.` : ''}${few ? few : due && now && due.due !== now.due ? ` Your first paper is now due by ${now.due}, before you register for ${termLabel(now.pen)}, your ${joint ? 'fourth term here' : 'next-to-last term'}.` : ''}`;
+    const few = tooFewTerms(store.get(), D), kept = `${moved.length ? ` ${andList(moved.length > 3 ? [...moved.slice(0, 2), `${moved.length - 2} more`] : moved)} ${moved.length > 1 ? 'are' : 'is'} now in ${P.ROOM}.` : ''}${few ? few : paperMoved(due, now, joint)}`;
     toast(first ? `Your plan: ${termLabel(start)} to ${termLabel(grad)}.${few}` : fresh.length && !joint ? `${andList(fresh.map(termLabel))} ${fresh.length > 1 ? 'are' : 'is'} left empty, and you graduate in ${termLabel(grad)}.${kept}` : anew.length ? `${andList(anew.map(termLabel))} ${anew.length > 1 ? 'are' : 'is'} at another law school, if the dean agrees.${kept}` : `Dates saved.${kept}`, { label: 'Undo', onClick: undo }); onDone?.();
   } }, cards, h('div.dates-kind', check('I transferred to YLS from another law school', transfer, (on) => {
     const i = classCards(!on).findIndex((x) => x.start === start); transfer = on; spare = null; if (on) credit.open = true;

@@ -38,19 +38,23 @@ function bring(s, i) { // puts plan i on screen
 }
 /** The student as they would be with plan i on screen. Nothing is saved. For Compare. */
 export function withPlan(i) { const s = structuredClone(get()); sync(s); if (i !== s.plans.active) { putAway(s); bring(s, i); } return s; }
-/** A copy of the plan on screen, which takes its place there. fill(s): changes it at once, such as to a classmate's plan. Returns Undo, or null when there is no room. */
+/** What is a version's own, as text: its terms from next semester on, its "Want to take" and its dates. */
+const ownText = (x, next) => { const sorted = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v), { interest, room, season, dates } = x.want ?? {}; return JSON.stringify([Object.entries(x.plan ?? {}).filter(([t, l]) => t >= next && l.length).sort(), interest, room, season, dates], sorted); };
+/** A copy of the plan on screen, which takes its place there. fill(s): changes it at once, such as to a classmate's plan. One that was copied before and has not changed since is not there twice: the new copy takes its place and its name. Returns Undo, or null when there is no room. */
 export function addPlan(name, fill) {
   if (plansOf().list.length >= MAX_PLANS) return null;
   return update('plans', (s) => {
-    sync(s); const l = s.plans.list, n = freeName(planName(name) || `Plan ${'ABCDEF'[l.length]}`, l); putAway(s);
+    sync(s); const l = s.plans.list, n = freeName(planName(name) || [...'BCDEF'].map((x) => `Plan ${x}`).find((x) => !l.some((y) => y.name === x)) || 'Plan B', l); putAway(s);
     l.push({ id: freeName(n, l, 'id'), name: n, plan: structuredClone(s.plan) }); s.plans.active = l.length - 1; s.plan = l.at(-1).plan;
-    if (fill) { const was = new Map(); fill(s, (want) => setWant(s, want)); once(s, was, laterOf(s), 'plans'); }
+    if (fill) { const was = new Map(); fill(s, (want) => setWant(s, want)); once(s, was, laterOf(s), 'plans');
+      const mine = l.at(-1), next = catalog()?.next ?? '', text = ownText({ plan: s.plan, want: { ...wantNow(s), dates: datesOf(s) } }, next), i = l.findIndex((x) => x !== mine && ownText(x, next) === text);
+      if (i >= 0) { const [{ id, name: old }] = l.splice(i, 1); Object.assign(mine, { id, name: old }); s.plans.active = l.length - 1; } }
   });
 }
 export const setActivePlan = (i) => update('plans', (s) => { sync(s); if (!s.plans.list[i] || i === s.plans.active) return; putAway(s); bring(s, i); });
 export const renamePlan = (i, name) => update('plans', (s) => { sync(s); const l = s.plans.list; if (l[i] && planName(name)) l[i].name = freeName(planName(name), l.filter((_, k) => k !== i)); });
-/** The last plan cannot be removed. One that is left alone is simply "My plan" again. */
+/** The last plan cannot be removed. One that is left alone keeps its name, which shows again beside the next version. */
 export const removePlan = (i) => update('plans', (s) => {
   sync(s); const p = s.plans, l = p.list; if (!l[i] || l.length < 2) return;
-  if (p.active === i) bring(s, i ? i - 1 : 1); l.splice(i, 1); if (p.active > i) p.active--; if (l.length < 2) l[0].name = 'My plan';
+  if (p.active === i) bring(s, i ? i - 1 : 1); l.splice(i, 1); if (p.active > i) p.active--;
 });

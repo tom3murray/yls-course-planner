@@ -143,9 +143,8 @@
   "It was {}.",
   "Moved to another time",
   "New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.",
-  "No class was {}{} since {}.",
+  "No class was {}{} {}.",
   "Nothing has changed in {} so far.",
-  "Nothing {} has changed since {}",
   "Take {} in {}",
   "We send no email. A number on the “Catalog changes” tab means news for you{}.",
   "When YLS adds, cancels or changes a {} class, it is listed here. Your own classes come first.",
@@ -158,6 +157,9 @@
   "no longer says in its description",
   "worker and immigrant rights",
   "your {} schedule",
+  "{} changed {}",
+  "{} change{} {} {}",
+  "{} has changed since {}",
   "{}, not in {} so far"
  ],
  "Courses next term": [
@@ -343,7 +345,6 @@
   "{} and {}",
   "{} and {} {}",
   "{} and {} {}.",
-  "{} change{} {} since {}",
   "{} enrolled in {}",
   "{} exam or paper",
   "{} for {}{}",
@@ -661,13 +662,14 @@
   ", and an earlier one {}{}{}",
   ", and short papers",
   ", with an application,",
-  "Added to {}, {}",
-  "Added {} to {}, now {} units{}.",
+  "Added to {}, now {}",
+  "Added {} to {}, now {}.",
+  "Added, now {}. {}",
   "Added, seminar and fieldwork.{}",
-  "Added. It is taken together with its {}.",
   "Ask the professor for permission{}",
   "Bidding is over. You can add it {} if a seat is free.",
   "How many units?",
+  "It is taken together with its {}.",
   "Its description says how to apply.",
   "Moved here from {} in your plan.",
   "Seats are limited, so rank it high when you bid.",
@@ -677,10 +679,8 @@
   "The details did not load. Check your connection, then reload the page.",
   "We have no date. Check YLS:Courses",
   "You can take {} for {} to {} units.",
-  "now {} units{}",
   "{} (as of {}, so check YLS:Courses)",
   "{} and rank it when you bid.",
-  "{} is now with {}.{}",
   "{} is taken together with one of these.",
   "{} removed, seminar and fieldwork{}",
   "{}, so ask the {} first."
@@ -704,7 +704,7 @@
   "You wrote “{}”",
   "Your past classes",
   "Your professor for",
-  "{}{} added to your plan."
+  "{} added to your plan."
  ],
  "not seen by the test: components/planback.js": [
   "Back to My plan"

@@ -11,6 +11,7 @@ import { hopeable } from '../lib/profhist.js';
 import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
 import { paperOf } from '../lib/exams.js';
+import { lostLine, lostTitle } from '../lib/schedule.js';
 import { worksOfTerm } from '../lib/usual.js';
 import { keptLine, tidily } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
@@ -291,6 +292,9 @@ export function mount(el, { D, store }) {
         toast(yes ? `${t} is in your ${name} classes.` : `${t} is off your plan for ${name}.`, { label: 'Undo', undo: true, onClick: undo, ...(keep && { more: { label: `Keep in ${P.ROOM}`, onClick: () => P.addToWant(e.g) } }) }); focusKey(`${term}|ask${i}`) || focusKey(`${term}|ask0`) || focusKey(`${term}|add`) || page.querySelector('h1').focus(); };
       return h('li', h('span', t, (wait || none || lost) && h('span.muted.small', wait ? 'Waitlisted' : lost ? P.LOST : P.notListed(term))), btn('', 'Yes', say(true), { 'data-f': `${term}|ask${i}`, 'aria-label': `Yes, ${t}` }), btn('', 'No', say(false), { 'aria-label': `No, not ${t}` })); })))];
   }
+  // A class on next semester's schedule that has left the catalog has no card, so it is named, in the words of the Schedule page. news: what the server lists now, and the titles of what was canceled, asked for once there is such a class.
+  let news = null; const lostPicks = () => (P.isHere(S(), D.next) ? store.picksOf(D.next).filter((c) => !D.offering.has(`${D.next}-${c}`)) : []), lostOnes = (l) => lostPicks().filter((c) => !l.some((e) => e.crn === c)).map((c) => lostLine(c, news?.titles.get(c) ?? lostTitle(c, D.next, S(), D), news?.fresh));
+  const askLost = () => { if (lostPicks().length) Promise.all([import('../lib/uptodate.js').then((m) => m.newest(D.next)).catch(() => null), import('../lib/changes.js').then((m) => m.loadChanges()).catch(() => [])]).then(([fresh, l]) => { news = { fresh, titles: new Map(l.filter((e) => e.t === D.next && e.crn && e.title).map((e) => [String(e.crn), e.title])) }; if (page.isConnected) render(); }); };
   function column(term, all, warns, step, { paper, rest, goal = aim(null, []) } = {}) { // step: the term whose button is the filled one, because it comes first. paper: the date by which a paper must be done to register for it. goal: the units an open term should reach. rest: the units missing in such terms are all that the plan lacks
     const l = all.plan[term] ?? [], ph = P.phase(term, D), name = termLabel(term), first = firstTerm(term), lo = P.totalUnits(l, term, D), hi = P.maxUnits(l, term, D), head = (...x) => h('header', h('h3', name), x);
     const away_ = (what) => btn('.link.plan-add.no-print', 'Change', () => openDates({ D, store, preset: { leave: '' } }), { 'data-f': term + '|away', 'aria-label': `Change ${name}, ${what}` });
@@ -301,7 +305,7 @@ export function mount(el, { D, store }) {
     const open_ = asking(term), now = P.isRunning(term, D), shut = ph !== 'taken' && addOver(term), done = shut && termOver(term); // shut: nothing can be added to a term we still plan. done: it is over as well, and our list is behind. Neither is asked to hold more, only to be right. running: the site plans the next term already, and this one is not over
     const want = ph === 'future' ? goal : aim(null, []), need = !first && l.length > 0 && hi < P.LOW, // next semester is held to the rule, as on its schedule
       over = ph !== 'taken' && !first && lo > P.HIGH, low = ph === 'taken' && need;
-    const msgs = [...warns.map((w) => w.text ?? w).filter((w) => !/\d-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w) && !(ph !== 'future' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats, and what the second term needs stands first among the requirements
+    const msgs = [...(ph === 'next' ? lostOnes(l) : []), ...warns.map((w) => w.text ?? w).filter((w) => !/\d-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w) && !(ph !== 'future' && /second term needs/.test(w)))].filter(Boolean); // each course says so itself when it repeats, and what the second term needs stands first among the requirements
     const ask = either(term); if (ph === 'taken' && (now || open_ || lo !== hi || (ask && l.length)) && !offered.has(term)) { offered.add(term); opened.add(term); } // a choice of units is waiting there
     const adds = shut ? (done ? 'Add what I took' : l.length ? 'Add a class I am taking' : 'Add what I am taking') : 'Add a course', props = (label) => ({ 'data-f': term + '|add', 'aria-label': `${label} ${name}` });
     return h('section.plan-term.' + ph + (seasonOf(term) === 'spring' ? '.spring' : ''), { 'data-term': term, 'data-empty': !l.length, 'data-open': ph !== 'taken' || opened.has(term), 'aria-label': name },
@@ -402,7 +406,7 @@ export function mount(el, { D, store }) {
     if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start] && P.requiredOf(start).length) || boards(S()).length)) tidily((s) => { if (P.requiredOf(start).length) s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && page.isConnected && page.querySelector('[data-drag]')) render(); }).catch(() => {});
   loadDesc(D.next).then(() => page.isConnected && render(), () => {}); // how one gets into a clinic is in its description
-  tidy(); render(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left
+  tidy(); render(); askLost(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left
   const unkeep = keepUndo(D), came = cameFor(); if (came) setTimeout(() => { const i = list(ROOM).findIndex((e) => e.g === came), x = named(`${ROOM}|${i}`) ?? page.querySelector('.plan-room h2'); if (!x) return; x.scrollIntoView({ block: 'center' }); x.focus({ preventScroll: true }); }, 80); // from a message that names the list
   if (cameBack()) setTimeout(() => { if (page.isConnected) { const x = named(D.next + '|add'); x?.focus({ preventScroll: true }); x?.closest('.plan-term').scrollIntoView({ block: 'nearest' }); } }, 80); // from the schedule, back to the term one left
   return { unmount() { off(); removeEventListener('undo-noted', offerUndo); unkeep(); more.off(); undrag(); closeDlg?.(); }, refresh: render };

@@ -210,6 +210,20 @@ export default {
       await s.page.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.ok(!(await stateOf(s.page)).plan['202501']?.length);
     }
   },
+  async 'the same list pasted twice adds nothing, and says so'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202403', grad: next } } }), p = s.page, dlg = p.getByRole('dialog'); let was;
+    for (const said of ['2 classes added to your plan.', 'Your plan already has all of these.']) {
+      await s.goto('plan'); await p.locator('[data-f="202501|add"]').click(); await dlg.getByRole('button', { name: 'Paste a list or transcript' }).click(); await dlg.getByLabel('Your past classes').fill('Spring 2025\nEvidence\nFall 2025\nCorporate Taxation'); await dlg.getByRole('button', { name: 'Find my classes' }).click(); await dlg.getByRole('button', { name: 'Add 2 classes' }).click();
+      await p.locator('.toast', { hasText: said }).waitFor(); const now = (await stateOf(p)).plan; if (was) assert.deepEqual(now, was); was = now;
+    }
+  },
+  async 'a class with a choice of units that comes from a later term: the message and its Undo come after the question'(t) {
+    const o = data.byTerm.get(next).find((x) => x.u2 && !x.pair?.length && !x.hid && !data.group.get(x.g).yl && data.byTerm.get(next).filter((y) => y.g === x.g).length === 1), later = String(+next.slice(0, 4) + 1) + '03'; if (!o) return;
+    for (const answer of ['Decide later', 'Close', new RegExp(`^${o.u} unit`)]) {
+      const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { [later]: [{ g: o.g }] } } }), p = s.page; await s.goto('next'); await p.getByRole('searchbox').fill(o.title); await p.getByRole('button', { name: /^Add .* to my schedule/ }).first().click();
+      await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: answer }).click(); const toast = p.locator('.toast', { hasText: /^Moved here from / }); await toast.waitFor(); await toast.getByRole('button', { name: 'Undo' }).click(); const x = await stateOf(p); assert.deepEqual([x.plan[later].map((e) => e.g), x.sched[next]?.list[0].picks ?? []], [[o.g], []]); await s.close();
+    }
+  },
   async 'a wrong first answer about the year is one press to take back, or to change later'(t) {
     const s = await t.open(); await s.goto('plan'); const year = (n) => s.page.getByRole('button', { name: new RegExp('^' + n) }); await year('3L').click(); assert.equal(await s.page.locator('.toast:visible').count(), 0, 'the page shows the years, and its own Undo'); await s.page.locator('.plan-undo').click(); await s.page.getByRole('heading', { name: 'What year of law school are you in now?' }).waitFor(); assert.equal((await stateOf(s.page)).profile.start, null);
     await year('3L').click(); await s.page.getByRole('button', { name: 'Torts', exact: true }).click(); await s.page.getByRole('button', { name: 'Change my year' }).click(); await s.page.getByRole('dialog').locator('.dates-card').nth(1).click(); await s.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await closed(s.page);

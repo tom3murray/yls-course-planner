@@ -100,6 +100,10 @@ export function freeDays(list) {
 }
 
 export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
+/** The one sentence for a class on a schedule that is not in the list, on Schedule and in My plan. fresh: newest() of lib/uptodate.js, what the server lists at this moment, as an open page may be old. */
+export const lostLine = (crn, title, fresh) => (fresh?.has(crn) === false ? `${title} is no longer in the YLS catalog.` : `${fresh?.get(crn) ?? title} is not in the list on this page, which may be old.`);
+/** What such a class was called: its course, which the store keeps beside the number. */
+export const lostTitle = (crn, t, s, D) => D.group.get(s.sched[t]?.g?.[crn] ?? s.plan[t]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`;
 /** ", 3 of them waitlisted", right after a number of units. '' when every class is sure. */
 export const waitWords = ({ lo, hi, waitLo, waitHi }) => (!waitHi ? '' : waitLo === lo && waitHi === hi ? ', all waitlisted' : `, ${waitLo === waitHi ? waitLo : `${waitLo} to ${waitHi}`} of them waitlisted`);
 /** The units of a schedule in words. What the catalog does not state is not counted, and said. */

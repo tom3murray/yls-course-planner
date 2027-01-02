@@ -11,6 +11,10 @@ test('updates stop: nothing for a week, then the date, then out of date on every
   for (const day of ['2027-06-01', '2029-02-01', '2037-01-01']) { const x = at('2027-02-01', day); assert.ok(x.every); assert.equal(said(x), 'This site is out of date. Its newest classes are Spring 2027, last read on February 1, 2027. See YLS:Courses for current ones.'); }
   assert.ok(at('2026-09-10', '2026-10-30', undefined, '202603').every, 'it is the time of bidding for the semester after it, and this list does not know it'); assert.ok(!at('2026-09-10', '2026-10-01', undefined, '202603').every);
 });
+test('a quiet week in June, after the semester, proves nothing: the site gives the date of its list until bidding begins', () => {
+  for (const [read, day] of [['2027-06-02', '2027-06-10'], ['2027-06-10', '2027-06-24'], ['2027-05-20', '2027-06-05']]) { const x = at(read, day); assert.match(said(x), /^This course list is from /, day); assert.ok(!x.every); }
+  assert.ok(at('2027-06-10', '2027-06-26').every, 'bidding for the fall has usually begun since'); assert.ok(!at('2027-06-28', '2027-07-08').every, 'it had begun when the list was read'); assert.ok(at('2027-06-28', '2027-07-30').every);
+});
 test('a month without a reading: it also says where to tell somebody, by itself', () => {
   assert.ok(!at('2027-02-01', '2027-03-02').tell); assert.ok(at('2027-02-01', '2027-03-03').tell); assert.ok(at('2027-02-01', '2029-01-01').tell); assert.ok(at('', '2027-02-10').tell); assert.ok(!at('2027-06-01', '2027-06-01').tell);
 });
