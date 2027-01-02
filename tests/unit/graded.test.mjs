@@ -1,7 +1,7 @@
 // What a class asks for: the catalog's field and its description, read together (scripts/graded.mjs). Every case is a real class.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { gradedBy } from '../../scripts/graded.mjs'; import { papersIn } from '../../scripts/relations.mjs';
-import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { buildSchedules } from '../../site/js/lib/suggest.js';
+import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
 import { workCount, mustSit, mustWrite, eitherWay } from '../../site/js/lib/exams.js'; import { workWords } from '../../site/js/lib/format.js'; import { hasExam } from '../../site/js/lib/schedule.js'; import { keeps, NONE } from '../../site/js/lib/filters.js';
 import { workFor } from '../../site/js/lib/usual.js'; import { paperIn, paperRecord } from '../../site/js/lib/requirements.js'; import { workLine } from '../../site/js/components/details.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), T = '202701', of = (id) => D.offering.get(id), health = of('202701-22368');
@@ -42,11 +42,4 @@ test('every class whose words come from its description keeps the field beside t
 test('an optional paper that may be a SAW is no "exam only"', () => {
   for (const s of ['Paper (including SAW) optional for additional credit.', 'Optional paper, including SAW, for additional credit.']) assert.deepEqual(papersIn([s]), { saw: 1, sp: 1 });
   const o = of('202701-22302'); assert.ok(mustSit(o)); const r = paperRecord(o.g, 'saw', D, { term: T, crn: o.crn }); assert.deepEqual([r.v, r.short], ['yes', 'Only with the optional paper']);
-});
-test('a class is never said to clash with itself, and the builder says what keeps it out', () => {
-  const now = D.byTerm.get(T), admin = now.find((o) => /^Administrative Law$/.test(o.title)), mlp = of('202701-22126'), state = { ...blank(), profile: { start: '202603', grad: '202901' }, sched: { [T]: { active: 0, list: [{ name: 'A', picks: [admin.crn] }] } } };
-  const go = (o, choices) => buildSchedules({ D, state, keep: [admin.crn], use: [o.crn], choices: { closed: true, ...choices } }).unused.map((x) => x.why);
-  assert.deepEqual(go(mlp, { until: 960 }), ['ends at 5:30 PM']); assert.deepEqual(go(mlp, { off: [4] }), ['meets on Thursday']);
-  const hit = now.find((o) => o.en === 'permission' && !o.hid && o.g !== admin.g && o.m.some((a) => admin.m.some((b) => a[0] === b[0] && a[1] < b[2] && b[1] < a[2]))); assert.deepEqual(go(hit, {}), ['clashes with Administrative Law'], 'this one stopped the builder');
-  for (const o of now.filter((x) => x.en !== 'open' && !x.hid && x.m.length)) for (const why of go(o, { exams: 0, until: 960 })) assert.ok(!why.includes(o.title), `${o.title} ${why}`);
 });

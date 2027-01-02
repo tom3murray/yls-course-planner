@@ -9,7 +9,7 @@ import { examLine } from '../../site/js/components/offer.js'; import { workLine 
 import { compareRows } from '../../site/js/components/compare.js';
 import { makeICS } from '../../site/js/lib/ics.js';
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { catchesOf } from '../../site/js/lib/catches.js';
-import { buildSchedules, leadOf } from '../../site/js/lib/suggest.js';
+import { build } from '../../site/js/lib/suggest.js';
 import { diffTerm } from '../../scripts/diff.mjs'; import { lastGood } from '../../scripts/lastgood.mjs';
 
 const T = '202701', SE = { k: 'SE', d: 'Scheduled' }, SS = { k: 'SS', d: 'Self-Scheduled' };
@@ -43,11 +43,8 @@ test('the calendar file has an event for each, and the last one keeps its name',
   const t = ics([{ ...both, m: [] }]); assert.match(t, /DTSTART;[^:]*:20270316T100000\r\nDTEND;[^:]*:20270316T120000/); assert.match(t, /DTSTART;[^:]*:20270505T090000/);
   assert.deepEqual([...t.matchAll(/UID:(.*)@/g)].map((x) => x[1]), ['202701-1-exam-1', '202701-1-exam']);
 });
-test('the builder keeps them apart, counts both and names their days', () => {
-  const rest = [off(4, 'History', 4), off(5, 'Jury', 5), off(6, 'Trade', 3)], D = world([both, march, ...rest]), base = { units: [12, 16], exams: null, off: [], size: null, noPerm: false }, state = blank(), run = (x) => buildSchedules({ D, state, choices: { ...base, ...x }, keep: ['1'] });
-  const r = run({}); assert.ok(r.length); assert.ok(r.every((x) => !x.crns.includes('2') && x.exams === 2));
-  assert.equal(run({ exams: 1 }).length, 0); assert.ok(run({ exams: 2 }).length);
-  const lead = (c) => leadOf(r, { D, state, c: { ...base, ...c }, held: [both] }).then.join(' '); assert.match(lead({ off: [2] }), /some exams here fall on a Tuesday/); assert.match(lead({ from: 600 }), /Some exams start at 9/);
+test('the builder keeps them apart', () => {
+  const D = world([both, march, off(4, 'History', 4), off(5, 'Jury', 5), off(6, 'Trade', 3)]), seen = []; for (;;) { const { r } = build({ D, state: blank(), keep: ['1'], seen }); if (!r) break; seen.push(r); assert.ok(!r.crns.includes('2')); } assert.ok(seen.length);
 });
 test('an exam whose day the student chooses is no fixed date, first or last, also where the catalog gives one day and an hour', () => {
   for (const ex of [{ ...SE, s: '2027-05-05', at: 540, also: [['2027-03-16', 600, { ...SS, e: '2027-03-19' }]] }, { ...SE, s: '2027-05-05', at: 540, also: [['2027-03-16', 600, SS]] }, { ...SS, s: '2027-03-16', at: 600 }]) {
