@@ -16,7 +16,7 @@ const seasonOf = (t) => ({ '01': 'spring', '03': 'fall' })[t.slice(4)] ?? 'summe
 export const label = (t) => `${{ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[t.slice(4)]} ${t.slice(0, 4)}`;
 
 // ---- which classes are one course: the title without what changes from year to year, then the tables
-const plainTitle = (title) => tidy(title).replace(/^\[the\] */i, 'The ').replace(/: *(group|section) +\w+$/i, '').replace(/^(the )?(?:rdg\.? ?grp\.?|reading group) *[:–—-] */i, 'Reading Group: ').replace(/^The +(?=[A-Z])/, '');
+const plainTitle = (title) => tidy(title).replace(/^\[the\] */i, 'The ').replace(/: *(group|section) +\w+$/i, '').replace(/^(the )?(?:rdg\.? ?grp\.?|reading group) *[:–—-] */i, 'Reading Group: ').replace(/^The +(?=[A-Z])/, '').replace(/^(seminar in private law) *:.*/i, '$1'); // the last: another subtitle each year
 const letters = (s) => tidy(s).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replace(/&/g, ' and ').replace(/['’.]/g, '').split(/[^a-z0-9]+/).filter(Boolean).join('-');
 const CUT = 90; // the tables hold ids of at most this length
 export const shortKey = (title) => letters(plainTitle(title)).slice(0, CUT);

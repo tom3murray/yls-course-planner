@@ -1,5 +1,6 @@
 // The two halves of a clinic, its seminar and its fieldwork, and how one gets into it. The first page needs this much of
 // lib/filters.js and lib/relations.js, which pass it on and load later. One whose halves are taken together is one line of the list.
+import { denies, spares } from './denies.js';
 const wholes = new WeakMap();
 /** The other half of a class next term: the fieldwork of a seminar, or the seminar of a fieldwork. Null unless the catalog ties exactly these two to each other. */
 export function otherHalf(o, D) {
@@ -16,7 +17,7 @@ export function wholeOf(o, D) {
 }
 /** How one gets into a clinic, by its description. */
 export function howIn(html) {
-  const t = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' '), perm = /permission of (the )?instructors?\b(?! (is|are) not)/i.test(t), app = /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(t);
+  const l = String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ').split(/(?<=[.!?;])\s/), perm = l.some((s) => /permission of (the )?instructors?\b/i.test(s) && !denies(s)), app = l.some((s) => /\b(submit|upload|provide)\b[^.]{0,140}\b(statement|paragraph|resume|résumé|CV)\b/i.test(s) && !spares(s));
   return perm ? `Needs the professor’s permission${app ? ' and an application' : ''}` : app ? 'Needs an application' : 'Ask the clinic how to enroll';
 }
 /** The other half that must be taken in the same term. Several results are alternatives: any one is enough. picks: crns or offerings. */

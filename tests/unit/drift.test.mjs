@@ -36,7 +36,7 @@ test('Compare plans shows a term that has begun when one version holds something
 });
 test('a row of the record says its window', () => {
   const t = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', X], D = site(X, [...t.map((c, i) => O(c, '10009' + i, 'every')), O('202503', '10005', 'once')]); on('2027-01-10');
-  assert.equal(runsWords(D.group.get('every'), D), 'Every fall (4 of the last 4), every spring (4 of the last 4)'); for (const g of D.groups) assert.doesNotMatch(runsWords(g, D), /\(\d of \d\)/); assert.equal(counted(D.group.get('once').record.spring), 'Did not run in the 2 springs since it began');
+  assert.equal(runsWords(D.group.get('every'), D), 'Every fall (4 of the last 4), every spring (4 of the last 4)'); for (const g of D.groups) assert.doesNotMatch(runsWords(g, D), /\(\d of \d\)/); assert.equal(counted(D.group.get('once').record.spring), 'Did not run in the 2 springs since first listed here');
 });
 test('a new section of a course already taken is no news of the schedule; a moved exam of the running term is', () => {
   const D = site(Y, [O(X, '10001', 'taken'), O(Y, '10002', 'mine'), O(Y, '10007', 'taken')]), s = me({ sched: { [X]: { ...sched('10001'), done: 1 }, [Y]: sched('10002') }, plan: { [X]: [{ g: 'taken', crn: '10001' }] }, interest: { taken: 'want' } }), e = (t, crn, g, kind, field) => ({ t, crn, g, kind, field }); on('2027-07-01'); const why = matcher(s, D);

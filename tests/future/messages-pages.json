@@ -127,7 +127,7 @@
   "Not offered in the last four years",
   "Professor not known",
   "Ran every or most years",
-  "Ran less often, or too new to tell",
+  "Ran less often, or newly listed",
   "When it has run",
   "With {} and others",
   "before it was split",
@@ -405,7 +405,6 @@
   ", including this one",
   ", or join its waitlist",
   ", then add it{}.{}",
-  ", with {}",
   "Also with {}, {}",
   "At most 40% get Honors",
   "At most 40% get Honors if more than 15 enroll{}",
@@ -419,7 +418,7 @@
   "Credit/fail: you pass or fail, without a grade",
   "Enrolled last time",
   "Find another class at this time",
-  "First listed in {}",
+  "First listed here in {}",
   "Look for free seats on YLS:Courses.",
   "No limit on Honors",
   "Open in YLS:Courses",
@@ -449,16 +448,15 @@
   "on your {}",
   "the last {} {}{}",
   "the last {}{}",
-  "the {} {} since it began",
+  "the {} {} since first listed here",
   "{} earlier on the course page",
-  "{} enrolled last time ({}{})",
-  "{} enrolled when {} last taught it ({})",
-  "{} since it began",
+  "{} enrolled in {}{}",
+  "{} since first listed here",
   "{} {} on your list.",
   "{}, on {}{}",
   "{}no limit on Honors",
   "{}{} in all",
-  "{}{} since it began"
+  "{}{} since first listed here"
  ],
  "the window of a course": [
   "For {}: {}.{}",
@@ -925,8 +923,8 @@
  "not seen by the test: lib/honors.js": [
   "40% if over 15 enroll",
   "Limit may have changed",
-  "No limit on Honors, because 15 or fewer enrolled",
   "The limit on Honors began in Fall 2025",
+  "Usually no limit on Honors, because 15 or fewer enrolled",
   "Yale has changed what it says about the limit on Honors, so check YLS:Courses"
  ],
  "not seen by the test: lib/ics.js": [
@@ -1004,8 +1002,8 @@
  "not seen by the test: lib/record.js": [
   "Did not run in the one {} on record",
   "No class on record",
-  "No {}{} since it began",
-  "Ran in its one {} so far",
+  "No {}{} since first listed here",
+  "Ran in the one {} since first listed here",
   "Ran in the one {} on record"
  ],
  "not seen by the test: lib/relations.js": [
@@ -1257,7 +1255,7 @@
   "Fits my schedule",
   "How often, in the last 4 years",
   "Kind of course",
-  "Less often, or new",
+  "Less often, or newly listed",
   "Listed for {}",
   "Mentioned in the description",
   "No class fits",

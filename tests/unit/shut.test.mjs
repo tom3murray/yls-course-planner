@@ -29,10 +29,10 @@ test('a planned course that no term has any more: one word on the card, in the c
   const e = { g: 'a-course-of-long-ago' }, s = me(2, 42, 2, { [X]: [e] }); await onDay(OPEN, () => {
     assert.deepEqual(cardNotes(e, X, s, D).map((n) => n.text), [LOST]); assert.deepEqual(dependsOn(e, X, s, D), { k: 'no', text: LOST }); assert.match(line(s), /is no longer in the catalog\. Remove it in My plan\./); assert.doesNotMatch(line(s), /Choose a section/); })();
 });
-test('"since it began" says "on record" where a term in between has no list', () => {
+test('"since first listed here" says "on record" where a term in between has no list', () => {
   const at = (...t) => indexCore({ next: t.at(-1), checkedAt: '2999-01-01', terms: t.map((code) => ({ code, label: code })), profs: [], offerings: t.flatMap((c) => ['all', ...(c === '202503' || c === '202603' ? ['young'] : [])].map((g) => ({ id: `${c}-${g}`, t: c, crn: g, g, title: g, prof: [], u: 3, req: [], m: [] }))), groups: ['all', 'young'].map((id) => ({ id, title: id, offered: t.filter((c) => id === 'all' || c === '202503' || c === '202603').map((c) => `${c}-${id}`) })) });
   const say = (d) => noneSince(record(d.group.get('young'), d), 'spring', d), T = ['202303', '202401', '202403', '202501', '202503'];
-  assert.equal(say(at(...T, '202603')), 'No spring on record since it began', 'Spring 2026 is missing'); assert.equal(say(at(...T)), 'No spring since it began', 'none has come yet');
+  assert.equal(say(at(...T, '202603')), 'No spring on record since first listed here', 'Spring 2026 is missing'); assert.equal(say(at(...T)), 'No spring since first listed here', 'none has come yet');
   const d = at(...T, '202603'), u = unsureIn('young', '202701', d, blank()); if (u) { assert.match(u.short, /on record/); assert.match(u.long, /our record has no spring since/); }
 });
 test('who writes the paper has no exam: no clash, no two in a day, and the other class can still be added', () => {

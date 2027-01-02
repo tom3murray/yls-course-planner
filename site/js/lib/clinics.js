@@ -15,7 +15,7 @@ const read = new WeakMap();
 function limits(o, html) { // -> {only: [years], first: [years]}
   const had = read.get(o); if (had?.html === html) return had;
   const text = sure(plain(html)), years = (m) => (/year|\dL/i.test(m) ? yearsIn(m) : []), only = ONLY.exec(text), first = [...text.matchAll(RANK)].filter((m) => !m[1]).map((m) => years(m[2])).find((l) => l.length) ?? [];
-  const open = only ? years(only[2]) : [], r = { html, only: /^open to/i.test(only?.[1]) && open.includes(1) ? [] : open, first }; // "open to first-year students" shuts nobody out
+  const more = only ? text.slice(only.index + only[0].length).split(/[.!?;]\s/)[0] : '', said = only ? years(only[2]) : [], open = /\b(?:above|up|later|beyond|others?)\b/i.test(more) || yearsIn(more.replace(/\b(?:preference|priority)\b.*/i, '')).some((y) => !said.includes(y)) ? [] : said, r = { html, only: /^open to/i.test(only?.[1]) && open.includes(1) ? [] : open, first }; // "open to first-year students" shuts nobody out, and neither does one that goes on "and above" or with another year
   read.set(o, r); return r;
 }
 const named = (l) => `${l.map((n, i) => ORDER[n - 1] + (i < l.length - 1 ? '-' : '-year')).join(' and ')} students`;

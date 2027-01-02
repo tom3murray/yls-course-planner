@@ -1,7 +1,7 @@
 // One course: when can I take it, and with whom? Its one record has a row for each school year, every class in it with all its facts, with what it comes to on top.
 // Beside it is what one can do, under it what the course is about.
 import { h, icon, mountIn, toast } from '../lib/dom.js';
-import { inMap, andList, meets, units, termLabel, seasonOf, workWords, catalogURL } from '../lib/format.js';
+import { GRADE, inMap, andList, meets, units, termLabel, seasonOf, workWords, catalogURL } from '../lib/format.js';
 import { backLink } from '../components/back.js';
 import { courseEvals } from '../components/evals.js';
 import { historyGrid } from '../components/history.js';
@@ -38,7 +38,7 @@ const list = (l) => l.map((x, i) => [i ? (i === l.length - 1 ? ' and ' : ', ') :
 /** What a past class says of Honors, beside what the course says (usualOf): nothing where the two are the same. */
 export function honorsFact(o, D, usual) {
   const size = sizeOf(o, D), w = honorsWords(o, size), limited = /^(Probably )?at most 40%.*Honors$/i.test(usual.honors);
-  return w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? `graded${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && !noLimit(usual.honors) && `${w === 'None' || size?.n != null ? '' : 'usually '}no limit on Honors`;
+  return w === 'Credit/fail' ? usual.honors !== w && 'credit/fail' : usual.mixed ? o.gm > 0 && `${GRADE[o.gm].toLowerCase()}${w === '40%' ? ', at most 40% get Honors' : ''}` : w === '40%' ? !limited && 'at most 40% get Honors' : /^(None|Usually none)$/.test(w) && !noLimit(usual.honors) && `${w === 'None' || size?.n != null ? '' : 'usually '}no limit on Honors`;
 }
 /** What a past class was: when it met, always, and then only what was not as usual (usualOf in components/coursepane.js), which the page says once under the record: units, exam or paper, how one enrolled, seats, the limit on Honors.
  *  The limit began in Fall 2025, so an older class says nothing of it. */

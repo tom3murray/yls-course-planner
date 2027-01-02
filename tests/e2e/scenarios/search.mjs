@@ -55,7 +55,7 @@ export default {
   async 'filters: credit/fail and what ran less often are choices of a group, and a link keeps them'(t) {
     for (const [view, width] of [['next', 1280], ['courses', 390]]) {
       const s = await t.open({ state: mine, width, height: 844 }), p = s.page; await s.goto(view); await p.getByRole('button', { name: 'Filters', exact: true }).click(); const cf = p.getByRole('button', { name: /^Credit\/fail/ }), n = /\d+/.exec(await cf.innerText())[0]; await cf.click(); await p.waitForFunction((x) => document.querySelector('.ckinds .cnum').textContent === x, n);
-      if (view === 'courses') { const reg = p.getByRole('button', { name: /^Every or most years/ }); await reg.click(); await p.getByRole('button', { name: /^Less often, or new/ }).click(); assert.equal(await reg.getAttribute('aria-pressed'), 'false', 'one or the other'); await p.locator('.cdone').click(); }
+      if (view === 'courses') { const reg = p.getByRole('button', { name: /^Every or most years/ }); await reg.click(); await p.getByRole('button', { name: /^Less often, or newly listed/ }).click(); assert.equal(await reg.getAttribute('aria-pressed'), 'false', 'one or the other'); await p.locator('.cdone').click(); }
       await p.waitForTimeout(200); assert.match(p.url(), view === 'next' ? /work=cf/ : /when=rare.*work=cf|work=cf.*when=rare/); await p.reload(); await t.ready(p); const rows = await p.locator('article.crow').allTextContents(); assert.ok(rows.length > 3); for (const x of rows) assert.match(x, /credit\/fail/i); assert.deepEqual(s.problems, []); await s.close();
     }
   },

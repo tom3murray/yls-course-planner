@@ -22,7 +22,7 @@ test('titles of one clinic share a key', () => {
 test('how often a course has run is a few words with their count, for both semesters', () => {
   const of = (...ts) => runsWords({ off: ts.map((t) => ({ t })) }, D);
   assert.deepEqual([of(...falls), of(...codes), of('202303', '202401', '202501', '202601'), of(...falls, '202401', '202501'), of('202503', '202603'), of('202403'), of()],
-    ['Every fall (4 of the last 4)', 'Every fall (4 of the last 4), every spring (4 of the last 4)', 'Not in the last 3 falls (1 of the last 4), most springs (3 of the last 4)', 'Every fall (4 of the last 4), not in the last 2 springs (2 of the last 4)', 'Every fall so far (2 of 2 since it began)', 'Not in the last 2 falls (1 of the last 4)', 'No class on record']);
+    ['Every fall (4 of the last 4)', 'Every fall (4 of the last 4), every spring (4 of the last 4)', 'Not in the last 3 falls (1 of the last 4), most springs (3 of the last 4)', 'Every fall (4 of the last 4), not in the last 2 springs (2 of the last 4)', 'Every fall so far (2 of 2 since first listed here)', 'Not in the last 2 falls (1 of the last 4)', 'No class on record']);
 });
 const wanted = (...room) => { const s = want(...room); return wantedFor(s, D, audit(s, D).items); }, up = (i, ...room) => linedUp(wanted(...room), i);
 test('what is chosen is told in one line, with what is still needed', () => {
@@ -53,7 +53,7 @@ test('the summary counts every line once', () => {
 });
 test('regular means every or most falls, or springs, or three of the last four years', () => {
   const of = (...ts) => makeRecord({ off: ts.map((t) => ({ t })) }, D).regular;
-  assert.equal(of('202401', '202503', '202701'), true, 'three of the last four years, whichever semester'); assert.equal(of('202401', '202503'), false, 'two of them'); assert.equal(of('202303', '202401', '202601'), false, 'twice in one year is one year'); assert.equal(of('202503', '202603'), true, 'both falls since it began'); assert.equal(of('202303', '202403', '202503'), true); assert.equal(of('202601'), false); assert.equal(of('202603'), false, 'new');
+  assert.equal(of('202401', '202503', '202701'), true, 'three of the last four years, whichever semester'); assert.equal(of('202401', '202503'), false, 'two of them'); assert.equal(of('202303', '202401', '202601'), false, 'twice in one year is one year'); assert.equal(of('202503', '202603'), true, 'both falls since first listed here'); assert.equal(of('202303', '202403', '202503'), true); assert.equal(of('202601'), false); assert.equal(of('202603'), false, 'new');
 });
 test('suggestions: what the degree still needs rises as the terms run out, and an advanced, one-unit or permission course waits', () => {
   const mk = (title, x) => { const id = title.toLowerCase(); return { g: { id, title, off: falls.map((t) => ({ t, g: id, title, u: 3, cap: 60, prof: ['Ann Bell'], req: [], en: 'open', ...x })) } }; };

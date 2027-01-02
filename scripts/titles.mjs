@@ -7,7 +7,8 @@ export function baseTitle(title) {
     .replace(/^\[The\]\s*/i, 'The ')
     .replace(/:\s*(Group|Section)\s+([A-Z]|\d{1,2}|[IVX]+)$/i, '')
     .replace(/^(?:The\s+)?(?:Rdg\.?\s?Grp\.?|Reading\s+Group)\s*[:–—-]\s*/i, 'Reading Group: ')
-    .replace(/^The\s+(?=[A-Z])/, '');
+    .replace(/^The\s+(?=[A-Z])/, '')
+    .replace(/^(Seminar in Private Law)\s*:.*$/i, '$1'); // one course with a new subtitle each year
 }
 // Ids have at most 90 letters. A longer one ends in a mark of the whole text, or two long titles that begin alike would be one course.
 // The ones below are from before that rule and keep the id that saved plans know. The list never grows.
@@ -67,6 +68,9 @@ export const ALIASES = {
   'reading-group-ghpp-reading-group': 'reading-group-green-haven-prison-project-perspectives-on-current-issues-in-law-and-policy',
   'reading-group-asian-pacific-americans': 'reading-group-apas-and-the-law',
   'intellectual-property-the-law-and-political-economy-of-scientific-and-cultural-production': 'intellectual-property',
+  'seminar-in-private-law-globalization-and-deglobalization-at-the-nexus-of-public-and-privat': 'seminar-in-private-law',
+  'seminar-in-private-law-private-law-coordination-and-growth': 'seminar-in-private-law',
+  'seminar-in-private-law-private-law-as-creator-and-destroyer-of-community': 'seminar-in-private-law',
   'rule-of-law-clinic-fieldwork': 'rule-of-law-clinic',
   'role-of-the-modern-general-counsel': 'critical-role-of-the-general-counsel',
   'reading-group-asian-pacific-americans-and-the-law-identity-community-movements': 'reading-group-apas-and-the-law',
