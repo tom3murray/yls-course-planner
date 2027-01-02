@@ -60,4 +60,4 @@ You may simply leave it running. It says by itself how old its facts are. To sto
 2. Write in the first lines of `README.md` that it is no longer updated, and since when.
 3. Leave the repository, the account and **Settings**, **Pages** as they are.
 
-What students see: after a week, a line with the date of the list. Once the semester is over, or bidding for the next one begins, a box on every page: "This site is out of date", with a link to YLS:Courses. Their plans still open. If you delete the site, they lose them.
+What students see: after a week, a line with the date of the list. Once bidding for the next semester begins, or the semester is over and a month passed, a box on every page: "This site is out of date", with a link to YLS:Courses. Their plans still open. If you delete the site, they lose them.

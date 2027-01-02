@@ -34,10 +34,10 @@ export function openPaste({ term, terms, D, store, search, open, secText, back }
       outside && h('p.muted.small', 'Transfer credit goes under Change my year, at the top of My plan.'),
       h('div.plan-pickfoot', btn('', 'Start over', ask), h('span.grow'), add)); h2.focus({ preventScroll: true }); body.closest('dialog')?.scrollTo?.(0, 0);
     function save() {
-      const undo = store.update('plan', (st) => { for (const t of new Set([...on].map((x) => x.term))) N.edit(st, t, D, (l) => { for (const x of on) { if (x.term !== t) continue;
-        let e = l.find((y) => y.g === x.g); if (!e) l.push(e = { ...P.makeEntry(x.g, t, D) }); if (x.crn) e.crn = x.crn; // what stands there already is filled in, never doubled
+      let fresh = 0; const undo = store.update('plan', (st) => { for (const t of new Set([...on].map((x) => x.term))) N.edit(st, t, D, (l) => { for (const x of on) { if (x.term !== t) continue;
+        let e = l.find((y) => y.g === x.g); if (!e) { fresh++; l.push(e = { ...P.makeEntry(x.g, t, D) }); } if (x.crn) e.crn = x.crn; // what stands there already is filled in, never doubled
         const o = P.offeringOf(e, t, D), u = P.unitsOf(e, t, D); if (x.u && (o?.u2 || u.lo !== u.hi) && x.u >= u.lo && x.u <= u.hi) e.u = x.u; } }); });
-      close(); toast(`${count(on.size)[0].toUpperCase()}${count(on.size).slice(1)} added to your plan.`, { label: 'Undo', onClick: undo });
+      close(); toast(fresh ? `${count(fresh)} added to your plan.` : 'Your plan already has all of these.', undo.was && { label: 'Undo', onClick: undo });
     }
   }
   close = open('Paste your past classes', body); ask(); return close;

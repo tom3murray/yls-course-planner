@@ -24,10 +24,14 @@ export function whyWords(e, why, s, D) {
   if (why === 'pick') { const all = shownScheds(e.t, s).filter((i) => picksOf(e.t, i, s).length); return all.length > 1 ? all.filter((i) => picksOf(e.t, i, s).includes(String(e.crn))).map((i) => schedLabel(e.t, i, s)).join(', ') || 'On your schedule' : 'On your schedule'; }
   const at = why === 'plan' && whereIn(s, D)(e.g); return at?.term ? `In your plan for ${termLabel(at.term)}` : `On your list “${ROOM}”`;
 }
-/** The answer on top: did anything change for the student, and since when? has: watched(). mine: [why] of each change that is theirs. */
-export function answer(has, mine, since) {
+/** The day the course list was last read, in words, once that is over a day ago, else ''. Nothing on the page speaks for the time after it. */
+export const readTo = (at, now = clock()) => (now - Date.parse(at) > 864e5 ? dayOf(at) : '');
+const span = (since, until) => (!until ? `since ${since}` : until === since ? `on ${since}` : `from ${since} to ${until}`);
+/** The answer on top: did anything change for the student, and since when? has: watched(). mine: [why] of each change that is theirs. until: readTo(). */
+export function answer(has, mine, since, until = '') {
   const at = (sched, plan, wait) => [sched && `on your ${has.scheds > 1 ? 'schedules' : 'schedule'}`, wait && 'on your waitlist', plan && 'in your plan'].filter(Boolean).join(mine.length ? ' and ' : ' or '), here = mine.filter((w) => /pick|section/.test(w)).length, wait = mine.filter((w) => w === 'wait').length;
-  return mine.length ? `${mine.length} change${mine.length > 1 ? 's' : ''} ${at(here, here + wait < mine.length, wait)} since ${since}` : `Nothing ${at(has.classes.length, has.plan.length + has.absent.length)} has changed since ${since}`;
+  const nothing = () => `Nothing ${at(has.classes.length, has.plan.length + has.absent.length)}`;
+  return mine.length ? `${mine.length} change${mine.length > 1 ? 's' : ''} ${at(here, here + wait < mine.length, wait)} ${span(since, until)}` : until ? `${nothing()} changed ${span(since, until)}` : `${nothing()} has changed since ${since}`;
 }
 
 /** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked.
@@ -48,9 +52,9 @@ export const courseHref = (e, D) => (e.g && D.group.has(e.g) ? '#/course/' + enc
 /** The day of a change at the school, whatever the student's own clock says: "December 21", with the year once that is not plain. */
 export const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', ...(Date.now() - Date.parse(iso) > 300 * 864e5 && { year: 'numeric' }) });
 /** What did not happen: "No class was canceled or added since December 10." '' when all of it did. */
-export function quiet(all) {
+export function quiet(all, until = '') {
   const l = [['removed', 'canceled'], ['added', 'added'], ['meets', 'moved to another time']].flatMap(([k, w]) => (all.some((e) => kindOf(e) === k) ? [] : [w]));
-  return l.length ? `No class was ${l.length > 1 ? `${l.slice(0, -1).join(', ')} or ` : ''}${l.at(-1)} since ${dayOf(all.at(-1).at)}.` : '';
+  return l.length ? `No class was ${l.length > 1 ? `${l.slice(0, -1).join(', ')} or ` : ''}${l.at(-1)} ${span(dayOf(all.at(-1).at), until)}.` : '';
 }
 /** Everyone else's changes in one line: "1 canceled, 2 new, 5 changes of professor". */
 export function inShort(l) {
