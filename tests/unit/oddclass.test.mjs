@@ -6,20 +6,21 @@ import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { mendTerm } from '../../scripts/facts.mjs';
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), at = { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', BUILD_DAY: '2027-01-01' };
+const root = fileURLToPath(new URL('../../', import.meta.url)), from = join(root, 'tests/fixtures/data'), // frozen: a new term must not fail a test
+  at = { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', BUILD_DAY: '2027-01-01' };
 const node = (file, env) => new Promise((done) => execFile(process.execPath, [join(root, file)], { env: { ...at, ...env }, maxBuffer: 1e8 }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
-const json = async (f) => JSON.parse(await readFile(f, 'utf8')), files = (await readdir(join(root, 'data/raw'))).filter((f) => /^\d{6}\.json$/.test(f)).slice(-4), good = Object.fromEntries(await Promise.all(files.map(async (f) => [f.slice(0, 6), await json(join(root, 'data/raw', f))])));
+const json = async (f) => JSON.parse(await readFile(f, 'utf8')), files = (await readdir(join(from, 'raw'))).filter((f) => /^\d{6}\.json$/.test(f)).slice(-4), good = Object.fromEntries(await Promise.all(files.map(async (f) => [f.slice(0, 6), await json(join(from, 'raw', f))])));
 const TERMS = Object.keys(good), NEXT = TERMS.at(-1);
 
 /** Builds and checks a catalog in a folder of its own. */
 async function build(t, raws, { outcome, check = true, edit, degree } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'yls-odd-')); t.after(() => rm(dir, { recursive: true, force: true }));
-  const raw = join(dir, 'data/raw'), out = join(dir, 'out'); await mkdir(raw, { recursive: true }); await mkdir(out); await cp(join(root, 'site/data/enrollment.json'), join(out, 'enrollment.json'));
-  for (const [k, r] of Object.entries(raws)) await writeFile(join(raw, k + '.json'), JSON.stringify(r)); const st = await json(join(root, 'data/raw/_status.json')); await writeFile(join(raw, '_status.json'), JSON.stringify({ ...st, terms: st.terms.filter((x) => raws[x.code]) })); for (const f of ['aliases', 'calendar', 'changelog', 'yls-log', 'rules']) await cp(join(root, `data/${f}.json`), join(dir, `data/${f}.json`));
+  const raw = join(dir, 'data/raw'), out = join(dir, 'out'); await mkdir(raw, { recursive: true }); await mkdir(out); await cp(join(root, 'tests/fixtures/enrollment.json'), join(out, 'enrollment.json'));
+  for (const [k, r] of Object.entries(raws)) await writeFile(join(raw, k + '.json'), JSON.stringify(r)); const st = await json(join(from, 'raw/_status.json')); await writeFile(join(raw, '_status.json'), JSON.stringify({ ...st, terms: st.terms.filter((x) => raws[x.code]) })); for (const f of ['aliases', 'calendar', 'changelog', 'yls-log', 'rules']) await cp(join(from, `${f}.json`), join(dir, `data/${f}.json`));
   const first = edit && (await node('scripts/build-data.mjs', { RAW_DIR: raw, OUT_DIR: out })); if (first?.code) return first; const before = edit && (await json(join(out, 'core.json'))); await edit?.({ raw, out, data: join(dir, 'data') }); // edit: what happens to the files between one update and the next
   if (outcome) await writeFile(join(dir, 'outcome.json'), JSON.stringify(outcome));
   const env = { RAW_DIR: raw, OUT_DIR: out, OUTCOME_FILE: join(dir, 'outcome.json'), ...(degree && { DEGREE_FILE: join(dir, 'degree.json') }) }; if (degree) await writeFile(join(dir, 'degree.json'), degree); const b = await node('scripts/build-data.mjs', env); if (b.code) return b;
-  const c = check ? await node('tests/data-integrity.mjs', env) : { code: 0, out: '' }; return { code: c.code, before, out: b.out + c.out, core: await json(join(out, 'core.json')), outcome: await json(join(dir, 'outcome.json')) };
+  const c = check ? await node('tests/data-integrity.mjs', env) : { code: 0, out: '' }; return { code: c.code, before, env, out: b.out + c.out, core: await json(join(out, 'core.json')), outcome: await json(join(dir, 'outcome.json')) };
 }
 const VALUES = { missing: undefined, null: null, empty: '', number: 7, 'negative number': -3, 'large number': 1e9, text: 'n/a', list: ['x', null, 4], record: { a: 1 }, yes: true, 'very long': 'Zwölf lange Worte '.repeat(4000), markup: '<b onclick="x()">Nobody &amp; <script>alert(1)</script></b>', 'broken letters': '\uFFFD\uFFFD\uFFFD', 'new word': 'Something Entirely New', control: 'A\u0000\u0007b' };
 const set = (o, k, v) => { if (v === undefined) delete o[k]; else o[k] = v; }, M = { day: 'Monday', start: '10:10', end: '12:00' };
@@ -92,12 +93,12 @@ test('no other damaged file stops an update, and the renames are not forgotten',
   for (const f of ['core', 'next', 'changes', 'enrollment', `desc-${NEXT}`]) { const r = await build(t, good, { edit: ({ out }) => writeFile(join(out, f + '.json'), '{"v":') }); assert.equal(r.code, 0, `${f}\n${r.out}`); assert.equal(r.core.offerings.length, r.before.offerings.length, f); }
 });
 test('a slip in the degree rules keeps the last good ones, and the report names it', { timeout: 9e5 }, async (t) => {
-  const text = await read(join(root, 'data/degree-rules.json')); for (const bad of [text.slice(0, 900), text.replace(/"units"/, '"unts"'), ' ']) { const r = await build(t, good, { edit: () => {}, degree: bad }); assert.equal(r.code, 0, r.out); assert.deepEqual(r.core.degree, r.before.degree); assert.equal(r.outcome.cause, 'rulesFile'); assert.match(r.outcome.detail, /degree-rules/); }
+  const text = await read(join(from, 'degree-rules.json')); for (const bad of [text.slice(0, 900), text.replace(/"units"/, '"unts"'), ' ']) { const r = await build(t, good, { edit: () => {}, degree: bad }); assert.equal(r.code, 0, r.out); assert.deepEqual(r.core.degree, r.before.degree); assert.equal(r.outcome.cause, 'rulesFile'); assert.match(r.outcome.detail, /degree-rules/); }
 });
 test('no title breaks what classes have to do with each other, and the check notices when it is gone', { timeout: 9e5 }, async (t) => {
   const raws = structuredClone(good); raws[NEXT].courses[3].title = 'Introduction to the Regulatory State'; raws[NEXT].courses[4].title = 'International Law and Foreign Relations in Practice'; raws[NEXT].courses[5].desc = 'Prerequisites: Introduction to the Regulatory State and Administrative Law.';
-  const r = await build(t, raws); assert.equal(r.code, 0, r.out); const was = (await build(t, good)).core, n = (c, k) => c.groups.filter((g) => g[k]).length; assert.ok(n(r.core, 'pre') >= n(was, 'pre') - 2 && n(was, 'pre') > 10, `${n(r.core, 'pre')} of ${n(was, 'pre')}`); assert.ok(r.core.offerings.filter((o) => o.pair).length > 20);
-  const dir = await mkdtemp(join(tmpdir(), 'yls-rel-')); t.after(() => rm(dir, { recursive: true, force: true })); await cp(join(root, 'site/data'), dir, { recursive: true });
+  const r = await build(t, raws); assert.equal(r.code, 0, r.out); const sound = await build(t, good), was = sound.core, n = (c, k) => c.groups.filter((g) => g[k]).length; assert.ok(n(r.core, 'pre') >= n(was, 'pre') - 2 && n(was, 'pre') > 10, `${n(r.core, 'pre')} of ${n(was, 'pre')}`); assert.ok(r.core.offerings.filter((o) => o.pair).length > 20);
+  const { RAW_DIR, OUT_DIR: dir } = sound.env;
   for (const f of ['core', 'next']) { const c = await json(join(dir, f + '.json')); for (const g of c.groups) for (const k of ['pre', 'rec', 'base', 'know']) delete g[k]; await writeFile(join(dir, f + '.json'), JSON.stringify(c)); }
-  const c = await node('tests/data-integrity.mjs', { OUT_DIR: dir }); assert.equal(c.code, 1); assert.match(c.out, /speak of prerequisites/);
+  const c = await node('tests/data-integrity.mjs', { RAW_DIR, OUT_DIR: dir }); assert.equal(c.code, 1); assert.match(c.out, /speak of prerequisites/);
 });

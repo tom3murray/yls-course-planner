@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 const box = new Map(); globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) };
 const json = async (f) => JSON.parse(await readFile(new URL('../fixtures/' + f, import.meta.url), 'utf8')), LINKS = await json('links.json'), CORE = await json('core.json');
-globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(await readFile(new URL(u), 'utf8')) }); // data/old-courses.json
+globalThis.fetch = async (u) => ({ ok: true, json: async () => JSON.parse(await readFile(new URL('../fixtures/' + String(u).split('/').pop(), import.meta.url), 'utf8')) }); // data/old-courses.json
 const S = await import('../../site/js/lib/store.js'), { indexCore } = await import('../../site/js/lib/data.js'), { advance, rng } = await import('./lifetime/world.mjs'), { inflate } = await import('../../site/js/lib/inflate.js');
 const { encodeShare, decodeShare, makeBackup, readBackup } = await import('../../site/js/lib/share.js'), { lastCopy, markCopy, sumOf, today } = await import('../../site/js/lib/copied.js'), { idsOf, lacks, nameAll } = await import('../../site/js/lib/lacks.js'), { holds } = await import('../../site/js/views/mydata.js'), { classesOf } = await import('../../site/js/views/shared.js');
 const D = indexCore(structuredClone(CORE)), T = D.next, copy = (x) => JSON.parse(JSON.stringify(x));

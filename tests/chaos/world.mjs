@@ -72,7 +72,7 @@ const run = (file, env, pre = []) => new Promise((done) => execFile(process.exec
 export async function world() {
   const dir = await mkdtemp(join(tmpdir(), 'yls-mut-')), raw = join(dir, 'data/raw'), out = join(dir, 'out'), at = (f) => join(dir, f);
   await mkdir(raw, { recursive: true }); await mkdir(out);
-  await copyFile(join(root, 'site/data/enrollment.json'), join(out, 'enrollment.json'));
+  await copyFile(join(root, 'tests/fixtures/enrollment.json'), join(out, 'enrollment.json'));
   for (const [t, d] of Object.entries(base)) await writeFile(join(raw, t + '.json'), JSON.stringify(d));
   await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: OLD, parts: { courses: { at: OLD }, exams: { at: OLD } }, terms: [T, '202603', '202601'].map((code) => ({ code, label: base[code].label })) }));
   const json = async (f) => JSON.parse(await readFile(at(f), 'utf8'));

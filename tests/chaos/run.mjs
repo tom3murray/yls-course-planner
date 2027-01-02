@@ -18,7 +18,7 @@ const OLD = '2026-12-01T00:00:00.000Z';
 async function world() {
   const dir = await mkdtemp(join(tmpdir(), 'yls-chaos-')), raw = join(dir, 'data/raw'), out = join(dir, 'out');
   await mkdir(raw, { recursive: true }); await mkdir(out);
-  await copyFile(join(root, 'site/data/enrollment.json'), join(out, 'enrollment.json')); // public and static: no catalog read rewrites it
+  await copyFile(join(root, 'tests/fixtures/enrollment.json'), join(out, 'enrollment.json')); // public and static: no catalog read rewrites it
   for (const [t, d] of Object.entries(base)) await writeFile(join(raw, t + '.json'), JSON.stringify(d));
   const all = [T, '202603', '202601'].map((code) => ({ code, label: base[code].label }));
   await writeFile(join(raw, '_status.json'), JSON.stringify({ checkedAt: OLD, parts: { courses: { at: OLD }, exams: { at: OLD } }, terms: all }));

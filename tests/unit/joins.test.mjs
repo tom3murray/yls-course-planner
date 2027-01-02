@@ -66,9 +66,9 @@ test('an id retired by hand still leads to a course renamed again since', () => 
   const [old, to] = Object.entries(ALIASES)[0]; setAutoAliases(addAlias({}, to, 'newest-name')); assert.equal(follow(old), 'newest-name'); assert.ok(autoAliasesOf('newest-name').includes(old)); setAutoAliases({});
 });
 
-// The renames found by hand, Fall 2023 to Fall 2026, are the truth. Only terms that are over are read, so news from the catalog cannot fail this test.
+// The renames found by hand, Fall 2023 to Fall 2026, are the truth. Read from a frozen copy, and only the terms that are over.
 test('on the real terms: every join found without the hand-made list is in it', async () => {
-  const dir = new URL('../../data/raw/', import.meta.url), raws = await Promise.all((await readdir(dir)).filter((f) => /^\d{6}\.json$/.test(f) && f < '202701').map(async (f) => JSON.parse(await readFile(new URL(f, dir), 'utf8'))));
+  const dir = new URL('../fixtures/data/raw/', import.meta.url), raws = await Promise.all((await readdir(dir)).filter((f) => /^\d{6}\.json$/.test(f) && f < '202701').map(async (f) => JSON.parse(await readFile(new URL(f, dir), 'utf8'))));
   const hand = { ...ALIASES }, truth = (id) => hand[id] ?? id, try_ = (l) => { const { joined, parted } = run(l); assert.deepEqual(parted, []); assert.deepEqual(joined.filter(([a, b]) => truth(a) !== truth(b)), []); return joined.length; };
   assert.deepEqual(run(raws).joined, [], 'the list already holds them all');
   for (const k of Object.keys(ALIASES)) delete ALIASES[k];

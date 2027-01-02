@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { World, ROOT, onDay } from './lib/world.mjs';
+import { World, sourceOf, onDay } from './lib/world.mjs';
 import { Catalog, calendarOf } from './lib/generate.mjs';
 import { identity } from './lib/identity.mjs';
 import { nextProblems } from './lib/sane.mjs';
@@ -17,11 +17,11 @@ const BROWSER_ON = ['2029-10-25', '2031-10-25', '2034-06-20', '2036-10-25'];
 /** The story of each term that is not simply posted in one go. */
 const STORY = { 202903: 'in three parts', 203101: 'posted, withdrawn, posted again', 203301: 'never in the catalog', 203501: 'posted during add/drop', 203303: 'much larger', 203601: 'much smaller', 203203: 'the newest list turns empty later' };
 
-export async function decade({ stopped = false, years = 10, seed = 2037, browser = false, until = '999999', dir = join(process.env.FUTURE_DIR ?? tmpdir(), stopped ? 'decade-stopped' : 'decade'), say = console.log } = {}) {
-  const read = (f) => JSON.parse(readFileSync(f, 'utf8')), from = join(ROOT, 'data/raw'), raws = readdirSync(from).filter((f) => /^\d{6}\.json$/.test(f)).sort().filter((f) => f.slice(0, 6) <= until).map((f) => read(join(from, f))), cat = new Catalog({ raws, tables, auto: read(join(ROOT, 'data/aliases.json')), seed });
-  const w = new World(dir), problems = [], rows = [], seen = new Set(), posted = {}, people = join(dir, 'students.json'); let was = null, missed = [], students = { list: [202403, 202503, 202603].map((t) => ({ name: `a student from ${label(String(t))}`, start: String(t), grad: `${Math.floor(t / 100) + 3}01`, chose: [] })) }; writeFileSync(people, JSON.stringify(students));
+export async function decade({ stopped = false, years = 10, seed = 2037, browser = false, until = '999999', frozen = false, dir = join(process.env.FUTURE_DIR ?? tmpdir(), stopped ? 'decade-stopped' : 'decade'), say = console.log } = {}) {
+  const read = (f) => JSON.parse(readFileSync(f, 'utf8')), from = join(sourceOf(frozen), 'raw'), raws = readdirSync(from).filter((f) => /^\d{6}\.json$/.test(f)).sort().filter((f) => f.slice(0, 6) <= until).map((f) => read(join(from, f))), cat = new Catalog({ raws, tables, auto: read(join(sourceOf(frozen), 'aliases.json')), seed });
+  const w = new World(dir, frozen), problems = [], rows = [], seen = new Set(), posted = {}, people = join(dir, 'students.json'); let was = null, missed = [], students = { list: [202403, 202503, 202603].map((t) => ({ name: `a student from ${label(String(t))}`, start: String(t), grad: `${Math.floor(t / 100) + 3}01`, chose: [] })) }; writeFileSync(people, JSON.stringify(students));
   for (const r of raws) { w.read(r, r.term.slice(0, 4) - 1 + '-06-01T12:00:00Z'); posted[r.term] = r.courses.length; }
-  w.aliases = read(join(ROOT, 'data/aliases.json')); w.log = []; w.save();
+  w.aliases = read(join(sourceOf(frozen), 'aliases.json')); w.log = []; w.save();
 
   /** One day: build, check, recount, the decision on the next semester, the students, and now and then the pages. */
   const day = async (d, what, more = []) => {

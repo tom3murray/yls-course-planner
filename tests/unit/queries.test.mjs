@@ -67,7 +67,7 @@ test('a word inside another word is no match where the word itself is', () => { 
 
 // ---- one answer on every page, with a reason
 const live = async (f) => JSON.parse(await readFile(new URL(`../fixtures/${f}`, import.meta.url)));
-const reading = async (fn) => { const was = globalThis.fetch; globalThis.fetch = async (u) => { const t = await readFile(new URL(u)); return { ok: true, json: async () => JSON.parse(t) }; }; try { const L = indexCore(await live('core.json')); return await fn(L, makeSearch(L)); } finally { globalThis.fetch = was; } };
+const reading = async (fn) => { const was = globalThis.fetch; globalThis.fetch = async (u) => { const t = await readFile(new URL('../fixtures/' + String(u).split('/').pop(), import.meta.url)); return { ok: true, json: async () => JSON.parse(t) }; }; try { const L = indexCore(await live('core.json')); return await fn(L, makeSearch(L)); } finally { globalThis.fetch = was; } };
 test('what the list of next semester finds, by title or by description, the list of all years finds too', () => reading(async (L, S) => {
   const all = L.terms.map((t) => t.code); for (const q of [...Q.map(([q]) => q), 'climate', 'literature', 'film', 'water', 'housing', 'insurance', 'insanity defense', 'no exam', 'credit/fail', 'tax paper']) {
     const had = new Set(S.groups(q).map((g) => g.id)), read = S.wantsDesc(q); if (read) for (const x of await S.searchDesc(all, q)) had.add(L.group.get(x.o.g).id);

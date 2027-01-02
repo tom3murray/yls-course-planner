@@ -1,7 +1,7 @@
 // What happens when Yale's calendar or rule pages break, when somebody makes a mistake in the rules file, when GitHub misbehaves?  node tests/chaos/machine.mjs [filter]
 // The real scripts, and the real steps of the workflows, run against stand-ins. Nothing leaves this machine.
 import assert from 'node:assert/strict'; import { createServer } from 'node:http'; import { execFile, execFileSync } from 'node:child_process';
-import { chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { PAGES, RULES } from '../../scraper/rules.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url)), text = (f) => readFile(f, 'utf8'), json = async (f) => JSON.parse(await text(f));
 const OWNER = /rel="help" href="https:\/\/github\.com\/([^/]+)/.exec(await text(join(root, 'site/index.html')))[1];
@@ -64,8 +64,10 @@ const sh = (cwd, s) => execFileSync('bash', ['-ec', s], { cwd, encoding: 'utf8',
 /** A repository with the real site, in which a person edits the rules file; then what the job "read" does after reading. */
 async function publish(dir, { rules = [], spoil, live = {}, env = {}, outcome = { ok: true, cause: null } } = {}) {
   const hub = join(dir, 'hub'), job = join(dir, 'job'), temp = join(dir, 'temp'); await mkdir(hub); await mkdir(temp);
-  for (const f of ['data', 'site', 'scripts', 'scraper', 'tests/data-integrity.mjs', 'package.json']) await cp(join(root, f), join(hub, f), { recursive: true });
-  await cp(join(root, 'tests/fixtures/degree-rules.json'), join(hub, 'data/degree-rules.json')); // a copy that no person edits
+  for (const f of ['site', 'scripts', 'scraper', 'tests/data-integrity.mjs', 'package.json']) await cp(join(root, f), join(hub, f), { recursive: true });
+  // The frozen courses, and rules that no person edits: what is in the catalog today must not decide whether code goes live.
+  for (const f of await readdir(join(hub, 'site/data'))) if (/^(core|next|past|changes|desc-\d+)\.json$/.test(f)) await rm(join(hub, 'site/data', f));
+  await cp(join(root, 'tests/fixtures/data'), join(hub, 'data'), { recursive: true }); for (const f of await readdir(join(root, 'tests/fixtures'))) if (/^(core|next|changes|enrollment|desc-\d+)\.json$/.test(f)) await cp(join(root, 'tests/fixtures', f), join(hub, 'site/data', f));
   sh(hub, 'git init -q -b main; git config uploadpack.allowFilter true; git config uploadpack.allowAnySHA1InWant true; git add .; git commit -q -m start'); for (const t of rules) { await writeFile(join(hub, 'data/degree-rules.json'), t); sh(hub, 'git commit -qam person'); }
   const sha = sh(hub, 'git rev-parse HEAD').trim(), srv = await serve((q, s) => { const a = live[q.url.split('/').pop()]; s.writeHead(a ? 200 : 404); s.end(a); }); sh(dir, 'git clone -q hub job'); await symlink(join(root, 'node_modules'), join(job, 'node_modules')).catch(() => {});
   const e = { RUNNER_TEMP: temp, REPO_URL: 'file://' + hub, GIT_ALLOW_PROTOCOL: 'file', // git fetches single versions only from a server it trusts
@@ -75,7 +77,7 @@ async function publish(dir, { rules = [], spoil, live = {}, env = {}, outcome = 
   const good = await run('node', ['scripts/good-rules.mjs'], { cwd: job, env: e }), r = await bash(await step('site.yml', 'Check the data')); srv.stop(); const at = (f) => join(temp, 'out', f);
   return { code: r.code, out: look.out + good.out + r.out, kept, outcome: await json(join(temp, 'outcome.json')), core: () => json(at('site/data/core.json')), status: () => json(at('site/data/status.json')), index: () => text(at('site/index.html')), url: srv.url };
 }
-const RULE = await text(join(root, 'tests/fixtures/degree-rules.json')), units = (n) => { const f = JSON.parse(RULE); f.numbers.units.is[0].is = n; return JSON.stringify(f); }, MINE = { 'core.json': await text(join(root, 'site/data/core.json')) };
+const RULE = await text(join(root, 'tests/fixtures/degree-rules.json')), units = (n) => { const f = JSON.parse(RULE); f.numbers.units.is[0].is = n; return JSON.stringify(f); }, MINE = { 'core.json': await text(join(root, 'tests/fixtures/core.json')) };
 Object.assign(scenarios, {
   'publish: good data, under any owner': async (d) => { const r = await publish(d, {}); assert.equal(r.code, 0, r.out); assert.equal(r.outcome.cause, null); const h = await r.index(); assert.ok(h.includes(`content="${r.url}/planner/og.png"`)); assert.ok(h.includes('/hub/issues"')); assert.doesNotMatch(h, new RegExp(OWNER, 'i')); assert.ok((await r.status()).parts.courses.at); assert.equal(r.kept, false); return 'built, and the page names its own address, also when the live site does not answer'; },
   'publish: exam dates read today': async (d) => { const s = '{"parts":{}}'; await mkdir(join(d, 'a')); assert.equal((await publish(join(d, 'a'), { live: { ...MINE, 'status.json': s } })).kept, true); const core = JSON.parse(MINE['core.json']), o = core.offerings.find((x) => x.ex); o.ex = { ...o.ex, s: '2020-01-01' }; await mkdir(join(d, 'b')); assert.equal((await publish(join(d, 'b'), { live: { 'core.json': JSON.stringify(core), 'status.json': s } })).kept, false); return 'trusted only while the live dates are the saved ones'; },

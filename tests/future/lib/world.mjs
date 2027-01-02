@@ -13,18 +13,18 @@ import * as titles from '../../../scripts/titles.mjs';
 // takenBack, stillIs and ownId came later than the rest: a tree without them is read by the rules it has
 const { tidy, mend, whose, judge, similar, isOver, withPast, renames, takenBack = () => [] } = J, { joinTerms, stillIs = () => true } = joins, { groupId, setAutoAliases, addAlias, ownId } = titles;
 
-export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+export const ROOT = fileURLToPath(new URL('../../../', import.meta.url)), sourceOf = (frozen) => join(ROOT, frozen ? 'tests/fixtures/data' : 'data');
 const CLOCK = join(ROOT, 'tests/clock.mjs'), LIMITS = JSON.parse(readFileSync(join(ROOT, 'scraper/config.json'), 'utf8')).limits;
 const json = (f) => JSON.parse(readFileSync(f, 'utf8')), put = (f, x) => writeFileSync(f, JSON.stringify(x));
 /** Runs a script of this repository as on another day: node with the clock of tests/clock.mjs set. -> {code, out} */
 export const onDay = (day, file, args = [], env = {}) => new Promise((ok) => execFile(process.execPath, ['--import', CLOCK, join(ROOT, file), ...args], { cwd: ROOT, env: { ...process.env, TEST_DAY: day, BUILD_DAY: day, ...env }, maxBuffer: 1 << 28 }, (e, out, err) => ok({ code: e ? e.code ?? 1 : 0, out: out + err })));
 
 export class World {
-  /** An empty catalog, with the calendar, the rules and the earlier seat counts of today. */
-  constructor(dir) {
+  /** An empty catalog, with the calendar, the rules and the earlier seat counts of today. frozen: those of tests/fixtures, for the unit tests. */
+  constructor(dir, frozen = false) {
     rmSync(dir, { recursive: true, force: true }); this.dir = dir; this.raw = join(dir, 'data/raw'); this.out = join(dir, 'site/data'); mkdirSync(this.raw, { recursive: true });
-    cpSync(join(ROOT, 'site'), join(dir, 'site'), { recursive: true }); for (const f of readdirSync(this.out)) if (/^(core|next|changes|desc-\d+)\.json$/.test(f)) rmSync(join(this.out, f));
-    for (const f of ['calendar.json', 'rules.json']) cpSync(join(ROOT, 'data', f), join(dir, 'data', f));
+    cpSync(join(ROOT, 'site'), join(dir, 'site'), { recursive: true }); for (const f of readdirSync(this.out)) if (/^(core|next|past|changes|desc-\d+)\.json$/.test(f)) rmSync(join(this.out, f));
+    for (const f of ['calendar.json', 'rules.json']) cpSync(join(sourceOf(frozen), f), join(dir, 'data', f)); if (frozen) cpSync(join(ROOT, 'tests/fixtures/enrollment.json'), join(this.out, 'enrollment.json'));
     this.aliases = {}; this.log = []; this.held = {}; this.mem = blank(); this.labels = new Map(); this.last = null; this.save();
   }
   save() { put(join(this.dir, 'data/aliases.json'), this.aliases); put(join(this.dir, 'data/changelog.json'), this.log.slice(-2000)); put(join(this.dir, 'data/yls-log.json'), { entries: [] }); }

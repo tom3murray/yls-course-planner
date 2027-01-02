@@ -4,15 +4,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
-import { World, ROOT } from './lib/world.mjs';
+import { World, sourceOf } from './lib/world.mjs';
 import { nextProblems } from './lib/sane.mjs';
 import { compareWorld } from '../recount/compare.mjs';
 
 const posted = (t) => (t.endsWith('03') ? `${t.slice(0, 4)}-06-20` : `${+t.slice(0, 4) - 1}-10-25`); // about when Yale puts a term up
 const inTerm = (t) => (t.endsWith('03') ? `${t.slice(0, 4)}-10-05` : `${t.slice(0, 4)}-03-05`);
 /** last: only this many terms, and until: none after this one, for the short run in tests/unit. -> [problem] */
-export async function replay({ dir = join(process.env.FUTURE_DIR ?? tmpdir(), 'replay'), last = 99, until = '999999', say = console.log } = {}) {
-  const from = join(ROOT, 'data/raw'), all = readdirSync(from).filter((f) => /^\d{6}\.json$/.test(f)).sort().filter((f) => f.slice(0, 6) <= until).map((f) => JSON.parse(readFileSync(join(from, f), 'utf8'))), problems = [], w = new World(dir), whole = w.enrollment, listed = {};
+export async function replay({ dir = join(process.env.FUTURE_DIR ?? tmpdir(), 'replay'), last = 99, until = '999999', frozen = false, say = console.log } = {}) {
+  const from = join(sourceOf(frozen), 'raw'), all = readdirSync(from).filter((f) => /^\d{6}\.json$/.test(f)).sort().filter((f) => f.slice(0, 6) <= until).map((f) => JSON.parse(readFileSync(join(from, f), 'utf8'))), problems = [], w = new World(dir, frozen), whole = w.enrollment, listed = {};
   const first = all.slice(0, 2), later = all.slice(2), start = Math.max(0, later.length - last); let was = null;
   const step = async (r, day) => {
     w.enrollment = { ...whole, asOf: day, terms: Object.fromEntries(Object.entries(whole.terms).filter(([t]) => inTerm(t) <= day)) }; // a count is known once add/drop is over
