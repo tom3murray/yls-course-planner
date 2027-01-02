@@ -186,6 +186,9 @@ export const EVENTS = {
     const d = copy(), n = d[T].courses.length; for (let i = 0; i < 130; i++) d[T].courses.push({ ...structuredClone(A[i % 40]), crn: String(50000 + i), num: String(40000 + i), title: `Chemistry Laboratory ${i}`, instructors: 'Pat Example' }); await day(w, 0, copy());
     const a = await day(w, 1, d); assert.ok(['suspicious', 'partial'].includes(a.outcome.cause), a.outcome.cause); assert.equal(count(a, () => true), n); return 'not published, and reported';
   },
+  'every class of the running term is marked unpublished': async (w) => {
+    const d = copy(); for (const c of d['202701'].courses) c.status = 3; await day(w, 0, copy()); for (const at of [20, 30, 60]) { const r = await day(w, at, d); assert.ok(['suspicious', 'field'].includes(r.outcome.cause), r.outcome.cause); assert.equal(r.core.next, T); assert.ok(count(r, () => true) > 50); } return 'the site stays on its semester';
+  },
   'a finished term is emptied': async (w) => {
     const d = copy(), t = '202601', n = d[t].courses.length; await day(w, 0, copy()); d[t].courses = []; d[t].exams = []; const r = await day(w, 1, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(count(r, () => true, t), n); assert.ok(r.outcome.notes.some((x) => /record stays/.test(x)));
     for (const c of d[T].courses) c.title = 'x'; const z = await day(w, 2, d); assert.match(z.outcome.detail ?? '', /^Spring 2027/); return 'its record stays, and it hides no other fault';
