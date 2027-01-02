@@ -21,7 +21,7 @@ export function saveDates({ D, store }, { visits, ...p }) {
   const gone = [...(p.away ?? []).filter((t) => !store.isAway(store.get(), t)), ...new_].filter((t) => t > D.next), leave = (s) => {
     for (const t of over) edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.kind !== 'visit')); });
     for (const t of over) if (t < D.next) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) if (x?.[t]) { x[t] = x[t].filter((e) => e.kind !== 'visit'); if (!x[t].length) delete x[t]; } // also where it is still a question
-    for (const t of gone) for (const e of [...(s.plan[t] ?? [])].filter((x) => !x.g || P.startOf(s, x.g, t, D) !== D.next)) { /* the second term of a course that starts next semester stays, with the warning that one is away */ edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, D.group.get(x.g)?.yl?.from ?? P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
+    for (const t of gone) for (const e of [...(s.plan[t] ?? [])].filter((x) => !x.g || P.startOf(s, x.g, t, D) !== D.next)) { /* the second term of a course that starts next semester stays, with the warning that one is away */ if (store.isAway(s, t)) s.plan[t] = s.plan[t].filter((x) => x !== e); else edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, D.group.get(x.g)?.yl?.from ?? P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
     for (const t of new_) edit(s, t, D, (l) => { l.push({ g: null, custom: P.KINDS.visit, u: RULES.min, kind: 'visit' }); });
   }, change = (s) => {
     keepDates(s); const first = s.profile.start; // the other versions of the plan keep their own
@@ -51,9 +51,9 @@ const lastTerm = (t) => (t.endsWith('03') ? t.slice(0, 4) + '01' : +t.slice(0, 4
 let uid = 0;
 export function openDates({ D, store, onDone, preset }) { // preset: {transfer, joint, start, grad}, what the student said before opening it. leave: a term away is why it opens, with the term when one is known
   const pr = { ...store.get().profile, ...preset }, id = 'dates' + ++uid, before = ((t) => { while (!termOver(t)) t = lastTerm(t); return t; })(D.next) /* the last term that is over: another one may still run while the next is planned */, first = !store.get().profile.start, c0 = pr.credit ?? {};
-  const seen = JSON.stringify(store.get().profile);
+  const text = () => JSON.stringify(store.get().profile, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)), seen = text();
   let transfer = preset?.transfer ?? P.isTransfer(store.get()), joint = !!pr.joint, there = new Set(Object.keys(store.get().plan).filter((t) => t > (pr.start ?? '') && P.isVisit(store.get(), t))), away = new Set([...(pr.away ?? []), ...(pr.leave > (pr.start ?? '') && /^\d/.test(pr.leave) ? [pr.leave] : [])]), start = pr.start, grad = pr.grad;
-  let visiting = [], spare = pr.solo ?? null; // the dates without the joint degree, or with it, whichever is not on screen: unticking brings back what the tick changed
+  let spare = pr.solo ?? null; // the dates without the joint degree, or with it, whichever is not on screen: unticking brings back what the tick changed
   const late = (n) => { if (joint || !start) return; for (let k = n; k > 0; k--) grad = P.addTerms(grad, 1); for (let k = n; k < 0; k++) grad = lastTerm(grad); };
   if (start && !grad) grad = P.addTerms(start, transfer ? 3 : joint ? 7 : 5); if (away.size > (pr.away ?? []).length) late(1);
   const usual = () => start && P.addTerms(start, (transfer ? 3 : 5) + (joint ? 2 : away.size)); // a leave puts the graduation off, and a joint degree takes a year more
@@ -91,8 +91,10 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
             gone.some((t) => there.has(t)) && note(`${leaves ? 'Units from another law school:' : `You would still graduate in ${termLabel(grad)}.`} ${visitRule()} The `, h('a', { href: SOURCES.bulletin.url, target: '_blank', rel: 'noopener' }, 'Bulletin'), ' does not say whether a law school abroad counts, so ask that too.')]);
   }
   const creditNote = h('p.muted.small'), jointBox = check('Plan for a joint degree', joint, (on) => {
-    const was = { grad, away: [...away] }; joint = on; if (on) visiting = [...there].filter((t) => t >= D.next); for (const t of visiting) on ? there.delete(t) : there.add(t); // in a joint degree, a term elsewhere is one at the other school
-    if (spare) { grad = spare.grad; away = new Set(spare.away); } else { if (!on) away = new Set(); grad = usual(); } spare = was; if (on) for (const t of visiting) away.add(t); else for (const t of visiting) away.delete(t); draw(); });
+    const visits = [...there].filter((t) => t >= D.next), was = { grad, away: [...away], ...(visits.length && { visits }) }; joint = on;
+    if (spare) { grad = spare.grad; away = new Set(spare.away); } else { if (!on) away = new Set(); grad = usual(); }
+    if (on) for (const t of visits) { there.delete(t); away.add(t); } else for (const t of spare?.visits ?? []) if (t >= D.next) { away.delete(t); there.add(t); } // in a joint degree, a term elsewhere is one at the other school
+    spare = was; draw(); });
   mountIn(credit, h('summary', 'Count courses I already finished'), creditNote,
     h('div.dates-nums', num('units', 'Total units', RULES.units, RULES.units), num('graded', 'Graded', RULES.units, RULES.graded), num('exp', 'Experiential', 30, RULES.exp)),
     h('fieldset', h('legend', 'Requirements you have already met'), REQ_KEYS.map(([k, t]) => check(t, !!c0[k], null, { name: k }))));
@@ -102,7 +104,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
 
   const form = h('form.dates.stack', { onSubmit: (e) => {
     e.preventDefault(); if (!start) { problem.textContent = 'Choose your year first.'; cards.querySelector('input').focus(); return; }
-    if (JSON.stringify(store.get().profile) !== seen) { close(); openDates({ D, store, onDone }); return toast('These dates were changed in another window. Here is what is saved now.'); }
+    if (text() !== seen) { close(); openDates({ D, store, onDone }); return toast('These dates were changed in another window. Here is what is saved now.'); }
     const c = {}; for (const i of credit.querySelectorAll('input')) if (i.type === 'checkbox') { if (i.checked) c[i.name] = true; } else if (+i.value > 0) c[i.name] = +i.value;
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
     if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : P.addTerms(before, 1); }

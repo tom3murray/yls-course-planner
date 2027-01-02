@@ -212,7 +212,7 @@ export const termSeason = (t) => (['fall', 'spring'].includes(seasonOf(t)) ? sea
 const wantKey = (e, D) => (e.g ? canonical(e.g, D) : 'own:' + e.custom);
 export const isSaved = (state, g) => ['must', 'want', 'maybe'].includes(state.interest[g]);
 const isObj = (x) => !!x && typeof x === 'object', text = (x) => typeof x === 'string' && x.trim() !== '';
-const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), ...(KINDS[e.kind] && { kind: e.kind }) }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
+const tidyEntry = (e) => ({ g: text(e.g) ? e.g : null, ...(!text(e.g) && { custom: e.custom.slice(0, 120), ...(KINDS[e.kind] && { kind: e.kind }) }), ...(Number.isFinite(e.u) && { u: e.u }), ...(['saw', 'sp', 'pr', 'exp'].includes(e.tag) && { tag: e.tag }), ...(text(e.prof) && { prof: e.prof.slice(0, 80) }), ...(['g', 'cf'].includes(e.gr) && { gr: e.gr }), ...(e.again && { again: 1 }) }); // again: put on the list although it was taken before
 function placedAnywhere(state, D) { // Map(group id -> {term} or {term, taken}): what is still ahead comes before what was taken
   const m = new Map();
   for (const t of [...new Set([D.next, ...Object.keys(state.plan).filter((t) => t > D.next)])].sort()) for (const e of effectiveTerm(state, t, D).entries) if (e.g) { const g = canonical(e.g, D); if (!m.has(g)) m.set(g, { term: t }); }

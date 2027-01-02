@@ -33,6 +33,7 @@ export function edit(s, term, D, fn) {
   const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); const away = P.isAway(s, term); if (term > D.next) hold(l, had, term, D); if (term >= D.next && away) l.push(...(s.plan[term] ?? []).filter((e) => ![...had, ...l].some((x) => same(x, e)))); // what is saved in a term away does not show, and stays
   if (term === D.next && !away) { writeNext(s, D, l); return offSeat(s, term, had.map((e) => e.crn).filter(Boolean)); }
   if (term >= D.next) { const gone = had.filter((e) => e.live && e.crn && !l.some((x) => x.crn === e.crn)).map((e) => e.crn), x = s.sched[term]; if (x && gone.length) x.list[x.active].picks = x.list[x.active].picks.filter((c) => !gone.includes(c)); return void (s.plan[term] = l); } // on a page with an older list, a class can be on a schedule that it does not show
+  for (const e of l) { const a = !had.some((x) => same(x, e)) && P.askedIn(s, term, D).find((x) => same(x, e)); if (!a) continue; if (a.tag) e.tag ??= a.tag; if (a.gr) e.gr ??= a.gr; if (a.u != null && (!a.crn || !e.crn || a.crn === e.crn)) e.u ??= a.u; } // typed in or pasted instead of answered: what was noted stays
   const done = s.sched[term]?.done, in_ = (x, e) => x.find((y) => !y.g && y.custom === e.custom), alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const open = (e) => !l.some((x) => same(x, e)), asks = P.askedIn(s, term, D).filter(open).map((e) => ({ ...e, ask: 1 })), rest = (p) => (p[term] ?? []).filter((e) => e.ask && open(e));
   const x = (s.sched[term] ??= schedOf(term, s)), slot = x.list[x.active], crns = l.filter((e) => e.crn && D.offering.has(`${term}-${e.crn}`)).map((e) => e.crn), held = [...crns, ...asks.map((e) => e.crn)];
@@ -44,10 +45,11 @@ export function edit(s, term, D, fn) {
 const same = (a, b) => (b.g ? a.g === b.g : !a.g && a.custom === b.custom && a.kind === b.kind);
 /** The answer to "Which did you take?" for some of what was asked. It holds in every plan. */
 export function answer(s, term, D, list, yes) {
-  const was = P.askedIn(s, term, D).filter((e) => list.some((x) => same(x, e))).map((e) => { const l = !e.crn && e.g ? P.sections(e.g, term, D) : []; return l.length === 1 ? { ...e, crn: l[0].crn } : e; });
+  const asked = P.askedIn(s, term, D), hit = (x, e) => same(x, e) && (!x.crn || !e.crn || x.crn === e.crn || !asked.some((y) => same(y, e) && y.crn === x.crn)); // of two sections, the one that was meant
+  const was = asked.filter((e) => list.some((x) => hit(x, e))).map((e) => { const crn = list.find((x) => hit(x, e)).crn; if (crn && e.crn && crn !== e.crn) { const { u, ...own } = e; return { ...own, crn }; } const l = !e.crn && e.g ? P.sections(e.g, term, D) : []; return l.length === 1 ? { ...e, crn: l[0].crn } : e; });
   if (P.isAway(s, term)) { for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].flatMap((e) => (!list.some((x) => same(x, e)) ? [e] : yes ? [(({ ask, ...x }) => x)(e)] : [])); { const x = (s.sched[term] ??= schedOf(term, s)); if (!x.done) x.done = x.away = 1; } return; } // credit from another school
   edit(s, term, D, (l) => { if (yes) l.push(...was.map(({ ask, ...e }) => e)); });
   if (!yes) { const x = s.sched[term], l = x.list[x.active]; l.picks = l.picks.filter((c) => !was.some((e) => e.crn === c)); } // off the week of that term too
-  if (!yes) for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].filter((e) => !(e.ask && list.some((x) => same(x, e))));
+  if (!yes) for (const p of [s.plan, ...(s.plans?.list ?? []).map((x) => x.plan)]) if (p?.[term]) p[term] = p[term].filter((e) => !(e.ask && list.some((x) => hit(x, e))));
 }
 export const whole = (s, terms, D) => ({ ...s, plan: { ...s.plan, ...Object.fromEntries(terms.map((t) => [t, entriesOf(s, t, D)])) } }); // for helpers that read state.plan

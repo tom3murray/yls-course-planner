@@ -68,7 +68,7 @@ function pack(o) {
   if (Object.keys(open).length) { const a = pack({ ...o, plan: cleanPlan(o.plan) }); for (const x of ['', 0, 0, '', 0].slice(a.length - 4)) a.push(x); return [...a, open]; }
   if (o.kind === 'plan' && day(o.on)) { const a = pack({ ...o, on: '' }); for (const x of ['', 0, 0, ''].slice(a.length - 4)) a.push(x); return [...a, o.on]; }
   if (o.kind === 'plan' && by(o.by)) { const a = pack({ ...o, by: '' }); for (const x of ['', 0, 0].slice(a.length - 4)) a.push(x); return [...a, by(o.by)]; }
-  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, rows(cleanPlan(o.plan)), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row(e)), e.season ?? 0])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
+  if (o.kind === 'plan') return ['p', o.start ?? 0, o.grad ?? 0, rows(cleanPlan(o.plan)), ...(o.room?.length ? [o.name ?? '', facts(o.profile) ?? 0, o.room.map(want).filter(Boolean).map((e) => [...Object.assign(Array(7).fill(0), row({ ...e, gr: null })), e.season ?? 0, ...(e.gr ? [e.gr] : [])])] : facts(o.profile) ? [o.name ?? '', facts(o.profile)] : o.name ? [o.name] : [])];
   if (o.kind === 'backup') return ['b', o.state, FORMAT, ...(o.at ? [o.at] : [])];
   throw new Error('Unknown kind of link');
 }
@@ -83,7 +83,7 @@ function unpack(a) {
     if (!isObj(a[3])) return null;
     const raw = Object.fromEntries(Object.entries(a[3]).map(([t, l]) => [t, unrow(l)]));
     const plan = cleanPlan(raw), open = isObj(a[9]) ? cleanPlan(Object.fromEntries(Object.entries(a[9]).map(([t, l]) => [t, unrow(l)]))) : {}; for (const t in open) plan[t] = [...(plan[t] ?? []), ...open[t].map((e) => ({ ...e, ask: 1 }))];
-    const room = (Array.isArray(a[6]) ? a[6].slice(0, MAX_ROOM) : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7] })).filter(Boolean);
+    const room = (Array.isArray(a[6]) ? a[6].slice(0, MAX_ROOM) : []).map((x) => Array.isArray(x) && want({ ...unrow([x])[0], season: x[7], gr: x[8] })).filter(Boolean);
     return Object.keys(plan).length || room.length ? { kind: 'plan', start: term(a[1]) ? a[1] : null, grad: term(a[2]) ? a[2] : null, plan, ...(str(a[4], 40) && { name: str(a[4], 40) }), ...(isObj(a[5]) && facts(a[5]) && { profile: facts(a[5]) }), ...(room.length && { room }), ...(by(a[7]) && { by: by(a[7]) }), ...(day(a[8]) && { on: a[8] }), ...(term(a[10]) && { next: a[10] }) } : null;
   }
   if (a[0] === 'b') { if (later(a[1], a[2])) return NEWER; const state = sanitizeState(a[1], !a[2]); return state && { kind: 'backup', state, ...(moment(a[3]) && { at: a[3] }) }; }
@@ -148,7 +148,7 @@ export function sanitizeState(s, old) { // old: made before backups kept `live`
   for (const k of ['interest', 'notes']) for (const g of Object.keys(isObj(x[k]) ? x[k] : {})) if (!g.trim()) delete x[k][g];
   for (const t of Object.values(isObj(x.sched) ? x.sched : {})) for (const l of Array.isArray(t?.list) ? (t.list = t.list.slice(0, MAX_LISTS)) : []) if (isObj(l)) { if (Array.isArray(l.picks)) l.picks = l.picks.slice(0, MAX_ROWS); set(l, 'out', crns(l.out)); set(l, 'paper', crns(l.paper)); set(l, 'backup', isObj(l.backup) ? Object.fromEntries(Object.entries(l.backup).filter(([a, b]) => crn(a) && crn(b))) : undefined); }
   for (const b of Object.values(isObj(x.bids) ? x.bids : {})) if (isObj(b)) for (const k of ['order', 'done', 'skip', 'status', 'swap']) set(b, k, isObj(b[k]) ? b[k] : undefined);
-  if (isObj(x.profile)) set(x.profile, 'solo', isObj(x.profile.solo) && term(x.profile.solo.grad) ? { ...x.profile.solo, away: (Array.isArray(x.profile.solo.away) ? x.profile.solo.away : []).filter(term) } : undefined);
+  if (isObj(x.profile)) set(x.profile, 'solo', isObj(x.profile.solo) && term(x.profile.solo.grad) ? { ...x.profile.solo, away: (Array.isArray(x.profile.solo.away) ? x.profile.solo.away : []).filter(term), ...(x.profile.solo.visits && { visits: [x.profile.solo.visits].flat().filter(term) }) } : undefined);
   for (const w of [x.prefs, ...(Array.isArray(x.plans?.list) ? x.plans.list.map((p) => p?.want) : [])]) if (Array.isArray(w?.room)) w.room = w.room.slice(0, MAX_ROOM);
   if (isObj(x.plan)) x.plan = cleanPlan(x.plan, true); if (Array.isArray(x.plans?.list)) for (const p of x.plans.list) if (isObj(p?.plan)) p.plan = cleanPlan(p.plan, true);
   const out = migrate(x);
