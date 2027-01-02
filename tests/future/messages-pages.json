@@ -936,10 +936,11 @@
   "You choose when to take this exam, between these dates. It is taken remotely."
  ],
  "not seen by the test: lib/lacks.js": [
+  "no {} in {}",
   "the courses you do not want",
+  "the name “{}” of a schedule",
   "the plan “{}”",
   "the units you finished earlier",
-  "your answer that you did not take {}",
   "your answer that you took {}",
   "your answers on seats",
   "your choices of a paper",

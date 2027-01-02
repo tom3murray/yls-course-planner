@@ -51,7 +51,7 @@ test('a link opens with the marks that stood around it', async () => {
 test('a "No" is named when a copy that still asks would take its place', async () => {
   const { lacks } = await import('../../site/js/lib/lacks.js'), { indexCore } = await import('../../site/js/lib/data.js'), { blank, migrate } = await import('../../site/js/lib/store.js'), D = list({ index: indexCore }, Y);
   const s = (plan) => migrate({ ...blank(), sched: { [X]: { done: 1, active: 0, list: ['A', 'B', 'C'].map((name) => ({ name, picks: [] })) } }, plan: { [X]: plan } }), a = { g: 'a', crn: '10001' }, b = { g: 'b', crn: '10002', ask: 1 };
-  assert.deepEqual(lacks(s([a]), s([a, b]), D), ['your answer that you did not take Course b']); assert.deepEqual(lacks(s([a, { ...b, ask: undefined }]), s([a, b]), D), ['your answer that you took Course b']);
+  assert.deepEqual(lacks(s([a]), s([a, b]), D), ['no Course b in Spring 2027']); assert.deepEqual(lacks(s([a, { ...b, ask: undefined }]), s([a, b]), D), ['your answer that you took Course b']);
 });
 test('a term away for another degree that was ticked by mistake is settled again when that is corrected', () => {
   const dates = (away) => A.T.saveDates({ D: A.D, store: { ...A.S } }, { start: '202603', grad: '202901', joint: away.length > 0, transfer: false, away });

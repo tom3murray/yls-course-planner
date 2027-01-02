@@ -48,3 +48,10 @@ test('a class taken off again goes to "Want to take" when the student is away in
   const t = await begin(c0, '2027-01-04'), X = c0.next, Y = '202703', [o] = easy(t, X, 1); save(t); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g, tag: 'sp' }); })); t.S.togglePick(X, o.crn); save(t, { grad: '202903', away: [Y] }); const u = t.S.togglePick(X, o.crn);
   assert.deepEqual(names(t.S.get().plan[Y]), []); assert.deepEqual(t.P.roomOf(t.S.get(), t.D).map((e) => [e.g, e.tag]), [[o.g, 'sp']]); assert.match(u.also, /Want to take/); u(); assert.deepEqual([t.S.picksOf(X), t.P.roomOf(t.S.get(), t.D)], [[o.crn], []]);
 });
+test('two devices that show different versions of the same plans have the same', async () => {
+  const { lacks } = await import('../../site/js/lib/lacks.js'), t = await begin(c0, '2027-01-04'), Y = '202703', [o, q] = easy(t, c0.next, 2); save(t); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g }); })); t.V.addPlan('Second'); t.S.update('plan', (s) => { t.N.edit(s, Y, t.D, (l) => { l.length = 0; }); }); t.P.addToWant(q.g);
+  const copy = () => { const s = JSON.parse(t.S.snap()); return { ...s, plan: s.plans.list[s.plans.active].plan }; }, a = copy(); t.V.setActivePlan(0); const b = copy(); assert.deepEqual([lacks(a, b, t.D), lacks(b, a, t.D)], [[], []]);
+});
+test('opening My plan stores no empty schedule', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next; save(t); t.S.update('plan', (s) => t.N.edit(s, X, t.D, () => {})); assert.equal(t.S.get().sched[X], undefined);
+});

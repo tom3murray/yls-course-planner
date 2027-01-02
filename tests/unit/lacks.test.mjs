@@ -9,7 +9,7 @@ test('what would go is named with its place, once for a clinic and once for a ye
   assert.deepEqual(lacks(a, S(), D), ['Evidence (Fall 2027)', `${CLINIC} (Spring 2028)`, 'your note on Evidence']); assert.deepEqual(lacks(S(), a, D), []); assert.deepEqual(lacks(a, a, D), []); assert.match(holds(a, D), /^2 courses planned for later/);
   assert.deepEqual(lacks(S({ plan: { 202703: [{ g: 'evidence' }] } }), S({ plan: { 202803: [{ g: 'evidence' }] } }), D), ['Evidence (Fall 2027)']);
   assert.deepEqual(lacks(S({ plan: { 202703: [{ g: 'evidence', prof: 'A B' }] } }), S({ plan: { 202703: [{ g: 'evidence' }] } }), D), ['your professor, units or grading for Evidence']);
-  const want = S({ interest: { [SEM]: 'want', [FIELD]: 'want' } }); assert.deepEqual(lacks(want, S(), D), [`${CLINIC} (Want to take)`]); assert.match(holds(want, D), /^1 course on/);
+  const want = S({ interest: { [SEM]: 'want', [FIELD]: 'want' } }); assert.deepEqual(lacks(want, S(), D), [`${CLINIC} (Want to take, any spring)`]); assert.match(holds(want, D), /^1 course on/);
 });
 test('schedules: a class by name, and a schedule that is only put together differently', () => {
   const [x, y] = D.offerings.filter((o) => o.t === N && !o.pair && !o.hid && D.byTerm.get(N).filter((z) => z.g === o.g).length === 1); assert.deepEqual(lacks(S({ sched: L([x.crn, y.crn]) }), S({ sched: L([x.crn]) }), D), [`${y.title} (Spring 2027)`]);

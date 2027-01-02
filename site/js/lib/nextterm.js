@@ -6,7 +6,7 @@ import { offSeat, schedOf, UNDECIDED } from './store.js';
 
 export const { readNext } = P;
 export function writeNext(s, D, list) { // call inside store.update
-  const t = D.next, sc = (s.sched[t] ??= schedOf(t, s)), slot = sc.list[sc.active], known = (c) => D.offering.has(`${t}-${c}`), was = s.plan[t] ?? [];
+  const t = D.next, new_ = !s.sched[t], sc = (s.sched[t] ??= schedOf(t, s)), slot = sc.list[sc.active], known = (c) => D.offering.has(`${t}-${c}`), was = s.plan[t] ?? [];
   const l = list.map(({ live, ...e }) => {
     if (e.crn && !known(e.crn) && slot.picks.includes(e.crn)) return { ...e, live: 1 }; // left the catalog: only the student replaces or removes it
     const o = P.offeringOf(e, t, D); if (!o) return e;
@@ -15,6 +15,7 @@ export function writeNext(s, D, list) { // call inside store.update
   // What the student noted about a class that is only on another of their schedules, or that they did not get, waits here until that one is open again.
   const wait = was.filter((e) => e.live && (e.tag || e.u != null) && !slot.picks.includes(e.crn) && sc.list.some((x) => x.picks.includes(e.crn) || x.out?.includes(e.crn)));
   if (wait.length || l.some((e) => !e.live || e.tag || e.u != null || e.from || !known(e.crn))) s.plan[t] = [...l, ...wait]; else delete s.plan[t];
+  if (new_ && !slot.picks.length) delete s.sched[t]; // an empty schedule is nobody's choice
 }
 // Brings both places together. Changes nothing when they already agree.
 export function settle(s, D) {
