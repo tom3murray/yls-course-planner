@@ -34,7 +34,8 @@ If the owner cannot be reached, make a copy: press **Fork**, keep the name, tick
 - **The site is old and there is no note.** **Actions**: open "Clock", "Update and publish" and "Self-check", and press **Enable workflow** wherever you see it. Then "Update and publish", **Run workflow**. Wait half an hour.
 - **A change made the site worse.** **Pull requests**, **Closed**, open it, **Revert**, and merge what GitHub proposes once "Tests" is green. Often GitHub cannot: it says that the change cannot be reverted automatically, or "Tests" turns red, because later changes built on it. That is no harm and nothing to solve by hand. Close what GitHub proposed, if anything, and ask Claude Code (next point): "Undo what pull request 123 did, keep everything after it, and make the tests pass." Say also what looks wrong on the site. Do the same with its address where the change was not a pull request. It is live after the tests, usually within an hour. Students' plans stay. Never bring back an older `site/data`.
 - **A note says to ask Claude Code or a developer.** Claude Code is an AI program that changes code when told in plain words (claude.ai/code, with a paid account). Connect it to GitHub, choose this repository, and paste the whole note. It proposes a pull request. Open it on GitHub, wait until "Tests" is green, and press **Merge**.
-- **Somebody asks you to take something down** (Yale, a professor, a student). Answer the same day, and ask what exactly and why. Have only that content removed, with Claude Code if need be, and say when it is gone. Do not delete the repository or the site: students would lose their plans. If GitHub itself writes to you, answer within the time it gives, or it may close the repository.
+- **A course has a wrong name, professor or time.** All of them come from Yale's catalog. If YLS:Courses says the same, write to the registrar: once it is right there, it is right here within a few hours. If only this site is wrong, ask Claude Code, with both addresses. Do the same if one course stands here as two because Yale gave it a new name, or two courses as one.
+- **Somebody asks you to take something down** (Yale, a professor, a student). Answer the same day, and ask what exactly and why. Have only that content removed, with Claude Code if need be, and say when it is gone. Class sizes are the likeliest case, since Yale shows them only after sign-in. To take them all down, open `site/data/enrollment.json`, delete the file (the trash can or the menu with three dots), and commit to `main`. Every page does without them from the next update on. The same numbers also stand in `tests/fixtures/enrollment.json` and in the repository's earlier versions: if those must go too, ask Claude Code. Do not delete the repository or the site: students would lose their plans. If GitHub itself writes to you, answer within the time it gives, or it may close the repository.
 - **Someone without a GitHub account wants to write to you.** Make a mailbox that both of you can open, and ask Claude Code to show it under **About this site**.
 
 ## When a degree rule changes
@@ -42,7 +43,7 @@ The note gives Yale's page, with the old and the new sentence, and any other new
 
 1. Open `data/degree-rules.json` and press the pencil. Its first lines explain it.
 2. Make the change:
-   - **For everyone:** change the last number in the line of the rule.
+   - **For everyone:** change the last number in the line of the rule. Only the total is more work, since the first term and those after it must add up to it, for every class of students. For 85 units instead of 83, write 85 in the line `"units"`, and in `"afterFirst"` add 2 to **each** number after `"is"`, so 67 becomes 69 and 66 becomes 68.
    - **For new classes only:** leave the old entry and add one behind it, after a comma. For 85 units from Fall 2029, the end of the line `"units"` becomes
      `[{ "is": 83 }, { "classes starting": "Fall 2029", "is": 85 }] },`
      The first term and those after it must add up to the total. So add `{ "classes starting": "Fall 2029", "is": 68 }` to `"afterFirst"` in the same way (17 + 68 = 85).
@@ -60,4 +61,13 @@ You may simply leave it running. It says by itself how old its facts are. To sto
 2. Write in the first lines of `README.md` that it is no longer updated, and since when.
 3. Leave the repository, the account and **Settings**, **Pages** as they are.
 
-What students see: after a week, a line with the date of the list. Once bidding for the next semester begins, or the semester is over and a month passed, a box on every page: "This site is out of date", with a link to YLS:Courses. Their plans still open. If you delete the site, they lose them.
+What students see then: after a week, a line with the date of the list. Once bidding for the next semester begins, or the semester is over and a month passed, a box on every page: "This site is out of date", with a link to YLS:Courses. Their plans still open. If you delete the site, they lose them.
+
+## If the whole site must come down
+Only if you have to, for example because Yale insists. To move it, use docs/MOVING.md instead. Without the site, no student can reach their plan.
+1. If you have a few days, ask Claude Code to put a line on top of every page: the day on which the site closes, and that everyone should press **Download backup** before, at the address with `#/data/backup` at its end. Without the site that file cannot be read comfortably, so they should print the plan too: **Share**, **Print or save as PDF**.
+2. **Actions**: open "Update and publish", "Clock" and "Self-check", and **Disable workflow** for each. Do this first: the next update would put the site up again.
+3. **Settings**, **Pages**: open the menu with the three dots beside the address, and press **Unpublish site**. A browser that opened the site before may still show its saved copy for about a week.
+4. Write in the first lines of `README.md` that the site is closed, and since when. Keep the account and the repository, so that nobody else can take the address.
+
+To bring it back, enable the three workflows and run "Update and publish". Plans are still in the browsers that held them, unless a student cleared the browser.
