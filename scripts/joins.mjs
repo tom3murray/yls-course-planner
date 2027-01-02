@@ -1,10 +1,12 @@
 // Courses renamed between two terms, found without a person. Pure functions. The rule and how it was tested: docs/RECORD.md.
 import { clean, follow, ownId, slug, baseTitle, splitOf, addAlias, setAutoAliases, ALIASES, SPLITS, DIVIDED, isPlaceholder } from './titles.mjs';
+import { sameNames } from './names.mjs';
+import { split } from '../scraper/fields.mjs';
 
 const RUN = 4; // texts are compared by runs of four words
 const words = (html) => String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/&#?\w+;/g, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
 const runs = (html) => { const w = words(html), out = new Set(); for (let i = 0; i + RUN <= w.length; i++) out.add(w.slice(i, i + RUN).join(' ')); return out; };
-const people = (c) => clean(c.instructors).toLowerCase();
+const people = (c) => split(c.instructors), alikeWho = (a, b) => people(b).length > 0 && sameNames(people(a), people(b));
 const apart = new Set([...Object.entries(DIVIDED).flat(), ...Object.values(SPLITS).map((x) => x.id)]); // decided by hand
 const part = (id) => id.match(/fieldwork|seminar/)?.[0], has = (id, re) => re.test(id), SOLO = /directed-(research|reading)/, GROUP = /^reading-group/, ADVANCED = /^advanced-/;
 
@@ -51,7 +53,7 @@ const PLAIN = new Set(['law', 'legal', 'seminar', 'clinic', 'fieldwork', 'advanc
 /** By the whole title: the id of a long one is cut, and ends in a sign of its own. */
 const fullName = (c) => name(words(baseTitle(c.title)).join('-'));
 function isSame(from, to) {
-  const num = clean(to.c.num) !== '' && from.nums.has(to.c.num), who = people(to.c) !== '' && people(from.c) === people(to.c);
+  const num = clean(to.c.num) !== '' && from.nums.has(to.c.num), who = alikeWho(from.c, to.c);
   if (!num && !who) return false;
   if (name(from.id) === name(to.id) || fullName(from.c) === fullName(to.c)) return true;
   const [x, y, n] = shared(from.t, from.c, to.t, to.c), most = Math.max(x, y), least = Math.min(x, y);

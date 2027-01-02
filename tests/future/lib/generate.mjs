@@ -10,6 +10,7 @@ const firstExam = (d) => (d > '2000' ? `${d.slice(0, 4)}-${+d.slice(5, 7) > 8 ? 
 const FIRST = 'Amara Bilal Chen Dolores Emeka Farah Goran Hana Ines Jonas Keiko Lars Mina Noor Omar Petra Quinn Rosa Sana Tomas Uma Viktor Wren Ximena Yusuf Zora'.split(' '), LAST = 'Abebe Brandt Castellanos Diop Eriksen Ferrante Goldwater Hollis Ibanez Jankowski Kaplan-Reyes Lindqvist Moreau Nakamura Oyelaran Petrov Quiroga Rautio Soares Tanaka Ueda Vance Whitcombe Xu Yildiz Zielinski'.split(' ');
 const ABOUT = 'Algorithmic Governance|Antarctic Treaties|Biometric Evidence|Carbon Markets|Data Trusts|Election Technology|Fiduciary Duties|Gene Editing|Housing Finance|Insurance Regulation|Judicial Biography|Kinship and Property|Labor Platforms|Maritime Security|Nuclear Waste|Ocean Resources|Pandemic Powers|Quantum Communications|Refugee Status|Space Commerce|Tribal Courts|Urban Water|Voting Rights|Wildfire Liability'.split('|');
 const FORM = ['{}', 'Law of {}', '{}: Seminar', 'Advanced {}', '{} and the Constitution', 'Reading Group: {}', 'Comparative {}', '{}: Theory and Practice'];
+const bareOf = (n) => n.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
 /** Names as a catalog may one day write them. */
 export const ODD_NAMES = ['Staff', 'TBA', 'Prospera', 'Ann Lee, J.D., Robert Díaz, Ph.D., and Mei-Ling O’Hara, LL.M.', 'Thurgood K. Hale, Jr. and Staff', ''];
 
@@ -33,6 +34,12 @@ export class Catalog {
   happened(t, kind, what) { this.events.push({ t, kind, ...what }); }
   person() { const n = this.names++; return `${FIRST[(n * 7) % FIRST.length]} ${LAST[(n * 11 + Math.floor(n / 26)) % LAST.length]}${n % 9 ? '' : ', Jr.'}`; }
 
+  /** Another way to write a name, or the same where this one offers none: an accent, a hyphen, an apostrophe or a middle initial comes or goes. */
+  respell(n) {
+    const [first, ...rest] = n.split(' '), ways = [/[A-Z]\./.test(rest[0] ?? '') && rest.length > 1 ? [first, ...rest.slice(1)].join(' ') : rest.length === 1 && first.length > 2 && `${first} ${this.some([...'ABCDEFGHJKLMNPRSTW'])}. ${rest[0]}`, // an initial
+      /\p{M}/u.test(n.normalize('NFD')) ? n.normalize('NFD').replace(/\p{M}/gu, '') : n.replace(/[aeiou](?=[a-z]*$)/, (x) => x + '\u0301').normalize('NFC'), /[a-z]-[A-Z]/.test(n) && n.replace('-', ' '), /['’]/.test(n) && (n.includes('’') ? n.replace('’', "'") : this.some([n.replace("'", '’'), n.replace("'", '')]))].filter((x) => x && x !== n);
+    return ways.length ? this.some(ways) : n;
+  }
   /** What changes before a term is posted. */
   #live(t) {
     const s = season(t), runs = (c) => c.habit[s] && !c.gone, pool = () => { let c; do c = this.some(this.courses); while (c.gone || !runs(c) || c.from[s].length > 3 || c.from[s][0].row.reqs.includes('First Term JD')); return c; }, titleOf = (c) => c.title ?? c.from[s][0].row.title;
@@ -44,6 +51,10 @@ export class Catalog {
     if (this.rnd() < 0.35) { const c = pool(), was = titleOf(c); c.gone = t; for (const part of ['Direct Representation', 'Policy and Research']) { const n = { key: `${c.key}|${part}`, was: c.key, title: `${was}: ${part}`, habit: { ...c.habit }, from: copy(c.from) }; this.courses.push(n); } this.happened(t, 'divided', { key: c.key, was }); }
     if (this.rnd() < 0.35) { const a = pool(), b = pool(); if (a !== b) { b.gone = t; this.happened(t, 'merged', { key: a.key, was: titleOf(b), now: titleOf(a) }); } }
     for (const n of this.profs) if (this.rnd() < 0.02) { const heir = this.rnd() < 0.5 ? this.person() : this.some(this.profs); for (const c of this.courses) for (const k of ['fall', 'spring']) for (const x of c.from[k]) if (x.row.instructors === n) { x.row = { ...x.row, instructors: heir }; } this.profs = this.profs.filter((p) => p !== n); if (!this.profs.includes(heir)) this.profs.push(heir); this.happened(t, 'left', { who: n, heir }); }
+    for (let k = 0; k < 4; k++) { // the catalog writes the name of someone in another way, everywhere or, for an accent or a sign, only in some classes
+      const n = this.some(this.profs), now = this.respell(n), signs = bareOf(n) === bareOf(now), kin = (x) => `${x.split(' ')[0]} ${x.split(' ').at(-1)}`; if (now === n || / and |, /.test(n) || (!signs && this.profs.some((p) => p !== n && kin(p) === kin(n)))) continue; let half = 0;
+      const partly = signs && this.rnd() < 0.3; for (const c of this.courses) for (const s of ['fall', 'spring']) for (const x of c.from[s]) { const l = x.row.instructors.split(/(, and | and |, )/); if (l.includes(n) && !(partly && half++ % 2)) x.row = { ...x.row, instructors: l.map((y) => (y === n ? now : y)).join('') }; }
+      if (!partly) this.profs = this.profs.map((p) => (p === n ? now : p)); this.happened(t, 'respelled', { was: n, now }); }
     for (let k = 0; k < 9; k++) { // new courses, some for one time only
       const like = copy(this.some(this.courses.filter((c) => c.from.fall.length === 1 && !/clinic|fieldwork/i.test(c.from.fall[0].row.title))).from.fall), title = this.fresh(), who = this.person(), once = this.rnd() < 0.3; like[0].row = { ...like[0].row, title, short: title.slice(0, 30), instructors: who, num: String(21900 + this.courses.length), desc: `This course considers ${title.toLowerCase()} in its historical and institutional setting. Paper required.`, reqs: [] }; like[0].exam = undefined; this.profs.push(who);
       const yearly = this.some([0.97, 0.97, 0.8, 0.45, { every: 2, year: +t.slice(0, 4) % 2 }]), c = { key: `new ${t} ${k}`, title, habit: { fall: 0, spring: 0, [s]: yearly }, from: { fall: like, spring: copy(like) }, due: t, ...(once && { once }) }; this.courses.push(c); this.happened(t, 'began', { key: c.key, title }); }

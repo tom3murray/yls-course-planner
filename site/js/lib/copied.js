@@ -9,7 +9,7 @@ const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(loca
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
-  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
+  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done, (n) => D.named?.get(n));
   finishAll(s, D, next);
   return s;
 }

@@ -27,8 +27,8 @@ export function sizeIn(g, names, s, D) {
   const his = (k) => comparable(g, k, D).filter((o) => o.prof.some((n) => names.includes(n))); if (s === 'either') return latest(SIDES.flatMap(his).sort((a, b) => (a.t < b.t ? -1 : 1)), D, true);
   return latest(his(s), D) ?? latest(his(OTHER[s]), D, true);
 }
-/** "46 enrolled in 2026", "30 enrolled in 2025 with Parrillo". word: '' under a heading that says "Enrolled". */
-export const sizeSaid = (x, word = ' enrolled') => (x ? `${x.n}${word} in ${x.when}${x.with ? ` with ${x.with}` : ''}` : '');
+/** "46 enrolled in 2026", "30 enrolled in 2025 with Parrillo", "27 enrolled in 2031 when no professor was posted". with: whose class it was, when it was not that of whoever is named beside it. word: '' under a heading that says "Enrolled". */
+export const sizeSaid = (x, word = ' enrolled') => (x ? `${x.n}${word} in ${x.when}${x.with ? ` ${x.with}` : ''}` : '');
 /** The numbers that stand beside those who taught a course in a semester the last time: [26, 73]. Filters and orders go by what the rows show. */
 export function lastSizes(g, s, D) { const w = whoIn(g, s, D); return !w ? [] : w.many || !w.people.length ? w.size?.l ?? [] : [...new Set(w.people.filter((p) => p.t === w.people[0].t).flatMap((p) => p.size?.l ?? []))]; }
 
@@ -38,10 +38,12 @@ const team = (l) => (l.length > 2 ? `${lastName(l[0])} and others` : andList(l.m
  *  many: several at once the last time, each with a class of their own, as in the required first-year courses. Then no name says who will teach it, and t and size speak of them all. */
 export function whoIn(g, s, D) {
   const off = recent(g, s, D); if (!off.length) return null; const named = new Set(), people = [], win = windowOf(s, D), t = off.at(-1).t, all = latest(off, D) ?? latest(comparable(g, s, D), D);
+  // The same count beside someone who did not teach those classes: with whoever did, and where the catalog named nobody, that is said.
+  const then = all ? known(comparable(g, s, D), D).filter((x) => x.t === all.t).map((x) => x.o) : [], led = then.filter((o) => o.prof.length), teams = [...new Set(led.map((o) => team(o.prof)))], others = all && (led.length ? { ...latest(led, D), with: `with ${teams.length > 1 ? 'other professors' : teams[0]}` } : { ...all, with: 'when no professor was posted' });
   for (const o of [...off].sort((a, b) => b.t.localeCompare(a.t))) {
     const names = o.prof.filter((n) => !named.has(n) && teachesHere(n, D)); if (!names.length) continue; names.forEach((n) => named.add(n));
-    const own = sizeIn(g, names, s, D), theirs = own || !all ? [] : [...new Set(recordOf(g, D).filter((x) => x.t === all.t && x.prof.length).map((x) => team(x.prof)))];
-    people.push({ names, ran: win.filter((x) => off.some((y) => y.t === x && names.every((n) => y.prof.includes(n)))).length, of: win.length, season: s, whole: record(g, D)[s].whole, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size: own ?? (theirs.length ? { ...all, with: theirs.length > 1 ? 'other professors' : theirs[0] } : all) });
+    const own = sizeIn(g, names, s, D), size = own ?? others;
+    people.push({ names, ran: win.filter((x) => off.some((y) => y.t === x && names.every((n) => y.prof.includes(n)))).length, of: win.length, season: s, whole: record(g, D)[s].whole, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size });
   }
   people.sort((a, b) => b.t.localeCompare(a.t) || Math.max(0, ...(b.size?.l ?? [])) - Math.max(0, ...(a.size?.l ?? []))); // of one term the largest class first
   return { people, many: new Set(off.filter((o) => o.t === t && o.prof.length).map((o) => o.prof[0])).size > 3, t, size: all };

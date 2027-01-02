@@ -8,7 +8,7 @@ export const readOld = (j) => new Map(Object.entries(j).map(([id, x]) => { const
 const reading = new WeakMap();
 /** The older classes: {off: [offering], oldest first, prof: id -> name}. They also join D.offering, so that a class of a saved plan keeps its facts, and never the lists of D. */
 export function loadPast(D) {
-  if (!reading.has(D)) reading.set(D, loadJSON('past.json').then((j) => { for (const o of j.offerings) { o.id = `${o.t}-${o.crn}`; if (!D.offering.has(o.id)) D.offering.set(o.id, o); } return (D.past = { off: j.offerings, groups: j.groups, prof: new Map(j.profs.map((p) => [p.id, p.name])) }); }).catch((e) => { reading.delete(D); throw e; }));
+  if (!reading.has(D)) reading.set(D, loadJSON('past.json').then((j) => { for (const o of j.offerings) { o.id = `${o.t}-${o.crn}`; if (!D.offering.has(o.id)) D.offering.set(o.id, o); } return (D.past = { off: j.offerings, groups: j.groups, prof: new Map(j.profs.flatMap((p) => [...Object.values(p.was ?? {}), p.id].map((id) => [id, p.name]))) }); }).catch((e) => { reading.delete(D); throw e; }));
   return reading.get(D);
 }
 /** Makes D.old, Map(id -> {title, u?}), when one of these ids is not in the catalog (an entry with its own name needs none), and reads the older classes when one of these terms needs them.

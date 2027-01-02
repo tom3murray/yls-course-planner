@@ -1,4 +1,5 @@
 // Turns catalog titles into stable course identities ("groups") so the same course matches across terms.
+import { bareKey } from './names.mjs';
 export const clean = (t) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 // Course number is unreliable across terms, so identity is the normalised title.
 export function baseTitle(title) {
@@ -76,7 +77,7 @@ export const SPLITS = {
   'regulating-artificial-intelligence': { who: 'Ketan Ramakrishnan', id: 'regulating-artificial-intelligence-ramakrishnan', title: 'Regulating Artificial Intelligence (Ramakrishnan)' },
 };
 /** The entry of SPLITS that a class falls under, or undefined. who: its professors, as one text. */
-export const splitOf = (title, who) => { const x = own(SPLITS, slug(baseTitle(title))); return x && String(who ?? '').includes(x.who) ? x : undefined; };
+export const splitOf = (title, who) => { const x = own(SPLITS, slug(baseTitle(title))); return x && bareKey(who).includes(bareKey(x.who)) ? x : undefined; };
 // Classes that were divided into tracks: track -> the undivided class. Its page also shows the terms from before, labelled as such.
 export const DIVIDED = {
   'advanced-challenging-mass-incarceration-clinic-fieldwork-state-postconviction': 'advanced-challenging-mass-incarceration-clinic-fieldwork',

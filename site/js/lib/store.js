@@ -160,20 +160,22 @@ export function once(s, was, later, what) {
   return also;
 }
 // The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
+/** An entry with the professor hoped for under the newest spelling. What a student typed in themselves stays as it is. */
+const spelled = (e, named) => { const prof = e?.g && named(e.prof); return prof ? { ...e, prof } : e; };
 /** The entries of one term. One that the term has already under the new id does not come twice, but two classes stay two. */
-export const renamed = (l, to) => { const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e) => !moved.has(e) || !all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn))); };
-/** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. leave(t): a term that stays as it is. Returns whether anything changed. */
-export function follow(s, now, leave = () => false) {
-  let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; };
+export const renamed = (l, to, named = () => null) => { l = l.map((e) => spelled(e, named)); const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e) => !moved.has(e) || !all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn))); };
+/** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. named(name): a professor's newest spelling. leave(t): a term that stays as it is. Returns whether anything changed. */
+export function follow(s, now, leave = () => false, named = () => null) {
+  let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; }, call = (x) => { const y = named(x); return y && y !== x ? (n++, y) : null; };
   for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const o of [x.g, x.other]) for (const c in o ?? {}) o[c] = to(o[c]) ?? o[c];
-  const wants = [s.prefs, ...s.plans.list.map((p) => p.want)].filter(isObj); for (const w of wants) if (Array.isArray(w.room)) w.room = renamed(w.room.filter(isObj), to); // also of the versions that are not on screen
+  const wants = [s.prefs, ...s.plans.list.map((p) => p.want)].filter(isObj); for (const w of wants) if (Array.isArray(w.room)) w.room = renamed(w.room.filter(isObj), to, call); // also of the versions that are not on screen
   for (const o of [s.interest, s.notes, s.prefs.blackletter, ...wants.flatMap((w) => [w.season, w.interest]), ...s.plans.list.map((p) => p.seen)].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; const has = inMap(o, g); o[g] = o === s.notes && has && has !== o[old] ? `${has}\n\n${o[old]}` : has ?? o[old]; delete o[old]; }
-  for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to);
+  for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to, call);
   return n > 0;
 }
 export function applyAliases(D) {
   const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
-  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (!m.size || !go(structuredClone(get()))) return;
+  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t), (n) => D.named?.get(n)); if (!(m.size || D.named?.size) || !go(structuredClone(get()))) return;
   const { was, now } = update('renamed courses', go); let copied; try { copied = was && localStorage.getItem('yls-planner.copied'); } catch {} if (copied) import('./copied.js').then((c) => c.sameCopy(was, now)).catch(() => {});
 }
 // Whether something in a saved state had to be left out because it has the wrong form.

@@ -11,5 +11,7 @@ export function identity(cat, D) {
   for (const [g, l] of groups) { const ks = [...l.keys()], base = new Set(ks.map((k) => k.split('|')[0])); if (base.size > 1 && !SPLITS[g] && ![...merged].some(([a, b]) => [...l.values()].some((t) => t === a || t === b))) problems.push(`two courses are shown as one: ${[...l.values()].slice(0, 3).map((t) => `"${t}"`).join(' and ')}, both ${g}`); }
   const own = (id) => new Set([...(groups.get(id)?.keys() ?? [])].map((k) => k.split('|')[0])); // the true courses behind a page
   for (const g of D.groups) { if (DIVIDED[g.id]) continue; /* divided by hand */ const whole = own(g.was), part = own(g.id); if (whole.size && part.size && ![...part].some((k) => whole.has(k))) problems.push(`a course shows the history of another one, as if divided from it: ${g.id} from ${g.was}`); }
+  // A professor whose name is written in another way is still one person, also under the address of the earlier spelling.
+  const person = (n) => D.profs.find((p) => p.name === (D.named.get(n) ?? n)); for (const { was, now } of cat.events.filter((e) => e.kind === 'respelled')) { const [a, b] = [person(was), person(now)]; if (a && b && a !== b) problems.push(`one professor is shown as two: ${was} and ${now}`); }
   return { problems, missed: [...new Set(missed)] };
 }

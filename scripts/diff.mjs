@@ -1,6 +1,7 @@
 // Pure helpers for the scraper: row validation, and "what changed" between two reads of one term.
 import { clean, groupId } from './titles.mjs';
 import { tagOf } from './labels.mjs';
+import { sameNames } from './names.mjs';
 import { split } from '../scraper/fields.mjs';
 import { meets, date, time, REQ, ENROLL, GRADE, termLabel } from '../site/js/lib/format.js';
 
@@ -68,7 +69,7 @@ export function diffTerm(prev, next, at) {
     old.delete(c.crn);
     if (!o) { if (!filling) entry(c, 'added', null, null, `${profs(c)}; ${when(c)}`); continue; }
     for (const [field, show] of FIELDS) {
-      if (unread(c, o, FACT[field])) continue; const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
+      if (unread(c, o, FACT[field]) || (field === 'prof' && sameNames(people(o.instructors), people(c.instructors)))) continue; /* a new spelling is no new professor */ const was = show(o, oldEx.get(c.crn)), now = show(c, newEx.get(c.crn));
       if (flat(was) !== flat(now)) entry(c, 'changed', field, was, now);
     }
     const said = unread(c, o, 'description') ? [] : descDiff(o.desc, c.desc); if (said.some(Boolean)) entry(c, 'changed', 'desc', ...said);
