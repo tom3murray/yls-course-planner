@@ -165,11 +165,11 @@ async function main() {
     if (examsAt && site.how === 'direct' && before_?.length && facts(prev.courses) === facts(courses) && !await examNews(t)) { exams = prev.exams; examsKept++; same = true; }
     else if (site.hasApi) try { const was = issues.field.length;
       if (Date.now() - started > cfg.extrasMs) throw new Error('the catalog is too slow today');
-      const given = await site.exams(t), stood = new Set(got.other.values()), read = [...given.filter((e) => !got.other.has(e.crn) && !stood.has(e.crn)), ...(before_ ?? []).filter((e) => stood.has(e.crn))], odd = given.odd, have = new Set(read.map((e) => e.crn));
+      const given = await site.exams(t), stood = new Set(got.other.values()), read = [...given.filter((e) => !got.other.has(e.crn) && !stood.has(e.crn)), ...(before_ ?? []).filter((e) => stood.has(e.crn))], odd = given.odd, have = new Set(read.map((e) => e.crn)), seen_ = new Set(have); // seen_: the classes for which the catalog gave an exam today, or could not say
       // One page at a time, and only for the few courses that must have an exam but are not in the list.
       const ask = courses.filter((c) => /exam/i.test(c.evalType) && !have.has(c.crn) && !stood.has(c.crn)), from = ask.length > 10 ? (Math.floor(now / 216e5) * 10) % ask.length : 0, began = Date.now(); let asked = 0, silent = 0; // others get their turn six hours later
       for (const c of [...ask.slice(from), ...ask.slice(0, from)]) {
-        const e = asked++ >= 10 || silent > 1 || Date.now() - began > cfg.examOfMs ? before_?.find((y) => y.crn === c.crn) : await site.examOf(t, c.crn).catch((x) => { silent++; log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return before_?.find((y) => y.crn === c.crn); });
+        const e = asked++ >= 10 || silent > 1 || Date.now() - began > cfg.examOfMs ? before_?.find((y) => y.crn === c.crn) : await site.examOf(t, c.crn).then((y) => { if (y) seen_.add(c.crn); return y; }).catch((x) => { silent++; seen_.add(c.crn); log('WARNING: exam of', t.label, c.crn, '-', x.message.split('\n')[0]); return before_?.find((y) => y.crn === c.crn); });
         if (e) read.push(e);
       }
       const here = new Set(courses.map((c) => c.crn)), before = before_?.filter((e) => here.has(e.crn)) ?? [], read_ = new Set(got.courses.map((c) => c.crn)); // exams of removed courses are not missing
@@ -180,14 +180,15 @@ async function main() {
       let moved = null;
       let late = 0; const pages = `${t.code}-exampages`;
       if (silent) { second(pages, ['x'], 'exam pages', Infinity); if (daysHeld(pages) >= 1) { issues.field.push(`${t.label}: the exam of ${silent} class${silent === 1 ? '' : 'es'} could not be read from the class's own page`); about.add(`${t.code} exampages`); } } else delete held[pages];
-      for (const x of mendExams(read, before_ ?? [], L, (ids) => { moved = ids; return steady(`${t.code}-examdates`, ids, L.holdLong); })) { late = 1; issues.field.push(`${t.label}: ${x}`); about.add(`${t.code} exams`); }
+      for (const x of mendExams(read, before_ ?? [], L, (ids) => { moved = ids; return steady(`${t.code}-examdates`, ids, L.holdLong); }, over || odd ? [] : before.filter((e) => e.start > '2000' && read_.has(e.crn) && !seen_.has(e.crn)))) { late = 1; issues.field.push(`${t.label}: ${x}`); about.add(`${t.code} exams`); }
       const k = `${t.code}-kept-exams`; if (late) { kept.exams = held[k]?.at ?? at; held[k] = { at: kept.exams, crns: [] }; } else delete held[k];
       if (moved && !steady(`${t.code}-examdates`, moved, L.holdLong)) second(`${t.code}-examdates`, moved, 'exams moved', Infinity, goesOn); else delete held[`${t.code}-examdates`];
       const inside = examsIn(t.code, read, before_); for (const e of inside.odd) notes.push(`${t.label}: the exam of CRN ${e.crn} is dated ${e.start}, outside the semester; not used.`);
       if (inside.odd.length) issues.field.push(`${t.label}: ${inside.odd.length} exam date${inside.odd.length === 1 ? ' is' : 's are'} outside the semester, for example ${inside.odd[0].start} for CRN ${inside.odd[0].crn}`);
-      const list = inside.list.sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = list.map((e) => e.crn);
-      if (before.length >= 10 && collapsed(before.length, list.length, L.drop)) { if (!second(key, ids, 'fewer exams', L.holdShort)) throw new Error(`${list.length} exams, against ${before.length} before`); } else delete held[key];
-      if (over) for (const e of before) if (!ids.includes(e.crn)) list.push(e); // the record of a finished term stays
+      const list = inside.list.sort((a, b) => a.crn.localeCompare(b.crn) || a.start.localeCompare(b.start)), key = t.code + '-exams', ids = ['list', ...given.map((e) => e.crn)];
+      if (before.length >= 10 && !moved?.includes('exams gone') && collapsed(before.length, list.length, L.drop)) { // that was waited for already
+        if (!second(key, ids, 'fewer exams', L.holdShort)) throw new Error(`${list.length} exams, against ${before.length} before`); } else delete held[key];
+      if (over) for (const e of before) if (!list.some((x) => x.crn === e.crn)) list.push(e); // the record of a finished term stays
       exams = list; examsOdd += issues.field.length - was;
     } catch (e) { log('WARNING: keeping stored exams for', t.label, '-', e.message.split('\n')[0]); }
     if (!over) for (const i of oddExams(exams ?? before_ ?? [])) { issues.meaning.push(`${t.label}: ${i.text}`); about.add(`${t.code} examkind ${i.token}`); }
