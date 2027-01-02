@@ -4,7 +4,11 @@ const NAMED = { amp: '&', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: 
 export const decode = (s) => String(s).replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,8}));/gi, (x, d, h, n) => { const c = d ? +d : h ? parseInt(h, 16) : 0; return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : NAMED[n?.toLowerCase()] ?? x; });
 const isJSON = (s) => /^\s*[{[]\s*["{[\]}]/.test(s); // a record written out as text is not a text
 const JUNK = /^\W*(undefined|null|nan|object object)\W*$/i; // what a program writes when it has nothing to say
-export const textOf = (v) => (typeof v === 'string' ? (isJSON(v) || JUNK.test(v) ? undefined : v) : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined);
+// Characters nobody can see (a zero-width space, a soft hyphen, a byte order mark) make two names of one, and so does an accent written apart from its letter.
+const UNSEEN = /[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, LATIN = Object.fromEntries([...'аеорсухіјѕАВЕКМНОРСТУХІЈЅ'].map((c, i) => [c, 'aeopcyxijsABEKMHOPCTYXIJS'[i]]));
+// Nor do a letter of another alphabet that looks the same, in a word of ours, and the wide and joined letters that come from a PDF.
+const seen = (s) => (/[^\x00-\x7f]/.test(s) ? s.replace(UNSEEN, '').replace(/[\uff01-\uff5e\ufb00-\ufb06]+/g, (x) => x.normalize('NFKC')).replace(/[\p{L}]+/gu, (w) => (/[A-Za-z]/.test(w) && /\p{Script=Cyrillic}/u.test(w) ? w.replace(/\p{Script=Cyrillic}/gu, (c) => LATIN[c] ?? c) : w)).normalize('NFC') : s);
+export const textOf = (v) => (typeof v === 'string' ? (isJSON(v) || JUNK.test(v) ? undefined : seen(v)) : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined);
 const squash = (s) => s.replace(/[\u00a0\s]+/g, ' ').trim();
 
 export function crnOf(v, term) {
@@ -13,7 +17,7 @@ export function crnOf(v, term) {
   s = s.replace(/^0+(?=\d)/, ''); return /^[1-9]\d{2,8}$/.test(s) ? s : undefined;
 }
 
-const CANCELED = /^\W*cancell?ed\b\W+|\W+cancell?ed\W*$/i;
+const CANCELED = /^\W*cancell?ed\b\W+|\W+cancell?ed\W*$|^[\W_]*(withdrawn|postponed|not (being )?offered|will not be offered|no longer offered)(?: (?:in|for|this|spring|fall|summer|term|semester|year|until|to|20\d\d))*\s*[:\])*–—-]+\s*/i;
 /** {title, canceled}. */
 export function titleOf(v) {
   let s = textOf(v); if (s === undefined) return {};

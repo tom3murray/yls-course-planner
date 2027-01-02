@@ -106,7 +106,7 @@ const M = {
   'titles: one is CANCELED: ...': one((x) => { C(x).Title = 'CANCELED: ' + C(x).Title; }, { truth: (d) => { d[T].courses = d[T].courses.filter((c) => c.crn !== VICTIM); } }),
   'titles: one very long': one((x) => { C(x).Title = 'Law '.repeat(150); }),
   'titles: one that breaks pages': one((x) => { C(x).Title = 'Law\u2028 </script><script>x</script>'; }),
-  'titles: one with emoji, right to left and U+2028': one((x) => { C(x).Title = 'Law 🎓 \u2028 حقوق \u202Ereversed'; }, { truth: (d) => { course(d, VICTIM).title = 'Law 🎓 \u2028 حقوق \u202Ereversed'; } }),
+  'titles: one with emoji, right to left and U+2028': one((x) => { C(x).Title = 'Law 🎓 \u2028 حقوق \u202Ereversed'; }, { truth: (d) => { course(d, VICTIM).title = 'Law 🎓 \u2028 حقوق reversed'; } }),
   'titles: one named constructor': one((x) => { C(x).Title = 'Constructor'; }, { truth: (d) => { course(d, VICTIM).title = 'Constructor'; } }),
   'titles: one named __proto__': one((x) => { C(x).Title = '__proto__'; }, { truth: (d) => { course(d, VICTIM).title = '__proto__'; } }),
   'titles: one with no Latin letters': one((x) => { C(x).Title = '法律 与 社会'; }, { truth: (d) => { course(d, VICTIM).title = '法律 与 社会'; } }),
@@ -277,6 +277,7 @@ const KNOWN = {
   'stale': ['titles: all "undefined"', 'titles: all "LAW 21434: undefined"', 'titles: all the same', 'names: all the same', 'exams: no record arrives', 'exams: times 1:00 PM', 'times: 1:30, no AM or PM', 'times: ISO in UTC', 'times: minutes since midnight', "days: Yale's own day numbers", 'days: blank', 'CRN: letters in front', 'terms: the coming term is emptied for good', 'terms: the coming term leaves the menu'],
   // A new class shows "not stated" in that place, and a single known class does after a day.
   'blank': ['names: only surnames', 'times: one class ends before it starts', 'days: one class blank', 'units: ten times', 'units: weekly minutes of credit (x 50)', 'units: all doubled', 'units: the new field is empty, the old one is back', 'one field renamed: units, name unknown', 'one field renamed: exam type, name unknown', 'one field renamed: grade mode, name unknown', 'descriptions: a sign-in notice in place of all'],
+  'lost': ['rows: 1,500 classes'], // far more than any term ever had: another school's, perhaps. A person decides
   'extra': ['one field renamed: status, name unknown, one class canceled'],
   // The check of the data fails, because every stored time lies in the future. So nothing is published and the live site stays as it is: no student sees a difference. In GitHub's run the report then names the cause "build".
   'SILENT crash': ['clock: a year behind'],

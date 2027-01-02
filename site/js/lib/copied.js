@@ -1,7 +1,7 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, changedAt, finishAll, follow, get, migrate, plansOf, update } from './store.js';
+import { AT, catalog, changedAt, finishAll, follow, get, migrate, plansOf, renumber, update } from './store.js';
 import { date, dayIn } from './format.js';
 
 export { changedAt };
@@ -9,7 +9,7 @@ const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(loca
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
-  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
+  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done); renumber(s, D);
   finishAll(s, D, next);
   return s;
 }

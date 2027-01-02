@@ -23,6 +23,7 @@ export function indexCore(core) {
   const d = { ...core, offering: new Map(), group: new Map(), prof: new Map(), byTerm: new Map(), term: new Map() };
   for (const t of core.terms) { d.term.set(t.code, t); d.byTerm.set(t.code, []); }
   for (const o of core.offerings) { o.id ??= `${o.t}-${o.crn}`; d.offering.set(o.id, o); d.byTerm.get(o.t).push(o); }
+  for (const o of core.offerings) for (const n of o.was ?? []) if (!d.offering.has(`${o.t}-${n}`)) d.offering.set(`${o.t}-${n}`, o); // a class that got a new number is found by the old one
   // `id` and the `offered` lists repeat what the offerings already say, so core.json may leave them out to save bytes.
   const listed = (field) => {
     const m = new Map();
