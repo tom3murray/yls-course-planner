@@ -64,7 +64,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
 
   function draw() {
     jointBox.querySelector('input').disabled = transfer && !joint; // transfer students cannot petition for a joint degree
-    creditNote.textContent = transfer ? `Enter what YLS accepted from your first law school, at most ${RULES.transfer} units. Leave blank what you do not know.` : `Enter your totals through ${termLabel(before)}, including your first term. Courses in your plan are not counted twice.`;
+    creditNote.textContent = transfer ? `Enter what YLS accepted from your first law school, at most ${RULES.transfer} units. Leave blank what you do not know.` : c0.asOf && c0.asOf <= before && c0.units ? `Your total is through ${termLabel(lastTerm(c0.asOf))}, and courses since then count from your plan. If you change the total units, enter all three through ${termLabel(before)}.` : `Enter your totals through ${termLabel(before)}, including your first term. Courses in your plan are not counted twice.`;
     credit.hidden = !transfer && !!start && start > before; // nothing is finished yet
     const list = classCards(transfer);
     mountIn(cards, h('legend', yearAsk().text), h('div', list.map((x) => h('label.dates-card', h('input', { type: 'radio', name: id, checked: !x.off && x.start === start, disabled: x.off, onChange: () => { start = x.start; spare = null; grad = usual(); draw(); cards.querySelector(':checked')?.focus(); } }), h('strong', x.label), h('span.muted.small', x.off ? 'Transfers join as 2Ls' : `Graduating ${termLabel(P.addTerms(x.grad, joint ? 2 : x.start === start ? away.size : 0))}`)))));
@@ -107,7 +107,7 @@ export function openDates({ D, store, onDone, preset }) { // preset: {transfer, 
     if (text() !== seen) { close(); openDates({ D, store, onDone }); return toast('These dates were changed in another window. Here is what is saved now.'); }
     const c = {}; for (const i of credit.querySelectorAll('input')) if (i.type === 'checkbox') { if (i.checked) c[i.name] = true; } else if (+i.value > 0) c[i.name] = +i.value;
     if ((c.graded ?? 0) > (c.units ?? 0) || (c.exp ?? 0) > (c.units ?? 0)) { credit.open = true; problem.textContent = 'Graded and experiential units cannot be more than the units you finished.'; credit.querySelector('input').focus(); return; }
-    if (Object.keys(c).length && !transfer) { const same = c0.asOf && ['units', 'graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0)); c.asOf = same ? c0.asOf : P.addTerms(before, 1); }
+    if (Object.keys(c).length && !transfer) { const same = c0.asOf && (c.units ?? 0) === (c0.units ?? 0) && (c.units || ['graded', 'exp'].every((k) => (c[k] ?? 0) === (c0[k] ?? 0))); c.asOf = same ? c0.asOf : P.addTerms(before, 1); /* the same total is through the same term, and what was taken since still counts from the plan */ }
     const left = [...away].filter((t) => t > start && t <= grad).sort(), fresh = left.filter((t) => !store.isAway(store.get(), t));
     const visits = [...there].filter((t) => t > start && t <= grad).sort(), anew = visits.filter((t) => !P.isVisit(store.get(), t));
     const mine = () => P.roomOf(store.get(), D).filter((e, _, l) => !P.isTucked(e, l, D)).map((e) => P.clinicName(P.titleOf(e, D))), had = mine(), paper = () => { const i = !first && audit(store.get(), D).items.find((x) => x.id === 'writingdeadline'); return i && i.status !== 'done' ? i : null; }, due = paper();
