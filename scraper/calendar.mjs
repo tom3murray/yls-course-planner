@@ -41,7 +41,10 @@ export function readYear(text, year) {
     if (a.getUTCDay() !== wd || b.getUTCDay() !== wb) { notes.push(`${part} ${y}: "${line.replace(/\|/g, ' ').trim().slice(0, 60)}" names another day of the week`); set(iso(a), iso(b)); continue; }
     rows[part].push((last = { a: iso(a), b: iso(b), what: m[6].replace(/\|/g, ' ') }));
   }
-  for (const [season, list] of Object.entries(rows)) if (list.length) { const code = (season === 'fall' ? year + '03' : year + 1 + '01'), un = [], t = datesOf(list, season, (x) => torn.push([code, x]), un), no = wrong(t, season, code); if (no) notes.push(`${code}: ${no}`); else {
+  for (const [season, list] of Object.entries(rows)) if (list.length) { const code = (season === 'fall' ? year + '03' : year + 1 + '01'), un = [], t = datesOf(list, season, (x) => torn.push([code, x]), un);
+    // A spring without a recess, as in 2021: only when no row speaks of one and every row was understood. It is reported (`odd`), and waits a week where a recess is stored.
+    if (season === 'spring' && t.start && ![...un, ...lost.spring].some((r) => r.a <= t.end && r.b >= t.start) && !list.some((r) => /recess|break|vacation|resume/i.test(r.what)) && wrong(t, season, code) === 'there is no spring recess') { t.norecess = 1; un.push({ a: t.start, b: t.end, what: 'No spring recess is listed' }); }
+    const no = wrong(t, season, code); if (no) notes.push(`${code}: ${no}`); else {
     terms[code] = t; const c = season === 'spring' ? certifyDay(list, lost.spring) : { odd: [] }, l = [...new Set([...[...un, ...lost[season]].filter((r) => r.a <= t.end && r.b >= t.start), ...c.odd])]; if (c.day) certify[code] = c.day;
     if (l.length) odd[code] = l.sort((x, y) => (x.a < y.a ? -1 : 1)).map((r) => ({ on: r.a, to: r.b, what: r.what.replace(/\s+/g, ' ').trim().slice(0, 200) })); } }
   return { terms, notes, odd, certify, torn: Object.fromEntries(torn.filter(([c]) => terms[c])) };
@@ -70,7 +73,7 @@ export function wrong(t, season, code) {
   const [lo, hi] = season === 'fall' ? ['08-10', '09-15'] : ['01-04', '02-10']; if (t.start.slice(5) < lo || t.start.slice(5) > hi) return `classes would begin on ${t.start}`;
   const n = days(t.start, t.end), e = days(x, z); if (n < 75 || n > 120) return `classes would last ${n} days`; if (x <= t.end || days(t.end, x) > 21 || e < 5 || e > 21) return `exams would run from ${x} to ${z}`;
   const off = (d, n) => Array.from({ length: n }, (_, i) => plus(d, i)).every((x) => t.noClass?.includes(x)); // a fall has its Thanksgiving, a spring its week of recess
-  const feast = iso(at(+y, 10, 22 + ((11 - at(+y, 10, 1).getUTCDay()) % 7))); if (season === 'fall' && t.end > feast && !off(feast, 2)) return 'there is no Thanksgiving break'; if (season === 'spring' && !t.noClass?.some((d) => dow(d) === 1 && off(d, 5))) return 'there is no spring recess';
+  const feast = iso(at(+y, 10, 22 + ((11 - at(+y, 10, 1).getUTCDay()) % 7))); if (season === 'fall' && t.end > feast && !off(feast, 2)) return 'there is no Thanksgiving break'; if (season === 'spring' && !t.norecess && !t.noClass?.some((d) => dow(d) === 1 && off(d, 5))) return 'there is no spring recess';
   if (t.noClass.length > 12) return `${t.noClass.length} days without classes`; if (t.adddrop && (Math.abs(days(t.start, t.adddrop[0])) > 10 || days(...t.adddrop) > 21)) return 'the add/drop period does not fit';
   return '';
 }
@@ -108,12 +111,21 @@ export function keepFeed(cal, { grading, terms }, source, day) {
   for (const [code, d] of Object.entries(grading)) { const t = cal.terms[code]; if (!t || (d > t.start && d < t.end)) cal.grading[code] = d; }
   return out;
 }
-/** Links to the calendars on the page that lists them -> [{year, url, pdf}], pages before PDFs. */
+/**
+ * Links to the calendars on the page that lists them -> [{year, url, pdf, revised?}], pages before PDFs and a revised PDF last. The year comes from the
+ * address or the words of the link, in any form: "27-28calendar.pdf", "2021-22_academic_calendar_spring_revised.pdf", "Fall 2026–Spring 2027 Calendar".
+ */
 export function calendarLinks(html, base) {
-  const out = []; for (const [, href] of html.matchAll(/href="([^"]+)"/g)) { const m = /(20\d\d)-(20\d\d)-academic-calendar(-\d+)?\/?(?:\.\w+)?(?:[?#].*)?$/.exec(href) ?? /(\d\d)-(\d\d)_?calendar[^/]*\.pdf/i.exec(href); if (!m) continue;
-    const year = m[1].length === 2 ? 2000 + +m[1] : +m[1]; if (+m[2] % 100 !== (year + 1) % 100) continue; const url = new URL(href, base).href; if (!out.some((x) => x.url === url)) out.push({ year, url, pdf: /\.pdf$/i.test(href), copy: !!m[3] }); }
+  const out = [], pair = (s) => { for (const [, a, b] of s.matchAll(/(?<!\d)(?:20)?(\d\d)(?:\s*[-_–—/]\s*|\s*[-–—]?\s*(?:spring|to|and)\s+)(?:20)?(\d\d)(?!\d)/gi)) if (+b === (+a + 1) % 100) return 2000 + +a; return null; };
+  for (const [, tag, inner] of html.matchAll(/<a\b([^>]*)>(.*?)(?:<\/a>|$)/gis)) {
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.replace(/&amp;/g, '&'); if (!href || /^(mailto|tel|#|javascript)/i.test(href)) continue; let url; try { url = new URL(href, base); } catch { continue; }
+    const name = decodeURIComponent(url.pathname.replace(/%(?![\da-f]{2})/gi, '%25')).split('/').filter(Boolean).at(-1) ?? '', text = inner.replace(/<[^>]+>|&nbsp;/g, ' ').replace(/&ndash;/g, '–').replace(/\s+/g, ' ').trim(), both = `${name} ${text}`.replace(/_/g, ' ');
+    if (!/calendar/i.test(both) || /\b(ll\.?m|j\.?s\.?d|m\.?s\.?l|ph\.?d|visiting|holidays?|religious|events?|bid(ding)?|employment|interview|moot)\b|-(llm|jsd|msl)\b/i.test(both.replace(/-/g, ' ') + ' ' + name)) continue;
+    const year = pair(name) ?? pair(text), pdf = /\.pdf$/i.test(url.pathname); if (!year || out.some((x) => x.url === url.href)) continue;
+    out.push({ year, url: url.href, pdf, ...(/revis|updat|amend|correct/i.test(both) ? { revised: 1 } : {}), copy: !pdf && /calendar-\d+$/i.test(name) });
+  }
   // A copy of a page ("-0") counts only where there is no other.
-  return out.filter((x) => !x.copy || !out.some((y) => y.year === x.year && !y.copy && y.pdf === x.pdf)).map(({ copy, ...x }) => x).sort((a, b) => a.pdf - b.pdf || a.year - b.year);
+  return out.filter((x) => !x.copy || !out.some((y) => y.year === x.year && !y.copy && !y.pdf)).map(({ copy, ...x }) => x).sort((a, b) => a.pdf - b.pdf || a.year - b.year || (a.revised ?? 0) - (b.revised ?? 0));
 }
 
 // ---- bidding and add/drop, as the catalog itself enforces them

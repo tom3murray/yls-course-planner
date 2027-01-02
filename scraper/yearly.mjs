@@ -19,19 +19,27 @@ const status = await json(STATUS, {}), parts = (status.parts ??= {}), cal = { ..
 const live = process.env.LIVE_STATUS ? (await json(process.env.LIVE_STATUS, null))?.parts ?? {} : {}; for (const k of ['calendar', 'rules']) if (Date.parse(live[k]?.at) <= +now && !(Date.parse(parts[k]?.at) > Date.parse(live[k].at))) parts[k] = live[k];
 const today = (k) => now - Date.parse(live[k]?.at) < 20 * 36e5, next = (status.terms ?? []).map((t) => t.code).filter((c) => !c.endsWith('02')).sort().at(-1);
 // ---- the calendar: a page for each school year from this one on
-const list = today('calendar') ? '' : await tried(() => get(LIST)), first = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1; let read = 0, lost = '', missed = false;
-if (list) for (const { year, url, pdf } of calendarLinks(list, LIST).filter((l) => l.year >= first)) {
-  const html = await tried(() => get(url)), text = pdf ? html : plainText(html ?? ''); if (!text || (!pdf && !isCalendar(text, year))) { if (!pdf) { missed = true; if (text) { log('not a calendar:', url); if (next && next === (next.endsWith('03') ? year + '03' : year + 1 + '01')) lost ||= [next, url]; } } continue; } const r = readYear(text, year); notes.push(...r.notes);
+const list = today('calendar') ? '' : await tried(() => get(LIST)), first = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1; let read = 0, lost = '', missed = false, every = list ? calendarLinks(list, LIST) : [], links = every.filter((l) => l.year >= first); const yearOf = (c) => +c.slice(0, 4) - c.endsWith('01'), paged = new Set(), sure = new Set(), clash = [], doubts = new Map();
+const matters = (c) => c === next || cal.terms[c]?.exams?.[1] >= day, doubt = (c, url, again) => { if (matters(c) && (again || !sure.has(c))) doubts.set(c, url); };
+if (list) for (const { year, url, pdf, revised } of links) {
+  const html = await tried(() => get(url)), text = pdf ? html : plainText(html ?? ''); if (!text || (!pdf && !isCalendar(text, year))) { if (pdf && !paged.has(year)) { missed = true; for (const c of [year + '03', year + 1 + '01']) if (c === next) lost ||= [next, url]; } if (!pdf) { missed = true; if (text) { log('not a calendar:', url); if (next && next === (next.endsWith('03') ? year + '03' : year + 1 + '01')) lost ||= [next, url]; } } continue; } const r = readYear(text, year); notes.push(...r.notes);
   for (const [code, t] of Object.entries(r.terms)) { const was = cal.terms[code];
-    read++; if (pdf && was && !/\.pdf$/.test(was.source)) continue; // the page is kept up to date, the PDF is not
+    read++; if (pdf && paged.has(year) && was) { if (revised && !/\.pdf$/.test(was.source) && ['start', 'end', 'exams', 'noClass'].some((k) => JSON.stringify(t[k]) !== JSON.stringify(was[k])) && was.exams[1] >= day) clash.push([code, was.source, url]); continue; } // the page is kept up to date, the PDF is not
+    sure.add(code); doubts.delete(code);
     if (r.torn[code]) cal.torn[code] = `${r.torn[code]} (${url})`; else delete cal.torn[code];
     const had = cal.odd[code] ?? []; cal.odd[code] = (r.odd[code] ?? []).filter((x) => x.to >= day).map((x) => ({ ...x, since: had.find((y) => y.on === x.on && y.to === x.to && y.what === x.what)?.since ?? day })); if (!cal.odd[code].length) delete cal.odd[code]; if (r.certify[code]) cal.certify[r.certify[code].slice(0, 4) + '03'] = r.certify[code];
     if (!waitOn(cal.waits, code, t, was, day)) { cal.waits[code].source = url; continue; }
     cal.terms[code] = { ...(was?.adddrop && { adddrop: was.adddrop }), ...t, source: url, read: day }; }
-  if (!pdf) for (const code of [year + '03', year + 1 + '01']) if (!r.terms[code] && (code === next || cal.terms[code]?.exams?.[1] >= day) && lost?.[0] !== next) lost = [code, url]; // the page is there, and the term students plan on, or one we have, cannot be read from it
+  const named = Object.keys(r.terms), half = pdf && named.length > 0; if (!pdf) paged.add(year); // a PDF may be about one of the two terms
+  for (const code of [year + '03', year + 1 + '01']) if (!r.terms[code] && !(pdf && paged.has(year)) && (!half || r.notes.some((n) => n.startsWith(code)))) doubt(code, url, revised);
+  if (!pdf || !paged.has(year) && !half) for (const code of [year + '03', year + 1 + '01']) if (!r.terms[code] && (code === next || cal.terms[code]?.exams?.[1] >= day) && lost?.[0] !== next) lost = [code, url]; // the page is there, and the term students plan on, or one we have, cannot be read from it
 }
 const feed = today('calendar') ? '' : await tried(() => get(FEED)); if (feed) keepFeed(cal, readFeed(feed), FEED, day);
 for (const [code, t] of Object.entries(stored)) if (sameDates(t, cal.terms[code])) cal.terms[code] = t; else log('changed:', code); // where and when a date was read first
+// The list is there, and has no calendar for the year that students plan.
+if (every.length && next && cal.terms[next] && !links.some((l) => l.year === yearOf(next))) lost ||= [next, LIST];
+if (!lost && clash.length) lost = [clash[0][0], clash[0][2]];
+for (const [code, t] of Object.entries(cal.terms)) if (doubts.has(code)) cal.terms[code] = { ...t, doubt: { since: t.doubt?.since ?? day, url: doubts.get(code) } }; else if (sure.has(code) && t.doubt) { const { doubt: _, ...x } = t; cal.terms[code] = x; } // the pages say that these dates may have changed
 if (read && !lost && !missed) parts.calendar = { at: now.toISOString() };
 for (const [code, t] of Object.entries(cal.terms)) if (wrong(t, code.endsWith('03') ? 'fall' : 'spring', code)) delete cal.terms[code];
 for (const k of ['waits', 'torn', 'odd']) { for (const code of Object.keys(cal[k])) if (!(cal.terms[code]?.exams[1] >= day)) delete cal[k][code]; if (!Object.keys(cal[k]).length) delete cal[k]; }
