@@ -267,7 +267,7 @@ function records(was, now, cur, go) {
 /** Takes back a change, given as the text of snap() before and after it. */
 export function putBack(before, after, what) {
   fresh(); const was = JSON.parse(before), now = JSON.parse(after); if (cat) for (const x of [was, now]) renumber(x, cat); // it may be from before a class got a new number
-  for (const t in now.sched) was.sched[t] ??= emptySched(); // a term's three schedules appear with its first pick; that is not a change to take back
+  for (const t in now.sched) was.sched[t] ??= { ...emptySched(), ...(t < FIRST && now.sched[t].done && { done: 1 }) }; // a term's three schedules appear with its first pick; that is not a change to take back
   const cur = JSON.parse(snap()); if (what !== 'import') for (const t of settledSince(was, now, cur)) { if (ahead(cur, t)) return tell('store-newer'); for (const k of ['sched', 'bids']) now[k][t] === undefined ? delete was[k][t] : (was[k][t] = now[k][t]); for (const p of was.plans.list) { const x = now.plans.list.find((y) => y.id === p.id)?.plan; if (x) x[t] ? ((p.plan ??= {})[t] = x[t]) : delete p.plan?.[t]; } } // the rest of it is taken back
   const back = what === 'import' ? takeBack(was, now, cur) : records(was, now, cur, () => takeBack(was, now, cur)), next = migrate(back); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');
   mem = next; commit('undo ' + what);

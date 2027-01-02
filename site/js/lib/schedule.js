@@ -26,7 +26,7 @@ export const choosesDay = (o) => WINDOW.has(kindIn(o)), isRemote = (o) => ['SR',
 /** What to say beside the date of an exam. */
 export const examSays = (o) => (o.ex && choosesDay(o) ? ', you choose the day' : '') + (oddKind(o) && `, ${oddKind(o)}`);
 const WINDOW = new Set(['SS', 'RS', 'SB', 'SU']);
-const TIMED = new Set(['SE', 'BS', 'US', 'SR']);
+const UNTIMED = new Set([...WINDOW, 'SD', 'OR']); // an hour given for these is no fixed start. Every other kind has one, also a kind in new words
 /** THE ONE LIST of a class's exams, earliest first, each in the form of `ex`. The data keeps the last one in `ex` and those before it in `ex.also`, as [day, minute, the rest]: nothing else reads `also`. */
 export const examsOf = ({ ex: e }) => (e ? [...(e.also ?? []).map(([s, at, rest]) => ({ s, ...(at && { at }), ...rest })), e] : []);
 /** May this exam be on another day than its first? Then it is no fixed date: the student chooses, or the catalog gives a span and no kind we know. */
@@ -34,7 +34,7 @@ export const anyDay = (e) => WINDOW.has(kindOf(e)) || (!kindOf(e) && !!e.e);
 const DEFAULT_MINUTES = 180; // used when the catalog gives no length
 
 const dayNumber = (iso) => Math.round(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 864e5);
-const span = (e) => (TIMED.has(kindOf(e)) && e.at >= 300 ? [e.at, e.at + (e.h ? e.h * 60 : DEFAULT_MINUTES)] : null);
+const span = (e) => (!UNTIMED.has(kindOf(e) ?? e.k) && !anyDay(e) && e.at >= 300 ? [e.at, e.at + (e.h ? e.h * 60 : DEFAULT_MINUTES)] : null);
 
 /** Every exam with a date, as they happen: a class stands here once for each of its exams. */
 export function examList(list) {

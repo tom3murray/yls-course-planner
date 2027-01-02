@@ -16,6 +16,8 @@ import { SAYS, honorsTerm, term } from './term.js';
 import { profLinks, picksIn, nameOf, wantSizes, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
 import { PLACES, placesIn, quoteOf, saysDue, SEND, shortPapers, weeklyPapers } from '../lib/says.js';
 import { catchesOf, entryKind, entryWord, notesOf, wayOf } from '../lib/catches.js';
+import { replace } from '../lib/results.js';
+import { otherHalf } from '../lib/halves.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
 const examHow = (o) => [choosesDay(o) && !o.ex && 'you choose the day', isRemote(o) && 'taken remotely', isOral(o) && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
@@ -97,7 +99,7 @@ export const sectionDiffers = (o, x) => [[units(o), units(x)], [workWords(o), wo
 // Two classes that clash, side by side with what decides between them. A press keeps one and takes the other off. Another section of either that fits is offered too.
 export function openClash(a, b, ctx) {
   const { D, store } = ctx, rest = picksIn(a, D, store).filter((x) => x !== a && x !== b), twins = a.g === b.g;
-  const swap = (o, x) => { const undo = store.update('schedule', (s) => { const l = s.sched[o.t].list[s.sched[o.t].active].picks, i = l.indexOf(o.crn); if (i >= 0) l[i] = x.crn; }); toast(`${o.title} is now with ${surnames(x.prof) || 'another professor'}`, { label: 'Undo', onClick: undo }); };
+  const swap = (o, x) => { const undo = store.update('schedule', (s) => replace(s, D, o, [x, otherHalf(x, D)].filter(Boolean))); toast(`${o.title} is now with ${surnames(x.prof) || 'another professor'}`, { label: 'Undo', onClick: undo }); };
   return dialog(twins ? 'Which section do you keep?' : 'Which one do you keep?', (close) => h('div.offer-clash', h('ul', { role: 'list' }, [[a, b], [b, a]].map(([o, other]) => {
     const s = lastSize(o, D), now = [...rest, other], free = twins ? [] : D.byTerm.get(o.t).filter((x) => x.g === o.g && x !== o && !x.hid && !clashesWith(x, now).length && !examIssues([x, other]).some((e) => e.k === 'overlap'));
     return h('li', h('div', h('strong', o.title), [andList(o.prof) || 'Professor not posted', o.m.length ? meets(o.m).replace(/ (?=[AP]M)/g, '\u00a0').replace(/–/g, '–\u2060') : 'No set time', units(o).replace('–', ' to '), examLine(o), s && sizeWords({ ...s, was: '', newer: null })].map((x) => x && h('p', x))),

@@ -1,13 +1,14 @@
 // What one does with a whole schedule: start a second one, name it, delete or clear it. Loaded when asked for, because most visits need neither.
 import { h, toast, dialog } from '../lib/dom.js';
 import { cleared } from '../lib/results.js';
+import { freeName } from '../lib/store.js';
 
 /** edit: changes the term's schedules and returns Undo. label, shown: as on the Schedule page. */
 export function versions({ store, term, edit, label, shown }) {
   function rename() {
     const x = store.schedOf(term), i = x.active;
     dialog('Rename this schedule', (close) => { const inp = h('input.input', { id: 'next-name', maxlength: 24, value: x.list[i].name });
-      return h('form.stack', { onSubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) edit('schedule', (y) => { y.list[i].name = v; }); close(); } }, h('label', { for: 'next-name' }, 'Name'), inp, h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name'))); });
+      return h('form.stack', { onSubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) edit('schedule', (y) => { y.list[i].name = freeName(v, y.list.filter((l, k) => k !== i && l.open !== false && (l.open || l.picks.length))); }); close(); } }, h('label', { for: 'next-name' }, 'Name'), inp, h('div.row', h('button.btn.primary', { type: 'submit' }, 'Save name'))); });
     document.getElementById('next-name')?.select();
   }
   function another() {
@@ -18,7 +19,8 @@ export function versions({ store, term, edit, label, shown }) {
       h('div.row', h('button.btn.primary', { type: 'button', onClick: () => start(close, x.list[was].picks) }, 'Start from a copy'), h('button.btn', { type: 'button', onClick: () => start(close, []) }, 'Start empty'))));
   }
   function remove() { // the last one left is "my schedule" again
-    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y, s) => { cleared(s, term, i);
+    const i = store.schedOf(term).active, name = label(i), rest = shown().filter((k) => k !== i), undo = edit('schedule', (y, s) => { const out = y.list[i].out; cleared(s, term, i); // a class the student waits for stays with the schedule that is left
+      if (out?.length) { const l = y.list[rest[0]]; l.out = [...new Set([...(l.out ?? []), ...out.filter((c) => s.bids[term]?.status?.[c] === 'wait' && !l.picks.includes(c))])]; }
       y.list[i] = { name: 'ABC'[i], picks: [] }; y.active = rest[0];
       if (rest.length === 1) { const [l] = y.list.splice(rest[0], 1); if (l.name.length === 1) l.name = 'A'; y.list = [l, ...'BC'].map((l) => l.picks ? l : { name: l, picks: [] }); y.active = 0; }
     });
