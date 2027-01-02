@@ -911,7 +911,7 @@
   "No set meeting time",
   "Requirements not stated, see YLS:Courses",
   "The name of this class may belong to another course, so check it on YLS:Courses",
-  "YLS:Courses now shows a different {}, so check it there"
+  "YLS:Courses now shows something else for the {}, so check it there"
  ],
  "not seen by the test: lib/honors.js": [
   "40% if over 15 enroll",

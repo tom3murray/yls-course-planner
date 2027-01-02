@@ -8,6 +8,7 @@ import { datesFor } from '../lib/bids.js';
 import { eitherWay, mustWrite } from '../lib/exams.js';
 import { anyDay, examList, examSays, hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
+import { D } from '../lib/data.js';
 
 export const siteBase = () => location.origin + location.pathname;
 export function saveFile(name, type, text) {
@@ -54,7 +55,7 @@ function calendarBox(term, list, store, name) {
       dates = { start: start.value, end: end.value };
       update('share', (s) => { ((s.prefs.share ??= {}).dates ??= {})[term] = dates; });
     }
-    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : o)), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
+    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : { ...o, exo: o.exo ?? (o.t === D.next ? D.freshness.examsSince : undefined) })), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
       add ? [{ on: add[0], title: `Add/drop opens, ${termLabel(term)}` }, { on: add[1], title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);

@@ -13,14 +13,11 @@ jobs:
     permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 24 }
+      - run: git clone -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" . # plain commands, and no version of an action, as in site.yml: this may wait for years until it is used
       - name: Write the page, if the new site answers
         env: { ADDRESS: '${{ inputs.address }}', SITE_URL: "${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}" } # SITE_URL: the address here, as in site.yml
         run: node scripts/moved.mjs "$ADDRESS" "$RUNNER_TEMP/out" --live
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@main
         with: { path: '${{ runner.temp }}/out' }
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@main

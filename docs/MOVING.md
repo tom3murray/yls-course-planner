@@ -8,12 +8,13 @@ In the steps, `old-owner` and `new-owner` are the two GitHub accounts. You must 
 
 1. **Copy.** Signed in to GitHub, open `https://github.com/new/import`. Give the address of the old repository (`https://github.com/old-owner/yls-course-planner`), choose the new owner, keep the name `yls-course-planner`, and make it public.
    *Check:* the new repository has the same files.
-   Settings are not copied. Do "When you inherit the site" in docs/HANDOVER.md for the new repository too. `MAINTAINERS` is a must if the new owner is an organization.
+   Settings are not copied. Steps 2 and 4 make them.
 2. **Switch it on.** In the new repository: Settings, Pages, Source: "GitHub Actions". Then the timer, which the updates run by: **Settings**, **Environments**, **New environment**, name it exactly `timer`, tick **Wait timer**, enter `60`, and save. Then the Actions tab: allow workflows if it asks.
 3. **Publish.** In the new repository: Actions, "Update and publish", Run workflow. No file has to be changed: the site takes its address from the name of the repository. Only for a domain of your own, first set the repository variable `SITE_URL` to it (Settings, Secrets and variables, Actions, Variables).
    *Check:* "Update and publish" ends green, usually within an hour. If it is red, open the run, and in it the job with a red cross ("Pick the code to publish", or one whose name begins with "Tests"), for the reason.
 4. **Try the new site.** Open `https://new-owner.github.io/yls-course-planner/`, choose a class, reload.
    *Check:* the class is still there. Under Actions, run "Clock" and "Self-check" once. Both end green.
+   Now do "When you inherit the site" in docs/HANDOVER.md for the new repository too, so that its alarms reach somebody. `MAINTAINERS` is a must if the new owner is an organization.
 5. **Stop the old updates.** In the old repository, Actions: open "Update and publish", "Clock" and "Self-check", and choose "Disable workflow" for each. All three, because the self-check switches the clock on again.
 6. **Put up the page that sends people on.** In the old repository, open `moved/moved.yml` and press "Copy raw file". Then **Add file**, **Create new file**, type `.github/workflows/moved.yml` as its name, paste, and commit to `main`. Then Actions, "Show that the site has moved", Run workflow, and type the new address. It refuses if the new site does not answer.
    *Check:* in a private window the old address opens the new one. In the browser you used before, the old site may open once more: reload, and it offers to bring your plan. Open an old share link too.

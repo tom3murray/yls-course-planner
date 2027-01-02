@@ -91,4 +91,10 @@ export default {
     await p.locator('.crow .offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.keyboard.press('Escape'); await here('closed');
     await p.locator('.crow .offer-title').first().click(); await p.locator('dialog[open]').waitFor(); await p.evaluate(() => location.reload()); await here('reloaded');
   },
+  async 'completing the totals of earlier semesters keeps what was taken since'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202503', grad: '202801', credit: { units: 30, asOf: '202603' } }, plan: { 202603: [{ g: 'evidence', u: 4 }] } } }), p = s.page, dlg = p.getByRole('dialog'); await s.goto('plan');
+    const units = () => p.locator('.reqs-units strong').innerText(), was = await units(), credit = async (fill) => { await p.getByRole('button', { name: /^Change my year/ }).click(); const more = dlg.locator('summary', { hasText: 'Count courses I already finished' }); await more.waitFor(); if (!(await dlg.getByLabel('Total units').isVisible())) await more.click(); await fill(); await dlg.getByRole('button', { name: 'Save' }).click(); await p.locator('dialog[open]').waitFor({ state: 'detached' }); return (await stateOf(p)).profile.credit; };
+    const kept = await credit(async () => { await dlg.getByText(/^Your total is through Spring 2026, and courses since then count/).waitFor(); await dlg.getByLabel(/^Graded/).fill('12'); }); assert.deepEqual([kept.units, kept.graded, kept.asOf, await units()], [30, 12, '202603', was]);
+    const now = await credit(() => dlg.getByLabel('Total units').fill('34')); assert.deepEqual([now.units, now.asOf], [34, '202701'], 'a new total is through the last semester');
+  },
 };

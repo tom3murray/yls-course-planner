@@ -122,7 +122,7 @@ export function mount(el, { D, store }) {
     draw();
     mountIn(page, pageHead(), h('section.plan-ask', h('h2', yearAsk().text), h('p.muted', `${kept ? `The ${count(kept, 'course')} in your plan ${kept === 1 ? 'is' : 'are'} saved. ` : ''}Then you see every term through graduation, and what your degree still needs.`),
       h('label.plan-transfer', h('input', { type: 'checkbox', onChange: (e) => { transfer = e.target.checked; draw(); } }), 'I transferred to YLS from another law school'), years,
-      h('p', btn('.link', 'Plan for a joint degree', () => openDates({ D, store, preset: { joint: true } }))), kept > 0 && h('p', btn('.link', 'I started in another year', () => openDates({ D, store, preset: { leave: '' } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
+      h('p', btn('.link', 'Plan for a joint degree', () => openDates({ D, store, preset: { joint: true } }))), h('p', btn('.link', 'I started in another year', () => openDates({ D, store, preset: { leave: '' } })))), waiting()); if (had) page.querySelector('h1').focus({ preventScroll: true });
   }
 
   const waiting = () => list(ROOM).length > 0 && room(whole());
