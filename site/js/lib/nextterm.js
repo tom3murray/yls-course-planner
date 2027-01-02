@@ -30,7 +30,7 @@ function hold(l, had, term, D) {
 }
 // Change the entries of one term. What a term held that has begun is a fact, so it changes in every alternative plan. What My plan still asks about it stays asked, unless it is on the list now.
 export function edit(s, term, D, fn) {
-  const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); if (term > D.next) hold(l, had, term, D);
+  const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); if (term > D.next) { hold(l, had, term, D); if (P.isAway(s, term)) l.push(...(s.plan[term] ?? []).filter((e) => ![...had, ...l].some((x) => same(x, e)))); } // what is saved in a term away does not show, and stays
   if (term === D.next) return writeNext(s, D, l);
   if (term > D.next) { const gone = had.filter((e) => e.live && e.crn && !l.some((x) => x.crn === e.crn)).map((e) => e.crn), x = s.sched[term]; if (x && gone.length) x.list[x.active].picks = x.list[x.active].picks.filter((c) => !gone.includes(c)); return void (s.plan[term] = l); } // on a page with an older list, a class can be on a schedule that it does not show
   const done = s.sched[term]?.done, in_ = (x, e) => x.find((y) => !y.g && y.custom === e.custom), alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
