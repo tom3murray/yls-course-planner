@@ -1,6 +1,7 @@
 import { yearAsk } from '../../../site/js/lib/dates.js';
 import { stageDays, assert, seeded, sample, next, data, stateOf, mainText, nextOfferings, clashingPair } from '../helpers.mjs';
 import { encodeShare } from '../../../site/js/lib/share.js';
+import { nextTermCode } from '../../../site/js/lib/format.js';
 import { clashesWith } from '../../../site/js/lib/schedule.js';
 
 // A student with these classes on schedules A, B and C.
@@ -15,6 +16,24 @@ async function more(page, name) {
 const ratings = (page) => page.evaluate(() => [...document.querySelectorAll('interest-picker,[role=radiogroup],[role=radio],button')].filter((e) => e.localName !== 'button' || /^(must|want|maybe|not for me|rate.*|save .*)$/i.test((e.getAttribute('aria-label') ?? e.textContent).trim())).map((e) => e.outerHTML.slice(0, 80)));
 
 export default {
+  async 'who has nothing to choose next term is offered nothing: a first term, a term away, after graduation. What is on the schedule stays'(t) {
+    const { a } = sample(), back = (x, k) => `${+x.slice(0, 4) - k}${x.slice(4)}`, end = nextTermCode(nextTermCode(nextTermCode(next))), me = { start: back(next, 1), grad: end, joint: false };
+    const gone = { start: back(next, 4), grad: back(next, 1), joint: false }, offers = (p) => p.locator('main').getByText(/Add classes|Start your|Build a schedule/).locator('visible=true').count();
+    for (const [profile, says] of [[{ start: next, grad: back(next, -3), joint: false }, /your first term\. YLS chooses/], [{ ...me, away: [next] }, /you are away in/], [gone, /you graduated in/]]) {
+      let s = await t.open({ state: { profile }, width: 390 }); await s.goto(); await s.page.getByText(says).waitFor(); assert.equal(await offers(s.page), 0); assert.equal(await s.page.locator('.week').isVisible(), false);
+      s = await t.open({ state: { ...on([a.crn]), profile } }); await s.goto(); await s.page.getByText(says).waitFor(); assert.ok(await s.page.locator('.week').isVisible()); await s.page.getByRole('button', { name: 'More' }).click(); await s.page.locator('main').getByRole('button', { name: 'Print', exact: true }).waitFor(); assert.equal(await offers(s.page), 0); await s.page.keyboard.press('Escape');
+      await s.page.getByRole('button', { name: /^Remove / }).click(); assert.deepEqual(await picks(s.page), []); await s.page.locator('.week').waitFor({ state: 'hidden' }); await s.page.getByRole('button', { name: 'Undo' }).click(); await s.page.locator('.week').waitFor(); assert.deepEqual(await picks(s.page), [a.crn]);
+    }
+    const s = await t.open({ state: { profile: me } }); await s.goto(); await s.page.getByText('Start your').waitFor(); assert.equal(await s.page.getByRole('link', { name: 'Add classes' }).locator('visible=true').count(), 1);
+  },
+  async 'what did you take: a term without class sizes has one list, without headings that call a class common or large'(t) {
+    const { terms } = await (await fetch(t.base + 'data/enrollment.json')).json(), spring = [...data.terms].map((x) => x.code).filter((x) => x < next && x.endsWith('01') && Object.values(terms[x] ?? {}).some((r) => r[0] > 0)).at(-1); if (!spring) return; const start = `${+spring.slice(0, 4) - 1}03`;
+    for (const known of [true, false]) {
+      const s = await t.open({ state: { profile: { start, grad: null, joint: false } } }), p = s.page; if (!known) await p.route('**/enrollment.json*', async (r) => { const x = await (await r.fetch()).json(); delete x.terms[spring]; await r.fulfill({ json: x }); });
+      await s.goto('plan'); await p.locator(`[data-f="${spring}|add"]`).click(); const list = p.locator('.plan-pick'); await list.waitFor(); await p.waitForTimeout(400);
+      assert.match(await list.locator('li:not(.plan-sep)').first().innerText(), /^Criminal Law and Administration/); assert.equal(await list.locator('h3').count(), known ? 2 : 0);
+    }
+  },
   async 'a class one waits for stays in sight on the schedule after another is taken for now, and goes back with one press'(t) {
     const o = nextOfferings.find((x) => /^Evidence$/.test(x.title)), tax = nextOfferings.find((x) => /^Federal Income Tax/.test(x.title)); if (!o || !tax) return; const s = await t.open({ state: { ...on([o.crn]), profile: { start: '202603', grad: '202901', joint: false }, bids: { [next]: { status: { [o.crn]: 'wait' }, swap: { [o.crn]: tax.crn } } }, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [tax.crn], out: [o.crn] }] } } } }), p = s.page; await p.clock.setFixedTime(new Date(stageDays('adddrop').start + 'T12:00:00'));
     await s.goto(); const line = p.locator('.next-missed li'); await line.waitFor(); assert.match(await line.innerText(), /^Waitlisted: Evidence/);
@@ -109,7 +128,7 @@ export default {
       await p.getByRole('button', { name: 'Compare', exact: true }).click(); assert.equal(await p.locator('[data-row=exams] .cmp-lead').first().innerText(), '1 exam, 2 exam or paper'); assert.equal(await p.locator('[data-row=classes] td').first().locator('li').count(), 4); await p.keyboard.press('Escape');
       await p.getByRole('button', { name: 'More' }).first().click(); await p.getByText('Add to calendar').click(); const d = p.getByRole('dialog', { name: 'Add Schedule A to calendar' }); assert.ok((await d.innerText()).includes(`${field.title}, no set time`));
       const [file] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Download calendar file' }).click()]); assert.match(file.suggestedFilename(), /^yls-(spring|fall)-\d{4}-schedule-a\.ics$/); await p.keyboard.press('Escape');
-      await s.goto('changes'); assert.match(await p.locator('main').innerText(), /on your 2 schedules|your 2 schedules|changes? to your schedules/i); await s.goto(''); await s.goto('changes'); assert.doesNotMatch(await p.locator('main').innerText(), /last visit/, 'still the first visit');
+      await s.goto('changes'); await p.locator('main', { hasText: /your 2 schedules|changes? to your schedules/i }).waitFor(); assert.match(await p.locator('main').innerText(), /on your 2 schedules|your 2 schedules|changes? to your schedules/i); await s.goto(''); await s.goto('changes'); assert.doesNotMatch(await p.locator('main').innerText(), /last visit/, 'still the first visit');
     }
     const link = 's/' + await encodeShare({ kind: 'schedule', term: next, crns: ids, name: 'A' }); // the very schedule one has, opened by someone who is on another one
     for (const active of [0, 1, 2]) { const s = await t.open({ width: active ? 390 : 1280, height: 844, state: state(active) }); await s.goto(link); await s.page.getByRole('button', { name: 'Compare', exact: true }).click(); const text = await s.page.getByRole('dialog', { name: 'Compare with my schedule' }).innerText(); assert.ok(text.includes(`You share ${crim.title}.`) && text.includes('Schedule B'), text); }

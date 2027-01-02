@@ -1,6 +1,7 @@
 // Calendar (.ics) export. Pure functions; safe in Node tests.
 import { TERM_DATES } from './dates.js';
 import { eitherWay } from './exams.js';
+import { kindOf } from './schedule.js';
 export { TERM_DATES };
 const DAY = 86400000, BY = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const utc = (iso) => Date.parse(iso + 'T00:00:00Z');
@@ -56,14 +57,15 @@ function classEvents(o, t, stamp, wait) {
       ...(skip.size ? [local('EXDATE', [...skip].sort().map((d) => at(d, a)))] : []),
       ...(extra.length ? [local('RDATE', extra.map((d) => at(d, a)))] : []),
       'SUMMARY:' + escapeText(o.title + (wait ? ' (waitlisted)' : '')),
-      'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
+      'DESCRIPTION:' + escapeText([o.prof?.join(', '), `CRN ${o.crn}`, o.own && `This entry goes by the Law School’s calendar, every week of the term. The description says: ${o.own}`, 'Check rooms and dates on YLS:Courses.'].filter(Boolean).join('\n')),
       'END:VEVENT');
   }
   return out;
 }
-// What the catalog's exam kinds mean to a student. Its own labels ("Scheduled EBB Blocked") name the exam software's settings.
+// What the catalog's exam kinds mean to a student. Its own labels ("Scheduled EBB Blocked") name the exam software's settings. Of a kind we do not know, only those labels are shown.
 const EXAM = { SS: 'You choose when to take this exam, between these dates.', RS: 'You choose when to take this exam, between these dates. It is taken remotely.', SR: 'Exam at a set time, taken remotely.', SD: 'Exam on a set day.', OR: 'Oral exam.' };
-export const examWords = (e) => EXAM[{ SB: 'SS', SU: 'SS' }[e.k] ?? e.k] ?? (e.e ? EXAM.SS : 'Exam at a set time.');
+const SET = ['SE', 'BS', 'US'];
+export const examWords = (e) => { const k = kindOf(e); return k === null ? e.d && `The catalog lists this exam as “${e.d}”.` : EXAM[{ SB: 'SS', SU: 'SS' }[k] ?? k] ?? (SET.includes(k) && !e.e ? 'Exam at a set time.' : ''); };
 const HELD = 180, CHECK = 'Check the details on YLS:Courses.', hours = (n) => `${Math.floor(n) || ''}${{ 0.25: '¼', 0.5: '½', 0.75: '¾' }[n % 1] ?? ''} ${n === 1 ? 'hour' : 'hours'}`;
 function examEvent(o, stamp) {
   const e = o.ex;
@@ -73,7 +75,7 @@ function examEvent(o, stamp) {
   const summary = (more = '') => 'SUMMARY:' + escapeText(`${e.e ? 'Exam window' : 'Exam'}: ${o.title}${eitherWay(o) ? ', or a paper' : ''}${more}`), text = (...l) => 'DESCRIPTION:' + escapeText([...l, `CRN ${o.crn}`, CHECK].filter(Boolean).join('\n'));
   if (!timed) {
     const last = e.e && isoDate(e.e) ? e.e : e.s;
-    return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(e.e || !['SE', 'BS', 'US', undefined].includes(e.k) ? examWords(e) : '', !e.e && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
+    return [...head, 'DTSTART;VALUE=DATE:' + ymd(utc(e.s)), 'DTEND;VALUE=DATE:' + ymd(utc(last) + DAY), summary(), text(SET.includes(kindOf(e)) ? '' : examWords(e), !e.e && 'The start time is not posted.', long), 'TRANSP:TRANSPARENT', 'END:VEVENT'];
   }
   const stop = Math.min(e.at + (e.h ? e.h * 60 : HELD), 1439);
   return [...head, local('DTSTART', [ymd(utc(e.s)) + 'T' + hms(e.at)]), local('DTEND', [ymd(utc(e.s)) + 'T' + hms(stop)]), summary(e.h ? '' : ' (length not posted)'),

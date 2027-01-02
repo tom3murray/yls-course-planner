@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './known.mjs';
+import { examLine } from '../../site/js/components/offer.js';
 import { makeICS, escapeText, fold } from '../../site/js/lib/ics.js';
 
 const o = { id: '202603-1', crn: '11111', title: 'Law, Policy; and \\ things', prof: ['A B'], m: [[1, 600, 710], [3, 600, 710]], ex: { s: '2026-12-09', e: '2026-12-22', d: 'Self-Scheduled' } };
@@ -40,3 +41,13 @@ test('an exam is described in plain words, and an unknown length is said, not ma
   const own = text({ k: 'SS', d: 'Self-Scheduled', s: '2027-05-05', e: '2027-05-19', h: 248.5 }); assert.match(own, /You choose when to take this exam/); assert.doesNotMatch(own.replace(/DTSTAMP.*/g, ''), /248|Length/);
   assert.match(text({ k: 'SE', d: 'Scheduled', s: '2027-05-07' }), /The start time is not posted/);
 });
+test('a kind of exam we do not know is shown in Yale’s words, and nothing is claimed about its time', () => {
+  const words = 'Take-Home, pick up any day', text = (ex) => makeICS([{ id: '202701-1', crn: '1', title: 'T', prof: [], m: [], ex }], '202701').replace(/\r\n /g, '');
+  for (const ex of [{ k: 'TH', d: words, s: '2027-05-05', e: '2027-05-19' }, { k: 'SS', d: words, s: '2027-05-05', e: '2027-05-19' }, { k: 'SE', d: words, s: '2027-05-05', at: 540 }]) {
+    const t = text(ex), line = examLine({ ev: 'Exam Required', ex }); assert.match(t, /The catalog lists this exam as “Take-Home\\, pick up any day”\./); assert.doesNotMatch(t, /You choose|set time/); assert.ok(line.endsWith(`, listed as “${words}”`), line); assert.doesNotMatch(line, /you choose/);
+  }
+  assert.match(examLine({ ev: 'Exam Required', ex: { k: 'RS', d: 'Self-Scheduled Remote', s: '2027-05-05', e: '2027-05-19' } }), /19, you choose the day$/); assert.equal(examLine({ ev: 'Exam Required', exu: 'Oral Exam' }), 'Exam, date not posted yet');
+  assert.doesNotMatch(text({ k: '', d: '', s: '2027-05-05', e: '2027-05-19' }), /You choose/, 'no kind named');
+});
+
+test('an earlier exam of a class is named beside its last one', () => assert.match(examLine({ ev: 'Exam Required', ex: { k: 'SE', d: 'Scheduled', s: '2027-05-05', at: 540, also: [['2027-03-16', 600]] } }), /May 5, 9:00 AM, and an earlier one .*Mar 16, 10:00 AM$/));

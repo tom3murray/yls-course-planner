@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { textOf, crnOf, titleOf, unitsOf, timeOf, daysOf, meetsOf, namesOf, reqsOf, dateOf } from '../../scraper/fields.mjs';
 import { tidy, mend, mendExams, examsIn, whose, judge, withPast, ownNumbers, renames, isOver } from '../../scraper/judge.mjs';
-import { translate, successors, blank, sound } from '../../scraper/meaning.mjs';
-import { tagOf, REQS } from '../../scripts/labels.mjs';
+import { oddExams, translate, successors, blank, sound } from '../../scraper/meaning.mjs';
+import { people } from '../../scripts/diff.mjs'; import { tagOf, REQS } from '../../scripts/labels.mjs';
 import { groupId, isPlaceholder } from '../../scripts/titles.mjs';
 
 const L = JSON.parse(readFileSync(new URL('../../scraper/config.json', import.meta.url))).limits;
@@ -80,4 +80,12 @@ test('classes without a name are not one course', () => {
   assert.ok(isPlaceholder('Title TBD')); assert.ok(isPlaceholder('Course To Be Announced')); assert.ok(!isPlaceholder('Forthcoming Law of the Sea')); assert.ok(!isPlaceholder('Property'));
   assert.notEqual(groupId('Title TBD', '202701-1'), groupId('Title TBD', '202701-2')); const a = copy(), b = copy(); a.courses[0].title = 'Title TBD'; b.courses[0].title = 'The Law of New Names';
   assert.deepEqual(renames(a, b, groupId, () => false), [[groupId('Title TBD', `202701-${a.courses[0].crn}`), 'the-law-of-new-names'].map((x) => (x === 'the-law-of-new-names' ? groupId('The Law of New Names') : x))]);
+});
+test('a kind of exam we do not know is reported, with its classes', () => {
+  const e = (crn, kind, desc) => ({ crn, kind, desc }); assert.deepEqual(oddExams([e('1', 'SE', 'Scheduled'), e('2', 'OR', 'Oral Exam'), e('3', '', ''), e('4', 'SB', '')]), []);
+  assert.deepEqual(oddExams([e('5', 'TH', 'Take-Home'), e('6', 'SS', 'Take-Home'), e('7', 'ZZ', '')]).map((i) => i.text), ['kind of exam "Take-Home" on 2 classes, for example CRN 5', 'kind of exam "ZZ" on 1 class, for example CRN 7']);
+});
+test('words that stand where a name would are nobody, and real names stay', () => {
+  for (const n of ['Faculty Member', 'Instructor Pending', 'To Be Announced', 'Staff', 'Staff 2', 'N/A', 'T.B.A.', 'Professor TBA', 'Various Instructors', 'Law School Staff', 'Not yet assigned']) { assert.equal(namesOf(n), '', n); assert.deepEqual(people(n), [], n); }
+  for (const n of ['Ann Staff', 'Noah Member', 'Will Pending', 'Nona Tban', 'Ann Faculty-Jones', 'New Haven']) { assert.equal(namesOf(n), n); assert.deepEqual(people(n), [n]); } assert.equal(namesOf('Ann Lee and Faculty Member'), 'Ann Lee');
 });

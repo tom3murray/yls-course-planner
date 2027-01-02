@@ -170,11 +170,15 @@ export const EVENTS = {
   },
   'a midterm and a final': async (w) => {
     const d = copy(), e = d[T].exams.find((x) => x.start > '2000'); d[T].exams.push({ ...e, seq: 1, desc: 'Midterm', start: '2027-03-16', end: '2027-03-16' }); await day(w, 0, copy());
-    for (const t of [1, 2]) { const r = await day(w, t, d); assert.equal(off(r, e.crn).ex.s, e.start); assert.ok(r.outcome.notes.some((n) => /several exams/.test(n))); } assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((x) => x.crn === e.crn).length, 1); return 'the final is shown, and the update goes on';
+    for (const t of [1, 2]) { const r = await day(w, t, d); assert.equal(off(r, e.crn).ex.s, e.start); assert.equal(off(r, e.crn).ex.also[0][0], '2027-03-16'); assert.ok(r.outcome.notes.some((n) => /several exams/.test(n))); } assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((x) => x.crn === e.crn).length, 1); return 'both are shown, and the update goes on';
   },
   'exams of classes that are missing for days': async (w) => {
     const some = { rows: (l, at) => (at ? [] : l.filter((x) => !now(x) || +C(x).CRN % 2)) }, n = async () => { const x = (await w.json(`data/raw/${T}.json`)).exams.map((e) => e.crn); assert.equal(new Set(x).size, x.length); return x.length; };
     await day(w, 0, copy()); const was = await n(), d = copy(); for (const e of d[T].exams.slice(0, 3)) if (e.start > '2000') e.start = e.end = '2027-05-12'; for (const t of [1, 2, 3]) { await day(w, t, d, some); assert.equal(await n(), was); } return 'each is kept once';
+  },
+  'hours without AM or PM in some classes': async (w) => {
+    const ids = A.filter((c) => c.meets.length).slice(0, 15).map((c) => c.crn), f = rows((x) => { if (ids.includes(String(C(x).CRN))) for (const m of S(x).STR_MeetingInfoList.List) Object.assign(m, { Day: 'Wednesday', StartTime: '4:10', EndTime: '6:00' }); }), m = (r) => ids.map((i) => off(r, i).m);
+    const was = m(await day(w, 0, copy())), a = await day(w, 1, copy(), f); assert.equal(a.outcome.cause, 'field'); assert.deepEqual(m(a), was); const b = await day(w, 3, copy(), f); assert.equal(b.outcome.cause, 'field'); assert.ok(m(b).every((x) => JSON.stringify(x) === '[[0,0,0]]')); const c = await day(w, 4, copy()); assert.equal(c.outcome.cause, null); assert.deepEqual(m(c), was); return 'reported at once, and not stated after a day';
   },
 };
 /** Returns [[name, null or the error, what happened]]. */

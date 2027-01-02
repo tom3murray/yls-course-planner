@@ -27,7 +27,11 @@ export const bidStart = (term) => (datesFor(term).bid ?? usualOf(term, 'bidding'
 const LOOK = 'See YLS:Courses for the dates.', isEarly = (id) => id === 'before' || id === 'bidding', isOver = (id) => ['results', 'adddrop', 'done'].includes(id);
 const usualLine = (term, k) => { const u = usually(term, k); return u ? `${k === 'bidding' ? 'Bidding' : 'Add/drop'} is${u}. ${LOOK}` : `YLS:Courses has the dates of ${k === 'bidding' ? 'bidding' : 'add/drop'}.`; };
 /** For a term whose stage we do not know: what is usual, and where the dates are. */
-const unsure = (term, today, add) => (add ? `You can add classes with free seats from ${spanOf(add)}.` : usualLine(term, today >= (TERM_DATES[term]?.start ?? '9') ? 'adddrop' : 'bidding'));
+const unsure = (term, today, add) => {
+  if (add) return `You can add classes with free seats from ${spanOf(add)}.`;
+  const after = (k) => { const d = usualOf(term, k)?.[1]; return !!d && Date.parse(today) > Date.parse(d) + 14 * 864e5; } /* the days move by a week or two each year */, begun = today >= (TERM_DATES[term]?.start ?? '9');
+  return after('adddrop') ? `Add/drop is usually over by now. ${LOOK}` : usualLine(term, begun || after('bidding') ? 'adddrop' : 'bidding');
+};
 /** Where enrollment for a term stands and what a student can still do, in one or two short sentences. For any page where classes are chosen. */
 export function stageLine(term, today = yaleDay()) {
   const { id, bid, add } = phaseFor(term, today);
@@ -98,7 +102,7 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';
     if (!early) return `${unsure(o.t, today, add)}${asks ? ' The description says how to apply.' : o.en === 'open' ? '' : ' Seats are limited.'}`;
     const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid[1])}.`;
-    return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Seats go mostly by the rank you give a class.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
+    return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Put this class on your list. Seats are limited.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
   }
   const next = clinic && asks && nextChance(o, D), at = next && datesFor(next).bid, when = next && (at ? ` ${spanOf(at)}` : usually(next, 'bidding')), later = !clinic || !asks || !D?.group?.get(o.g) ? '' : next ? ` The next chance is normally bidding for ${termLabel(next)}${when && ','}${when}.` : ' Ask the clinic when it next takes students.';
   if (id === 'done') return `${stageLine(o.t, today)}${later}`;
@@ -116,7 +120,7 @@ export function seatStep(o, id, status, how = '', html) {
     const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
   }
   if (id === 'done' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return ''; if (id === 'unknown') return o.en === 'limited' ? '' : 'See how to apply';
-  const apply = /application/i.test(how); return o.en === 'limited' ? 'Rank it when you bid' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
+  const apply = /application/i.test(how); return o.en === 'limited' ? 'Bid for it' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
 const WANTS = [['statement', /statement|short paragraph|brief paragraph|paragraph (about|of|explaining)/i], ['resume or CV', /r[eé]sum[eé]|\bC\.?V\b\.?/i], ['application', /submit (an? )?application|application materials|\binterview\b/i], ['writing sample', /writing sample/i], ['transcript', /transcript/i]];

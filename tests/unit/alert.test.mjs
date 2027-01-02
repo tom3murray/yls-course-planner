@@ -77,7 +77,7 @@ test('the self-check sees an old, damaged, undated or missing course list', asyn
   assert.equal((await health('https://x.test/', at, get({}))).cause, 'site'); assert.equal((await health('https://x.test/', at, get(core, false))).cause, 'site');
 });
 test('words from the catalog mention nobody, make no link and hide no mark, and a long one is cut', () => {
-  const evil = '@ann [free](https://x.test) `a` <img src=x> <!-- told:2030 --> ' + 'x'.repeat(5000), t = text({ ...say('field', evil), also: [say('items', evil)] }); assert.doesNotMatch(t, /@ann|\[free|<img|<!--/); assert.ok(t.length < 7000, `${t.length}`); assert.match(t, /What happened:\*\*  ann  free/);
+  const evil = '@ann [free](https://x.test) `a` <img src=x> <!-- told:2030 --> ' + 'x'.repeat(20000), t = text({ ...say('field', evil), also: [say('items', evil)] }); assert.doesNotMatch(t, /@ann|\[free|<img|<!--/); assert.ok(t.length < 26000, `${t.length}`); assert.match(t, /What happened:\*\*  ann  free/);
 });
 test('the links to evaluations: any answer is enough, and only a look at them closes what was said about them', async () => {
   const fail = (code) => async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code } }); }, url = 'https://evals.test/';
@@ -88,5 +88,5 @@ test('the links to evaluations: any answer is enough, and only a look at them cl
 });
 test('who is told, and everything else that is wrong is in the same text', () => {
   assert.deepEqual(names('ann, @ben  cat-2;'), ['ann', 'ben', 'cat-2']); assert.deepEqual(names(undefined), []); assert.deepEqual(names('a@yale.edu <x>'), []);
-  const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a degree rule\.\*\*[^]*Also: The dates of the coming term/);
+  const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a rule\.\*\*[^]*Also: The dates of the coming term/);
 });

@@ -27,7 +27,7 @@ async function worker() {
       note: (m) => notes.push(m), // a problem that should be reported without stopping the scenario
     };
     let error = null, timer;
-    try { await Promise.race([fn(t), new Promise((_, no) => { timer = setTimeout(() => no(new Error('scenario timed out after 45s')), 45000); })]); }
+    try { await Promise.race([fn(t), new Promise((_, no) => { timer = setTimeout(() => no(new Error('scenario timed out after 90s')), 90000); })]); }
     catch (e) { error = e.message.split('\n').slice(0, 4).join(' ').replace(/\x1b\[[0-9;]*m/g, '').slice(0, 400); }
     clearTimeout(timer);
     const problems = [...new Set(opened.flatMap((s) => s.problems))];

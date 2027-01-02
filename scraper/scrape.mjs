@@ -12,7 +12,7 @@ import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
 import { healed } from './direct.mjs';
 import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, ownNumbers, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
-import { translate, sound } from './meaning.mjs';
+import { oddExams, translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
 import { inRecord, goodLink, labelOf } from './terms.mjs';
@@ -113,14 +113,14 @@ async function main() {
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && (!ACCEPT || over)) { first ??= ['suspicious', id.why]; continue; } // nobody can accept other classes for a finished term
       const known = over && prev ? ownNumbers(prev, clean.courses) : { other: new Map() }; if (known.other.size) { clean.courses = known.courses; clean.notes.push(`${known.other.size} classes of this finished term have new numbers in the catalog; the record keeps the ones we know`); }
-      const before = over ? undefined : sameBefore(t.code), means = translate(clean.courses, prev, lists, mem, now, before), marks = {}, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known, { past: before, told: means.told });
+      const before = over ? undefined : sameBefore(t.code), means = translate(clean.courses, prev, lists, mem, now, before), marks = {}, unseen = new Set(), blind = (crn, w) => { const k = `${t.code}-blind-${crn}-${w}`; unseen.add(k); return now - Date.parse(held[k]?.at ?? at) >= L.holdShort * 864e5; }, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known, { past: before, told: means.told, ...(over ? {} : { blind }) });
       const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted });
       if (!prev && mended.courses.length && !mended.courses.some(listed) && mended.courses.every((c) => [1, 3, 4].includes(c.status))) { // put in, and not yet published
         if (!hasBegun(t.code, now)) { log(t.label, 'is not published yet, skipping'); return null; }
       }
       const v = !id || id.verdict === 'refuse' ? id ?? fits : fits.verdict === 'refuse' ? fits : { ...id, days: Math.max(id.days, fits.days ?? 0), why: fits.why ? `${id.why}, and ${fits.why}` : id.why }; // new CRNs for a part of the list: the longer wait counts
       if (v.verdict === 'refuse' && !ACCEPT) { first ??= ['suspicious', mended.courses.length ? v.why : mended.issues[0]?.text ?? v.why]; continue; }
-      const now_ = { courses: mended.courses, left: clean.left, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, other: known.other, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
+      const now_ = { courses: mended.courses, left: clean.left, issues: clean.issues, notes: [...clean.notes, ...means.notes, ...mended.notes], means, mended, marks, unseen, other: known.other, how: r.how, verdict: ACCEPT ? { verdict: 'ok' } : v, short: r.short };
       if (now_.verdict.verdict === 'hold') { got ??= now_; continue; }
       got = now_; break;
     }
@@ -129,6 +129,8 @@ async function main() {
     delete held[`${t.code}-gone`];
     const { how, verdict: v } = got; let { courses } = got, isHeld = false;
     for (const f of Object.keys(FIELDS)) for (const k of [f, f + '!', f + '=']) if (!(k in got.marks)) delete held[`${t.code}-${k}`]; // a change that went away counts from the start when it returns
+    for (const k of Object.keys(held)) if (k.startsWith(`${t.code}-blind-`) && !got.unseen.has(k)) delete held[k];
+    for (const k of got.unseen) held[k] ??= { at, crns: [] }; // since when one fact of one class cannot be read
     for (const [f, ids] of Object.entries(got.marks)) { if (got.mended.kept.includes(f.replace(/[!=]$/, ''))) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity, goesOn); else delete held[`${t.code}-${f}`]; }
     if (v.verdict === 'hold' && !second(t.code, courses.filter(listed).map((c) => c.crn), v.why, v.days)) {
       const detail = `${v.why}. It will be accepted once the catalog has said the same for ${v.days === 1 ? 'a day' : `${v.days} days`}.`; isHeld = true;
@@ -164,8 +166,8 @@ async function main() {
       const here = new Set(courses.map((c) => c.crn)), before = prev?.exams.filter((e) => here.has(e.crn)) ?? [], read_ = new Set(got.courses.map((c) => c.crn)); // exams of removed courses are not missing
       const listed_ = new Set(read.map((e) => e.crn)); for (const e of before) if (!listed_.has(e.crn) && (!read_.has(e.crn) || odd)) read.push(e); // that of a class we hold on to stays, and so does one that may be the unreadable record
       if (odd) notes.push(`${t.label}: ${odd} exam record${odd === 1 ? '' : 's'} could not be read.`);
-      // One exam for each class: of a midterm and a final, the last one. Two dates for a class would stop the whole update.
-      for (const e of read.splice(0).sort((x, y) => (x.start > '2000') - (y.start > '2000') || String(x.start).localeCompare(String(y.start)))) { const i = read.findIndex((x) => x.crn === e.crn); if (i < 0) read.push(e); else { if (e.start !== read[i].start && read[i].start > '2000') notes.push(`${t.label}: CRN ${e.crn} has several exams. The last one, of ${e.start}, is shown.`); read[i] = e; } }
+      // One exam for each class: of a midterm and a final, the last one, which names the others in `also`. Two dates for a class would stop the whole update.
+      for (const e of read.splice(0).sort((x, y) => (x.start > '2000') - (y.start > '2000') || String(x.start).localeCompare(String(y.start)))) { const i = read.findIndex((x) => x.crn === e.crn); if (i < 0) read.push(e); else { if (e.start !== read[i].start && read[i].start > '2000') notes.push(`${t.label}: CRN ${e.crn} has several exams. Plans go by the last one, of ${e.start}.`); const also = [...(read[i].also ?? []), ...(read[i].start > '2000' && read[i].start !== e.start && examsIn(t.code, [read[i]]).list.length ? [{ start: read[i].start, time: read[i].time ?? '' }] : [])]; read[i] = { ...e, ...(also.length ? { also } : {}) }; } }
       let moved = null;
       let late = 0; const pages = `${t.code}-exampages`;
       if (silent) { second(pages, ['x'], 'exam pages', Infinity); if (daysHeld(pages) >= 1) { issues.field.push(`${t.label}: the exam of ${silent} class${silent === 1 ? '' : 'es'} could not be read from the class's own page`); about.add(`${t.code} exampages`); } } else delete held[pages];
@@ -179,6 +181,7 @@ async function main() {
       if (over) for (const e of before) if (!ids.includes(e.crn)) list.push(e); // the record of a finished term stays
       exams = list; examsOdd += issues.field.length - was;
     } catch (e) { log('WARNING: keeping stored exams for', t.label, '-', e.message.split('\n')[0]); }
+    if (!over) for (const i of oddExams(exams ?? prev?.exams ?? [])) { issues.meaning.push(`${t.label}: ${i.text}`); about.add(`${t.code} examkind ${i.token}`); }
     log(t.label, courses.length, 'courses,', exams ? exams.length + ' exams' : 'exams not read', `(${how})`);
     return { prev, held: isHeld, kept, exams: !!exams, same, how, data: { term: t.code, label: t.label, courses, exams: exams ?? prev?.exams ?? [], ...(got.left ? { left: got.left } : {}) } };
   };

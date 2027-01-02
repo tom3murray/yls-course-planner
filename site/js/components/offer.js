@@ -1,11 +1,11 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
 import { h, icon, toast, dialog, announce } from '../lib/dom.js';
-import { meets, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
+import { meets, ownLine, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
-import { examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
+import { choosesDay, oddKind, examIssues, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
 import { missingPair } from '../lib/relations.js';
 import { lineOf, otherHalf, wholeOf, howIn } from '../lib/filters.js';
 export { howIn };
@@ -154,7 +154,7 @@ export { hasExam };
 const SHORT = { month: 'short', day: 'numeric' }, FAR = { month: 'long', day: 'numeric' };
 export const examWhen = ({ ex: e }) => (!e ? 'Date not posted yet' : e.e ? `${date(e.s, SHORT)} to ${date(e.e, SHORT)}` : `${date(e.s)}${e.at >= 360 ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". */
-export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e ? ', you choose the day' : ''}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
+export const examLine = (o) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : 'date not posted yet'}${o.ex?.e && choosesDay(o) ? ', you choose the day' : ''}${oddKind(o) && `, ${oddKind(o)}`}${(o.ex?.also ?? []).map(([d, at]) => `, and an earlier one ${date(d)}${at >= 360 ? `, ${time(at)}` : ''}`).join('')}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */
@@ -171,7 +171,7 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
     const walk = onRemove && C?.rowWalk(o, store.get(), D);
     const said = (...l) => { const whole = l.pop(), us = withUnits(l.filter(Boolean), chosen), sum = (k) => us.reduce((n, x) => n + (x[k] ?? x.u), 0); return units(chosen ? { u: sum('u'), u2: sum('u2') > sum('u') ? sum('u2') : 0 } : whole).replace('–', ' to '); };
     return h('li', h('i.classes-dot.week-t' + tones.get(o.g)),
-      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '. ' : ', no set time '), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
+      h('div.classes-name', h('button.offer-title', { type: 'button', 'data-f': 'o' + o.crn, onClick: () => openOffering(o, { D, store, look }) }, whole.title), h('p', (andList(o.prof) || 'Professor not posted') + (whole.m.length ? '. ' : ', no set time '), whole.m.length > 0 && meets(whole.m).split('; ').map((x, i, l) => [h('span.classes-when', x + (i < l.length - 1 ? ';' : ''), i === l.length - 1 && h('span.classes-crn', '.')), ' ']), h('span.classes-crn', `CRN ${[o, two && f].filter(Boolean).map((x) => x.crn).join(' and ')}`)), o.own && h('p.classes-how', ownLine(o)), (two || how || walk) && h('p.classes-how', [two && 'Seminar and fieldwork', how && how[0].toUpperCase() + how.slice(1), walk].filter(Boolean).join('. '))),
       h('div.classes-u', open.length ? open.map((x) => unitPick(x, { D, store }, { 'data-f': 'u' + x.crn })) : said(o, two && f, whole)),
       h('div.classes-exam', h('span' + (hit.has(o.id) ? '.is-clash' : ''), examLine(o).replace(/(\w+)( \d+ to )\1 /, '$1$2'))), // "May 5 to 19"
       h('div.classes-size', h('span', roomWords(o, D) || seats(o)), todo && h('p.classes-do', todo)), seat && h('div.classes-seat', seat(o)), onRemove && h('div.classes-x', h('button.btn.icon-btn', { type: 'button', 'data-f': 'rm' + o.crn, 'aria-label': 'Remove ' + (two ? whole.title : nameOf(o, D)), onClick: () => onRemove(o) }, icon('x'))));

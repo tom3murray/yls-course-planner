@@ -1,41 +1,54 @@
 // The dates of each term, read from the law school's own calendar, so that nobody has to type them in every year.
 // Yale publishes a page for each school year, and for a later one only a PDF. Both say the day of the week beside each date: every row must agree with it.
+// Every row between the first and the last day of class is understood (dayrow.mjs) or handed on in its own words (`odd`). None is passed over in silence.
 // A term is taken only when all its dates are there and make sense. Otherwise the stored dates stay. One with fewer free days than stored has to say so for a week (waitOn).
+import { certifyDay, OTHERS, readRow } from './dayrow.mjs';
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const iso = (d) => d.toISOString().slice(0, 10), at = (y, m, d) => new Date(Date.UTC(y, m, d, 12)), plus = (d, n) => iso(new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5)), dow = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
 const between = (a, b) => { const l = []; for (let d = a; d <= b && l.length < 40; d = plus(d, 1)) if (dow(d) % 6) l.push(d); return l; }; // weekdays only
 const ROW = /^\s*(\d{1,2})\.?(?:\s*[-–]\s*(\d{1,2})\.?)?\s+([A-Za-z]{3,9})\.?\s+([A-Za-z]{3,9})\.*(?:\s*[-–]\s*([A-Za-z]{3,9})\.*)?\s*\|?\s*(.*)$/;
+// A date in another shape: without its weekday ("12-13 Nov. | Fall Break"), or one this reader cannot take apart ("Nov. 12", "30 Nov.-1 Dec.").
+const MON = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?![a-z])', BARE = new RegExp(String.raw`^\s*(\d{1,2})\.?(?:\s*[-–]\s*(\d{1,2})\.?)?\s+${MON}(?!\.?\s*[-–\d])\.?[\s|]*(.*)$`, 'i'), DATED = new RegExp(String.raw`^\W*(?:(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\W+)?(?:(\d{1,2})[^a-z\d]*${MON}|${MON}[^a-z\d]*(\d{1,2})(?!\d))`, 'i');
 
-/** The text of a page or of `pdftotext -layout`, one row a line. */
-export const plainText = (html) => html.replace(/<(script|style)\b.*?<\/\1>/gis, '').replace(/<\/(tr|p|h\d|li|div)>|<br ?\/?>/gi, '\n').replace(/<\/t[dh]>/gi, ' | ').replace(/<[^>]+>/g, '')
+/** What is crossed out is no longer so. The text of a page or of `pdftotext -layout`, one row a line. */
+export const plainText = (html) => html.replace(/<(script|style)\b.*?<\/\1>/gis, '').replace(/<(s|del|strike)\b[^>]*>.*?<\/\1>|<(\w+)\b[^>]*line-through[^>]*>.*?<\/\2>/gis, ' ').replace(/<\/(tr|p|h\d|li|div)>|<br ?\/?>/gi, '\n').replace(/<\/t[dh]>/gi, ' | ').replace(/<[^>]+>/g, '')
   .replace(/&nbsp;|&#160;/g, ' ').replace(/&#0?39;|&rsquo;|&lsquo;/g, '’').replace(/&ndash;|&#8211;/g, '–').replace(/&amp;/g, '&').replace(/[ \t\u00a0]+/g, ' ');
 
-/** One school year, by the year it starts in -> {terms: {code: dates}, notes: [what was left out, and why], torn: {code: why its add/drop period was left out}}. */
+/** One school year, by the year it starts in -> {terms: {code: dates}, notes: [what was left out, and why], torn: {code: why its add/drop period was left out}, odd: {code: [{on, to, what}], rows whose meaning for classes is not clear}, certify: {code of the spring: the day the first paper must be certified}}. */
 export function readYear(text, year) {
-  const rows = { fall: [], spring: [] }, notes = [], terms = {}, torn = []; let part = null, last = null;
+  const rows = { fall: [], spring: [] }, lost = { fall: [], spring: [] }, odd = {}, certify = {}, notes = [], terms = {}, torn = []; let part = null, last = null;
   for (const line of text.split('\n')) {
     const head = /^\W*(?:20\d\d\W+)?(fall|spring) (?:term|20\d\d)\W*$/i.exec(line.trim()); if (head) { part = head[1].toLowerCase(); last = null; continue; }
     if (!part) continue; if (/^\W*(holidays|\*?subject to change)/i.test(line)) { part = null; continue; }
     const m = ROW.exec(line), mon = m ? MONTHS.indexOf(m[3].slice(0, 3).toLowerCase()) : -1, wd = m ? DAYS.indexOf(m[4].slice(0, 3).toLowerCase()) : -1;
-    if (mon < 0 || wd < 0) { if (last) last.what += ' ' + line.replace(/\|/g, ' ').trim(); continue; }
-    const y = part === 'fall' ? year : year + 1, a = at(y, mon, +m[1]), b = m[2] ? at(y, mon + (+m[2] < +m[1] ? 1 : 0), +m[2]) : a, wb = m[5] ? DAYS.indexOf(m[5].slice(0, 3).toLowerCase()) : wd;
-    if (a.getUTCDay() !== wd || b.getUTCDay() !== wb) { notes.push(`${part} ${y}: "${line.replace(/\|/g, ' ').trim().slice(0, 60)}" names another day of the week`); last = null; continue; }
+    const y = part === 'fall' ? year : year + 1, said = line.replace(/\|/g, ' ').trim(), set = (a, b = a) => lost[part].push((last = { a, b, what: said }));
+    if (mon < 0 || wd < 0) {
+      const s = BARE.exec(line), d = DATED.exec(line), num = (w) => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
+      if (s) { const k = num(s[3]), a = iso(at(y, k, +s[1])); rows[part].push((last = { a, b: s[2] ? iso(at(y, k + (+s[2] < +s[1] ? 1 : 0), +s[2])) : a, what: s[4].replace(/\|/g, ' '), bare: 1 })); }
+      else if (d) set(iso(at(y, num(d[2] ?? d[3]), +(d[1] ?? d[4])))); else if (last && line.trim().split(/\||\s{4,}/).filter((x) => x.trim()).length > 1) set(last.a); // something else stands where the date should: a row of its own, after the last one
+      else if (last) last.what += ' ' + said; continue;
+    }
+    const a = at(y, mon, +m[1]), b = m[2] ? at(y, mon + (+m[2] < +m[1] ? 1 : 0), +m[2]) : a, wb = m[5] ? DAYS.indexOf(m[5].slice(0, 3).toLowerCase()) : wd;
+    if (a.getUTCDay() !== wd || b.getUTCDay() !== wb) { notes.push(`${part} ${y}: "${line.replace(/\|/g, ' ').trim().slice(0, 60)}" names another day of the week`); set(iso(a), iso(b)); continue; }
     rows[part].push((last = { a: iso(a), b: iso(b), what: m[6].replace(/\|/g, ' ') }));
   }
-  for (const [season, list] of Object.entries(rows)) if (list.length) { const code = (season === 'fall' ? year + '03' : year + 1 + '01'), t = datesOf(list, season, (x) => torn.push([code, x])), no = wrong(t, season, code); if (no) notes.push(`${code}: ${no}`); else terms[code] = t; }
-  return { terms, notes, torn: Object.fromEntries(torn.filter(([c]) => terms[c])) };
+  for (const [season, list] of Object.entries(rows)) if (list.length) { const code = (season === 'fall' ? year + '03' : year + 1 + '01'), un = [], t = datesOf(list, season, (x) => torn.push([code, x]), un), no = wrong(t, season, code); if (no) notes.push(`${code}: ${no}`); else {
+    terms[code] = t; const c = season === 'spring' ? certifyDay(list, lost.spring) : { odd: [] }, l = [...new Set([...[...un, ...lost[season]].filter((r) => r.a <= t.end && r.b >= t.start), ...c.odd])]; if (c.day) certify[code] = c.day;
+    if (l.length) odd[code] = l.sort((x, y) => (x.a < y.a ? -1 : 1)).map((r) => ({ on: r.a, to: r.b, what: r.what.replace(/\s+/g, ' ').trim().slice(0, 200) })); } }
+  return { terms, notes, odd, certify, torn: Object.fromEntries(torn.filter(([c]) => terms[c])) };
 }
-function datesOf(rows, season, torn = () => {}) {
-  // Rows for another group ("Classes begin for LL.M. students") say nothing about J.D. students, and of two different days for one date neither is believed.
-  const OTHERS = /\bLL\.? ?M|J\.? ?S\.? ?D|M\.? ?S\.? ?L|ph\.? ?d|graduate (student|program)|exchange|visiting|transfer student|orientation/i, mine = rows.filter((r) => !OTHERS.test(r.what));
-  const day = (re) => { const l = [...new Set(mine.filter((r) => re.test(r.what)).map((r) => r.a))]; return l.length === 1 ? l[0] : undefined; }, resume = mine.find((r) => /classes resume/i.test(r.what))?.a, t = { start: day(/term begins|classes,? begin/i), end: day(/classes end/i), exams: [day(/exam(ination)?s? period begins/i), day(/exam(ination)?s? period ends/i)], noClass: [], swaps: [] };
-  const off = new Set();
-  for (const r of rows) {
-    if (/no classes|classes (do|will) not meet|thanksgiving break/i.test(r.what)) between(r.a, r.b).forEach((d) => off.add(d));
-    const br = /(thanksgiving|spring|fall) recess begins(?:,? (\d{1,2})(?::(\d\d))? ?p\.?m)?/i.exec(r.what);
-    if (br && resume > r.a) { between(plus(r.a, 1), plus(resume, -1)).forEach((d) => off.add(d)); if (/spring/i.test(br[1]) && br[2]) t.recess = [r.a, (+br[2] % 12 + 12) * 60 + +(br[3] ?? 0)]; }
-    const sw = /(?:only )?(mon|tues|wednes|thurs|fri)day classes (?:will )?meet/i.exec(r.what); if (sw) t.swaps.push([r.a, DAYS.indexOf(sw[1].slice(0, 3).toLowerCase())]);
+/** odd: takes the rows that were not understood. */
+function datesOf(rows, season, torn = () => {}, odd = []) {
+  // Rows for another group ("Classes begin for LL.M. students") say nothing about J.D. students, and of two different days for one date neither is believed. A row without its weekday can give a free day, and no date of the term.
+  const mine = rows.filter((r) => !r.bare && !OTHERS.test(r.what));
+  const day = (re) => { const l = [...new Set(mine.filter((r) => re.test(r.what)).map((r) => r.a))]; return l.length === 1 ? l[0] : undefined; }, t = { start: day(/term begins|classes,? begin/i), end: day(/classes end/i), exams: [day(/exam(ination)?s? period begins/i), day(/exam(ination)?s? period ends/i)], noClass: [], swaps: [] };
+  const off = new Set(), all = rows.map((r) => ({ r, ...readRow(r.what) })), weekday = (d) => { do d = plus(d, -1); while (!(dow(d) % 6)); return d; };
+  for (const x of all) {
+    const { r } = x; if (x.off) between(r.a, r.b).forEach((d) => off.add(d));
+    if (x.swap) { if (r.a === r.b) t.swaps.push([r.a, x.swap]); else x.unsure = true; }
+    if (x.leaves) { const back = mine.find((y) => y.a > r.a && /classes,? resume/i.test(y.what))?.a; if (back && back <= plus(r.a, 12)) between(plus(r.a, 1), plus(back, -1)).forEach((d) => off.add(d)); else x.unsure = true; if (x.leaves.name === 'spring' && back && x.leaves.at) t.recess = [r.a, x.leaves.at]; }
   }
+  for (const x of all) if (x.unsure || (x.ends && !off.has(x.r.a) && !off.has(weekday(x.r.a))) || (x.swap && off.has(x.r.a))) odd.push(x.r); // classes resume after a break that no row told of
   t.noClass = [...off].filter((d) => d >= t.start && d <= t.end).sort(); t.swaps.sort();
   const days = (re) => [...new Set(mine.filter((r) => re.test(r.what)).map((r) => r.a))], a = days(/add\/drop (period )?(opens|begins)/i), b = days(/add\/drop (period )?(closes|ends)/i); // two rows that disagree: neither is believed
   for (const [l, what] of [[a, 'begins'], [b, 'ends']]) if (l.length > 1) torn(`add/drop ${what} on ${l.join(' and on ')}`); if (a.length === 1 && b.length === 1 && b[0] > a[0]) t.adddrop = [a[0], b[0]];
@@ -55,8 +68,8 @@ export function wrong(t, season, code) {
 /** The registrar's feed of coming dates -> {grading: {code: last day to change how a class is graded}, terms: {code: whatever dates of the term it still lists}}. It drops what is past, so a term in it is often incomplete. */
 export function readFeed(ics) {
   const grading = {}, rows = {}, terms = {}; for (const ev of ics.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)) {
-    const d = /DTSTART[^:]*:(\d{4})(\d\d)(\d\d)/.exec(ev), e = /DTEND[^:]*:(\d{4})(\d\d)(\d\d)/.exec(ev), what = (/SUMMARY[^:]*:(.*)/.exec(ev)?.[1] ?? '').replace(/\\([,;])/g, '$1').trim(); if (!d) continue;
-    const m = +d[2], code = m >= 8 ? d[1] + '03' : m <= 5 ? d[1] + '01' : null, a = d.slice(1).join('-'), b = e ? e.slice(1).join('-') : a; if (!code) continue;
+    const d = /DTSTART[^:]*:(\d{4})(\d\d)(\d\d)/.exec(ev), e = /DTEND[^:]*:(\d{4})(\d\d)(\d\d)(T(?!0000))?/.exec(ev), what = (/SUMMARY[^:]*:(.*)/.exec(ev)?.[1] ?? '').replace(/\\([,;])/g, '$1').trim(); if (!d) continue;
+    const m = +d[2], code = m >= 8 ? d[1] + '03' : m <= 5 ? d[1] + '01' : null, a = d.slice(1).join('-'), to = e?.slice(1, 4).join('-'), b = !to ? a : e[4] ? to : plus(to, -1); if (!code) continue;
     if (/last day to change grading mode/i.test(what)) grading[code] = a; else (rows[code] ??= []).push({ a, b: b < a ? a : b, what });
   }
   for (const [code, l] of Object.entries(rows)) { const t = datesOf(l.sort((x, y) => (x.a < y.a ? -1 : 1)), code.endsWith('03') ? 'fall' : 'spring'); terms[code] = t; }

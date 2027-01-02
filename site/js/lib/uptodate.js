@@ -17,7 +17,7 @@ export function watch({ sw, inUse, renew }) {
     document.body.append(note); announce(text + ' A reload button is at the end of the page.');
   };
   let checked = Date.now();
-  const facts = (d) => d.next + d.offerings.filter((o) => o.t === d.next).map((o) => JSON.stringify([o.crn, o.title, o.prof, o.u, o.en, o.ev, o.m, o.ex])).sort();
+  const facts = (d) => d.next + d.offerings.filter((o) => o.t === d.next).map((o) => JSON.stringify([o.crn, o.title, o.prof, o.u, o.en, o.ev, o.m, o.ex, o.gm, o.cap, o.req])).sort();
   const look = async () => {
     if (document.visibilityState !== 'visible' || Math.abs(Date.now() - checked) < 15 * 60e3) return;
     checked = Date.now(); sw?.controller?.postMessage({ type: 'check' });

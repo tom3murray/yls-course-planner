@@ -7,7 +7,7 @@ import { eitherWay, mustSit } from './exams.js';
 import { evalFor, evalForProfCourse } from './evals.js';
 import { profId } from './profhist.js';
 import { audit, gaps, RULES } from './requirements.js';
-import { effectiveTerm, takenMap, roomOf, totalUnits } from './planops.js';
+import { effectiveTerm, notEntered, takenMap, roomOf, totalUnits } from './planops.js';
 import { catchesOf, wayOf } from './catches.js';
 import { missingPre, preText, missingPair, repeatOf, siblingOf, subjectOf } from './relations.js';
 import { sizeOf, recentSize as lastSize } from './sizes.js';
@@ -63,7 +63,7 @@ export function breaks(o, c, D, added = true) {
 }
 
 // Earlier terms with nothing in them: then we cannot tell what is still needed.
-const unknownPast = (state, D) => { const t = termsOf(state); return !state.profile?.credit?.units && t.some((x, i) => x < D.next && (isTransfer(state) || i > 0) && !effectiveTerm(state, x, D).entries.length); };
+const unknownPast = (state, D) => notEntered(state, D).length > 0;
 /** What My plan says about this student: year (0 when unknown), second (the second term), needs [{key, title}], and unknown: earlier classes are missing. */
 export function standing(state, D) {
   const terms = termsOf(state), at = terms.indexOf(D.next), unknown = at > 0 && unknownPast(state, D); if (at < 0) return { year: 0, second: false, needs: [], unknown: false, ahead: 6 };
@@ -257,7 +257,7 @@ function report({ s, l }, ctx) {
   for (const x of l) for (const o of x.os) {
     if (/fieldwork/i.test(o.title) && os.includes(otherHalf(o, D))) continue;
     const against = catchesOf(o, { D, state: own }), kept = x.role === 'kept', has = (k) => against.find((y) => y.k === k); if (has('ccc')) first.add(has('ccc').text); if (kept) continue;
-    const way = wayOf(o, { D, state }); if (way && way.k !== 'limited') tell(o, way.text); else if (o.en === 'limited') tell(o, c.closed ? 'Limited seats, and bidding is over' : 'Limited seats, filled mostly by your rank in bidding'); else if (needsAsking(o) && !way) tell(o, 'Limited seats');
+    const way = wayOf(o, { D, state }); if (way && way.k !== 'limited') tell(o, way.text); else if (o.en === 'limited') tell(o, c.closed ? 'Limited seats, and bidding is over' : 'Limited seats'); else if (needsAsking(o) && !way) tell(o, 'Limited seats');
     if (way?.k !== 'only') for (const y of against) if (['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair'].includes(y.k)) tell(o, y.text);
   }
   const doubt = l.filter((x) => unsure(x, ctx)), sure = s.lo - riskOf(l, ctx);

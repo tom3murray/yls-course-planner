@@ -6,12 +6,12 @@ export const TERM_DATES = {};
 export const GRADING_DAYS = {};
 /** Degree rules that Yale's pages no longer state the way we know them: [{what, page, see, since}], and when the pages were last read. more: {since, see}, when the Bulletin says something about the degree that none of our rules covers. */
 export const ruleNews = { at: null, changed: [] };
-/** enroll: {term: {bidding, adddrop}}, first and last day of each. usual: the same by season, as month and day of the newest year we know. degree: the degree rules, for lib/degree.js, which the first page does without. */
-export const came = { degree: null, enroll: {}, usual: {}, first: {} };
+/** enroll: {term: {bidding, adddrop}}, first and last day of each. usual: the same by season, as month and day of the newest year we know. degree: the degree rules, for lib/degree.js, which the first page does without. certify: {fall term: the day by which a student for whom it is the next-to-last term must have the first paper certified}. */
+export const came = { degree: null, enroll: {}, usual: {}, first: {}, certify: {} };
 /** What the school assigned in the first term of a student who started in this fall: {set, either?, later} (scripts/firstterm.mjs), or null when the catalog does not tell. */
 export const firstOf = (start) => came.first[start] ?? null;
 /** Takes over what came with the course data. */
-export function useDates({ dates, grading, rules, degree, enroll, usual, first } = {}) { if (degree) came.degree = degree; if (enroll) came.enroll = enroll; if (usual) came.usual = usual; if (first) came.first = first; Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }
+export function useDates({ dates, grading, rules, degree, enroll, usual, first, certify } = {}) { if (degree) came.degree = degree; if (enroll) came.enroll = enroll; if (usual) came.usual = usual; if (first) came.first = first; if (certify) came.certify = certify; Object.assign(TERM_DATES, dates); Object.assign(GRADING_DAYS, grading); if (rules) Object.assign(ruleNews, rules); }
 /** The last day of a term, exams included: from the calendar, and without one the end of December, May or August. */
 export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + ({ '03': '-12-31', '02': '-08-31' }[t.slice(4)] ?? '-05-31');
 /** THE ONE CLOCK RULE for "finished": a term is over once its last exam day has passed. That another term is being planned (D.next) says nothing of it: the site moves on months before. */

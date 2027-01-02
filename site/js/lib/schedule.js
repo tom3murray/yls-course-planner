@@ -10,20 +10,28 @@ export const clashesWith = (o, list) => list.filter((x) => x.id !== o.id && same
 export const conflicts = (list) => list.flatMap((a, i) => clashesWith(a, list.slice(i + 1)).map((b) => [a, b]));
 
 export const hasExam = (o) => !!(o.ex || o.exu || /exam/i.test(o.ev ?? '')); // what a schedule is finished with is counted in lib/exams.js
-// Exam kinds in the catalog. Scheduled: SE, BS (EBB blocked), US (EBB unblocked), SR (remote).
+// THE ONE LIST of exam kinds in the catalog, each with its words there. Scheduled: SE, BS, US, SR (remote). EBB is the exam software.
 // Self-scheduled windows: SS, RS, SB, SU (the student picks when, so they never clash).
 // SD is a one-day exam and OR an oral exam: a known day but no fixed hour.
+const KINDS = { SE: 'Scheduled', BS: 'Scheduled EBB Blocked', US: 'Scheduled EBB Unblocked', SR: 'Scheduled Remote', SS: 'Self-Scheduled', RS: 'Self-Scheduled Remote', SB: 'Self-Scheduled EBB Blocked', SU: 'Self-Scheduled EBB Unblocked', SD: 'Scheduled One-Day', OR: 'Oral Exam' };
+const bare = (s) => s.toLowerCase().replace(/[^a-z\d]/g, ''), WORDS = new Map(Object.entries(KINDS).flatMap(([k, w]) => [[bare(w), k], [bare(k), k]]));
+/** The kind of an exam {k: code, d: words}: one of the list, '' when the catalog names none, null when it names one we do not know. The words decide, and the code only where there are none. */
+export const kindOf = ({ k = '', d = '' }) => (d ? WORDS.get(bare(d)) ?? null : !k ? '' : Object.hasOwn(KINDS, k) ? k : null);
+const kindIn = (o) => kindOf(o.ex ?? { d: o.exu });
+/** Yale's own words for a kind we do not know: nothing is claimed about it. '' for the others. */
+export const oddKind = (o) => (kindIn(o) === null && (o.ex?.d ?? o.exu) ? `listed as “${o.ex?.d ?? o.exu}”` : '');
+export const choosesDay = (o) => WINDOW.has(kindIn(o)), isRemote = (o) => ['SR', 'RS'].includes(kindIn(o)), isOral = (o) => kindIn(o) === 'OR';
 const WINDOW = new Set(['SS', 'RS', 'SB', 'SU']);
 const TIMED = new Set(['SE', 'BS', 'US', 'SR']);
 const DEFAULT_MINUTES = 180; // used when the catalog gives no length
 
 const dayNumber = (iso) => Math.round(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 864e5);
-const span = (e) => (TIMED.has(e.k) && e.at >= 300 ? [e.at, e.at + (e.h ? e.h * 60 : DEFAULT_MINUTES)] : null);
+const span = (e) => (TIMED.has(kindOf(e)) && e.at >= 300 ? [e.at, e.at + (e.h ? e.h * 60 : DEFAULT_MINUTES)] : null);
 
 export function examList(list) {
   return list.filter((o) => o.ex?.s).map((o) => {
     const e = o.ex;
-    return { o, date: e.s, at: span(e)?.[0] ?? null, window: WINDOW.has(e.k) };
+    return { o, date: e.s, at: span(e)?.[0] ?? null, window: WINDOW.has(kindOf(e)) || (!kindOf(e) && !!e.e) };
   }).sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 1e4) - (b.at ?? 1e4) || a.o.title.localeCompare(b.o.title));
 }
 

@@ -89,7 +89,7 @@ test('a 2L with a first clinic, the last semester, and finished terms that are m
   assert.match(line(at({ ...done, units: 75, graded: 51 }, ['admin'])), /^To graduate this term you still need 4 more units\.$/);
   assert.match(line(at({ ...done, units: 60, graded: 51 }, ['admin'])), /^To graduate this term you still need 19 more units.*\. That is more than fits under the 16-unit limit\. See My plan$/);
   assert.equal(line(at({ ...done, units: 71, graded: 51 }, ['admin', 'biz', 'evid'])), 'Nothing blocks graduation this term. See My plan');
-  assert.deepEqual(openNeeds(make([], { profile: { start: '202703', grad: '203001', joint: false } }), D), [], 'starts next fall');
+  assert.equal(line(make([], { profile: { start: '202703', grad: '203001', joint: false } })), 'My plan says you start in Fall 2027.');
 }));
 test('a class that started under a later Bulletin gets the sums and no verdict', async () => {
   const { useDegree, olderRules } = await import('../../site/js/lib/degree.js'), { summary } = await import('../../site/js/components/reqs.js'), file = { numbers: {}, dropped: [], added: [] }, { came } = await import('../../site/js/lib/dates.js'), was = came.degree;
