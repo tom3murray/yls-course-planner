@@ -108,6 +108,11 @@ const WATCH = {
     what: 'The website tells students to put classes on a list during bidding, to answer waitlist offers, and to add classes with free seats in add/drop (site/js/lib/bids.js). If that is no longer so, ask Claude Code (or a developer) to change those words. Otherwise only put today’s date under "compared" in data/degree-rules.json.' },
   grading: { page: 'grades', least: 1, about: 'about grades', of: (text) => sentences(text).filter((s) => GRADES.test(s) && SAID.test(s) && !/Jump to|Skip to/.test(s)), facts: (s) => [factsOf(s)],
     what: LIMIT },
+  // Which courses the first term has: only their names count, in any order and wording. They stand in the sentence that names at least two of the four old ones, and in any that says "must take" and a name.
+  firstCourses: { page: 'bulletin', least: 1, about: 'about the courses everyone takes in the first term', of: (text) => {
+    const all = sentences(aboutJD(text)).filter((s) => (s.match(/\b(?:Constitutional Law|Contracts|Procedure|Torts)\b/g) ?? []).length > 1 || /\bmust (?:also )?take (?:courses in )?(?=[A-Z])/.test(s)), names = all.flatMap((s) => s.match(/\b[A-Z][\w’'-]+(?: (?:(?:of|and|to|the|in|for) )*[A-Z][\w’'-]+)*/g) ?? []).filter((n) => !/^(?:In|At|As|The|Each|Every|All|During|Students?|First(?: Term)?|J\.?D|Fall|Spring|Yale|Law|Law School|Yale Law School)$/.test(n));
+    return names.length ? [[...new Set(names)].sort().join(', ')] : []; }, facts: (s) => [[...words(s)].sort().join(' ')],
+    what: 'The website takes these courses from the catalog, and their units from "first" in data/degree-rules.json. If the units changed, change that number and "afterFirst" there. Otherwise only put today’s date under "compared" there.' },
   // The Bulletin says it too, and may be the first to say something else.
   bulletinHonors: { page: 'bulletin', least: 1, about: 'about the limit on Honors grades', of: (text) => sentences(text).filter((s) => /\bcurve\b|\bhonors\b/i.test(s) && SAID.test(s)), facts: (s) => [factsOf(s)], what: LIMIT },
 };

@@ -131,7 +131,7 @@ const certify = calendar.certify && Object.fromEntries(Object.entries(calendar.c
 for (const [t, x] of Object.entries(allDays)) for (const k in x) usual[t.endsWith('03') ? 'fall' : 'spring'][k] = x[k].map((d) => d.slice(5));
 const first = firstTerms(offerings.filter((o) => !early(o)), (t) => degree.numbers.first.filter(([from]) => from <= t).at(-1)[1]);
 degree.year = Math.max(degree.year, known.bulletin?.year ?? 0); // a newer Bulletin that the reader found unchanged (scraper/rules.mjs)
-const rules = status.parts?.rules ? { at: status.parts.rules.at, changed: Object.entries(known).filter(([id, r]) => !r.ok && RULES[id]).map(([id, r]) => ({ what: RULES[id][1], page: PAGES[RULES[id][0]].name, see: PAGES[RULES[id][0]].see, since: r.since })), ...(known.degree?.ok === 0 && { more: { since: known.degree.since, see: PAGES.bulletin.see } }) } : null;
+const rules = status.parts?.rules ? { at: status.parts.rules.at, changed: Object.entries(known).filter(([id, r]) => !r.ok && RULES[id]).map(([id, r]) => ({ what: RULES[id][1], page: PAGES[RULES[id][0]].name, see: PAGES[RULES[id][0]].see, since: r.since })), ...((l) => l.length > 0 && { more: { since: l.map((r) => r.since).sort()[0], see: PAGES.bulletin.see } })(['degree', 'firstCourses'].map((id) => known[id]).filter((r) => r?.ok === 0)) } : null;
 const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m) => new Map([...m].filter(([, x]) => x.offered.some((id) => ahead(byId.get(id)))));
 const [groupsNow, groupsGone] = split(groups), [profsNow, profsGone] = split(profs), before = offerings.filter(early);
 await write('core.json', { terms: newest, offerings: offerings.filter((o) => !early(o)), groups: groupsNow, profs: profsNow });
