@@ -7,7 +7,7 @@ import { useSizes } from '../../site/js/lib/sizes.js';
 import { indexCore } from '../../site/js/lib/data.js';
 import { whoIn } from '../../site/js/lib/usual.js';
 import { halfOf } from '../../site/js/lib/planops.js';
-import { taughtIn } from '../../site/js/views/prof.js';
+import { taughtIn, yearsSaid } from '../../site/js/views/prof.js';
 const D = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url), 'utf8')));
 const SIDES = ['fall', 'spring'];
 
@@ -19,6 +19,10 @@ test('whoever a course page names for a fall or spring has that course on their 
     for (const name of w.people.flatMap((x) => x.names)) { const l = taughtIn(D.profs.find((x) => x.name === name), s, D); checked++; assert.ok(l.some((x) => x.g === g.id || x.g === halfOf(g.id, D)?.id || (was && [was.id, halfOf(was.id, D)?.id].includes(x.g))), `${name}: ${g.title} in ${s}`); }
   }
   assert.ok(checked > 50, String(checked));
+});
+test('one year with its enrollment is said once', () => {
+  const size = { n: 13, t: '202503', when: '2025' }; assert.equal(yearsSaid({ terms: ['202503'], size }), '13 enrolled in 2025');
+  assert.equal(yearsSaid({ terms: ['202603', '202503'], size }), '2026 and 2025. 13 enrolled in 2025'); assert.equal(yearsSaid({ terms: ['202603'], size }), '2026. 13 enrolled in 2025'); assert.equal(yearsSaid({ terms: ['202603'], size: null }), '2026');
 });
 test('a professor page names every term of the last four falls and springs in which they taught a course, and no other', () => {
   for (const p of D.profs) for (const s of SIDES) {

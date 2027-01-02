@@ -7,6 +7,9 @@ const day = 864e5, read = Date.parse(data.checkedAt), later = (n) => new Date(re
 const top = (p) => p.locator('.age'), set = async (p, at) => p.clock.setFixedTime(at);
 
 export default {
+  async 'a term that is over invites to no classes and asks about no seats'(t) {
+    for (const state of [undefined, seeded()]) { const s = await t.open({ state }), p = s.page; await set(p, over); await s.goto(''); await p.waitForTimeout(400); const text = await p.locator('main').innerText(); assert.doesNotMatch(text, /Add classes|Start your|Build a schedule|Got a seat/); assert.equal((await p.locator('.classes-x button').count()) > 0, !!state, 'the classes stay'); }
+  },
   async 'the site says its age in proportion: nothing for a week, then a line, then that it is out of date on every page'(t) {
     const s = await t.open({ state: seeded(), width: 390, height: 844 }), p = s.page, at = async (when, route) => { await set(p, when); await s.goto(route); await p.reload(); await t.ready(p); await p.waitForTimeout(300); return (await top(p).count()) ? top(p).innerText() : ''; };
     assert.equal(await at(later(3), ''), ''); assert.match(await at(later(9), ''), /^This course list is from .* \d{4}\. See YLS:Courses/); assert.equal(await top(p).evaluate((e) => e.matches('.is-out')), false);
