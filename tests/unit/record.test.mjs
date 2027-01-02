@@ -22,7 +22,7 @@ test('the words: every, most, some, not lately, and nothing in the window', () =
   // each of these but "gone" has run before the window too, so that it is not new
   const E = make(T28, { four: [T28[0], ...f], three: [T28[0], ...pick(0, 1, 2)], two: [T28[0], ...pick(0, 3)], first: [T28[0], ...pick(0, 1)], one: [T28[0], ...pick(3)], past: [T28[0], ...pick(1)], gone: falls(T28).slice(0, 5) });
   const w = (id) => word(E.group.get(id).record.fall); assert.deepEqual(['four', 'three', 'two', 'first', 'one', 'past', 'gone'].map(w), ['Every fall', 'Most falls', 'Some falls', 'Not in the last 2 falls', 'Some falls', 'Not in the last 2 falls', '']);
-  assert.equal(runsWords(E.group.get('gone'), E), 'Last ran in Fall 2027'); assert.equal(counted(E.group.get('gone').record.fall), 'Did not run in the last 4 falls'); assert.equal(runsWords(D.group.get('never'), D), 'No class on record');
+  assert.equal(runsWords(E.group.get('gone'), E), 'Last listed for Fall 2027'); assert.equal(counted(E.group.get('gone').record.fall), 'Did not run in the last 4 falls'); assert.equal(runsWords(D.group.get('never'), D), 'No class on record');
   assert.equal(withYears(E.group.get('two').record.fall), `Ran 2 of the last 4 falls: ${f[0].slice(0, 4)} and ${f[3].slice(0, 4)}`); assert.equal(counted(E.group.get('four').record.fall), 'Ran 4 of the last 4 falls');
 });
 test('new: one chance or none yet, counted only from the first listing, and only when the catalog reaches further back', () => {
@@ -61,7 +61,7 @@ test('8 terms or 28: the window is the same four falls and four springs, and old
 });
 test('professors: those of the window, newest first, and nobody who taught nothing here in the last four terms', () => {
   const f = falls(T28), t = T28.at(-1), D = make(T28, { x: [[f.at(-6), 'Old Hand'], [f.at(-4), 'Gone Away'], [f.at(-3), 'Still Here'], [f.at(-1), 'New Face']], y: [[t, 'Still Here'], [t, 'Old Hand']] }), w = whoIn(D.group.get('x'), 'fall', D);
-  assert.deepEqual(w.people.map((p) => p.text), ['New Face', 'Still Here']); assert.equal(conflict('x', '203703', 'Old Hand', D).short, 'Hand has not taught it in a fall lately'); assert.equal(conflict('x', '203703', 'Old Hand', D).long, `Old Hand last taught it in ${label(f.at(-6))}. In fall it was taught by Face and Here.`);
+  assert.deepEqual(w.people.map((p) => p.text), ['New Face', 'Still Here']); assert.equal(conflict('x', '203703', 'Old Hand', D).short, 'Hand has not taught it in a fall lately'); assert.equal(conflict('x', '203703', 'Old Hand', D).long, `The catalog last lists Old Hand with it in ${label(f.at(-6))}. In fall it was taught by Face and Here.`);
   assert.equal(conflict('x', '203703', 'New Face', D), null);
 });
 test('class sizes: the latest class, always with its year, and an older one only where the window has none', () => {

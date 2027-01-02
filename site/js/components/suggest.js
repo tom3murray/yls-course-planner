@@ -8,6 +8,7 @@ import { askNow } from '../lib/bids.js';
 import { halvesWith } from '../lib/relations.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { lastSize, loadSizes, noSize, sizesLoaded, sizeWords } from '../lib/sizes.js';
+import { withUnits } from '../lib/schedule.js';
 import { saveDates } from './dates.js';
 import { classChoices } from '../lib/planops.js';
 import { yearAsk } from '../lib/dates.js';
@@ -88,7 +89,7 @@ export async function openScheduleBuilder({ D, store }) {
   const twin = new Set(); // the other half of a clinic that is left out: it has no button of its own
   const size = (o) => { const s = lastSize(o, D); return s ? sizeWords({ ...s, was: '', newer: null }) : noSize(o, D); };
   function row(x, r, os, color) {
-    const o = os.some((y) => y !== x && lineOf(y, D) === x) ? wholeOf(x, D) : x, mine = now.includes(x.crn), work = examLine(o) || 'No exam or paper listed';
+    const [o] = withUnits([os.some((y) => y !== x && lineOf(y, D) === x) ? wholeOf(x, D) : x], store.get().plan?.[D.next]), mine = now.includes(x.crn), work = examLine(o) || 'No exam or paper listed';
     return h('li', h('i.classes-dot.week-t' + color.get(x.g), { 'aria-hidden': 'true' }), h('div', h('button.offer-title', { type: 'button', 'data-f': 'o' + x.crn, onClick: () => openOffering(x, { D, store, look: true }) }, o.title), mine && h('span.sg-mine', 'Yours'),
       h('p', `${who(o)}. ${meets(o.m) || 'No set time'}`), h('p', [o.u2 ? `${o.u} to ${n(o.u2, 'unit')}` : n(o.u, 'unit'), work, size(o)].filter(Boolean).join(' · '))),
       !isIn(x.crn) && h('button.btn.icon-btn', { type: 'button', 'aria-label': `Leave out ${o.title} and build again`, title: 'Leave out', onClick: () => { leave(x); results.focus({ preventScroll: true }); } }, icon('x')));

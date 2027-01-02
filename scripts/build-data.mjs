@@ -144,7 +144,7 @@ const builtAt = new Date().toISOString(), ahead = (o) => o.t === next, some = (m
 const [groupsNow, groupsGone] = split(groups), [profsNow, profsGone] = split(profs), before = offerings.filter(early);
 await write('core.json', { terms: newest, offerings: offerings.filter((o) => !early(o)), groups: groupsNow, profs: profsNow });
 await write('next.json', { terms: newest, offerings: offerings.filter(ahead), groups: some(groupsNow), profs: some(profsNow) }); // the coming term alone: what the first page needs
-if (before.length) await writeFile(new URL('past.json', OUT), `{"v":1,\n"offerings":${line(slim(before, 'id'))},\n"groups":${line([...groupsGone.values()].map(({ id, title }) => ({ id, title })))},\n"profs":${line([...profsGone.values()].map(({ id, name, was }) => ({ id, name, was })))}}\n`);
+if (before.length) await writeFile(new URL('past.json', OUT), `{"v":1,\n"offerings":${line(slim(before, 'id'))},\n"groups":${line([...groupsGone.values()].map(({ id, title, aliases }) => ({ id, title, aliases })))},\n"profs":${line([...profsGone.values()].map(({ id, name, was }) => ({ id, name, was })))}}\n`);
 // The semester being planned, and the one before it until its exams are over: what changed there after add/drop, such as a moved exam, still matters to its students.
 useDates({ dates }); const running = Object.fromEntries(terms.slice(-2, -1).filter((t) => !termOver(t.code, yale)).map(({ code: t }) => [t, dates[t]?.adddrop?.[1] ?? t.slice(0, 4) + (t.endsWith('03') ? '-09-05' : '-01-28')]));
 const recent = allRaws.filter((r) => r.term >= next || r.term in running);
