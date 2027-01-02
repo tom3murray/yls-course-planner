@@ -77,6 +77,12 @@ test('when YLS words a fact in a new way, the site says that it does not know it
   const both = await build(t, raws, { outcome: { ok: false, cause: 'down', detail: 'No answer.', notes: [] }, check: false }); assert.equal(both.outcome.cause, 'down'); assert.equal(both.outcome.detail, 'No answer.'); assert.deepEqual(both.outcome.also.map((x) => x.cause), ['words']); assert.match(both.outcome.also[0].detail, /experiential units/);
 });
 
+test('a few classes with a label in new words: what it stands for is not known, and what the old labels say stays', async (t) => {
+  const raws = structuredClone(good), l = raws[NEXT].courses.filter((c) => c.reqs.includes('Counts toward Experiential Unit Requirement')).slice(0, 2); l[0].reqs = ['Practice Credit']; l[1].reqs = ['Counts toward Experiential Unit Requirement', 'Practice Credit'];
+  const r = await build(t, raws, { check: false }); assert.equal(r.code, 0, r.out); const of = (c) => r.core.offerings.find((o) => o.t === NEXT && o.crn === c.crn);
+  assert.deepEqual(of(l[0]).unk, ['exp', 'pr', 'ccc']); assert.deepEqual(of(l[1]).unk, ['pr', 'ccc']); assert.equal(r.core.offerings.filter((o) => o.unk).length, 2);
+});
+
 const WHOLE = ['{"term":', '', 'null'], read = async (f) => readFile(f, 'utf8'), ids = (core, T) => core.offerings.filter((o) => o.t === T).map(own).sort();
 test('a stored term that is damaged, gone or much shorter stays as it was published, and the newest one is still updated', { timeout: 9e5 }, async (t) => {
   const OLD = TERMS[0], crn = good[NEXT].courses.find((c) => c.status === 2).crn, fresh = async (raw) => { const r = structuredClone(good[NEXT]); r.courses.find((c) => c.crn === crn).title = 'A Title of Today'; await writeFile(join(raw, NEXT + '.json'), JSON.stringify(r)); };

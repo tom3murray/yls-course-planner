@@ -99,7 +99,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     DOMAIN,
     ...timeGroups([], 'Past days and times', ', last time'),
     ['when', 'When it has run', 'two', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`]]],
-    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Every or most years', MOSTLY], ['rare', 'Less often, or new', RARELY]]],
+    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Every or most years', MOSTLY], ['rare', 'Less often, or newly listed', RARELY]]],
     ['kind', 'Only black letter (core legal rules)', 'one', [['bl', 'Black letter (our estimate)']]],
     ['size', 'Class size, last time', 'two', sizeOpts],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['paper', 'Paper'], ['cf', 'Credit/fail']]],
@@ -143,7 +143,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const FOOT = next ? { en: 'Open enrollment does not mean that a seat is free.' } : {};
   const resort = () => { if (next) { mineFirst = new Set(mine()); kept.clash = clash = clashing(); } }; // a new list: my own classes stand on top of it
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
-  // "Every or most years" and "Less often, or new" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
+  // "Every or most years" and "Less often, or newly listed" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
   const isOn = (k, v) => (k !== 'reg' ? F[k].includes(v) : v === 'yes' ? F.reg : F.when.includes('rare')), flipped = (k, v) => (k !== 'reg' ? { [k]: flip(F[k], v) } : v === 'yes' ? { reg: !F.reg } : { when: flip(F.when, v) });
   // How many classes each choice has by itself, with the other filters as they are.
   let told = null; const countsOf = (k, opts) => { if (!next) return (told ??= filters().tally(inPart([...new Set([...base, ...found.rows])].filter((x) => !ended(x))), F, !!kept.q.long.trim()))[k]; const l = inPart([...new Set([...(hitsFor(F.q) ?? lines), ...found.rows])]); return Object.fromEntries(opts.map(([v]) => [v, fits(l, { ...F, [k]: v === true ? v : k === 'work' ? [...F.work.filter((x) => (x === 'cf') !== (v === 'cf')), v] : [v] }).length])); };

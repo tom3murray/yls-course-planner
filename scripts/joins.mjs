@@ -2,6 +2,7 @@
 import { clean, follow, ownId, slug, baseTitle, splitOf, addAlias, setAutoAliases, ALIASES, SPLITS, DIVIDED, isPlaceholder } from './titles.mjs';
 import { sameNames } from './names.mjs';
 import { split } from '../scraper/fields.mjs';
+import { termLabel } from '../site/js/lib/format.js';
 
 const RUN = 4; // texts are compared by runs of four words
 const words = (html) => String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/&#?\w+;/g, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -65,6 +66,16 @@ function isSame(from, to) {
   return akin(from.id, to.id) && has(from.id, ADVANCED) === has(to.id, ADVANCED) && n >= 20 && least >= 0.9;
 }
 
+/** Classes of the newest term that may be another course than the one their title is joined with: a professor new to it, a number it never had and a text of its own, while it also ran with somebody else in the last two years or runs beside it.
+ *  Most are one subject with a new teacher, and nobody but a person can tell, so this only asks. -> ["Title (number, professor), and (number, professor) in Spring 2026"] */
+export function twinTitles(raws, listed = () => true) {
+  const terms = read(raws, listed), here = terms.at(-1), from = terms.at(-5)?.term ?? '', all = terms.flatMap((t) => t.rows.map(({ own, c }) => ({ t: t.term, id: follow(own), c, runs: null }))), text = (x) => (x.runs ??= runs(x.c.desc)), by = new Map(), out = [];
+  for (const x of all) { if (!by.has(x.id)) by.set(x.id, []); by.get(x.id).push(x); }
+  const near = (a, b) => a.c.num === b.c.num || sameNames(people(a.c), people(b.c)) || people(a.c).some((n) => people(b.c).includes(n)) || [...text(a)].filter((y) => text(b).has(y)).length >= 0.15 * Math.min(text(a).size, text(b).size), name_ = (c) => `(${[c.num, c.instructors].filter(Boolean).join(', ')})`;
+  for (const x of all) { if (x.t !== here?.term || !people(x.c).length || text(x).size < 8) continue;
+    const rest = by.get(x.id).filter((y) => y !== x && people(y.c).length), last = rest.at(-1); if (last && last.t >= from && !rest.some((y) => near(x, y))) out.push(`${clean(x.c.title)} ${name_(x.c)}, and ${name_(last.c)} in ${termLabel(last.t)}`); }
+  return out;
+}
 /** Is class `c` of `term` the course that other terms list under `id`? Asked when a class gets a new title. raws: every stored term. */
 export function stillIs(raws, term, id, c, listed = () => true) {
   const terms = read(raws, listed), here = terms.find((t) => t.term === term), rows = terms.filter((t) => t !== here).flatMap((t) => t.rows.filter((x) => follow(x.own) === id).map((x) => ({ t, c: x.c }))); if (!rows.length || !here) return false;
