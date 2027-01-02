@@ -261,7 +261,7 @@ export function audit(state, D) {
     const x = sum(list.filter(past), safe), b = sum(list.filter((y) => !past(y)), safe), a = x + plus, t = a + b, gap = need - t;
     if (gap > 0 && open >= gap) { put(id, title, need, a, b, `${t} of ${need} ${what} so far. ${over ? `At least ${gap} of your ${un(open)} ${unknown} must have been graded.` : `Keep ${gap} of your ${un(open)} ${unknown} graded.`}${extra ? ' ' + extra : ''}`, source, 'ontrack'); items.at(-1).unsure = `Met only if ${gap === open ? '' : `${gap} of `}your ${un(open)} ${unknown} ${over ? (gap === 1 ? 'was' : 'were') : gap === 1 ? 'is' : 'are'} graded`; return; }
     if (gap > 0 && mix.length && open + sum(mix, safe) >= gap) { put(id, title, need, a, b, `${t} of ${need} ${what} are sure. ${mixed(mix)}${extra ? ' ' + extra : ''}`, source, 'ontrack'); items.at(-1).unsure = `Met only if ${and([...new Set(mix.map(nm))])} ${new Set(mix.map(nm)).size > 1 ? 'are' : 'is'} graded`; return; }
-    put(id, title, need, a, b, `${t < need ? `${t} of ${need}` : t} ${what} ${a >= need ? 'taken' : a ? `taken or planned (${a} taken)` : 'planned'}${t < need ? `. Add ${need - t} more.` : `, and ${need} ${need === 1 ? 'is' : 'are'} needed.`}${extra ? ' ' + extra : ''}`.replace(/ +/g, ' ').trim(), source);
+    put(id, title, need, a, b, `${t < need ? `${t} of ${need}` : t} ${what} ${a >= need ? 'taken' : a ? `taken or planned (${a} taken)` : over ? 'listed' : 'planned'}${t < need ? `. Add ${need - t} more.` : `, and ${need} ${need === 1 ? 'is' : 'are'} needed.`}${extra ? ' ' + extra : ''}`.replace(/ +/g, ' ').trim(), source);
     items.at(-1).step = `Add ${more(gap)}.${mix.length ? ' ' + mixed(mix) : ''}${extra ? ' ' + extra : ''}`;
   };
   const cap = (id, title, max, list, what, extra = '') => {

@@ -47,7 +47,7 @@ The site does not forecast. For each course and each of fall and spring it says 
 | Not in the last 2 falls | Ran in the window, but in neither of the last two |
 | Did not run in the last 4 falls | Nothing in the window |
 
-**Regular** means every or most in fall or in spring. It orders suggestions and sets the filter "How often".
+**Regular** means every or most in fall or in spring, or in at least three of the last four school years, whichever semester it was. It orders suggestions and sets the filter "How often".
 
 **Warnings** (`conflict` and `unsureIn` in `site/js/lib/planops.js`) come from the record alone:
 

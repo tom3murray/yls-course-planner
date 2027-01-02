@@ -74,7 +74,7 @@ export function missing(i) {
   if (i.status === 'over') return `${n} units, only ${i.need} count`; if (i.status !== 'short') return '';
   if (i.id === 'writingdeadline') return i.end ? `${termLabel(i.end)} is too late: due by ${i.due}` : `${i.passed ? 'Was due' : 'Due'} by ${i.due}`;
   if (i.risk != null) return riskText(gap, gap + i.risk);
-  if (i.id === 'graded2' && i.over) return `Add another ${termLabel(i.term)} course`;
+  if (i.id === 'graded2' && i.over) return `Is a ${termLabel(i.term)} course missing?`;
   if (i.id === 'ccc') return i.missed ? 'Was due by your first clinic' : !i.by ? 'One course, no later than your first clinic' : i.courses?.length ? `${clinicName(i.courses[0].title)}, ${termLabel(i.courses[0].term)}, is too late. Due by ${FIRST(i)}` : `One more course, by ${FIRST(i)}`;
   const other = i.id === 'exp' && i.courses?.find((c) => !c.on && c.to?.includes('exp') && /professional responsibility instead/.test(c.why)); if (other) return `${gap} more ${gap === 1 ? 'unit' : 'units'}. ${clinicName(other.title)} counts for professional responsibility instead`; // one course meets one of the two
   return { crim: i.fit === 'either' ? 'The one you have not taken' : 'One course', torts: 'One course', pr: `One ethics course, ${RULES.pr} units or more`, saw: !n && `One graded paper, ${RULES.saw} units${i.until ? `, by the end of ${i.until}` : ''}`, sp: !n && `One more paper, ${RULES.sp} units${i.until ? `, by the end of ${i.until}` : ''}` }[i.id] || more;
