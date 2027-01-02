@@ -1,13 +1,13 @@
 // Does a semester fit a course and the professor hoped for? Checked on every course in the real data against the offerings themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { hopeable, lastTaught, teachesHere } from '../../site/js/lib/profhist.js'; import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js';
+import { notIn } from '../../site/js/lib/record.js'; import { hopeable, lastTaught, teachesHere } from '../../site/js/lib/profhist.js'; import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), SIDES = ['fall', 'spring'], other = { fall: 'spring', spring: 'fall' };
 const season = (t) => (t.endsWith('3') ? 'fall' : 'spring'),
   rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; }, // a divided class also ran while it was whole
   ran = (g, s) => new Set(rec(g).filter((o) => season(o.t) === s).map((o) => o.t)).size;
 const open = Array.from({ length: 5 }, (_, i) => P.addTerms(D.next, i + 1)), termsIn = (s) => open.filter((t) => season(t) === s);
 // The course began after the last term of this season, so nothing is known about it there.
-const untried = (g, s) => { const first = rec(g).map((o) => o.t).sort()[0], all = D.terms.map((t) => t.code).sort(); return !!first && first > all[0] && !all.some((t) => season(t) === s && t >= first); };
+const untried = (g, s) => { const first = rec(g).map((o) => o.t).sort()[0], all = D.terms.map((t) => t.code).sort(); return !!first && all.indexOf(first) >= 4 && !all.some((t) => season(t) === s && t >= first); };
 const win = (s) => D.terms.map((t) => t.code).filter((t) => season(t) === s).sort().slice(-4), lost = (g, s) => !win(s).slice(-2).some((t) => rec(g).some((o) => o.t === t)) && !(win(s).filter((t) => rec(g).some((o) => o.t === t)).length > 2) && !untried(g, s); // three of four is most, whatever the last two say
 const gid = (title) => D.groups.find((g) => g.title === title).id, at = (g, t, prof) => { const c = P.conflict(g, t, prof, D, open); return c && [c.level, c.short, c.better]; };
 
@@ -27,7 +27,7 @@ test('every course, both seasons: a warning whenever it ran in neither of the la
     if (g.yl) continue; // yearlong courses have rules of their own (yearlong.test.mjs)
     const c = P.conflict(g.id, s, null, D), at = `${g.id}, ${s}`; assert.equal(!!c, lost(g, s), at);
     for (const t of termsIn(s)) { const b = P.conflict(g.id, t, null, D, open), u = P.unsureIn(g.id, t, D); assert.equal(b?.short, c?.short, at); assert.ok(!b || !u, 'one warning, not two'); if (b?.better) { assert.equal(season(b.better), other[s], at); assert.equal(P.conflict(g.id, b.better, null, D), null, at); } }
-    if (!c) continue; n++; assert.deepEqual([c.level, c.short], ['season', `Has not run in a ${s} lately`], at); const won = win(s).filter((t) => rec(g).some((o) => o.t === t)); for (const t of won) assert.ok(c.long.includes(t.slice(0, 4)), `${at}: ${c.long}`);
+    if (!c) continue; n++; assert.deepEqual([c.level, c.short], ['season', notIn(g.record[s])], at); const won = win(s).filter((t) => rec(g).some((o) => o.t === t)); for (const t of won) assert.ok(c.long.includes(t.slice(0, 4)), `${at}: ${c.long}`);
   }
   assert.ok(n > 300, String(n));
 });

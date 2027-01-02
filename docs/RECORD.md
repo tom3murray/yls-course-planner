@@ -37,15 +37,15 @@ The site does not forecast. For each course and each of fall and spring it says 
 
 **What is counted.** The last four falls, or springs, that the catalog covers, up to the newest posted term. A term without classes, one that is missing, and one that is only partly posted (`posting`) are not covered: they do not count, and the words then say "on record". Each term counts once, however many sections ran. Renamed and divided courses follow the table above. A yearlong course counts in the terms it is listed in.
 
-**New courses.** When the first listing ever, in any season, is inside the window and the catalog also covers earlier terms, the count starts there. With one chance or none in a season it says "New in Fall 2029", otherwise "Ran all 3 falls since it began".
+**New courses.** When the first listing ever, in any season, is inside the window and the catalog covers at least four terms (two school years) before it, the count starts there. A course first seen earlier than that may be older than our record, so it is counted like any other. With one chance or none in a season it says "New in Fall 2029", otherwise "Ran all 3 falls since it began".
 
 | Word | When |
 |---|---|
 | Every fall | All that count, at least 2 |
 | Most falls | More than half |
 | Some falls | Half or fewer, and at least one of the last two. Also a single fall on record |
-| Not lately | Ran in the window, but in neither of the last two |
-| Has not run in a fall lately | Nothing in the window |
+| Not in the last 2 falls | Ran in the window, but in neither of the last two |
+| Did not run in the last 4 falls | Nothing in the window |
 
 **Regular** means every or most in fall or in spring. It orders suggestions and sets the filter "How often".
 
@@ -54,7 +54,7 @@ The site does not forecast. For each course and each of fall and spring it says 
 | Level | When | Says |
 |---|---|---|
 | `no` | The coming term is posted, and does not list the course or the professor hoped for. Comes before the record | "Not listed yet", "Not in the list so far" or "Did not run in Spring 2027", by the date (`missingIn` in lib/dates.js) |
-| `season` | Not lately, or nothing in the window | "Has not run in a fall lately" |
+| `season` | Not lately, or nothing in the window | "Not in the last 2 falls", or the count |
 | `prof` | The professor hoped for taught it in none of the last four of this season | "Carter has not taught it in a fall lately" |
 | `year` | A yearlong course that starts in the other season, or has no second term in the plan | "Starts in fall" |
 | none, a plain note | Some, or new | "Ran 2 of the last 4 falls" |
@@ -74,7 +74,7 @@ Each term with two earlier ones of its season was held out, and the record made 
 | Some falls | 300 | 70 | 23% |
 | New, one class in that season | 258 | 78 | 30% |
 | New, none in that season yet | 464 | 41 | 9% |
-| Not lately | 117 | 10 | 9% |
+| Not in the last 2 | 117 | 10 | 9% |
 | Not in this season lately | 323 | 16 | 5% |
 
 Limits: no held out term had four of its season before it, so "3 of 4" and "4 of 4" are not tested yet. "Most falls" here means 2 of 3. Run it again when more terms are in.

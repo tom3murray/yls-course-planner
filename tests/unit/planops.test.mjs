@@ -17,7 +17,7 @@ test('class years come from the next term', () => {
 test('a posted term is a fact, a later one goes by the record, and the better term is open and fits', () => {
   const c = (g, t, prof) => P.conflict(g, t, prof, D, terms);
   assert.equal(c('springy', '202701'), null); const n = c('fallonly', '202701'); assert.deepEqual([n.level, n.short, n.better], ['no', 'Not in the list so far', '202703']);
-  assert.equal(c('springy', '202703'), null, 'no fall since it began'); assert.equal(c('springy', 'fall'), null);
+  const e = c('springy', '202703'); assert.deepEqual([e.level, e.short, e.better], ['season', 'Did not run in the one fall on record', '202801']); assert.equal(c('springy', 'fall').better, 'spring');
   assert.equal(c('fallonly', '202603'), null, 'a finished term is a record'); assert.equal(c('biz', 'either'), null); assert.equal(c('nothing', '202703'), null);
   assert.equal(c('biz', '202701', 'C D').short, 'D is not listed in Spring 2027'); assert.equal(c('biz', '202701', 'A B'), null);
 });

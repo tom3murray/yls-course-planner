@@ -42,7 +42,7 @@ export const metFree = (g, off) => lastMet(g).reduce((best, o) => Math.max(best,
 // r: a row of the list (views/courses.js). c: {D, state, where: course id -> whereInPlan(), domains: course -> its domain types}.
 const OF = {
   when: (r, { D }) => [r.terms.has(D.next) && 'next', ...['fall', 'spring'].filter((s) => lately(record(r.g, D)[s]) && startsIn(r.g, s))],
-  reg: (r, { D }) => [record(r.g, D).regular ? 'yes' : 'rare'],
+  reg: (r, { D }, s) => [(s ? ['every', 'most'].includes(record(r.g, D)[s].level) : record(r.g, D).regular) ? 'yes' : 'rare'], // with Fall chosen: every or most falls
   plan: (r, c) => { const w = c.where(r.key); return [!w ? 'out' : w.taken ? 'taken' : 'in']; }, // in: in a term, or without one yet
   dom: (r, c) => c.domains?.(r.g) ?? [],
   kind: (r, c) => [isBlackLetter(r.g, c.state).v && 'bl'],
@@ -75,8 +75,8 @@ export const whenOf = (f) => f.when.filter((v) => v !== 'rare');
 export function longFilters(c) {
   const facts = new Map();
   const of = (r, k, season) => {
-    const id = BY_CLASS[k] && season ? k + season : k; let m = facts.get(id); if (!m) facts.set(id, (m = new Map()));
-    if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c, season) : []) : OF[k](r, c)).filter((v) => v !== false))); } return m.get(r);
+    const id = (BY_CLASS[k] || k === 'reg') && season ? k + season : k; let m = facts.get(id); if (!m) facts.set(id, (m = new Map()));
+    if (!m.has(r)) { const g = BY_CLASS[k] && inSeason(r.g, season); m.set(r, new Set((g ? (g.off.length ? BY_CLASS[k](g, c, season) : []) : OF[k](r, c, season)).filter((v) => v !== false))); } return m.get(r);
   };
   // Does a course pass one filter? 2 yes, 1 our record does not say, 0 no. Any value will do, but one class has to keep every chosen day and hour free.
   const passes = (r, k, l, s) => { const v = of(r, k, s); return k === 'off' ? metFree(inSeason(r.g, s), l) : l.some((x) => v.has(x)) ? 2 : +v.has(null); };

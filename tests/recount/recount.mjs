@@ -61,13 +61,13 @@ function course(key, own, whole, terms) {
 }
 
 // ---- The record. What happened in the last 4 falls (or springs) that the catalog covers:
-//  - a course that began inside that window, while the catalog reaches further back, is counted from its first listing in any season;
+//  - a course that began inside that window, while the catalog holds two full years (four terms) before it, is counted from its first listing in any season;
 //  - "every": ran each time, at least 2 times. "most": more than half. "some": half or fewer, and one of them among the last two. "not lately": ran, but in neither of the last two. "none": not in the window.
 //  - "new": it began lately and had one chance in this season or none. "once": the catalog itself reaches back one term of this season only, so there is no record to speak of.
 const WINDOW = 4;
 /** {window: the terms counted, ran: those it ran in, word, began: true when it is counted from its first listing}. */
 export function season(name, ran, first, terms) {
-  const last = terms.filter((t) => seasonOf(t) === name).slice(-WINDOW), from = last[0], began = first > terms[0] && first > (from ?? ''), window = began ? last.filter((t) => t >= first) : last;
+  const last = terms.filter((t) => seasonOf(t) === name).slice(-WINDOW), from = last[0], began = terms.indexOf(first) >= 4 && first >= (from ?? ''), window = began ? last.filter((t) => t >= first) : last;
   const hit = window.filter((t) => ran.includes(t)), n = window.length, k = hit.length, lately = window.slice(-2).some((t) => ran.includes(t));
   const word = began && n < 2 ? 'new' : !k ? 'none' : n < 2 ? 'once' : k === n ? 'every' : !lately ? 'not lately' : k > n / 2 ? 'most' : 'some';
   return { window, ran: hit, word, began, first };

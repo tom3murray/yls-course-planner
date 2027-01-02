@@ -3,7 +3,7 @@
 import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesEnd, sizesLoaded, sizesOld, smallGroup } from '../lib/sizes.js';
-import { counted, record, recordOf, SIDES, word } from '../lib/record.js';
+import { counted, notIn, record, recordOf, SIDES, word } from '../lib/record.js';
 import { MISSING, missingIn } from '../lib/dates.js';
 import { halfOf } from '../lib/planops.js';
 
@@ -45,11 +45,11 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
 /** Its rows, as {rows, at(row, i, season)}, latest year first. A semester in which it never ran says so once for the whole column, below a term whose list is still open. */
 function historyRows(g, D, { on, crn, mark, hope } = {}) {
   const rows = historyOf(g, D).reverse(), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on), side = { fall: never('fall'), spring: never('spring') };
-  return { rows, at: (r, i, s) => { const top = +!!rows[0][s]?.open, n = rows.length - top; return !side[s] || n < 2 || i < top ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : i === top && h('td.hg-none', { rowspan: n }, `Did not run in the last ${n} ${s}s`); } };
+  return { rows, at: (r, i, s) => { const top = +!!(rows[0][s]?.open && !D.covered?.includes(rows[0][s].t)), n = rows.length - top; return !side[s] || n < 2 || i < top ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : i === top && h('td.hg-none', { rowspan: n }, `Did not run in the last ${n} ${s}s`); } };
 }
 /** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing for a course whose parts go on under other names, or, over its table, under a season in which it never ran, whose column says so. alone: without the table under it. */
 export function latelyRow(g, D, alone) {
-  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], w = word(r), all = counted(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && h('span.hg-n', all)] : ''); }));
+  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], all = counted(r), w = r.level === 'new' && !r.ran && r.of ? notIn(r) : word(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && !(r.level === 'new' && !r.ran) && h('span.hg-n', all)] : ''); }));
 }
 // The latest four school years stand there, and the ones before wait behind one button, which stays pressed for that course.
 const YEARS = 4, rest = (i, g) => (i >= YEARS && !unfolded.has('all ' + g.id) ? 'is-rest' : '');

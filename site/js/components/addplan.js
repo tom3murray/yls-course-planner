@@ -84,7 +84,7 @@ export function doubt(g, when, prof, D, open, state = read(), crn) {
   const n = crn !== null && P.sections(g.id, D.next, D).length > 0 && (when === D.next || open?.includes(D.next)) && nextCatch(g.id, { D, state, crn }); if (n?.closed) open = open?.filter((t) => t !== D.next); // never offered as the better term
   if (when === D.next && n) return withNext(doubt(g, when, prof, D, open, state, null), n);
   const c = P.conflict(g.id, when, prof, D, open, state); if (c) return c;
-  if (when === 'either') { const l = ['fall', 'spring'].map((s) => doubt(g, s, prof, D, open, state)); return l.every((x) => x?.level === 'season') ? { ...l[0], short: 'Has not run lately' } : null; }
+  if (when === 'either') { const l = ['fall', 'spring'].map((s) => doubt(g, s, prof, D, open, state)); return l.every((x) => x?.level === 'season') ? { ...l[0], short: 'Has not run in the last 2 years' } : null; }
   return null;
 }
 /** The sheet's one table: the choice of a semester on top, and under it, in the same two columns, who taught the course and how many enrolled.

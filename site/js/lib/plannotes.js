@@ -46,5 +46,5 @@ export const shownNotes = (...a) => oneNote(cardNotes(...a));
 export const askPaper = (tag) => `${tag === 'saw' ? 'Supervised Analytic Writing' : 'Substantial Paper'}, if the professor agrees`;
 /** A course that may be taken in either semester and has run in neither lately: {short, long}, or null. */
 export function notLately(e, D, state) {
-  const l = e.season === 'either' ? ['fall', 'spring'].map((s) => P.conflict(e.g, s, null, D, [], state)) : []; return l.length && l.every((c) => c?.level === 'season') ? { short: 'Has not run lately', long: '' } : null;
+  const l = e.season === 'either' ? ['fall', 'spring'].map((s) => P.conflict(e.g, s, null, D, [], state)) : []; return l.length && l.every((c) => c?.level === 'season') ? { short: 'Has not run in the last 2 years', long: '' } : null;
 }

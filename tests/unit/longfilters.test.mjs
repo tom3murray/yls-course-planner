@@ -2,6 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { LONG, longFilters, countsFor, lastMet, metFree } from '../../site/js/lib/longfilters.js';
 import { bucket, isClinic, partOfCourse } from '../../site/js/lib/filters.js';
 import { isBlackLetter } from '../../site/js/lib/blackletter.js';
+import { seasonOf } from '../../site/js/lib/format.js';
 import { record, makeRecord } from '../../site/js/lib/record.js';
 import { useSizes } from '../../site/js/lib/sizes.js';
 const codes = ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'];
@@ -34,7 +35,7 @@ test('no filter: every course but the assigned first-term ones, which a search f
 test('my plan: in a term or without one yet; what was taken is apart', () => { assert.deepEqual(ids({ plan: ['in'] }), ['both fall spring', '']); assert.deepEqual(ids({ plan: ['taken'] }), ['first', '']); assert.deepEqual(ids({ plan: ['out'] }), ['once parts', '']); assert.equal(ids({ plan: ['in', 'taken'] })[0], 'both fall spring first'); });
 test('when: a course that runs in both seasons fits either, and "regularly" is a filter of its own', () => {
   assert.equal(ids({ when: ['fall'] })[0], 'both fall parts', 'once in four falls is not something to expect'); assert.equal(ids({ when: ['spring'] })[0], 'both spring'); assert.equal(ids({ when: ['next'] })[0], 'both spring');
-  assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring parts'); assert.equal(ids({ when: ['fall'], reg: true })[0], 'both fall parts'); assert.equal(ids({ reg: true })[0], 'both fall spring parts');
+  assert.equal(ids({ when: ['fall', 'spring'] })[0], 'both fall spring parts'); assert.equal(ids({ when: ['fall'], reg: true })[0], 'both fall', 'every or most falls, not springs'); assert.equal(ids({ reg: true })[0], 'both fall spring');
 });
 test('two values in one filter widen, two filters narrow', () => {
   assert.equal(ids({ size: ['to30', 'to60'] })[0], 'both parts'); assert.equal(ids({ size: ['over60'] })[0], 'fall parts', 'the latest class counts, and one of two at once is enough'); assert.equal(ids({ size: ['small', 'to30', 'to60'] })[0], 'both once parts'); assert.equal(ids({ size: ['small', 'to30', 'to60'], units: [1, 2] })[0], 'once parts');
@@ -74,7 +75,7 @@ test('"Not offered regularly" and "Credit/fail" narrow the choices beside them, 
   const { readFile } = await import('node:fs/promises'), { indexCore } = await import('../../site/js/lib/data.js'), { gradeRecord } = await import('../../site/js/lib/grading.js'), L = indexCore(JSON.parse(await readFile(new URL('../fixtures/core.json', import.meta.url))));
   const all = L.groups.map((g) => ({ key: g.id, g, latest: g.off.at(-1), terms: new Set(g.off.map((o) => o.t)), first: g.off.at(-1).req.includes('first') })), x = longFilters({ D: L, state: { plan: {}, profile: {} }, where: () => null }), yes = (f) => x.pick(all, { ...LONG, ...f }).yes;
   const rare = yes({ when: ['rare'] }); assert.ok(rare.length > 50 && rare.every((r) => !r.g.record.regular)); assert.equal(rare.length + yes({ reg: true }).length, yes({}).length, 'the two are opposites');
-  const now = yes({ when: ['next', 'rare'] }); assert.ok(now.length && now.length < rare.length && now.every((r) => r.terms.has(L.next) && !r.g.record.regular));
+  const now = yes({ when: ['next', 'rare'] }); assert.ok(now.length && now.length < rare.length && now.every((r) => r.terms.has(L.next) && !['every', 'most'].includes(r.g.record[seasonOf(L.next)].level)));
   const cf = yes({ work: ['cf'] }); assert.ok(cf.length > 20 && cf.every((r) => /cf|some/.test(gradeRecord(r.key, L).v))); const both = yes({ work: ['paper', 'cf'] }); assert.ok(both.length && both.length < cf.length && both.every((r) => cf.includes(r)));
   for (const f of [{}, { work: ['paper'] }, { when: ['fall'] }, { req: ['exp'] }]) { const n = x.tally(all, { ...LONG, ...f }); assert.equal(n.work.cf ?? 0, yes({ ...f, work: [...(f.work ?? []), 'cf'] }).length, JSON.stringify(f)); assert.equal(n.when.rare ?? 0, yes({ ...f, when: [...(f.when ?? []), 'rare'] }).length, JSON.stringify(f)); }
 });
