@@ -43,6 +43,9 @@ In this order, for each term on its own:
 - **Taken down**: a coming term that the catalog no longer lists is taken down here after four weeks, and never once it has begun. A requirement that no class has any more keeps its marks for four weeks.
 - **Dates shown**: each term has its own in `data/raw/_status.json` (`parts.terms`), and the site shows those of the term it plans.
 - **Exams** (`mendExams`, `examsIn`): the same per field, and dates that moved for over 25% are believed after a week. A date outside its semester is not used.
+- **Late exams** (`examsLate`): an issue from 30 days before the exams when over half of the classes that have one are without a date, and when those of a running term were not read for a week. The class itself says so too (`exn`, `exo` in `scripts/build-data.mjs`).
+- **New numbers** (`newNumbers`): a class of a coming term that comes back under another CRN keeps its earlier ones in `was`, when title and professors are the same and no other class fits. Schedules follow (`renumber` in `site/js/lib/store.js`).
+- **Cut off**: a title, name or description that ends in the middle of a word or sentence stays as stored for a week, marked on the class, and is then believed.
 - A finished term never loses classes or exams. If it comes back with new numbers (CRNs), its classes keep the ones we know (`ownNumbers`), and even with **accept** nothing takes their place.
 - A person who has compared the catalog can run "Update and publish" with **accept** ticked.
 
