@@ -19,3 +19,15 @@ test('two courses whose long titles are cut in their ids are still one after a s
   let n = 1; const c = (title, num, instructors) => ({ crn: String(n++), title, num, sec: '01', instructors, desc: '', status: 2 }), t = (x) => `RdgGrp: Prima Facie: ${x} in Mind and Body through Cognitive and Phenomenological Practice`;
   assert.equal(joinTerms([{ term: '202801', courses: [c(t('Law'), '50100', 'Ann Lee')] }, { term: '202901', courses: [c(t('Laws'), '50100', 'Ann Lee')] }], {}, (x) => x.status === 2).joined.length, 1);
 });
+test('a class without a time, or with one that could not be read, is not said to have moved', async () => {
+  const { diffTerm } = await import('../../scripts/diff.mjs'), { describe } = await import('../../site/js/lib/changewords.js');
+  const c = (o) => ({ term: '202801', label: 'Spring 2028', exams: [], courses: [{ crn: '1', title: 'Art Law', status: 2, instructors: 'Ann Lee', desc: '', reqs: [], uLo: 2, uHi: 2, meets: [], ...o }] }), at = [{ day: 'Monday', start: '10:10', end: '12:00' }];
+  const say = (a, b) => diffTerm(c(a), c(b), 'x').filter((e) => e.field === 'meets').map(describe);
+  assert.deepEqual(say({}, { meets: at }).map((s) => s.replace(/ \(.*/, '')), ['now meets Mon 10:10 AM–12:00 PM. No time was set before.']);
+  assert.match(say({ odd: ['time'] }, { meets: at })[0], /^now has its meeting time here: Mon .*Before, it was not stated\.$/); assert.match(say({ meets: at }, {})[0], /^no longer has a set meeting time\. It was Mon/); assert.deepEqual(say({ meets: at }, { odd: ['time'] }), []);
+});
+test('the limit on Honors grades is watched in the Bulletin too', async () => {
+  const { watch } = await import('../../scraper/rules.mjs'), t = 'Effective fall 2025, courses with more than fifteen students are limited to 40 percent Honors grades. Students must complete 75 percent of the credit hours attempted.', a = watch('bulletinHonors', t, undefined, '2027-01-02');
+  assert.equal(a.says.length, 1); assert.equal(watch('bulletinHonors', t, a, '2027-02-02').ok, 1); assert.equal(watch('bulletinHonors', t.replace('40', '30'), a, '2027-02-02').ok, 0); assert.equal(watch('bulletinHonors', `${t} Courses with more than fifty students are limited to 30 percent Honors grades.`, a, '2027-02-02').ok, 0);
+});
+test('no matter that is watched has the name of a rule, as both are kept in one file', async () => { const { RULES, watchAll } = await import('../../scraper/rules.mjs'), t = ['Students must complete 83 units to graduate. Courses are limited to 40 percent Honors grades. Students rank their choices and seats are given by lottery.']; const ids = Object.keys(watchAll({ bulletin: t, grades: t, registration: t }, {}, '2027-01-02')); assert.ok(ids.includes('bulletinHonors')); assert.deepEqual(ids.filter((k) => Object.hasOwn(RULES, k)), []); });
