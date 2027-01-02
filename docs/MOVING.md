@@ -9,7 +9,7 @@ In the steps, `old-owner` and `new-owner` are the two GitHub accounts. You must 
 1. **Copy.** Signed in to GitHub, open `https://github.com/new/import`. Give the address of the old repository (`https://github.com/old-owner/yls-course-planner`), choose the new owner, keep the name `yls-course-planner`, and make it public.
    *Check:* the new repository has the same files.
    Settings are not copied. Do "When you inherit the site" in docs/HANDOVER.md for the new repository too. `MAINTAINERS` is a must if the new owner is an organization.
-2. **Switch it on.** In the new repository: Settings, Pages, Source: "GitHub Actions". Then the Actions tab: allow workflows if it asks.
+2. **Switch it on.** In the new repository: Settings, Pages, Source: "GitHub Actions". Then the timer, which the updates run by: **Settings**, **Environments**, **New environment**, name it exactly `timer`, tick **Wait timer**, enter `60`, and save. Then the Actions tab: allow workflows if it asks.
 3. **Set the new address.** In the new repository, open `site/index.html`, press the pencil, and put the new owner's name in place of the old one in **three** lines near the top: `rel="help"`, `og:url` and `og:image`. Change nothing else, and commit all three at once to `main`. That publishes the site.
    *Check:* under Actions, "Update and publish" ends green, usually within an hour. If it is red, look at the three lines again. If they are right, open the run and "Pick the code to publish" for the reason.
 4. **Try the new site.** Open `https://new-owner.github.io/yls-course-planner/`, choose a class, reload.
