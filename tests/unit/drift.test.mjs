@@ -8,11 +8,15 @@ const O = (t, crn, g, x = {}) => ({ t, crn, g, title: g, prof: ['A B'], u: 3, re
 const me = (x) => ({ ...S.blank(), profile: { start: '202603', grad: '202901', joint: false }, ...x }), sched = (...picks) => ({ active: 0, list: [{ name: 'A', picks }] }), names = (l) => l.map((e) => e.g ?? e.custom);
 const open = (s, D, changed) => { raw = null; at = null; S.replaceAll(S.blank()); raw = JSON.stringify(s); at = changed ? String(noon(changed)) : null; S.useCatalog(D); return S.get(); };
 
-test('a plan typed by hand for a term that was over when it was last changed is a record; before that it is a question', () => {
+test('what was planned for a term is a question once it has begun, whenever the plan was last changed', () => {
   const D = site(Z, [O(X, '10001', 'a'), O(Y, '10002', 'b'), O(Z, '10003', 'c')]), s = () => me({ plan: { [X]: [{ g: 'a' }, { g: null, custom: 'Journal', u: 1 }] } }), look = (x) => [names(P.effectiveTerm(x, X, D).entries), names(P.askedIn(x, X, D))]; on('2027-11-01');
-  assert.deepEqual(look(open(s(), D, '2027-06-20')), [['a', 'Journal'], []]); for (const d of ['2027-04-01', undefined]) assert.deepEqual(look(open(s(), D, d)), [[], ['a', 'Journal']], String(d));
-  const file = (d) => readBackup(makeBackup(s(), new Date(), d ? noon(d) : 0)); for (const [d, want] of [['2027-06-20', 0], ['2027-04-01', 2], [undefined, 2]]) { const b = file(d); assert.equal(P.askedIn(today(b.state, D, undefined, b.at), X, D).length, want, 'a backup: ' + d); }
+  for (const d of ['2027-06-20', '2027-04-01', undefined]) { assert.deepEqual(look(open(s(), D, d)), [[], ['a', 'Journal']], String(d)); const b = readBackup(makeBackup(s(), new Date(), d ? noon(d) : 0)); assert.equal(P.askedIn(today(b.state, D), X, D).length, 2, 'a backup: ' + d); }
   const w = me({ sched: { [X]: sched('10001') }, bids: { [X]: { status: { 10001: 'wait' } } }, plan: { [X]: [{ g: 'a', crn: '10001', live: 1 }] } }); assert.deepEqual(look(open(w, D, '2027-06-20')), [[], ['a']], 'the schedule goes by its marks, whenever it was changed');
+  open(s(), D); S.update('plan', (x) => N.edit(x, Y, D, (l) => l.push({ g: 'b' }))); assert.deepEqual([names(P.effectiveTerm(S.get(), Y, D).entries), P.askedIn(S.get(), Y, D)], [['b'], []], 'typed in for a finished term, it was taken');
+});
+test('a note written on a page with an older list, after the term was over, does not make a plan a record', () => {
+  const off = [O(X, '10001', 'a'), O(Y, '10002', 'bankruptcy'), O(Z, '10003', 'c')], before = site(X, [off[0]]), after = site(Z, off); on('2027-01-10'); open(me({ plan: { [Y]: [{ g: 'bankruptcy', u: 3 }] } }), before, '2027-01-10');
+  on('2028-01-15'); const clock = Date.now; Date.now = () => noon('2028-01-15'); try { S.setNote('a', 'hello'); } finally { Date.now = clock; } assert.equal(+at, noon('2028-01-15')); S.useCatalog(after); assert.deepEqual([names(P.effectiveTerm(S.get(), Y, after).entries), names(P.askedIn(S.get(), Y, after))], [[], ['bankruptcy']]);
 });
 test('a class that was canceled and left on the schedule is asked about by name, and is never taken by itself', async () => {
   const before = site(X, [O(X, '10001', 'law-of-the-moon'), O(X, '10002', 'b')]), after = site(Y, [O(X, '10002', 'b'), O(Y, '10003', 'c')]); on('2027-01-10'); open(me({}), before); S.togglePick(X, '10001'); S.togglePick(X, '10002'); S.update('bids', (s) => { s.bids[X] = { status: { 10001: 'in', 10002: 'in' } }; });
