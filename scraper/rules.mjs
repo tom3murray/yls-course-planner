@@ -100,13 +100,16 @@ const GRADES = /\b(honors|low pass|percent|exempt\w*|curve|credit[-\/ ]?fail|gra
 const HOW = { lottery: /lotter|random|by chance|\bdraw/, rank: /\brank/, choice: /preferen|choice/, order: /first[- ]come/, last: /(?:last|final) year|priority/, list: /wait(?:ing)?[- ]?list/, registrar: /registrar/, points: /\bpoints?\b/, fee: /\bfees?\b|\bcharged?\b/, denied: /\b(?:no|not|cannot|never)\b/ };
 /** A sentence without its dates, which change every year: days, weekdays, hours, years and the months alone. */
 const dateless = (s) => s.replace(new RegExp(`\\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,? )?\\b${MONTH}\\b(?:\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:(?:-|–| to | and )\\d{1,2}\\b)?)?(?:,? 20\\d\\d)?`, 'gi'), ' ').replace(/\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b20\d\d(?:[-–]\d{2,4})?\b|\b\d{1,2}(?::\d\d)? ?[ap]\.?m\b\.?|\b(?:noon|midnight)\b/gi, ' ').replace(/\s+/g, ' ');
+const LIMIT = 'The website says that at most 40 percent get Honors in classes of more than 15, and that smaller ones may be exempt. If that is no longer so, ask Claude Code (or a developer) to change those words. Otherwise only put today’s date under "compared" in data/degree-rules.json.';
 const WATCH = {
   degree: { page: 'bulletin', least: 10, about: 'about the degree', of: (text) => sentences(aboutJD(text)).filter((s) => LAYS.test(s) && DEGREE.test(s) && !ASIDE.test(s)), facts: (s) => [factsOf(s), ...new Set(s.toLowerCase().match(MONTHS) ?? [])],
     what: 'If one of them is a requirement the website does not count, add it under "added" in data/degree-rules.json, as its first lines explain. If nothing matters to students, only put today’s date under "compared" there.' },
   bidding: { page: 'registration', least: 1, /* isPage has looked at it, and a page cut down to one sentence is news */ about: 'about bids, ranks, seats or waitlists', of: (text) => sentences(text).filter((s) => SEATS.test(s) && SAID.test(s)), clean: dateless, facts: (s) => [factsOf(s), ...Object.keys(HOW).filter((k) => HOW[k].test(s.toLowerCase()))],
     what: 'The website tells students to put classes on a list during bidding, to answer waitlist offers, and to add classes with free seats in add/drop (site/js/lib/bids.js). If that is no longer so, ask Claude Code (or a developer) to change those words. Otherwise only put today’s date under "compared" in data/degree-rules.json.' },
   grading: { page: 'grades', least: 1, about: 'about grades', of: (text) => sentences(text).filter((s) => GRADES.test(s) && SAID.test(s) && !/Jump to|Skip to/.test(s)), facts: (s) => [factsOf(s)],
-    what: 'The website says that at most 40 percent get Honors in classes of more than 15, and that smaller ones may be exempt. If that is no longer so, ask Claude Code (or a developer) to change those words. Otherwise only put today’s date under "compared" in data/degree-rules.json.' },
+    what: LIMIT },
+  // The Bulletin says it too, and may be the first to say something else.
+  honors: { page: 'bulletin', least: 1, about: 'about the limit on Honors grades', of: (text) => sentences(text).filter((s) => /\bcurve\b|\bhonors\b/i.test(s) && SAID.test(s)), facts: (s) => [factsOf(s)], what: LIMIT },
 };
 const net = (id) => createHash('sha1').update([LAYS, DEGREE, ASIDE, SEATS, SAID, GRADES, WATCH[id].of, WATCH[id].facts, factsOf, dateless, ...Object.values(HOW), ...Object.values(SAYS)].join()).digest('hex').slice(0, 8);
 /** A sentence as we keep it: how it begins, its facts with the length of its list, and its words in alphabetical order. The text itself stays with Yale. */

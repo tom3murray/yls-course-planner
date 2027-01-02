@@ -17,6 +17,7 @@ function words(e) {
   if (f === 'room') return 'has a new room. YLS shows rooms only after you sign in to YLS:Courses.';
   if (f === 'title') return e.was ? `is the new name of ${e.was}.` : 'has a new name.';
   if (f === 'other') return `updated its ${(e.what ?? 'details').toLowerCase()}${now ? `: ${now}` : ''}.`;
+  if (e.was === 'not stated' && known && LABEL[f]) return `now has its ${LABEL[f]} here: ${now}. Before, it was not stated.`; // it may have been so at Yale all the time, and only not readable
   if (f === 'prof') {
     if (e.add) return e.add.length ? `added ${and(e.add)} as ${e.add.length > 1 ? 'professors' : 'a professor'}.` : 'added a professor.';
     const a = names(e.was), b = names(now), gone = a.filter((x) => !b.includes(x)), more = b.filter((x) => !a.includes(x));
