@@ -78,7 +78,7 @@ export function classesOf({ term, crns, ids = {} }, D) {
 /** What the sender chose for a class (units, the paper), under the number that it has now. */
 export const chosenNow = (data, D) => { const now = (c) => D.offering.get(`${data.term}-${c}`)?.crn ?? c; return { ...data, ...(data.paper && { paper: data.paper.map(now) }), ...(data.units && { units: Object.fromEntries(Object.entries(data.units).map(([c, u]) => [now(c), u])) }) }; };
 function schedule(el, { D, store: own_, data, link, mark }) {
-  const { term, crns } = data, L = termLabel(term), over = term < D.next || termOver(term), ended = P.isOver(term, D); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
+  const { term, crns } = data, L = termLabel(term), over = term < D.next || termOver(term), ended = termOver(term); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
   const { list, lost, names } = classesOf(data, D);
   data = chosenNow(data, D);
   const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
@@ -93,7 +93,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   const wk = week({ offerings: list, onPick: (o) => openOffering(o, { D, store: own_, look: preview }) });
   const fit = () => wk.set({ fill: wide.matches ? innerHeight - wk.el.getBoundingClientRect().top - scrollY - 150 : 0 });
   // Each class has the button that it has in Courses, and says before the press what speaks against it. Nobody has to take all of them.
-  const table = h('div'), ctx = { D, store }, open = term === D.next, before = new Set(store.picksOf(term)); let says = null, taken = false; // says: lib/catches.js. taken: a class was added here during this visit. before: what the reader had on coming here. It is theirs, and this page never takes it away
+  const table = h('div'), ctx = { D, store }, open = term === D.next && !over, before = new Set(store.picksOf(term)); let says = null, taken = false; // says: lib/catches.js. taken: a class was added here during this visit. before: what the reader had on coming here. It is theirs, and this page never takes it away
   const adder = (o, li) => {
     const f = otherHalf(o, D), name = f ? wholeOf(o, D).title : classOf(o, D), note = h('p.shared-note'), yours = h('span.shared-yours', 'Yours too'), btn = h('button.btn.shared-add', { type: 'button', 'data-f': 'add' + o.crn, onClick: () => { taken = true; f && !swapFor(o, ctx) ? wholeToggle(o, ctx, true) : toggle(o, ctx); } });
     li.append(h('div.shared-adds', yours, btn)); li.querySelector('.classes-name').append(note);
@@ -164,7 +164,7 @@ export function readPlan(data, D) {
   return { theirs, room };
 }
 function plan(el, { D, store: own_, data, mark }) {
-  const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT && e.kind !== 'visit')); // their finished terms are their record, never the student's
+  const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && !termOver(t) && data.plan[t].some((e) => e.custom !== P.JOINT && e.kind !== 'visit')); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const live = data.start && !((t) => P.isOver(t, D) || termOver(t))(data.grad ?? terms.at(-1) ?? data.start); // once its last term is over, nothing in it is "still needed"
