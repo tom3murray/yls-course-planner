@@ -1,6 +1,7 @@
 // What one saved copy holds that another does not, by name, so that nobody has to guess what loading a copy would cost. Pure, no DOM.
 import { surnames, termLabel } from './format.js';
 import { plansOf, schedLabel, shownScheds } from './store.js';
+import { datesIn } from './plans.js';
 import { ROOM, anyOf, clinicName, isTucked, offeringOf, roomOf, startOf, titleOf } from './planops.js';
 export { nameAll } from './old.js';
 
@@ -20,7 +21,7 @@ function places(s, D) {
 function showing(s, id) {
   const { active, list, ...rest } = plansOf(s), i = list.findIndex((p) => p.id === id); if (i < 0 || i === active) return s;
   const no = ([, v]) => v === 'no', { interest = {}, room, season, dates } = list[i].want ?? {}, { room: r, season: q, ...prefs } = s.prefs, { grad, joint, away } = s.profile, here = Object.entries(s.interest);
-  return { ...s, plan: list[i].plan, interest: { ...Object.fromEntries(here.filter(no)), ...interest }, prefs: { ...prefs, ...(room && { room }), ...(season && { season }) }, profile: { ...s.profile, ...dates },
+  return { ...s, plan: list[i].plan, interest: { ...Object.fromEntries(here.filter(no)), ...interest }, prefs: { ...prefs, ...(room && { room }), ...(season && { season }) }, profile: dates ? datesIn(s, dates) : s.profile,
     plans: { ...rest, active: i, list: list.map((p, k) => (k === active ? { ...p, want: { ...p.want, interest: Object.fromEntries(here.filter((x) => !no(x))), room: r, season: q, dates: { grad, joint, away } } } : p)) } };
 }
 /** The things in `a` that are not in `b`: ["Evidence (Fall 2027)", "Your note on Torts"]. */
@@ -42,7 +43,7 @@ export function lacks(a, b, D) {
   for (const [g, text] of Object.entries(a.notes)) if (b.notes[g] !== text) out.push(`your note on ${titleOf({ g }, D)}`);
   const pa = plansOf(a).list, pb = plansOf(b).list, wants = (p) => JSON.stringify(Object.entries(p.want?.interest ?? {}).sort()), text = (p) => JSON.stringify(Object.entries(p.plan).filter(([, l]) => l.length).sort().map(([t, l]) => [t, l.map((e) => e.g ?? e.custom)]));
   if (pa.length > 1) for (const [i, p] of pa.entries()) if (i !== plansOf(a).active && !pb.some((q) => text(q) === text(p) && wants(q) === wants(p))) out.push(`the plan “${p.name}”`);
-  const when = (p) => { const d = p?.want?.dates; return d && JSON.stringify([d.grad, !!d.joint, d.away ?? []]); }; for (const [i, p] of pa.entries()) { const q = pb.find((x) => x.id === p.id); if (i !== plansOf(a).active && when(p) && when(q) && when(p) !== when(q)) out.push(`the dates of “${p.name}”`); }
+  const when = (p, s) => { const d = p?.want?.dates && datesIn(s, p.want.dates); return d && JSON.stringify([d.grad, !!d.joint, d.away ?? []]); }; for (const [i, p] of pa.entries()) { const q = pb.find((x) => x.id === p.id); if (i !== plansOf(a).active && when(p, a) && when(q, b) && when(p, a) !== when(q, b)) out.push(`the dates of “${p.name}”`); }
   const paper = (s) => (s.sched[D.next]?.list ?? []).flatMap((l, i) => (l.paper ?? []).map((c) => i + c)); if (paper(a).some((x) => !paper(b).includes(x))) out.push('your choices of a paper');
   const said = (s) => s.bids[D.next]?.status ?? {}; if (Object.entries(said(a)).some(([c, v]) => said(b)[c] !== v)) out.push('your answers on seats');
   if (a.profile.start && (a.profile.start !== b.profile.start || a.profile.grad !== b.profile.grad)) out.push('your class year');

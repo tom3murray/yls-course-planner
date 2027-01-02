@@ -87,3 +87,7 @@ test('classes that one tab could not save stay when another tab saves something 
   t.S.togglePick(X, a.crn); localStorage.setItem = set; u.S.update('notes', (s) => { s.notes[b.g] = 'n'; }); t.S.togglePick(X, b.crn); assert.deepEqual([...t.S.picksOf(X)].sort(), [a.crn, b.crn].sort()); assert.equal(t.S.get().notes[b.g], 'n');
 });
 test('a reading group may be taken again, also as the catalog writes it', async () => { const t = await begin(c0, '2027-01-04'); for (const x of ['RdgGrp: GHPP Reading Group', 'Reading Group: Law and Film']) assert.ok(t.S.AGAIN.test(x), x); });
+test('a backup made before another version was opened lacks nothing, also where that version has a leave that did not happen', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2), L = await import('../../site/js/lib/lacks.js'); save(t); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01');
+  const copy = () => t.S.migrate(JSON.parse(JSON.stringify(t.S.norm(t.S.get())))), was = copy(); t.V.setActivePlan(1); const now = copy(); t.V.setActivePlan(0); const back = copy(); assert.deepEqual([[now, was], [was, now], [back, was], [was, back]].map(([a, b]) => L.lacks(a, b, t.D)), [[], [], [], []]);
+});

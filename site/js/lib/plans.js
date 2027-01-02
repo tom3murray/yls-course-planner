@@ -15,11 +15,12 @@ export function keepDates(s) { sync(s); s.plans.list.forEach((x, i) => { if (i !
 export function moveDates(s, by) { s.plans.list.forEach((x, i) => { if (i === s.plans.active || !x.want?.dates) return; const d = x.want.dates; x.want.dates = by ? { ...d, grad: d.grad && by(d.grad), solo: undefined } : datesOf(s); }); }
 const over = (s, t) => t < (catalog()?.next ?? '') || !!s.sched[t]?.done; // done: also on a page with an older course list
 const step = (t, n) => { for (; n > 0; n--) t = nextTermCode(t); for (; n < 0; n++) t = prevTerm(t); return t; };
-function setDates(s, d) { // a term that is over was spent the same way in every version
+/** The profile of s with the dates d of another version. A term that is over was spent the same way in all. */
+export function datesIn(s, d) {
   const term = (t) => typeof t === 'string' && /^\d{4}0[13]$/.test(t), { solo: _, ...p } = s.profile;
   const was = p.away ?? [], its = (Array.isArray(d.away) ? d.away : []).filter(term), away = [...was.filter((t) => over(s, t)), ...its.filter((t) => !over(s, t))].sort(); let grad = term(d.grad) && d.grad >= p.start ? d.grad : p.grad;
   if (!d.joint && !p.joint && away.length !== its.length && grad === step(p.start, (isTransfer(s) ? 3 : 5) + its.length)) grad = step(grad, away.length - its.length); // it was later by a leave that did not happen
-  s.profile = { ...p, grad, joint: !!d.joint, away, ...(d.solo && { solo: d.solo }) };
+  return { ...p, grad, joint: !!d.joint, away, ...(d.solo && { solo: d.solo }) };
 }
 function putAway(s) { // the plan on screen, before another takes its place
   const x = s.plans.list[s.plans.active]; x.want = { ...x.want, ...wantNow(s), dates: datesOf(s) }; x.seen = Object.fromEntries(onNext(s));
@@ -36,7 +37,7 @@ function align(s) {
 function bring(s, i) { // puts plan i on screen
   const was = s.plan, x = s.plans.list[i], next = catalog()?.next; s.plans.active = i; s.plan = x.plan;
   for (const [t, l] of Object.entries(was)) if (over(s, t) && !s.sched[t]?.done && !s.plan[t]?.length) s.plan[t] = structuredClone(l); // what was taken is the same in every plan
-  if (x.want?.dates) setDates(s, x.want.dates); if (x.want) setWant(s, x.want); // a plan from before each had a list of its own starts with the one on screen
+  if (x.want?.dates) s.profile = datesIn(s, x.want.dates); if (x.want) setWant(s, x.want); // a plan from before each had a list of its own starts with the one on screen
   align(s); const seen = new Map(Object.entries(x.seen ?? {}).map(([g, crn]) => [gidOf(g), crn])); const { interest, room, season, dates, ...other } = x.want ?? {}; Object.keys(other).length ? (x.want = other) : delete x.want; delete x.seen;
   if (next && !isAway(s, next)) once(s, seen, laterOf(s), 'plans'); // a class that went on the schedule meanwhile leaves the later term it had here, and one that was taken off goes back
 }
