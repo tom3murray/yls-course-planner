@@ -5,7 +5,7 @@ export const clean = (t) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\s+
 export function baseTitle(title) {
   return clean(title)
     .replace(/^\[The\]\s*/i, 'The ')
-    .replace(/:\s*(Group|Section)\s+([A-Z]|\d{1,2}|[IVX]+)$/i, '')
+    .replace(/(?::|,|\s[-–—]|\s(?=\())\s*\(?(Group|Section|Sec\.)\s+([A-Z]|\d{1,2}|[IVX]+)\)?$/i, '')
     .replace(/^(?:The\s+)?(?:Rdg\.?\s?Grp\.?|Reading\s+Group)\s*[:–—-]\s*/i, 'Reading Group: ')
     .replace(/^The\s+(?=[A-Z])/, '');
 }

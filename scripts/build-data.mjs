@@ -18,7 +18,7 @@ import { chooseNext } from './nextterm.mjs';
 import { firstTerms } from './firstterm.mjs';
 import { parseDegree, readDegree } from './degree.mjs';
 import { PAGES, RULES } from '../scraper/rules.mjs';
-import { tagOf } from './labels.mjs';
+import { hints, tagOf } from './labels.mjs';
 import { ownDates } from './owndates.mjs';
 import { catalogOf, LINK } from '../scraper/terms.mjs';
 import { FIELDS, isOver } from '../scraper/judge.mjs';
@@ -80,7 +80,7 @@ for (const r of raws) {
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
-      gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...(odd.includes('requirements') ? { unk: ['exp', 'pr', 'ccc'] } : {}),
+      gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...((l) => l.length && { unk: l })(odd.includes('requirements') ? ['exp', 'pr', 'ccc'] : [...new Set(c.reqs.flatMap(hints))].filter((x) => !reqTags(c.reqs).includes(x))),
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
       ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description
       ...(c.hidden ? { hid: 1 } : {}), ...(Array.isArray(c.was) && c.was.length ? { was: c.was.map(String).filter((n) => /^\d{3,12}$/.test(n)) } : {}), ...(c.wlOpen ? { wl: 1 } : {}), ...(Array.isArray(c.differs) && c.differs.length ? { dif: c.differs.filter((x) => typeof x === 'string') } : {}), // facts that the catalog now gives differently, and that the reader does not believe yet

@@ -87,7 +87,7 @@ for (const r of raws) {
     const all = Array.isArray(c.meets) ? c.meets : [null], sure = all.filter(real), want = sure.map((m) => [DAYS.indexOf(m.day) + 1, min(m.start), min(m.end)]);
     if (sure.length < all.length || unread('time')) { want.push([0, 0, 0]); warns.push(['times', `${id}: a meeting that cannot be read: ${JSON.stringify(c.meets)?.slice(0, 200)}`]); }
     if (JSON.stringify(o.m) !== JSON.stringify(want)) if (!want.length && JSON.stringify(o.m) === '[[0,0,0]]') hush(r.term, 'time'); else fail('times', `${id}: ${JSON.stringify(o.m)} vs ${JSON.stringify(c.meets)?.slice(0, 200)}`);
-    if (good(c.evalType, 80) && /\p{L}{2}|^$/u.test(c.evalType) && (o.evc ?? o.ev) !== squash(c.evalType)) { if ((o.evc || o.ev) !== LOST) fail('evaltype', id); else if (c.evalType && !/\b(no|not|non|without|none|never)\b/i.test(c.evalType)) hush(r.term, 'exam or paper'); }
+    if (good(c.evalType, 80) && /\p{L}{2}|^$/u.test(c.evalType) && (o.evc ?? o.ev) !== squash(c.evalType) && !(/\bor\b/i.test(c.evalType) && /exam/i.test(c.evalType) && /paper/i.test(c.evalType) && o.ev === 'Exam with Paper Option')) { if ((o.evc || o.ev) !== LOST) fail('evaltype', id); else if (c.evalType && !/\b(no|not|non|without|none|never)\b/i.test(c.evalType)) hush(r.term, 'exam or paper'); }
     if (o.en === 'open' && !/^\s*open/i.test(c.enroll)) fail('enroll', `${id}: open, but the catalog says ${JSON.stringify(c.enroll)?.slice(0, 80)}`);
     if (num(c.honors, 3) ? o.hl !== c.honors : o.hl !== 0 && o.hl !== Number(c.honors)) fail('honors', id);
     if (num(c.gradeMode, 3) && o.gm !== c.gradeMode && o.gm !== 0) fail('grading', id); // 0: not known any more

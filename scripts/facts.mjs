@@ -59,7 +59,7 @@ const WAY = new Map(ENROLLS.map(([l], i) => [key(l), ['open', 'limited', 'permis
 /** How one enrolls: open, limited, permission, clinic, or the catalog's own words. */
 export const enrollOf = (c) => WAY.get(key(c.enroll)) ?? (c.enroll || UNSAID);
 /** The field for exam or paper. Pages look for "exam" and "paper" in it, so words that deny one ("No Exam") must not stand there. */
-export const evalOf = (c) => (c.odd?.includes('exam or paper') || (DENIES.test(c.evalType) && !WORK.has(key(c.evalType))) ? UNSAID : clean(c.evalType));
+export const evalOf = (c) => (c.odd?.includes('exam or paper') || (DENIES.test(c.evalType) && !WORK.has(key(c.evalType))) ? UNSAID : /^(a |an )?(final |take-home )*(exam(ination)?|paper)s? or (a |an )?(final |take-home )*(exam(ination)?|paper)s?( (is )?required)?$/i.test(clean(c.evalType)) && /exam/i.test(c.evalType) && /paper/i.test(c.evalType) ? 'Exam with Paper Option' : clean(c.evalType)); // "Exam or Paper" is a choice, and pages would read it as one of the two
 
 // ---- The monitor. When YLS words something in a new way, or our own reading of it breaks, a fact is suddenly found for almost no class. That is no news about the classes: it means that we do not know.
 const has = (k) => (o) => o.req.includes(k);
