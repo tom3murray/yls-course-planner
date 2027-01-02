@@ -9,6 +9,7 @@
 // started by a bot, and nobody gets an email about those, so they speak up only if the self-check has not for three days.
 // The issue itself is the memory. Marks in its text hold: cause, since (the problem began), grave (updates stand still since), told,
 // toldgrave (when somebody was last told that they do), about (everything that is wrong: each cause, and what it concerns if the reader says so),
+// was (what an outage of the site covered, and since when it was grave), links (the evaluation pages are lost too),
 // knows (what the messages so far were about, with the day it was last seen; after 30 days without it, it is news again), fresh (since when
 // there is something they were not about), seen (the last word of the updater), and again (the message was about the same problem a few days earlier, in an issue that was closed since).
 // Uses the `gh` command with the workflow's own token (GH_TOKEN, GITHUB_REPOSITORY). RUN_URL links to the run.
@@ -60,24 +61,34 @@ export function remind(api, issue, { who = [], wait = DAY, now = Date.now() } = 
 }
 /** outcome: {ok, cause, ...}; closes(cause): may this caller close it; wait: how long it stays silent; updater: whether an update is speaking. Returns what it did, and whether somebody was told. */
 export function alert(outcome, api, { run, closes = () => true, who = [], wait = 3 * DAY, updater = false, now = Date.now() } = {}) {
-  const list = api.latest(), open = list.find((i) => i.state === 'open'), before = marks(open?.body);
+  const list = api.latest(), open = list.find((i) => i.state === 'open'); let before = marks(open?.body);
+  const change = (m) => api.edit(open.number, { body: withMarks(open.body, { ...before, ...m }) }), outside = ['site', 'stale'].includes(before.cause);
   if (!outcome.cause) {
+    if (open && before.links && closes('links') && before.cause !== 'links') change(before = { ...before, links: '' });
+    if (open && outside && updater && before.was && !outcome.held) change(before = { ...before, was: '' }); // what the outage covered is over
+    if (open && outside && before.was && !outcome.held && closes(before.cause)) { // the outage is over, but not what was wrong before it: that is for the updater to say
+      const [cause, grave] = before.was.split('@'), back = say(cause, 'The next update says more.');
+      api.edit(open.number, { title: back.title, body: withMarks(text(back, run), { ...before, cause, grave, was: '', about: pack(unpack(before.about).filter((x) => !['site', 'stale'].includes(x))) }) }); return { did: 'went back to the problem before' };
+    }
     if (outcome.held || !open || !closes(before.cause)) return { did: 'nothing to do' };
     if (before.told && !before.again) api.comment(open.number, before.cause === 'links' ? 'The pages answer again.' : 'Updates work again. The course list is current.');
     api.edit(open.number, { state: 'closed' });
     return { did: 'closed' };
   }
+  if (outcome.cause === 'links' && open && !closes(before.cause)) { if (!before.links) change({ links: 1 }); return { did: 'left for the next update to add' }; }
   // While the site cannot be reached, a minor problem must not take the place of that. Links that lead nowhere give way to anything about the courses.
-  if (open && minor(outcome) && !closes(before.cause) && (outcome.cause === 'links' || before.cause !== 'links')) return { did: 'nothing to do' };
+  if (open && minor(outcome) && !closes(before.cause) && before.cause !== 'links') { if (outside && !before.was) change({ was: outcome.cause }); return { did: 'nothing to do' }; }
   // An updater that still writes here knows why the list is old, and everything else that is wrong. The self-check only sees that it is old.
   if (outcome.cause === 'stale' && before.grave && before.cause !== 'stale' && now - Date.parse(before.seen) < 1.5 * DAY) return { did: 'nothing to do' };
   // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the last message,
   // also under another name, is not announced again before that week is over, and one that is really new waits until three days after it; it gets an issue of its own, because GitHub sends an email when a known one reopens.
   const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
   if (p.told && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, knows: p.knows, again: 1 });
-  const about = [outcome, ...(outcome.also ?? [])].flatMap((p) => [p.cause, ...(p.about ?? [])]), day = dayOf(now), knows = known(before.knows, day), news = before.told && about.some((x) => !knows.has(x));
+  if (before.links && outcome.cause !== 'links') outcome = { ...outcome, also: [...(outcome.also ?? []), say('links')] };
+  const covers = ['site', 'stale'].includes(outcome.cause), was = !covers ? '' : open && !outside ? [before.cause, before.grave].filter(Boolean).join('@') : before.was;
+  const about = [...new Set([outcome, ...(outcome.also ?? [])].flatMap((p) => [p.cause, ...(p.about ?? [])]))].slice(0, 300), day = dayOf(now), knows = known(before.knows, day), news = before.told && about.some((x) => !knows.has(x));
   for (const x of about) if (knows.has(x)) knows.set(x, day);
-  const body = withMarks(text(outcome, run), { ...before, seen: updater ? at : before.seen, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), knows: packKnown(knows), fresh: news ? before.fresh ?? at : '' }), title = titled(outcome);
+  const body = withMarks(text(outcome, run), { ...before, seen: updater ? at : before.seen, cause: outcome.cause, was, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), knows: packKnown(knows), fresh: news ? before.fresh ?? at : '' }), title = titled(outcome);
   const issue = old ? api.edit(old.number, { title, body, state: 'open' }) : api.open(title, body);
   return remind(api, { ...issue, title, body }, { who, wait, now }) ? { did: 'told the maintainer', told: true } : { did: open ? 'kept current' : 'opened, silent for now' };
 }
@@ -108,11 +119,9 @@ export async function linksLost(url, get = fetch) {
 /** What one update came to, the worst thing first. Anything but "success" counts: a job that was skipped or ran out of time did not publish. */
 export function verdict(read, { READ, DEPLOY, SAVE, TESTS }) {
   if (!read) return { ok: false, ...(TESTS === 'failure' && READ === 'skipped' ? say('tests', 'No earlier code is marked as tested, so nothing is updated until this is fixed.') : say('stopped')) };
-  const or = (cause) => ({ ok: false, ...say(cause), also: [...(read.cause ? [read] : []), ...(read.also ?? [])] }); // what the reader found is still told
-  const and = (cause) => (read.ok ? or(cause) : { ...read, also: [say(cause), ...(read.also ?? [])] }); // a bad reading comes first, but must not hide the other
-  if (DEPLOY !== 'success') return and('deploy');
-  if (SAVE !== 'success') return or('save');
-  return TESTS === 'failure' ? and('tests') : read;
+  const wrong = [DEPLOY !== 'success' ? 'deploy' : SAVE !== 'success' && 'save', TESTS === 'failure' && 'tests'].filter(Boolean), [first, ...more] = wrong.map((c) => say(c)), rest = read.also ?? [];
+  if (!first) return read;
+  return read.ok || first.cause === 'save' ? { ok: false, ...first, also: [...more, ...(read.cause ? [read] : []), ...rest] } : { ...read, also: [first, ...more, ...rest] }; // a bad reading comes first, and nothing hides another
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
