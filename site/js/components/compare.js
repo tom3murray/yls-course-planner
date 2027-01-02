@@ -2,7 +2,7 @@
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
 import { DAYS_LONG, surnames, termLabel, workWords } from '../lib/format.js';
-import { n, totals, withUnits, waitWords, conflicts, examDays, freeDays, hasExam } from '../lib/schedule.js';
+import { n, choosesDay, oddKind, totals, withUnits, waitWords, conflicts, examDays, freeDays, hasExam } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, sizesOld, lastSize, sizeWords, fewSeats } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
@@ -57,7 +57,7 @@ export function compareRows(cols, { D, state, term, texts }) {
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
     row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const at = (o) => (o.ex ? o.ex.s + String(o.ex.at ?? 9999).padStart(4, '0') : 'z'), l = c.os.filter((o) => hasExam(o) && !writes(c, o)).sort((a, b) => at(a).localeCompare(at(b)));
-      return { lead: workLine(c.os, false, paperOf(state, term, c.i)), bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e ? ', you choose the day' : ''}${eitherWay(o) ? ', or a paper' : ''}` })) }; }, true),
+      return { lead: workLine(c.os, false, paperOf(state, term, c.i)), bad: examDays(l), items: l.map((o) => ({ key: o.crn, text: examWhen(o), sub: `${name(c, o)}${o.ex?.e && choosesDay(o) ? ', you choose the day' : ''}${oddKind(o) && `, ${oddKind(o)}`}${eitherWay(o) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = [...c.os.filter(mustWrite), ...c.os.filter(eitherWay)]; return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: writes(c, o) ? 'Choose the paper, not the exam' : { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam', 'Exam and short papers': 'Short papers, as well as an exam', 'Exam or paper': 'Or the exam' }[workWords(o)] ?? '' })) }; }),
     row('days', 'Days without class', (c) => { const timed = c.os.some((o) => o.m.some((m) => m[0])), free = freeDays(c.os), loose = c.os.filter((o) => !o.m.some((m) => m[0])).map((o) => name(c, o)); return { lead: !timed ? '' : free.length ? and(free.map((d) => DAYS_LONG[d])) : 'None', notes: loose.length ? [`No set time: ${loose.join(', ')}`] : [] }; }),
     row('sizes', 'Class size', (c) => ({ lead: none(c.os, 'None'), items: rows.get(c).map((o) => { const last = lastSize(o, D); return { key: o.crn, text: name(c, o), sub: !sizesLoaded() ? 'Not loaded' : last ? sizeWords({ ...last, newer: null, was: /seats/.test(last.was) ? '' : last.was }) : sizesOld(D) ? 'Not known' : 'No past enrollment', note: fewSeats(o, last) ? `${n(o.cap, 'seat')} in ${termLabel(term)}` : '' }; }) })), // what is past and what is now, each with its term

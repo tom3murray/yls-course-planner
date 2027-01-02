@@ -11,14 +11,14 @@ import { yearUnits } from '../lib/planops.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { asksFor, wayIn, bidsOf } from '../lib/bids.js';
 import { clinicSays } from '../lib/clinics.js';
-import { clashesWith, examIssues } from '../lib/schedule.js';
+import { choosesDay, clashesWith, examIssues, isOral, isRemote } from '../lib/schedule.js';
 import { SAYS, honorsTerm, term } from './term.js';
 import { profLinks, picksIn, nameOf, wantSizes, toggle, paintAdd, unitPick, examLine, hasExam, swapFor } from './offer.js';
 import { placesIn, saysDue, SEATS_150, shortPapers, weeklyPapers } from '../lib/says.js';
 import { catchesOf, entryKind, entryWord, notesOf, wayOf } from '../lib/catches.js';
 
 // What else to know about an exam, in plain words. The catalog's own labels ("Scheduled EBB Blocked") explain nothing.
-const examHow = (o) => [/self/i.test(o.ex?.d ?? o.exu ?? '') && !o.ex?.e && 'you choose the day', /remote/i.test(o.ex?.d ?? '') && 'taken remotely', /oral/i.test(o.ex?.d ?? o.exu ?? '') && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
+const examHow = (o) => [choosesDay(o) && !o.ex?.e && 'you choose the day', isRemote(o) && 'taken remotely', isOral(o) && 'oral exam'].filter(Boolean).map((x) => ', ' + x).join('');
 /** What the catalog leaves open about an exam, said here once. text: the description, which now and then says it. */
 const examRest = (o, text) => { const t = String(text ?? '').replace(/<[^>]+>/g, ' '), hours = o.ex?.h > 0 && o.ex.h <= 12 && String(o.ex.h).replace('.5', '½'); // some entries give the whole window as the length
   return /\b(hours?|take-?home|open[- ]book|closed[- ]book|in-class)[^.]{0,60}\bexam|\bexam(ination)?\b[^.]{0,60}\b(hours?|take-?home|open[- ]book|closed[- ]book|in class)\b/i.test(t) ? 'The description says more about it' : hours ? `${hours} hours. Not posted: open book or not` : 'Not posted: its length, open book or not'; };

@@ -71,6 +71,8 @@ export function bulletinYear(texts, rules, day) {
 const MARKS = { bulletin: [5000, /juris doctor/i, /units of|credit hours/i], grades: [1500, /low pass/i, /grading/i, /honors/i], registration: [1500, /waitlist|waiting list/i, /add\/drop/i, /limited enrollment/i] };
 /** Is this text the page we mean? A sign-in page, an error page, an empty shell or a page that lost most of its rules at once says nothing about any rule. */
 export const isPage = (id, text) => { const t = flat(text), mine = Object.values(RULES).filter((r) => r[0] === id), [least, ...marks] = MARKS[id]; return t.length > least && marks.every((m) => m.test(t)) && (mine.length < 4 || mine.filter((r) => new RegExp(r[2], 'i').test(t)).length >= mine.length / 2); };
+/** Has a person compared what the website asked about since that day? */
+export const settledOn = (since, day, file = FILE) => !!file.compared?.is && file.compared.is >= since && file.compared.is <= day;
 /** texts: {page: [plain text of each address that counts]}. prev: {id: {ok, says: [sentences], since?, now?}}. -> the same for today. A page that did not answer changes nothing.
  *  A difference is settled when Yale takes it back, or when a person has changed the numbers of the rule or put a day under "compared" since. */
 export function checkRules(texts, prev = {}, day, file = FILE) {

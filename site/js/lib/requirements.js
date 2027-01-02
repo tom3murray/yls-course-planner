@@ -4,7 +4,7 @@ import { termsOf } from './store.js';
 import { repeatOf } from './relations.js';
 import { KINDS, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, JOINT, creditThere, conflict, unsureIn, startOf, clinicName, setRange, notListed, canceled, LOST, filling } from './planops.js';
 import { date, yaleDay, termLabel, seasonOf, nextTermCode, surnames } from './format.js';
-import { TERM_DATES, firstOf, lastDay, termOver } from './dates.js';
+import { TERM_DATES, came, firstOf, lastDay, termOver } from './dates.js';
 import { RULES, olderRules, useClass } from './degree.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
@@ -337,7 +337,7 @@ export function audit(state, D) {
   write('sp', 'Substantial Paper', R.sp, sp, `${PAPERS.sp}${hint || mark}`, `${notSp.length ? ` ${names(notSp)} cannot count, because reading groups, journals, competitions, and work outside the Law School do not.` : ''}${parts(sp)}`, SOURCES.writing);
   const pen = start ? (joint ? res[3] : res.at(-2)) : null;
   if (pen) {
-    const y = +pen.slice(0, 4), fall_ = seasonOf(pen) === 'fall', passed = (fall_ ? `${y}-08-01` : lastDay(`${y - 1}03`)) < yaleDay(), due = fall_ ? `August 1, ${y}` : examsEnd(y - 1) ?? `the last day of Fall ${y - 1} exams`;
+    const y = +pen.slice(0, 4), fall_ = seasonOf(pen) === 'fall', dueDay = came.certify[pen] ?? `${y}-08-01`, passed = (fall_ ? dueDay : lastDay(`${y - 1}03`)) < yaleDay(), due = fall_ ? date(dueDay, { month: 'long', day: 'numeric', year: 'numeric' }) : examsEnd(y - 1) ?? `the last day of Fall ${y - 1} exams`;
     // A date moves only when what moves it is sure: the other paper is free of this one only once a paper in time is in a class that surely runs, that one can enter, and that has a paper. What every paper still needs is a professor who agrees.
     const firm = (x) => !x.may && !risk(x), by = (ok) => ({ saw: credit.saw ? '0' : finish(saw.filter(ok), R.saw), sp: credit.sp ? '0' : finish(sp.filter(ok), R.sp) }), ends = by(() => true), firms = by(firm), low = (e) => Object.values(e).filter((t) => t && t !== '0').sort()[0], end = low(ends), sure = credit.saw || credit.sp || (low(firms) ?? '9') < pen;
     const s = credit.saw || credit.sp ? 'done' : end && end < pen ? (past({ term: end }) ? 'done' : 'ontrack') : 'short', lead = end && (ends.saw === end ? saw : sp).findLast((x) => x.term === end); // lead: the course whose paper is finished first
