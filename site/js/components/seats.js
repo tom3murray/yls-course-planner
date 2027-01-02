@@ -2,7 +2,7 @@
 import { h, icon, toast, announce, linkIn, mountIn } from '../lib/dom.js';
 import { yaleDay, catalogURL } from '../lib/format.js';
 import { halvesWith } from '../lib/relations.js';
-import { phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
+import { addOver, phaseFor, stageLine, seatStep, stillOpen, SEATS } from '../lib/bids.js';
 import { setResult, forget, offText } from '../lib/results.js';
 import { paperOf, workLine } from '../lib/exams.js';
 import { openOffering, enrollHow, textOf } from './offer.js';
@@ -24,6 +24,7 @@ export function seats(ctx, { heading, says }) {
     return /^See/.test(text) ? h('a', { href: catalogURL(o, D), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text;
   };
   return {
+    shut: addOver(term), // nothing can be added any more, so nothing is suggested
     stage: () => linkIn(stageLine(term), 'YLS:Courses', SEATS),
     work: (mine) => workLine(mine, true, paperOf(store.get(), term)),
     /** From the top of the page to the first question, which stands below the week. null once one is answered. */

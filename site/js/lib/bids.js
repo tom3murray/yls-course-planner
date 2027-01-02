@@ -26,17 +26,20 @@ function usually(term, k) {
 export const bidStart = (term) => (datesFor(term).bid ?? usualOf(term, 'bidding'))?.[0];
 const LOOK = 'See YLS:Courses for the dates.', isEarly = (id) => id === 'before' || id === 'bidding', isOver = (id) => ['results', 'adddrop', 'done'].includes(id);
 const usualLine = (term, k) => { const u = usually(term, k); return u ? `${k === 'bidding' ? 'Bidding' : 'Add/drop'} is${u}. ${LOOK}` : `YLS:Courses has the dates of ${k === 'bidding' ? 'bidding' : 'add/drop'}.`; };
+const after = (term, k, today) => { const d = usualOf(term, k)?.[1]; return !!d && Date.parse(today) > Date.parse(d) + 14 * 864e5; }; // the days move by a week or two each year
+/** THE ONE ANSWER to "can nothing be added to this term any more?", for every page that counts room in it or offers it: by the last day of add/drop, or without one two weeks after the usual day. */
+export const addOver = (term, today = yaleDay()) => phaseFor(term, today).id === 'done' || (!datesFor(term).add && after(term, 'adddrop', today));
 /** For a term whose stage we do not know: what is usual, and where the dates are. */
 const unsure = (term, today, add) => {
-  if (add) return `You can add classes with free seats from ${spanOf(add)}.`;
-  const after = (k) => { const d = usualOf(term, k)?.[1]; return !!d && Date.parse(today) > Date.parse(d) + 14 * 864e5; } /* the days move by a week or two each year */, begun = today >= (TERM_DATES[term]?.start ?? '9');
-  return after('adddrop') ? `Add/drop is usually over by now. ${LOOK}` : usualLine(term, begun || after('bidding') ? 'adddrop' : 'bidding');
+  if (add) return `${after(term, 'bidding', today) ? '' : `${usualLine(term, 'bidding')} `}You can add classes with free seats from ${spanOf(add)}.`; // add/drop is never the first step
+  const begun = today >= (TERM_DATES[term]?.start ?? '9');
+  return after(term, 'adddrop', today) ? `Add/drop is usually over by now. ${LOOK}` : usualLine(term, begun || after(term, 'bidding', today) ? 'adddrop' : 'bidding');
 };
 /** Where enrollment for a term stands and what a student can still do, in one or two short sentences. For any page where classes are chosen. */
 export function stageLine(term, today = yaleDay()) {
   const { id, bid, add } = phaseFor(term, today);
   return id === 'before' ? `Bidding runs ${spanOf(bid)}.` : id === 'bidding' ? `Bidding is open. Submit your list by ${dayOf(bid[1])}.` : id === 'results' ? (add ? `You can add classes with free seats from ${spanOf(add)}. Bidding is over.` : `Bidding is over. ${usualLine(term, 'adddrop')}`)
-    : id === 'adddrop' ? `You can add classes with free seats until ${dayOf(add[1])}. Bidding is over.` : id === 'done' ? (add ? `Add/drop ended ${dayOf(add[1])}.` : 'Add/drop has ended.') : unsure(term, today, add);
+    : id === 'adddrop' ? `You can add classes with free seats until ${dayOf(add[1])}. Bidding is over.` : id === 'done' ? (add ? `Add/drop ended ${dayOf(add[1])}${add[1].slice(0, 4) === today.slice(0, 4) ? '' : `, ${add[1].slice(0, 4)}`}.` : 'Add/drop has ended.') : unsure(term, today, add);
 }
 export const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
 const dues = new Map(); // read once for each description, as a list asks at every letter typed

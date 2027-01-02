@@ -164,8 +164,8 @@ export function examPeriod(list, write = []) { const [a, b] = (list.some((o) => 
 /** The classes of a schedule as they stand in a list: a clinic whose seminar and fieldwork are both there is one. */
 export const asLines = (list, D) => list.filter((o) => { const s = lineOf(o, D); return s === o || !list.includes(s); });
 // The classes on a schedule, a calm row each: what the week above does not say. step: (o) -> what it still needs, if anything. seat: (o) -> the student's answer to whether they are in.
-export function classTable(list, { D, store, tones, onRemove, step, seat, chosen, look, label = 'My classes' }) { // chosen: [{crn, u}], the units someone else takes them for
-  wantSizes(); wantTexts(D); const hit = new Set(examIssues(list).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
+export function classTable(list, { D, store, tones, onRemove, step, seat, chosen, look, paper, label = 'My classes' }) { // chosen: [{crn, u}], the units someone else takes them for. paper: the classes where the student writes the paper, not the exam
+  wantSizes(); wantTexts(D); const hit = new Set(examIssues(list, paper).filter((e) => e.k === 'overlap').flatMap((e) => [e.a.id, e.b.id]));
   return h('ul.classes' + (seat ? '.has-seats' : ''), { role: 'list', 'aria-label': label }, asLines(list, D).map((o) => {
     const f = otherHalf(o, D), two = list.includes(f), whole = two ? wholeOf(o, D) : o, todo = step?.(o), open = onRemove ? [o, two && f].filter((x) => x?.u2) : [];
     const how = [...((o.t >= D.next && C?.rowSays(o, store.get(), D, onRemove)) || []), whole.gm === 3 && 'credit/fail', C?.noExp(o) && 'does not count as experiential', whole.req.includes('nodrop') && 'cannot be dropped'].filter(Boolean).join(', ');

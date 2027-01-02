@@ -7,7 +7,7 @@ import { counted, lately, record } from '../lib/record.js';
 import { nextCatch } from '../lib/catches.js';
 import { clinicRule } from '../lib/requirements.js';
 import { preNote, sameWords } from '../lib/relations.js';
-import { bidsOf, wayShort } from '../lib/bids.js';
+import { addOver, bidsOf, wayShort } from '../lib/bids.js';
 import { loadDesc } from '../lib/data.js';
 import { lastWords, loadSizes, sizesLoaded } from '../lib/sizes.js';
 import { hopeable } from '../lib/profhist.js';
@@ -139,8 +139,8 @@ export function openPlan(g, { D, store, extra }) {
     for (const t of planned(g.id, { D, store: { get: () => s } }).terms) if (t !== keep) N.edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.g !== g.id)); });
     return was;
   };
-  // Every term it can go to: the one being listed when this course is in it, and each later one until graduation. Without a class year we know only the first.
-  const openTerms = (s = S()) => (s.profile.start ? store.termsOf() : [D.next]).filter((t) => (t > D.next || (t === D.next && P.sections(g.id, t, D).length)) && P.isHere(s, t) && (t !== s.profile.start || P.isTransfer(s)));
+  // Every term it can go to: the one being listed when this course is in it and can still be added, and each later one until graduation. Without a class year we know only the first.
+  const openTerms = (s = S()) => (s.profile.start ? store.termsOf() : [D.next]).filter((t) => (t > D.next || (t === D.next && P.sections(g.id, t, D).length)) && (!addOver(t) || N.entriesOf(s, t, D).some((e) => e.g === g.id)) && P.isHere(s, t) && (t !== s.profile.start || P.isTransfer(s)));
     const noted = (s) => { const { crn, live, from, ...own } = Object.entries(s.plan).flatMap(([k, l]) => (k >= D.next ? l : [])).find((e) => e.g === g.id) ?? {}; return own; }; // what the student noted about it moves along
   // A choice applies at once and the sheet stays open, so that it can be compared with the next one. What was done is said when it closes, with an Undo for all of it.
   const done = (undo) => { undos.push(undo); draw(); announce(`Saved. ${standing(g, ctx, openTerms()).text}`); };
