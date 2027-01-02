@@ -11,7 +11,7 @@ const term = (x) => typeof x === 'string' && /^20\d\d0[1-3]$/.test(x);
 const crn = (x) => typeof x === 'string' && /^\d{3,12}$/.test(x);
 const gid = (x) => typeof x === 'string' && /^[\w.&-]{1,160}$/.test(x) && !BAD.has(x);
 const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
-const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+const BAD = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf']); // the last two: a page would stop on reading such a value as text
 const KINDS = ['class', 'research', 'reading', 'group', 'student', 'outside', 'field', 'language', 'visit'];
 const TAGS = ['saw', 'sp', 'pr', 'exp'];
 
