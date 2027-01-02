@@ -250,6 +250,10 @@ export const EVENTS = {
     const said = (r) => [r.outcome, ...(r.outcome.also ?? [])].filter((p) => p.cause === 'absent').map((p) => p.detail).join(); await day(w, 0, copy()); assert.equal(said(await day(w, 180, copy())), ''); // June 30
     assert.match(said(await day(w, 200, copy())), /Fall 2027 should be in the catalog/); assert.equal(said(await day(w, 201, posted(copy(), 64))), ''); assert.match(said(await day(w, 340, posted(copy(), 64))), /Spring 2028/); return 'reported from July 15 and from December 1';
   },
+  'class numbers slip by one, and some land on the number of another class': async (w) => {
+    const next = { rows: (l) => { const mine = l.filter((x) => now(x)).sort((a, b) => C(a).CRN - C(b).CRN), no = mine.map((x) => C(x).CRN); mine.forEach((x, i) => { C(x).CRN = no[(i + 1) % no.length]; }); return l; } }, see = async () => JSON.stringify((await w.json(`data/raw/${T}.json`)).courses.map(({ differs, updated, ...c }) => c)); await day(w, 0, copy()); const was = await see();
+    for (const t of [1, 3]) { const r = await day(w, t, copy(), next); assert.ok(r.outcome.cause || r.outcome.held); assert.equal(await see(), was, String(t)); } return 'no class gets the facts of another';
+  },
   'letters nobody can see, and letters that only look the same': async (w) => {
     const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
