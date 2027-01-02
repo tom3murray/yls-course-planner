@@ -37,10 +37,11 @@ If the owner cannot be reached: press **Fork**, keep the name, tick **Issues** u
 - **Someone without a GitHub account wants to write to you.** They can read **Issues** but not write there, and the site names no other way. Make a mailbox for the site, not your own, that both of you can open. Put it in the first lines of `README.md`, and ask Claude Code to show it under **About this site**.
 
 ## When a degree rule changes
-The note names the rule and Yale's page. Read the page first. Often only the wording changed.
+The note names the rule and Yale's page, with the sentence as it was and as it is now. Open the page first.
 
 1. Open `data/degree-rules.json` and press the pencil. The first lines explain the file.
-2. Changed for everyone: change the number after `"is"`. Changed for new classes only: add a second entry, as in the examples there. Students who started earlier keep the old number.
+2. Changed for everyone: change the number after `"is"`. Changed for new classes only: add a second entry, as in the examples there. Students who started earlier keep the old number. Nothing to change, or a rule without a number: the note says what to do.
+   Then put today's date after `"is"` under `"compared"`, such as `"2029-08-15"`. That ends the note on the website.
 3. **Commit changes**. The site has it within half an hour. After a mistake you get an email and a note that says what to correct, and the site uses the version before yours.
 
 ## Moving
