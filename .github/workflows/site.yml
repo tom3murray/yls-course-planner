@@ -50,9 +50,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: read }
-    strategy: { fail-fast: false, matrix: { part: [unit, catalog, faults, years, browser] } }
+    strategy: { fail-fast: false, matrix: { part: [unit, catalog, faults, years, browser, pages1, pages2] } }
     continue-on-error: true # "test" decides what a failure means
-    outputs: { unit: '${{ steps.run.outputs.unit }}', catalog: '${{ steps.run.outputs.catalog }}', faults: '${{ steps.run.outputs.faults }}', years: '${{ steps.run.outputs.years }}', browser: '${{ steps.run.outputs.browser }}' }
+    outputs: { unit: '${{ steps.run.outputs.unit }}', catalog: '${{ steps.run.outputs.catalog }}', faults: '${{ steps.run.outputs.faults }}', years: '${{ steps.run.outputs.years }}', browser: '${{ steps.run.outputs.browser }}', pages1: '${{ steps.run.outputs.pages1 }}', pages2: '${{ steps.run.outputs.pages2 }}' }
     steps:
       - id: run
         env: { MAIN: '${{ needs.pick.outputs.main }}', PART: '${{ matrix.part }}' }
@@ -73,7 +73,7 @@ jobs:
         env: { MAIN: '${{ needs.pick.outputs.main }}', TESTED: '${{ needs.pick.outputs.tested }}', NEW: '${{ needs.pick.outputs.new }}', PARTS: '${{ toJSON(needs.parts.outputs) }}' }
         run: |
           # A part that broke off or never ran has said nothing, and then the code has not passed.
-          passed() { for p in unit catalog faults years browser; do [ "$(jq -r ".$p // empty" <<< "$PARTS")" = passed ] || { echo "Not passed: $p"; return 1; }; done; }
+          passed() { for p in unit catalog faults years browser pages1 pages2; do [ "$(jq -r ".$p // empty" <<< "$PARTS")" = passed ] || { echo "Not passed: $p"; return 1; }; done; }
           if [ -z "$NEW" ]; then echo "code=$MAIN" >> "$GITHUB_OUTPUT"
           elif passed; then printf '%s\n' "code=$MAIN" passed=yes >> "$GITHUB_OUTPUT"
           else

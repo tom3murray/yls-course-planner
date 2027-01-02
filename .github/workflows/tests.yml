@@ -8,7 +8,7 @@ jobs:
     name: 'Tests: ${{ matrix.part }}'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { part: [unit, catalog, faults, years, browser] } }
+    strategy: { fail-fast: false, matrix: { part: [unit, catalog, faults, years, browser, pages1, pages2] } }
     steps:
       - run: |
           git init -q . && git fetch -q --depth 1 "${{ github.server_url }}/${{ github.repository }}" "$GITHUB_SHA" && git checkout -q FETCH_HEAD

@@ -4,11 +4,12 @@
 # goes here, and into "part" and "outputs" in site.yml and "part" in tests.yml. tests/unit/parts.test.mjs compares them.
 # Run it in a clean clone: it swaps site/data/core.json for a moment.
 set -euo pipefail
-PARTS="unit catalog faults years browser"
+PARTS="unit catalog faults years browser pages1 pages2"
 [ $# -gt 0 ] || set -- $PARTS
 node --version
 npm install --no-audit --no-fund
 frozen() { cp tests/fixtures/core.json site/data/core.json; } # the tests read a frozen copy of the course data
+chrome() { command -v google-chrome > /dev/null || npx playwright install --with-deps chromium; }
 chaos() { for f in "$@"; do if [ -f "tests/chaos/$f.mjs" ]; then node "tests/chaos/$f.mjs"; fi; done; }
 for part in "$@"; do
   echo "== $part"; frozen
@@ -18,9 +19,10 @@ for part in "$@"; do
     faults) chaos machine mutations ;;   # Yale's yearly pages, the alert, the clock, the workflows, and 200 small changes to the catalog
     years) chaos years ;;                # ten years of semesters
     browser)                             # the offline copy; every page on the site as it will be published; a move to another web address
-      command -v google-chrome || npx playwright install --with-deps chromium
+      chrome
       chaos offline; git checkout -q -- site/data/core.json
       timeout 4m node tests/smoke.mjs; timeout 4m node tests/chaos/move.mjs ;;
+    pages1|pages2) chrome; timeout 12m node tests/e2e/run.mjs --half="${part#pages}" ;; # what a student does on the pages, in two halves
     *) echo "No part is called $part."; exit 1 ;;
   esac
 done

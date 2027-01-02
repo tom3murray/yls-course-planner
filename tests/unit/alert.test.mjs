@@ -85,7 +85,7 @@ test('the links to evaluations: any answer is enough, and only a look at them cl
   assert.equal(await linksLost(url, async () => ({ status: 503 })), null); assert.equal(await linksLost(url, fail('UNABLE_TO_VERIFY_LEAF_SIGNATURE')), null); assert.match(await linksLost(url, fail('ENOTFOUND')), /evals\.test does not exist/); assert.match(await linksLost(url, fail('ECONNREFUSED')), /does not answer/);
   const links = { ok: true, ...say('links', 'x') }, look = { closes: (c) => ['stale', 'site', 'links'].includes(c) }, other = { closes: (c) => ['stale', 'site'].includes(c) }, update = { closes: (c) => !['site', 'links'].includes(c) };
   const f = fake(); assert.equal(at(f, 0, links, look), 'opened, silent for now'); assert.equal(at(f, 4, good, update), 'nothing to do'); assert.equal(at(f, 8, good, other), 'nothing to do'); assert.equal(at(f, 168, good, look), 'closed');
-  const g = fake(); at(g, 0, links, look); at(g, 4, bad('exams'), update); assert.match(g.all[0].body, /cause:exams/, 'it hides nothing about the courses'); assert.equal(at(g, 8, links, look), 'nothing to do'); assert.equal(at(g, 12, good, update), 'closed');
+  const g = fake(); at(g, 0, links, look); at(g, 4, bad('exams'), update); assert.match(g.all[0].body, /cause:exams/, 'it hides nothing about the courses'); assert.equal(at(g, 8, links, look), 'left for the next update to add'); assert.equal(at(g, 12, good, update), 'closed');
 });
 test('who is told, and everything else that is wrong is in the same text', () => {
   assert.deepEqual(names('ann, @ben  cat-2;'), ['ann', 'ben', 'cat-2']); assert.deepEqual(names(undefined), []); assert.deepEqual(names('a@yale.edu <x>'), []);
@@ -96,6 +96,24 @@ test('a problem that joins an open issue is told and named, and every one is in 
   assert.equal(run(0, 200, rules()), 1); assert.equal(run(200, 220, rules('calendar')), 1); assert.equal(run(220, 300, rules('calendar')), 2); assert.match(f.sent[1], /^@ann New since the last message: The dates of the coming term.*Everything that is wrong now: Yale may have changed a rule\. Also: The dates of the coming term.*began on 2030-01-09/); assert.match(f.all[0].title, /rule\. Also: The dates/);
   assert.equal(run(300, 400, { ...say('calendar', 'y'), ok: true, also: [say('rules', 'x')] }), 2, 'the same two the other way round'); assert.equal(run(400, 600, rules()), 2); assert.equal(run(600, 700, rules('calendar')), 2, 'back within a month');
   const sent = run(700, 700 + 40 * 24, rules()); assert.equal(run(700 + 40 * 24, 700 + 42 * 24, rules('calendar')), sent + 1, 'gone for more than a month, so it is news again');
+});
+const check = { closes: (c) => ['stale', 'site'].includes(c) }, monday = { closes: (c) => ['stale', 'site', 'links'].includes(c) }, updater = { closes: (c) => !['site', 'links'].includes(c), updater: true };
+test('an outage of the site does not close what was wrong before it', () => {
+  const f = fake(), items = { ...bad('items'), ok: true }, now = () => f.all.find((i) => i.state === 'open')?.title ?? ''; at(f, 0, items, updater); at(f, 30, items, updater); assert.equal(f.sent.length, 1);
+  for (let k = 0; k < 3; k++) { at(f, 40 + 24 * k, bad('site'), check); assert.match(now(), /not reachable/); at(f, 42 + 24 * k, items, updater); assert.equal(at(f, 44 + 24 * k, good, check), 'went back to the problem before'); assert.equal(now(), say('items').title); at(f, 46 + 24 * k, items, updater); }
+  assert.equal(f.all.length, 1); assert.ok(!f.sent.some((s) => /work again/.test(s))); assert.equal(f.sent.length, 1); assert.equal(at(f, 200, good, updater), 'closed');
+  const g = fake(); at(g, 0, bad('down'), updater); at(g, 100, bad('site'), check); at(g, 104, good, check); assert.match(g.all[0].body, /cause:down/); assert.match(g.all[0].body, /grave:2030-01-01/);
+  const h = fake(); at(h, 0, items, updater); at(h, 4, bad('site'), check); at(h, 6, good, updater); assert.equal(at(h, 8, good, check), 'closed'); // it was solved during the outage
+  const i = fake(); at(i, 0, bad('site'), check); at(i, 4, items, updater); at(i, 8, good, check); assert.equal(i.all[0].state, 'open'); assert.equal(i.all[0].title, say('items').title); // and it can begin during one
+});
+test('lost links to evaluations are told beside another problem, until they answer again', () => {
+  const f = fake(), items = { ...bad('items'), ok: true }; at(f, 0, items, updater); at(f, 30, items, updater); at(f, 50, bad('links'), monday); for (let h = 52; h <= 130; h += 4) at(f, h, items, updater);
+  assert.ok(f.all[0].title.includes(say('links').title)); assert.equal(f.sent.length, 2); assert.ok(f.sent[1].includes(say('links').title)); at(f, 218, good, check); assert.match(f.all[0].body, /links:1/); at(f, 218, good, monday); at(f, 220, items, updater); assert.equal(f.all[0].title, say('items').title); assert.equal(f.all.length, 1);
+});
+test('no step that failed hides another, and a very long list of news is told once', () => {
+  const of = (r, e) => { const v = verdict(r, { READ: 'success', DEPLOY: 'success', SAVE: 'success', TESTS: 'success', ...e }); return [v.cause, ...(v.also ?? []).map((p) => p.cause)]; };
+  assert.deepEqual(of(good, { SAVE: 'failure', TESTS: 'failure' }), ['save', 'tests']); assert.deepEqual(of(good, { DEPLOY: 'failure', TESTS: 'failure' }), ['deploy', 'tests']); assert.deepEqual(of(bad('down'), { DEPLOY: 'failure', TESTS: 'failure' }), ['down', 'deploy', 'tests']); assert.deepEqual(of(good, {}), [null]);
+  const f = fake(), long = { ...bad('field'), ok: true, about: Array.from({ length: 500 }, (_, i) => 'x' + i) }; for (let h = 0; h < 600; h += 4) at(f, h, long); assert.equal(f.sent.length, 1);
 });
 test('updates that stand still again are told again, and not more than once a week', () => {
   const f = fake(), exams = bad('exams'), run = (days, o, from = f.day ?? 0) => { for (let h = from * 24; h < (from + days) * 24; h += 4) at(f, h, o); f.day = from + days; return f.sent.length; };

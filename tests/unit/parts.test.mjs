@@ -4,7 +4,7 @@ const at = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), 
 test('every part of the tests runs in both workflows, and a part that says nothing counts as failed', () => {
   const sh = at('scripts/test.sh'), site = at('.github/workflows/site.yml'), parts = words(/PARTS="([^"]+)"/.exec(sh)[1]); assert.ok(parts.length > 3);
   for (const f of [site, at('.github/workflows/tests.yml')]) assert.deepEqual(words(/part: \[([^\]]+)\]/.exec(f)[1]), parts);
-  for (const p of parts) { assert.match(sh, new RegExp(`^    ${p}\\)`, 'm')); assert.ok(site.includes(`${p}: '\${{ steps.run.outputs.${p} }}'`), p); } assert.deepEqual(words(/for p in ([^;]+);/.exec(site)[1]), parts);
+  for (const p of parts) { assert.match(sh, new RegExp(`^    (?:\\w+\\|)*${p}(?:\\|\\w+)*\\)`, 'm')); assert.ok(site.includes(`${p}: '\${{ steps.run.outputs.${p} }}'`), p); } assert.deepEqual(words(/for p in ([^;]+);/.exec(site)[1]), parts);
 });
 test('every file of chaos tests belongs to a part', () => {
   const sh = at('scripts/test.sh'), helpers = ['server', 'world', 'events']; /* events: run by years */
