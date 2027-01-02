@@ -31,9 +31,9 @@ function termIn(line, ctx) {
   return named ? { term: null, rest: rest.replace(/\b(year|academic)\b/gi, ' ') } : null;
 }
 
-const GRADE = '(HP|H|LP|P|CR|NC|INC|TC|IP|[A-DF][+-]?|S|U|W|Honors|High Pass|Low Pass|Pass|Credit|Fail|Graded|Ungraded|In Progress|Withdrawn|Withdrew|Incomplete)', AFTER = '(?![\\w+.-])';
+const GRADE = '(HP|H|LP|P|CR|NC|INC|TC|IP|[A-DF][+-]?|S|U|W|Honors|High Pass|Low Pass|Pass|Credit|Fail|Graded|Ungraded|In Progress|WD|Failure|Withdrawn|Withdrew|Incomplete)', AFTER = '(?![\\w+.-])';
 // These grades earn no units.
-const NONE = [[/^(W|Withdrawn|Withdrew)$/i, 'Withdrawn'], [/^(F|Fail)$/i, 'Failed'], [/^NC$/i, 'No credit'], [/^(INC|Incomplete)$/i, 'Incomplete']];
+const NONE = [[/^(WD?|Withdrawn|Withdrew)$/i, 'Withdrawn'], [/^(F|Fail|Failure)$/i, 'Failed'], [/^NC$/i, 'No credit'], [/^(INC|Incomplete)$/i, 'Incomplete']];
 /** Cuts the code, the units and the grade out of a line: { num, sec, crn, subj, u, text, none: why it earned no units }. */
 function parts(line) {
   let grade; const out = {}, cut = (g) => { if (!/^(un)?graded$/i.test(g)) grade ??= g; }; let s = ` ${line.replace(/^\W*(?:LAWS?\s+|Law\t\s*)(?=[A-Z]|\d{1,3}\b)/, '').replace(/[\t|•·●▪*]+/g, '  ')} `.replace(/^\s*(?:[-–—]+|\d{1,2}[.)])\s+/, ' ').replace(/\bw\//gi, ' ');
@@ -43,7 +43,8 @@ function parts(line) {
   const units = /(?:^|[\s(,])(\d{1,2}(?:\.\d{1,3})|\d{1,2}(?=\s*(?:units?|credits?|cr|hrs?|hours?|u)\b))\s*(?:units?|credits?|cr\b|hrs?|hours?|u\b)?\)?/i;
   for (let m; (m = units.exec(s));) { if (out.u == null && +m[1] > 0 && +m[1] <= 16) out.u = +m[1]; s = s.replace(m[0], ' \u0001 '); } // \u0001 marks where the numbers stood: a grade is beside them
   s = s.replace(/\b(?:grade|mark)d?\s*[:=]\s*(\S+)/gi, (_, g) => { cut(g); return ' \u0001 '; }).replace(/(^|\s)\d\.\d+(?=\s)/g, ' \u0001 ');
-  for (let was; was !== s;) { was = s; s = s.replace(new RegExp(`(\\u0001[\\s,(\\[]*)${GRADE}${AFTER}[\\])]?`, 'i'), (_, a, g) => (cut(g), a)).replace(new RegExp(`([\\s,(:–-])${GRADE}${AFTER}[\\])]?(?=\\s*\\u0001)`), (_, a, g) => (cut(g), a)).replace(new RegExp(`[\\s,(\\[:–-]+${GRADE}[\\])]?[\\s\\u0001]*$`), (_, g) => (cut(g), ' ')); }
+  if (out.u == null) s = s.replace(/\s(\d{1,2})\s*$/, (m, n) => { if (+n > 0 && +n <= 12) { out.u = +n; return ' \u0001 '; } return m; });
+  for (let was; was !== s;) { was = s; s = s.replace(new RegExp(`(\\u0001[\\s,(\\[]*)${GRADE}${AFTER}(?!\\s+\\d{1,2}:)[\\])]?`, 'i'), (_, a, g) => (cut(g), a)).replace(new RegExp(`([\\s,(:–-])${GRADE}${AFTER}[\\])]?(?=\\s*\\u0001)`), (_, a, g) => (cut(g), a)).replace(new RegExp(`[\\s,(\\[:–-]+${GRADE}[\\])]?[\\s\\u0001]*$`), (m, g, at, all) => (/^\s+[WF]\s*$/.test(m) && /\b(M|Tu?|W|Th|Sec|Section)\.?$/.test(all.slice(0, at)) ? m : (cut(g), ' '))) /* a day of the week, or a section */; }
   s = s.replace(/(^|\s)(HP|H|LP|P|CR|[A-D][+-])(?=[\s)])/g, ' ').replace(/\s\d{1,2}\s*$/, (m) => { if (+m > 0 && +m <= 12 && out.u == null) { out.u = +m; return ' '; } return m; });
   out.none = NONE.find(([re]) => re.test(grade ?? ''))?.[1];
   out.text = s.replace(/\u0001/g, ' ').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;()–—-]+|[\s,:;(–—-]+$/g, '').replace(/\s\((?=\s)/g, '').trim(); if (!out.text && !out.num && /^\W*IP\W*$/.test(line)) out.text = 'IP'; return out; // Intellectual Property, not In Progress
@@ -109,7 +110,7 @@ export function readPaste(text, { D, search, term, terms, start = terms[0], firs
   const why = (t, p) => (p.subj && p.subj !== 'LAW' && p.subj !== 'LAWS' ? 'Not a Law School class' : !t ? 'Not in the catalog' : t.endsWith('02') ? 'Summer' : t === D.next ? `${termLabel(t)} goes on your schedule` : t > D.next ? 'A later term' : can(t) ? `Not listed in ${termLabel(t)}` : D.term.has(t) ? `${termLabel(t)} is outside your dates` : 'Before our records');
 
   for (let line of lines.slice(0, 400)) { if (left.length > (found.length ? 80 : 20)) break; // this is not a list of classes
-    const named = termIn(line, ctx); if (named) { if (named.term) { cur = named.term; transfer = false; } line = named.rest; if (!/[a-z]{3}/i.test(line)) continue; }
+    const named = termIn(line, ctx); if (named) { cur = named.term; transfer = false; line = named.rest; if (!/[a-z]{3}/i.test(line)) continue; }
     if (ELSEWHERE.test(line)) { transfer = outside = true; continue; } if (transfer) continue;
     if (NOISE.test(line.replace(/^\W+/, ''))) continue;
     const p = parts(line); if (!/[a-z]{2}/i.test(p.text)) { // the units or the grade of the line before

@@ -48,3 +48,18 @@ test('Schedule speaks of no term away, and of no move to a term that is over', a
 test('a professor who is listed for the coming term has not been away', async () => {
   const P = await lib('lib/planops.js'); for (const o of D.byTerm.get(N).filter((x) => x.prof.length === 1 && !x.hid)) assert.doesNotMatch(P.conflict(o.g, '202801', o.prof[0], D)?.short ?? '', /has not taught it in a spring/, o.title);
 });
+test('the first term is the school’s until it is over, also with a class that the student added', async () => {
+  const { setClock } = await lib('lib/format.js'), on = (d) => { setClock(0, true); setClock(Date.parse(d + 'T17:00:00Z'), true); }, off = D.byTerm.get('202603'), x = off.find((o) => o.req.includes('first') && !o.hid), c = core(); c.offerings = c.offerings.filter((o) => o.t <= '202603'); c.terms = c.terms.filter((t) => t.code <= '202603'); c.next = '202603';
+  const F = indexCore(c), all = (plan) => audit({ ...S.blank(), profile: { start: '202603', grad: '202901', joint: false }, plan }, F).items.find((i) => i.id === 'units'); on('2026-08-01');
+  const none = all({}), one = all({ 202603: [{ g: x.g, crn: x.crn }] }); assert.ok(none.have + none.planned > 10); assert.equal(one.have + one.planned, none.have + none.planned); on('2027-01-01');
+});
+test('one question that is open holds no more units than the classes it asks about', async () => {
+  const o = D.byTerm.get('202603').find((x) => !x.pair && !x.yl && !x.hid && x.u === 3 && !x.u2), full = (t, n) => ({ [t]: [...Array(n)].map((_, i) => ({ g: null, custom: `Class ${i}`, u: 4, kind: 'class' })) });
+  const st = me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { ...full('202501', 4), ...full('202503', 3), ...full('202601', 3), ...full('202701', 3) }, sched: { 202603: { ...sched(o.crn), g: { [o.crn]: o.g } } } }), h = audit(st, D).headline; assert.match(h.text, /^Fall 2026 is not confirmed\. Even .* you would be \d+ units? short\.$/); assert.equal(h.tone, 'warn');
+});
+test('a class that goes on for those who began, and a clinic that chose before bidding, need no step on the schedule', async () => {
+  const { seatStep } = await lib('lib/bids.js'), o = { t: N, crn: '1', g: 'x', en: 'clinic', yl: 1, title: 'X Clinic' }, E = { next: N, group: new Map([['x', { id: 'x', yl: { from: 'fall' }, off: [] }]]), offering: new Map(), byTerm: new Map(), groups: [] };
+  assert.equal(seatStep(o, 'bidding', undefined, 'Application', '', E), ''); assert.equal(seatStep({ ...o, yl: 0 }, 'bidding', undefined, 'Application', '', E), 'Send an application');
+  assert.equal(seatStep({ ...o, yl: 0 }, 'bidding', undefined, 'Application', 'Selection takes place before limited-enrollment course bidding.'), '');
+});
+test('“and” before a number of units is no range', () => { const n = s.offerings(N, 'no exam and 2 units'); assert.ok(n.length > 3); assert.ok(n.every((o) => o.u <= 2 && (o.u2 || o.u) >= 2)); assert.ok(s.offerings(N, 'between 2 and 3 units').length < 20); });

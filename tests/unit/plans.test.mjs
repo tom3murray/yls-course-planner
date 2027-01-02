@@ -50,3 +50,8 @@ test('a change is offered for undoing only while that leads back to where the st
   assert.equal(U.wordsFor(one.was, one.now, D), 'Moved Evidence to Spring 2028'); const two = step(move('202801', '202703')); assert.equal(U.without(one, now()), null, 'moved again since: it would stand in two terms'); assert.equal(U.standing([one, two], now()).length, 2, 'one after the other both can go');
   S.update('plan', (s) => { s.plan['202703'] = []; }); assert.equal(U.standing([one, two], now()).length, 0);
 });
+
+test('once a term is the coming one, a class that only another version had planned for it waits in "Want to take"', () => {
+  const ev = D.byTerm.get(N).find((o) => o.g === 'evidence'); begin({ sched: { [N]: { active: 0, list: [{ name: 'A', picks: [tax.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } }, plans: { active: 0, list: [{ id: 'a', name: 'My plan', plan: { [N]: [{ g: TAX, crn: tax.crn, live: 1 }] } }, { id: 'b', name: 'Plan B', plan: { [N]: [{ g: 'evidence', crn: ev.crn }, { g: TAX, crn: tax.crn }] } }] } });
+  V.setActivePlan(1); assert.ok(room().includes('evidence'), JSON.stringify(room())); assert.ok(!room().includes(TAX)); V.setActivePlan(0); assert.ok(!room().includes('evidence'));
+});

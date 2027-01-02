@@ -78,7 +78,7 @@ export function classesOf({ term, crns, ids = {} }, D) {
 /** What the sender chose for a class (units, the paper), under the number that it has now. */
 export const chosenNow = (data, D) => { const now = (c) => D.offering.get(`${data.term}-${c}`)?.crn ?? c; return { ...data, ...(data.paper && { paper: data.paper.map(now) }), ...(data.units && { units: Object.fromEntries(Object.entries(data.units).map(([c, u]) => [now(c), u])) }) }; };
 function schedule(el, { D, store: own_, data, link, mark }) {
-  const { term, crns } = data, L = termLabel(term), over = term < D.next, ended = P.isOver(term, D); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
+  const { term, crns } = data, L = termLabel(term), over = term < D.next || termOver(term), ended = P.isOver(term, D); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
   const { list, lost, names } = classesOf(data, D);
   data = chosenNow(data, D);
   const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
@@ -103,7 +103,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, paper: data.paper, look: preview, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (preview) lookOnly(table); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
   const head = h('div.next-acts'), bare = !store.schedOf(term).list.some((x) => x.picks.length);
   const lines = (l) => asLines(l, D).map((o) => (l.some((y) => y !== o && otherHalf(o, D) === y) ? wholeOf(o, D) : o)); // a clinic with its fieldwork is one class
-  const same = () => store.schedOf(term).list.findIndex((x) => key(x.picks) === this_);
+  const same = () => { const mark = store.get().bids[term]?.status ?? {}, all = key(list.map((o) => o.crn).filter((c) => mark[c] !== 'out')); return store.schedOf(term).list.findIndex((x) => x.picks.length && key(x.picks) === all); };
   const twin = same() >= 0; // the reader has just these classes: their own link, or a copy of it
   function drawActs() { // once it is among the student's own schedules, the way there takes the place of the copy
     const own = store.schedOf(term).list.some((x) => x.picks.length), vs = rival() >= 0 && h('button.btn', { type: 'button', onClick: compare }, 'Compare'), at = same(), had = head.contains(document.activeElement), some = taken && list.some((o) => store.picksOf(term).includes(o.crn));
@@ -238,7 +238,7 @@ function plan(el, { D, store: own_, data, mark }) {
     h('p', data.name && `“${data.name}”. `, data.start && `${termLabel(data.start)} to ${termLabel(data.grad ?? terms.at(-1) ?? data.start)}. `, data.profile?.transfer && 'Transfer student. ', data.profile?.joint && 'Joint degree. ', asOf(data) || 'A copy to read, as it was when it was shared.'),
     fresh && h('p.shared-what.no-print', SITE, canCopy && tells),
     h('div.row.shared-actions.no-print', copyBtn, view, printBtn()),
-    (terms[0] < next || !canCopy) && h('p.small.muted.no-print', canCopy ? 'Terms that have begun are not copied.' : any ? 'Your plan already has all of these.' : 'These terms have begun, so this plan can be read but not copied.'),
+    !canCopy && h('p.small.muted.no-print', any ? 'Your plan already has all of these.' : 'These terms have begun, so this plan can be read but not copied.'),
     h('div.shared-plan', reqs && reqs.el, board), sheet,
     sizesNote(D) && h('p.small.muted', sizesNote(D)),
     ((l) => l.length > 0 && h('p.small.muted', `Also on their list, but no longer in the catalog: ${andList(l.map((e) => P.titleOf(e, D)))}.`))((data.room ?? []).filter((e) => e.g && !D.group.has(e.g))),

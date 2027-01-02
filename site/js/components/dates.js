@@ -21,7 +21,7 @@ export function saveDates({ D, store }, { visits, ...p }) {
   const gone = [...(p.away ?? []).filter((t) => !store.isAway(store.get(), t)), ...new_].filter((t) => t > D.next), leave = (s) => {
     for (const t of over) edit(s, t, D, (l) => { l.splice(0, l.length, ...l.filter((e) => e.kind !== 'visit')); });
     for (const t of over) if (t < D.next) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) if (x?.[t]) { x[t] = x[t].filter((e) => e.kind !== 'visit'); if (!x[t].length) delete x[t]; } // also where it is still a question
-    for (const t of gone) for (const e of [...(s.plan[t] ?? [])].filter((x) => !x.g || P.startOf(s, x.g, t, D) !== D.next)) { /* the second term of a course that starts next semester stays, with the warning that one is away */ if (store.isAway(s, t)) s.plan[t] = s.plan[t].filter((x) => x !== e); else edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
+    for (const t of gone) for (const e of [...(s.plan[t] ?? [])].filter((x) => !x.g || P.startOf(s, x.g, t, D) !== D.next)) { /* the second term of a course that starts next semester stays, with the warning that one is away */ if (store.isAway(s, t)) s.plan[t] = s.plan[t].filter((x) => x !== e); else edit(s, t, D, (l) => { l.splice(l.findIndex((x) => (e.g ? x.g === e.g : x.custom === e.custom)), 1); }); if (e.custom !== UNDECIDED) P.editRoom(s, D, (l) => { const { crn, live, from, start, ...x } = e; if (!x.g || !l.some((y) => y.g === x.g)) P.putIn(l, x, D.group.get(x.g)?.yl?.from ?? P.termSeason(t)); }); } // what stood in a term that is now away waits in "Want to take"
     for (const t of new_) edit(s, t, D, (l) => { l.push({ g: null, custom: P.KINDS.visit, u: RULES.min, kind: 'visit' }); });
   }, change = (s) => {
     keepDates(s); const first = s.profile.start; // the other versions of the plan keep their own
@@ -35,7 +35,7 @@ export function saveDates({ D, store }, { visits, ...p }) {
     if (first && first !== p.start || was !== !!p.transfer) moveDates(s, was !== !!p.transfer ? null : (t) => { let n = at(p.start) - at(first); for (; n > 0; n--) t = P.addTerms(t, 1); for (; n < 0; n++) t = lastTerm(t); return t; });
     // A transfer student took the first-term courses elsewhere: they count through the units YLS accepted, not twice.
     if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.assignedEver().has(e.g) && !(t === old && !e.crn && P.requiredOf(old).includes(e.g))); if (!x[t].length) delete x[t]; }
-    if (!p.transfer && firstOf(p.start) && !stillListing(p.start) && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
+    if (!p.transfer && firstOf(p.start) && !stillListing(p.start)) for (const x of new Set([s.plan, ...s.plans.list.map((l) => l.plan)])) if (x && !x[p.start]?.length) x[p.start] = P.prefill(D, p.start, x);
   };
   return store.update('dates', change);
 }

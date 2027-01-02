@@ -145,7 +145,7 @@ export function openPlan(g, { D, store, extra }) {
   // A choice applies at once and the sheet stays open, so that it can be compared with the next one. What was done is said when it closes, with an Undo for all of it.
   const done = (undo) => { undos.push(undo); draw(); announce(`Saved. ${standing(g, ctx, openTerms()).text}`); };
   const put = (t, crn) => {
-    const at = planned(g.id, { D, store }).terms; if (at.length === 1 && at[0] === t && (!crn || N.entriesOf(S(), t, D).some((e) => e.g === g.id && e.crn === crn))) return; // it is there already
+    const at = planned(g.id, { D, store }).terms; if (at[0] === t && (!crn || N.entriesOf(S(), t, D).some((e) => e.g === g.id && e.crn === crn))) return; // it is there already
     if (at.length > 1 && at.includes(t) && !crn && !D.group.get(g.id)?.yl) return; // it stands in several terms, and the one pressed is among them
     done(store.update('plan', P.together(D, (s) => {
       const own = noted(s), was = without(s); if (was) Object.assign(own, was); N.edit(s, t, D, (l) => { l.push({ ...own, ...P.makeEntry(g.id, t, D), ...(crn && { crn }), start: 1 }); });

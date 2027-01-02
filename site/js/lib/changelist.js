@@ -60,5 +60,6 @@ export function quiet(all, until = '') {
 /** Everyone else's changes in one line: "1 canceled, 2 new, 5 changes of professor". */
 export function inShort(l) {
   const of = { removed: () => 'canceled', added: () => 'added', meets: () => 'moved to another time', prof: (k) => (k > 1 ? 'changes of professor' : 'change of professor'), work: (k) => (k > 1 ? 'changes of exam or paper' : 'change of exam or paper'), units: () => 'with other units', enroll: () => 'with another way to enroll', other: (k) => (k > 1 ? 'other details' : 'other detail'), desc: (k) => (k > 1 ? 'new descriptions' : 'new description') };
-  return KINDS.map(([k]) => [k, l.filter((e) => (e.field === 'desc' ? 'desc' : kindOf(e)) === k).length]).filter(([, c]) => c).map(([k, c]) => `${c} ${of[k](c)}`).join(', ');
+  const many = (e) => (e.field === 'term' && e.kind === 'added' ? e.crns?.length ?? (parseInt(e.now, 10) || 1) : 1); // "45 more sections" are one entry
+  return KINDS.map(([k]) => [k, l.filter((e) => (e.field === 'desc' ? 'desc' : kindOf(e)) === k).reduce((n, e) => n + many(e), 0)]).filter(([, c]) => c).map(([k, c]) => `${c} ${of[k](c)}`).join(', ');
 }

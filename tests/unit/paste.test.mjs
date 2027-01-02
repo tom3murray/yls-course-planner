@@ -53,3 +53,8 @@ test('a class without credit is not taken, and a line without a code is not lost
   const c = read('Fall 2025\nLAW\n20448\nFederal Courts\n4.00\nW\nLAW\n20307\nFamily Law\n3.00\nP\nSupervised Research\n2.00\nCR'); assert.deepEqual(got(c), ['202503 family-law']); assert.equal(c.found[0].u, 3); assert.deepEqual(c.left.map((x) => `${x.text}: ${x.why}`), ['Federal Courts: Withdrawn', 'Supervised Research: Not listed in Fall 2025']);
   assert.deepEqual(got(read('Spring 2025\nEvidence - W\nIP, 4 units, Credit/Fail')), ['202501 intellectual-property']); assert.deepEqual(got(read('Spring 2025\nLAW 21277 Evidence 4.00 Graded H\nLAW 21277 Evidence 4.00 Credit Fail')), ['202501 evidence']);
 });
+
+test('a grade counts only beside the units, a dash or a word such as "grade"; a day or a section letter is no grade', () => {
+  for (const l of ['Evidence M W', 'Evidence 4 units W 2:10-4:00', 'Evidence Section F']) assert.deepEqual(got(read('Spring 2025\n' + l)).map((x) => x.split(' ').slice(0, 2).join(' ')), ['202501 evidence'], l);
+  for (const l of ['Evidence W 3', 'LAW 21277 Evidence F 4', 'Evidence 4.00 WD', 'Evidence 4.00 W']) { const r = read('Spring 2025\n' + l); assert.deepEqual(got(r), [], l); assert.equal(r.left.length, 1, l); }
+});

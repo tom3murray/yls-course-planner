@@ -27,7 +27,7 @@ function setWant(s, { interest = {}, room, season } = {}) {
 // Another plan's classes for next semester must not pour into the one schedule.
 function align(s) {
   const t = catalog()?.next, l = t && s.plan[t]; if (!l || over(s, t) || !picksOf(t, undefined, s).length) return;
-  for (const e of l) if (e.g) { const secs = catalog().group.get(e.g)?.off.filter((o) => o.t === t) ?? [], crn = e.crn ?? (secs.length === 1 ? secs[0].crn : null); if (crn) { e.crn = crn; e.live = 1; } }
+  for (const e of l) if (e.g) { const secs = catalog().group.get(e.g)?.off.filter((o) => o.t === t) ?? [], crn = e.crn ?? (secs.length === 1 ? secs[0].crn : null); if (!crn) continue; if (!e.live && !picksOf(t, undefined, s).includes(crn)) s.interest[gidOf(e.g)] ??= 'want'; /* only planned: it waits in "Want to take" */ e.crn = crn; e.live = 1; }
 }
 function bring(s, i) { // puts plan i on screen
   const was = s.plan, x = s.plans.list[i], next = catalog()?.next; s.plans.active = i; s.plan = x.plan;

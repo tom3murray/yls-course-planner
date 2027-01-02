@@ -21,7 +21,7 @@ export function seats(ctx, { heading, says }) {
   }
   const back = (fn, said) => { act(fn, said); if (!missed.contains(document.activeElement)) (missed.querySelector('button,a') ?? heading).focus({ preventScroll: true }); };
   const ask = (o) => {
-    const said = marks()[o.crn], open = !said && stillOpen(o, textOf(o)); if (open || (late && said !== 'wait')) return ''; const text = seatStep(o, id, said, enrollHow(o), textOf(o)); // the line under the name says already whom to ask, or by when to apply
+    const said = marks()[o.crn], open = !said && stillOpen(o, textOf(o)); if (open || (late && said !== 'wait')) return ''; const text = seatStep(o, id, said, enrollHow(o), textOf(o), D); // the line under the name says already whom to ask, or by when to apply
     return /^See/.test(text) ? h('a', { href: catalogURL(o, D), target: '_blank', rel: 'noopener', 'aria-label': `${text}: ${o.title}, on YLS:Courses` }, text) : text;
   };
   return {

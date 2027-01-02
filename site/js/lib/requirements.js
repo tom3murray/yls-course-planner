@@ -232,7 +232,7 @@ export function audit(state, D) {
   // Older classes had other first-term courses. An older version of the plan filled in today's five for everyone.
   const C = cohort(transfer ? null : start, D), firstOnes = start && !transfer ? effectiveTerm(state, start, D).entries : [], stale = !transfer && wrongFirst(start, firstOnes);
   // First-term courses are fixed, so credit them when the student has not listed them. Transfers took theirs at another school.
-  const assumed = !!start && !transfer && !isAway(state, start) && (!byTerm.get(start)?.length || (stale && C.other === 'torts'));
+  const assumed = !!start && !transfer && !isAway(state, start) && (!byTerm.get(start)?.length || (stale && C.other === 'torts') || (!termOver(start) && sum(byTerm.get(start)) < C.first)); // until that term is over, the school's choice stands for it, whatever the student has added
   if (assumed) byTerm.set(start, [{ term: start, title: 'First-term required courses', u: C.first, hi: C.first, kind: 'class', req: [], gm: 3, assumed: true }]);
   // Fall 2024, and the student has not said yet which of the two it was: its units still count.
   else if (firstOnes.length && !stale && asksEither(start, firstOnes) && sum(byTerm.get(start)) + firstOf(start).u <= C.first) byTerm.get(start).push({ term: start, title: 'Criminal Law or Torts', u: firstOf(start).u, hi: firstOf(start).u, kind: 'class', req: ['first'], gm: 3 });
@@ -447,7 +447,7 @@ export function audit(state, D) {
     ...added.filter((x) => !x.titles).map((x) => ({ title: x.title, text: `${x.text} This is new for your class, and this site cannot check it. Ask the registrar what counts.`, url: x.source, fresh: true })),
   ].filter(Boolean);
   const open = blank.length > 0 && blank.every((t) => askedIn(state, t, D).length); // all that is missing is an answer
-  return { items, terms, blank, open, notes, headline: finalWord({ items, terms, all, res, next, byTerm, blank, open, start, transfer, second: second && !covered(second) ? second : null, seats: res.at(-1) === next ? unsure(state, D) : [] }) };
+  return { items, terms, blank, open, notes, headline: finalWord({ may: sum(blank, (t) => { const l = askedIn(state, t, D); return l.length ? sum(l, (e) => unitsOf(e, t, D).max) : R.max; }), items, terms, all, res, next, byTerm, blank, open, start, transfer, second: second && !covered(second) ? second : null, seats: res.at(-1) === next ? unsure(state, D) : [] }) };
 }
 
 /** THE ONE ANSWER to "how many graded units do I still have to add?". i: the graded units of audit(). Units whose grading is not known yet count as graded here, as in "9 credit/fail left", so the two always make up what is still to come. */
@@ -456,15 +456,15 @@ export const gradedGap = (i) => (i?.status !== 'short' || i.unknown ? 0 : Math.m
 export const unitsToCome = (gap, graded) => (gap > 0 ? `${more(gap)}${!graded ? '' : graded >= gap ? `${graded > gap ? `, and ${graded} graded` : gap === 1 ? ', graded' : ', all graded'}` : ` (at least ${graded} graded)`}` : graded > 0 ? `${graded} more graded ${graded === 1 ? 'unit' : 'units'}` : '');
 // What still blocks graduation, in one plain line, for a student with one or two terms left. Null for everyone else.
 const SHORT_NAME = { crim: 'Criminal Law and Administration', torts: 'Torts and Regulation', pr: 'a professional responsibility course', saw: 'the Supervised Analytic Writing paper', sp: 'the Substantial Paper', ccc: 'the second cross-cultural experience' };
-function finalWord({ items, terms, all, res, next, byTerm, blank, open, start, transfer, second, seats }) { const said = open ? 'confirmed' : 'entered';
+function finalWord({ may /* the most units that the terms in blank can hold */, items, terms, all, res, next, byTerm, blank, open, start, transfer, second, seats }) { const said = open ? 'confirmed' : 'entered';
   const left = res.filter((t) => t >= next && !addOver(t)), it = (id) => items.find((i) => i.id === id), gap = (id) => { const x = it(id); if (id === 'graded') return gradedGap(x); return x?.status === 'short' && !x.unknown ? x.need - x.have - x.planned : 0; };
   const old = noVerdict(start), units = (t) => sum(byTerm.get(t) ?? []), most = (t) => sum(byTerm.get(t) ?? [], (x) => x.hi), wd = it('writingdeadline');
   const g2 = second && (second < next || termOver(second)) && !blank.includes(second) && gap('graded2') ? ` ${termLabel(second)} shows ${it('graded2').have} graded units, and the rule is ${R.graded2}. Add what is missing, or ask the registrar.` : '';
   const need = gap('exp') + (gap('pr') && R.pr) + (gap('saw') && R.saw) + (gap('sp') && R.sp) + (gap('crim') && 3) + (gap('torts') && 3) + (gap('ccc') && 2);
   if (blank.length) { // a verdict on what is there, for a student who has not entered every finished term: could full terms still close every gap?
     const missing = and(blank.map(termLabel)); if (!res.some((t) => t < next && (transfer || t !== start) && !blank.includes(t))) return { tone: 'warn', text: `${open ? 'Confirm' : 'Add'} ${blank.every((t) => termOver(t)) ? 'what you took' : 'your classes'} in ${missing} to see where you stand.` };
-    const lack = Math.max(gap('units'), gap('classroom'), gap('graded'), gap('afterfirst'), need) - R.max * blank.length - left.reduce((n, t) => n + Math.max(0, R.max - units(t)), 0);
-    if (lack > 0) return { tone: 'warn', text: `Even with ${R.max} units in every open term, you would be ${un(lack)} short. ${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` };
+    const lack = Math.max(gap('units'), gap('classroom'), gap('graded'), gap('afterfirst'), need) - may - left.reduce((n, t) => n + Math.max(0, R.max - units(t)), 0);
+    if (lack > 0) return { tone: 'warn', text: `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}. Even ${left.length ? `with ${R.max} units in every open term` : 'so'}, you would be ${un(lack)} short.` };
     if (g2) return { tone: 'warn', text: `${g2.trim()} ${missing} ${blank.length > 1 ? 'are' : 'is'} also not ${said}.` };
     if (wd?.status === 'short' && (wd.end || wd.passed)) return { tone: 'warn', text: `${old ? `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` : `On track for units so far, with ${missing} not ${said} yet.`} ${wd.end ? `Your first paper comes after its deadline, ${wd.due}, unless you add an earlier one.` : 'Mark your first paper too.'}` };
     return old ? { tone: 'warn', text: `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` } : { tone: 'ok', text: `On track so far, with ${missing} not ${said} yet.` };
@@ -481,7 +481,7 @@ function finalWord({ items, terms, all, res, next, byTerm, blank, open, start, t
   const thin = res.filter((t) => t >= next && !termOver(t) && t !== start && units(t) < R.min), says = (t) => `${termLabel(t)} has ${units(t) < most(t) ? `${units(t)} to ${un(most(t))}` : un(units(t))}`; // every term needs 12, also the last
   if (!miss.length && old) { const text = `${thin.length ? `${and(thin.map(says))}. Every term needs at least ${R.min}, including the last.` : ''}${broken}${g2}${late}${ask}${shaky}`.trim(); return text ? { tone: 'warn', text } : null; } // what these rules ask is there, but they may not be this student's rules
   if (!miss.length) return broken || late || ask || g2 || thin.length || shaky ? { tone: 'warn', text: `Your courses cover the degree by ${last}${thin.length ? `, but ${and(thin.map(says))}. Every term needs at least ${R.min}, including the last` : ''}.${broken}${g2}${late}${ask}${shaky}` } : { tone: 'ok', text: termOver(res.at(-1)) ? `Your courses cover the degree.` : `Nothing blocks graduation in ${last}, as long as you finish what is planned and leave no work incomplete.` };
-  if (!left.length) return { tone: 'warn', text: termOver(res.at(-1)) ? `Your last term, ${last}, is over, but this still shows ${and(miss)} missing. Check your graduation term, or add what you took.${tied}` : `You are in your last term, ${last}, and this still shows ${and(miss)} missing. Ask the registrar, or add what you are taking.${tied}` };
+  if (!left.length) return { tone: 'warn', text: termOver(res.at(-1)) ? `Your last term, ${last}, is over, but this still shows ${and(miss)} missing. Check your graduation term, or add what you took.${tied}` : `You are in your last term, ${last}, and this still shows ${and(miss)} missing. Ask the registrar, or add what you are taking.${tied}${shaky}` };
   // Room: up to 16 units a term. A full term can still take a requirement when a class in it is replaced, but it adds no units.
   const here = left.map((t) => byTerm.get(t) ?? []), space = (f) => here.reduce((n, l) => n + Math.max(0, R.max - sum(l, f)), 0), room = space((x) => x.u), tight = space((x) => x.hi), slots = here.flat().filter((x) => x.open).reduce((n, x) => n + x.u, 0);
   const vary = [...byTerm.values()].flat().filter((x) => x.term < next && !x.again && x.hi > x.u), spare = sum(vary, (x) => x.hi - x.u); // finished classes whose units the student has not chosen yet

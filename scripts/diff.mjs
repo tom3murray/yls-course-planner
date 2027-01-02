@@ -65,7 +65,7 @@ export function diffTerm(prev, next, at) {
   const fresh = next.courses.filter((c) => listed(c) && !old.has(c.crn) && !(Array.isArray(c.was) && c.was.some((n) => old.has(n))));
   // A term filling up is one piece of news, not a hundred.
   const filling = fresh.length > 30 && fresh.length > size * 0.4;
-  if (filling) out.push({ at, t, crn: null, g: null, title: `${next.label || termLabel(t)}: more courses are now listed`, kind: 'added', field: 'term', was: null, now: `${fresh.length} more sections` });
+  if (filling) out.push({ at, t, crn: null, g: null, title: `${next.label || termLabel(t)}: more courses are now listed`, kind: 'added', field: 'term', was: null, now: `${fresh.length} more sections`, crns: fresh.map((c) => c.crn) }); // the site looks for the student's own among them
   const unread = (c, o, w) => c.odd?.includes?.(w) && !o.odd?.includes?.(w); // that we cannot read a fact any more is no news from the catalog
   const moved = next.courses.filter((c) => listed(c) && !old.has(c.crn) && Array.isArray(c.was) && c.was.some((n) => old.has(n))), many = moved.length > 30; if (many) out.push({ at, t, crn: null, g: null, title: `${next.label || termLabel(t)}: classes have new numbers`, kind: 'changed', field: 'term', was: null, now: `${moved.length} classes` });
   for (const c of next.courses.filter(listed)) {

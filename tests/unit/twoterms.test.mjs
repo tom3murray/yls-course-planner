@@ -44,3 +44,8 @@ test('what is said about a removed or a standing yearlong course names both term
   start(); set([crn(MEDIA)]); for (const t of [T, F7]) assert.equal(removedText('Media', MEDIA, t, D, t === T && 'my schedule'), 'Removed Media from my schedule, and its second term, Fall 2027, from your plan.');
   assert.equal(spanWords({ start: T, end: F7 }, D, 'my schedule'), 'Spring 2027, on my schedule, and Fall 2027'); assert.equal(spanWords({ start: S8 }, D), 'Spring 2028');
 });
+
+test('the second term of a clinic that began last term brings no third one', () => {
+  start({ 202603: [{ g: MEDIA }] }, { start: '202503', grad: '202801' }); set([crn(MEDIA)]); assert.deepEqual(at(MEDIA), []);
+  start({}, { start: '202503', grad: '202801' }); set([crn(MEDIA)]); assert.deepEqual(at(MEDIA), [F7], 'one that begins now has its second term');
+});

@@ -228,7 +228,7 @@ test('a verdict comes before every past term is entered', onDay('2027-01-01', ()
   assert.match(line({ 202501: full, 202503: others, 202603: [...others, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, about August 1, 2026, unless/);
   assert.equal(line({ 202501: full, 202503: others, 202603: others }).text, 'On track for units so far, with Spring 2026 not entered yet. Mark your first paper too.');
   const young = on({ 202601: full }, { start: '202503' }).headline; assert.deepEqual(young, { tone: 'ok', text: 'On track so far, with Fall 2026 not entered yet.' });
-  assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /Even with 16 units in every open term, you would be \d+ units short\. Fall 2026 is not entered/);
+  assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /^Fall 2026 is not entered\. Even with 16 units in every open term, you would be \d+ units short\.$/);
   assert.match(line({}).text, /^Add what you took/);
 }));
 
