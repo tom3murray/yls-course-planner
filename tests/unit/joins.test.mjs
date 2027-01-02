@@ -53,11 +53,33 @@ test('a course divided in two, two merged into one, a track, and a seminar besid
 test('a canceled class does not count as listed', () => {
   assert.equal(run([term('202801', c('Art Law', '21001', 'art')), term('202901', c('Art Law', '21001', 'art', { status: 1 }), c('Law of Museums', '21001', 'art'))]).joined.length, 1);
 });
+test('a name that comes back after one term with its own number and professor does not take the history apart', () => {
+  const short = (t, o) => term(t, c('Public Law Workshop', '20378', 'public', o), filler()), long = term('203003', c('Public Law Workshop: Algorithmic Governance, Antarctic Claims and Other Matters of Concern', '20378', 'public'), filler());
+  const first = run([short('202903'), long]); assert.equal(first.joined.length, 1);
+  const empty = run([short('202903'), long, short('203103', { desc: '' })], first.map); assert.deepEqual(empty.parted, []); assert.deepEqual(empty.map, first.map);
+  const other = { num: '21378', desc: text('public', 30) }, seasons = [short('202903', other), short('203001'), term('203101', { ...long.courses[0] }, filler())], two = run(seasons); assert.equal(two.joined.length, 1);
+  assert.deepEqual(run([...seasons, short('203103', other)], two.map).parted, [], 'the class of its other season, with a number and a text of its own');
+  assert.equal(run([short('202903'), long, short('203103', { desc: '', instructors: 'New Person' })], first.map).parted.length, 1, 'other professors: another course');
+});
 test('chains, a name that comes back, and terms read late', () => {
   const a = term('202801', c('Art Law', '21001', 'art')), b = term('202901', c('Law of Museums', '21001', 'art')), d = term('203001', c('Museums and Galleries', '21001', 'art')), back = term('203101', c('Art Law', '21001', 'art'));
   const r = run([a, b, d, back]); assert.equal(r.joined.length, 2); assert.deepEqual(r.map, { 'art-law': 'museums-and-galleries', 'law-of-museums': 'museums-and-galleries' });
   const late = run([a, d]); assert.deepEqual(late.joined, [['art-law', 'museums-and-galleries']]); const all = run([d, a, b], late.map);
   setAutoAliases(all.map); assert.equal(new Set(['Art Law', 'Law of Museums', 'Museums and Galleries'].map((x) => groupId(x))).size, 1); setAutoAliases({});
+});
+test('a name that has come back is its own again: a later professor does not take it apart', () => {
+  const tax = (t, o, title = 'Partnership Taxation') => term(t, c(title, '21582', 'tax', o), filler()), raws = [tax('202603', { num: '20582' }), tax('202801'), tax('202901', {}, 'Partnership Taxation: Algorithmic Governance and Other Matters'), tax('203001'), tax('203101', { instructors: 'New Person' })];
+  const r = run(raws); assert.equal(r.joined.length, 1); for (const o of [{ num: '20582', instructors: 'Third Person' }, { num: '29999', instructors: 'Third Person' }]) assert.deepEqual(run([...raws, tax('203203', o)], structuredClone(r.map)).parted, []);
+  assert.deepEqual(run([...raws.slice(0, 3), tax('203203', { num: '20582', instructors: 'Third Person' })], structuredClone(r.map)).parted, [], 'and it may come back under a new professor, with its number and its text');
+});
+test('a school that offers less from year to year still has full terms, so a rename is found at once', () => {
+  const size = (t, n, title) => term(t, c(title, '21001', 'art'), ...Array.from({ length: n }, (_, i) => c(`Course ${'abcdefghijklmnopqrstuvwxyz'[i]} of its own`, String(22000 + i), `own${i}`, { instructors: `Person ${i}` }))), before = [26, 26, 25, 25, 24, 22, 20, 19, 18].map((n, i) => size(`${2025 + i}03`, n, 'Art Law'));
+  assert.deepEqual(run([...before, size('203403', 16, 'Law of Museums')]).joined, [['art-law', 'law-of-museums']]); assert.deepEqual(run([...before, size('203403', 9, 'Law of Museums')]).joined, [], 'half of a term is not a full one');
+});
+test('a course renamed by hand, and later by itself, stays one in the next run', () => {
+  const justice = (t, title, o) => term(t, c(title, '21116', 'justice', o), filler()), RULE = 'Department of Justice, the President, and the Rule of Law';
+  const raws = [justice('202401', 'The Department of Justice', { desc: text('older') }), justice('202403', RULE, { num: '20116' }), justice('202601', RULE), justice('202801', 'Law of the Executive Branch')], r = run(raws);
+  assert.deepEqual(r.joined, [['department-of-justice-the-president-and-the-rule-of-law', 'law-of-the-executive-branch']]); const next = run(raws, r.map); assert.deepEqual([next.joined, next.parted], [[], []]);
 });
 test('two names side by side in one term undo an automatic join for good, and never one made by hand', () => {
   const a = term('202801', c('Art Law', '21001', 'art')), b = term('202901', c('Law of Museums', '21001', 'art')), r = run([a, b]); assert.equal(r.joined.length, 1);

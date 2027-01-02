@@ -1,7 +1,7 @@
 // Tells an open page when a newer course list or a newer version of the site is out. app.js loads it once the page is up, or when the worker has news.
 // A page left open compares the coming term with the server itself: private windows have no worker, and on a first visit the worker does not know the page's list.
 import { h, announce } from './dom.js';
-import { D, loadJSON } from './data.js';
+import { D, askTime, loadJSON } from './data.js';
 import { yaleDay } from './format.js';
 
 /** What the server lists for the coming term at this moment: Map(crn -> title), null where that is another term by now. A page left open asks before it calls a class gone. */
@@ -24,6 +24,7 @@ export function watch({ sw, inUse, renew, redraw }) {
   const look = async () => {
     if (document.visibilityState !== 'visible' || Math.abs(Date.now() - checked) < 15 * 60e3) return;
     checked = Date.now(); sw?.controller?.postMessage({ type: 'check' });
+    await askTime(); // the clock may have been put right while the page was open
     try { const now = await loadJSON('next.json?now'); if (D && now.builtAt !== D.builtAt) await news(facts(now) === facts(D) ? 'checked' : 'data', now.next === D.next ? 'data' : now.next); } catch (e) { console.warn(e); } // offline: next time
   };
   // A page left open over night says what was true yesterday, such as "until January 26". It is drawn again, but not under an open window or while something is typed.

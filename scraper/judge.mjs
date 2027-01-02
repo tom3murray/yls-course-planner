@@ -193,7 +193,7 @@ function one(rows, was, past, L, found) {
       const changed = rows.filter((c) => mine(c) && other(c)), again = (c) => f === 'reqs' && !vals(was(c)).length && vals(past.get(key(c.title))).includes(v), turned = stored.filter((c) => mine(c) && other(c) && !again(c) && !(f === 'honors' && v === 1 && c.curbed && was(c).honors === 2 && settled) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open, and so is a label that the course had last year, in a term that is being filled in
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...new Set([...turned, ...filled, ...rows.filter((c) => !was(c) && mine(c))])], turned.map((c) => c.crn), 'part'); break; }
-      if (f === 'reqs' && !used.has(v) && !negates(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once
+      if (f === 'reqs' && used.size > 0 && !used.has(v) && !negates(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once. Where no class of the term had any, the labels have only now been filled in, and are read as in a new term
       if (used.has(v) && turned.length >= L.same) { found(f, v, [...new Set([...turned, ...filled])], turned.map((c) => c.crn), 'few'); break; }
     }
   }

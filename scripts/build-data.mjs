@@ -76,7 +76,7 @@ for (const r of raws) {
   // With exams a month away, a class without a date is no longer one whose date may still come. And dates of this term that were not read for a week are old.
   const [examFrom, examTo] = examDays(r.term, calendar), near = yale <= examTo && Date.parse(examFrom) - today < 30 * 864e5, readAt = status.parts?.terms?.[r.term]?.exams, stale = yale <= examTo && r.term < raws.at(-1).term && hasBegun(r.term, today) && today - Date.parse(readAt) > 7 * 864e5 ? readAt.slice(0, 10) : null;
   for (const c of r.courses.filter(listed)) {
-    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = nameOf(c), e = ex.get(c.crn), odd = c.odd ?? [], own = c.meets.length ? ownDates(c.desc) : '';
+    const id = `${r.term}-${c.crn}`, g = groupId(c.title, id, c.instructors), names = nameOf(c), e = ex.get(c.crn), odd = c.odd ?? [], own = ownDates(c.desc);
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),

@@ -38,7 +38,7 @@ export function compare(R, D, past = { offerings: [] }) {
   for (const x of R.classes.values()) {
     const o = D.offering.get(x.id) ?? older.get(x.id); if (!o) { bad('classes', `${x.id} ${x.title}`, 'listed', null); continue; }
     if (o.title !== x.title) bad('title', x.id, x.title, o.title);
-    if (o.u !== x.lo || (o.u2 || o.u) !== x.hi) bad('units', `${x.id} ${x.title}`, [x.lo, x.hi], [o.u, o.u2]);
+    if (o.u !== x.lo || (o.u2 || o.u) !== x.hi) /* null: not stated */ bad('units', `${x.id} ${x.title}`, [x.lo, x.hi], [o.u, o.u2]);
     const said = bare(o.prof); if (!same(said, [...x.people].sort())) bad('professors', `${x.id} ${x.title}`, x.people, o.prof);
     else for (const n of o.prof) { if (!names(n).length && !NOBODY.test(n)) bad('professors', `${x.id} ${x.title}`, x.people, o.prof); if (NOBODY.test(n)) nobody.add(n); }
     const s = sizeOf(o, D); if ((s?.n ?? null) !== x.n) bad('class size', `${x.id} ${x.title}`, x.n, s?.n ?? null); if ((s?.cap ?? null) !== x.seats) bad('seats', `${x.id} ${x.title}`, x.seats, s?.cap ?? null);
@@ -76,7 +76,7 @@ export function compare(R, D, past = { offerings: [] }) {
 }
 /** The units most of its classes carried in the last four terms it ran; of equals, the latest. */
 function usualUnits(c, kept) {
-  const mine = c.classes.filter((x) => kept(x.t)), last = [...new Set(mine.map((x) => x.t))].slice(-4), l = mine.filter((x) => last.includes(x.t)), n = new Map(); for (const x of l) n.set(x.lo + '|' + x.hi, (n.get(x.lo + '|' + x.hi) ?? 0) + 1);
+  const mine = c.classes.filter((x) => kept(x.t) && x.lo != null); if (!mine.length) return null; const last = [...new Set(mine.map((x) => x.t))].slice(-4), l = mine.filter((x) => last.includes(x.t)), n = new Map(); for (const x of l) n.set(x.lo + '|' + x.hi, (n.get(x.lo + '|' + x.hi) ?? 0) + 1);
   const top = Math.max(...n.values()), x = l.findLast((y) => n.get(y.lo + '|' + y.hi) === top); return [x.lo, x.hi];
 }
 export { shortKey };

@@ -6,7 +6,8 @@
 import { contact, h } from '../lib/dom.js';
 import { bidStart, SEATS } from '../lib/bids.js';
 import { lastDay, TERM_DATES } from '../lib/dates.js';
-import { nextTermCode, setClock, termLabel, yaleDay } from '../lib/format.js';
+import { askTime } from '../lib/data.js';
+import { nextTermCode, termLabel, yaleDay } from '../lib/format.js';
 
 /** -> {head?, text, link, after, every?, tell?} or null. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
 export function ageOf(D, today = yaleDay()) {
@@ -17,10 +18,9 @@ export function ageOf(D, today = yaleDay()) {
   return f.examsOld ? { text: `Exam dates were last checked on${since && f.examsOn ? ` ${f.examsOn}` : since}. `, link: 'Confirm yours on YLS:Courses', after: '.' } : f.kept ? { text: f.kept + ' ', link: 'See YLS:Courses', after: ' for the current ones.' } : TERM_DATES[t]?.doubt ? { text: `The dates of ${name} may have changed. `, link: 'Check them on the YLS calendar', href: TERM_DATES[t].doubt.url, after: '.' } : null;
 }
 let asked = false;
-/** Puts the line above the page, or takes it away. Before it says anything it asks the server what time it is, because the clock of the device may be wrong. -> was it wrong? */
+/** Puts the line above the page, or takes it away. The first time it asks the server what day it is, because the clock of the device may be wrong, and the saved list of a repeat visit cannot tell. -> was the day wrong? */
 export async function showAge(D, main) {
-  let x = ageOf(D), fixed = false; const now = document.querySelector('.age');
-  if (x && !asked) { asked = true; fixed = await fetch(new URL('../../data/next.json', import.meta.url), { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && setClock(Date.parse(r.headers.get('date')), true), () => false); if (fixed) x = ageOf(D); }
+  const fixed = !asked && ((asked = true), await askTime()), x = ageOf(D), now = document.querySelector('.age');
   const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), x.text, h('a', { href: x.href ?? SEATS, target: '_blank', rel: 'noopener' }, x.link), x.after, x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
   if (now) now.replaceWith(line || ''); else if (line) main.before(line); return fixed;
 }

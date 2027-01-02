@@ -95,7 +95,7 @@ async function route(again) {
   idle(() => { if (Object.hasOwn(LIKELY, name)) LIKELY[name].forEach(ahead); });
 }
 // How old the list is, in one line above the page, once that is worth saying (components/age.js). A wrong clock that it finds out about draws the page again.
-const aged = () => import('./components/age.js').then((m) => m.showAge(D, main)).then((wrong) => wrong && !touched && route(true)).catch((e) => console.warn(e));
+const aged = () => import('./components/age.js').then((m) => m.showAge(D, main)).then((wrong) => wrong && (inUse() ? warn('The clock of this device is wrong.', ' Reload the page to see the right dates.', 'Reload', () => location.reload()) : route(true))).catch((e) => console.warn(e));
 const ahead = (name) => { if (!navigator.connection?.saveData) ROUTES[name]().catch(() => {}); };
 
 // How many changes to the student's own classes they have not seen yet, on the Catalog changes tab.

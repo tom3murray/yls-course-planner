@@ -18,6 +18,13 @@ export default {
     const own = await t.startServer(0, { SEND_DATE: '1' });
     try { for (const off of [900, -900]) { const s = await t.open({ base: own.base }); await set(s.page, new Date(Date.now() + off * day)); await s.page.goto(own.base + '#/next'); await t.ready(s.page); await s.page.waitForTimeout(500); assert.equal(await top(s.page).locator('strong').count(), 0, String(off)); assert.doesNotMatch(await s.page.locator('main').innerText(), /-\d+ (day|hour)|in the future/); } } finally { await own.stop(); }
   },
+  async 'a clock that is a few days off shows the day of the server, on a first visit and with the saved copy'(t) {
+    const own = await t.startServer(0, { SEND_DATE: '1' }), day = (p) => p.evaluate(() => import('./js/lib/format.js').then((m) => m.yaleDay())), now = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
+    try { for (const off of [4, -4]) {
+      const s = await t.open({ base: own.base }), p = s.page; await set(p, new Date(Date.now() + off * 864e5)); await p.goto(own.base + '?sw'); await t.ready(p); assert.equal(await day(p), now.format(Date.now()), `first visit, ${off}`);
+      await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await t.ready(p); await p.waitForTimeout(800); await p.reload(); await t.ready(p); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => !!navigator.serviceWorker.controller)); assert.equal(await day(p), now.format(Date.now()), `later visit, ${off}`);
+    } } finally { await own.stop(); }
+  },
   async 'a copy on the device that is months old opens without a connection and says that it is out of date'(t) {
     const own = await t.startServer(0, { SEND_DATE: '1' });
     try {

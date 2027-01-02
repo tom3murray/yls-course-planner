@@ -38,7 +38,8 @@ export function names(field) {
 }
 
 // One person under several spellings. Two names are one when their letters are the same without accents, signs and spaces, or when only one of them has a middle initial, no term lists both, and no third name differs from them by its initial alone.
-const unmarked = (n) => tidy(n).toLowerCase().normalize('NFKD').replace(/[\p{Mn}'’‘-]/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w, i, l) => w && !(w.length === 1 && i && l[i - 1].length > 1 && l.slice(i + 1).some((y, k, r) => y.length > 1 && r.slice(0, k).every((z) => z.length === 1)))).join('');
+// A capital with a period that runs straight into a small letter belongs to the last name (C.deBaca).
+const unmarked = (n) => tidy(n).replace(/(^|[^\p{L}])(\p{Lu})\.(?=\p{Ll}\p{Ll})/gu, '$1$2').toLowerCase().normalize('NFKD').replace(/[\p{Mn}'’‘-]/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w, i, l) => w && !(w.length === 1 && i && l[i - 1].length > 1 && l.slice(i + 1).some((y, k, r) => y.length > 1 && r.slice(0, k).every((z) => z.length === 1)))).join('');
 const lettersOf = (n) => tidy(n).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
 /** -> Map(spelling -> the newest spelling of this person): of the last term, there the most frequent, there the one with the most accents. */
 function newestNames(raws) {
@@ -59,7 +60,7 @@ export function recount({ raws, tables, auto = {}, posting = [], filling = [], e
   const calls = newestNames(raws), terms = used.map((r) => r.term), newest = terms.at(-1), classes = new Map(), by = new Map(), people = new Map();
   for (const r of used) for (const c of r.courses.filter(isListed)) {
     const id = `${r.term}-${c.crn}`, row = enrollment[r.term]?.[c.crn], past = r.term < newest; // the newest term is still ahead, so a count there is not final
-    const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, c.instructors, tables, auto), title: tidy(c.title), people: uniq(names(c.instructors).map((n) => calls.get(n))), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo, hi: Math.max(c.uLo, c.uHi), n: past && row ? row[0] : null, seats: (c.showCap && c.cap) || row?.[1] || null };
+    const x = { id, t: r.term, crn: c.crn, key: keyOf(c.title, id, c.instructors, tables, auto), title: tidy(c.title), people: uniq(names(c.instructors).map((n) => calls.get(n))), first: c.reqs.some((r) => /^first[- ]term/i.test(r)), lo: c.uLo ?? null, hi: c.uLo == null ? null : Math.max(c.uLo, c.uHi ?? 0), n: past && row ? row[0] : null, seats: (c.showCap && c.cap) || row?.[1] || null };
     classes.set(id, x); push(by, x.key, x); for (const n of new Set(x.people)) push(people, n, x);
   }
   for (const k of [...by.keys()]) { const long = k.length === CUT ? [...by.keys()].filter((x) => x !== k && shortened(x) === k) : []; if (long.length === 1) { by.set(long[0], [...by.get(k), ...by.get(long[0])].sort((a, b) => a.id.localeCompare(b.id))); by.delete(k); } } // a join leads to the cut id, and the same title also stands in full

@@ -190,6 +190,7 @@ self.addEventListener('message', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method === 'HEAD' && req.url.startsWith(ROOT)) return event.respondWith(fetch(req).catch(() => new Response(null, { status: 204 }))); // the page asks for the time (lib/data.js). Offline nobody knows it, which is no failure
   if (req.method !== 'GET' || !req.url.startsWith(ROOT)) return;
   const url = req.url.split('#')[0].split('?')[0];
   if (url.startsWith(ROOT + 'data/')) event.respondWith(data(event, url).catch(() => fetch(req)));

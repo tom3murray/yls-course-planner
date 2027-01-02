@@ -109,7 +109,9 @@ Only runs of four words that at most three courses of a term use are compared, b
 Never joined: one course that became two, or two that became one; a seminar and a fieldwork; directed research or a reading group and
 anything else; a track ("Fieldwork: X"); names in `SPLITS` or `DIVIDED`; two names that any term lists side by side.
 A join is recorded in `data/aliases.json` and stays, whatever happens to the descriptions. It is dropped when a term lists both
-names side by side, or when the old name comes back after the new one for another class: then they were two courses. It is dropped too when a title
+names side by side, or when the old name comes back after the new one for another class: then they were two courses. It is the same
+course if it has a number it had before, and its professor or text; whoever teaches it later changes nothing. A rename is looked for once a full
+term is posted: at least 85% of the median of the last three of its season. It is dropped too when a title
 is corrected to what it was before. A line in `ALIASES` always wins. `SPLITS` tells two courses with one title apart by professor, in every term.
 
 Tested on Fall 2023 to Spring 2027 without the hand-made list: 25 joins, all 25 on the list, which has 51 old names for these terms. Also none wrong with any one term

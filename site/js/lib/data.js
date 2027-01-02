@@ -4,7 +4,11 @@ import { coveredTerms, makeRecord } from './record.js';
 import { useClass } from './degree.js';
 import { clock, setClock } from './format.js';
 export let D = null;
-const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); setClock(Date.parse(r.headers?.get('date'))); return r.json(); };
+// Without a worker in between, an answer comes from the server this moment. The worker may give one that it kept (askTime() is for that).
+const straight = () => !globalThis.navigator?.serviceWorker?.controller;
+const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); setClock(Date.parse(r.headers?.get('date')), straight()); return r.json(); };
+/** Asks the server itself what time it is. -> was the day wrong until now? */
+export const askTime = () => fetch(new URL('../../data/next.json', import.meta.url), { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && setClock(Date.parse(r.headers.get('date')), true), () => false);
 const DAY = 864e5, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
 /** "3 hours ago". */
 export function ago(iso, now = clock()) {

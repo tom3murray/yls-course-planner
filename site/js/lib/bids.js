@@ -9,7 +9,7 @@ const iso = (t) => (typeof t === 'string' ? t.slice(0, 10) : yaleDay(t));
 /** The official days of a term, each [first, last], as Yale's pages gave them: {bid, add}. What we do not know is missing, and then no page says at which stage we are. */
 export const datesFor = (term) => ({ bid: came.enroll[term]?.bidding, add: came.enroll[term]?.adddrop });
 /** id: 'before', 'bidding', 'results' (bidding is over and add/drop not open yet), 'adddrop', 'done', or 'unknown'. Only from official dates, and from the end of the term. */
-export function phaseFor(term, today = new Date()) {
+export function phaseFor(term, today = yaleDay()) {
   const { bid, add } = datesFor(term), t = iso(today);
   return { bid, add, id: (add ? t > add[1] : t > lastDay(term)) ? 'done' : add && t >= add[0] ? 'adddrop' : !bid ? 'unknown' : t < bid[0] ? 'before' : t <= bid[1] ? 'bidding' : 'results' };
 }

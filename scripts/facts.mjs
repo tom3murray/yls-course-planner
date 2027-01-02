@@ -72,14 +72,18 @@ export const FACTS = [
 ];
 /** list: [{t, o, s}]. -> {term: [keys]} of the facts that collapsed: at least a dozen were to be expected, and less than a quarter of them was found.
  *  What to expect: the median of up to three earlier terms of the same season; and for what only descriptions state, how many of them speak of it at all.
- *  A term that collapsed is no measure for a later one, so a fact stays unknown until the words are understood again. */
+ *  A term that collapsed is no measure for a later one, so a fact stays unknown until the words are understood again.
+ *  A term that is only posted in part says nothing by what is not there yet: the first-term classes, or the other halves of its clinics. There, only the courses that had the fact the last time are to be expected to have it, and a half only beside its other half. */
 export function collapsed(list, terms) {
-  const by = new Map(terms.map((t) => [t, []])), out = {}; for (const x of list) by.get(x.t)?.push(x);
+  const by = new Map(terms.map((t) => [t, []])), out = {}, courses = new Map(); for (const x of list) { by.get(x.t)?.push(x); courses.set(x.o.g, [...(courses.get(x.o.g) ?? []), x]); }
+  const middle = (a) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0, inPart = (t) => { const l = terms.filter((x) => x < t && x.slice(4) === t.slice(4)).sort().slice(-3).map((x) => by.get(x).length).filter(Boolean); return by.get(t).length < middle(l) * 0.85; };
+  const halves = (x) => (x.o.pair ?? []).map((c) => by.get(x.t).find((y) => y.o.crn === c)?.o.g);
   for (const [key, , found, asked] of FACTS) {
     const good = new Map(); // season -> shares
     for (const t of [...terms].sort()) {
       const l = by.get(t), season = t.slice(4), before = (good.get(season) ?? []).slice(-3).sort((a, b) => a - b); if (!l.length) continue;
-      const n = l.filter((x) => found(x.o, x.s)).length, usual = Math.max(before.length ? before[before.length >> 1] * l.length : 0, asked ? l.filter((x) => asked(x.s)).length : 0);
+      const last = (x) => courses.get(x.o.g).filter((y) => y.t < t && !out[y.t]?.includes(key)).reduce((a, y) => (!a || y.t > a.t ? y : a), null), had = (x) => { const y = last(x); return y && found(y.o, y.s) && (key !== 'half' || halves(y).some((g) => l.some((z) => z !== x && z.o.g === g))); };
+      const n = l.filter((x) => found(x.o, x.s)).length, usual = inPart(t) ? l.filter(had).length : Math.max(before.length ? before[before.length >> 1] * l.length : 0, asked ? l.filter((x) => asked(x.s)).length : 0);
       if (usual >= 12 && n < usual / 4) { (out[t] ??= []).push(key); continue; } good.set(season, [...(good.get(season) ?? []), n / l.length]);
     }
   }

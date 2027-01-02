@@ -19,6 +19,9 @@ export function numbered(a, b) {
 /** Is a class that changed its name and number still the same course? Its name or its text says so. */
 export function alikeCourse(a, b) {
   if (name(slug(baseTitle(a.title))) === name(slug(baseTitle(b.title)))) return true;
+  return alikeText(a, b);
+}
+function alikeText(a, b) {
   if (words(a.desc).length > 3 && words(a.desc).join() === words(b.desc).join()) return true; // however short
   const A = runs(a.desc), B = runs(b.desc), n = [...A].filter((x) => B.has(x)).length; return n >= 8 && n >= Math.max(A.size, B.size) * 0.3;
 }
@@ -87,11 +90,13 @@ export function joinTerms(raws, aliases, listed = () => true) {
     }
   }
   // A name that is listed again after the course it led to, and is not that course: a title that was wrong for a day, or an old title that a new course took.
-  const another = (a, b, names) => { // names: the ids that stand for a
-    let was = null; const nums = new Set();
+  // A name that comes back with a number it had before the rename, and the professor or the text, is the same course again, whatever else that term does to it. From then on the name is its own again: who teaches it later says no more than for any other course.
+  const first = new Map(); side.forEach((ids, i) => ids.forEach((id) => first.has(id) || first.set(id, i)));
+  const another = (a, b, names) => { // names: the ids that stand for a. A name the course had before those (a renamed course that was renamed again) is no course it led to.
+    let was = null; const nums = new Set(), before = [], again = (c) => before.some((y) => clean(c.num) !== '' && y.num === c.num && (alikeWho(y, c) || alikeText(y, c)));
     for (const t of terms) {
-      for (const x of t.rows) if (was && names.has(x.own) && !isSame({ id: b, ...was, nums }, { id: x.own, t, c: x.c })) return true;
-      for (const x of t.rows) if (!names.has(x.own) && follow(x.own) === b) { was = { t, c: x.c }; nums.add(x.c.num); }
+      const back = t.rows.filter((x) => names.has(x.own)); if (was && back.length) { if (!back.some((x) => again(x.c) || isSame({ id: b, ...was, nums }, { id: x.own, t, c: x.c }))) return true; was = null; } before.push(...back.map((x) => x.c));
+      for (const x of t.rows) if (!names.has(x.own) && follow(x.own) === b && (x.own === b || !(first.get(x.own) < first.get(a)))) { was = { t, c: x.c }; nums.add(x.c.num); }
     }
     return false;
   };
@@ -99,9 +104,10 @@ export function joinTerms(raws, aliases, listed = () => true) {
   const standsFor = (id) => new Set(terms.flatMap((t) => t.rows.map((r) => r.own)).filter((x) => follow(x) === id));
   const together = (a, b) => side.some((ids) => { let x = false, y = false; for (const id of ids) { const g = follow(id); x ||= g === a; y ||= g === b; } return x && y; });
 
-  const sizes = terms.map((t) => t.rows.length).sort((a, b) => a - b), usual = sizes[sizes.length >> 1] ?? 0;
   // While a term is being posted, a missing name may only not be there yet. A short term is settled once a full one follows it: then it was short, and not unfinished.
-  const full = (t) => t.rows.length >= usual * 0.85, lastFull = terms.findLastIndex(full), after = (i, id) => terms.slice(i + 1).some((t) => t.rows.some((r) => follow(r.own) === id));
+  // Full is measured by the last three of its season, so that a school that offers less from year to year still has full terms. A summer never is.
+  const middle = (l) => l.map((t) => t.rows.length).sort((a, b) => a - b)[l.length >> 1] ?? 0, usual = middle(terms), own = (t) => terms.filter((x) => x.term < t.term && x.term.slice(4) === t.term.slice(4)).slice(-3);
+  const full = (t) => t.rows.length >= Math.max((middle(own(t)) || usual) * 0.85, usual / 2), lastFull = terms.findLastIndex(full), after = (i, id) => terms.slice(i + 1).some((t) => t.rows.some((r) => follow(r.own) === id));
   const past = new Map(); // id -> {id, t, c, nums}: its latest class, and every number it has had
   for (const [i, t] of terms.entries()) {
     const here = new Map(); for (const { own, c } of t.rows) { const id = follow(own); if (!here.has(id)) here.set(id, { id, t, c, nums: new Set() }); here.get(id).nums.add(c.num); }

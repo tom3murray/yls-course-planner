@@ -16,7 +16,7 @@ test('what was planned for a term is a question once it has begun, whenever the 
 });
 test('a note written on a page with an older list, after the term was over, does not make a plan a record', () => {
   const off = [O(X, '10001', 'a'), O(Y, '10002', 'bankruptcy'), O(Z, '10003', 'c')], before = site(X, [off[0]]), after = site(Z, off); on('2027-01-10'); open(me({ plan: { [Y]: [{ g: 'bankruptcy', u: 3 }] } }), before, '2027-01-10');
-  on('2028-01-15'); const clock = Date.now; Date.now = () => noon('2028-01-15'); try { S.setNote('a', 'hello'); } finally { Date.now = clock; } assert.equal(+at, noon('2028-01-15')); S.useCatalog(after); assert.deepEqual([names(P.effectiveTerm(S.get(), Y, after).entries), names(P.askedIn(S.get(), Y, after))], [[], ['bankruptcy']]);
+  on('2028-01-15'); S.setNote('a', 'hello'); assert.ok(Math.abs(+at - noon('2028-01-15')) < 6e4); S.useCatalog(after); assert.deepEqual([names(P.effectiveTerm(S.get(), Y, after).entries), names(P.askedIn(S.get(), Y, after))], [[], ['bankruptcy']]);
 });
 test('a class that was canceled and left on the schedule is asked about by name, and is never taken by itself', async () => {
   const before = site(X, [O(X, '10001', 'law-of-the-moon'), O(X, '10002', 'b')]), after = site(Y, [O(X, '10002', 'b'), O(Y, '10003', 'c')]); on('2027-01-10'); open(me({}), before); S.togglePick(X, '10001'); S.togglePick(X, '10002'); S.update('bids', (s) => { s.bids[X] = { status: { 10001: 'in', 10002: 'in' } }; });

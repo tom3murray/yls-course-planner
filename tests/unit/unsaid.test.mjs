@@ -15,3 +15,8 @@ test('what is not known or missing in the coming term is said in one line on the
   const f = (x) => freshnessOf({ checkedAt: '2027-01-01T00:00:00Z', ...x }, Date.parse('2027-01-01T10:00:00Z')).kept; assert.equal(f({}), null);
   assert.equal(f({ unsaid: ['exam or paper'], left: 1 }), 'Not known for this term: exam or paper. One class of this term could not be read and is missing here.'); assert.match(f({ left: 3 }), /^3 classes .* are missing here\.$/);
 });
+test('a class whose units are not stated counts as none, on every page, and each says so', async () => {
+  const P = await import('../../site/js/lib/planops.js'), { totals, unitLine } = await import('../../site/js/lib/schedule.js'), { cardNotes } = await import('../../site/js/lib/plannotes.js'), { blank } = await import('../../site/js/lib/store.js'), D = world({ u: null }), e = { g: 'g', crn: '1' }, t = totals([D.offering.get(T + '-1')]);
+  assert.deepEqual([P.totalUnits([e], T, D), P.maxUnits([e], T, D), t.lo, t.hi], [0, 0, 0, 0]); assert.match(unitLine(t)[0], /^0 units and a class with units not stated$/); assert.equal(P.rangeText(null, null), 'units not stated');
+  assert.ok(cardNotes(e, T, { ...blank(), plan: { [T]: [e] } }, D).some((n) => n.text === P.NO_UNITS)); assert.equal(P.unitsOf({ g: 'gone' }, '202801', D).v, 3, 'a course we know nothing of');
+});

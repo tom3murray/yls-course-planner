@@ -1,6 +1,6 @@
 // How the Catalog changes tab divides and words its list. Apart from lib/changes.js, which the first page loads too.
 import { latestAt } from './changes.js';
-import { termLabel } from './format.js';
+import { clock, termLabel } from './format.js';
 import { lineOf, wholeOf } from './filters.js';
 import { ROOM, canonical, clinicName, isTucked, roomOf, titleOf, whereIn } from './planops.js';
 import { isAway, picksOf, schedLabel, shownScheds } from './store.js';
@@ -32,7 +32,7 @@ export function answer(has, mine, since) {
 
 /** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked.
  *  `again` in the saved state: the page was open on an earlier occasion, hours ago. Until then no sentence says "since your last visit". */
-export function visit(store, all, D, now = Date.now()) {
+export function visit(store, all, D, now = clock()) {
   const p = store.get().prefs.changes ?? {}, same = now - (p.on ?? 0) < 18e5, from = (same ? p.from : p.seen) ?? null, at = latestAt(all, D);
   store.update('changes seen', (s) => { s.prefs.changes = { ...p, seen: p.seen > at ? p.seen : at, from, on: now, again: !!p.again || (!!p.on && now - p.on > 144e5) }; });
   return from;

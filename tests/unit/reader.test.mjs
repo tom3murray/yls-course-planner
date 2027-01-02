@@ -89,3 +89,9 @@ test('words that stand where a name would are nobody, and real names stay', () =
   for (const n of ['Faculty Member', 'Instructor Pending', 'To Be Announced', 'Staff', 'Staff 2', 'N/A', 'T.B.A.', 'Professor TBA', 'Various Instructors', 'Law School Staff', 'Not yet assigned']) { assert.equal(namesOf(n), '', n); assert.deepEqual(people(n), [], n); }
   for (const n of ['Ann Staff', 'Noah Member', 'Will Pending', 'Nona Tban', 'Ann Faculty-Jones', 'New Haven']) { assert.equal(namesOf(n), n); assert.deepEqual(people(n), [n]); } assert.equal(namesOf('Ann Lee and Faculty Member'), 'Ann Lee');
 });
+
+test('labels that come after a list without any are filled in, and no change to wait for', () => {
+  const rows = copy().courses, bare = rows.map((c) => ({ ...structuredClone(c), reqs: [] })), L_ = (l) => l.reduce((n, c) => n + c.reqs.length, 0), had = L_(rows);
+  const m = mend(structuredClone(rows), { term: T, courses: bare }, L); assert.equal(L_(m.courses), had); assert.ok(!m.issues.some((i) => i.field === 'reqs'));
+  const label = 'Counts toward Experiential Unit Requirement', other = rows.map((c) => ({ ...structuredClone(c), reqs: c.reqs.filter((x) => x !== label) })); assert.ok(mend(structuredClone(rows), { term: T, courses: other }, L).issues.some((i) => i.field === 'reqs'), 'one new label on many classes that had others still waits');
+});

@@ -1,6 +1,6 @@
 // #/data: move to another device, then the backup file. #/data/backup opens at the backup part. #/data/<payload> receives a move link.
 import { h, mountIn, toast } from '../lib/dom.js';
-import { andList, date, dayIn, termLabel } from '../lib/format.js';
+import { andList, clock, date, dayIn, termLabel } from '../lib/format.js';
 import { decodeShare, makeBackup, readBackup } from '../lib/share.js';
 import { ROOM, isTucked, courseCount, roomOf, startOf } from '../lib/planops.js';
 import { totals } from '../lib/schedule.js';
@@ -83,8 +83,8 @@ export async function mount(el, { D, store, params }) {
   function offer(slot, { state: raw, at, saved }, from, after, loaded) {
     const state = ready(raw), now = store.get(), has = holds(state, D) || (!isBlank(state, store) && 'your settings'), mine = holds(now, D), it = from.slice(3).replace(/^your/, 'the').replace(/^this/, 'the'); if (!has) { after?.(); return say(slot, `${from} is nothing yet, so there is nothing to load.`); }
     if (mine && sumOf(state) === sumOf(now)) return loaded ? loaded(true) : mountIn(slot, h('p', { role: 'status' }, 'This device already has everything in that backup.'));
-    const clock = Date.now() + 864e5, sure = (x) => x > 0 && x < clock && clock > Date.parse(D.checkedAt); // a time still to come, or a clock behind the course list, is wrong, so it may not say which copy is newer
-    const here = changedAt(), gone = mine ? lacks(now, state, D) : [], more = mine ? lacks(state, now, D) : [], by = at ?? Date.parse(saved), last = (x, word = 'Last changed') => (x > 0 && x < Math.max(clock, Date.parse(D.checkedAt) + 864e5) ? h('div', `${word} ${moment(x)}.`) : '');
+    const end = clock() + 864e5, sure = (x) => x > 0 && x < end && end > Date.parse(D.checkedAt); // a time still to come, or a clock behind the course list, is wrong, so it may not say which copy is newer
+    const here = changedAt(), gone = mine ? lacks(now, state, D) : [], more = mine ? lacks(state, now, D) : [], by = at ?? Date.parse(saved), last = (x, word = 'Last changed') => (x > 0 && x < Math.max(end, Date.parse(D.checkedAt) + 864e5) ? h('div', `${word} ${moment(x)}.`) : '');
     const older = sure(here) && sure(by) && here > by, newer_ = sure(here) && sure(at) && at > here, still = lastCopy('link', 'got')?.same, safe = !mine || (!older && ((newer_ && still) || (!gone.length && more.length > 0))); // still: nothing was changed here since the last copy, so the newer one goes on from it
     const only = (l, where) => (l.length ? [h('strong', `Only ${where}: `), `${few(l)}.`] : `Nothing that is missing ${where === 'here' ? `in ${it}` : 'here'}.`);
     confirmBox(slot, [(older || newer_) && mine && h('p.data-newer', h('strong', `${it[0].toUpperCase()}${it.slice(1)} is ${older ? 'older' : 'newer'} than what is on this device.`)),

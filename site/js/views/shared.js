@@ -52,7 +52,7 @@ const madeBy = () => h('p.shared-made', { role: 'note' }, 'Someone made this lin
 const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 
 export async function mount(el, { D, store, params }) {
-  const data = await decodeShare(params[0]);
+  let data = await decodeShare(params[0]);
   if (data?.kind === 'newer') return void mountIn(el, h('div.page.shared', h('h1', 'This link is from a newer version of this site'), h('p', 'This page is still the older one. Reload it to open the link.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload')));
   if (!data || data.kind === 'backup') {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));

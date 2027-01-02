@@ -70,7 +70,7 @@ function calendarBox(term, list, store, name) {
     known?.doubt && h('p', `Yale has posted a calendar for ${termLabel(term)} that this site could not read, so these dates may have changed. `, h('a', { href: known.doubt.url, target: '_blank', rel: 'noopener' }, 'Check them on the YLS calendar'), ' first.'),
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
-      ...list.filter((o) => o.own).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
+      ...list.filter((o) => o.own && o.m.length).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
       ...dated.map(({ o, e }) => `Exam in ${short(o)}, ${e.e ? span(e.s, e.e) : `${far(e.s)}${e.at >= 360 && !anyDay(e) ? `, ${time(e.at)}` : ''}`}${examSays({ ex: e })}${eitherWay(o) ? ', or a paper' : ''}`),
       add && `First and last day of add/drop, ${span(...add).replace(' to ', ' and ')}`]),
     part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date here yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),

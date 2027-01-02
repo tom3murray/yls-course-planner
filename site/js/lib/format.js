@@ -19,10 +19,10 @@ export const GRADE = { 1: 'Graded', 2: 'Graded or credit/fail', 3: 'Credit/fail 
 /** "2026-10-29": the day it is at Yale, wherever the student is. Pass undefined as the zone for the day on this device. */
 export const dayIn = (at, timeZone) => { const [m, d, y] = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at).split('/'); return `${y}-${m}-${d}`; };
 let wrong = 0; // how far the clock of this device is off, once an answer of the server has shown it
-/** The time, in milliseconds, also where the clock of the device is set wrong. */
+/** THE ONE SOURCE OF "NOW", in milliseconds, for every page: the time of the server, and the clock of the device only until the server has answered, or without a connection. */
 export const clock = () => Date.now() + wrong;
-/** An answer of the server says what time it was there. A saved answer only says that it is at least that late; now: it comes from the server this moment. -> was the clock put right? Less than a day is left alone. */
-export function setClock(at, now) { const by = at - clock(); if (!(by > 864e5 || (now && by < -864e5))) return false; wrong += by; return true; }
+/** An answer of the server says what time it was there. A saved answer only says that it is at least that late; now: it comes from the server this moment. -> is it another day by that? A quarter of an hour is left alone: the browser may keep an answer for ten minutes. */
+export function setClock(at, now) { const by = at - clock(), day = yaleDay(); if (!(by > 9e5 || (now && by < -9e5))) return false; wrong += by; return yaleDay() !== day; }
 let minute, today; // a list asks for it hundreds of times at once
 export const yaleDay = (at = clock()) => { const k = Math.floor(at / 6e4); if (k !== minute) { today = dayIn(at, 'America/New_York'); minute = k; } return today; };
 export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fall' }[code.slice(4)] + ' ' + code.slice(0, 4));
