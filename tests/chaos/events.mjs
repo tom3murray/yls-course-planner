@@ -231,6 +231,11 @@ export const EVENTS = {
     await day(w, 0, copy()); for (const t of [90, 91, 92]) { const r = await day(w, t, posted(copy(), 40), cut); assert.ok(r.outcome.cause); for (const n of (await who()).flatMap((x) => (x ?? '').split(/, | and /)).filter(Boolean)) assert.ok(known.has(n), n); }
     const r = await day(w, 93, posted(copy(), 40)); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.ok((await who()).filter(Boolean).length > 30); return 'no half name is published, and the whole ones at once';
   },
+  'a term is posted while names are mixed up, and then they are right': async (w) => {
+    const turn = { rows: (l) => { const mine = l.filter((x) => S(x).Term.Code === '202703'), v = mine.map((x) => C(x).Title); mine.forEach((x, i) => { C(x).Title = v[(i + 7) % v.length]; }); return l; } }, d = posted(copy(), 60), right = new Map(d['202703'].courses.map((c) => [c.crn, c.title.trim()])), got = async () => (await w.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses;
+    await day(w, 0, copy()); for (const t of [90, 92]) { const r = await day(w, t, posted(copy(), 60), turn); assert.ok(r.outcome.cause); for (const c of await got()) assert.equal(c.title.trim(), right.get(c.crn)); }
+    await day(w, 93, posted(copy(), 60)); const l = await got(); assert.equal(l.length, 60); for (const c of l) assert.equal(c.title.trim(), right.get(c.crn)); return 'no class gets the name of another, and all are there a day later';
+  },
   'letters nobody can see, and letters that only look the same': async (w) => {
     const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
