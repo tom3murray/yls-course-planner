@@ -361,7 +361,7 @@ export function ownNumbers(prev, rows) {
 /**
  * Class numbers that slipped: many classes stand, whole, under the number of another class that is still offered. For a week the classes we know keep their
  * numbers, with what the catalog says about them today, and none is added, since its number would be wrong as well. What lasts longer is true: the slip was in what we stored. Then the stored term
- * takes the new numbers, and is compared with the catalog class by class as ever. -> {n, example, courses, prev: the stored term under the new numbers}, or null.
+ * takes the new numbers, and is compared with the catalog class by class as ever. -> {n, example, left: how many are not shown meanwhile, which the site says, courses, prev: the stored term under the new numbers}, or null.
  */
 export function slipped(prev, rows, L) {
   const whole = (c) => [c.title, c.sec, c.instructors].map(clean).join('|') + (c.meets ?? []).map((m) => `|${m.day} ${m.start}`).sort().join(''), old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), at = new Map();
@@ -369,7 +369,7 @@ export function slipped(prev, rows, L) {
   const to = new Map(), moved = rows.filter((c) => { const from = stays.has(c.crn) ? null : at.get(whole(c))?.shift(); if (from) to.set(from, c.crn); return from; }), onto = moved.filter((c) => old.has(c.crn));
   if (moved.length < L.fewest || onto.length < 3) return null;
   const taken = new Set(to.values()), put = (l) => l.filter((x) => to.has(x.crn) || !taken.has(x.crn)).map((x) => ({ ...structuredClone(x), crn: to.get(x.crn) ?? x.crn }));
-  return { n: moved.length, example: onto[0].crn, courses: [...old.values()].map((c) => { const row = rows.find((x) => (to.has(c.crn) ? x.crn === to.get(c.crn) : stays.has(c.crn) && x.crn === c.crn)); return { ...structuredClone(row ?? c), crn: c.crn }; }), prev: { ...prev, courses: put(prev.courses), exams: put(prev.exams ?? []) } };
+  return { n: moved.length, example: onto[0].crn, left: Math.max(0, rows.length - old.size), courses: [...old.values()].map((c) => { const row = rows.find((x) => (to.has(c.crn) ? x.crn === to.get(c.crn) : stays.has(c.crn) && x.crn === c.crn)); return { ...structuredClone(row ?? c), crn: c.crn }; }), prev: { ...prev, courses: put(prev.courses), exams: put(prev.exams ?? []) } };
 }
 /**
  * A class of a coming term that is listed anew under another number (one class, or the whole term) is still that class: same title and professors, and no doubt

@@ -118,7 +118,7 @@ async function main() {
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
       const slip = !over && prev ? slipped(prev, clean.courses, L) : null, slipKey = `${t.code}-slip`; if (!slip) delete held[slipKey];
       else if (steady(slipKey, ['numbers'], L.holdLong)) { prev = slip.prev; clean.notes.push(`${slip.n} classes have the numbers that the catalog has given them for a week.`); }
-      else { second(slipKey, ['numbers'], 'numbers slipped', Infinity); clean.courses = slip.courses; clean.issues.push({ field: 'crn', text: `${slip.n} classes stand under the numbers of other classes, for example under CRN ${slip.example}. The website keeps the numbers it had for a week` }); }
+      else { second(slipKey, ['numbers'], 'numbers slipped', Infinity); clean.courses = slip.courses; clean.left += slip.left; clean.issues.push({ field: 'crn', text: `${slip.n} classes stand under the numbers of other classes, for example under CRN ${slip.example}. The website keeps the numbers it had for a week` }); }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && (!ACCEPT || over)) { first ??= ['suspicious', id.why]; continue; } // nobody can accept other classes for a finished term
       const known = over && prev ? ownNumbers(prev, clean.courses) : { other: new Map() }; if (known.other.size) { clean.courses = known.courses; clean.notes.push(`${known.other.size} classes of this finished term have new numbers in the catalog; the record keeps the ones we know`); }
