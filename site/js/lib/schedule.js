@@ -21,38 +21,50 @@ const kindIn = (o) => kindOf(o.ex ?? { d: o.exu });
 /** Yale's own words for a kind we do not know: nothing is claimed about it. '' for the others. */
 export const oddKind = (o) => (kindIn(o) === null && (o.ex?.d ?? o.exu) ? `listed as “${o.ex?.d ?? o.exu}”` : '');
 export const choosesDay = (o) => WINDOW.has(kindIn(o)), isRemote = (o) => ['SR', 'RS'].includes(kindIn(o)), isOral = (o) => kindIn(o) === 'OR';
+/** What to say beside the date of an exam. */
+export const examSays = (o) => (o.ex && choosesDay(o) ? ', you choose the day' : '') + (oddKind(o) && `, ${oddKind(o)}`);
 const WINDOW = new Set(['SS', 'RS', 'SB', 'SU']);
 const TIMED = new Set(['SE', 'BS', 'US', 'SR']);
+/** THE ONE LIST of a class's exams, earliest first, each in the form of `ex`. The data keeps the last one in `ex` and those before it in `ex.also`, as [day, minute, the rest]: nothing else reads `also`. */
+export const examsOf = ({ ex: e }) => (e ? [...(e.also ?? []).map(([s, at, rest]) => ({ s, ...(at && { at }), ...rest })), e] : []);
+/** May this exam be on another day than its first? Then it is no fixed date: the student chooses, or the catalog gives a span and no kind we know. */
+export const anyDay = (e) => WINDOW.has(kindOf(e)) || (!kindOf(e) && !!e.e);
 const DEFAULT_MINUTES = 180; // used when the catalog gives no length
 
 const dayNumber = (iso) => Math.round(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 864e5);
 const span = (e) => (TIMED.has(kindOf(e)) && e.at >= 300 ? [e.at, e.at + (e.h ? e.h * 60 : DEFAULT_MINUTES)] : null);
 
+/** Every exam with a date, as they happen: a class stands here once for each of its exams. */
 export function examList(list) {
-  return list.filter((o) => o.ex?.s).map((o) => {
-    const e = o.ex;
-    return { o, date: e.s, at: span(e)?.[0] ?? null, window: WINDOW.has(kindOf(e)) || (!kindOf(e) && !!e.e) };
-  }).sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 1e4) - (b.at ?? 1e4) || a.o.title.localeCompare(b.o.title));
+  return list.flatMap((o) => examsOf(o).filter((e) => e.s).map((e) => ({ o, e, date: e.s, at: span(e)?.[0] ?? null, window: anyDay(e) }))).sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 1e4) - (b.at ?? 1e4) || a.o.title.localeCompare(b.o.title));
 }
 
+/** on: the day of the (first) exam. Two classes are here once for each pair of their exams. */
 export function examIssues(list) {
   const fixed = examList(list).filter((x) => !x.window), out = [];
   for (let i = 0; i < fixed.length; i++) for (let j = i + 1; j < fixed.length; j++) {
     const x = fixed[i], y = fixed[j], a = x.o, b = y.o;
     if (a.id === b.id || !sameTerm(a, b)) continue;
     const gap = dayNumber(y.date) - dayNumber(x.date);
-    const p = span(a.ex), q = span(b.ex);
-    if (gap === 0 && p && q && p[0] < q[1] && q[0] < p[1]) out.push({ k: 'overlap', a, b, text: `The exams for ${a.title} and ${b.title} overlap on ${date(x.date)}${x.at === y.at ? ' at ' + time(x.at) : ''}.` });
-    else if (gap === 0) out.push({ k: 'sameday', a, b, text: `${a.title} and ${b.title} both have exams on ${date(x.date)}.` });
-    else if (gap === 1) out.push({ k: 'backtoback', a, b, text: `${a.title} and ${b.title} have exams on back-to-back days (${date(x.date)} and ${date(y.date)}).` });
+    const p = span(x.e), q = span(y.e), on = x.date;
+    if (gap === 0 && p && q && p[0] < q[1] && q[0] < p[1]) out.push({ k: 'overlap', a, b, on, text: `The exams for ${a.title} and ${b.title} overlap on ${date(x.date)}${x.at === y.at ? ' at ' + time(x.at) : ''}.` });
+    else if (gap === 0) out.push({ k: 'sameday', a, b, on, text: `${a.title} and ${b.title} both have exams on ${date(x.date)}.` });
+    else if (gap === 1) out.push({ k: 'backtoback', a, b, on, text: `${a.title} and ${b.title} have exams on back-to-back days (${date(x.date)} and ${date(y.date)}).` });
   }
   return out;
 }
 
 const far = (iso) => date(iso, { month: 'long', day: 'numeric' });
+/** One sentence for two classes, whether they clash in class, in an exam or in both: [{a, b, text}]. say: a class -> its name. Two sections of one course are left out. */
+export function clashPairs(list, say) {
+  const by = new Map(), of = (a, b) => { const k = [a.id, b.id].sort().join(), x = by.get(k) ?? { a, b, on: [] }; by.set(k, x); return x; };
+  for (const [a, b] of conflicts(list)) if (a.g !== b.g) of(a, b).meet = true;
+  for (const { k, a, b, on } of examIssues(list)) if (k === 'overlap' && a.g !== b.g) of(a, b).on.push(far(on));
+  return [...by.values()].map(({ a, b, meet, on }) => { const days = on.join(' and '); return { a, b, text: `${say(a)} and ${say(b)} ${!days ? 'meet at the same time' : meet ? `clash, in class and in the ${days} exam${on.length > 1 ? 's' : ''}` : `have exams at the same time on ${days}`}.` }; });
+}
 /** Exams on one day or on days in a row, in words. Exams whose day the student chooses, or that have no date yet, are left out. */
 export function examDays(list) {
-  const by = new Map(), hit = new Set(examIssues(list).filter((x) => x.k === 'overlap').map((x) => x.a.ex.s.slice(0, 10))), out = [];
+  const by = new Map(), hit = new Set(examIssues(list).filter((x) => x.k === 'overlap').map((x) => x.on.slice(0, 10))), out = [];
   for (const x of examList(list)) if (!x.window) { const k = x.date.slice(0, 10); by.set(k, (by.get(k) ?? 0) + 1); }
   for (const [k, c] of by) if (c > 1) out.push(hit.has(k) ? `Exams at the same time on ${far(k)}` : `Exams on the same day, ${far(k)}`);
   let run = []; for (const k of [...by.keys(), null]) {
