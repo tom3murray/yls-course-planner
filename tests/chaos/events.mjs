@@ -226,6 +226,11 @@ export const EVENTS = {
       for (const t of [0, 0.5]) { const r = await day(w, n + t, copy(), f); assert.ok(r.outcome.cause, String(n)); assert.equal(await see(), was, String(n + t)); } await day(w, n + 0.8, copy()); n += 1; }
     return 'each is reported, and no class changes';
   },
+  'a term is posted while names are cut off, and then they are whole': async (w) => {
+    const known = new Set(copy()['202603'].courses.flatMap((c) => c.instructors.split(/, | and /))), cut = { rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') S(x).StringOfInstructors = S(x).StringOfInstructors.split(/, | and /)[0].slice(0, -2); return l; } }, who = async () => (await w.json('data/raw/202703.json')).courses.map((c) => c.instructors);
+    await day(w, 0, copy()); for (const t of [90, 91, 92]) { const r = await day(w, t, posted(copy(), 40), cut); assert.ok(r.outcome.cause); for (const n of (await who()).flatMap((x) => (x ?? '').split(/, | and /)).filter(Boolean)) assert.ok(known.has(n), n); }
+    const r = await day(w, 93, posted(copy(), 40)); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.ok((await who()).filter(Boolean).length > 30); return 'no half name is published, and the whole ones at once';
+  },
   'letters nobody can see, and letters that only look the same': async (w) => {
     const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
