@@ -44,3 +44,7 @@ test('another order of "Want to take", and another class of a finished term, mak
 test('Undo is offered for what the student did last, not for what the site tidied after it', async () => {
   const t = await begin(c0, '2027-01-04'); save(t); t.V.addPlan('Second'); const undo = t.V.removePlan(1); t.S.update('next semester', (s) => { s.notes.x = 'tidied'; }); assert.equal(t.S.lastChange(), undo);
 });
+test('a class taken off again goes to "Want to take" when the student is away in the term it was planned for', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, Y = '202703', [o] = easy(t, X, 1); save(t); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g, tag: 'sp' }); })); t.S.togglePick(X, o.crn); save(t, { grad: '202903', away: [Y] }); const u = t.S.togglePick(X, o.crn);
+  assert.deepEqual(names(t.S.get().plan[Y]), []); assert.deepEqual(t.P.roomOf(t.S.get(), t.D).map((e) => [e.g, e.tag]), [[o.g, 'sp']]); assert.match(u.also, /Want to take/); u(); assert.deepEqual([t.S.picksOf(X), t.P.roomOf(t.S.get(), t.D)], [[o.crn], []]);
+});
