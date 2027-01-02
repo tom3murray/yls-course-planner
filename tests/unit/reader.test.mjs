@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { textOf, crnOf, titleOf, unitsOf, timeOf, daysOf, meetsOf, namesOf, reqsOf, dateOf } from '../../scraper/fields.mjs';
-import { tidy, mend, mendExams, examsIn, whose, judge, withPast, ownNumbers, renames, isOver } from '../../scraper/judge.mjs';
+import { tidy, mend, mendExams, examsIn, whose, judge, withPast, ownNumbers, renames, isOver, slipped } from '../../scraper/judge.mjs';
 import { oddExams, translate, successors, blank, sound } from '../../scraper/meaning.mjs';
 import { people } from '../../scripts/diff.mjs'; import { tagOf, REQS } from '../../scripts/labels.mjs';
 import { groupId, isPlaceholder } from '../../scripts/titles.mjs';
@@ -57,6 +57,11 @@ test('a whole new term with units nobody can read is there without them, and cap
   const rows = copy().courses; for (const c of rows) c.uLo = undefined; const m = mend(rows, null, L); assert.ok(m.courses.every((c) => c.odd.includes('units'))); assert.equal(judge(null, m.courses, L).verdict, 'ok');
   const loud = copy().courses; for (const c of loud) c.title = c.title.toUpperCase(); loud.push({ ...structuredClone(loud[0]), crn: '29998', title: 'LAW OF THE SEA: AN INTRODUCTION TO U.S. AND EU RULES' }); const t = tidy(loud, T, L).courses;
   assert.equal(t.find((c) => c.crn === '29998').title, 'Law of the Sea: An Introduction to U.S. and EU Rules'); for (const c of T.courses) assert.equal(t.find((x) => x.crn === c.crn).title.toLowerCase(), c.title.toLowerCase()); assert.ok(t.filter((c) => c.title === T.courses.find((o) => o.crn === c.crn)?.title).length >= T.courses.length - 2);
+});
+test('names that move along by one class are no slipped numbers, though a seminar and its fieldwork then look exchanged', () => {
+  const l = Array.from({ length: 60 }, (_, i) => ({ crn: String(40000 + i), title: `Course ${i}`, sec: '01', instructors: i < 20 ? `Teacher ${i >> 1}` : `Teacher ${i}`, meets: [] })), prev = { term: '202701', courses: l, exams: [] };
+  assert.equal(slipped(prev, l.map((c, i) => ({ ...c, title: l[(i + 1) % 60].title })), L), null, 'names');
+  assert.equal(slipped(prev, l.map((c, i) => ({ ...c, crn: String(40001 + i) })), L).n, 60, 'numbers');
 });
 test('whose courses are these, and may they replace ours', () => {
   const others = [base['202603'], base['202601']]; assert.equal(whose(T, copy().courses, L, { others }), null); assert.match(whose(T, base['202603'].courses, L, { others }).why, /these are the courses of Fall 2026/);
