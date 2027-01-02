@@ -13,6 +13,7 @@ import { edit, entriesOf, settle } from '../lib/nextterm.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { decodeShare } from '../lib/share.js';
 import { nameAll } from '../lib/lacks.js';
+import { relink, renumbered } from '../lib/moved.js';
 import { keepFriend } from '../lib/friend.js';
 import { AGAIN, blank, renamed } from '../lib/store.js';
 import { addPlan } from '../lib/plans.js';
@@ -51,12 +52,13 @@ const madeBy = () => h('p.shared-made', { role: 'note' }, 'Someone made this lin
 const unitText = (t) => (t.lo === t.hi ? String(t.lo) : `${t.lo} to ${t.hi}`);
 
 export async function mount(el, { D, store, params }) {
-  const data = await decodeShare(params[0]);
+  let data = await decodeShare(params[0]);
   if (data?.kind === 'newer') return void mountIn(el, h('div.page.shared', h('h1', 'This link is from a newer version of this site'), h('p', 'This page is still the older one. Reload it to open the link.'), h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload')));
   if (!data || data.kind === 'backup') {
     mountIn(el, h('div.page.shared', h('h1', 'This link could not be opened'), h('p', 'It may have been cut off when it was copied. Ask your classmate to send it again, or plan your own schedule.'), h('a.btn.primary', { href: '#/' }, 'Open my schedule')));
     return;
   }
+  if (data.kind === 'schedule') data = relink(data, D); for (const t in data.plan) renumbered(data.plan, t, D); // classes that have a new number since
   await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
   for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id, now = (n) => D.named.get(n); for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to, now); if (data.room) data.room = renamed(data.room, to, now); }

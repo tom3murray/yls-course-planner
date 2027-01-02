@@ -8,6 +8,7 @@ import { sizesNote } from '../lib/sizes.js';
 import { yearAsk } from '../lib/dates.js';
 import { idle } from '../lib/store.js';
 import { missingPair } from '../lib/relations.js';
+import { movedLine } from '../lib/moved.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
 import { openOffering, openClash, addPair, pairWord, pairAction, classTable, asLines, wholeToggle, byExam, examPeriod, withCatches } from '../components/offer.js';
@@ -28,7 +29,7 @@ export function mount(el, { D, store }) {
   const picks = (i) => store.picksOf(term, i).map((c) => D.offering.get(term + '-' + c)).filter(Boolean);
 
   const heading = h('h1', { tabindex: -1 }, `${D.nextTerm.label} schedule`), sum = h('p.next-sum'), step = h('p.next-step'), tabs = h('div.next-tabs', { role: 'group', 'aria-label': 'My schedules' });
-  const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), mineBox = h('section.next-mine'), ownBox = h('p.next-own', { hidden: true }); // ownBox: work of this term that is no class, whose units are in the total
+  const issues = h('ul.next-issues', { 'aria-label': 'Problems' }), banner = h('div'), numbers = h('div'), mineBox = h('section.next-mine'), ownBox = h('p.next-own', { hidden: true }); // ownBox: work of this term that is no class, whose units are in the total
   const wk = week({ offerings: picks(), onPick: (o) => openOffering(o, ctx) });
   const sums = (l) => totals(withUnits(l, store.get().plan[term], marks()), store.get().plan[term]), marks = () => store.get().bids[term]?.status ?? {};
   const drop = (crn, title) => { const undo = store.togglePick(term, crn); toast(`${title} removed${left()}`, { label: 'Undo', onClick: undo }); };
@@ -98,6 +99,7 @@ export function mount(el, { D, store }) {
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
+    const line = movedLine(store.get(), D); mountIn(numbers, line && h('div.changes-line', { role: 'status' }, h('p', line), h('button.btn.link', { type: 'button', onClick: () => { store.update('changes seen', (s) => { delete s.sched[term].moved; }); heading.focus({ preventScroll: true }); } }, 'Got it')));
     paintStep(); const own = (store.get().plan[term] ?? []).filter((e) => !e.g && +e.u > 0); ownBox.hidden = !own.length; mountIn(ownBox, own.length > 0 && [`Includes ${andList(own.map((e) => `${e.custom} (${n(e.u, 'unit')})`))} from `, h('a', { href: '#/plan' }, 'My plan'), '.']);
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
     mountIn(sum, (!none || t.hi > 0) && h('strong', total), none ? '' : good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? t.lo < 12 && ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length || !!none; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
@@ -117,7 +119,7 @@ export function mount(el, { D, store }) {
   const version = h('button.btn.next-ver', { type: 'button', 'data-f': 'ver', onClick: compare }, 'Compare');
   const switched = h('div', { hidden: true }); // the semester has changed, or is about to (components/turn.js). Most of the year there is nothing to say
   if (D.posting.length || Object.keys(store.get().sched).some((t) => t < term)) import('../components/turn.js').then((m) => { const x = m.turnLine({ D, store }); if (x && alive) { switched.replaceWith(x); fit(); } }).catch(() => {});
-  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), switched, needs, ownBox, banner, issues, wk.el, mineBox);
+  const page = h('div.page.next', h('header.next-head', heading, tabs, h('div.next-acts', version, more.el, addBtn), h('div.next-line', sum, step)), switched, needs, ownBox, numbers, banner, issues, wk.el, mineBox);
   el.append(page); paint();
   if (store.schedOf(term).list.some((l) => l.picks.some((c) => !D.offering.has(term + '-' + c))))
     loadChanges().then((l) => { for (const e of l) if (e.t === term && e.title && !gone.has(String(e.crn))) gone.set(String(e.crn), e.title); if (alive) paint(); }).catch(() => {});

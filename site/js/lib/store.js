@@ -2,6 +2,7 @@
 import { clock, inMap, nextTermCode, seasonOf, termLabel } from './format.js';
 import { bidsOver, termOver } from './dates.js';
 import { assignTones } from './tones.js';
+import { renumber } from './moved.js';
 export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
 // The shape: docs/ARCHITECTURE.md, "Saved data". v stays 1: only add optional fields, and keep every field that is not known here.
 export const blank = () => { const plan = {}; return {
@@ -144,7 +145,7 @@ const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return {
 export const onNext = (s) => new Map(!cat || isAway(s, cat.next) || ahead(s, cat.next) ? [] : picksOf(cat.next, undefined, s).map((c) => cat.offering.get(`${cat.next}-${c}`)).filter((o) => o && (o.yl ? twoOf(o.g) : !AGAIN.test(o.title))).map((o) => [o.g, o.crn]));
 export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t) => t > cat.next).sort().reverse().flatMap((t) => s.plan[t].filter((e) => e.g).map((e) => [gidOf(e.g), t]))); // the first of several
 export function once(s, was, later, what) {
-  if (!cat || ahead(s, cat.next)) return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end); let also;
+  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end); let also;
   for (const [g, crn] of now) {
     const two = twoOf(g); if (was.has(g) || (two ? mine : !later.has(g))) continue; let from = null, kept = {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
@@ -175,8 +176,11 @@ export function follow(s, now, leave = () => false, named = () => null) {
 }
 export function applyAliases(D) {
   const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
-  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t), (n) => D.named?.get(n)); if (!(m.size || D.named?.size) || !go(structuredClone(get()))) return;
-  const { was, now } = update('renamed courses', go); let copied; try { copied = was && localStorage.getItem('yls-planner.copied'); } catch {} if (copied) import('./copied.js').then((c) => c.sameCopy(was, now)).catch(() => {});
+  rewrite((s) => [renumber(s, D, undefined, (t) => ahead(s, t)), follow(s, (g) => m.get(g), (t) => ahead(s, t), (n) => D.named?.get(n))].some(Boolean));
+}
+/** A change of the site's own, where the catalog now has another name or number for what was chosen. go(s): makes it, and says whether there was anything. A copy that was up to date stays so. */
+export function rewrite(go) {
+  if (!go(structuredClone(get()))) return; const { was, now } = update('renamed courses', go); let copied; try { copied = was && localStorage.getItem('yls-planner.copied'); } catch {} if (copied) import('./copied.js').then((c) => c.sameCopy(was, now)).catch(() => {});
 }
 // Whether something in a saved state had to be left out because it has the wrong form.
 const lost = (r, m) => { const kept = JSON.stringify(m); return (JSON.stringify(r).match(/"(?:[^"\\]|\\.)*"/g) ?? []).some((word) => !kept.includes(word)); };

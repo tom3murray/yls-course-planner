@@ -270,4 +270,10 @@ const s = await t.open({ width: 390, height: 844, state: on([ev.crn, limited.crn
     const full = []; for (const o of all) if (o.en === 'open' && o.m.length && !o.u2 && o.u > 3 && !o.req.length && full.reduce((n, x) => n + x.u, 0) < 17 && !full.some((x) => x.g === o.g || x.m.some((m) => o.m.some((n) => m[0] === n[0] && m[1] < n[2] && n[1] < m[2])))) full.push(o);
     const s = await t.open({ state: { ...on(full.map((o) => o.crn)), profile: { start: '202603', grad: '202901' } } }); await s.goto(''); await s.page.getByText(/over the maximum of 16/).first().waitFor(); await s.page.waitForTimeout(600); assert.doesNotMatch(await s.page.locator('main').innerText(), /meet the rules/);
   },
+  async 'classes under a new number: the schedule follows, and one line says so until it is read'(t) {
+    const [a, b] = t.nextOfferings.filter((o) => o.m.length && o.u && !o.pair && !o.yl).slice(0, 2), state = { v: 1, sched: { [t.next]: { active: 0, list: [{ name: 'A', picks: ['99991', b.crn] }], g: { 99991: a.g, [b.crn]: b.g } } } };
+    const s = await t.open({ state, width: 390, height: 844 }), p = s.page; await p.route(/data\/(core|next)\.json/, async (r) => { if (r.request().method() === 'HEAD') return r.continue(); const x = await r.fetch(), j = await x.json(); j.terms.find((y) => y.code === j.next).moved = { 99991: a.crn }; await r.fulfill({ response: x, json: j }); });
+    await s.goto(''); const line = p.locator('.changes-line', { hasText: 'new number' }); assert.match(await line.innerText(), new RegExp(`CRN ${a.crn}\\. Your schedule has it\\.`)); assert.deepEqual((await t.stateOf(p)).sched[t.next].list[0].picks, [a.crn, b.crn]); assert.equal(await p.getByText('no longer in the YLS catalog').count(), 0);
+    await p.reload(); await t.ready(p); assert.equal(await line.count(), 1); await line.getByRole('button', { name: 'Got it' }).click(); assert.equal(await line.count(), 0); await p.reload(); await t.ready(p); assert.equal(await line.count(), 0);
+  },
 };
