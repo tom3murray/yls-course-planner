@@ -42,6 +42,7 @@ export function lacks(a, b, D) {
   for (const [g, text] of Object.entries(a.notes)) if (b.notes[g] !== text) out.push(`your note on ${titleOf({ g }, D)}`);
   const pa = plansOf(a).list, pb = plansOf(b).list, wants = (p) => JSON.stringify(Object.entries(p.want?.interest ?? {}).sort()), text = (p) => JSON.stringify(Object.entries(p.plan).filter(([, l]) => l.length).sort().map(([t, l]) => [t, l.map((e) => e.g ?? e.custom)]));
   if (pa.length > 1) for (const [i, p] of pa.entries()) if (i !== plansOf(a).active && !pb.some((q) => text(q) === text(p) && wants(q) === wants(p))) out.push(`the plan “${p.name}”`);
+  const when = (p) => { const d = p?.want?.dates; return d && JSON.stringify([d.grad, !!d.joint, d.away ?? []]); }; for (const [i, p] of pa.entries()) { const q = pb.find((x) => x.id === p.id); if (i !== plansOf(a).active && when(p) && when(q) && when(p) !== when(q)) out.push(`the dates of “${p.name}”`); }
   const paper = (s) => (s.sched[D.next]?.list ?? []).flatMap((l, i) => (l.paper ?? []).map((c) => i + c)); if (paper(a).some((x) => !paper(b).includes(x))) out.push('your choices of a paper');
   const said = (s) => s.bids[D.next]?.status ?? {}; if (Object.entries(said(a)).some(([c, v]) => said(b)[c] !== v)) out.push('your answers on seats');
   if (a.profile.start && (a.profile.start !== b.profile.start || a.profile.grad !== b.profile.grad)) out.push('your class year');

@@ -940,6 +940,7 @@
  "not seen by the test: lib/lacks.js": [
   "no {} in {}",
   "the courses you do not want",
+  "the dates of “{}”",
   "the name “{}” of a schedule",
   "the plan “{}”",
   "the units you finished earlier",

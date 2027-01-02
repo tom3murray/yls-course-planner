@@ -112,7 +112,7 @@ export function finish(s, t, D) {
     if (!away?.includes(from)) { if (!p[from]?.some((x) => x.g === e.g)) (p[from] ??= []).push(e); } else if (!Object.keys(p).some((x) => x >= D.next && p[x].some((y) => y.g === e.g))) want ? toRoom(want, want, e) : toRoom(s, s.prefs, e); return true; }; // still waitlisted after add/drop: to the later term it was planned for
   const had = (p, e) => { const g = e.g && !e.crn && D.group.get(e.g); return !!g && !g.yl && !AGAIN.test(g.title) && Object.keys(p).some((x) => x < t && p[x].some((y) => y.g === e.g && !y.ask)); }; // taken before
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {};
-  const now = plans.map((p, i) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e, i)) && !had(p, e)).map((e) => ({ ...e, ask: 1 }))]; });
+  const now = plans.map((p, i) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e, i)) && !(i !== s.plans.active && had(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
   const class_ = (l, e) => l.find((y) => y.ask === e.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn) { const { tag, ...rest } = now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}); Object.assign(e, { ...rest, ...e }); /* a paper noted in another version is no paper in this one */ for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
   if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; delete s.sched[t].off; if (isAway(s, t)) s.sched[t].away = 1; /* until that is corrected */ if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
@@ -141,7 +141,7 @@ function tend(s) {
 }
 // docs/ARCHITECTURE.md, “A course is in the plan once”. Returns what to say about it.
 /** Courses that change every time, or run over several terms, may be taken again for credit. */
-export const AGAIN = /directed research|reading group|supervised|externship|^advanced .*(clinic|fieldwork|project)/i;
+export const AGAIN = /directed research|reading group|^rdggrp|supervised|externship|^advanced .*(clinic|fieldwork|project)/i;
 export const gidOf = (g) => cat.group.get(g)?.id ?? g;
 const twoOf = (g) => { const y = cat.group.get(g)?.yl; return y && (y.from ?? seasonOf(cat.next)) === seasonOf(cat.next); };
 const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return { ...e, g, ...(u && all && { u: all - u }) }; }; // the other term of a yearlong course
@@ -212,7 +212,7 @@ const fresh = () => {
   get(); const raw = read(); if (raw === undefined || raw === seen) return false;
   const mine = snap(), was = base, m = load(raw); if (!m && raw) return false; // spoiled: what is on screen is better
   const now = idNow(); if ((raw === null || (id && !kin(id, now))) && !now?.startsWith('-') && !kin(gone?.id, now) && holds(mine)) { gone = { id: gone?.id ?? id, at: gone?.at ?? last, texts: [...(gone?.texts ?? []), mine] }; setTimeout(tell, 0, 'store-gone'); } else if (gone && (kin(gone.id, now) || (m && JSON.stringify(norm(m)) === gone.texts.at(-1)))) { gone = null; setTimeout(tell, 0, 'store-ok'); } id = now; last = changedAt();
-  mem = m ?? blank(); base = snap(); if (mine !== was) { const a = JSON.parse(mine), b = JSON.parse(base), w = JSON.parse(was); for (const t in a.sched) w.sched[t] ??= emptySched(); const x = takeBack(a, w, structuredClone(b)), sure = (y, t, e) => y.sched[t]?.done && y.plans.list.some((p) => p.plan?.[t]?.some((z) => !z.ask && idOf(z) === idOf(e))); for (const t in x.sched) if (x.sched[t].done) for (const p of x.plans.list) if (p.plan?.[t]) p.plan[t] = p.plan[t].map((e) => { if (e.ask || sure(a, t, e) || sure(b, t, e)) return e; const { live, from, ...own } = e; return { ...own, ask: 1 }; }); mem = migrate(x); } return true;
+  mem = m ?? blank(); base = snap(); if (mine !== was) { const a = JSON.parse(mine), b = JSON.parse(base), w = JSON.parse(was); for (const t in a.sched) if (b.sched[t]) w.sched[t] ??= emptySched(); const x = takeBack(a, w, structuredClone(b)), sure = (y, t, e) => y.sched[t]?.done && y.plans.list.some((p) => p.plan?.[t]?.some((z) => !z.ask && idOf(z) === idOf(e))); for (const t in x.sched) if (x.sched[t].done) for (const p of x.plans.list) if (p.plan?.[t]) p.plan[t] = p.plan[t].map((e) => { if (e.ask || sure(a, t, e) || sure(b, t, e)) return e; const { live, from, ...own } = e; return { ...own, ask: 1 }; }); mem = migrate(x); } return true;
 };
 // The state with each plan stored once.
 export const norm = (s) => { const { plan, plans, ...rest } = s; return { ...rest, plans: plansOf(s) }; };

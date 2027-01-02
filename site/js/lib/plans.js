@@ -2,7 +2,7 @@
 // Each version has its own later terms, its own "Want to take" and its own dates: graduation, joint degree and terms away. Next semester is one schedule, the same in all of them, and so are the finished terms.
 // state.plan, state.interest and state.prefs.room belong to the plan on screen. The others wait in state.plans.list[i]: { id, name, plan,
 //   want: its "Want to take" and its dates ({ interest, room, season, dates: { grad, joint, away, solo } }; the first term, a transfer and earlier credit are facts about the student, the same in all), seen: { groupId: crn }, next semester's classes as it last knew them }.
-import { catalog, freeName, get, gidOf, isAway, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, update } from './store.js';
+import { catalog, freeName, get, gidOf, isAway, isTransfer, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, update } from './store.js';
 import { nextTermCode, prevTerm } from './format.js';
 
 // "Not interested" is a fact about the student, the same in every plan. Every other mark puts a course on the list.
@@ -18,7 +18,7 @@ const step = (t, n) => { for (; n > 0; n--) t = nextTermCode(t); for (; n < 0; n
 function setDates(s, d) { // a term that is over was spent the same way in every version
   const term = (t) => typeof t === 'string' && /^\d{4}0[13]$/.test(t), { solo: _, ...p } = s.profile;
   const was = p.away ?? [], its = (Array.isArray(d.away) ? d.away : []).filter(term), away = [...was.filter((t) => over(s, t)), ...its.filter((t) => !over(s, t))].sort(); let grad = term(d.grad) && d.grad >= p.start ? d.grad : p.grad;
-  if (!d.joint && !p.joint && away.length !== its.length && grad === step(p.grad, its.length - was.length)) grad = step(p.grad, away.length - was.length); // it was later by a leave that did not happen
+  if (!d.joint && !p.joint && away.length !== its.length && grad === step(p.start, (isTransfer(s) ? 3 : 5) + its.length)) grad = step(grad, away.length - its.length); // it was later by a leave that did not happen
   s.profile = { ...p, grad, joint: !!d.joint, away, ...(d.solo && { solo: d.solo }) };
 }
 function putAway(s) { // the plan on screen, before another takes its place
