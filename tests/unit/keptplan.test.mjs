@@ -63,3 +63,15 @@ test('a paper noted in another version is no paper in the version on screen once
   const V = await import('../../site/js/lib/plans.js'); V.addPlan('B'); t.S.update('plan', (s) => { s.plan[X] = [{ g: o.g, crn: o.crn, live: 1, tag: 'saw' }]; }); V.setActivePlan(0); go(t, c1, '2027-07-01');
   const s = t.S.get(), other = s.plans.list.find((p) => p.name === 'B').plan; assert.equal(s.plan[X].find((e) => e.g === o.g)?.tag, undefined); assert.equal(other[X].find((e) => e.g === o.g)?.tag, 'saw');
 });
+test('a class still waitlisted goes back in each version by that version’s own terms away', async () => {
+  for (const shown of [0, 1]) { const t = await begin(c0, '2027-01-04'), X = c0.next, Y = '202801', [o] = easy(t, X, 1); save(t); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g }); })); t.S.togglePick(X, o.crn); t.S.update('bids', (s) => { s.bids[X] = { status: { [o.crn]: 'wait' } }; });
+    t.V.addPlan('Leave'); save(t, { grad: '202903', away: [Y] }); t.V.setActivePlan(shown); go(t, c1, '2027-07-01'); const at = (i) => { t.V.setActivePlan(i); const s = t.S.get(); return [names(s.plan[Y]).filter((g) => g === o.g).length, (s.prefs.room ?? []).filter((x) => x.g === o.g).length]; };
+    assert.deepEqual([at(0), at(1)], [[1, 0], [0, 1]], `version ${shown} on screen`); }
+});
+test('a version whose leave did not happen graduates as much earlier', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, l = easy(t, X, 2); save(t); t.V.addPlan('Leave'); save(t, { grad: '202903', away: [X] }); t.V.setActivePlan(0); enroll(t, X, l); go(t, c1, '2027-07-01'); t.V.setActivePlan(1); assert.deepEqual([t.S.get().profile.away, t.S.get().profile.grad], [[], '202901']);
+});
+test('a course taken in spring is not asked about in the fall for which another version planned it', async () => {
+  const t = await begin(c0, '2027-01-04'), X = c0.next, Y = c1.next, [o] = easy(t, X, 1); save(t); t.V.addPlan('Later'); t.S.update('plan', (s) => t.N.edit(s, Y, t.D, (l) => { l.push({ g: o.g }); })); t.V.setActivePlan(0); enroll(t, X, [o]); go(t, c1, '2027-07-01'); go(t, c2, '2028-01-05');
+  for (const i of [0, 1]) { t.V.setActivePlan(i); assert.ok(names(t.S.get().plan[X]).includes(o.g)); assert.deepEqual(names(t.P.askedIn(t.S.get(), Y, t.D)).filter((g) => g === o.g), []); }
+});

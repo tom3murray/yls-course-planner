@@ -11,6 +11,7 @@ import { nextTermCode, termLabel, yaleDay } from '../lib/format.js';
 
 /** -> {head?, text, link, after, every?, tell?, more?} or null. more: what else is so, in the same form. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
 export function ageOf(D, today = yaleDay()) {
+  if (D.newer) return { text: 'This page still shows an older course list. Reload it to see the newest.' }; // it was open while the list changed (lib/uptodate.js)
   const f = D.freshness, t = D.next, then = nextTermCode(t), name = termLabel(t), over = today > lastDay(t), since = f.on ? ` ${f.on}` : ' a day we do not know';
   const bid = bidStart(then), due = today >= bid; // has bidding for the semester after it begun?
   if (f.old && ((due && !(f.at >= bid)) || (f.month && (over || due)))) return { head: 'This site is out of date.', text: ` Its newest classes are ${name}, last read on${since}. `, link: 'See YLS:Courses', after: ' for current ones.', every: true, tell: f.month };
@@ -24,6 +25,6 @@ let asked = false;
 /** Puts the line above the page, or takes it away. The first time it asks the server what day it is, because the clock of the device may be wrong, and the saved list of a repeat visit cannot tell. -> was the day wrong? */
 export async function showAge(D, main) {
   const fixed = !asked && ((asked = true), await askTime()), x = ageOf(D), now = document.querySelector('.age');
-  const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), [x, ...(x.more ?? [])].map((y, i) => [i > 0 && ' ', y.text, h('a', { href: y.href ?? SEATS, target: '_blank', rel: 'noopener' }, y.link), y.after]), x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
+  const line = x && h('p.age' + (x.every ? '.is-out' : ''), h('span', x.head && h('strong', x.head), [x, ...(x.more ?? [])].map((y, i) => [i > 0 && ' ', y.text, y.link && h('a', { href: y.href ?? SEATS, target: '_blank', rel: 'noopener' }, y.link), y.after]), x.tell && contact() && [' Please ', h('a', { href: contact(), target: '_blank', rel: 'noopener' }, 'tell us'), ' that it stopped updating.']));
   if (now) now.replaceWith(line || ''); else if (line) main.before(line); return fixed;
 }

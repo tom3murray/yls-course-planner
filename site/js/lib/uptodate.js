@@ -7,7 +7,7 @@ import { yaleDay } from './format.js';
 /** What the server lists for the coming term at this moment: Map(crn -> title), null where that is another term by now. A page left open asks before it calls a class gone. */
 export const newest = async (term) => { const l = await loadJSON('next.json?now'); return l.next === term ? new Map(l.offerings.filter((o) => o.t === term).map((o) => [o.crn, o.title])) : null; };
 /** sw: navigator.serviceWorker, or null. inUse(): has the student touched the page? renew(): shows the newest list, unless they touch it meanwhile; true when it did. redraw(): draws the page again from what it has. */
-export function watch({ sw, inUse, renew, redraw }) {
+export function watch({ sw, inUse, renew, redraw, aged }) {
   const notes = new Map(), main = document.getElementById('main');
   const news = async (type, key = type) => {
     if (/^(data|checked)$/.test(type) && !inUse()) try { if (await renew()) return; } catch (x) { console.warn(x); } // touched meanwhile, or a list this code cannot read: then only the note
@@ -25,7 +25,7 @@ export function watch({ sw, inUse, renew, redraw }) {
     if (document.visibilityState !== 'visible' || Math.abs(Date.now() - checked) < 15 * 60e3) return;
     checked = Date.now(); sw?.controller?.postMessage({ type: 'check' });
     await askTime(); // the clock may have been put right while the page was open
-    try { const now = await loadJSON('next.json?now'); if (D && now.builtAt !== D.builtAt) await news(facts(now) === facts(D) ? 'checked' : 'data', now.next === D.next ? 'data' : now.next); } catch (e) { console.warn(e); } // offline: next time
+    try { const now = await loadJSON('next.json?now'); if (D && now.builtAt !== D.builtAt) { const same = facts(now) === facts(D); if (same) Object.assign(D, { checkedAt: now.checkedAt, examsCheckedAt: now.examsCheckedAt }); else D.newer = 1; /* what age.js says of a tab that stays open */ await news(same ? 'checked' : 'data', now.next === D.next ? 'data' : now.next); aged?.(); } } catch (e) { console.warn(e); } // offline: next time
   };
   // A page left open over night says what was true yesterday, such as "until January 26". It is drawn again, but not under an open window or while something is typed.
   let day = yaleDay(); const turn = () => {

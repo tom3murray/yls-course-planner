@@ -136,7 +136,7 @@ function failed() {
 // Offline copy and instant repeat visits (sw.js). Off on localhost unless the address has ?sw, so edits show at once.
 function offline() {
   const sw = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw') ? null : worker; let news = null;
-  const renew = async () => { await everything(true); if (inUse()) return false; await route(true); return true; }, watch = () => (news ??= import('./lib/uptodate.js').then((m) => m.watch({ sw, inUse, renew, redraw: () => route(true) }))); idle(() => watch().catch(() => {}));
+  const renew = async () => { await everything(true); if (inUse()) return false; await route(true); return true; }, watch = () => (news ??= import('./lib/uptodate.js').then((m) => m.watch({ sw, inUse, renew, redraw: () => route(true), aged }))); idle(() => watch().catch(() => {}));
   if (!sw) return;
   sw.addEventListener('message', async (e) => { try { (await watch())(e.data?.type); } catch (x) { console.warn(x); } });
   sw.startMessages?.();
@@ -147,9 +147,9 @@ function offline() {
 // A button whose window comes in a file of its own: without a connection, or where that file is of a newer version by now, it says so and does not stay silent.
 addEventListener('unhandledrejection', (e) => { if (touched && /import|export|fetch|load|network|\.json \d/i.test(e.reason?.message)) toast('This did not load. Check your connection, then reload the page.'); });
 
-// Undo from the keyboard: the changes that messages on this page offered to undo, the last one first, also once the message is gone, until something else changes.
+// Undo from the keyboard: what messages on this page offered to undo, the last one first, until something else changes.
 addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
+  if (e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.target.closest?.('input,textarea,select')) return;
   if (undoLast()) e.preventDefault();
 });
 // The browser cannot save (storage full, blocked, or private browsing), or this page is older than what is saved. The warning stays on every page until a change is saved again.

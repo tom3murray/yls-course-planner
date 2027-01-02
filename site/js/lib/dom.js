@@ -92,12 +92,12 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
   hideToast = hide; noted(); top().box.append(t); place(); requestAnimationFrame(place); for (const ms of [250, 1000]) setTimeout(place, ms); run(); // again once the page has drawn what was changed
 }
 
-// ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
+// ---- the second half of a double click lands on whatever stands there by now: a dialog that has just opened, the page under one
 // that has just closed, or a button that now says something else. It presses nothing, and it selects no text, on a row or a card either.
 let changed = -1e4; export const ignoreSecond = (ms = 600) => { changed = Math.max(changed, performance.now() - 600 + ms); }; // ms: less where the next row may rightly be pressed soon
 const second = (e) => { if (!(e.detail > 1)) return; if (performance.now() - changed < 600) { e.preventDefault(); e.stopImmediatePropagation(); } else if (e.type === 'mousedown' && around(e, '.crow,.plan-card')) e.preventDefault(); };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
-let entered = -1e4, button = null; globalThis.addEventListener?.('mousedown', () => { button = null; }, true); globalThis.addEventListener?.('keydown', (e) => { if (e.key !== 'Enter') return void (button = null); const b = around(e, 'button,a,[role=button]'), name = b ? b.ariaLabel ?? b.textContent : '', fast = e.timeStamp - entered < 300 && button != null && name !== button; entered = e.timeStamp; button = name; if (b && (e.repeat || (fast && performance.now() - changed < 600))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // the same for Enter, held, or pressed twice where the second lands on another button
+globalThis.addEventListener?.('keydown', (e) => { if (e.repeat && e.key === 'Enter' && around(e, 'button,a,[role=button]')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // a held Enter presses once
 
 // ---- dialogs and the Back button. An open dialog owns a history entry (state.dlg = how many dialogs are open), so Back
 // closes it and leaves the page alone. Closing it any other way takes that entry off again.

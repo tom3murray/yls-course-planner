@@ -3,6 +3,7 @@
 // state.plan, state.interest and state.prefs.room belong to the plan on screen. The others wait in state.plans.list[i]: { id, name, plan,
 //   want: its "Want to take" and its dates ({ interest, room, season, dates: { grad, joint, away, solo } }; the first term, a transfer and earlier credit are facts about the student, the same in all), seen: { groupId: crn }, next semester's classes as it last knew them }.
 import { catalog, freeName, get, gidOf, isAway, laterOf, MAX_PLANS, once, onNext, picksOf, planName, plansOf, sync, update } from './store.js';
+import { nextTermCode, prevTerm } from './format.js';
 
 // "Not interested" is a fact about the student, the same in every plan. Every other mark puts a course on the list.
 const marks = (s) => Object.fromEntries(Object.entries(s.interest).filter(([, v]) => v !== 'no'));
@@ -13,9 +14,12 @@ export function keepDates(s) { sync(s); s.plans.list.forEach((x, i) => { if (i !
 /** Call after it: another first term moves every version by as much, and a transfer has the same dates in all. by(term): the term moved, or null. */
 export function moveDates(s, by) { s.plans.list.forEach((x, i) => { if (i === s.plans.active || !x.want?.dates) return; const d = x.want.dates; x.want.dates = by ? { ...d, grad: d.grad && by(d.grad), solo: undefined } : datesOf(s); }); }
 const over = (s, t) => t < (catalog()?.next ?? '') || !!s.sched[t]?.done; // done: also on a page with an older course list
+const step = (t, n) => { for (; n > 0; n--) t = nextTermCode(t); for (; n < 0; n++) t = prevTerm(t); return t; };
 function setDates(s, d) { // a term that is over was spent the same way in every version
   const term = (t) => typeof t === 'string' && /^\d{4}0[13]$/.test(t), { solo: _, ...p } = s.profile;
-  s.profile = { ...p, grad: term(d.grad) && d.grad >= p.start ? d.grad : p.grad, joint: !!d.joint, away: [...(p.away ?? []).filter((t) => over(s, t)), ...(Array.isArray(d.away) ? d.away : []).filter((t) => term(t) && !over(s, t))].sort(), ...(d.solo && { solo: d.solo }) };
+  const was = p.away ?? [], its = (Array.isArray(d.away) ? d.away : []).filter(term), away = [...was.filter((t) => over(s, t)), ...its.filter((t) => !over(s, t))].sort(); let grad = term(d.grad) && d.grad >= p.start ? d.grad : p.grad;
+  if (!d.joint && !p.joint && away.length !== its.length && grad === step(p.grad, its.length - was.length)) grad = step(p.grad, away.length - was.length); // it was later by a leave that did not happen
+  s.profile = { ...p, grad, joint: !!d.joint, away, ...(d.solo && { solo: d.solo }) };
 }
 function putAway(s) { // the plan on screen, before another takes its place
   const x = s.plans.list[s.plans.active]; x.want = { ...x.want, ...wantNow(s), dates: datesOf(s) }; x.seen = Object.fromEntries(onNext(s));

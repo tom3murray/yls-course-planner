@@ -42,7 +42,7 @@ const NEXT_REQ = ['exp', 'pr', 'ccc', 'crim']; // what the filter "Counts toward
 const COUNTS = { get saw() { return `Supervised Analytic Writing (graded, ${RULES.saw} units, closely supervised)`; }, get sp() { return `Substantial Paper (a second paper, ${RULES.sp} units)`; }, pr: 'Professional responsibility (ethics)', exp: 'Experiential units' };
 
 // A phone may close the page with a field still open: what was typed there is kept as the page goes away.
-for (const k of ['visibilitychange', 'pagehide']) globalThis.addEventListener?.(k, () => { const el = document.activeElement; if (document.visibilityState === 'hidden' && el?.matches('.plan-edit input[data-k]:not([type=radio])')) el.dispatchEvent(new Event('change')); }, true);
+for (const k of ['visibilitychange', 'pagehide']) globalThis.addEventListener?.(k, () => { const el = document.activeElement; if (document.visibilityState === 'hidden' && el?.value?.trim() && el.matches('.plan-edit input[data-k]:not([type=radio])')) el.dispatchEvent(new Event('change')); }, true);
 export function mount(el, { D, store }) {
   const page = h('div.page.plan'); el.append(page);
   let search = null; const loadSearch = async () => (search ??= (await import('../lib/search.js')).makeSearch(D)); setTimeout(() => loadSearch().catch(() => {}), 300);
