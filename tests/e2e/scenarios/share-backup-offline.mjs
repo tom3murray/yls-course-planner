@@ -244,6 +244,11 @@ export default {
   async 'a page that may not save still shows the plan of a later version'(t) {
     const later = seeded(); later.v = 2; delete later.prefs?.degree; const s = await t.open({ state: later }); await s.goto('plan'); assert.match(await mainText(s.page), /requirements/i); assert.equal((await stateOf(s.page)).v, 2); assert.deepEqual(s.problems, []);
   },
+  async 'a device that still asks what was taken is not up to date with one that knows'(t) {
+    const at = '202603', state = (e) => ({ v: 1, profile: { start: '202503', grad: '202801' }, sched: { [at]: { active: 0, list: [], done: 1 } }, plan: { [at]: [{ g: 'evidence', ...e }] } });
+    const s = await t.open({ state: state({ ask: 1 }) }); await s.goto('data/' + await encodeShare({ kind: 'backup', state: state({}), at: Date.now() })); await s.page.getByText(/your answer that you took Evidence/).waitFor(); assert.doesNotMatch(await mainText(s.page), /up to date|already has everything/);
+    await s.page.getByRole('button', { name: 'Load it, and keep a copy of mine' }).click(); await s.page.getByRole('link', { name: 'Open my plan' }).waitFor(); assert.equal((await stateOf(s.page)).plan[at][0].ask, undefined); assert.deepEqual(s.problems, []);
+  },
   async 'second visit works with the server gone'(t) {
     const own = await t.startServer(0, { SEND_DATE: '1' });
     try {

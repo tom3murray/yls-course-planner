@@ -6,7 +6,7 @@ export { nameAll } from './old.js';
 
 /** Every course id in a saved state. */
 export const idsOf = (s) => [...Object.keys(s.interest), ...Object.keys(s.notes), ...Object.values(s.sched).flatMap((x) => Object.values(x.g ?? {})), ...plansOf(s).list.flatMap((p) => Object.values(p.plan).flat().map((e) => !e.custom && e.g))].filter(Boolean);
-const own = (e) => [e.u, e.prof, e.tag].map((x) => x ?? '').join('|');
+const own = (e) => [e.u, e.prof, e.tag, e.gr].map((x) => x ?? '').join('|') + (e.ask ? ASK : ''), ASK = '?';
 /** Where every course of a saved state stands: Map(name -> Map(place -> what the student noted)). A clinic is one course, and a yearlong one stands where it starts. */
 function places(s, D) {
   const out = new Map(), put = (name, place, note = '') => { const m = out.get(name) ?? out.set(name, new Map()).get(name); m.set(place, note); };
@@ -20,8 +20,8 @@ function places(s, D) {
 export function lacks(a, b, D) {
   const A = places(a, D), B = places(b, D), out = [];
   for (const [name, at] of A) {
-    const other = B.get(name), gone = [...at.keys()].filter((p) => !other?.has(p)), noted = [...at].filter(([p, v]) => other?.has(p) && other.get(p) !== v && v !== '||').map(([p]) => p);
-    if (gone.length) out.push(`${name} (${gone.join(', ')})`); else if (noted.length) out.push(`your professor or units for ${name}`);
+    const other = B.get(name), gone = [...at.keys()].filter((p) => !other?.has(p)), both = [...at].filter(([p]) => other?.has(p)).map(([p, v]) => [v, other.get(p)]), bare = (v) => v.replace(ASK, ''), took = both.some(([v, w]) => w.endsWith(ASK) && !v.endsWith(ASK)), noted = both.some(([v, w]) => bare(v) !== bare(w) && bare(v) !== '|||');
+    if (gone.length) out.push(`${name} (${gone.join(', ')})`); else if (took) out.push(`your answer that you took ${name}`); else if (noted) out.push(`your professor, units or grading for ${name}`);
   }
   // A schedule whose classes are all there, but not together.
   const sets = (s) => (s.sched[D.next]?.list ?? []).map((l) => [...l.picks].sort().join()), had = new Set(sets(b)), all = new Set(sets(b).join().split(','));
