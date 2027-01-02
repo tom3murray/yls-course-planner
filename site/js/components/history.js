@@ -3,7 +3,7 @@
 import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesEnd, sizesLoaded, sizesOld, smallGroup } from '../lib/sizes.js';
-import { counted, notIn, record, recordOf, SIDES, word } from '../lib/record.js';
+import { counted, noneSince, notIn, record, recordOf, SIDES, word } from '../lib/record.js';
 import { MISSING, missingIn } from '../lib/dates.js';
 import { halfOf } from '../lib/planops.js';
 
@@ -49,7 +49,7 @@ function historyRows(g, D, { on, crn, mark, hope } = {}) {
 }
 /** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing for a course whose parts go on under other names, or, over its table, under a season in which it never ran, whose column says so. alone: without the table under it. */
 export function latelyRow(g, D, alone) {
-  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], all = counted(r), w = r.level === 'new' && !r.ran ? (r.of ? notIn(r) : `No ${s} since it began`) : word(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && !(r.level === 'new' && !r.ran) && h('span.hg-n', all)] : ''); }));
+  const x = record(g, D); return !D.groups?.some((y) => y.was === g.id) && h('tr.hg-lately', h('th', { scope: 'row' }, 'Lately'), SIDES.map((s) => { const r = x[s], all = counted(r), w = r.level === 'new' && !r.ran ? (r.of ? notIn(r) : noneSince(x, s, D)) : word(r); return h('td', alone || r.last || r.level === 'new' ? [h('b', w || all), w && all !== w && !(r.level === 'new' && !r.ran) && h('span.hg-n', all)] : ''); }));
 }
 // The latest four school years stand there, and the ones before wait behind one button, which stays pressed for that course.
 const YEARS = 4, rest = (i, g) => (i >= YEARS && !unfolded.has('all ' + g.id) ? 'is-rest' : '');
