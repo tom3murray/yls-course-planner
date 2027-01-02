@@ -176,15 +176,14 @@ export function renumber(s, D) {
   return n > 0;
 }
 export function applyAliases(D) {
-  if (renumber(structuredClone(get()), D)) update('renamed courses', (s) => renumber(s, D));
   const m = new Map(); for (const g of D.groups) for (const a of g.aliases ?? []) if (D.group.get(a)?.id !== a) m.set(a, g.id);
-  const go = (s) => follow(s, (g) => m.get(g), (t) => ahead(s, t)); if (!m.size || !go(structuredClone(get()))) return;
+  const go = (s) => [renumber(s, D), m.size > 0 && follow(s, (g) => m.get(g), (t) => ahead(s, t))].some(Boolean); if (!go(structuredClone(get()))) return;
   const { was, now } = update('renamed courses', go); let copied; try { copied = was && localStorage.getItem('yls-planner.copied'); } catch {} if (copied) import('./copied.js').then((c) => c.sameCopy(was, now)).catch(() => {});
 }
 // Was something left out because it has the wrong form?
 const lost = (r, m) => { const kept = JSON.stringify(m); return (JSON.stringify(r).match(/"(?:[^"\\]|\\.)*"/g) ?? []).some((word) => !kept.includes(word)); };
 // null: nothing there, or nothing that can be read.
-const load = (raw) => { let r = null, m = null; try { r = JSON.parse(raw); m = isObj(r) ? migrate(r) : null; } catch {} seen = raw; newer = r?.v > 1; bad = raw && (!m || lost(r, m)) ? raw : null; spoilt = m ? null : raw || null; return m; };
+const load = (raw) => { let r = null, m = null; try { r = JSON.parse(raw); m = isObj(r) ? migrate(r) : null; } catch {} seen = raw; newer = r?.v > 1; bad = raw && (!m || lost(r, m)) ? raw : null; spoilt = m ? null : raw || null; if (m && cat) renumber(m, cat); /* another tab may know only the old number of a class */ return m; };
 let spoilt = null;
 /** The stored text when nothing in it could be read. */
 export const unreadable = () => get() && spoilt;
@@ -250,7 +249,7 @@ export function takeBack(was, now, cur) { // was -> now is the change; cur is wh
 export const settledSince = (was, now, cur) => Object.keys(cur.sched).filter((t) => cur.sched[t].done && !now.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || !same(was.plans.list.map((p) => p.plan?.[t]), now.plans.list.map((p) => p.plan?.[t]))));
 /** Takes back a change, given as the text of snap() before and after it. */
 export function putBack(before, after, what) {
-  fresh(); const was = JSON.parse(before), now = JSON.parse(after);
+  fresh(); const was = JSON.parse(before), now = JSON.parse(after); if (cat) for (const x of [was, now]) renumber(x, cat); // it may be from before a class got a new number
   for (const t in now.sched) was.sched[t] ??= emptySched(); // a term's three schedules appear with its first pick; that is not a change to take back
   const cur = JSON.parse(snap()); if (what !== 'import') for (const t of settledSince(was, now, cur)) { if (ahead(cur, t)) return tell('store-newer'); for (const k of ['sched', 'bids']) now[k][t] === undefined ? delete was[k][t] : (was[k][t] = now[k][t]); for (const p of was.plans.list) { const x = now.plans.list.find((y) => y.id === p.id)?.plan; if (x) x[t] ? ((p.plan ??= {})[t] = x[t]) : delete p.plan?.[t]; } } // the rest of it is taken back
   const next = migrate(takeBack(was, now, cur)); if (newer || rewrites(cur, norm(next), now)) return tell('store-newer');

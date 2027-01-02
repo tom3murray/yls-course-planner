@@ -74,9 +74,12 @@ export function classesOf({ term, crns, ids = {} }, D) {
   const at = (c) => { const o = D.offering.get(`${term}-${c}`); return o && (!ids[c] || P.canonical(ids[c], D) === o.g) ? o : null; }, lost = crns.filter((c) => !at(c));
   return { list: crns.map(at).filter(Boolean), lost, names: lost.filter((c) => ids[c]).map((c) => P.titleOf({ g: ids[c] }, D)) };
 }
+/** What the sender chose for a class (units, the paper), under the number that it has now. */
+export const chosenNow = (data, D) => { const now = (c) => D.offering.get(`${data.term}-${c}`)?.crn ?? c; return { ...data, ...(data.paper && { paper: data.paper.map(now) }), ...(data.units && { units: Object.fromEntries(Object.entries(data.units).map(([c, u]) => [now(c), u])) }) }; };
 function schedule(el, { D, store: own_, data, link, mark }) {
   const { term, crns } = data, L = termLabel(term), over = term < D.next, ended = P.isOver(term, D); // over: the term is no longer planned. Its record is what the student took, so nothing is copied into it
   const { list, lost, names } = classesOf(data, D);
+  data = chosenNow(data, D);
   const key = (c) => [...c].sort().join(), this_ = key(list.map((o) => o.crn)), preview = mark && own_.schedOf(term).list.some((x) => key(x.picks) === this_), store = preview ? stranger(own_) : own_;
   const gone = lost.length, still = names.length === gone ? `${andList(names)} ${gone === 1 ? 'is' : 'are'} no longer in the catalog.` : `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`;
   if (!list.length) { // the whole semester may have left the site, or this page may be older than the link
