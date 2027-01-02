@@ -47,3 +47,13 @@ test('what is missing from a list goes by the date: not yet, not so far, and the
   const say = (day) => { on(day); const D = site(Y, [O('202603', '10001', 'a'), O(Y, '10002', 'b')]), c = P.conflict('a', Y, null, D, [], me({})); assert.equal(dependsOn({ g: 'a' }, Y, me({}), D).text, c.short); return c.short; };
   assert.deepEqual(['2027-06-10', '2027-07-10', '2027-09-10'].map(say), ['Not listed yet', 'Not in the list so far', 'Did not run in Fall 2027']);
 });
+test('a canceled class on the schedule is no seat: it is said once, in one way, and its units do not count', async () => {
+  const { openNeeds, seatNeeds } = await lib('lib/needs.js'), D = site(X, [O(X, '10002', 'b'), O(X, '10003', 'c'), O(X, '10005', 'd')]); on('2027-01-20');
+  const s = (status) => me({ sched: { [X]: sched('10001', '10002', '10003', '10005') }, bids: { [X]: { status } }, plan: { [X]: [{ g: 'moon', crn: '10001', live: 1, u: 3 }] } }), text = (x) => openNeeds(x, D).map((p) => p.before + (p.text ?? '')).join('');
+  for (const status of [{}, { 10003: 'wait' }]) assert.doesNotMatch(text(s(status)), /moon|not in the list/i); assert.match(text(s({ 10003: 'wait' })), /you have 6 of at least 12 units/); assert.match(seatNeeds(s({ 10003: 'wait' }), D), /you have 6 of/);
+  assert.equal(dependsOn({ g: 'moon', crn: '10001', live: 1 }, X, s({}), { ...D, group: new Map([...D.group, ['moon', { id: 'moon', off: [] }]]) }).text, 'No longer in the catalog');
+});
+test('a term away: the Schedule says so, and what is saved there is no part of the plan on Catalog changes', async () => {
+  const { openNeeds } = await lib('lib/needs.js'), D = site(Y, [O(Y, '10002', 'b'), O(Y, '10003', 'c')]), s = (away) => me({ profile: { start: '202603', grad: '202901', away }, plan: { [Y]: [{ g: 'b' }] } }), e = { t: Y, crn: '10002', g: 'b', kind: 'added' }; on('2027-07-15');
+  const see = (x) => [matcher(x, D)(e), watched(x, D).plan.length, /^My plan says you are away in Fall 2027\./.test(openNeeds(x, D).map((p) => p.before + (p.text ?? '')).join(''))]; assert.deepEqual(see(s([])), ['plan', 1, false]); assert.deepEqual(see(s([Y])), [null, 0, true]);
+});

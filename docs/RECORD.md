@@ -45,7 +45,7 @@ The site does not forecast. For each course and each of fall and spring it says 
 | Most falls | More than half |
 | Some falls | Half or fewer, and at least one of the last two. Also a single fall on record |
 | Not lately | Ran in the window, but in neither of the last two |
-| Not offered in fall lately | Nothing in the window |
+| Has not run in a fall lately | Nothing in the window |
 
 **Regular** means every or most in fall or in spring. It orders suggestions and sets the filter "How often".
 
@@ -53,7 +53,7 @@ The site does not forecast. For each course and each of fall and spring it says 
 
 | Level | When | Says |
 |---|---|---|
-| `no` | The coming term is posted, and does not list the course or the professor hoped for. Comes before the record | "Not listed in Spring 2027" |
+| `no` | The coming term is posted, and does not list the course or the professor hoped for. Comes before the record | "Not listed yet", "Not in the list so far" or "Did not run in Spring 2027", by the date (`missingIn` in lib/dates.js) |
 | `season` | Not lately, or nothing in the window | "Has not run in a fall lately" |
 | `prof` | The professor hoped for taught it in none of the last four of this season | "Carter has not taught it in a fall lately" |
 | `year` | A yearlong course that starts in the other season, or has no second term in the plan | "Starts in fall" |

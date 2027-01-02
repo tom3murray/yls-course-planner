@@ -14,7 +14,7 @@ export { canceled, isTransfer, isAway, JOINT };
 /** A term is over when its exams are (lib/dates.js). Between the day the site moves on and that day it is running: no longer planned, not finished either. */
 export const isOver = (t, D) => t < D.next && termOver(t), isRunning = (t, D) => t < D.next && !termOver(t);
 /** The site plans a term once most of it is posted, and the rest follows until bidding opens. Until then a missing course is "Not listed yet", which speaks for no move. */
-export const filling = (t, D) => t === D.next && stillListing(t), notListed = (t) => MISSING[missingIn(t)] + (missingIn(t) === 'never' ? ` in ${termLabel(t)}` : ''); // in words that stand alone: lib/dates.js decides
+export const filling = (t, D) => t === D.next && stillListing(t), LOST = 'No longer in the catalog', notListed = (t) => MISSING[missingIn(t)] + (missingIn(t) === 'never' ? ` in ${termLabel(t)}` : ''); // in words that stand alone: lib/dates.js decides
 /** What a term held that was only planned or waitlisted: My plan asks which of it was taken. */
 export const UNCONFIRMED = 'Planned, not confirmed'; // how every other place where the plan is shown says it
 export const askedIn = (s, t, D) => (t < D.next && !(s.profile.start && t < s.profile.start) ? sorted(s, t, D).ask : []);
