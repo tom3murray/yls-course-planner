@@ -1,5 +1,5 @@
 // What changed in next term's classes, and which of it touches this student. Data: data/changes.json, loaded only when asked for.
-// Entry: {at, p?: first shown here, t, crn?, g?, title, kind: 'added'|'removed'|'changed', field?, was?, now?, add?: [names], what?}
+// Entry: {at, p?: first shown here, t, crn?, g?, title, kind: 'added'|'removed'|'changed', field?, was?, now?, add?: [names], what?, crns?: the classes of an entry for many at once}
 import { loadJSON, onNewList } from './data.js';
 import { lineOf, otherHalf, wholeOf } from './halves.js';
 import { termOver } from './dates.js';
@@ -8,6 +8,11 @@ import { isAway } from './store.js';
 let cache = null;
 const load = () => (cache ??= loadJSON('changes.json').catch((e) => { cache = null; throw e; }));
 onNewList(async () => { const j = cache && (await loadJSON('changes.json')); return () => { cache = j && Promise.resolve(j); }; });
+/** Many classes that were posted at once are one entry. Those among them that are the student's get an entry of their own beside it. */
+export function withMine(all, state, D) {
+  const why = matcher(state, D), told = new Set(all.flatMap((e) => (e.kind === 'added' && e.crn ? [`${e.t}-${e.crn}`] : [])));
+  return all.flatMap((e) => { if (!Array.isArray(e.crns)) return [e]; const own = e.crns.flatMap((crn) => { const k = `${e.t}-${crn}`, o = told.has(k) ? null : D.offering?.get(k), x = o && { at: e.at, ...(e.p && { p: e.p }), t: e.t, crn: o.crn, g: o.g, title: o.title, kind: 'added' }; return x && why(x) ? [x] : []; }), is = new Set(own.map((x) => x.crn)); return [...own, { ...e, crns: e.crns.filter((c) => !is.has(c)) }]; });
+}
 /** All published entries, newest first. */
 export const loadChanges = () => load().then((j) => j.entries);
 /** When the catalog's own change log was last read, or null. */
@@ -54,7 +59,7 @@ export const markSeen = (store, at) => store.update('changes seen', (s) => { con
 /** How many of the student's own changes are new since the last visit: the rows that Catalog changes marks as New. For a badge: never throws, and 0 when unsure. */
 export async function newForMe(D, store) {
   try {
-    const all = oneClass(await loadChanges(), D), seen = store.get().prefs.changes?.seen;
+    const all = oneClass(withMine(await loadChanges(), store.get(), D), D), seen = store.get().prefs.changes?.seen;
     if (!seen) return 0; // a first visit: the schedule page and the list itself start the count
     const why = matcher(store.get(), D);
     return all.filter((e) => (e.t === D.next || (e.t < D.next && current(e, D))) && isNew(e, seen) && why(e)).length;
@@ -67,6 +72,6 @@ const HOW = { pick: 0, wait: 0, section: 1, plan: 2, interest: 3 };
 export const byWeight = (a, b) => (RANK(a) === 0 ? 0 : 1) - (RANK(b) === 0 ? 0 : 1) || HOW[a.why] - HOW[b.why] || RANK(a) - RANK(b) || b.at.localeCompare(a.at);
 /** Changes that touch the student's picks, plan or interests since they last looked, in terms that are not over. */
 export async function changesFor(state, D) {
-  const all = oneClass(await loadChanges(), D), why = matcher(state, D), seen = state.prefs?.changes?.seen;
+  const all = oneClass(withMine(await loadChanges(), state, D), D), why = matcher(state, D), seen = state.prefs?.changes?.seen;
   return all.flatMap((e) => { const w = isNew(e, seen) && current(e, D) ? why(e) : null; return w ? [{ ...e, why: w }] : []; }).sort(byWeight);
 }

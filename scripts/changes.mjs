@@ -38,7 +38,7 @@ export function publishedChanges({ own, yls, raws, next, running = {}, held = ()
   for (const g of logged) if (g.kind === 'added') { const k = g.t + etDay(g.at); perDay.set(k, [...(perDay.get(k) ?? []), g]); }
   for (const l of perDay.values()) if (l.length > 30) {
     logged = logged.filter((g) => !l.includes(g));
-    if (!mine.some((e) => e.field === 'term' && e.t === l[0].t && Math.abs(ms(e.at) - ms(l[0].at)) < 2 * DAY)) news.push({ at: l.at(-1).at, got: l.at(-1).got, t: l[0].t, crn: null, title: `${terms.get(l[0].t)?.label ?? 'New term'}: classes were posted`, kind: 'added', field: 'term', now: `${l.length} classes` });
+    if (!mine.some((e) => e.field === 'term' && e.t === l[0].t && Math.abs(ms(e.at) - ms(l[0].at)) < 2 * DAY)) news.push({ at: l.at(-1).at, got: l.at(-1).got, t: l[0].t, crn: null, title: `${terms.get(l[0].t)?.label ?? 'New term'}: classes were posted`, kind: 'added', field: 'term', now: `${l.length} classes`, crns: [...new Set(l.map((g) => g.crn))] });
   }
 
   // The same change from both sides: keep our old and new values, and the catalog's date.
@@ -76,6 +76,6 @@ export function publishedChanges({ own, yls, raws, next, running = {}, held = ()
   return [...mine, ...news, ...only].sort((a, b) => b.at.localeCompare(a.at) || String(a.title).localeCompare(String(b.title))).slice(0, max).map((e) => {
     if (e.field === 'desc' && (e.was || e.now) && ++quotes > 100) e = { ...e, was: null, now: null };
     const c = live.get(id(e)), title = clean(c?.title ?? e.title);
-    return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`, c?.instructors) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now }).filter(([, v]) => v != null && v !== ''));
+    return Object.fromEntries(Object.entries({ at: e.at, p: e.got > e.at ? e.got : null, t: e.t, crn: e.crn, g: e.crn ? groupId(title, `${e.t}-${e.crn}`, c?.instructors) : null, title, kind: e.kind, field: e.field, what: e.what, add: e.add, was: e.was, now: e.now, crns: e.crns }).filter(([, v]) => v != null && v !== ''));
   });
 }

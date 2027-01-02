@@ -7,7 +7,7 @@ import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
 import { openOffering } from '../components/offer.js';
 import { soonLine } from '../components/turn.js';
-import { loadChanges, logReadAt, matcher, newsFor, isNew, byWeight, oneClass } from '../lib/changes.js';
+import { loadChanges, logReadAt, matcher, newsFor, isNew, byWeight, oneClass, withMine } from '../lib/changes.js';
 import { describe } from '../lib/changewords.js';
 import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWords, answer, inShort, readTo } from '../lib/changelist.js';
 
@@ -19,7 +19,7 @@ export async function mount(el, { D, store }) {
     console.warn(e);
     mountIn(el, h('div.page.changes-page', title, h('p', 'The list of changes did not load. Check your connection, then reload.'))); return;
   }
-  all = newsFor(oneClass(all, D), store.get(), D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
+  all = newsFor(oneClass(withMine(all, store.get(), D), D), store.get(), D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
   const late = D.freshness.old ? false : !logAt || clock() - Date.parse(logAt) > 864e5, until = readTo(all.reduce((t, e) => (e.at > t ? e.at : t), D.checkedAt ?? '')), stage = stageLine(D.next);
   const notes = [
