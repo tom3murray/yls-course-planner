@@ -7,7 +7,7 @@ import { timesControl, timeWords } from '../components/times.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, offOf, EARLIEST, LATEST } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, seasonFor, whenOf, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { lately, ranWords, record, recordOf, runsWords } from '../lib/record.js';
+import { lately, MOSTLY, RARELY, ranWords, record, recordOf, runsWords } from '../lib/record.js';
 import { unitSpan } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
@@ -15,7 +15,7 @@ import { n, totals, withUnits, unitLine, clashesWith, conflicts } from '../lib/s
 import { lastSizes, personSaid, sizeSaid, whoIn } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, sizesNote, sizesOld, lastSize, recentSize, sizeWords } from '../lib/sizes.js';
 import { profId } from '../lib/profhist.js';
-import { HIGH, filling, isRunning, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
+import { HIGH, isRunning, notListed, standing, whereInPlan, halfOf, fullName, fullUnits, yearUnits } from '../lib/planops.js';
 import { wayTag, askNow } from '../lib/bids.js';
 import { vlist, invalidateRows } from '../components/vlist.js';
 import { planButton, planWords } from '../components/addplan.js';
@@ -61,7 +61,7 @@ const timeGroups = (all, legend, tail = '') => [['off', legend, 'times', freeDay
 /** A course that was searched for by its whole name and does not run next term: "property" in a spring, which finds only its neighbors. */
 export function notNow(q, D) {
   const clean = (t) => norm(t).replace(/ law$/, ''), t = clean(q), g = t && [...D.group.values()].find((x) => clean(x.title) === t); if (!g || !g.off.length || g.off.some((o) => o.t === D.next)) return null;
-  return { title: g.title, text: `${filling(D.next, D) ? 'Not listed yet' : `Not offered in ${termLabel(D.next)}`}. ${ranWords(g, D)}`, href: `#/course/${encodeURIComponent(g.id)}` };
+  return { title: g.title, text: `${notListed(D.next)}. ${ranWords(g, D)}`, href: `#/course/${encodeURIComponent(g.id)}` };
 }
 
 // Remembered while the page stays open, for each view on its own. came: the link that brought the student here, {set, before, hash}, until they come back another way.
@@ -99,7 +99,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     DOMAIN,
     ...timeGroups([], 'Past days and times', ', last time'),
     ['when', 'When it has run', 'two', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`]]],
-    ['reg', 'How often', 'two', [['yes', 'Every or most years', 'Ran every or most years'], ['rare', 'Less often, or new', 'Ran less often, or new']]],
+    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Every or most years', MOSTLY], ['rare', 'Less often, or new', RARELY]]],
     ['kind', 'Only black letter (core legal rules)', 'one', [['bl', 'Black letter (our estimate)']]],
     ['size', 'Class size, last time', 'two', sizeOpts],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['paper', 'Paper'], ['cf', 'Credit/fail']]],
@@ -249,7 +249,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // First clinics before the advanced ones, which are open only to those who did the first. Reading groups, then workshops, then research, as the button names them.
   const further = (r) => (r.part === 1 ? +/^advanced/i.test(r.g.title) : r.part === 2 ? (/^reading group/i.test(r.g.title) ? 0 : /directed (research|reading)|supervised|independent/i.test(r.g.title) ? 2 : 1) : 0);
   // Where someone undecided begins: of the ordinary classes that come back, the ones that many students take, then the others, then those one cannot count on. Another order, or a requirement, asks for a list of its own.
-  const TIERS = [null, { head: 'Most taken', sub: `${MANY} or more students a year` }, { head: 'More classes that ran every or most years' }, { head: 'Ran less often, or new' }];
+  const TIERS = [null, { head: 'Most taken', sub: `${MANY} or more students a year` }, { head: MOSTLY.replace('Ran', 'More classes that ran') }, { head: RARELY }];
   const tierOf = (r) => (r.part || F.req.length || kept.sort.long !== 'common' ? 0 : !record(r.g, D).regular ? 3 : sizesLoaded() && r.w >= MANY ? 1 : 2);
   const often = (a, b) => b.w - a.w || +b.terms.has(term) - +a.terms.has(term) || b.n - a.n || b.terms.size - a.terms.size || a.g.title.localeCompare(b.g.title); // what most students take, in most years, comes first
   // The enrollment to compare by: the last time, if that was the same kind of class.
@@ -297,7 +297,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   }
   const heads = (list) => { // while browsing, a heading where the kind of course changes
     const of = next ? (o) => { const p = partOf(o); return p < 0 ? '' : p === 2.5 || p === 9 ? LATER : p === 1 ? 'Clash with my schedule' : p ? !F.part && PARTS[p - 1] : bySizes() && !aged && !F.at && usualSize(o) == null ? 'No past enrollment, or not comparable' : ''; } : (r) => (r.tier ? TIERS[r.tier].head : F.part || !r.part ? '' : PARTS[r.part]);
-    const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; if (t) out.push(x.tier ? { ...TIERS[x.tier], head: x.tier === 2 && !list.some((y) => y.tier === 1) ? 'Classes that ran every or most years' : t, n: list.filter((y) => y.tier === x.tier).length } : { head: t }); } out.push(x); } return out; // my own classes are on top, marked by their rows and not by a heading
+    const out = []; let at = ''; for (const x of list) { const t = of(x); if (t !== at) { at = t; if (t) out.push(x.tier ? { ...TIERS[x.tier], head: x.tier === 2 && !list.some((y) => y.tier === 1) ? MOSTLY.replace('Ran', 'Classes that ran') : t, n: list.filter((y) => y.tier === x.tier).length } : { head: t }); } out.push(x); } return out; // my own classes are on top, marked by their rows and not by a heading
   };
   // What a search found beyond titles. who: the professors it names. also: classes whose description has the words, read only when few titles do, a moment after the typing stops.
   const whys = new Map(); // row -> why a search found it, where its title does not show that: words of its description, or a few of ours

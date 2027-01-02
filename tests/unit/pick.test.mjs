@@ -22,7 +22,7 @@ test('titles of one clinic share a key', () => {
 test('how often a course has run is a few words with their count, for both semesters', () => {
   const of = (...ts) => runsWords({ off: ts.map((t) => ({ t })) }, D);
   assert.deepEqual([of(...falls), of(...codes), of('202303', '202401', '202501', '202601'), of(...falls, '202401', '202501'), of('202503', '202603'), of('202403'), of()],
-    ['Every fall (4 of 4)', 'Every fall (4 of 4), every spring (4 of 4)', 'Not lately in fall (1 of 4), most springs (3 of 4)', 'Every fall (4 of 4), not lately in spring (2 of 4)', 'Every fall (2 of 2)', 'Not lately in fall (1 of 3)', 'Not offered lately']);
+    ['Every fall (4 of the last 4)', 'Every fall (4 of the last 4), every spring (4 of the last 4)', 'Not lately in fall (1 of the last 4), most springs (3 of the last 4)', 'Every fall (4 of the last 4), not lately in spring (2 of the last 4)', 'Every fall (2 of 2 since it began)', 'Not lately in fall (1 of 3 since it began)', 'Not offered lately']);
 });
 const wanted = (...room) => { const s = want(...room); return wantedFor(s, D, audit(s, D).items); }, up = (i, ...room) => linedUp(wanted(...room), i);
 test('what is chosen is told in one line, with what is still needed', () => {

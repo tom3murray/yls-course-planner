@@ -1,5 +1,6 @@
 // The student's own data, only in this browser. Every change goes through update().
-import { inMap, nextTermCode, seasonOf, termLabel } from './format.js';
+import { inMap, nextTermCode, seasonOf, termLabel, yaleDay } from './format.js';
+import { termOver } from './dates.js';
 import { assignTones } from './tones.js';
 export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
 // The shape: docs/ARCHITECTURE.md, "Saved data". v stays 1: only add optional fields, and keep every field that is not known here.
@@ -61,6 +62,8 @@ function settle(s, old) {
 }
 // ---- the catalog, once it has loaded. tend() keeps the saved data right when a term ends or a class disappears.
 let cat = null;
+/** When the student last changed something in this browser, as a number, or 0 when that is not known. It travels with a copy, so that two copies can say which is newer. */
+export const changedAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
 export const catalog = () => cat;
 export function useCatalog(D) { cat = D; applyAliases(D); update('catalog', () => {}); }
 /** The name of units that stand for classes not chosen yet, in a later term. Once the term is next, its real classes are chosen, so they count no more. */
@@ -85,36 +88,39 @@ const enrolled = (s, t) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}, 
 /** Nothing says which: the open schedule is empty, and several others are not. Then all their classes are asked about. */
 const unsure = (s, t) => { const x = s.sched[t]; return !x.list[x.active].picks.length && x.list.filter((l) => l.picks.length).length > 1; };
 /** A term the site has moved on from, {took, ask}. took: its record, which is what the student entered, the classes on the schedule (those marked In, on whichever schedule, once one is) and the assigned first term.
- *  ask: what was only planned or waitlisted. It counts for nothing, and My plan asks about it. Once the term is settled (`done`), such entries carry `ask: 1`. */
-export function sorted(s, t, D, plan = s.plan[t] ?? []) {
-  const x = s.sched[t], picks = picksOf(t, x && enrolled(s, t), s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
-  if (isAway(s, t)) return t < FIRST ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
-  if (!x && (t < FIRST || (t === s.profile.start && !isTransfer(s)))) return yes(plan);
+ *  ask: what was only planned or waitlisted. It counts for nothing, and My plan asks about it. Once the term is settled (`done`), such entries carry `ask: 1`. A class that the catalog took down was canceled, so it is asked about too, under its name.
+ *  at: when the plan was last changed. Once the term was over by then, what was typed in for it was entered as taken: versions before January 2027 left no mark that says so. */
+export function sorted(s, t, D, plan = s.plan[t] ?? [], at = 0) {
+  const x = s.sched[t], picks = picksOf(t, x && enrolled(s, t), s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) }; const late = at > 0 && termOver(t, yaleDay(at));
+  if (isAway(s, t)) return t < FIRST || late ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
+  if (!x && (t < FIRST || late || (t === s.profile.start && !isTransfer(s)))) return yes(plan);
   if (x && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
   const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [], first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
-  const all = x ? scheduled(s, t, D, plan, true, [...new Set([...(got.length || !unsure(s, t) ? picks : x.list.flatMap((l) => l.picks)), ...got])]) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) out[first || (live && (got.length || !(x && unsure(s, t))) && (got.length ? mark[e.crn] === 'in' : mark[e.crn] !== 'wait')) ? 'took' : 'ask'].push(e); return out;
+  const all = x ? scheduled(s, t, D, plan, true, [...new Set([...(got.length || !unsure(s, t) ? picks : x.list.flatMap((l) => l.picks)), ...got])]) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) out[first || (late && !live) ? 'took' : live && canceled(e, t, D) ? 'ask' : live && (got.length || !(x && unsure(s, t))) && (got.length ? mark[e.crn] === 'in' : mark[e.crn] !== 'wait') ? 'took' : 'ask'].push(e); return out;
 }
+/** A class of a plan that is not in the list of its term any more, while the term is. Without the list of a term of long ago nothing can be said. */
+export const canceled = (e, t, D) => !!e.g && !!e.crn && D.byTerm?.get(t)?.length > 0 && !D.offering.has(`${t}-${e.crn}`);
 export const tookIn = (s, t, D, plan) => sorted(s, t, D, plan).took;
 /** A finished term that this page's older course list still has ahead. Its record belongs to newer pages, so update() lets nothing here change it. */
 const ahead = (s, t) => !!cat && t >= cat.next && !!s.sched[t]?.done;
 /** Writes the record of a term that is over into every version of the plan, and marks what it cannot know with `ask`. Also for a copy from elsewhere (lib/copied.js). */
-export function finish(s, t, D) {
+export function finish(s, t, D, at) {
   if (s.sched[t]) delete s.sched[t].done;
   const back = (p, { from, crn, live, ...e }) => { if (!(from >= D.next)) return false; if (!p[from]?.some((x) => x.g === e.g)) (p[from] ??= []).push(e); return true; }; // still waitlisted after add/drop: to the later term it was planned for
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {}))), off = s.bids[t]?.status ?? {};
-  const now = plans.map((p) => { const { took, ask } = sorted(s, t, D, p[t] ?? []); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
+  const now = plans.map((p) => { const { took, ask } = sorted(s, t, D, p[t] ?? [], at); return [...took, ...ask.filter((e) => !(e.crn && off[e.crn] === 'wait' && back(p, e))).map((e) => ({ ...e, ask: 1 }))]; });
   const class_ = (l, e) => l.find((y) => !y.ask && y.g === e.g && y.crn === e.crn) ?? {}; for (const e of now[s.plans.active]) if (e.g && e.crn && !e.ask) { Object.assign(e, { ...now.reduce((m, l) => ({ ...m, ...class_(l, e) }), {}), ...e }); for (const l of now) Object.assign(class_(l, e), e); } // its classes are the same in every version, with the units and the paper of the one on screen
   plans.forEach((p, i) => { if (now[i].length) p[t] = now[i]; else delete p[t]; });
   if (s.sched[t]) s.sched[t].active = enrolled(s, t); (s.sched[t] ??= emptySched()).done = 1; if (!now.some((l) => l.length)) s.sched[t].none = 1; for (const p of s.plans.list) delete p.seen; // the one to look back at. seen: those were this term's classes
 }
 /** Was the record of a finished term emptied by a tab with the code of before January 2, 2027, which could still change it? The schedule tells what was there, so it is written again. */
 const emptied = (s, t) => { const x = s.sched[t]; return !x.none && picksOf(t, undefined, s).length > 0 && !plansOf(s).list.some((p) => p.plan[t]?.length); };
-/** The site has moved on: each such term is settled once, whether or not it had a schedule. next: where "over" ends. */
-export function finishAll(s, D, next = D.next) {
+/** The site has moved on: each such term is settled once, whether or not it had a schedule. next: where "over" ends. at: when it was last changed, as a number (`sorted`). */
+export function finishAll(s, D, next = D.next, at = 0) {
   const plans = s.plans.list.map((p, i) => (i === s.plans.active ? s.plan : (p.plan ??= {})));
   for (const t of new Set([...Object.keys(s.sched), ...plans.flatMap(Object.keys)])) {
     const x = s.sched[t]; if (t >= next || (x?.done && !emptied(s, t)) || (!x && t < FIRST) || (s.profile.start && t < s.profile.start) || (isAway(s, t) && !plans.some((p) => p[t]?.some((e) => e.custom === JOINT)))) continue;
-    finish(s, t, D);
+    finish(s, t, D, at);
   }
 }
 const sameAs = (old, id) => gidOf(old) === id || cat.group.get(id)?.was === gidOf(old); // under a new name, or one half of a course that was divided
@@ -127,7 +133,7 @@ function tend(s) {
     for (const c of Object.keys(x.other ?? {})) if (!g[c] || x.done || sameAs(x.other[c], g[c])) delete x.other[c]; if (x.other && !Object.keys(x.other).length) delete x.other; // other: what the student chose, where the school has since given the number to another course. The Schedule tab asks (views/next.js)
     Object.keys(g).length ? (x.g = g) : delete x.g; assignTones(x);
   }
-  finishAll(s, cat);
+  finishAll(s, cat, undefined, changedAt());
 }
 // A course is in the plan once: on next semester's schedule it leaves its later term (`from`), and returns there when taken off it, unless that was done in My plan. A later copy added meanwhile is a repeat on purpose.
 // The second term of a yearlong course that starts next semester comes and goes with it, whichever page does it. In My plan, bothTerms() in planops.js sees to that. Returns what to say about it.

@@ -2,7 +2,6 @@
 // One bad thing never stops or spoils the rest: an odd fact is "not stated", an unusable class is left out (facts.mjs), and a stored file that cannot be used gives way to
 // what was published last (lastgood.mjs). It stops only when the newest term cannot be had from either. Env: RAW_DIR, OUT_DIR, DEGREE_FILE, OUTCOME_FILE (the report of the reading, to which this adds).
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { clean, baseTitle, groupId, slug, setAutoAliases, autoAliasesOf, ALIASES, splitOf, DIVIDED } from './titles.mjs';
@@ -139,7 +138,7 @@ for (const log of [yls, []]) try { changes = publishedChanges({ own: changelog.f
 while (JSON.stringify(changes).length > 190000) changes = changes.slice(0, Math.floor(changes.length * 0.8));
 await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.parts?.log?.at ?? null)},"entries":${line(changes)}}\n`);
 // The switch at the top names the semester, from the first moment of a first visit.
-const index = new URL('../index.html', OUT); if (existsSync(index)) { const page = await readFile(index, 'utf8'), named = page.replace(/(data-go="next">)[^<]*/, `$1${terms.at(-1).label}`); if (named !== page) await writeFile(index, named); }
+
 if (unknownReqs.size) notes.push(`Requirements shown in the catalog's words: ${[...unknownReqs.values()].join(', ')}.`);
 // What the maintainer should know, added to the report of the reading. A problem of the reading itself comes first. Building twice adds it once.
 const few = (l) => `${l.slice(0, 8).join('. ')}${l.length > 8 ? `. And ${l.length - 8} more` : ''}.`, vanished = [...new Set(Object.entries(lost).filter(([t]) => t === next).flatMap(([, k]) => inWords(k)))];

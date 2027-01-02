@@ -58,6 +58,7 @@ export async function mount(el, { D, store, params }) {
     return;
   }
   await nameAll(D, [...Object.values(data.plan ?? {}).flat(), ...(data.room ?? [])].map((e) => !e.custom && e.g).concat(Object.values(data.ids ?? {})));
+  for (const t in data.plan) if (t >= D.next) data.plan[t] = data.plan[t].map(({ ask, ...e }) => e); // this page has an older course list, on which that term is still ahead
   if (data.plan) { const to = (g) => D.group.get(g)?.id; for (const t in data.plan) data.plan[t] = renamed(data.plan[t], to); if (data.room) data.room = renamed(data.room, to); }
   return data.kind === 'schedule' ? schedule(el, { D, store, data, link: params[0], mark: params[1] === 'preview' }) : plan(el, { D, store, data, mark: params[1] === 'preview' });
 }
@@ -161,7 +162,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
   const reqs = data.start && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
-  const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent(entriesOf(own_.get(), t, D))), store = preview ? stranger(own_) : own_; // the sender's own plan
+  const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent([...entriesOf(own_.get(), t, D), ...P.askedIn(own_.get(), t, D)])), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
   const second = (e, t) => !!e.g && !!P.startOf(theirs, e.g, t, D); // the second term of a yearlong course is no second course
@@ -207,12 +208,12 @@ function plan(el, { D, store: own_, data, mark }) {
   const every = data.start ? [...new Set([...P.termCodes(theirs, D), ...terms])].filter((t) => !P.isAway(theirs, t) || data.plan[t]?.length).sort() : terms; // a term with nothing in it is said to be empty, never left out
   const mine = canCopy && own(); drawActs(false);
   const years = P.yearsOf(every, data.profile?.transfer), sure = (t) => !(t === data.start && !data.profile?.transfer && P.asksEither(t, data.plan[t] ?? []));
-  const unitsIn = (t) => P.rangeText(P.totalUnits(data.plan[t], t, D), P.maxUnits(data.plan[t], t, D));
+  const unitsIn = (t) => { const l = data.plan[t].filter((e) => !e.ask); return l.length ? P.rangeText(P.totalUnits(l, t, D), P.maxUnits(l, t, D)) : 'Nothing confirmed'; };
   // A course as on the card of My plan: its name and units, who and how many, and what speaks against the semester. A clinic is one course, its seminar with its fieldwork.
   const row = (e, t, l) => { if (t === 'room' || t >= next ? P.isTucked(e, l, D) : false) return null; const half = (t === 'room' || t >= next) && P.halfWith(e, l, D), u = [e, half].filter(Boolean).map((x) => P.unitsOf(x, t, D)), sum = (k) => u.reduce((n, x) => n + x[k], 0), past = t < next ? P.offeringOf(e, t, D)?.prof ?? [] : [], from = e.g && t !== 'room' && t >= next && P.startOf(theirs, e.g, t, D);
     const says = from ? `Second term, from ${termLabel(from)}` : [cardLine(e, t, D), (!e.g || !cardLine(e, t, D)) && countsAs(e)].filter(Boolean).join('. '), [n, word] = P.rangeText(sum('v'), sum('max')).split(' ');
     return h('li', h('div.shared-line', h('span', h('strong', half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), past.length > 0 && h('span.muted.small', ` ${twoNames(past)}`)), ' ', h('span.shared-u', n, h('span.sr-only', ` ${word}`))),
-      says && h('span.shared-says', says, ' '), shownNotes(e, t, theirs, D).map((x) => (x.clash ? h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', `Check the ${x.units ? 'units' : 'semester'}: `), x.text)) : h('span.plan-flag', x.text)))); };
+      e.ask && h('span.plan-flag', P.UNCONFIRMED, ' '), says && h('span.shared-says', says, ' '), shownNotes(e, t, theirs, D).map((x) => (x.clash ? h('span.plan-clash', icon('warn'), h('span', h('span.sr-only', `Check the ${x.units ? 'units' : 'semester'}: `), x.text)) : h('span.plan-flag', x.text)))); };
   // What My plan says of a whole term: under 12 units, over 16, and a rule it breaks. A course that repeats says so itself.
   const first = (t) => t === data.start && !data.profile?.transfer, there = (t) => P.isAway(theirs, t), thin = (t, l) => t >= next && !there(t) && !first(t) && P.maxUnits(l, t, D) < P.LOW, rules = () => { const a = data.start && audit(theirs, D); goal = a ? aim(a.blank.length ? null : a.items[0], coming(theirs, D, a.terms)).text : `at least ${P.LOW}`; return new Map(a ? a.terms.map((x) => [x.code, x.warnings]) : []); }; let goal = ''; let warned = new Map();
   const termSays = (t, l) => { return [...(t > next ? (warned.get(t) ?? []).map((w) => w.text ?? w).filter((w) => !/1[26]-unit (minimum|maximum)|first term is normally|No courses entered|already have/.test(w)) : [])].filter(Boolean); };

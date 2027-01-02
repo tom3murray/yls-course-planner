@@ -13,7 +13,7 @@ export function compare(g, rows, where = '') {
   const want = wanted(g); assert.deepEqual(rows.map(([y]) => y), Object.keys(want).sort().reverse(), `${g.id} ${where}: the years, latest first`);
   for (const [y, cells] of rows) cells.forEach((c, i) => {
     const w = want[y][i], at = `${g.id} ${where} ${y} ${i ? 'spring' : 'fall'}: ${c.text}`; if (!w) return assert.equal(c.text, '', at); assert.equal(c.classes.length, w.off.length, at);
-    if (!w.off.length) return assert.match(c.text, /^Not offered/, at);
+    if (!w.off.length) return assert.match(c.text, /^(Not listed yet|Not in the list so far|Did not run)/, at);
     const left = [...c.classes]; for (const [names, n] of w.off) { const k = left.findIndex(([who, facts]) => facts.includes(n) && names.every((p) => who.includes(names.length > 2 ? lastName(p) : p)) && (names.length || /not posted/.test(who))); assert.ok(k >= 0, `${at}, wanted ${names} ${n}`); left.splice(k, 1); }
   });
 }

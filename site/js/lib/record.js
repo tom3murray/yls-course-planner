@@ -40,18 +40,20 @@ export const share = (r) => (lately(r) ? r.ran / Math.max(2, r.of) : 0);
 
 /** One plain word about the past: "Every fall", "Most falls", "Some falls", "Not lately", "New in Fall 2026", or '' when it did not run. */
 export const word = (r) => ({ every: `Every ${r.season}`, most: `Most ${r.season}s`, some: `Some ${r.season}s`, past: 'Not lately', new: `New in ${r.first && termLabel(r.first)}` }[r.level] ?? '');
-/** The word with its count, for a row: "Most falls (3 of 4)", "Not lately in fall (2 of 4)". */
-const brief = (r) => (r.level === 'new' ? (r.ran || !r.of ? word(r) : '') : !r.ran ? '' : `${word(r)}${r.level === 'past' ? ` in ${r.season}` : ''} (${r.ran} of ${r.of})`);
+/** The word with its count and its window, for a row: "Most falls (3 of the last 4)", "Not lately in fall (2 of the last 4)", "Every fall (3 of 3 since it began)". */
+const brief = (r) => (r.level === 'new' ? (r.ran || !r.of ? word(r) : '') : !r.ran ? '' : `${word(r)}${r.level === 'past' ? ` in ${r.season}` : ''} (${r.ran} of ${r.cut ? `${r.of} since it began` : `the last ${r.of}${r.whole ? '' : ' on record'}`})`);
 /** The count in a sentence: "Ran 3 of the last 4 falls". A term missing from the catalog does not count, and "on record" then says so. */
 export function counted(r) {
   const s = r.season + 's'; if (r.level === 'new') return r.ran || !r.of ? word(r) : `${word(r)}, not in ${r.season} so far`;
-  if (!r.ran) return `Not offered in ${r.season} lately`; if (r.cut) return r.ran === r.of ? `Ran ${r.of === 2 ? 'both' : `all ${r.of}`} ${s} since it began` : `Ran ${r.ran} of the ${r.of} ${s} since it began`;
+  if (!r.ran) return r.of < 2 ? `Not offered in ${r.season} lately` : `Did not run in ${r.cut ? `the ${r.of} ${s} since it began` : `the last ${r.of} ${s}${r.whole ? '' : ' on record'}`}`; if (r.cut) return r.ran === r.of ? `Ran ${r.of === 2 ? 'both' : `all ${r.of}`} ${s} since it began` : `Ran ${r.ran} of the ${r.of} ${s} since it began`;
   return r.of === 1 ? `Ran in the one ${r.season} on record` : `Ran ${r.ran} of the last ${r.of} ${s}${r.whole ? '' : ' on record'}`;
 }
 /** The same with the years, where they say something: "Ran 2 of the last 4 falls: 2023 and 2025". */
 export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level) && r.ran < r.of ? `: ${andList(r.terms.map((t) => t.slice(0, 4)))}` : '');
 const gone = (x) => (x.last ? `Not lately, last in ${termLabel(x.last)}` : 'Not offered lately');
-/** Both seasons in a row: "Every fall (4 of 4), some springs (2 of 4)". */
+/** What `regular` means, and its opposite, as headings and filters say it. */
+export const MOSTLY = `Ran every or most of the last ${LAST} years`, RARELY = `Ran less often in the last ${LAST} years, or new`;
+/** Both seasons in a row: "Every fall (4 of the last 4), some springs (2 of the last 4)". */
 export const runsWords = (g, D) => { const x = record(g, D), l = [...new Set(SIDES.map((s) => brief(x[s])).filter(Boolean))]; return l.length ? l.map((t, i) => (i ? low(t) : t)).join(', ') : gone(x); };
 /** Both seasons in a sentence: "Ran 4 of the last 4 falls and 2 of the last 4 springs". this_: said beside a class of the latest term, which the count holds too. */
 export function ranWords(g, D, this_) {

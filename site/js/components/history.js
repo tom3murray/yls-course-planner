@@ -4,7 +4,8 @@ import { h, icon } from '../lib/dom.js';
 import { lastName, seasonOf } from '../lib/format.js';
 import { sizeOf, sizesEnd, sizesLoaded, sizesOld, smallGroup } from '../lib/sizes.js';
 import { counted, record, recordOf, SIDES, word } from '../lib/record.js';
-import { filling, halfOf } from '../lib/planops.js';
+import { MISSING, missingIn } from '../lib/dates.js';
+import { halfOf } from '../lib/planops.js';
 
 /** The school year a fall or spring belongs to, by the year it starts in, and as text: 2027 and "2027–28". */
 export const schoolYear = (t) => +t.slice(0, 4) - (seasonOf(t) === 'spring' ? 1 : 0);
@@ -15,7 +16,7 @@ export function historyOf(g, D) {
   for (const { code: t } of D.terms) {
     if (t > D.next) continue; const s = seasonOf(t); if (s !== 'fall' && s !== 'spring') continue;
     const y = schoolYear(t), r = rows.get(y) ?? { year: yearText(y), fall: null, spring: null };
-    r[s] = { t, next: t === D.next, yet: filling(t, D), off: recordOf(g, D).filter((o) => o.t === t) }; rows.set(y, r);
+    r[s] = { t, next: t === D.next, open: t === D.next && missingIn(t) !== 'never', off: recordOf(g, D).filter((o) => o.t === t) }; rows.set(y, r);
   }
   return [...rows].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
@@ -28,7 +29,7 @@ const unfolded = new Set(); // the long lists of sections that are open, since t
 function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stands here with both halves, so it was never split
   if (!c) return h('td');
   const mine = on === c.t && h('span.hg-mine', mark), one = mine && c.off.some((o) => o.crn === crn), cls = mine ? 'is-on' : '';
-  if (!c.off.length) return h('td.hg-none', { class: cls }, c.yet ? 'Not listed yet' : 'Not offered', mine);
+  if (!c.off.length) return h('td.hg-none', { class: cls }, MISSING[missingIn(c.t)], mine);
   const many = c.off.length > 3, titles = !many && new Set(c.off.map((o) => o.title)).size > 1; // many: the sections of a first-year course, which open on demand. titles: two classes of a term that are not the same
   const line = (o, k) => {
     const n = sizeOf(o)?.n;
@@ -41,10 +42,10 @@ function cell(c, g, { on, crn, hope, mark, whole }) { // whole: the clinic stand
     h('details', { open: unfolded.has(key), onToggle: (e) => { e.currentTarget.open ? unfolded.add(key) : unfolded.delete(key); } },
       h('summary', { 'data-k': 'names ' + c.t }, h('span.hg-who', `${c.off.length} sections`, icon('down')), h('span.hg-n', c.next ? 'Listed' : ns.length ? [h('b', lo === hi ? lo : `${lo} to ${hi}`), ' enrolled'] : unsized(c.t) && 'Size not recorded')), c.off.map((o) => line(o, 'in'))), !one && mine);
 }
-/** Its rows, as {rows, at(row, i, season)}, latest year first. A semester in which it never ran says so once for the whole column. */
+/** Its rows, as {rows, at(row, i, season)}, latest year first. A semester in which it never ran says so once for the whole column, below a term whose list is still open. */
 function historyRows(g, D, { on, crn, mark, hope } = {}) {
   const rows = historyOf(g, D).reverse(), never = (s) => rows.length > 1 && rows.every((r) => r[s] && !r[s].off.length && r[s].t !== on), side = { fall: never('fall'), spring: never('spring') };
-  return { rows, at: (r, i, s) => (!side[s] ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : !i && h('td.hg-none', { rowspan: rows.length }, `Not offered in the last ${rows.length} ${s}s`)) };
+  return { rows, at: (r, i, s) => { const top = +!!rows[0][s]?.open, n = rows.length - top; return !side[s] || n < 2 || i < top ? cell(r[s], g, { on, crn, hope, mark, whole: halfOf(g.id, D) }) : i === top && h('td.hg-none', { rowspan: n }, `Did not run in the last ${n} ${s}s`); } };
 }
 /** On top of the table, in the same two columns, what it comes to: "Every fall", "Ran 4 of the last 4 falls". Nothing for a course whose parts go on under other names, or, over its table, under a season in which it never ran, whose column says so. alone: without the table under it. */
 export function latelyRow(g, D, alone) {

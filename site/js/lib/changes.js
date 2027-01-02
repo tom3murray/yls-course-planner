@@ -3,6 +3,7 @@
 import { loadJSON } from './data.js';
 import { lineOf, otherHalf, wholeOf } from './filters.js';
 import { termOver } from './dates.js';
+import { isAway } from './store.js';
 
 let cache = null;
 const load = () => (cache ??= loadJSON('changes.json').catch((e) => { cache = null; throw e; }));
@@ -33,7 +34,7 @@ export function matcher(state, D) {
   const picks = new Set(), picked = new Set(), groups = new Set(), planned = new Map();
   for (const [t, s] of Object.entries(state.sched ?? {})) for (const l of t < D.next ? [s.list?.[s.active]] : s.list ?? []) for (const crn of l?.picks ?? []) { picks.add(`${t}-${crn}`); const g = t >= D.next && D.offering?.get(`${t}-${crn}`)?.g; if (g) picked.add(g); }
   for (const [g, v] of Object.entries(state.interest ?? {})) if (v && v !== 'no') groups.add(g);
-  for (const [t, l] of Object.entries(state.plan ?? {})) for (const e of l ?? []) if (t < D.next) { if (!e.ask) { groups.delete(e.g); if (e.crn) picks.add(`${t}-${e.crn}`); } } else if (e.g && !e.live && !(planned.get(e.g) < t)) planned.set(e.g, t);
+  for (const [t, l] of Object.entries(state.plan ?? {})) for (const e of l ?? []) if (t < D.next) { if (!e.ask) { groups.delete(e.g); if (e.crn) picks.add(`${t}-${e.crn}`); } } else if (e.g && !e.live && !isAway(state, t) && !(planned.get(e.g) < t)) planned.set(e.g, t);
   return (e) => {
     if (picks.has(`${e.t}-${e.crn}`)) return 'pick'; if (e.t < D.next) return null; // of a term that has begun, only the student's own classes
     // Another section of a course the student chose matters when it appears or disappears.
