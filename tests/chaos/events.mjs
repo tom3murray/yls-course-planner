@@ -151,6 +151,24 @@ export const EVENTS = {
     const r = await day(w, 1, copy(), half); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); const few = copy(); few[T].courses.filter((c) => c.gradeMode === 1).slice(0, 6).forEach((c) => { c.gradeMode = 3; });
     const z = await day(w, 2, few); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(see(z).filter((x, i) => x !== was[i]).length, 6); return 'not believed, and six real changes are';
   },
+  'every exam gets one kind, length and last day': async (w) => {
+    const at = (f) => { const d = copy(); d[T].exams.forEach(f); return d; }, see = async () => (await w.json(`data/raw/${T}.json`)).exams.map((e) => [e.crn, e.kind, e.end, +e.hours].join()); await day(w, 0, copy()); const was = await see(); let n = 0;
+    for (const f of [(e) => { e.kind = 'SS'; e.desc = 'Self-Scheduled'; }, (e) => { if (e.start > '2000') e.end = '2027-05-20'; }, (e) => { e.hours = '3.0'; }]) { const r = await day(w, 1 + n++ / 4, at(f)); assert.equal(r.outcome.cause, 'field', String(n)); assert.deepEqual(await see(), was); }
+    const some = at((e, i) => { if (i < 3) e.hours = '3.0'; }), r = await day(w, 3, some); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.notDeepEqual(await see(), was);
+    const all = at((e) => { e.hours = '3.0'; }); await day(w, 20, all); await day(w, 24, all); await day(w, 28, all); assert.equal((await day(w, 36, all)).outcome.cause, null); assert.ok((await see()).every((x) => x.endsWith(',3'))); return 'not believed for a week, and three real lengths are at once';
+  },
+  'strange words on some classes, and back': async (w) => {
+    const some = rows((x) => { if (+C(x).CRN % 2 === 0) { S(x).RequirementsList.List = S(x).RequirementsList.List.map((q) => q.replace('Experiential', 'Exper.')); S(x).EnrollmentType = { Id: 0, Label: 'Unknown' }; } }), see = (r) => A.map((c) => { const { en, req } = off(r, c.crn); return en + req; });
+    const was = see(await day(w, 0, copy())); await day(w, 1, copy(), some); const r = await day(w, 2, copy()); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.deepEqual(see(r), was); return 'right again with the first good read';
+  },
+  'a midterm and a final': async (w) => {
+    const d = copy(), e = d[T].exams.find((x) => x.start > '2000'); d[T].exams.push({ ...e, seq: 1, desc: 'Midterm', start: '2027-03-16', end: '2027-03-16' }); await day(w, 0, copy());
+    for (const t of [1, 2]) { const r = await day(w, t, d); assert.equal(off(r, e.crn).ex.s, e.start); assert.ok(r.outcome.notes.some((n) => /several exams/.test(n))); } assert.equal((await w.json(`data/raw/${T}.json`)).exams.filter((x) => x.crn === e.crn).length, 1); return 'the final is shown, and the update goes on';
+  },
+  'exams of classes that are missing for days': async (w) => {
+    const some = { rows: (l, at) => (at ? [] : l.filter((x) => !now(x) || +C(x).CRN % 2)) }, n = async () => { const x = (await w.json(`data/raw/${T}.json`)).exams.map((e) => e.crn); assert.equal(new Set(x).size, x.length); return x.length; };
+    await day(w, 0, copy()); const was = await n(), d = copy(); for (const e of d[T].exams.slice(0, 3)) if (e.start > '2000') e.start = e.end = '2027-05-12'; for (const t of [1, 2, 3]) { await day(w, t, d, some); assert.equal(await n(), was); } return 'each is kept once';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {

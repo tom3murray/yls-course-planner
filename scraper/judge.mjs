@@ -2,7 +2,7 @@
 import { checkRow, goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
 import { namesOf, textOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
-import { key } from '../scripts/labels.mjs';
+import { key, tagOf, ENROLLS, EVALS } from '../scripts/labels.mjs';
 import { numbered, alikeCourse } from '../scripts/joins.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
 
@@ -117,7 +117,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
  * Classes never all have one enrollment type, exam type, grading, size or requirement. When they seem to, a default stands in for what the
  * catalog did not fill in. Compared with the stored class or, for a new one, the same course in an earlier term.
  */
-const MIXED = ['enroll', 'evalType', 'gradeMode', 'honors', 'cap', 'reqs'], UNREAD = { evalType: 'Could not be read', reqs: 'Requirements could not be read' };
+const MIXED = ['enroll', 'evalType', 'gradeMode', 'honors', 'cap', 'reqs'], USED = { enroll: (x) => ENROLLS.some(([w]) => key(w) === key(x)), evalType: (x) => EVALS.some((l) => l.some((w) => key(w) === key(x))), reqs: (x) => !!tagOf(x) }, UNREAD = { evalType: 'Could not be read', reqs: 'Requirements could not be read' };
 function one(rows, was, past, L, found) {
   if (rows.length < L.smallTerm) return;
   for (const f of MIXED) {
@@ -125,7 +125,7 @@ function one(rows, was, past, L, found) {
     const before = (c) => (vals(was(c)).length || f === 'reqs' && was(c)?.reqs ? was(c) : past.get(key(c.title))), stored = rows.filter((c) => was(c) && before(c) === was(c)), used = new Set(stored.flatMap((c) => vals(was(c))));
     for (const [v, k] of n) {
       const all = k >= rows.length * 0.98, other = (c) => { const o = before(c); return o && !vals(o).includes(v); }, mine = (c) => vals(c).includes(v);
-      const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning
+      const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...turned, ...rows.filter((c) => !was(c) && mine(c))], turned.map((c) => c.crn), 'part'); break; }
     }
@@ -136,12 +136,18 @@ const EXAM = { kind: ['kinds', (e) => !e.kind], desc: ['descriptions', (e) => !e
 /** As mend(), for exam records: what most of them lost at once stays as stored. In place. Returns a list of issues. */
 export function mendExams(list, stored, L, believe = () => true) {
   const old = new Map(stored.map((e) => [e.crn, e])), out = [], dated = (e) => e?.start > '2000', slot = (e) => `${e.start} ${realTime(e.time) ? e.time.slice(0, 5) : ''}`;
+  // Exams do not all have one length, filled in on one day: that is a default until it has lasted. Lengths that change are judged below.
+  const long = list.filter((e) => +e.hours > 0), filled = long.filter((e) => !(+old.get(e.crn)?.hours > 0));
+  if (long.length >= 12 && filled.length >= 8 && new Set(long.map((e) => +e.hours)).size === 1 && !believe(filled.map((e) => `${e.crn}:${+e.hours} hours`))) for (const e of long) if (+old.get(e.crn)?.hours !== +e.hours) e.hours = undefined;
   // Many exams do not move at once. When they seem to, the same is asked of them as of meeting times.
-  const both = list.filter((e) => dated(e) && dated(old.get(e.crn)) && e.time !== undefined), moved = both.filter((e) => slot(e) !== slot(old.get(e.crn)) && realTime(e.time) >= realTime(old.get(e.crn).time));
+  const both = list.filter((e) => dated(e) && dated(old.get(e.crn)) && e.time !== undefined), other = (e, o, f) => !!e[f] && !!o[f] && (f === 'hours' ? +e[f] > 0 && +o[f] > 0 && +e[f] !== +o[f] : clean(e[f]) !== clean(o[f]));
+  // A kind, a length or a last day tells students as much as the first day. One that is filled in where there was none is not a change.
+  const facts = ['end', 'kind', 'desc', 'hours'], changed = (e, o) => facts.filter((f) => other(e, o, f) && !(f === 'end' && !(e.end > e.start))), moved = both.filter((e) => { const o = old.get(e.crn); return (slot(e) !== slot(o) && realTime(e.time) >= realTime(o.time)) || changed(e, o).length > 0; });
   const zone = () => { const n = new Map(), at = (e) => +e.time.slice(0, 2) * 60 + +e.time.slice(3, 5); for (const e of moved) { const o = old.get(e.crn), d = e.start === o.start && realTime(o.time) ? at(e) - at(o) : 1; n.set(d, (n.get(d) ?? 0) + 1); } return [...n].some(([d, k]) => d !== 0 && d % 60 === 0 && k > both.length * 0.6); }; // as hours()
-  if (moved.length >= 4 && moved.length > both.length * L.shareFall && (zone() || !believe(moved.map((e) => `${e.crn}:${slot(e)}`)))) {
-    out.push(`${moved.length} of ${both.length} exams moved at once, for example that of CRN ${moved[0].crn} from ${slot(old.get(moved[0].crn))} to ${slot(moved[0])}`);
-    for (const e of moved) { const { start, end, time, endTime } = old.get(e.crn); Object.assign(e, { start, end, time, endTime }); }
+  if (moved.length >= 4 && moved.length > both.length * L.shareFall && (zone() || !believe(moved.map((e) => `${e.crn}:${slot(e)}${changed(e, old.get(e.crn)).map((f) => ' ' + e[f]).join('')}`)))) {
+    const all = (e) => [slot(e), ...changed(moved[0], old.get(moved[0].crn)).map((f) => e[f])].join(' ');
+    out.push(`${moved.length} of ${both.length} exams moved or changed at once, for example that of CRN ${moved[0].crn} from ${all(old.get(moved[0].crn))} to ${all(moved[0])}`);
+    for (const e of moved) { const o = old.get(e.crn), { start, end, time, endTime } = o; Object.assign(e, { start, end, time, endTime }); for (const f of ['kind', 'desc', 'hours']) if (other(e, o, f)) e[f] = o[f]; }
   }
   for (const [f, [name, none]] of Object.entries(EXAM)) {
     const had = list.filter((e) => { const o = old.get(e.crn); return o && (f === 'end' ? o.end > o.start : !none(o)); }), lost = had.filter((e) => e[f] === undefined || none(e, old.get(e.crn))), all = lost.length >= 4 && lost.length > had.length * L.shareFall;
