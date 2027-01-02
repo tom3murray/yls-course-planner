@@ -110,7 +110,7 @@ export function readPaste(text, { D, search, term, terms, start = terms[0], firs
   const why = (t, p) => (p.subj && p.subj !== 'LAW' && p.subj !== 'LAWS' ? 'Not a Law School class' : !t ? 'Not in the catalog' : t.endsWith('02') ? 'Summer' : t === D.next ? `${termLabel(t)} goes on your schedule` : t > D.next ? 'A later term' : can(t) ? `Not listed in ${termLabel(t)}` : D.term.has(t) ? `${termLabel(t)} is outside your dates` : 'Before our records');
 
   for (let line of lines.slice(0, 400)) { if (left.length > (found.length ? 80 : 20)) break; // this is not a list of classes
-    const named = termIn(line, ctx); if (named) { cur = named.term; transfer = false; line = named.rest; if (!/[a-z]{3}/i.test(line)) continue; }
+    const named = termIn(line, ctx); if (named) { cur = named.term ?? (cur && +cur.slice(0, 4) - cur.endsWith('01') === ctx.fall ? cur : null); transfer = false; /* a year beside a semester says it again, another year ends it */ line = named.rest; if (!/[a-z]{3}/i.test(line)) continue; }
     if (ELSEWHERE.test(line)) { transfer = outside = true; continue; } if (transfer) continue;
     if (NOISE.test(line.replace(/^\W+/, ''))) continue;
     const p = parts(line); if (!/[a-z]{2}/i.test(p.text)) { // the units or the grade of the line before

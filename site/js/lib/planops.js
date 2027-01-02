@@ -121,8 +121,8 @@ const hasTerm = (state, t) => { const span = termsOf(state); return isHere(state
 export const hasTotal = (s) => !isTransfer(s) && !!s.profile.credit?.units;
 /** Is this term inside that total? It goes through the term before credit.asOf. */
 export const inTotal = (s, t, D) => hasTotal(s) && t < (s.profile.credit.asOf ?? D.next);
-/** Terms here that are over, or closed for add/drop, and hold nothing or a question that is still open, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
-export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => (t < D.next || (t === D.next && addOver(t))) && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && (!effectiveTerm(s, t, D).entries.length || askedIn(s, t, D).length)));
+/** Terms here that are over, or closed for add/drop, by the list or by the calendar (the list may have stopped), and hold nothing or a question that is still open, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
+export const notEntered = (s, D) => (!s.profile.start ? [] : termsOf(s).filter((t) => (t < D.next || addOver(t)) && !inTotal(s, t, D) && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && (!effectiveTerm(s, t, D).entries.length || askedIn(s, t, D).length)));
 /** The second term that a yearlong course in `term` still lacks in the plan, or null. */
 export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
 /** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */

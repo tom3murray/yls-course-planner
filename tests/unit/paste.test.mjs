@@ -58,3 +58,7 @@ test('a grade counts only beside the units, a dash or a word such as "grade"; a 
   for (const l of ['Evidence M W', 'Evidence 4 units W 2:10-4:00', 'Evidence Section F']) assert.deepEqual(got(read('Spring 2025\n' + l)).map((x) => x.split(' ').slice(0, 2).join(' ')), ['202501 evidence'], l);
   for (const l of ['Evidence W 3', 'LAW 21277 Evidence F 4', 'Evidence 4.00 WD', 'Evidence 4.00 W']) { const r = read('Spring 2025\n' + l); assert.deepEqual(got(r), [], l); assert.equal(r.left.length, 1, l); }
 });
+test('a year heading between a semester and its classes changes nothing, and one of another year ends the semester', () => {
+  assert.deepEqual(got(read('Fall 2025\n2L\nEvidence\nSpring 2026\nAcademic Year 2025-2026\nAntitrust')).map((x) => x.slice(0, 6)), ['202503', '202601']);
+  assert.ok(!got(read('1L Fall\nContracts\n3L\nAntitrust')).includes('202403 antitrust'));
+});
