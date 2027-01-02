@@ -31,9 +31,10 @@ export async function open(browser, base, opts = {}) {
   const problems = [];
   const watch = (page) => {
     // Closing a dialog takes its history entry off again (lib/dom.js). That step back is asynchronous, and a browser drops a reload that starts
-    // in the same few milliseconds (ERR_ABORTED). A person cannot be that fast, so wait for the step as a person would.
+    // in the same few milliseconds (ERR_ABORTED), and goes back from another address that was opened in them. A person cannot be that fast, so wait for the step as a person would.
     const reload = page.reload.bind(page);
-    page.reload = async (o) => { await page.waitForFunction(() => !history.state?.dlg || document.querySelector('dialog[open]'), null, { timeout: 3000 }).catch(() => {}); return reload(o); };
+    const settled = () => page.waitForFunction(() => !history.state?.dlg || document.querySelector('dialog[open]'), null, { timeout: 3000 }).catch(() => {}), goto = page.goto.bind(page);
+    page.reload = async (o) => { await settled(); return reload(o); }; page.goto = async (u, o) => { if (page.url().startsWith(base)) await settled(); return goto(u, o); };
     page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text().slice(0, 200) + (m.location()?.url ? ' @ ' + m.location().url.replace(base, '') : '')); });
     page.on('pageerror', (e) => problems.push('page error: ' + e.message.slice(0, 200) + ' ' + (e.stack?.split('\n')[1]?.trim() ?? '').replace(base, '')));
     page.on('requestfailed', (r) => { const t = r.failure()?.errorText; if (t !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url().replace(base, '')} ${t}`); });

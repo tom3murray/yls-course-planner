@@ -1,5 +1,5 @@
 // Short histories: several reads on different days, each an event that once led to a false fact, or to a true one refused forever.
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict'; import { writeFile } from 'node:fs/promises';
 import { world, copy, T } from './world.mjs';
 const S = (x) => x.STR_CourseInfoForCourseDetailForStudentWB, C = (x) => S(x).Course, DAY = 864e5, now = (x) => S(x).Term.Code === T;
 const off = (r, crn, t = T) => r.core.offerings.find((o) => o.t === t && o.crn === crn), count = (r, f, t = T) => r.core.offerings.filter((o) => o.t === t && f(o)).length;
@@ -165,6 +165,34 @@ export const EVENTS = {
     for (const k of list) { const r = await day(w, n++ / 4, copy(), some(F[k])); assert.equal(r.outcome.cause, 'field', k); assert.deepEqual(await see(), was, k); }
     return `${list.length} kinds, none believed`;
   },
+  'real new times, and times that follow one pattern': async (w) => {
+    const spots = [['Monday', '08:10', '10:00'], ['Tuesday', '10:10', '12:00'], ['Wednesday', '13:10', '15:00'], ['Thursday', '15:10', '17:00'], ['Friday', '09:10', '11:00'], ['Monday', '12:10', '13:00'], ['Tuesday', '18:10', '20:00'], ['Wednesday', '08:35', '10:00'], ['Thursday', '12:10', '14:00']];
+    const d = copy(), some = d[T].courses.filter((c) => c.meets.length).slice(0, 9); some.forEach((c, i) => { const [day_, start, end] = spots[i]; c.meets = [{ day: day_, start, end }]; }); await day(w, 0, copy());
+    const a = await day(w, 1, d); assert.equal(a.outcome.cause, null, a.outcome.detail); for (const c of some) assert.equal(off(a, c.crn).m.length, 1); // different changes in different classes: at once
+    const hour = rows((x) => { if (some.slice(0, 5).some((c) => +c.crn === +C(x).CRN)) for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = later(m.StartTime, 60); m.EndTime = later(m.EndTime, 60); } });
+    const b = await day(w, 2, d, hour); assert.equal(b.outcome.cause, 'field'); for (const c of some.slice(0, 5)) { assert.deepEqual(off(b, c.crn).m, off(a, c.crn).m); assert.deepEqual(off(b, c.crn).dif, ['time']); } assert.equal(b.core.kept, undefined); assert.equal(off(b, some[7].crn).dif, undefined);
+    const z = await day(w, 10, d, hour); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.notDeepEqual(off(z, some[0].crn).m, off(a, some[0].crn).m); assert.equal(off(z, some[0].crn).dif, undefined); return 'nine real ones at once; five moved by an hour wait a week, and their pages say so';
+  },
+  'most of the timetable is set anew': async (w) => {
+    const hours = ['08:10', '09:10', '10:10', '12:10', '13:10', '14:10', '16:10', '18:10'], days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'], d = copy(); let n = 0; d[T].courses.forEach((c, i) => { if (!c.meets.length || i % 2) return; const h = hours[(n * 3) % 8]; c.meets = [{ day: days[n++ % 4], start: h, end: later(h, 100).slice(0, 5) }]; });
+    await day(w, 0, copy()); const a = await day(w, 1, d); assert.equal(a.outcome.cause, 'field'); assert.ok(a.core.offerings.some((o) => o.dif?.includes('time'))); const b = await day(w, 2.2, d); const late = d[T].courses.filter((c) => c.meets.length && off(b, c.crn).m.length !== c.meets.length || off(b, c.crn).dif); assert.equal(late.length, 0, b.outcome.detail); return `${n} new times, believed after a day`;
+  },
+  'a new status word, and words in front of titles': async (w) => {
+    const ids = A.slice(0, 4).map((c) => c.crn), word = (l) => ({ ...rows((x) => { if (ids.slice(0, 2).includes(String(C(x).CRN))) C(x).CourseStatusId = 9; }), lists: { ScreenDataSetDropdown_Registrar_GetCourseStatus: { 1: 'Recently Canceled', 2: 'Published', 3: 'Inactive', 4: 'New', 9: l } } });
+    await day(w, 0, copy()); const a = await day(w, 1, copy(), word('Full')); assert.ok(ids.every((i) => off(a, i))); assert.equal(a.outcome.cause, 'meaning'); const b = await day(w, 2, copy(), word('Withdrawn by Faculty')); assert.ok(!off(b, ids[0]) && off(b, ids[2]));
+    const z = await day(w, 3, copy(), rows((x) => { if (String(C(x).CRN) === ids[2]) C(x).Title = 'NOT OFFERED: ' + C(x).Title; })); assert.ok(!off(z, ids[2]) && off(z, ids[0])); return 'a full class stays, a withdrawn one goes';
+  },
+  'the classes of another school in the list': async (w) => {
+    const d = copy(), n = d[T].courses.length; for (let i = 0; i < 130; i++) d[T].courses.push({ ...structuredClone(A[i % 40]), crn: String(50000 + i), num: String(40000 + i), title: `Chemistry Laboratory ${i}`, instructors: 'Pat Example' }); await day(w, 0, copy());
+    const a = await day(w, 1, d); assert.ok(['suspicious', 'partial'].includes(a.outcome.cause), a.outcome.cause); assert.equal(count(a, () => true), n); return 'not published, and reported';
+  },
+  'every class of the running term is marked unpublished': async (w) => {
+    const d = copy(); for (const c of d['202701'].courses) c.status = 3; await day(w, 0, copy()); for (const at of [20, 30, 60]) { const r = await day(w, at, d); assert.ok(['suspicious', 'field'].includes(r.outcome.cause), r.outcome.cause); assert.equal(r.core.next, T); assert.ok(count(r, () => true) > 50); } return 'the site stays on its semester';
+  },
+  'a finished term is emptied': async (w) => {
+    const d = copy(), t = '202601', n = d[t].courses.length; await day(w, 0, copy()); d[t].courses = []; d[t].exams = []; const r = await day(w, 1, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(count(r, () => true, t), n); assert.ok(r.outcome.notes.some((x) => /record stays/.test(x)));
+    for (const c of d[T].courses) c.title = 'x'; const z = await day(w, 2, d); assert.match(z.outcome.detail ?? '', /^Spring 2027/); return 'its record stays, and it hides no other fault';
+  },
   'every exam gets one kind, length and last day': async (w) => {
     const at = (f) => { const d = copy(); d[T].exams.forEach(f); return d; }, see = async () => (await w.json(`data/raw/${T}.json`)).exams.map((e) => [e.crn, e.kind, e.end, +e.hours].join()); await day(w, 0, copy()); const was = await see(); let n = 0;
     for (const f of [(e) => { e.kind = 'SS'; e.desc = 'Self-Scheduled'; }, (e) => { if (e.start > '2000') e.end = '2027-05-20'; }, (e) => { e.hours = '3.0'; }]) { const r = await day(w, 1 + n++ / 4, at(f)); assert.equal(r.outcome.cause, 'field', String(n)); assert.deepEqual(await see(), was); }
@@ -186,6 +214,94 @@ export const EVENTS = {
   'hours without AM or PM in some classes': async (w) => {
     const ids = A.filter((c) => c.meets.length).slice(0, 15).map((c) => c.crn), f = rows((x) => { if (ids.includes(String(C(x).CRN))) for (const m of S(x).STR_MeetingInfoList.List) Object.assign(m, { Day: 'Wednesday', StartTime: '4:10', EndTime: '6:00' }); }), m = (r) => ids.map((i) => off(r, i).m);
     const was = m(await day(w, 0, copy())), a = await day(w, 1, copy(), f); assert.equal(a.outcome.cause, 'field'); assert.deepEqual(m(a), was); const b = await day(w, 3, copy(), f); assert.equal(b.outcome.cause, 'field'); assert.ok(m(b).every((x) => JSON.stringify(x) === '[[0,0,0]]')); const c = await day(w, 4, copy()); assert.equal(c.outcome.cause, null); assert.deepEqual(m(c), was); return 'reported at once, and not stated after a day';
+  },
+  'the change list while moved exams wait': async (w) => {
+    const d = copy(), few = d[T].exams.filter((e) => e.kind !== 'SS' && e.start > '2000').slice(0, 5), log = []; await day(w, 0, copy()); for (const e of few) { e.start = e.end = new Date(Date.parse(e.start) + 2 * DAY).toISOString().slice(0, 10); log.push({ crn: e.crn, title: A.find((c) => c.crn === e.crn).title, what: 'Exam Sched Type', now: 'Scheduled', at: new Date(Date.now() + DAY - 36e5).toISOString() }); }
+    const news = (r) => r.changes.filter((e) => e.crn === few[0].crn).map((e) => [e.field, !!e.was, e.now]); assert.deepEqual(news(await day(w, 1, d, { log })), [['exam', false, undefined]]); await day(w, 5, d, { log }); const l = news(await day(w, 9, d, { log })); assert.equal(l.length, 1); assert.ok(l[0][1] && /May/.test(l[0][2]), String(l)); return 'a new date is named only once it is believed';
+  },
+  'names mixed up, filler in empty texts, Sundays and one requirement for all': async (w) => {
+    const part = (k) => (x) => +C(x).CRN * 7919 % 100 < k, mix = (k, f) => ({ rows: (l) => { const mine = l.filter((x) => now(x) && part(k)(x)); f(mine); return l; } });
+    const see = async () => JSON.stringify((await w.json(`data/raw/${T}.json`)).courses.map(({ crn, title, desc, meets, reqs, enroll }) => [crn, title, desc, meets, reqs, enroll])); await day(w, 0, copy()); const was = await see(); let n = 1;
+    for (const f of [mix(45, (l) => { const v = l.map((x) => C(x).Title); l.forEach((x, i) => { C(x).Title = v[(i + 1) % v.length]; }); }), mix(30, (l) => l.forEach((x) => { C(x).Description = 'Error loading text'; })), mix(30, (l) => l.forEach((x) => { for (const m of S(x).STR_MeetingInfoList.List) m.Day = 'Sunday'; })), mix(30, (l) => l.forEach((x) => { S(x).RequirementsList.List = ['Experiential']; })), mix(30, (l) => l.forEach((x) => { S(x).EnrollmentType = { Id: 9, Label: 'Unknown' }; }))]) {
+      for (const t of [0, 0.5]) { const r = await day(w, n + t, copy(), f); assert.ok(r.outcome.cause, String(n)); assert.equal(await see(), was, String(n + t)); } await day(w, n + 0.8, copy()); n += 1; }
+    return 'each is reported, and no class changes';
+  },
+  'a term is posted while names are cut off, and then they are whole': async (w) => {
+    const known = new Set(copy()['202603'].courses.flatMap((c) => c.instructors.split(/, | and /))), cut = { rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') S(x).StringOfInstructors = S(x).StringOfInstructors.split(/, | and /)[0].slice(0, -2); return l; } }, who = async () => (await w.json('data/raw/202703.json')).courses.map((c) => c.instructors);
+    await day(w, 0, copy()); for (const t of [90, 91, 92]) { const r = await day(w, t, posted(copy(), 40), cut); assert.ok(r.outcome.cause); for (const n of (await who()).flatMap((x) => (x ?? '').split(/, | and /)).filter(Boolean)) assert.ok(known.has(n), n); }
+    const r = await day(w, 93, posted(copy(), 40)); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.ok((await who()).filter(Boolean).length > 30); return 'no half name is published, and the whole ones at once';
+  },
+  'a term is posted while names are mixed up, and then they are right': async (w) => {
+    const turn = { rows: (l) => { const mine = l.filter((x) => S(x).Term.Code === '202703'), v = mine.map((x) => C(x).Title); mine.forEach((x, i) => { C(x).Title = v[(i + 7) % v.length]; }); return l; } }, d = posted(copy(), 60), right = new Map(d['202703'].courses.map((c) => [c.crn, c.title.trim()])), got = async () => (await w.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses;
+    await day(w, 0, copy()); for (const t of [90, 92]) { const r = await day(w, t, posted(copy(), 60), turn); assert.ok(r.outcome.cause); for (const c of await got()) assert.equal(c.title.trim(), right.get(c.crn)); }
+    await day(w, 93, posted(copy(), 60)); const l = await got(); assert.equal(l.length, 60); for (const c of l) assert.equal(c.title.trim(), right.get(c.crn)); return 'no class gets the name of another, and all are there a day later';
+  },
+  'a term is posted with the units or requirements of other classes': async (w) => {
+    const turn = (get, set) => ({ rows: (l) => { const mine = l.filter((x) => S(x).Term.Code === '202703'), v = mine.map((x) => structuredClone(get(x))); mine.forEach((x, i) => set(x, v[(i + 7) % v.length])); return l; } }), d = posted(copy(), 60)['202703'].courses, got = async () => (await w.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses, wrong = async (f) => (await got()).filter((c) => !c.odd?.includes(f === 'uLo' ? 'units' : 'requirements') && JSON.stringify(c[f]) !== JSON.stringify(d.find((x) => x.crn === c.crn)[f])).length;
+    await day(w, 0, copy()); for (const [t, f, m] of [[90, 'uLo', turn((x) => [C(x).LowUnits_New, C(x).HighUnits_New], (x, v) => { [C(x).LowUnits_New, C(x).HighUnits_New] = v; })], [92, 'reqs', turn((x) => S(x).RequirementsList, (x, v) => { S(x).RequirementsList = v; })]]) { const r = await day(w, t, posted(copy(), 60), m); assert.match(r.outcome.cause, /field|suspicious/); assert.equal(await wrong(f), 0, f); await day(w, t + 1, posted(copy(), 60)); assert.equal(await wrong('uLo') + await wrong('reqs'), 0); assert.equal((await got()).filter((c) => !c.odd?.includes('units')).length, 60); }
+    return 'none of them is published, and the right ones a day later';
+  },
+  'new class numbers while a short list is held, while the exams fail, and after the term': async (w) => {
+    const no = '31000', c = A.find((x) => copy()[T].exams.some((e) => e.crn === x.crn && e.start > '2000') && A.filter((y) => y.title === x.title).length === 1), move = (d, n = no) => { for (const x of [...d[T].courses, ...d[T].exams]) if (x.crn === c.crn) x.crn = n; return d; }, short = (d) => { let k = 0; d[T].courses = d[T].courses.filter((x) => x.crn === no || k++ % 2); return d; };
+    await day(w, 0, copy()); const a = await day(w, 1, short(move(copy()))); assert.deepEqual(off(a, no)?.was, [c.crn]); assert.equal(off(a, c.crn), undefined); const b = await day(w, 2, move(copy()), { exams: false }); assert.ok(off(b, no).ex, 'the exam moved along'); assert.ok(!b.changes.some((e) => e.field === 'exam')); assert.deepEqual(off(await day(w, 3, move(copy())), no).was, [c.crn]);
+    assert.deepEqual(off(await day(w, 200, posted(move(copy()), 64)), no).was, [c.crn]); return 'the class is followed each time';
+  },
+  'a semester that never appears': async (w) => {
+    const said = (r) => [r.outcome, ...(r.outcome.also ?? [])].filter((p) => p.cause === 'absent').map((p) => p.detail).join(); await day(w, 0, copy()); assert.equal(said(await day(w, 180, copy())), ''); // June 30
+    assert.match(said(await day(w, 200, copy())), /Fall 2027 should be in the catalog/); assert.equal(said(await day(w, 201, posted(copy(), 64))), ''); assert.match(said(await day(w, 340, posted(copy(), 64))), /Spring 2028/); return 'reported from July 15 and from December 1';
+  },
+  'class numbers slip by one, and some land on the number of another class': async (w) => {
+    const next = { rows: (l) => { const mine = l.filter((x) => now(x)).sort((a, b) => C(a).CRN - C(b).CRN), no = mine.map((x) => C(x).CRN); mine.forEach((x, i) => { C(x).CRN = no[(i + 1) % no.length]; }); return l; } }, see = async () => JSON.stringify((await w.json(`data/raw/${T}.json`)).courses.map(({ differs, updated, ...c }) => c)); await day(w, 0, copy()); const was = await see();
+    for (const t of [1, 3]) { const r = await day(w, t, copy(), next); assert.ok(r.outcome.cause || r.outcome.held); assert.equal(await see(), was, String(t)); } return 'no class gets the facts of another';
+  },
+  'letters nobody can see, and letters that only look the same': async (w) => {
+    const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
+    for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
+      let k = 0; const r = await day(w, n + 1, copy(), rows((x) => { if (k++ > 2) return; C(x).Title = f(C(x).Title); S(x).StringOfInstructors = f(S(x).StringOfInstructors); })); assert.deepEqual(see(r), was, String(n)); } return 'one person and one course each';
+  },
+  'the change list while a change is not believed yet': async (w) => {
+    const moved = rows((x) => { for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = later(m.StartTime); m.EndTime = later(m.EndTime); } }), c = A.find((x) => x.meets.length), at = (d) => new Date(Date.now() + d * DAY - 36e5).toISOString(), log = [{ crn: c.crn, title: c.title, what: 'Meeting Start Time', now: later(c.meets[0].start), at: at(1) }], news = (r) => r.changes.filter((e) => e.crn === c.crn && e.field === 'meets');
+    await day(w, 0, copy()); const was = news(await day(w, 1, copy(), { ...moved, log })); assert.equal(was.length, 1, 'the log is read'); assert.equal(was[0].now, undefined);
+    for (const t of [4, 8, 9]) await day(w, t, copy(), { ...moved, log }); const l = news(await day(w, 10, copy(), { ...moved, log })); assert.equal(l.length, 1); assert.ok(l[0].was && l[0].now && l[0].was !== l[0].now); assert.equal(l[0].at, log[0].at); return 'no old value is called new, and later both are given';
+  },
+  'a class gets a new number, and later the whole term': async (w) => {
+    const c = A.find((x) => x.meets.length && A.filter((y) => y.title === x.title).length === 1), d = copy(), log = [{ crn: c.crn, act: 3 }, { crn: '31000', act: 2 }].map((e) => ({ ...e, title: c.title, at: new Date(Date.now() + DAY - 36e5).toISOString() })); await day(w, 0, copy());
+    for (const x of [...d[T].courses, ...d[T].exams]) if (x.crn === c.crn) x.crn = '31000'; const a = await day(w, 1, d, { log }); assert.deepEqual(off(a, '31000').was, [c.crn]); assert.deepEqual(a.changes.filter((e) => e.title === c.title).map((e) => [e.field, e.was, e.now]), [['crn', c.crn, '31000']]);
+    const all = structuredClone(d); for (const x of [...all[T].courses, ...all[T].exams]) x.crn = String(+x.crn + 50000); let r; for (const t of [2, 4, 8, 12]) r = await day(w, t, all);
+    assert.equal(count(r, () => true), A.length); const lost = A.filter((x) => !r.core.offerings.some((o) => o.t === T && o.was?.includes(x.crn) && o.title === off(a, x.crn === c.crn ? '31000' : x.crn).title)); assert.ok(lost.length <= 4, String(lost.length)); assert.deepEqual(off(r, '81000').was, [c.crn, '31000']);
+    const news = r.changes.filter((e) => e.t === T && ['added', 'removed'].includes(e.kind)); assert.ok(news.length <= 8, JSON.stringify(news.slice(0, 3))); return 'schedules follow, and no class is called new or gone';
+  },
+  'the Honors limit is settled after add/drop': async (w) => {
+    await day(w, 0, copy()); const two = A.filter((c) => c.honors === 2).slice(0, 12).map((c) => c.crn), r = await day(w, 1, copy(), rows((x) => { if (two.includes(String(C(x).CRN))) C(x).HonorsIndicator = true; })); assert.deepEqual(two.map((n) => off(r, n).hl), two.map(() => 1)); assert.equal(r.outcome.cause, null, r.outcome.detail); return 'as on Yale\'s own page';
+  },
+  'a term that never gets exam dates': async (w) => {
+    const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
+    for (const t of [0, 40]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, needs).exn, undefined); }
+    for (const t of [95, 118]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, 'exams'); assert.match(r.outcome.detail, /without a date/); assert.equal(off(r, needs).exn, 1); } return 'reported from a month before the exams, and the page says so';
+  },
+  'the exams of the running term cannot be read for weeks': async (w) => {
+    await day(w, 0, copy()); await day(w, 30, copy()); const r = await day(w, 45, copy(), { exams: false }); assert.equal(r.outcome.cause, 'exams'); assert.equal(off(r, copy()[T].exams.find((e) => e.start > '2000').crn).exo, undefined); // the page of the coming term has its own line
+    const d = copy(); d['202703'] = { term: '202703', label: 'Fall 2027', exams: [], courses: copy()['202603'].courses.map((c) => ({ ...c, crn: String(+c.crn + 40000) })) }; const gone = copy(); gone['202703'] = d['202703']; delete gone[T]; let q; for (const t of [88, 89, 97, 98]) q = await day(w, t, t < 90 ? d : gone);
+    assert.equal(q.core.next, '202703'); assert.ok(q.outcome.cause, JSON.stringify(q.outcome)); assert.match(JSON.stringify(q.outcome), /Spring 2027/); assert.ok(q.core.offerings.some((o) => o.t === T && o.exo), 'dated'); return 'reported, and the dates carry their age';
+  },
+  'a title loses its last letters, and a description its end': async (w) => {
+    const [x, y] = [A.find((c) => / \w{8,}$/.test(c.title)), A.filter((c) => c.desc.length > 50).at(-1)], d = copy(), set = (n, v) => Object.assign(d[T].courses.find((c) => c.crn === n), v); await day(w, 0, copy()); set(y.crn, { desc: y.desc.replace(/<[^>]*>/g, '').slice(0, 42).replace(/\W+\w*$/, '') }); set(x.crn, { title: x.title.slice(0, -4) });
+    const r = await day(w, 1, d); assert.equal(off(r, x.crn).title, x.title); assert.deepEqual(off(r, x.crn).dif, ['name']); assert.deepEqual(off(r, y.crn).dif, ['description']); assert.equal(r.outcome.cause, 'field'); await day(w, 5, d);
+    const z = await day(w, 9, d); assert.equal(z.outcome.cause, null, z.outcome.detail); assert.equal(off(z, x.crn).title, d[T].courses.find((c) => c.crn === x.crn).title); assert.equal(off(z, y.crn).dif, undefined); return 'marked for a week, and then believed';
+  },
+  'a few classes trade their times, requirements or units, and a default type fills the blanks': async (w) => {
+    const some = A.filter((c) => c.reqs.length || c.uHi > 0).slice(0, 9).map((c) => +c.crn), turn = (get, set) => ({ rows: (l) => { const mine = l.filter((x) => now(x) && some.includes(+C(x).CRN)), v = mine.map((x) => structuredClone(get(x))); mine.forEach((x, i) => set(x, v[(i + 1) % v.length])); return l; } }), see = async () => JSON.stringify((await w.json(`data/raw/${T}.json`)).courses.map(({ crn, meets, reqs, uLo, uHi, evalType }) => [crn, meets, reqs, uLo, uHi, evalType]));
+    await day(w, 0, copy()); const was = await see(); let n = 1;
+    for (const f of [turn((x) => S(x).STR_MeetingInfoList, (x, v) => { S(x).STR_MeetingInfoList = v; }), turn((x) => S(x).RequirementsList, (x, v) => { S(x).RequirementsList = v; }), turn((x) => [C(x).LowUnits_New, C(x).HighUnits_New], (x, v) => { [C(x).LowUnits_New, C(x).HighUnits_New] = v; }), rows((x) => { if (+C(x).CRN % 5) S(x).ExamType = { Id: 1, Label: 'Paper Required' }; })]) {
+      const r = await day(w, n++, copy(), { ...f }); assert.equal(r.outcome.cause, 'field', String(n)); assert.equal(await see(), was, String(n)); } return 'none is believed at first';
+  },
+  'the times of all classes are shuffled': async (w) => {
+    const d = copy(), l = d[T].courses.filter((c) => c.meets.length), m = l.map((c) => c.meets); let s = 7; for (let i = m.length - 1; i; i--) { s = (s * 48271) % 2147483647; const j = s % (i + 1); [m[i], m[j]] = [m[j], m[i]]; } l.forEach((c, i) => { c.meets = m[i]; }); await day(w, 0, copy());
+    for (const t of [1, 2.5, 5]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, 'field'); for (const c of A.slice(0, 40)) assert.deepEqual(off(r, c.crn).m.length, c.meets.length); } return 'not believed for a week';
+  },
+  'a class is deferred, and one has a status nobody knows': async (w) => {
+    await day(w, 0, copy()); const f = { lists: { ScreenDataSetDropdown_Registrar_GetCourseStatus: { 1: 'Recently Canceled', 2: 'Published', 3: 'Inactive', 4: 'New', 5: 'Deferred', 6: 'Floating' } }, ...rows((x) => { if (String(C(x).CRN) === A[0].crn) C(x).CourseStatusId = 5; if (String(C(x).CRN) === A[1].crn) C(x).CourseStatusId = 6; }) };
+    const r = await day(w, 1, copy(), f); assert.equal(off(r, A[0].crn), undefined); assert.deepEqual(off(r, A[1].crn).dif, ['status']); assert.equal(r.outcome.cause, 'meaning'); return 'the first is off the list, the second is marked';
   },
 };
 /** Returns [[name, null or the error, what happened]]. */

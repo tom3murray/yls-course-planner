@@ -67,12 +67,13 @@ function calendarBox(term, list, store, name) {
   return h('section.share-cal',
     !known && h('div', h('p.small', `The planner has no official dates for ${termLabel(term)} yet. Enter them yourself. Holidays and recess will not be left out.`),
       h('div.share-dates', h('label', 'First day of classes', start), h('label', 'Last day of classes', end))),
+    known?.doubt && h('p', `Yale has posted a calendar for ${termLabel(term)} that this site could not read, so these dates may have changed. `, h('a', { href: known.doubt.url, target: '_blank', rel: 'noopener' }, 'Check them on the YLS calendar'), ' first.'),
     part('In the file', [
       timed > 0 && [`${timed} ${timed === 1 ? 'class' : 'classes'}`, known && [`, ${span(known.start, known.end)}, without the breaks of the `, h('a', { href: known.source, target: '_blank', rel: 'noopener' }, 'YLS calendar')]],
       ...list.filter((o) => o.own).map((o) => `${short(o)} is there for every week of the Law School’s term. Its description says: ${o.own}`),
       ...dated.map(({ o, e }) => `Exam in ${short(o)}, ${e.e ? span(e.s, e.e) : `${far(e.s)}${e.at >= 360 && !anyDay(e) ? `, ${time(e.at)}` : ''}`}${examSays({ ex: e })}${eitherWay(o) ? ', or a paper' : ''}`),
       add && `First and last day of add/drop, ${span(...add).replace(' to ', ' and ')}`]),
-    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date posted yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
+    part('Not in the file', [...sat.filter((o) => !o.ex?.s).map((o) => `Exam in ${short(o)}, no date here yet`), ...paper.map((o) => `Exam in ${short(o)}, because you chose the paper`), ...list.filter((o) => !o.m.length).map((o) => `${o.title}, no set time`), (paper.length > 0 || list.some(mustWrite)) && 'When papers are due, because the catalog has no dates for them']),
     guess && h('p', guess),
     h('p', 'The file does not follow later changes. If a class changes, download it again.'),
     h('button.btn.primary', { type: 'button', onClick: go }, 'Download calendar file'), msg);
@@ -92,7 +93,7 @@ export async function openShare({ D, store, kind, term }) {
     const own = get(), plan = { ...s.plan }; for (const t of new Set([...Object.keys(own.plan), ...Object.keys(own.sched)])) { const l = askedIn(own, t, D); if (l.length) plan[t] = [...(plan[t] ?? []).filter((e) => !e.ask), ...l.map((e) => ({ ...e, ask: 1 }))]; } // what was only planned for a term that has begun goes along as just that
     const room = roomOf(s, D); if (!room.length && !Object.values(plan).some((l) => l.length)) return toast('Add a class first, then share.');
     const alt = s.plans?.list?.length > 1 ? s.plans.list[s.plans.active]?.name : '';
-    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan, name: alt, profile: s.profile, room };
+    obj = { kind: 'plan', start: s.profile.start, grad: s.profile.grad, plan, name: alt, profile: s.profile, room, next: D.next };
   }
   const title = kind === 'schedule' ? `My ${termLabel(term)} schedule` : 'My law school course plan';
   const make = async (by) => siteBase() + '#/s/' + await encodeShare({ ...obj, by, on: yaleDay() }), first = await make(lastName), box = linkBox(first, title, false), preview = (url) => url + '/preview', see = h('a', { href: preview(first), target: '_blank', rel: 'noopener' }, 'See what they see');

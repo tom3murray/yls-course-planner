@@ -1,6 +1,7 @@
 // A date, and the list of what is due next semester, move only for what is sure. Every requirement goes to the surest course, and each line names it with its term.
 import { onDay } from '../onday.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { useDates } from '../../site/js/lib/dates.js'; useDates({ certify: { 202603: '2026-08-01', 202703: '2027-08-01', 202803: '2028-08-01', 202903: '2029-08-01' } }); // as Yale's calendar gives them
 import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js';
 import { assign, audit, clinicRule, dueNow } from '../../site/js/lib/requirements.js'; import { inTime, missing, reopened, reqsView, says } from '../../site/js/components/reqs.js'; import { ruleOf } from '../../site/js/lib/rules.js';
 import { catchesOf } from '../../site/js/lib/catches.js'; import { openNeeds } from '../../site/js/lib/needs.js';

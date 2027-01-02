@@ -3,6 +3,7 @@ import { contact, h } from '../lib/dom.js';
 import { sizesEnd, sizesOld } from '../lib/sizes.js';
 import { date, termLabel } from '../lib/format.js';
 import { ruleNews } from '../lib/dates.js';
+import { limitMoved, LIMIT_NEWS } from '../lib/honors.js';
 
 const LONG = { month: 'long', day: 'numeric', year: 'numeric' };
 const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
@@ -21,7 +22,7 @@ export function mount(el, { D }) {
         `Yale has listed classes up to ${D.nextTerm.label}. For later semesters we do not guess. We say in how many of the last 4 falls and springs a course ran, who taught it, and how many enrolled.`,
         '“Every fall” means each of them, “Most falls” more than half, “Some falls” half or fewer, and “Not in the last 2 falls” neither of the two latest. A course that is new to YLS is counted from its first semester. Next semester counts once its classes are listed. A course can still change or stop.'),
       part('The limit on Honors',
-        'In a class of more than 15 students, at most 40% can get Honors. With 15 or fewer the professor can lift that limit, and those classes usually have none, but in some classes it always applies. Check the class on YLS:Courses.'),
+        limitMoved() ? `${LIMIT_NEWS}.` : 'In a class of more than 15 students, at most 40% can get Honors. With 15 or fewer the professor can lift that limit, and those classes usually have none, but in some classes it always applies. Check the class on YLS:Courses.'),
       part('Privacy',
         ['There is no account and no tracking. What you save stays in this browser, and clearing your browser data erases it, so ', h('a', { href: '#/data/backup' }, 'keep a backup'), '. Whoever has a link you shared can read what is in it. GitHub hosts the site and can log visits.']),
       part('Report a mistake',

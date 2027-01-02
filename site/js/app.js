@@ -126,7 +126,7 @@ async function evals() {
 // takes its place; after that nothing may move under their hands, so a note offers a reload.
 let touched = false;
 for (const k of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'input']) addEventListener(k, () => { touched = true; }, { once: true, passive: true, capture: true }); // click, input: a screen reader, dictation
-const inUse = () => touched || !!document.querySelector('dialog[open]');
+const inUse = () => touched || !!document.querySelector('dialog[open],.data-confirm');
 
 // The page could not open: its saved code may be too old for the list. The worker asks the server first next time, and an untouched page tries that once by itself.
 function failed() {
@@ -167,6 +167,7 @@ addEventListener('store-full', () => {
 addEventListener('store-newer', () => { // lib/store.js. The worker then asks the server first, so that the reload brings the newest page
   navigator.serviceWorker?.controller?.postMessage({ type: 'failed' }); warn('This page is out of date, so your change was not saved.', ' Reload it, then make the change again.', 'Reload', () => location.reload());
 });
+addEventListener('store-gone', () => warn('This browser’s storage was emptied, and your plan with it.', ' This tab still has it.', 'Bring it back', async () => { const { bringBack } = await import('./lib/emptied.js'); unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); bringBack(); }));
 const noteFits = () => (unsaved && innerHeight > 480 ? root.style.setProperty('--top', `calc(var(--top-h) + ${unsaved.offsetHeight}px)`) : root.style.removeProperty('--top')); // what sticks to the top stays below the warning
 addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });

@@ -14,6 +14,7 @@ function words(e) {
   if (e.kind === 'added') return `is a new class.${who(now) ? ` ${who(now)}.` : ''}`;
   if (e.kind === 'removed') return `${f === 'canceled' ? 'was canceled' : 'is no longer listed'}.${who(e.was) ? ` It was ${who(e.was)}.` : ''}`;
   if (f === 'desc') return e.was || now ? [now && `has new words in its description: “${now}”`, e.was && `${now ? 'They replace' : 'no longer says in its description'}${now ? '' : ':'} “${e.was}”`].filter(Boolean).join(' ') : 'has a new description. We do not have the old one to compare.';
+  if (f === 'crn') return `has a new number: CRN ${now}.${was(e)} Schedules on this site follow it.`;
   if (f === 'room') return 'has a new room. YLS shows rooms only after you sign in to YLS:Courses.';
   if (f === 'title') return e.was ? `is the new name of ${e.was}.` : 'has a new name.';
   if (f === 'other') return `updated its ${(e.what ?? 'details').toLowerCase()}${now ? `: ${now}` : ''}.`;

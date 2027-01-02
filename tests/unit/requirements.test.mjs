@@ -33,7 +33,7 @@ test('PR needs one course of 2 units', () => assert.equal(run({ 202603: [{ g: 't
 test('writing is never assumed; a paper course is suggested for the Substantial Paper, never for the SAW', () => { const a = run({ 202703: [{ g: 'paper' }] }), s = a.get('saw'); assert.equal(s.status, 'short'); assert.match(s.text, /supervise and approve/); assert.doesNotMatch(s.text, /may qualify/); assert.equal(s.need_key, null); assert.match(a.get('sp').text, /may qualify: paper/); });
 test('a SAW written in a credit/fail course must be graded, so it counts; ungraded student work does not', () => { const a = run({ 202703: [{ g: 'cf', tag: 'saw' }] }); assert.equal(a.get('saw').status, 'ontrack'); assert.equal(a.get('graded').planned, 3); assert.equal(run({ 202703: [{ custom: 'Law journal', u: 3, tag: 'saw' }] }).get('saw').status, 'short'); assert.equal(run({ 202703: [{ g: 'cf', tag: 'sp' }] }).get('sp').status, 'ontrack'); });
 test('the writing deadline is the day of Yale’s calendar, and August 1 without one', (t) => {
-  t.after(() => { came.certify = {}; }); const text = () => run({ 202701: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline').text; assert.match(text(), /by August 1, 2027/); useDates({ certify: { 202703: '2027-08-02' } }); assert.match(text(), /by August 2, 2027/);
+  t.after(() => { came.certify = {}; }); const text = () => run({ 202701: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline').text; useDates({ certify: {} }); assert.match(text(), /by about August 1, 2027, .*August 1 is the usual day\. Yale’s calendar has not given one for 2027, so check with the registrar\./); useDates({ certify: { 202703: '2027-08-02' } }); assert.match(text(), /by August 2, 2027/);
 });
 test('writing deadline follows the penultimate term', () => {
   const ok = run({ 202701: [{ g: 'paper', tag: 'sp' }] }).get('writingdeadline'); assert.equal(ok.status, 'ontrack'); assert.match(ok.text, /August 1, 2027/);
@@ -80,7 +80,7 @@ test('terms away hold no units and push nothing into residence', () => {
   const s = st({ 202603: [{ g: 'crim' }] }, { away: ['202603'], grad: '202803' }), a = audit(s, D); assert.equal(a.items[0].have, 17); assert.equal(a.items.find((i) => i.id === 'crim').status, 'short'); assert.equal(a.items.find((i) => i.id === 'terms').have + a.items.find((i) => i.id === 'terms').planned, 6); assert.match(a.terms.find((t) => t.code === '202603').warnings[0], /term away/); assert.equal(takenMap(s, D).size, 5);
 });
 test('a past term without entries uses its schedule, and picks before the start do not count', () => {
-  const E = mk([['crim', { t: '202603', req: ['crim'] }], ['x', {}]]), s = st({}, {}, { sched: { 202603: pick('0'), 202701: pick('1') } }); assert.equal(effectiveTerm(s, '202603', E).origin, 'schedule'); assert.equal(takenMap(s, E).get('crim'), '202603'); assert.equal(audit(s, E).items.find((i) => i.id === 'crim').status, 'done');
+  const E = mk([['crim', { t: '202603', req: ['crim'] }], ['x', {}]]), s = st({}, {}, { sched: { 202603: pick('0'), 202701: pick('1') }, bids: { 202603: { status: { [pick('0').list[0].picks[0]]: 'in' } } } }); assert.equal(effectiveTerm(s, '202603', E).origin, 'schedule'); assert.equal(takenMap(s, E).get('crim'), '202603'); assert.equal(audit(s, E).items.find((i) => i.id === 'crim').status, 'done');
   s.profile.start = '202703'; assert.equal(effectiveTerm(s, '202701', E).origin, 'before'); assert.equal(audit(s, E).items[0].have, 0); assert.equal(audit(s, E).items[0].planned, 17);
 });
 test('open slots ask to be kept graded instead of showing a shortfall', () => {
@@ -225,7 +225,7 @@ test('nothing blocks graduation only with 12 units in the last term, 9 graded un
 test('a verdict comes before every past term is entered', onDay('2027-01-01', () => {
   const p = { start: '202403', grad: '202701' }, full = [{ g: 'nine' }, { g: 'small' }, { g: 'ethics' }], others = [own('Others', 14, 'class'), own('Outside', 5, 'outside')], line = (plan) => on(plan, p).headline;
   assert.deepEqual(line({ 202501: full, 202503: [...others, own('SAW', 3, 'research', 'saw')], 202603: others }), { tone: 'ok', text: 'On track so far, with Spring 2026 not entered.' });
-  assert.match(line({ 202501: full, 202503: others, 202603: [...others, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, August 1, 2026, unless/);
+  assert.match(line({ 202501: full, 202503: others, 202603: [...others, own('SAW', 3, 'research', 'saw')] }).text, /comes after its deadline, about August 1, 2026, unless/);
   assert.equal(line({ 202501: full, 202503: others, 202603: others }).text, 'On track for units so far, with Spring 2026 not entered. Mark your first paper too.');
   const young = on({ 202601: full }, { start: '202503' }).headline; assert.deepEqual(young, { tone: 'ok', text: 'On track so far, with Fall 2026 not entered.' });
   assert.match(line({ 202501: [{ g: 'nine' }] }).text, /Even with 16 units|On track/); assert.match(line({ 202501: [{ g: 'small' }], 202503: full, 202601: [{ g: 'small' }] }).text, /Even with 16 units in every open term, you would be \d+ units short\. Fall 2026 is not entered/);

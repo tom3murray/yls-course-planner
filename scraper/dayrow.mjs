@@ -24,8 +24,8 @@ export function readRow(what) {
   return { ...out, unsure: (!!leaves && leaves.at === null) || (/\p{L}/u.test(rest) && !others && (meets ? part : !HARMLESS.test(rest) || TOUCHES.test(rest))) };
 }
 
-const CERTIFY = /certif\w* (?:deadline|due)|(?:deadline|due|last day)\b.*\bcertif/i, summer = (r) => /-0[678]-/.test(r.a) && CERTIFY.test(r.what);
+const CERTIFY = /(?:certif\w*|writing requirements?|analytic writing|substantial papers?|first papers?)\b.*\b(?:deadline|due|last day|must be)\b|\b(?:deadline|due|last day)\b.*\b(?:certif|writing requirement|analytic writing|substantial paper|first paper)/i, summer = (r) => /-0[678]-/.test(r.a) && CERTIFY.test(r.what);
 /** "Fifth-term certification deadline for rising third-year students": the day by which the first of the two papers must be certified. rows, lost: the rows with and without a sound date -> {day, odd: rows that seem to speak of it, when they give no single day}. */
 export function certifyDay(rows, lost) {
-  const l = [...new Set(rows.filter((r) => summer(r) && !r.bare && r.a === r.b && /fifth[- ]term|rising third/i.test(r.what)).map((r) => r.a))]; return l.length === 1 ? { day: l[0], odd: [] } : { odd: [...rows, ...lost].filter(summer) };
+  const l = [...new Set(rows.filter((r) => summer(r) && !r.bare && r.a === r.b && /(?:fifth|5th)[- ](?:term|semester)|rising (?:third|3)/i.test(r.what)).map((r) => r.a))]; return l.length === 1 ? { day: l[0], odd: [] } : { odd: [...rows, ...lost].filter(summer) };
 }

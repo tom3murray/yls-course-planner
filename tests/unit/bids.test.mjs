@@ -95,3 +95,8 @@ test('a clinic says who can take it and how much time it takes, only in the word
   assert.doesNotMatch(at('Appellate Clinic', 'The course is open to second-year and third-year JD students.'), /limit by year/);
   for (const x of ['Advanced Housing Clinic']) assert.equal(at(x, 'Open only to JD students.'), ''); assert.equal(at('Housing Clinic', undefined), ''); assert.equal(clinicSays({ ...o('Evidence'), en: 'open' }, 'Open only to JD students.'), '');
 });
+test('a day to apply that was written for another year is no day to apply', () => {
+  const by = (d, t) => ownDeadline(`Interested students must submit a statement by ${d}.`, t);
+  assert.equal(by('December 8, 2025', '203001'), null); assert.equal(by('December 8, 2029', '203001'), '2029-12-08'); assert.equal(by('December 8', '203001'), '2029-12-08');
+  assert.equal(by('Monday, January 11th', '202701'), '2027-01-11'); assert.equal(by('Monday, January 11th', '203001'), null, 'it is a Friday in 2030'); assert.equal(by('5:00 p.m. on Monday, December 8, 2025', '202601'), '2025-12-08');
+});

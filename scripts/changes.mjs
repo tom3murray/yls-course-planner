@@ -26,12 +26,12 @@ export function grouped(yls) {
   return out;
 }
 
-/** own: our comparisons. yls: the catalog's log. raws: the terms to publish. running: {code: day}, the terms before `next` that are not over, with what changed after that day (a moved exam). Newest first. */
-export function publishedChanges({ own, yls, raws, next, running = {}, max = 400 }) {
+/** held(entry, class): what we show for this field is from before the entry. own: our comparisons. yls: the catalog's log. raws: the terms to publish. running: {code: day}, the terms before `next` that are not over, with what changed after that day (a moved exam). Newest first. */
+export function publishedChanges({ own, yls, raws, next, running = {}, held = () => false, max = 400 }) {
   const live = new Map(), exams = new Map(), terms = new Map(raws.map((r) => [r.term, r]));
   for (const r of raws) { for (const c of r.courses.filter(listed)) live.set(`${r.term}|${c.crn}`, c); for (const e of r.exams ?? []) exams.set(`${r.term}|${e.crn}`, e); }
   const id = (e) => `${e.t}|${e.crn}`, wanted = (e) => e.t >= next || (e.t in running && etDay(e.at) > running[e.t]), mine = own.filter(wanted).map((e) => ({ ...e })).sort((a, b) => a.at.localeCompare(b.at));
-  let logged = grouped(yls.filter(wanted));
+  const renumbered = new Set([...live].flatMap(([k, c]) => (Array.isArray(c.was) ? c.was : []).map((n) => `${k.slice(0, 6)}|${n}`))); let logged = grouped(yls.filter(wanted));
 
   // A term being posted is one piece of news, not a hundred.
   const news = [], perDay = new Map();
@@ -55,13 +55,15 @@ export function publishedChanges({ own, yls, raws, next, running = {}, max = 400
   // What only the catalog's log says. Its old value is never given, so none is shown.
   const only = logged.flatMap((g) => {
     const c = live.get(id(g)), later = (f) => [...mine, ...logged].some((x) => x !== g && id(x) === id(g) && x.field === f && x.at > g.at), was = [...new Set(g.rows.map((r) => r.was).filter(Boolean))];
-    const now = [...new Set(g.rows.map((r) => r.now).filter(Boolean))], base = { at: g.at, got: g.got, t: g.t, crn: g.crn, title: g.title, kind: g.kind, field: g.field }, today = c && !later(g.field) ? shown(g.field, c, exams.get(id(g))) : null;
+    const now = [...new Set(g.rows.map((r) => r.now).filter(Boolean))], base = { at: g.at, got: g.got, t: g.t, crn: g.crn, title: g.title, kind: g.kind, field: g.field }, today = c && !later(g.field) && !held(g, c) ? shown(g.field, c, exams.get(id(g))) : null;
     // The course list decides what is offered. A class that is listed is not reported as canceled, nor one that is not listed as new.
     const undone = [...mine, ...logged].some((x) => x !== g && id(x) === id(g) && x.at > g.at && x.kind === (g.kind === 'added' ? 'removed' : 'added'));
+    if (g.kind !== 'changed' && (c?.was || renumbered.has(id(g)))) return []; // one class under two numbers
     if (g.kind === 'removed') return c && !undone ? [] : [base];
     if (g.kind === 'added') return c ? [{ ...base, now: whoWhen(c) }] : undone ? [base] : [];
     if (g.add) return [{ ...base, add: now.flatMap(people) }];
     const say = now.filter((v) => !isCode(v)).join(', ');
+    if (g.field === 'exam' && c && held(g, c)) return [{ ...base, now: /\d/.test(say) ? say : null }]; // the new date waits, and a kind of exam alone says nothing
     if (g.field === 'exam') return [{ ...base, now: say && today && today !== 'not posted' && !today.includes(say) ? `${say}, ${today}` : today && today !== 'not posted' ? today : say }];
     if (['desc', 'room'].includes(g.field)) return [base];
     if (g.field === 'other') return [{ ...base, what: clean(g.rows[0].what), now: say }];

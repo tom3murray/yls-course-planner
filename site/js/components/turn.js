@@ -4,7 +4,7 @@ import { h } from '../lib/dom.js';
 import { termLabel, yaleDay, andList } from '../lib/format.js';
 import { lastDay } from '../lib/dates.js';
 import { loadAll } from '../lib/data.js';
-import { canceled, tookIn } from '../lib/store.js';
+import { canceled, sorted, tookIn } from '../lib/store.js';
 const n = (k, w) => `${k} ${w}${k === 1 ? '' : 'es'}`;
 export { lastDay };
 /** The terms before the one being planned that have a schedule here, the latest first. */
@@ -23,9 +23,10 @@ export function turnOf(s, D, today = yaleDay()) {
 export function turnLine({ D, store }) {
   const s = store.get(), x = turnOf(s, D), here = D.nextTerm.label, seen = () => store.update('term seen', (y) => { y.prefs.term = D.next; }); if (!x?.moved && s.prefs.term !== D.next) seen(); if (!x) return null;
   const link = (t, text) => h('a', { href: '#/term/' + t }, text);
-  if (x.moved) { const t = termLabel(x.moved), but = h('span');
-    const el = h('div.turn-line.is-new', h('p', h('strong', `This page now plans ${here}.`), ` Your ${t} classes are in My plan`, but, '. ', link(x.moved, `Open your ${t} schedule`), '.'),
+  if (x.moved) { const t = termLabel(x.moved), said = h('span'), asks = () => sorted(store.get(), x.moved, D).ask.length > 0;
+    const say = (open, but) => said.replaceChildren(...(open ? [' ', h('a', { href: '#/plan' }, `Confirm your ${t} classes`), ' in My plan. '] : [` Your ${t} classes are in My plan${but}. `])); say(!s.sched[x.moved].done || asks(), '');
+    const el = h('div.turn-line.is-new', h('p', h('strong', `This page now plans ${here}.`), said, link(x.moved, `Open your ${t} schedule`), '.'),
       h('button.btn.link', { type: 'button', onClick: () => { seen(); el.replaceWith(turnLine({ D, store }) ?? ''); document.querySelector('main h1').focus({ preventScroll: true }); } }, 'Got it'));
-    loadAll().then(() => { const w = waited(s, x.moved, D), c = dropped(s, x.moved, D); but.textContent = [w.length && `, except ${andList(w)}, which you marked Waitlisted`, c && `, ${w.length ? 'and' : 'except'} ${n(c, 'class')} no longer in the catalog`].filter(Boolean).join(''); }).catch(() => {}); return el; } // the titles of earlier terms come after the first screen
+    loadAll().then(() => { const w = waited(s, x.moved, D), c = dropped(s, x.moved, D); say(asks(), [w.length && `, except ${andList(w)}, which you marked Waitlisted`, c && `, ${w.length ? 'and' : 'except'} ${n(c, 'class')} no longer in the catalog`].filter(Boolean).join('')); }).catch(() => {}); return el; } // the titles of earlier terms come after the first screen
   return h('p.turn-line', x.old && link(x.old, `Your ${termLabel(x.old)} schedule`), x.old && x.soon && ' ', x.soon);
 }

@@ -31,6 +31,7 @@ test('the pages say the same of every class', () => {
     for (const x of courseCatches(o.g, ctx)) assert.ok(all.some((z) => z.text === x.text), `${at}: of the whole course, “${x.text}”`);
   });
 });
+test('a class of which the catalog now says something else says so', () => { const o = { ...now[0], dif: ['time', 'units'] }; assert.match(notesOf(o, { D, store: { get: blank } }).map((x) => x.text).join('. '), /YLS:Courses now shows a different time and units, so check it there/); });
 test('what shows after a class was added was shown before', () => {
   each((o, state, at) => {
     const before = catchesOf(o, { D, state, today }), next = added(state, o), after = catchesOf(o, { D, state: next, today }), has = on(state).includes(o), said = new Set(before.map((x) => x.text));

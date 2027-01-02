@@ -11,7 +11,7 @@ import { loadDesc } from '../lib/data.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
 import { paperOf } from '../lib/exams.js';
 import { worksOfTerm } from '../lib/usual.js';
-import { keptLine } from '../lib/copied.js';
+import { keptLine, tidily } from '../lib/copied.js';
 import { catchesOf, nextCatch } from '../lib/catches.js';
 import { missingPre, preNote, preText, sameWords } from '../lib/relations.js';
 import { asksGrade, audit, ONE_OF, RULES, paperRecord, repeats, resolve, tagFor, tooFew, VISIT_IF, visitRule } from '../lib/requirements.js';
@@ -281,7 +281,10 @@ export function mount(el, { D, store }) {
   function asking(term) {
     const l = asks(term), rows = l.filter((e) => !P.isTucked(e, l, D)), name = termLabel(term); if (!rows.length) return null;
     const u = (e) => P.unitsOf(e, term, D), paper = h('ul.plan-cards.plan-print', rows.map((e) => { const all = [e, P.halfWith(e, l, D)].filter(Boolean); return h('li', h('div.plan-card', h('span.plan-line', h('strong', all[1] ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D)), ' ', h('span.plan-u', P.rangeText(all.reduce((n, x) => n + u(x).v, 0), all.reduce((n, x) => n + u(x).max, 0)).split(' ')[0])), ' ', h('span.plan-flag', P.UNCONFIRMED))); })); // on paper nobody can answer, so it says what is known
-    return [paper, h('div.plan-asked.no-print', h('p', `You planned ${rows.length > 1 ? 'these' : 'this'} for ${name}. ${takes(term, rows.length)}`), h('ul', rows.map((e, i) => {
+    const x = S().sched[term], on = (i) => { const has = new Set(x.list[i].picks.map((c) => D.offering.get(`${term}-${c}`)?.g ?? x.g?.[c]).map((g) => P.canonical(g, D))); return (e) => !!e.g && has.has(P.canonical(e.g, D)); };
+    const ways = (x?.list ?? []).map((_, i) => i).filter((i) => x.list[i].picks.length).sort((a, b) => (b === x.active) - (a === x.active)).map((i) => ({ i, mine: l.filter(on(i)) })).filter((w, k, a) => w.mine.length && a.findIndex((y) => y.mine.length === w.mine.length && y.mine.every((e) => w.mine.includes(e))) === k), some = ways.flatMap((w) => w.mine), each = ways.length > 1; // several schedules that differ: one press says which it was
+    const all = (w) => () => { const yes = w ? w.mine : l, undo = act(null, (s) => { N.answer(s, term, D, yes, true); if (w) N.answer(s, term, D, some.filter((e) => !yes.includes(e)), false); }), k = yes.filter((e) => !P.isTucked(e, yes, D)).length; toast(`${count(k, 'course')} ${k === 1 ? 'is' : 'are'} in your ${name} classes.`, { label: 'Undo', undo: true, onClick: undo }); focusKey(`${term}|add`) || page.querySelector('h1').focus(); };
+    return [paper, h('div.plan-asked.no-print', h('p', `You planned ${rows.length > 1 ? 'these' : 'this'} for ${name}. ${takes(term, rows.length)} ${rows.length > 1 ? 'They count' : 'It counts'} once you answer.`), each ? h('div.row', ways.map((w) => { const t = `All of ${store.schedLabel(term, w.i)}`; return btn('', t, all(w), { 'data-f': `${term}|askall${w.i}`, 'aria-label': `${t}, in ${name}` }); })) : rows.length > 2 && btn('', 'All of them', all(), { 'data-f': `${term}|askall`, 'aria-label': `All of them, in ${name}` }), h('ul', rows.map((e, i) => {
       const half = P.halfWith(e, l, D), both = [e, half].filter(Boolean), t = half ? P.clinicName(P.titleOf(e, D)) : P.titleOf(e, D), wait = e.crn && S().bids[term]?.status?.[e.crn] === 'wait', none = e.g && D.term.has(term) && !P.sections(e.g, term, D).length, lost = P.canceled(e, term, D);
       const say = (yes) => () => { const undo = act(null, (s) => N.answer(s, term, D, both, yes)), keep = !yes && e.g && D.group.has(e.g) && later().length > 0 && !list(ROOM).some((x) => x.g === e.g);
         toast(yes ? `${t} is in your ${name} classes.` : `${t} is off your plan for ${name}.`, { label: 'Undo', undo: true, onClick: undo, ...(keep && { more: { label: `Keep in ${P.ROOM}`, onClick: () => P.addToWant(e.g) } }) }); focusKey(`${term}|ask${i}`) || focusKey(`${term}|ask0`) || focusKey(`${term}|add`) || page.querySelector('h1').focus(); };
@@ -394,10 +397,10 @@ export function mount(el, { D, store }) {
   function tidy() { // bring next semester and its schedule together; true when something changed (which draws the page)
     const s = S(), before = JSON.stringify([s.plan[D.next], s.sched[D.next]]), copy = structuredClone({ plan: { [D.next]: s.plan[D.next] }, sched: s.sched, profile: s.profile }); if (!copy.plan[D.next]) delete copy.plan[D.next];
     N.settle(copy, D); if (JSON.stringify([copy.plan[D.next], copy.sched[D.next]]) === before) return false;
-    store.update('next semester', (x) => N.settle(x, D)); return true;
+    tidily((x) => N.settle(x, D)); return true;
   }
   { const { start } = S().profile, boards = (s) => [s.plan, ...s.plans.list.map((x) => x.plan)].filter((p) => P.wrongFirst(start, p?.[start])); // fills in the first term, and puts right what an older version filled in
-    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start] && P.requiredOf(start).length) || boards(S()).length)) store.update('next semester', (s) => { if (P.requiredOf(start).length) s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
+    if (start && !P.isTransfer(S()) && ((start !== D.next && !S().plan[start] && P.requiredOf(start).length) || boards(S()).length)) tidily((s) => { if (P.requiredOf(start).length) s.plan[start] ??= P.prefill(D, start, s.plan); for (const p of boards(s)) p[start] = P.prefill(D, start, p); }); }
   if (!sizesLoaded()) loadSizes().then((ok) => { if (ok && page.isConnected && page.querySelector('[data-drag]')) render(); }).catch(() => {});
   loadDesc(D.next).then(() => page.isConnected && render(), () => {}); // how one gets into a clinic is in its description
   tidy(); render(); const off = store.subscribe((_, what) => { if (what === 'other tab' || !tidy()) render(); }); // a tab that only hears of a change saves nothing: an Undo over there must find what it left

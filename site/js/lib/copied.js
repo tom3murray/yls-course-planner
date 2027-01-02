@@ -1,7 +1,7 @@
 // When the student last made a copy (a link for their other device, or a backup file) or received one here, and whether anything changed since.
 // It is a note about this browser, so it never travels in a link or a backup. Pages use it to say that a copy is out of date.
 import { h } from './dom.js';
-import { AT, catalog, changedAt, finishAll, follow, get, plansOf } from './store.js';
+import { AT, catalog, changedAt, finishAll, follow, get, migrate, plansOf, renumber, update } from './store.js';
 import { date, dayIn } from './format.js';
 
 export { changedAt };
@@ -9,7 +9,7 @@ const KEY = 'yls-planner.copied', read = () => { try { const x = JSON.parse(loca
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** A copy made earlier, as store.js would hold it with this catalog: renamed courses under their new id, and finished semesters as their record. It may be years old, so this comes before it is counted, compared or loaded. Changes s. next: where "finished" ends. */
 export function today(s, D, next = D.next) {
-  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done);
+  follow(s, (g) => D.group.get(g)?.id, (t) => t >= next && !!s.sched[t]?.done); renumber(s, D);
   finishAll(s, D, next);
   return s;
 }
@@ -30,6 +30,10 @@ export function sumOf(s) {
 const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z')));
 /** how: 'link' or 'file' made here, 'got' loaded here. then: the numbers this copy will have as its semesters end one by one, when the site records what was taken. That is no change of the student's. */
 export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
+/** The site itself changed the saved text, for a renamed course or by putting a planned one on the schedule: a copy that was up to date stays so. was, now: that text, as the Undo of update() carries it. */
+export function sameCopy(was, now) { if (was) try { const x = read(), n = sumOf(migrate(JSON.parse(was))), s = migrate(JSON.parse(now)); for (const c of Object.values(x)) if (isObj(c) && [c.sum, ...(c.then ?? [])].includes(n)) Object.assign(c, { sum: sumOf(s), then: thens(s, catalog()) }); localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* as above */ } }
+/** update() for what the site does by itself. */
+export const tidily = (fn) => { const { was, now } = update('next semester', fn); sameCopy(was, now); };
 /** What is here now is a copy that came from elsewhere, last changed at that time. */
 export const setChanged = (at) => { try { at ? localStorage.setItem(AT, at) : localStorage.removeItem(AT); } catch { /* as above */ } };
 /** What is here is no longer what was loaded. */

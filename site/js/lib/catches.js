@@ -5,12 +5,12 @@ import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, preNote, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
 import { clinicRule } from './requirements.js';
-import { clinicPair, HIGH, isRunning, readNext, sections, unitsOf } from './planops.js';
+import { askedIn, canonical, clinicPair, HIGH, isRunning, readNext, sections, unitsOf } from './planops.js';
 import { wasIn, wayTag } from './bids.js';
 import { descNow } from './data.js';
 import { yearCatch } from './clinics.js';
 import { awayOf, walkTo } from './says.js';
-import { get, picksOf } from './store.js';
+import { AGAIN, get, picksOf } from './store.js';
 
 // What stands between a student and a seat. Pages have a place of their own for it, so notesOf() leaves it out.
 const WAY = ['only', 'closed', 'permission', 'limited'];
@@ -41,15 +41,18 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   // The units that the term would hold, by the count of My plan, which knows more than the classes: a paper with a professor, too.
   const units = (l) => l.reduce((n, e) => n + unitsOf(e, o.t, D).v, 0), base = has ? 0 : units(readNext(state, D).filter((e) => ![...gone, ...all].some((x) => x.crn === e.crn))), sum = has ? 0 : base + units(all.map((x) => ({ g: x.g, crn: x.crn })));
   const two = clinicPair(D.group.get(o.g)?.id, o.t, rest.map((x) => x.g), state, D, !!o.yl && wasIn(o, D, state)) ?? (f && clinicPair(f.g, o.t, rest.map((x) => x.g), state, D, !!f.yl && wasIn(f, D, state)));
+  const open = !took && !o.yl && !AGAIN.test(o.title) && Object.keys({ ...state.plan, ...state.sched }).sort().reverse().find((t) => askedIn(state, t, D).some((e) => e.g && canonical(e.g, D) === canonical(o.g, D)));
   const far = walkTo(o, rest.filter((x) => !c.includes(x)), (x) => (x === o && html) || descNow(o.t)?.[x.crn]);
   return [
     twin && twin !== swap && { k: 'twin', text: 'Another section is on your schedule' },
+    o.dif?.length > 0 && { k: 'differs', soft: true, text: `YLS:Courses now shows a different ${andList(o.dif)}, so check it there` },
     c.length > 0 && { k: 'clash', text: `Clashes with ${andList(c.map((x) => x.title))}` },
     ...[way && way.k !== 'limited' && way],
     state.bids?.[o.t]?.status?.[o.crn] === 'out' && { k: 'missed', soft: true, text: 'You marked this class “Not in”' },
     two && { k: 'two', soft: two.soft, text: two.short, other: two.other },
     far && { k: 'far', soft: true, text: far },
     took && { k: 'taken', text: sameWords(o.g, state, D) || (f && sameWords(f.g, state, D)) || (isRunning(took, D) ? 'You are taking this now' : `You took this in ${termLabel(took)}`) },
+    !took && open && { k: 'open', soft: true, text: `Planned for ${termLabel(open)}, not confirmed` },
     pre && { k: 'pre', soft: true, text: pre },
     way?.k !== 'only' && [yearCatch(o, html ?? descNow(o.t)?.[o.crn], state)].find((x) => x?.k === 'year'),
     sum > HIGH && { k: 'units', soft: true, full: base >= HIGH, // full: true of every class, so a list leaves it to the line that counts the units
