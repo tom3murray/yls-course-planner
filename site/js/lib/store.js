@@ -290,3 +290,11 @@ export const termsOf = (s = get()) => {
   const { start, grad } = s.profile; if (!start) return []; const out = [start], want = isTransfer(s) ? 4 : 6, here = () => out.filter((t) => !isAway(s, t)).length;
   while (out.length < 20 && out.at(-1) !== grad && (grad || here() < want)) out.push(nextTermCode(out.at(-1))); return out;
 };
+/** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */
+export const isVisit = (s, term) => !!s.plan[term]?.some((e) => e.kind === 'visit');
+/** THE ONE ANSWER to "is there anything to choose for this term?". null when there is, else why not, in the parts of the line on the Schedule page (lib/needs.js). That page then offers neither classes nor a builder. Without a year nobody knows, so there is. */
+export function idle(s, term) {
+  const { start } = s.profile, end = termsOf(s).at(-1), L = termLabel(term), says = (t) => [{ before: '', text: 'My plan', href: '#/plan' }, { before: ` says ${t}.` }]; if (!start) return null;
+  return start > term ? says(`you start in ${termLabel(start)}`) : start === term && !isTransfer(s) ? says(`${L} is your first term. YLS chooses your classes for it`) // as on My plan, which has no choice there either
+    : end < term ? says(`you graduate${termOver(end) ? 'd' : ''} in ${termLabel(end)}`) : isAway(s, term) ? says(`you are away in ${L}`) : isVisit(s, term) ? says(`you are at another law school in ${L}`) : null;
+}
