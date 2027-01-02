@@ -85,15 +85,18 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past, picks = picksOf
 const FIRST = '202701'; // the first term this site planned: what a saved plan holds for an earlier one was entered as taken
 /** Which schedule was enrolled in: the one with the most marks In, else the open one, else the only one with classes. */
 const enrolled = (s, t) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}, got = (i) => x.list[i].picks.filter((c) => m[c] === 'in').length, best = x.list.reduce((a, _, i) => (got(i) > got(a) ? i : a), x.active), full = x.list.flatMap((l, i) => (l.picks.length ? [i] : [])); return x.list[best].picks.length || !full.length ? best : full[0]; };
+/** Does the school assign this course in the first term that is term t? By the tag that the catalog gave it then. Where no class of that term carries it, nothing speaks against the course. */
+const assigned = (e, t, D) => { const l = (D.byTerm?.get(t) ?? []).filter((o) => o.req?.includes('first')); return !!e.g && (!l.length || l.some((o) => isSame(o.g, e.g, D))); };
 /** A term the site has moved on from, {took, ask}. took counts, ask is a question in My plan. What is proof, and what is asked: docs/ARCHITECTURE.md, “Not confirmed”. */
 export function sorted(s, t, D, plan = s.plan[t] ?? []) {
   const x = s.sched[t], picks = picksOf(t, x && enrolled(s, t), s), yes = (l) => ({ took: l, ask: [] }); plan = real(plan); if (x?.done) return { took: plan.filter((e) => !e.ask), ask: plan.filter((e) => e.ask) };
   if (isAway(s, t)) return t < FIRST ? yes(plan) : { took: plan.filter((e) => e.custom !== JOINT), ask: plan.filter((e) => e.custom === JOINT) };
-  if (!x && (t < FIRST || (t === s.profile.start && !isTransfer(s)))) return yes(plan);
+  const begin = t === s.profile.start && !isTransfer(s), given = (e) => begin && assigned(e, t, D); // the school assigns the first term, so its courses count without a section. What else stands there was only looked at
+  if (!x && (t < FIRST || (begin && plan.every(given)))) return yes(plan);
   if (x && t < FIRST && !plan.some((e) => e.live) && plan.some((e) => e.crn && !picks.includes(e.crn))) return yes(plan); // entered by hand
-  const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [], first = t === s.profile.start && !isTransfer(s); // the school assigns the first term, so its courses count without a section
-  const gid = (c) => D.offering.get(`${t}-${c}`)?.g ?? x.g?.[c], on = [...picks]; if (x) for (const l of got.length ? [{ picks: got }, x.list[x.active]] : first ? [] : x.list) { const had = new Set(on.map(gid)); on.push(...l.picks.filter((c) => !on.includes(c) && (mark[c] === 'in' || !had.has(gid(c))))); } // every schedule, for nothing says which it was
-  const all = x ? scheduled(s, t, D, plan, true, on) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x?.other?.[e.crn] ?? x?.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[first || (live && !canceled(e, t, D) && mark[e.crn] === 'in' && picks.includes(e.crn)) ? 'took' : 'ask'].push(e); } return out;
+  const mark = s.bids[t]?.status ?? {}, got = x ? [...new Set(x.list.flatMap((l) => l.picks))].filter((c) => mark[c] === 'in') : [];
+  const gid = (c) => D.offering.get(`${t}-${c}`)?.g ?? x.g?.[c], on = [...picks]; if (x) for (const l of got.length ? [{ picks: got }, x.list[x.active]] : begin ? [] : x.list) { const had = new Set(on.map(gid)); on.push(...l.picks.filter((c) => !on.includes(c) && (mark[c] === 'in' || !had.has(gid(c))))); } // every schedule, for nothing says which it was
+  const all = x ? scheduled(s, t, D, plan, true, on) : plan, out = { took: [], ask: [] }; for (const { live, ...e } of all) { const was = live && (x?.other?.[e.crn] ?? x?.g?.[e.crn]), old = was && !isSame(was, e.g, D) && (D.group.get(was)?.id ?? was); if (old) { const { crn, live: _, ...own } = plan.find((y) => y.crn === e.crn && isSame(y.g, old, D)) ?? {}; out.ask.push({ ...own, g: old }); } else out[given(e) || (live && !canceled(e, t, D) && mark[e.crn] === 'in' && picks.includes(e.crn)) ? 'took' : 'ask'].push(e); } return out;
 }
 /** A class that the list of its term does not have any more. */
 export const canceled = (e, t, D) => !!e.g && !!e.crn && D.byTerm?.get(t)?.length > 0 && !D.offering.has(`${t}-${e.crn}`);
