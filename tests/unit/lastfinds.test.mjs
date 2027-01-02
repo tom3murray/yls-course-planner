@@ -23,5 +23,5 @@ test('Undo in a plan that was typed in leaves its finished terms as taken', () =
   S.useCatalog(D); S.replace?.(S.migrate({ v: 1, profile: { start: '202503', grad: '202801' } }));
   S.update('import', (s) => { s.profile = { start: '202503', grad: '202801' }; s.plan['202603'] = [{ g: 'evidence' }, { g: 'immigration-law' }]; delete s.sched['202603']; });
   S.useCatalog(D); const asked = () => S.get().plan['202603'].filter((e) => e.ask).length; assert.equal(asked(), 0);
-  const undo = S.update('plan', (s) => { S.schedOf('202603', s); s.plan['202603'] = s.plan['202603'].slice(1); }); undo(); S.useCatalog(D); assert.equal(asked(), 0); assert.equal(S.get().plan['202603'].length, 2);
+  const undo = S.update('plan', (s) => { (s.sched['202603'] ??= S.schedOf('202603', s)).done = 1; s.plan['202603'] = s.plan['202603'].slice(1); }); undo(); S.useCatalog(D); assert.equal(asked(), 0); assert.equal(S.get().plan['202603'].length, 2);
 });
