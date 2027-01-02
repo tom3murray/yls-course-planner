@@ -1,13 +1,11 @@
 // What each page says about one offering, the rows of a schedule (classTable) and the full dialog (openOffering, in details.js).
-import { h, icon, toast, dialog, announce } from '../lib/dom.js';
+import { h, icon, toast, dialog, announce, styled } from '../lib/dom.js';
 import { meets, ownLine, units, time, date, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
-import { curve } from '../lib/honors.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
 import { TERM_DATES } from '../lib/dates.js';
 import { choosesDay, examSays, examIssues, examsOf, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
-import { missingPair } from '../lib/relations.js';
-import { lineOf, otherHalf, wholeOf, howIn } from '../lib/filters.js';
+import { missingPair, lineOf, otherHalf, wholeOf, howIn } from '../lib/halves.js';
 export { howIn };
 
 const slugs = new WeakMap(); // D -> Map(name -> prof id)
@@ -25,8 +23,6 @@ export function nameOf(o, D) {
 }
 // Exam or paper for a line of facts. '' when there is neither.
 export const workOf = (o) => { const w = workWords(o); return w === 'None' ? '' : w; };
-// The Honors cap, for a line of facts. '' when the catalog does not say.
-export const limitOf = (o, D) => curve(o, { last: lastSize(o, D) }).short;
 
 // ---- actual enrollment of the last time a class ran (lib/sizes.js). Until it arrives, and for a new class, we show seats.
 let asked = false;
@@ -180,7 +176,7 @@ export function classTable(list, { D, store, tones, onRemove, step, seat, chosen
 }
 
 // The details dialog comes with its own file. It is fetched while the browser is idle, so that it opens at once.
-const details = () => Promise.all([import('./details.js'), loadAll()]).then(([m]) => m); // it lists the earlier terms too
+const details = () => Promise.all([import('./details.js'), loadAll(), styled()]).then(([m]) => m); // it lists the earlier terms too
 let wanted = 0; // the class asked for last. The first time the file takes a moment, and by then the student may have pressed another, or left the page
 export const openOffering = (o, ctx) => { const my = ++wanted, page = () => location.hash.split('/')[1], at = page(); return details().then((m) => my === wanted && page() === at && m.openOffering(o, ctx)).catch((e) => { console.warn(e); toast('The details did not load. Try again.'); }); };
 /** Two classes that cannot both stay: the student keeps one. */

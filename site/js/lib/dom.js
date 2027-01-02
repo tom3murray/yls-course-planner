@@ -19,6 +19,11 @@ export const frag = (...kids) => { const f = document.createDocumentFragment(); 
 export const linkIn = (text, word, href) => text.split(word).flatMap((t, i) => (i ? [h('a', { href, target: '_blank', rel: 'noopener' }, word), t] : [t]));
 /** Where to write to the people who run the site. index.html says it, once. */
 export const contact = () => document.querySelector('link[rel=help]')?.href;
+/** The style sheets that the Schedule tab can do without (`data-href` in index.html). Every other page waits for them, and every window that comes in a file of its own. One that did not arrive is asked for again the next time. */
+export const styled = () => Promise.all([...document.querySelectorAll('link[data-href]')].map((l) => new Promise((ok) => {
+  l.addEventListener('load', () => { l.removeAttribute('data-href'); ok(); }); l.addEventListener('error', () => { l.removeAttribute('href'); ok(); }); setTimeout(ok, 5000); // a page with less style beats no page
+  if (!l.hasAttribute('href')) l.href = l.dataset.href;
+})));
 export const mountIn = (el, ...kids) => { el.replaceChildren(frag(...kids)); return el; };
 const NS = 'http://www.w3.org/2000/svg';
 const ICONS = { // 20x20 stroke paths

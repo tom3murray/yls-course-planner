@@ -1,7 +1,7 @@
 // What changed in next term's classes, and which of it touches this student. Data: data/changes.json, loaded only when asked for.
 // Entry: {at, p?: first shown here, t, crn?, g?, title, kind: 'added'|'removed'|'changed', field?, was?, now?, add?: [names], what?}
 import { loadJSON } from './data.js';
-import { lineOf, otherHalf, wholeOf } from './filters.js';
+import { lineOf, otherHalf, wholeOf } from './halves.js';
 import { termOver } from './dates.js';
 import { isAway } from './store.js';
 

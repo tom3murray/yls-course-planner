@@ -1,4 +1,5 @@
 import { surnames, termLabel } from './format.js';
+import { lastSize } from './sizes.js';
 // The 40% Honors limit ("curve"). Rule: Office of the Registrar, Fall 2025 onward.
 // What the catalog says for each class: hl 1 "Honors Limit Will Apply", 2 "If enrollment ≤ 15, Exempt From Honors Limit", 3 "Not Applicable", 0 nothing.
 /** The one wording for the limit, used on every page under the label "Honors limit". size: sizeOf(o) from lib/sizes.js, once final enrollment is known. */
@@ -26,3 +27,5 @@ export function curve(o, { size, last, none } = {}) {
     : (last.newer ? `${last.n} enrolled when ${names} last taught it (${at})` : `${last.n} enrolled last time (${at}${last.sameProf || !names ? '' : `, with ${names}`})`) + (last.was ? `, in ${last.was}` : '');
   return { short, text: `${count ? `${count}. ` : ''}${rule}.` };
 }
+/** The cap for a line of facts. '' when the catalog does not say. */
+export const limitOf = (o, D) => curve(o, { last: lastSize(o, D) }).short;

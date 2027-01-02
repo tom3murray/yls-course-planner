@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { NONE, askedFor, keeps, byTitle, bySize, 
 countFilters, keepsFree, otherHalf, lineOf, wholeOf, waysIn } from '../../site/js/lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../../site/js/lib/address.js';
-import { unitLine } from '../../site/js/lib/schedule.js';import { nameOf, workOf, limitOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
+import { unitLine } from '../../site/js/lib/schedule.js';import { limitOf } from '../../site/js/lib/honors.js'; import { nameOf, workOf, sizeText, howIn, nextFor } from '../../site/js/components/offer.js';
 import { honorsWords, curve } from '../../site/js/lib/honors.js';
 import { tones, shortTitle, namesOf, breakWord } from '../../site/js/components/week.js';
 const o = (x) => ({ id: x.crn, t: '202701', sec: '01', g: x.crn, title: 'T' + x.crn, prof: ['Ann Lee'], u: 3, en: 'open', ev: 'Exam Required', gm: 1, hl: 2, cap: 100, req: [], m: [[1, 600, 700]], ...x });

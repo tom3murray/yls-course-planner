@@ -37,38 +37,34 @@ document.head.append(Object.assign(document.createElement('link'), { rel: 'prelo
 <link rel="modulepreload" href="js/lib/store.js">
 <link rel="modulepreload" href="js/lib/format.js">
 <link rel="modulepreload" href="js/lib/schedule.js">
-<link rel="modulepreload" href="js/lib/changes.js">
 <link rel="modulepreload" href="js/lib/sizes.js">
 <link rel="modulepreload" href="js/lib/dates.js">
-<link rel="modulepreload" href="js/lib/relations.js">
-<link rel="modulepreload" href="js/lib/filters.js">
+<link rel="modulepreload" href="js/lib/halves.js">
 <link rel="modulepreload" href="js/components/week.js">
 <link rel="modulepreload" href="js/components/offer.js">
 <link rel="modulepreload" href="js/components/menu.js">
-<link rel="modulepreload" href="js/components/changes.js">
 <link rel="modulepreload" href="js/lib/record.js">
 <link rel="modulepreload" href="js/lib/tones.js">
-<link rel="modulepreload" href="js/lib/honors.js">
 <!-- /modules -->
 <!-- With no script at work, this line in <main> shows itself. app.js replaces it. -->
 <style>.slow{visibility:hidden;margin:0;font-size:0;animation:late 0s 12s forwards}@keyframes late{to{visibility:visible;margin:0 0 16px;font-size:16px}}</style>
-<!-- data-later: not for the Schedule tab, so the first screen does not wait for it. js/app.js turns it on. Each keeps its place in the order here. -->
+<!-- data-href: not for the Schedule tab, so it is fetched only after the first screen, or before a page or window that needs it: styled() in js/lib/dom.js. Each keeps its place in the order here. -->
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/views/next.css">
 <link rel="stylesheet" href="css/views/week.css">
-<link rel="stylesheet" href="css/views/plan.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/reqs.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/suggest.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/courses.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/profs.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/offered.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/evals.css" media="not all" data-later>
+<link rel="stylesheet" data-href="css/views/plan.css">
+<link rel="stylesheet" data-href="css/views/reqs.css">
+<link rel="stylesheet" data-href="css/views/suggest.css">
+<link rel="stylesheet" data-href="css/views/courses.css">
+<link rel="stylesheet" data-href="css/views/profs.css">
+<link rel="stylesheet" data-href="css/views/offered.css">
+<link rel="stylesheet" data-href="css/views/evals.css">
 <link rel="stylesheet" href="css/views/share.css">
-<link rel="stylesheet" href="css/views/shared.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/paper.css" media="not all" data-later>
-<link rel="stylesheet" href="css/views/changes.css" media="not all" data-later>
+<link rel="stylesheet" data-href="css/views/shared.css">
+<link rel="stylesheet" data-href="css/views/paper.css">
+<link rel="stylesheet" data-href="css/views/changes.css">
 <link rel="stylesheet" href="css/views/history.css">
-<link rel="stylesheet" href="css/views/vlist.css" media="not all" data-later>
+<link rel="stylesheet" data-href="css/views/vlist.css">
 <link rel="stylesheet" href="css/phone.css" media="(max-width:760px),(pointer:coarse)">
 <script type="module" src="js/app.js"></script>
 </head>

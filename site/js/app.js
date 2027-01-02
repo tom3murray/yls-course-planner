@@ -1,4 +1,4 @@
-import { h, mountIn, 
+import { h, mountIn, styled, 
 navigate, announce, nameOf, undoLast, forgetUndo, clearToast } from './lib/dom.js';
 import { D, loadNext, loadAll } from './lib/data.js';
 import * as store from './lib/store.js';
@@ -64,11 +64,6 @@ function restore({ y = 0, rows = [], on } = {}, my) {
   };
   step();
 }
-
-// Style sheets that the Schedule tab can do without (index.html). Every other page waits for them.
-const styled = () => Promise.all([...document.querySelectorAll('link[data-later]')].map((l) => new Promise((ok) => {
-  const on = () => { l.media = 'all'; l.removeAttribute('data-later'); ok(); }; if (l.sheet) return on(); l.addEventListener('load', on); l.addEventListener('error', on); setTimeout(on, 5000); // a page with less style beats no page
-})));
 
 // The Schedule tab needs the coming term only. The rest of the list follows once that is on screen, and every other page waits for it.
 const address = () => location.hash.replace(/^#/, '').split('/').slice(1), light = (name = '') => name === '' || !Object.hasOwn(ROUTES, name);
@@ -173,6 +168,7 @@ addEventListener('resize', noteFits);
 addEventListener('store-ok', () => { unsaved?.remove(); unsaved = null; dispatchEvent(new Event('resize')); });
 idle(() => import('./lib/paper.js').catch(() => {})); offline(); if (isPhone.matches || matchMedia('(pointer:coarse)').matches) import('./lib/phone.js').catch(() => {});
 try {
+  if (!light(address()[0])) styled(); // at the same time as the list
   await (light(address()[0]) ? loadNext().catch(() => everything()) : everything()); store.subscribe((_, what) => { if (what === 'other tab') clearToast(); if (!/^undo/.test(what)) forgetUndo(what === 'other tab'); }); document.documentElement.classList.add('ready');
   // Only "#/..." is a route. A plain anchor such as the skip link moves focus without leaving the page.
   addEventListener('click', (e) => {
