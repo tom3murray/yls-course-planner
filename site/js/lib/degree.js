@@ -1,7 +1,7 @@
 // The numbers of the degree, for the class a student entered with. They come with the course data, from data/degree-rules.json: a new number, a new requirement or a dropped one
 // needs no change here. The numbers below are what the site knows before the data is there; a test keeps them equal to the file.
 import { termLabel, yaleDay } from './format.js';
-import { came } from './dates.js';
+import { aboutHonors, came, ruleNews } from './dates.js';
 import { RANGE } from './schedule.js';
 const BASE = { units: 83, afterFirst: 66, classroom: 64, terms: 6, min: 12, max: 16, first: 17, pr: 2, exp: 6, saw: 3, sp: 2, graded: 51, graded2: 9, student: 5, research: 10, researchTerm: 6, readingTerm: 3, oneProf: 3, intensive: 12, intensiveGraded: 3, groups: 4, outside: 12, oneOutside: 4, language: 6, visit: 24, visitTerms: 2, transfer: 28, transferTerms: 4 };
 const NONE = { numbers: {}, dropped: [], added: [] };
@@ -17,6 +17,8 @@ export function degreeFor(start) {
 }
 /** The Bulletin we count by, "2026-27", for a student who started under a later one. '' for everyone else. Their sums stand, but no page tells them that nothing is missing. */
 export const olderRules = (start) => { const y = came.degree?.year; return y && start && +start.slice(0, 4) - !start.endsWith('03') > y ? `${y}-${String(y + 1).slice(2)}` : ''; };
+/** THE ONE ANSWER to "may a page say that nothing is missing?", for every verdict on a plan. Not by rules that are older than the student's class, not while Yale says something of the degree that we do not know, and not when a new requirement is one this site cannot check. */
+export const noVerdict = (start) => !!olderRules(start) || !!ruleNews.more || ruleNews.changed.some((x) => !aboutHonors(x)) || degreeFor(start).added.some((x) => !x.titles);
 /** Puts the rules of a class in force, and returns them. */
 export function useClass(start) { const d = degreeFor(start); Object.assign(RULES, d.numbers); RANGE.min = RULES.min; RANGE.max = RULES.max; return d; }
 const MEANS = { units: 'units to graduate', afterFirst: 'units after the first term', classroom: 'units in regular classes', terms: 'terms in residence', min: 'units in a term at least', max: 'units in a term at most', graded: 'graded units', graded2: 'graded units in the second term', exp: 'experiential units', research: 'units of research and reading at most', groups: 'units of reading groups at most', outside: 'units outside the Law School at most', student: 'ungraded student-directed units at most', pr: 'units of professional responsibility', saw: 'units of Supervised Analytic Writing', sp: 'units of the Substantial Paper' };

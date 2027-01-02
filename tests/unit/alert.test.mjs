@@ -69,6 +69,7 @@ test('the worst part of a run is the one reported, and a run that did not publis
   const ok = { DEPLOY: 'success', SAVE: 'success' }, v = (o, e) => verdict(o, e).cause;
   assert.equal(v(good, ok), null); assert.equal(v(good, { DEPLOY: 'skipped', SAVE: 'skipped' }), 'deploy'); assert.equal(v(good, { ...ok, DEPLOY: 'cancelled' }), 'deploy'); assert.equal(v(good, { ...ok, SAVE: 'failure' }), 'save'); assert.equal(v(bad('build'), { DEPLOY: 'skipped' }), 'build');
   assert.equal(v(null, {}), 'stopped'); assert.equal(v(null, { TESTS: 'failure', READ: 'skipped' }), 'tests'); assert.equal(v(null, { TESTS: 'failure', READ: 'failure' }), 'stopped'); assert.equal(v(good, { ...ok, TESTS: 'failure' }), 'tests'); assert.equal(v(bad('exams'), { ...ok, TESTS: 'failure' }), 'tests'); assert.equal(v(bad('login'), { ...ok, TESTS: 'failure' }), 'login');
+  for (const [e, c] of [[{ DEPLOY: 'failure' }, 'deploy'], [{ ...ok, TESTS: 'failure' }, 'tests']]) assert.deepEqual(verdict({ ...bad('suspicious'), also: [say('exams')] }, e).also.map((p) => p.cause), [c, 'exams'], 'a doubtful list does not hide it');
 });
 test('every cause says what to do, without em dashes', () => { for (const [t, d] of Object.values(CAUSES)) { assert.ok(t && d.length > 30); assert.doesNotMatch(t + d, /—/); } });
 test('the self-check sees an old, damaged, undated or missing course list', async () => {
@@ -104,4 +105,8 @@ test('updates that stand still again are told again, and not more than once a we
 test('a title is never longer than GitHub allows', () => { const f = fake(); at(f, 0, { ...bad('down'), also: Object.keys(CAUSES).map((c) => say(c)) }); assert.ok(f.all[0].title.length <= 250); });
 test('that the list is old does not cover up why, while the updater still speaks', () => {
   const f = fake(), stale = bad('stale'), look = { closes: (c) => ['stale', 'site'].includes(c), wait: 0 }; at(f, 0, bad('login'), { updater: true }); assert.equal(at(f, 20, stale, look), 'nothing to do'); assert.match(f.all[0].title, /sign-in/); assert.equal(at(f, 60, stale, look), 'told the maintainer', 'the updater has said nothing for over a day'); assert.match(f.all[0].title, /not been updated/);
+});
+test('outages that come and go under changing names are not told each time, and a really new problem within days', () => {
+  const f = fake(), names = ['down', 'timeout', 'partial']; for (let h = 0; h < 60 * 24; h += 2) { const n = Math.floor(h / 36); at(f, h, h % 36 < 30 ? bad(names[n % 3]) : good); } const told = f.sent.filter((x) => x.startsWith('@')).length; assert.ok(told >= 6 && told <= 13, `${told} in 60 days, for 40 outages`);
+  const g = fake(); for (let h = 0; h < 30; h += 2) at(g, h, bad('down')); at(g, 30, good); assert.equal(g.sent.length, 2); for (let h = 32; h < 24 * 5; h += 2) at(g, h, bad('deploy')); assert.equal(g.sent.length, 3); assert.match(g.sent[2], /New since the last message/);
 });

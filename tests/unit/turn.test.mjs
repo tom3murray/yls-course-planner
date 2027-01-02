@@ -12,7 +12,7 @@ test('the next semester is posted, or being posted: one sentence, for Schedule a
 test('once updates have stopped, nothing is promised that only an update can bring', () => {
   for (const day of ['2027-09-09', '2029-03-01', '2037-03-01']) for (const x of [waits, few]) { const D = site(day, [x], '2027-09-01'); assert.equal(soonLine(D), '', day); assert.equal(turnOf(blank(), D, day), null); }
   const core = JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url), 'utf8')), said = (checkedAt) => { const D = indexCore(structuredClone({ ...core, checkedAt })); return D.groups.map((g) => P.unsureIn(g.id, '202903', D, blank())?.long).filter(Boolean); };
-  const now = said('2999-01-01T00:00:00Z'), old = said('2020-01-01T00:00:00Z'); assert.ok(now.length > 20 && now.every((x) => / is not posted yet\.$/.test(x))); assert.equal(old.length, now.length); assert.ok(old.every((x) => !/posted/.test(x) && x.endsWith('.')));
+  const now = said('2999-01-01T00:00:00Z'), old = said('2026-12-01T00:00:00Z'); assert.ok(now.length > 20 && now.every((x) => / is not posted yet\.$/.test(x))); assert.equal(old.length, now.length); assert.ok(old.every((x) => !/posted/.test(x) && x.endsWith('.')));
 });
 test('the page of a past semester counts what the record says was taken, as My plan does', () => {
   const T = '202701', o = (crn, g, u) => ({ t: T, crn, g, title: g, prof: ['A B'], u, req: [], m: [] }), offerings = [o('1', 'aa', 4), o('2', 'bb', 3), o('3', 'cc', 2), { ...o('9', 'aa', 4), t: '202703' }];

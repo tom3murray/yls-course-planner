@@ -1,7 +1,7 @@
 // What a plan, a list and the news say once the calendar has moved on.
 import './known.mjs'; import test from 'node:test'; import assert from 'node:assert/strict';
 let raw = null, at = null; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'yls-planner.v1' ? raw : k === 'yls-planner.v1.at' ? at : null), setItem: (k, v) => { if (k === 'yls-planner.v1') raw = v; if (k === 'yls-planner.v1.at') at = String(v); }, removeItem() {} } }); globalThis.dispatchEvent ??= () => true;
-const lib = (f) => import('../../site/js/' + f), { indexCore } = await lib('lib/data.js'), S = await lib('lib/store.js'), P = await lib('lib/planops.js'), N = await lib('lib/nextterm.js'), { setClock } = await lib('lib/format.js'), { missingIn } = await lib('lib/dates.js'), { today } = await lib('lib/copied.js'), { nameAll } = await lib('lib/old.js');
+const lib = (f) => import('../../site/js/' + f), { indexCore } = await lib('lib/data.js'), S = await lib('lib/store.js'), P = await lib('lib/planops.js'), N = await lib('lib/nextterm.js'), { setClock } = await lib('lib/format.js'), { missingIn, useDates } = await lib('lib/dates.js'), { today } = await lib('lib/copied.js'), { nameAll } = await lib('lib/old.js');
 const { encodeShare, decodeShare, makeBackup, readBackup } = await lib('lib/share.js'), { matcher } = await lib('lib/changes.js'), { watched, whyWords } = await lib('lib/changelist.js'), { runsWords, counted } = await lib('lib/record.js'), { dependsOn } = await lib('lib/requirements.js');
 const noon = (day) => Date.parse(day + 'T17:00:00Z'), on = (day) => { setClock(0, true); setClock(noon(day), true); }, X = '202701', Y = '202703', Z = '202801', T = (code) => ({ code, label: code });
 const O = (t, crn, g, x = {}) => ({ t, crn, g, title: g, prof: ['A B'], u: 3, req: [], m: [], ...x }), site = (next, off, more = {}) => indexCore({ next, terms: [...new Set([...off.map((o) => o.t), next])].sort().map(T), offerings: off, profs: [], groups: [...new Set(off.map((o) => o.g))].map((id) => ({ id, title: id, offered: off.filter((o) => o.g === id).map((o) => `${o.t}-${o.crn}`), ...more[id] })) });
@@ -50,6 +50,15 @@ test('what is missing from a list goes by the date: not yet, not so far, and the
   for (const [t, days] of [[Y, [['2027-06-10', 'yet'], ['2027-07-10', 'sofar'], ['2027-09-03', 'sofar'], ['2027-09-04', 'never']]], [Z, [['2027-10-21', 'yet'], ['2027-10-22', 'sofar'], ['2028-01-26', 'sofar'], ['2028-01-27', 'never']]]]) for (const [day, want] of days) assert.equal(missingIn(t, day), want, `${t} on ${day}`);
   const say = (day) => { on(day); const D = site(Y, [O('202603', '10001', 'a'), O(Y, '10002', 'b')]), c = P.conflict('a', Y, null, D, [], me({})); assert.equal(dependsOn({ g: 'a' }, Y, me({}), D).text, c.short); return c.short; };
   assert.deepEqual(['2027-06-10', '2027-07-10', '2027-09-10'].map(say), ['Not listed yet', 'Not in the list so far', 'Did not run in Fall 2027']);
+});
+test('a list that nobody reads any more says nothing about the days since', () => {
+  const offs = [O('202603', '10001', 'a'), O(Y, '10002', 'b')], say = (day, read) => { on(day); const D = site(Y, offs); useDates({ checkedAt: read }); return P.conflict('a', Y, null, D, [], me({})).short; };
+  assert.deepEqual(['2027-06-26', '2027-09-20', '2029-03-01'].map((d) => say(d, '2027-06-12T12:00:00Z')), ['Not listed yet', 'Not listed yet', 'Not listed yet']);
+  assert.equal(say('2027-09-20', '2027-09-20T12:00:00Z'), 'Did not run in Fall 2027'); useDates({});
+});
+test('a course that next semester does not offer adds no units there, on any page', () => {
+  on('2027-07-10'); const D = site(Y, [O('202603', '10001', 'a'), O(Y, '10002', 'b')]), l = [{ g: 'a' }, { g: 'b', crn: '10002' }]; assert.equal(P.totalUnits(l, Y, D), 3); assert.equal(P.maxUnits(l, Y, D), 3);
+  on('2027-06-10'); assert.equal(P.totalUnits(l, Y, D), 6, 'as long as classes are still being listed it is only not there yet');
 });
 test('a canceled class on the schedule is no seat: it is said once, in one way, and its units do not count', async () => {
   const { openNeeds, seatNeeds } = await lib('lib/needs.js'), D = site(X, [O(X, '10002', 'b'), O(X, '10003', 'c'), O(X, '10005', 'd')]); on('2027-01-20');

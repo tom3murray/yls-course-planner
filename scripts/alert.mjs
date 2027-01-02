@@ -71,10 +71,10 @@ export function alert(outcome, api, { run, closes = () => true, who = [], wait =
   if (open && minor(outcome) && !closes(before.cause) && (outcome.cause === 'links' || before.cause !== 'links')) return { did: 'nothing to do' };
   // An updater that still writes here knows why the list is old, and everything else that is wrong. The self-check only sees that it is old.
   if (outcome.cause === 'stale' && before.grave && before.cause !== 'stale' && now - Date.parse(before.seen) < 1.5 * DAY) return { did: 'nothing to do' };
-  // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the message about it
-  // is not announced again before that week is over; it gets an issue of its own, because GitHub sends an email when a known one reopens.
+  // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the last message,
+  // also under another name, is not announced again before that week is over, and one that is really new waits until three days after it; it gets an issue of its own, because GitHub sends an email when a known one reopens.
   const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
-  if (p.told && p.cause === outcome.cause && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, knows: p.knows, again: 1 });
+  if (p.told && now - Date.parse(p.told) < 7 * DAY) Object.assign(before, { told: p.told, toldgrave: p.toldgrave, knows: p.knows, again: 1 });
   const about = [outcome, ...(outcome.also ?? [])].flatMap((p) => [p.cause, ...(p.about ?? [])]), day = dayOf(now), knows = known(before.knows, day), news = before.told && about.some((x) => !knows.has(x));
   for (const x of about) if (knows.has(x)) knows.set(x, day);
   const body = withMarks(text(outcome, run), { ...before, seen: updater ? at : before.seen, cause: outcome.cause, since: before.since ?? at, grave: minor(outcome) ? '' : before.grave ?? at, about: pack(about), knows: packKnown(knows), fresh: news ? before.fresh ?? at : '' }), title = titled(outcome);
@@ -109,9 +109,10 @@ export async function linksLost(url, get = fetch) {
 export function verdict(read, { READ, DEPLOY, SAVE, TESTS }) {
   if (!read) return { ok: false, ...(TESTS === 'failure' && READ === 'skipped' ? say('tests', 'No earlier code is marked as tested, so nothing is updated until this is fixed.') : say('stopped')) };
   const or = (cause) => ({ ok: false, ...say(cause), also: [...(read.cause ? [read] : []), ...(read.also ?? [])] }); // what the reader found is still told
-  if (DEPLOY !== 'success') return read.ok ? or('deploy') : read;
+  const and = (cause) => (read.ok ? or(cause) : { ...read, also: [say(cause), ...(read.also ?? [])] }); // a bad reading comes first, but must not hide the other
+  if (DEPLOY !== 'success') return and('deploy');
   if (SAVE !== 'success') return or('save');
-  return TESTS === 'failure' && read.ok ? or('tests') : read;
+  return TESTS === 'failure' ? and('tests') : read;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

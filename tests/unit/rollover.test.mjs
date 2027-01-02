@@ -48,6 +48,10 @@ test('a class still on the waitlist is asked, not taken', () => { begin(['21997'
 test('the assigned first term counts without a section, for anyone but a transfer student', () => {
   for (const [transfer, want] of [[false, ['b', 'two']], [true, []]]) { begin(); S.update('x', (s) => { s.profile.start = X; s.profile.transfer = transfer; s.plan[X] = [{ g: 'two' }, { g: 'b' }]; }); assert.deepEqual(roll(), want); assert.equal(asked().length, 2 - want.length); }
 });
+test('first term: only what the school assigned counts, and an elective that was put on the schedule is asked about', () => {
+  const tag = (E) => { for (const o of E.offerings) if (['b', 'two'].includes(o.g)) o.req = ['first']; return E; };
+  begin(['22000']); S.update('x', (s) => { s.profile.start = X; s.plan[X] = [{ g: 'two' }, { g: 'b' }]; }); S.useCatalog(tag(catalog(Y))); assert.deepEqual([taken(), asked()], [['b', 'two'], ['c']]);
+});
 test('what another plan held for the term is asked there, and one answer holds in both', () => {
   begin(['22034']); S.update('x', (s) => { s.plans.list.push({ id: 'Two', name: 'Two', plan: { [X]: [{ g: 'two' }] } }); s.plan[X] = [{ g: 'two' }]; }); roll(); const other = () => S.plansOf().list[1].plan[X].map((e) => [e.g, !!e.ask]);
   assert.deepEqual(other(), [['b', false], ['two', true]]); reply([{ g: 'two' }], false); assert.deepEqual(other(), [['b', false]]);
