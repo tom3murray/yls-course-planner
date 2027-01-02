@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readDegree } from './degree.mjs';
+import { parseDegree, readDegree } from './degree.mjs';
 import { say } from '../scraper/causes.mjs';
 const FILE = 'data/degree-rules.json', { REPO_URL, DATA, OUTCOME_FILE: OUT } = process.env, git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1e8 });
-const mistake = (text) => { try { readDegree(JSON.parse(text)); return null; } catch (e) { return e instanceof SyntaxError ? `${FILE} is not readable: ${e.message.split('\n')[0]}. Often a comma, a bracket or a quotation mark is missing.` : e.message.split('\n')[0]; } };
+const mistake = (text) => { try { readDegree(parseDegree(text)); return null; } catch (e) { return e.message.split('\n')[0]; } };
 const bad = mistake(existsSync(FILE) ? readFileSync(FILE, 'utf8') : '');
 if (bad) {
   console.log('::warning::' + bad); const dir = mkdtempSync(join(tmpdir(), 'rules-'));
