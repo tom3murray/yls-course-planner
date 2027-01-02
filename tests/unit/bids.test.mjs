@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { clinicSays } from '../../site/js/lib/clinics.js';
-import { useDates, came, TERM_DATES } from '../../site/js/lib/dates.js'; import { phaseFor, detectMaterials, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass } from '../../site/js/lib/bids.js';
+import { useDates, came, TERM_DATES } from '../../site/js/lib/dates.js'; import { addOver, phaseFor, detectMaterials, seatStep, stageLine, wayIn, wayTag, askNow, ownDeadline, askWho, firstClass } from '../../site/js/lib/bids.js';
 import { blank } from '../../site/js/lib/store.js';
 // The days of two terms as Yale gave them. 202703 has none, and then nothing says at which stage it is.
 useDates({ enroll: { 202603: { bidding: ['2026-06-25', '2026-07-09'], adddrop: ['2026-08-24', '2026-09-03'] }, 202701: { bidding: ['2026-10-22', '2026-10-29'], adddrop: ['2027-01-14', '2027-01-26'] } }, usual: { fall: { bidding: ['06-25', '07-09'], adddrop: ['08-24', '09-03'] }, spring: { bidding: ['10-22', '10-29'], adddrop: ['01-14', '01-26'] } } });
@@ -48,8 +48,10 @@ test('from a guess nothing says that bidding is over, or that there is time left
     for (const en of ['open', 'limited', 'permission', 'clinic']) { const x = { ...o('9', { en }), t: '202703' }; assert.doesNotMatch(wayIn(x, { html, today: day }), FLAT, en); assert.doesNotMatch(wayTag(x, html, day) ?? '', FLAT); assert.doesNotMatch(seatStep(x, phaseFor('202703', day).id), FLAT); } }
   TERM_DATES['202703'] = { start: '2027-08-25' }; assert.match(stageLine('202703', '2027-08-26'), /^Add\/drop is usually from late August to early September\. See/); delete TERM_DATES['202703'];
   const was = came.enroll; came.enroll = { 202703: { bidding: ['2027-06-24', '2027-07-08'] } }; assert.equal(stageLine('202703', '2027-07-09'), 'Bidding is over. Add/drop is usually from late August to early September. See YLS:Courses for the dates.'); assert.match(wayIn({ ...o('9', { en: 'limited' }), t: '202703' }, { today: '2027-07-09' }), /You can add this class in add\/drop if a seat is free\. Add\/drop is usually/);
-  came.enroll = { 202703: { adddrop: ['2027-08-24', '2027-09-03'] } }; assert.equal(stageLine('202703', '2027-07-09'), 'You can add classes with free seats from August 24 to September 3.'); assert.equal(stageLine('202703', '2027-09-04'), 'Add/drop ended September 3.');
-  came.enroll = was; const u = came.usual; came.usual = {}; assert.equal(stageLine('202703', '2027-07-09'), 'YLS:Courses has the dates of bidding.'); came.usual = u;
+  came.enroll = { 202703: { adddrop: ['2027-08-24', '2027-09-03'] } }; assert.equal(stageLine('202703', '2027-07-09'), 'Bidding is usually from late June to early July. See YLS:Courses for the dates. You can add classes with free seats from August 24 to September 3.', 'bidding comes first'); assert.equal(stageLine('202703', '2027-07-24'), 'You can add classes with free seats from August 24 to September 3.', 'two weeks after its usual end');
+  assert.equal(stageLine('202703', '2027-09-04'), 'Add/drop ended September 3.'); assert.equal(stageLine('202703', '2028-09-04'), 'Add/drop ended September 3, 2027.');
+  assert.deepEqual(['2027-09-03', '2027-09-04'].map((d) => addOver('202703', d)), [false, true]);
+  came.enroll = was; assert.deepEqual(['2027-09-17', '2027-09-18'].map((d) => addOver('202703', d)), [false, true], 'without a day: two weeks after the usual one'); const u = came.usual; came.usual = {}; assert.equal(stageLine('202703', '2027-07-09'), 'YLS:Courses has the dates of bidding.'); came.usual = u;
 });
 test('the way into one class follows the stage, how it enrolls and its description', () => {
   const way = (x, html, today = '2027-01-01', D) => wayIn(o('9', x), { D, html, today }), ran = (...t) => ({ group: new Map([['g9', { off: t.map((x) => ({ t: x })) }]]) });
