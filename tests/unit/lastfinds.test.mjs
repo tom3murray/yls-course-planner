@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
-import { audit } from '../../site/js/lib/requirements.js';
+import { audit, repeats } from '../../site/js/lib/requirements.js';
 import { examIssues } from '../../site/js/lib/schedule.js';
+import { confirmed } from '../../site/js/lib/waiting.js';
 import * as S from '../../site/js/lib/store.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
 
@@ -24,4 +25,12 @@ test('Undo in a plan that was typed in leaves its finished terms as taken', () =
   S.update('import', (s) => { s.profile = { start: '202503', grad: '202801' }; s.plan['202603'] = [{ g: 'evidence' }, { g: 'immigration-law' }]; delete s.sched['202603']; });
   S.useCatalog(D); const asked = () => S.get().plan['202603'].filter((e) => e.ask).length; assert.equal(asked(), 0);
   const undo = S.update('plan', (s) => { (s.sched['202603'] ??= S.schedOf('202603', s)).done = 1; s.plan['202603'] = s.plan['202603'].slice(1); }); undo(); S.useCatalog(D); assert.equal(asked(), 0); assert.equal(S.get().plan['202603'].length, 2);
+});
+test('a seat marked In does not pass to another course that got the number', () => {
+  const [a, b] = D.byTerm.get(D.next).filter((o) => o.en === 'open' && o.u === 3 && !o.u2 && o.m.length), t = D.next, at = (other) => S.migrate({ v: 1, profile: { start: '202503', grad: '202801' }, sched: { [t]: { active: 0, list: [{ name: 'A', picks: [a.crn, b.crn] }], g: { [a.crn]: a.g, [b.crn]: b.g }, ...(other && { other }) } }, bids: { [t]: { status: { [a.crn]: 'in', [b.crn]: 'in' } } } });
+  assert.equal(confirmed(at(), D), null); assert.match(confirmed(at({ [b.crn]: 'evidence' }), D).text, /^Your confirmed seats make 3 /);
+});
+test('the Seminar in Private Law has another subject each year, so a second one is no repeat', () => {
+  const s = S.migrate({ v: 1, profile: { start: '202403', grad: '202701' }, plan: { 202501: [{ g: 'seminar-in-private-law', crn: '21953' }], 202601: [{ g: 'seminar-in-private-law', crn: '23198' }] } });
+  assert.equal(repeats({ g: 'seminar-in-private-law', t: '202601', title: 'Seminar in Private Law: Private Law as Creator and Destroyer of Community' }, s, D), null);
 });
