@@ -37,7 +37,7 @@ export class Catalog {
 
   /** Another way to write a name, or the same where this one offers none: an accent, a hyphen, an apostrophe or a middle initial comes or goes. */
   respell(n) {
-    const [first, ...rest] = n.split(' '), ways = [/[A-Z]\./.test(rest[0] ?? '') && rest.length > 1 ? [first, ...rest.slice(1)].join(' ') : rest.length === 1 && first.length > 2 && `${first} ${this.some([...'ABCDEFGHJKLMNPRSTW'])}. ${rest[0]}`, // an initial
+    const [first, ...rest] = n.split(' '), ways = [/[A-Z]\./.test(rest[0] ?? '') && rest.length > 1 ? [first, ...rest.slice(1)].join(' ') : rest.length === 1 && first.length > 2 && `${first} ${'ABCDEFGHJKLMNPRSTW'[[...first + rest[0]].reduce((n, x) => n + x.charCodeAt(0), 0) % 18]}. ${rest[0]}`, // an initial, for one person always the same: under two of them nobody could tell
       /\p{M}/u.test(n.normalize('NFD')) ? n.normalize('NFD').replace(/\p{M}/gu, '') : n.replace(/[aeiou](?=[a-z]*$)/, (x) => x + '\u0301').normalize('NFC'), /[a-z]-[A-Z]/.test(n) && n.replace('-', ' '), /['’]/.test(n) && (n.includes('’') ? n.replace('’', "'") : this.some([n.replace("'", '’'), n.replace("'", '')]))].filter((x) => x && x !== n);
     return ways.length ? this.some(ways) : n;
   }
