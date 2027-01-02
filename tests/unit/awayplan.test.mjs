@@ -42,7 +42,7 @@ test('the limits of a course outside the Law School hold in the plan as in its f
   const e = own(12, 'outside'), t = audit(me({ [C]: [e] }), D).terms.find((x) => x.code === C).warnings; assert.match(t.join(), /^12 units are more than one course/); assert.ok(runsInto(e, C, me(), D).some((w) => t.includes(w)), 'said in the form too');
   assert.doesNotMatch(audit(me({ [C]: [own(4, 'outside')] }), D).terms.find((x) => x.code === C).warnings.join(), /one course/);
   for (const kind of ['outside', 'language', 'group', 'student', 'visit']) for (const tag of ['saw', 'sp']) { const x = { ...own(3, kind), tag }; assert.equal(tagFor(x), undefined, kind); assert.equal(countsAs(x), ''); assert.equal(items(me({ [C]: [x] })).find((i) => i.id === tag).status, 'short'); }
-  assert.equal(countsAs({ ...own(3, 'research'), tag: 'saw' }), 'Counts as Supervised Analytic Writing'); assert.equal(countsAs({ g: 'evidence', tag: 'sp' }), 'Counts as Substantial Paper');
+  assert.equal(countsAs({ ...own(3, 'research'), tag: 'saw' }), 'Marked as Supervised Analytic Writing'); assert.equal(countsAs({ g: 'evidence', tag: 'sp' }), 'Marked as Substantial Paper');
 });
 test('a plan that is complete but for the dean says so', () => {
   const u = { need: 83, have: 17, planned: 66 }; assert.equal(summary({ units: u, open: [], rest: [], visit: '202803' }), 'All planned, but Fall 2028 needs the dean’s permission');

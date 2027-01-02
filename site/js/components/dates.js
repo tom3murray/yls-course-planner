@@ -3,7 +3,7 @@ import { h, toast, dialog, mountIn } from '../lib/dom.js';
 import { andList, termLabel } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit } from '../lib/nextterm.js';
-import { firstOf, termOver, yearAsk } from '../lib/dates.js';
+import { firstOf, stillListing, termOver, yearAsk } from '../lib/dates.js';
 import { UNDECIDED } from '../lib/store.js';
 import { keepDates, moveDates } from '../lib/plans.js';
 import { audit, RULES, SOURCES, visitRule } from '../lib/requirements.js';
@@ -31,7 +31,7 @@ export function saveDates({ D, store }, { visits, ...p }) {
     if (first && first !== p.start || was !== !!p.transfer) moveDates(s, was !== !!p.transfer ? null : (t) => { let n = at(p.start) - at(first); for (; n > 0; n--) t = P.addTerms(t, 1); for (; n < 0; n++) t = lastTerm(t); return t; });
     // A transfer student took the first-term courses elsewhere: they count through the units YLS accepted, not twice.
     if (p.transfer && !was) for (const x of [s.plan, ...s.plans.list.map((l) => l.plan)]) for (const t of new Set([old, p.start])) if (x?.[t]) { x[t] = x[t].filter((e) => !P.assignedEver().has(e.g) && !(t === old && !e.crn && P.requiredOf(old).includes(e.g))); if (!x[t].length) delete x[t]; }
-    if (!p.transfer && firstOf(p.start) && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
+    if (!p.transfer && firstOf(p.start) && !stillListing(p.start) && !s.plan[p.start]?.length) s.plan[p.start] = P.prefill(D, p.start, s.plan);
   };
   return store.update('dates', gone.length ? P.together(D, change, edit) : change);
 }

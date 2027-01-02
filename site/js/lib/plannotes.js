@@ -8,7 +8,7 @@ import { preNote } from './relations.js';
 import { clashesWith } from './schedule.js';
 
 /** Said of work that has no professor or size to show. */
-export const COUNTS_SHORT = { saw: 'Counts as Supervised Analytic Writing', sp: 'Counts as Substantial Paper', pr: 'Counts as professional responsibility', exp: 'Counts as experiential' };
+export const COUNTS_SHORT = { saw: 'Marked as Supervised Analytic Writing', sp: 'Marked as Substantial Paper', pr: 'Marked as professional responsibility', exp: 'Marked as experiential' };
 /** What the student counts it for, for its card: '' where the rules do not let it (tagFor), or where its title says so. */
 export const countsAs = (e) => { const t = COUNTS_SHORT[tagFor(e)]; return t && !t.endsWith(e.custom) ? t : ''; };
 /** Two courses planned for one later term that met at the same time the last time that fall or spring was held: {short, long}, or null. It is no fact about the term, but worth a word.
