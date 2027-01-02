@@ -5,7 +5,7 @@ import { useClass } from './degree.js';
 import { clock, setClock } from './format.js';
 export let D = null;
 // Without a worker in between, an answer comes from the server this moment. The worker may give one that it kept (askTime() is for that).
-const straight = () => !globalThis.navigator?.serviceWorker?.controller;
+const straight = () => { try { return !globalThis.navigator?.serviceWorker?.controller; } catch { return true; } }; // a browser that refuses all storage may refuse even the question
 const j = async (f, how) => { const r = await fetch(new URL('../../data/' + f, import.meta.url), how); if (!r.ok) throw new Error(f + ' ' + r.status); setClock(Date.parse(r.headers?.get('date')), straight()); return r.json(); };
 /** Asks the server itself what time it is. -> was the day wrong until now? */
 export const askTime = () => fetch(new URL('../../data/next.json', import.meta.url), { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && setClock(Date.parse(r.headers.get('date')), true), () => false);
