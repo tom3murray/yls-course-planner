@@ -6,7 +6,7 @@ import { repeatOf } from './relations.js';
 import { KINDS, askedIn, asHalf, wrongFirst, asksEither, unitsOf, listingOf, offeringOf, sections, effectiveTerm, termCodes, canonical, isTransfer, isAway, partners, isFieldwork, roomOf, JOINT, creditThere, conflict, unsureIn, startOf, clinicName, setRange, notListed, canceled, LOST, filling, inTotal, notEntered } from './planops.js';
 import { date, yaleDay, termLabel, seasonOf, nextTermCode, surnames } from './format.js';
 import { TERM_DATES, came, firstOf, lastDay, termOver } from './dates.js';
-import { RULES, noVerdict, useClass } from './degree.js';
+import { RULES, degreeFor, noVerdict, useClass } from './degree.js';
 import { NO_EXP, sound, wayOf } from './catches.js';
 import { gradeRecord } from './grading.js';
 import { goBy } from './usual.js';
@@ -138,9 +138,9 @@ function unsureText(i, state, D, backup) {
   // The one or two courses that make it enough, the surest first. They are named, because the others do not matter.
   const ready = live.every((x) => x.k !== 'section'), best = [...live].sort((a, b) => RISK[a.k] - RISK[b.k]), fits_ = (...x) => x.every(Boolean) && sure + x.reduce((n, y) => n + y.u, 0) >= i.need, one = best.find((x) => fits_(x)), two = !one && best.flatMap((x, k) => best.slice(k + 1).map((y) => [x, y])).find((x) => fits_(...x));
   const set = one ? [one] : two || [], say = (k, a, z) => { const l = set.filter((x) => x.k === k).map((x) => x.t); return l.length && `${a}${l.join(' and ')}${z(l.length)}`; }, names = ready && set.length > 0 && [say('run', '', (n) => (n > 1 ? ' run' : ' runs')), say('in', 'you get into ', () => '')].filter(Boolean), long = names && !i.ask ? `This ${set.every((x) => all - x.u < i.need) ? 'counts only' : 'is enough'} if ${names.join(' and ')}.` : '', as = (text) => ({ text, long });
-  if (on > 1 && !i.ask && ready && sure + live.reduce((n, x) => n + x.u, 0) >= i.need) return names ? { text: `Planned, if ${names.join(' and ')}`, long, named: true } : { text: `Planned, but ${l.length} of these courses are not certain`, long: `${l.length} of these courses are not certain, and the others make ${un(sure)}.` };
+  if (on > 1 && !i.ask && ready && sure + live.reduce((n, x) => n + x.u, 0) >= i.need) return names ? { text: `Planned, if ${names.join(' and ')}`, long, named: true } : { text: `Planned, but ${l.length} of these courses are not certain`, long: `${l.length} of these courses are not certain${sure ? `, and the others make ${un(sure)}` : ''}.` };
   const k = ['no', 'section', 'run', 'in'].find((k) => weak.some((x) => x.k === k)); if (k === 'no') return as(weak.find((x) => x.k === k).text || notListed(D.next)); if (k === 'section') return as('Choose a section');
-  const late = k === 'in' ? weak.filter((x) => x.late) : []; if (late.length && i.have + i.planned - late.reduce((n, { c }) => n + c.u, 0) < i.need) return as(late[0].text || late[0].first); // the words of its card, because nobody gets in by applying now
+  const late = k === 'in' ? weak.filter((x) => x.late) : []; if (late.length && i.have + i.planned - late.reduce((n, { c }) => n + c.u, 0) < i.need) { const t = late[0].text || late[0].first, others = i.courses.some((c) => c.on && (c.label ?? c.title) !== (late[0].c.label ?? late[0].c.title)); return others ? { text: `Planned, but ${late[0].c.label ?? late[0].c.title} is not certain`, long: `${t}.`, named: true } : as(t); } // the words of its card, because nobody gets in by applying now
   if (k) ifs.unshift(k === 'run' ? 'the course runs' : 'you get in'); return ifs.length ? as(`Planned, if ${ifs.join(' and ')}`) : null;
 }
 // Does a course itself count for a requirement? Clinic fieldwork without its seminar (`alone`) is not experiential.
@@ -200,6 +200,7 @@ export const repeats = (o, state, D) => (/clinic|externship|fieldwork/i.test(o.t
 const markRepeats = (list, state, D) => { const seen = new Set(); for (const x of list) { if (!x.g || x.o?.yl || x.year || x.kind !== 'class') continue; const k = x.g + x.term, t = seen.has(k) || x.clinic ? null : repeats({ g: x.g, t: x.term, title: x.title }, state, D); if (seen.has(k)) x.again = x.term; else if (t && list.some((y) => y.term === t)) x.rep = t; seen.add(k); } };
 /** Why a clinic or an externship adds no experiential units. g: it is in the catalog. */
 // Work that is not a paper supervised at the Law School.
+const WORDS = { 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven' };
 const NO_PAPER = { language: 'Work outside the Law School cannot count', visit: 'Work at another law school cannot count', outside: 'Work outside the Law School cannot count', group: 'A reading group cannot count', student: 'Journal and competition work cannot count' };
 /** What the student said a course counts for, unless the rules rule it out: a paper written outside the Law School, in a reading group or for a journal. */
 export const tagFor = (e) => (e.kind === 'visit' || !e.g && ['saw', 'sp'].includes(e.tag) && NO_PAPER[kindOf(e, null, e.custom)] ? undefined : e.tag);
@@ -282,8 +283,8 @@ export function audit(state, D) {
   if (start) {
     if (!transfer) goal('afterfirst', 'Units after the first term', C.after, later, 'units after the first term', `Of your ${R.units} units, ${C.after} must come after your first term.`, { plus: early(Math.max(0, (Number(credit.units) || 0) - C.first), later) });
     const gone = joint ? span.filter((t) => isAway(state, t)) : [], prior = transfer ? 2 : +(gone.length > 0), n = res.length + prior - extraTerms, full = (c) => past({ term: c }), took = res.filter(full).length - Math.max(0, there.filter(full).length - most) + (transfer ? 2 : +gone.some(full)); // an approved joint degree supplies one of the six terms
-    const also = joint && !prior ? ' An approved joint degree can supply one of the six.' : '', plan = joint && prior && !there.length ? `${res.length} at the Law School and 1 from your joint degree` : '';
-    put('terms', 'Six terms in residence', R.terms, took, n - took, transfer ? `We count two terms at your first school and ${res.length - extraTerms} at Yale. You must spend at least ${R.transferTerms} here.` : `Your plan covers ${n >= R.terms ? n : `${n} of ${R.terms}`} terms${plan && `: ${plan}`}.${plan ? (gone.length > 1 ? ' No other term away counts.' : '') : span.length > res.length ? ' Terms away do not count.' : ''}${also || (n >= R.terms ? '' : ' Check your graduation term.')}`);
+    const also = joint && !prior ? ' An approved joint degree can supply one of them.' : '', plan = joint && prior && !there.length ? `${res.length} at the Law School and 1 from your joint degree` : '';
+    put('terms', `${WORDS[R.terms] ?? R.terms} terms in residence`, R.terms, took, n - took, transfer ? `We count two terms at your first school and ${res.length - extraTerms} at Yale. You must spend at least ${R.transferTerms} here.` : `Your plan covers ${n >= R.terms ? n : `${n} of ${R.terms}`} terms${plan && `: ${plan}`}.${plan ? (gone.length > 1 ? ' No other term away counts.' : '') : span.length > res.length ? ' Terms away do not count.' : ''}${also || (n >= R.terms ? '' : ' Check your graduation term.')}`);
     const f = byTerm.get(start), fu = sum(f);
     if (!transfer && f.length) put('first', 'First-term courses', C.first, past(f[0]) ? fu : 0, past(f[0]) ? 0 : fu, `${C.set} credit/fail.${assumed ? ` We count these ${C.first} units for you.` : fu < C.first ? ` Your plan lists ${fu} of ${C.first} units for that term.` : ''}`);
   }
@@ -298,7 +299,7 @@ export function audit(state, D) {
   const prAll = job('pr').filter((x) => x.u >= R.pr), okPr = (x) => certain(x, 'pr', D), pr = surest(prAll, (x) => !okPr(x))[0], prS = credit.pr ? 'done' : pr ? (past(pr) ? 'done' : 'ontrack') : 'short', maybe = !credit.pr && !!pr && !okPr(pr);
   // Why a match is only possible, and what settles it.
   const doubt = (x, id) => (!x.req.includes(id) ? ` YLS:Courses does not list it for this, so ask the registrar.` : sections(x.g, x.term, D).length ? ' Only some of its sections count, so choose one that does.' : begun(x) ? ` We have no record of it in ${termLabel(x.term)}, and it has counted in some years only.` : ` It has counted in some years only, so check again when ${termLabel(x.term)} is listed.`);
-  put('pr', 'Professional responsibility', R.pr, prS === 'done' ? pr?.u ?? R.pr : 0, prS === 'ontrack' ? pr.u : 0, credit.pr ? told : pr ? `${is_(pr)}: ${nm(pr)}, ${termLabel(pr.term)}.${maybe ? doubt(pr, 'pr') : ''}${pr.req.includes('exp') ? ` ${pr.set ? 'The clinic (seminar and fieldwork together)' : 'It'} could count as experiential instead, but not as both.` : ''}` : 'Add one legal ethics course of at least 2 units. Check separately that it meets your state bar’s rules.', SOURCES.bulletin, prS);
+  put('pr', 'Professional responsibility', R.pr, prS === 'done' ? pr?.u ?? R.pr : 0, prS === 'ontrack' ? pr.u : 0, credit.pr ? told : pr ? `${is_(pr)}: ${nm(pr)}, ${termLabel(pr.term)}.${maybe ? doubt(pr, 'pr') : ''}${pr.req.includes('exp') ? ` ${pr.set ? 'The clinic (seminar and fieldwork together)' : 'It'} could count as experiential instead, but not as both.` : ''}` : 'Add one legal ethics course of at least ' + R.pr + ' units. Check separately that it meets your state bar’s rules.', SOURCES.bulletin, prS);
   if (pr) extra.pr = () => other1(prAll, pr, 'pr');
   if (maybe) items.at(-1).word = prS === 'done' ? 'Check' : 'May count';
   const expPlus = early(credit.exp, job('exp'));
@@ -397,7 +398,7 @@ export function audit(state, D) {
     const l = inOrder(all.filter((y) => x.titles.some((t) => same_(t, y.title)))), of = (y) => (x.by === 'units' ? safe(y) : 1), a = sum(l.filter(past), of), b = sum(l.filter((y) => !past(y)), of), what = x.by === 'units' ? 'units' : x.need === 1 ? 'course' : 'courses';
     put(x.id, x.title, x.need, a, b, `${x.text} ${l.length ? `${a >= x.need ? 'Taken' : 'In your plan'}: ${names(l)}.` : 'Not in your plan yet.'}`, { label: 'YLS', url: x.source }); Object.assign(items.at(-1), { what, titles: x.titles, added: true }); show(x.id, l);
   }
-  for (let i = items.length - 1; i >= 0; i--) if (off.has(items[i].id) || (off.has('saw') && off.has('sp') && items[i].id === 'writingdeadline')) items.splice(i, 1);
+  for (let i = items.length - 1; i >= 0; i--) if (off.has(items[i].id) || ((off.has('saw') || off.has('sp')) && items[i].id === 'writingdeadline')) items.splice(i, 1);
 
   const terms = codes.map((code) => {
     const l = byTerm.get(code), lo = sum(l), hi = sum(l, (x) => x.hi), w = [], k = (...ks) => sum(l.filter((x) => ks.includes(x.kind) && !x.intensive));
@@ -467,7 +468,7 @@ function finalWord({ items, all, res, next, byTerm, blank, open, start, transfer
   const visit = all.find((x) => x.kind === 'visit' && x.term >= next), weak = items.filter((i) => i.id !== 'writingdeadline' && i.status === 'ontrack' && !i.check && (i.unsure || i.word)).map((i) => i.name ?? i.title).concat(visit ? [`${termLabel(visit.term)} at another law school, which needs the dean’s permission`] : []).concat(seat), shaky = weak.length ? ` Not certain yet: ${and(weak)}.` : ''; // planned, but it rests on a seat, a professor or a course that may not run
   const thin = res.filter((t) => t >= next && !termOver(t) && t !== start && units(t) < R.min), says = (t) => `${termLabel(t)} has ${units(t) < most(t) ? `${units(t)} to ${un(most(t))}` : un(units(t))}`; // every term needs 12, also the last
   if (!miss.length && old) { const text = `${thin.length ? `${and(thin.map(says))}. Every term needs at least ${R.min}, including the last.` : ''}${g2}${late}${ask}${shaky}`.trim(); return text ? { tone: 'warn', text } : null; } // what these rules ask is there, but they may not be this student's rules
-  if (!miss.length) return late || ask || g2 || thin.length || shaky ? { tone: 'warn', text: `Your courses cover the degree by ${last}${thin.length ? `, but ${and(thin.map(says))}. Every term needs at least ${R.min}, including the last` : ''}.${g2}${late}${ask}${shaky}` } : { tone: 'ok', text: `Nothing blocks graduation in ${last}, as long as you finish what is planned and leave no work incomplete.` };
+  if (!miss.length) return late || ask || g2 || thin.length || shaky ? { tone: 'warn', text: `Your courses cover the degree by ${last}${thin.length ? `, but ${and(thin.map(says))}. Every term needs at least ${R.min}, including the last` : ''}.${g2}${late}${ask}${shaky}` } : { tone: 'ok', text: termOver(res.at(-1)) ? `Your courses cover the degree.` : `Nothing blocks graduation in ${last}, as long as you finish what is planned and leave no work incomplete.` };
   if (!left.length) return { tone: 'warn', text: termOver(res.at(-1)) ? `Your last term, ${last}, is over, but this still shows ${and(miss)} missing. Check your graduation term, or add what you took.${tied}` : `You are in your last term, ${last}, and this still shows ${and(miss)} missing. Ask the registrar, or add what you are taking.${tied}` };
   // Room: up to 16 units a term. A full term can still take a requirement when a class in it is replaced, but it adds no units.
   const here = left.map((t) => byTerm.get(t) ?? []), space = (f) => here.reduce((n, l) => n + Math.max(0, R.max - sum(l, f)), 0), room = space((x) => x.u), tight = space((x) => x.hi), slots = here.flat().filter((x) => x.open).reduce((n, x) => n + x.u, 0);
@@ -481,7 +482,7 @@ function finalWord({ items, all, res, next, byTerm, blank, open, start, transfer
       : courses <= room + slots ? `This can fit ${when}${room ? `: there is room for ${tight < room ? `${tight} to ${more(room)}` : more(room)}` : ''}${slots ? `${room ? ', plus' : ', in the'} ${un(slots)} with no class chosen yet` : ''}.${depends}`
         : room ? `There is room for only ${more(room)} ${when}, so replace a class you do not need with one that counts.` : `${full}, so replace a class you do not need with one that counts.`;
   const end = res.at(-1), short_ = left.includes(end) && units(end) + Math.max(gap('units'), need) < R.min ? ` Your last term also needs at least ${R.min} units.` : '';
-  const lead = `To graduate in ${last} you still need ${and(miss)}. ${fit}`, more_ = `${first}${short_}${tied}${g2}${late}${shaky}`.trim(); // lead: enough to see where one stands. more: the details
+  const lead = `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}`, more_ = `${short_}${tied}${g2}${late}${shaky}`.trim(); // lead: enough to see where one stands. more: the details
   return { tone: 'warn', over: lack > room, text: `To graduate in ${last} you still need ${and(miss)}.${first} ${fit}${short_}${tied}${g2}${late}${shaky}`, lead, more: more_ };
 }
 
@@ -502,7 +503,7 @@ export function dueNow(state, D, { items, blank, terms = [] } = audit(state, D))
 /** The rule one meets by adding a clinic, said before it is added: "First clinic: take a cross-cultural course by the same term". '' when it is not the first, supplies the experience itself, or a course by that term does.
  *  gids: both halves of it. term: when it would be taken, or nothing when that is open. */
 export function clinicRule(gids, term, state, D) {
-  const { start, credit } = state.profile; if ((start && start < '202303') || credit?.ccc) return ''; const t = term ?? '999903', l = gids.map((g) => resolve({ g }, term ?? nextTermCode(D.next), D)), ccc = (x) => x.req.includes('ccc');
+  const { start, credit } = state.profile; if ((start && start < '202303') || credit?.ccc || degreeFor(start).off.has('ccc')) return ''; const t = term ?? '999903', l = gids.map((g) => resolve({ g }, term ?? nextTermCode(D.next), D)), ccc = (x) => x.req.includes('ccc');
   if (!l.some((x) => x.clinic) || l.every((x) => /^advanced /i.test(x.title)) || l.some(ccc)) return '';
   for (const c of termCodes(state, D)) if (c <= t) for (const e of effectiveTerm(state, c, D).entries) { if (gids.includes(e.g) && (c === t || !term)) continue; const x = resolve(e, c, D); if (ccc(x) || x.clinic) return ''; }
   return `First ${l.some((x) => /externship/i.test(x.title)) ? 'externship' : 'clinic'}: take a cross-cultural course by the same term`;

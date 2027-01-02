@@ -5,6 +5,7 @@ import { seatNeeds } from '../lib/needs.js';
 import { ruleNews, termOver } from '../lib/dates.js';
 import { confirmed } from '../lib/waiting.js';
 import { addOver } from '../lib/bids.js';
+import { descNow } from '../lib/data.js';
 import { degreeNews, degreeStamp, noVerdict, olderRules } from '../lib/degree.js';
 import { audit, dependsOn, dueNow, riskText, steady, resolve, wantedFor, RULES, SOURCES, ONE_OF, NONE_NOW } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
@@ -41,9 +42,9 @@ export function oneClinic(l) {
     const lead = /fieldwork$/i.test(x.title) ? c : x, by = x.to.length ? x : c; Object.assign(x, { label: clinicName(lead.title), title: by.title, i: by.i, to: by.to, why: lead.why || x.why, ...(!x.both && { u: x.u + c.u, hi: x.hi + c.hi }) }); } // both: the row has the units of both halves already
   return out;
 }
-/** What meets a requirement, each with its term: "Immigration Law, Fall 2027", "Trial Practice, Spring 2028, and 2 more". '' when no course does. A clinic is one course, and a yearlong one has both its terms. */
+/** What meets a requirement, each with its term, and first what is only planned while "Planned:" stands before it: "Immigration Law, Fall 2027", "Trial Practice, Spring 2028, and 2 more". '' when no course does. A clinic is one course, and a yearlong one has both its terms. */
 export function byWhat(i) {
-  const m = new Map(); for (const c of oneClinic((i.courses ?? []).filter((c) => c.on))) { const k = c.label ?? clinicName(c.title); m.set(k, [...new Set([...(m.get(k) ?? []), termLabel(c.term)])]); }
+  const m = new Map(); for (const c of oneClinic((i.courses ?? []).filter((c) => c.on)).sort((a, b) => (i.status === 'ontrack' ? b.term.localeCompare(a.term) : 0))) { const k = c.label ?? clinicName(c.title); m.set(k, [...new Set([...(m.get(k) ?? []), termLabel(c.term)])]); }
   const l = [...m].map(([k, t]) => `${k}, ${andList(t)}`); return l.length > 2 ? `${l[0]}, and ${l.length - 1} more` : l.join(', and ');
 }
 const FIRST = (i) => `your first ${/externship/i.test(i.byTitle ?? '') ? 'externship' : 'clinic'} in ${termLabel(i.by)}`; // the rule: before or with it
@@ -70,7 +71,7 @@ export function countsLine(g, D) {
 export function missing(i) {
   if (i.id === 'load') return i.many ?? ''; if (i.id === 'graded' && (i.unknown || i.free != null)) return creditFail(i).line; // one answer, in every state
   if (i.untagged) return `${i.id === 'exp' ? `${i.need - i.have - i.planned} more ${i.need - i.have - i.planned === 1 ? 'unit' : 'units'}. ` : ''}${NONE_NOW.slice(0, -1)}`;
-  const n = i.have + i.planned, gap = i.need - n, more = `${gap} more ${i.id === 'terms' ? 'term' : 'unit'}${gap === 1 ? '' : 's'}${i.id === 'exp' ? ' of hands-on work' : ''}`;
+  const n = i.have + i.planned, gap = i.need - n, more = `${gap} more ${i.id === 'terms' ? 'term' : i.added ? i.what.replace(/s$/, '') : 'unit'}${gap === 1 ? '' : 's'}${i.id === 'exp' ? ' of hands-on work' : ''}`;
   if (i.status === 'over') return `${n} units, only ${i.need} count`; if (i.status !== 'short') return '';
   if (i.id === 'writingdeadline') return i.end ? `${termLabel(i.end)} is too late: due by ${i.due}` : `${i.passed ? 'Was due' : 'Due'} by ${i.due}`;
   if (i.risk != null) return riskText(gap, gap + i.risk);
@@ -212,7 +213,7 @@ export function reqsPanel({ D, store, onOpen, all: whole = false, reader }) { //
   const stamp = () => store.update('term seen', (s) => { s.prefs.degree = { start: s.profile.start, ...degreeStamp(s.profile.start) }; });
   function refresh() {
     const s = store.get(), was_ = s.prefs?.degree, news = reader || !s.profile.start || was_?.start !== s.profile.start ? [] : degreeNews(was_, s.profile.start); if (!reader && s.profile.start && was_?.start !== s.profile.start) { stamp(); if (store.get().prefs.degree?.start === s.profile.start) return refresh(); } // not when this page may not save
-    const key = JSON.stringify([s.plan, s.profile, s.sched, s.bids, s.interest, s.prefs?.room, isTransfer(s), shown, met]);
+    const key = JSON.stringify([s.plan, s.profile, s.sched, s.bids, s.interest, s.prefs?.room, isTransfer(s), shown, met, !!descNow(D.next)]);
     if (key === last) return; last = key;
     const { units: u, limits, rows, blank, headline, notes, papers, near, now: due, sum } = reqsView(s, D), all = u.have + u.planned, open = shown;
     const now = [s.profile.start, s.profile.grad, isTransfer(s)].join(); if (now !== span) { span = now; stay.clear(); } for (const i of [...rows, ...(due?.rows ?? [])]) if (!settledRow(i) || isAllowance(i)) stay.add(i.id);
