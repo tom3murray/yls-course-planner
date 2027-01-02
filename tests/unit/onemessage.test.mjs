@@ -31,6 +31,6 @@ test('new dates say when the first paper is due, unless that day has passed', ()
 test('a class on the schedule that left the catalog is named in My plan, in the words of the Schedule page', () => {
   const o = D.byTerm.get(T).find(alone); begin({ sched: { [T]: { active: 0, g: { 99999: o.g }, list: [{ name: 'A', picks: ['99999', '99998'] }] } } });
   const { lines } = draw(mount, { D, store }); for (const c of ['99999', '99998']) assert.ok(lines.includes(lostLine(c, lostTitle(c, T, store.get(), D))), c); assert.equal(lostTitle('99999', T, store.get(), D), o.title);
-  assert.equal(lostLine('99999', 'Torts', new Map()), 'Torts is no longer in the YLS catalog.'); assert.equal(lostLine('99999', 'Torts', new Map([['99999', 'Torts II']])), 'Torts II is not in the list on this page, which may be old.');
+  assert.equal(lostLine('99999', 'Torts', new Map()), 'Torts (CRN 99999) is no longer in the YLS catalog.'); assert.equal(lostLine('99999', 'Torts', new Map([['99999', 'Torts II']])), 'Torts II is not in the list on this page, which may be old.');
   assert.equal(lines.filter((x) => /catalog\.|may be old/.test(x)).length, 2);
 });

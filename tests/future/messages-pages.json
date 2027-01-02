@@ -242,7 +242,7 @@
   "Labor and employment",
   "Legal practice and writing",
   "Name or class",
-  "No name or class matches. Try fewer letters.",
+  "No name or class since {} matches. Try fewer letters.",
   "Other classes in {}",
   "Property and housing",
   "Related classes in {}",
@@ -385,7 +385,6 @@
   "Goes without Criminal Law, which you still need to graduate.",
   "Limited seats: {}.",
   "No class on",
-  "No {} class fits.",
   "Say what matters to you, or just look through the schedules.",
   "Starts at or after",
   "This change is enough:",
@@ -778,7 +777,6 @@
   "Learning by doing: clinics, externships, and classes that practice lawyers’ work. {} units in all, in any terms.",
   "Learning to work with people of other cultures and backgrounds. Orientation is the first of two parts, and one course or clinic that the catalog marks for it is the second.",
   "The ethics rules that lawyers must follow. One course of at least {} units, in any term.",
-  "The number Yale gives each class.",
   "Your class takes Torts after the first term."
  ],
  "not seen by the test: components/times.js": [
@@ -1004,7 +1002,7 @@
   "No class on record",
   "No {}{} {}",
   "Ran in the one {} on record",
-  "Ran in the one {} since first listed here"
+  "Ran in the one {} {}"
  ],
  "not seen by the test: lib/relations.js": [
   "Yearlong: you enroll for both fall and spring",
@@ -1240,6 +1238,7 @@
   "The schedule sent to me",
   "Two sections of {} are on this schedule.",
   "{} is no longer in the YLS catalog.",
+  "{} (CRN {})",
   "{} is not in the list on this page, which may be old.",
   "{}, graduating {}."
  ],

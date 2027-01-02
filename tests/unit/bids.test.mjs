@@ -67,7 +67,7 @@ test('the way into one class follows the stage, how it enrolls and its descripti
 });
 test('a class with its own last day to apply stays open until then', () => {
   const html = '<p>Interested students should add themselves to the waiting list and submit a CV to Professor Lee by 5:00 pm on Monday, January 11th.</p>', way = (today) => wayIn(o('9', { en: 'permission' }), { html, today });
-  assert.equal(ownDeadline(html, '202701'), '2027-01-11'); assert.equal(ownDeadline('Statements should be submitted by November 1.', '202701'), '2026-11-01'); assert.equal(ownDeadline('Papers must be submitted by May 6.', '202701'), null);
+  assert.equal(ownDeadline(html, '202701'), '2027-01-11'); assert.equal(ownDeadline('Statements should be submitted by November 1.', '202701'), '2026-11-01'); assert.equal(ownDeadline('Papers must be submitted by May 6.', '202701'), null); assert.equal(ownDeadline('Students from elsewhere in the University should submit a statement by November 1.', '202701'), null, 'law students bid');
   assert.equal(ownDeadline(html.replace('Monday', 'Tuesday'), '202701'), null, 'the weekday is that of another year, and so is the text');
   assert.equal(way('2027-01-11'), 'You can still apply, until January 11. The description says how.'); assert.match(way('2027-01-12'), /^Bidding is over\. Ask the professor/);
 });

@@ -12,6 +12,10 @@ test('units, the label ccc and a semester in a search are read as what they are'
   for (const q of ['evidence spring', 'evidence in the fall', 'evidence spring 2027']) assert.deepEqual(ids(s.groups(q)), ids(s.groups('evidence')), q);
   assert.match(s.groups('decline and fall')[0].title, /Decline and Fall/); assert.match(s.groups('rise and fall')[0].title, /Rise and Fall/);
 });
+test('a reading group is found as Yale shortens it and written out', () => {
+  const c = core(), x = c.offerings.find((o) => o.t === N && !o.pair && !o.hid); for (const y of [...c.groups.filter((g) => g.id === x.g), ...c.offerings.filter((o) => o.g === x.g)]) y.title = 'RdgGrp: Lyre and Law';
+  const t = makeSearch(indexCore(c)); for (const q of ['reading groups', 'reading group lyre', 'RdgGrp: Lyre and Law']) assert.ok(ids(t.groups(q)).includes(x.g), q);
+});
 test('income tax is found under a title that does not begin with it', () => {
   const c = core(), id = c.groups.find((g) => /^federal income tax/i.test(g.title) && c.offerings.some((o) => o.t === N && o.g === g.id)).id; for (const x of [...c.groups.filter((g) => g.id === id), ...c.offerings.filter((o) => o.g === id)]) x.title = 'Introduction to Federal Income Taxation';
   const t = makeSearch(indexCore(c)); for (const q of ['income tax', 'fit', 'fed tax']) assert.ok(ids(t.groups(q)).includes(id), q);
@@ -65,6 +69,22 @@ test('a class that goes on for those who began, and a clinic that chose before b
 test('“and” before a number of units is no range', () => { const n = s.offerings(N, 'no exam and 2 units'); assert.ok(n.length > 3); assert.ok(n.every((o) => o.u <= 2 && (o.u2 || o.u) >= 2)); assert.ok(s.offerings(N, 'between 2 and 3 units').length < 20); });
 test('units over a limit are no graded units of the degree', () => {
   const plan = { 202603: [], 202701: [{ g: null, custom: 'Arabic', kind: 'language', u: 6 }], 202703: [{ g: null, custom: 'Arabic II', kind: 'language', u: 6 }] }, i = audit(me({ plan }), D).items.find((x) => x.id === 'graded'); assert.equal(i.have + i.planned, 6);
+});
+test('nobody is told that nothing blocks graduation while the graded units are unknown', () => {
+  const st = me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 71, asOf: '202701', crim: true, pr: true, exp: 6, ccc: true, saw: true, sp: true, torts: true } }, plan: { 202701: [{ g: null, custom: 'Class', kind: 'class', u: 12, gr: 1 }] } }), a = audit(st, D), g = a.items.find((x) => x.id === 'graded');
+  if (g.status === 'short') { assert.equal(g.unknown, true); assert.notEqual(a.headline?.tone, 'ok'); assert.doesNotMatch(a.headline?.text ?? '', /^Nothing blocks/); } assert.ok(g);
+});
+test('naming courses that the total holds already never lowers it', () => {
+  const arabic = (n) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u: 4 }), of = (plan) => audit(me({ profile: { start: '202403', grad: '202701', joint: false, credit: { units: 71, asOf: '202701' } }, plan }), D).items.find((x) => x.id === 'units').have;
+  assert.equal(of({}), 71); assert.equal(of({ 202501: [arabic(1)], 202503: [arabic(2)] }), 71);
+});
+test('a title is found by words from its middle, with or without a leading The', () => {
+  const c = core(), x = c.offerings.find((o) => o.t === N && !o.pair && !o.hid); for (const y of [...c.groups.filter((g) => g.id === x.g), ...c.offerings.filter((o) => o.g === x.g)]) y.title = 'The Art of Argument';
+  const t = makeSearch(indexCore(c)); for (const q of ['art of argument', 'The Art of Argument']) assert.ok(ids(t.groups(q)).includes(x.g), q);
+  assert.match(s.groups('the admin')[0].title, /^Administrative Law/, 'a short word after "the" is no title');
+});
+test('a course that the finished list does not have is no exam in My plan', async () => {
+  const { worksOfTerm } = await lib('lib/usual.js'), g = D.groups.find((x) => /^Evidence$/.test(x.title)), off = g.off; try { const k = worksOfTerm([{ g: g.id }], N, D); assert.match(k, /exam/); g.off = off.filter((o) => o.t !== N); assert.equal(worksOfTerm([{ g: g.id }], N, D), ''); } finally { g.off = off; }
 });
 test('units over a limit are no credit/fail units, and what is only planned takes nothing from what was earned', () => {
   const arabic = (n, u) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u }), i = audit(me({ plan: { 202603: [], 202701: [arabic(1, 6)], 202703: [arabic(2, 6)] } }), D).items.find((x) => x.id === 'graded'); assert.equal(i.cf, 0);

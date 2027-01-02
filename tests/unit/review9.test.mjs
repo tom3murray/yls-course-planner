@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
-import { record, ranWords, runsWords } from '../../site/js/lib/record.js';
+import { makeRecord, record, ranWords, runsWords } from '../../site/js/lib/record.js';
 import { conflict, unsureIn } from '../../site/js/lib/planops.js';
 import { audit, wantedFor } from '../../site/js/lib/requirements.js';
 import { useDegree } from '../../site/js/lib/degree.js';
@@ -23,8 +23,12 @@ test('one chance beside a counted season is said, and not only when the course b
   for (const g of l) { assert.match(ranWords(g, D), /^Ran in the one fall since first listed here and /); assert.match(runsWords(g, D), /^Ran in the one fall since first listed here, /); }
 });
 test('"including this one" only when the count includes it', () => {
-  const g = D.groups.find((x) => record(x, D).spring.ran > 1 && D.byTerm.get(D.next).some((o) => o.g === x.id)), open = { ...D, covered: D.covered.filter((t) => t !== D.next) };
-  assert.doesNotMatch(ranWords(g, open, true), /this one/); assert.match(ranWords(g, { ...D, covered: [...new Set([...D.covered, D.next])] }, true), /this one/);
+  const g = D.groups.find((x) => record(x, D).spring.ran > 1 && D.byTerm.get(D.next).some((o) => o.g === x.id)), then = { ...g, off: g.off.filter((o) => o.t !== D.next), record: undefined };
+  assert.match(ranWords(g, D, true), /this one/); assert.doesNotMatch(ranWords(then, D, true), /this one/);
+});
+test('while the next list still grows, a course in it ran then, and one that is missing is not counted as absent', () => {
+  const open = { ...D, covered: D.covered.filter((t) => t !== D.next) }, here = D.groups.find((x) => x.off.length === 1 && x.off[0].t === D.next && !x.was && !x.since), not = D.groups.find((x) => { const r = record(x, D).spring; return r.ran === 3 && r.of === 4 && !x.off.some((o) => o.t === D.next); });
+  assert.equal(makeRecord(here, open).spring.ran, 1); assert.equal(makeRecord(not, open).spring.ran, makeRecord(not, open).spring.of);
 });
 test('any requirement can be dropped without breaking My plan', () => {
   try { for (const rule of ['criminal', 'professionalResponsibility', 'experiential', 'crossCultural', 'analyticWriting', 'substantialPaper', 'secondTermGraded', 'graded', 'scheduled', 'afterFirstTerm', 'terms']) {

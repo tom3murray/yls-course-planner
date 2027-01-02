@@ -36,8 +36,9 @@ function side(s, on, D, older, seen, name) { // seen: its first listing here, al
 /** {fall, spring, regular, season, last}. fall and spring: {ran, of, level, terms, first, last}. level: 'every', 'most', 'some', 'past' (not in the last two), 'new' (one chance so far, or none), 'none'.
  *  gone: not listed in the last four school years. Such courses stand under one last heading in the lists, out of every count.
  *  regular: every or most falls, or springs, or in at least 3 of the last 4 school years, whichever semester it was. season: when to plan it, 'fall', 'spring' or 'either'. indexCore() stores it on each course. */
-export function makeRecord(g, D) {
-  const name = named(g, D), old = g.since ?? D.group?.get(g.was)?.since, all = recordOf(g, D), seen = all.map((o) => o.t).sort()[0], on = [...new Set(all.filter(held).map((o) => o.t))].sort(), fall = side('fall', on, D, old, seen, name), spring = side('spring', on, D, old, seen, name), [f, s] = [fall, spring].map(share);
+export function makeRecord(g, D_) {
+  const all = recordOf(g, D_), D = D_.covered && !D_.covered.includes(D_.next) && all.some((o) => o.t === D_.next && held(o)) ? { ...D_, covered: [...D_.covered, D_.next] } : D_; // a list that is still growing shows no absence, but what stands in it is there
+  const name = named(g, D), old = g.since ?? D.group?.get(g.was)?.since, seen = all.map((o) => o.t).sort()[0], on = [...new Set(all.filter(held).map((o) => o.t))].sort(), fall = side('fall', on, D, old, seen, name), spring = side('spring', on, D, old, seen, name), [f, s] = [fall, spring].map(share);
   const better = f - s >= 0.5 || (f && !s) ? 'fall' : s - f >= 0.5 || (s && !f) ? 'spring' : f || s || !on.length ? 'either' : seasonOf(on.at(-1));
   const last = on.at(-1) ?? '', years = [...new Set(covered(D).map(yearOf))].slice(-YEARS) /* the last school years */, listed = all.map((o) => o.t).sort().at(-1) ?? '', gone = listed !== '' && listed < (covered(D).slice(-YEARS * 2)[0] ?? '');
   return { fall, spring, gone, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)) || years.filter((y) => on.some((t) => yearOf(t) === y)).length >= YEARS - 1, season: g.yl?.from ?? better, last, listed };
@@ -66,12 +67,12 @@ const gone = (x) => (x.listed ? `Last listed in ${termLabel(x.listed)}` : 'No cl
 /** What `regular` means, and its opposite, as headings and filters say it. Never "years": a course that ran each year, now in fall and now in spring, is not regular. */
 export const MOSTLY = 'Ran every or most years', RARELY = 'Ran less often, or newly listed';
 /** Beside a season that is counted, the one chance of the other: "Ran in the one fall since first listed here". */
-const once = (x, s) => (x[s].level === 'new' && x[s].ran && SIDES.some((o) => o !== s && x[o].ran && x[o].level !== 'new') ? `Ran in the one ${s} since first listed here` : '');
+const once = (x, s) => (x[s].level === 'new' && x[s].ran && SIDES.some((o) => o !== s && x[o].ran && x[o].level !== 'new') ? `Ran in the one ${s} ${began(x[s])}` : '');
 /** Both seasons in a row: "Every fall (4 of the last 4), some springs (2 of the last 4)". */
 export const runsWords = (g, D) => { const x = record(g, D), l = [...new Set(SIDES.map((s) => once(x, s) || brief(x[s])).filter(Boolean))]; return l.length ? l.map((t, i) => (i ? low(t) : t)).join(', ') : gone(x); };
 /** Both seasons in a sentence: "Ran 4 of the last 4 falls and 2 of the last 4 springs". this_: said beside a class of the latest term, which the count holds too. */
 export function ranWords(g, D, this_) {
-  const x = record(g, D), l = [...new Set(SIDES.filter((s) => x[s].ran || (x[s].level === 'new' && !x[s].of)).map((s) => (once(x, s) || counted(x[s])) + (this_ && s === seasonOf(D.next) && D.covered?.includes(D.next) && x[s].ran && x[s].level !== 'new' ? ', including this one' : '')))];
+  const x = record(g, D), l = [...new Set(SIDES.filter((s) => x[s].ran || (x[s].level === 'new' && !x[s].of)).map((s) => (once(x, s) || counted(x[s])) + (this_ && s === seasonOf(D.next) && x[s].terms.includes(D.next) && x[s].ran && x[s].level !== 'new' ? ', including this one' : '')))];
   return l.length ? l.map((t, i) => (i ? t.replace(/^Ran /, '').replace(/^First/, 'first') : t)).join(/this one$/.test(l[0]) ? ', and ' : ' and ') : gone(x);
 }
 /** What speaks against a season, by the record alone: "Not in the last 2 falls", or ''. */

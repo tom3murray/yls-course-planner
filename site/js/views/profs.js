@@ -71,7 +71,7 @@ export async function mount(el, { D, store, params }) {
       h('div.prof-later', also.length > 0 && h('p', h('span.cw', 'Also: '), `${also.map((x) => `${x.title}, ${termLabel(x.t)}`).join('; ')}${others ? `; and ${others} more` : ''}`)));
   }
   const cols = () => h('div.prof-cols', { 'aria-hidden': 'true' }, h('span', 'Professor'), h('span', 'Classes'), h('span', 'Enrolled last time'), h('span', 'Other classes'));
-  const list = vlist({ items: [], estimate: matchMedia('(max-width:760px)').matches ? 92 : 62, key: (x) => x.p?.id ?? 'head ' + x.head, empty: 'No name or class matches. Try fewer letters.',
+  const list = vlist({ items: [], estimate: matchMedia('(max-width:760px)').matches ? 92 : 62, key: (x) => x.p?.id ?? 'head ' + x.head, empty: `No name or class since ${D.terms[0].label} matches. Try fewer letters.`,
     render: (x) => (x.head ? h('h2.prof-head', { 'aria-label': [x.head, x.n, x.sub].filter(Boolean).join(', ') }, x.head, h('span', String(x.n)), x.sub && h('small', x.sub)) : row(x)) });
   // ---- the table of a subject, of a search or of everyone
   const order = h('select', { onChange: () => { view.sort = order.value; draw(); } }, [['big', 'Largest classes first'], ['small', 'Smallest classes first'], ['name', 'By last name']].map(([v, t]) => h('option', { value: v }, t))), sort = h('label.csort', 'Order', order), table = h('div.prof-table', h('div.prof-order', sort), cols(), list.el);

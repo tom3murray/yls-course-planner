@@ -11,7 +11,7 @@ import { smallGroup } from './sizes.js';
 import { record, recordOf as classesOf, share, SIDES } from './record.js';
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\brdg ?grp\b/g, 'reading group');
 const words = (s) => (s ? s.split(' ') : []);
 /** "workshops" asks for what "workshop" does, and "tax laws" for what "tax law" does. */
 const single = (w) => (w.length < 4 || w.length === 4 && /(news|lens)$/.test(w) || !/[^siu]s$/.test(w) ? w : w.replace(/([^aeiou])ies$/, '$1y').replace(/s$/, ''));
@@ -372,7 +372,7 @@ export function makeSearch(D) {
     const terms = parse(q), out = [], nq = words(norm(q)).slice(0, 30).map((w) => { const m = lookup(w); return m.known || m.size !== 1 || w.length < 5 ? w : [...m.keys()][0]; }).join(' '); // with a slip put right, to compare with whole titles
     if (!terms.length) return [];
     const full = norm(q); called_ = new Map();
-    const go = (terms) => { for (const d of docs) { let s = score(d, terms, nq); if (!s && (d.t === full || (full.includes(' ') && d.t.startsWith(full)))) s = [100, true, false]; /* its own title, also where a word of it is a nickname for another course */ const o = !s && wasCalled(d, terms, full); if (o) { s = [0, true, false]; called_.set(d.x.title, o.title); } if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0), real: s[1], loose: s[2], weak: !s[1] && !s[2] && s[0] < 3 }); } };
+    const go = (terms) => { for (const d of docs) { let s = score(d, terms, nq); if (!s && (d.t === full || (full.includes(' ') && (d.t.startsWith(full) || ` ${d.t} `.includes(` ${full.replace(/^the (?=.* )/, '')} `))))) s = [100, true, false]; /* its own title, also where a word of it is a nickname for another course */ const o = !s && wasCalled(d, terms, full); if (o) { s = [0, true, false]; called_.set(d.x.title, o.title); } if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0), real: s[1], loose: s[2], weak: !s[1] && !s[2] && s[0] < 3 }); } };
     go(terms);
     if (!out.length && terms.length > 1) { const l = terms.filter((t) => !FILLER.some((w) => t.lit.length === 1 && w.startsWith(t.lit[0]))); if (l.length && l.length < terms.length) go(l); } // "startup law", when no such title says "law"
     const good = out.some((r) => r.real), l = (good ? out.filter((r) => !r.weak) : out).sort((a, b) => a.loose - b.loose || b.s - a.s || (a.d.t < b.d.t ? -1 : a.d.t > b.d.t ? 1 : 0)); // part of a word ("labor" in collaboration) is no match where the word itself is

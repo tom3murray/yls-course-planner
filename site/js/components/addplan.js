@@ -103,7 +103,7 @@ export function whenChoice(g, D, { on, span = [], transfer, terms, secs = [], cr
 }
 /** Whom the student hopes for, with the semesters each professor has taught it. */
 function hopeFor(g, D, { name = '', pick }) {
-  const l = hopeable(g, D), n = (k, s) => k > 0 && (k > 1 ? `${k} ${s}s` : `1 ${s}`), mixed = gradeRecord(g.id, D).v === 'some', said = (x) => [n(x.fall, 'fall'), n(x.spring, 'spring'), mixed && gradeWords(g.id, D, { season: 'either', prof: x.name })].filter(Boolean).join(', ');
+  const l = hopeable(g, D), mixed = gradeRecord(g.id, D).v === 'some', said = (x) => [[x.fall > 0 && 'fall', x.spring > 0 && 'spring'].filter(Boolean).join(' and '), mixed && gradeWords(g.id, D, { season: 'either', prof: x.name })].filter(Boolean).join(', ');
   return h('select.input', { 'aria-label': 'Professor you hope for', 'data-k': 'hope', onChange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'No preference'),
     name && !l.some((x) => x.name === name) && h('option', { value: name, selected: true }, name), l.map((x) => h('option', { value: x.name, selected: x.name === name }, `${x.name} (${said(x)})`)));
 }
