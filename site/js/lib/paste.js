@@ -46,6 +46,7 @@ function parts(line) {
   if (out.u == null) s = s.replace(/\s(\d{1,2})\s*$/, (m, n) => { if (+n > 0 && +n <= 12) { out.u = +n; return ' \u0001 '; } return m; });
   for (let was; was !== s;) { was = s; s = s.replace(new RegExp(`(\\u0001[\\s,(\\[]*)${GRADE}${AFTER}(?!\\s+\\d{1,2}:)[\\])]?`, 'i'), (_, a, g) => (cut(g), a)).replace(new RegExp(`([\\s,(:–-])${GRADE}${AFTER}[\\])]?(?=\\s*\\u0001)`), (_, a, g) => (cut(g), a)).replace(new RegExp(`[\\s,(\\[:–-]+${GRADE}[\\])]?[\\s\\u0001]*$`), (m, g, at, all) => (/^\s+[WF]\s*$/.test(m) && /\b(M|Tu?|W|Th|Sec|Section)\.?$/.test(all.slice(0, at)) ? m : (cut(g), ' '))) /* a day of the week, or a section */; }
   s = s.replace(/(^|\s)(HP|H|LP|P|CR|[A-D][+-])(?=[\s)])/g, ' ').replace(/\s\d{1,2}\s*$/, (m) => { if (+m > 0 && +m <= 12 && out.u == null) { out.u = +m; return ' '; } return m; });
+  if (/^(CR|Credit)$/i.test(grade ?? (/\d\.\d+\s+CR\b/.test(line) ? 'CR' : ''))) out.cf = true; // "4.00 CR" with no grade behind it is the grade
   out.none = NONE.find(([re]) => re.test(grade ?? ''))?.[1];
   out.text = s.replace(/\u0001/g, ' ').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;()–—-]+|[\s,:;(–—-]+$/g, '').replace(/\s\((?=\s)/g, '').trim(); if (!out.text && !out.num && /^\W*IP\W*$/.test(line)) out.text = 'IP'; return out; // Intellectual Property, not In Progress
 }
@@ -105,7 +106,7 @@ export function readPaste(text, { D, search, term, terms, start = terms[0], firs
     else { at = term; m = match(term, p); if (!m?.sure) { const l = terms.filter((x) => x !== term).map((x) => [x, match(x, p)]).filter(([, x]) => x?.sure); if (l.length === 1) [at, m] = l[0]; else if (l.length && !m) { miss(p.text, `Ran in ${l.map(([x]) => termLabel(x)).join(' and ')}. Say which`); return true; } } }
     if (!m) return false; const { g } = m.o, crn = section(at, m, p), was = found.find((x) => x.term === at && x.g === g);
     if (was) { now = was; was.crn ??= crn; was.u ??= p.u; return true; }
-    found.push(now = { term: at, g, title: D.group.get(g).title, ...(crn && { crn }), ...(p.u && { u: p.u }), ...(!m.sure && { said: p.text.slice(0, 90) }) }); return true;
+    found.push(now = { term: at, g, title: D.group.get(g).title, ...(crn && { crn }), ...(p.u && { u: p.u }), ...(p.cf && { cf: true }), ...(!m.sure && { said: p.text.slice(0, 90) }) }); return true;
   }
   const why = (t, p) => (p.subj && p.subj !== 'LAW' && p.subj !== 'LAWS' ? 'Not a Law School class' : !t ? 'Not in the catalog' : t.endsWith('02') ? 'Summer' : t === D.next ? `${termLabel(t)} goes on your schedule` : t > D.next ? 'A later term' : can(t) ? `Not listed in ${termLabel(t)}` : D.term.has(t) ? `${termLabel(t)} is outside your dates` : 'Before our records');
 

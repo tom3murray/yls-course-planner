@@ -78,7 +78,7 @@ export default {
     await p.getByRole('button', { name: 'Copy all to my schedule' }).click(); await p.locator('main').getByRole('link', { name: 'Open my schedule' }).waitFor(); assert.equal((await stateOf(p)).plan[next].find((e) => e.crn === range.crn).u, range.u2);
     await t.nav(p, ''); assert.equal((await p.locator('.next-sum strong').innerText()).trim(), said);
     const own = { v: 1, profile: {}, sched: { [next]: { active: 0, list: [{ name: 'A', picks: [range.crn] }, { name: 'B', picks: [] }, { name: 'C', picks: [] }] } }, plan: { [next]: [{ g: range.g, crn: range.crn, live: 1, u: range.u }] } }, c = await t.open({ state: own });
-    await c.page.goto(url); await t.ready(c.page); await c.page.getByRole('button', { name: 'Copy as a new schedule' }).click(); await c.page.getByText('Copied to Schedule B. Yours has not changed.').waitFor(); assert.equal((await stateOf(c.page)).plan[next].find((e) => e.crn === range.crn).u, range.u);
+    await c.page.goto(url); await t.ready(c.page); await c.page.getByRole('button', { name: 'Copy as a new schedule' }).click(); await c.page.getByText('Copied to Schedule B. It is now open. Your own has not changed.').waitFor(); assert.equal((await stateOf(c.page)).plan[next].find((e) => e.crn === range.crn).u, range.u);
   },
   async 'the way back to a friend’s schedule stands under More'(t) {
     const link = await encodeShare({ kind: 'schedule', term: next, crns: [other.crn], by: 'Maya' }), s = await t.open({ state: full() }), p = s.page; await s.goto(); await p.locator('.next-more > button').click(); assert.equal(await p.getByRole('button', { name: 'Maya’s schedule' }).count(), 0);

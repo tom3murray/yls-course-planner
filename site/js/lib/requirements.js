@@ -87,7 +87,7 @@ export function resolve(entry, term, D, any) {
   const title = entry.custom || asHalf(o?.title || (g ?? D.old?.get(entry.g))?.title || 'Course', g?.id, D);
   const u = n.v, said = kindOf(entry, o, title), lang = said === 'language', kind = lang ? 'outside' : said, req = o?.req ?? []; // a language class is a course outside the Law School, with a limit of its own
   const grade = gradeRecord(entry.g, D, { term, prof: entry.prof, crn: entry.crn }); let gm = (o && grade.v ? grade.gm : o?.gm) ?? (kind === 'group' || kind === 'student' ? 3 : kind === 'outside' ? 1 : 0); // courses outside the Law School are graded
-  const inten = kind === 'research' && /intensive semester/i.test(title), asks = asksGrade(entry, kind) && !inten; if (inten && !gm) gm = 1; if (asks) gm = { g: 1, cf: 3 }[entry.gr] ?? 0;
+  const inten = kind === 'research' && /intensive semester/i.test(title), asks = asksGrade(entry, kind) && !inten; if (inten && !gm) gm = 1; if (asks) gm = { g: 1, cf: 3 }[entry.gr] ?? 0; else if (entry.gr === 'cf') gm = 3;
   if ((gm === 3 || grade.v === 'some') && kind === 'class' && entry.tag === 'saw' && !req.includes('first')) gm = 1; // a credit/fail course must be graded for a student who writes the SAW in it
   if ((gm === 2 || asks) && entry.tag === 'saw') gm = 1; // this paper is always graded, so there is nothing to choose
   const write = Object.fromEntries(['saw', 'sp'].map((id) => [id, entry.g && kind !== 'group' ? paperRecord(entry.g, id, D, { term, prof: entry.prof, crn: entry.crn, any }) : { v: '', short: '', long: '' }])), mark = write[entry.tag], ahead = !D.term.has(term) || term >= D.next;
@@ -463,9 +463,10 @@ function finalWord({ may /* the most units that the terms in blank can hold */, 
   const old = noVerdict(start), units = (t) => sum(byTerm.get(t) ?? []), most = (t) => sum(byTerm.get(t) ?? [], (x) => x.hi), wd = it('writingdeadline');
   const g2 = second && (second < next || termOver(second)) && !blank.includes(second) && gap('graded2') ? ` ${termLabel(second)} shows ${it('graded2').have} graded units, and the rule is ${R.graded2}. Add what is missing, or ask the registrar.` : '';
   const need = gap('exp') + (gap('pr') && R.pr) + (gap('saw') && R.saw) + (gap('sp') && R.sp) + (gap('crim') && 3) + (gap('torts') && 3) + (gap('ccc') && 2);
+  const vary = [...byTerm.values()].flat().filter((x) => x.term < next && !x.again && x.hi > x.u), spare = sum(vary, (x) => x.hi - x.u); // finished classes whose units the student has not chosen yet
   if (blank.length) { // a verdict on what is there, for a student who has not entered every finished term: could full terms still close every gap?
     const missing = and(blank.map(termLabel)); if (!res.some((t) => t < next && (transfer || t !== start) && !blank.includes(t))) return { tone: 'warn', text: `${open ? 'Confirm' : 'Add'} ${blank.every((t) => termOver(t)) ? 'what you took' : 'your classes'} in ${missing} to see where you stand.` };
-    const lack = Math.max(gap('units'), gap('classroom'), gap('graded'), gap('afterfirst'), need) - may - left.reduce((n, t) => n + Math.max(0, R.max - units(t)), 0);
+    const lack = Math.max(Math.max(gap('units'), gap('classroom'), gap('graded'), gap('afterfirst')) - may - spare, need - (gap('saw') && R.saw) - (gap('sp') && R.sp) - may /* a paper can be written in a class that is there */, need - R.max * blank.length) - left.reduce((n, t) => n + Math.max(0, R.max - units(t)), 0);
     if (lack > 0) return { tone: 'warn', text: `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}. Even ${left.length ? `with ${R.max} units in every open term` : 'so'}, you would be ${un(lack)} short.` };
     if (g2) return { tone: 'warn', text: `${g2.trim()} ${missing} ${blank.length > 1 ? 'are' : 'is'} also not ${said}.` };
     if (wd?.status === 'short' && (wd.end || wd.passed)) return { tone: 'warn', text: `${old ? `${missing} ${blank.length > 1 ? 'are' : 'is'} not ${said}.` : `On track for units so far, with ${missing} not ${said} yet.`} ${wd.end ? `Your first paper comes after its deadline, ${wd.due}, unless you add an earlier one.` : 'Mark your first paper too.'}` };
@@ -486,7 +487,6 @@ function finalWord({ may /* the most units that the terms in blank can hold */, 
   if (!left.length) return { tone: 'warn', text: termOver(res.at(-1)) ? `Your last term, ${last}, is over, but this still shows ${and(miss)} missing. Check your graduation term, or add what you took.${tied}` : `You are in your last term, ${last}, and this still shows ${and(miss)} missing. Ask the registrar, or add what you are taking.${tied}${shaky}` };
   // Room: up to 16 units a term. A full term can still take a requirement when a class in it is replaced, but it adds no units.
   const here = left.map((t) => byTerm.get(t) ?? []), space = (f) => here.reduce((n, l) => n + Math.max(0, R.max - sum(l, f)), 0), room = space((x) => x.u), tight = space((x) => x.hi), slots = here.flat().filter((x) => x.open).reduce((n, x) => n + x.u, 0);
-  const vary = [...byTerm.values()].flat().filter((x) => x.term < next && !x.again && x.hi > x.u), spare = sum(vary, (x) => x.hi - x.u); // finished classes whose units the student has not chosen yet
   const lack = Math.max(0, Math.max(gap('units'), gap('classroom'), gap('graded'), gap('afterfirst')) - spare), courses = need;
   const when = left.length === 1 ? `in ${termLabel(left[0])}, your last term` : 'in your last two terms', full = left.length === 1 ? `${termLabel(left[0])} already has ${un(sum(here[0]))}` : 'Your last two terms are already full';
   const depends = tight < room ? ` It depends on the units you choose for ${and([...new Set(here.flat().filter((x) => x.hi > x.u).map((x) => x.title))])}.` : '';

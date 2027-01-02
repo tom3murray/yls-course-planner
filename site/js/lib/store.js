@@ -147,7 +147,7 @@ export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t)
 export function once(s, was, later, what) {
   if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), wants = new Set(), back = new Set(), gone = new Map(); let also;
   for (const [g, crn] of now) {
-    const two = twoOf(g); if (was.has(g) || (two ? mine || s.plan[prevTerm(t)]?.some((e) => e.g && gidOf(e.g) === g) : !later.has(g))) continue; /* its second term */ let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
+    const two = twoOf(g); if (was.has(g) || (two ? mine || s.plan[prevTerm(t)]?.some((e) => e.g && !e.ask && gidOf(e.g) === g) : !later.has(g))) continue; /* its second term */ let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
     if (two && stays) { const { crn: _, live, from: _f, ...own } = kept; (s.plan[end] ??= []).push(halfOf(g, own)); also = `Its second term, ${termLabel(end)}, is in My plan.`; } if (!from || (two && from === end && cat.group.get(g).yl.from)) continue; const { crn: _, live, ...own } = kept, l = (s.plan[t] ??= []), e = l.find((x) => x.g && gidOf(x.g) === g && (!x.crn || x.crn === crn));
     e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });

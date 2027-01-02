@@ -130,7 +130,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
     const was = store.schedOf(term).list[i].picks.length === 0; // nothing of theirs gave way
     const undo = store.update('schedule', (s) => { const x = (s.sched[term] ??= store.schedOf(term, s)), old = x.list[i].picks; put(s, x.list[i], term, list.map((o) => o.crn)); store.offSeat(s, term, old); if (data.paper) x.list[i].paper = [...data.paper]; x.active = i; if (chosen.length) edit(s, term, D, (l) => { for (const e of l) { const c = e.u == null && chosen.find((y) => y.crn === e.crn); if (c) e.u = c.u; } }); });
     const kept = store.schedOf(term).list.some((x, k) => k !== i && x.picks.length);
-    toast(kept ? `Copied to ${store.schedLabel(term, i)}.${was ? ' Yours has not changed.' : ''}` : 'Copied to your schedule.', { label: 'Undo', onClick: undo });
+    toast(kept ? `Copied to ${store.schedLabel(term, i)}.${was ? ' It is now open. Your own has not changed.' : ''}` : 'Copied to your schedule.', { label: 'Undo', onClick: undo });
   }
   function choose() { // an empty schedule is used without asking
     const l = store.schedOf(term).list, i = l.findIndex((x) => !x.picks.length); if (i >= 0) return copy(i);

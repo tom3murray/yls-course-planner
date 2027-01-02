@@ -169,7 +169,7 @@ const people = (l) => (l.length > 3 ? surnames(l) : andList(l));
  *  'year', a yearlong course that cannot start then, or that would have no second term. state: whose plan it is; the second term of a course that started before never conflicts.
  *  better: the nearest open term (or the other season, for a season) that has no conflict, or null. */
 export function conflict(gid, when, prof, D, open = [], state = get()) {
-  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && startOf(state, gid, term, D))) return null;
+  const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && (!D.term.has(term) || sections(gid, term, D).length) && startOf(state, gid, term, D))) return null;
   const r = record(g, D), o = OTHER[s], L = term ? termLabel(term) : s,
     all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && shortName(prof);
   const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : lately(r[seasonOf(t)])) && !conflict(gid, t, prof, D, [], state);

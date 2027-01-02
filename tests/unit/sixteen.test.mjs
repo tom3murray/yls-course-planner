@@ -55,7 +55,7 @@ test('the first term is the school’s until it is over, also with a class that 
 });
 test('one question that is open holds no more units than the classes it asks about', async () => {
   const l = D.byTerm.get('202603').filter((x) => !x.pair && !x.yl && !x.hid && x.u === 3 && !x.u2 && x.req.length === 0).slice(0, 4), full = (t, n) => ({ [t]: [...Array(n)].map((_, i) => ({ g: null, custom: `Class ${i}`, u: 4, kind: 'class' })) });
-  const st = me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { ...full('202501', 4), ...full('202503', 3), ...full('202601', 3), ...full('202701', 3) }, sched: { 202603: { ...sched(...l.map((o) => o.crn)), g: Object.fromEntries(l.map((o) => [o.crn, o.g])) } } }), h = audit(st, D).headline; assert.match(h.text, /^Fall 2026 is not confirmed\. Even .* you would be \d+ units? short\.$/); assert.equal(h.tone, 'warn');
+  const st = me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { ...full('202501', 4), ...full('202503', 3), ...full('202601', 3), ...full('202701', 4) }, sched: { 202603: { ...sched(...l.map((o) => o.crn)), g: Object.fromEntries(l.map((o) => [o.crn, o.g])) } } }), h = audit(st, D).headline; assert.match(h.text, /^Fall 2026 is not confirmed\. Even .* you would be \d+ units? short\.$/); assert.equal(h.tone, 'warn');
 });
 test('a class that goes on for those who began, and a clinic that chose before bidding, need no step on the schedule', async () => {
   const { seatStep } = await lib('lib/bids.js'), o = { t: N, crn: '1', g: 'x', en: 'clinic', yl: 1, title: 'X Clinic' }, E = { next: N, group: new Map([['x', { id: 'x', yl: { from: 'fall' }, off: [] }]]), offering: new Map(), byTerm: new Map(), groups: [] };
@@ -69,4 +69,9 @@ test('units over a limit are no graded units of the degree', () => {
 test('when the class list has stopped, terms that the calendar has closed are not entered', async () => {
   const P = await lib('lib/planops.js'), { setClock } = await lib('lib/format.js'); setClock(0, true); setClock(Date.parse('2027-10-10T17:00:00Z'), true); assert.deepEqual(P.notEntered(me({ profile: { start: '202503', grad: '202801', joint: false } }), D), ['202601', '202603', '202701', '202703']);
   const h = audit(me({ plan: {}, profile: { start: '202503', grad: '202801', joint: false } }), D).headline; assert.match(h.text, /to see where you stand\.$/); setClock(0, true); setClock(Date.parse('2027-01-01T17:00:00Z'), true);
+});
+test('a paper that is not marked yet, and units not chosen yet, make nobody short', () => {
+  const l = D.byTerm.get('202603').filter((x) => !x.pair && !x.yl && !x.hid && x.u === 3 && !x.u2 && x.req.length === 0).slice(0, 1), own = (n, tag) => ({ g: null, custom: `Class ${n}${tag ?? ''}`, u: n, kind: 'class', ...(tag && { tag }) });
+  const st = me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { 202501: [{ g: 'criminal-law-and-administration' }, { g: 'torts-and-regulation' }, own(8), own(2, 'pr')], 202503: [own(6, 'exp'), own(10)], 202601: [own(16)], 202701: [own(16)], 202603: [own(13), { g: l[0].g, crn: l[0].crn, ask: 1 }] }, sched: { 202603: { ...sched(), done: 1 } } }), h = audit(st, D).headline;
+  assert.doesNotMatch(h.text, / short\.$/, h.text);
 });

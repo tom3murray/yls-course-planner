@@ -62,3 +62,8 @@ test('a year heading between a semester and its classes changes nothing, and one
   assert.deepEqual(got(read('Fall 2025\n2L\nEvidence\nSpring 2026\nAcademic Year 2025-2026\nAntitrust')).map((x) => x.slice(0, 6)), ['202503', '202601']);
   assert.ok(!got(read('1L Fall\nContracts\n3L\nAntitrust')).includes('202403 antitrust'));
 });
+
+test('CR on a transcript is kept, and such a class is not counted as graded', async () => {
+  const r = read('Spring 2025\nLAW 21277 Evidence 4.00 CR\nAntitrust 4.00 CR H\nFamily Law, 3 cr'); assert.ok(r.found.length > 1); assert.deepEqual(r.found.map((x) => !!x.cf), r.found.map((x) => x.g === 'evidence'));
+  const { resolve } = await import('../../site/js/lib/requirements.js'), { g, crn } = r.found[0]; assert.notEqual(resolve({ g, crn }, '202501', D).gm, 3); assert.equal(resolve({ g, crn, gr: 'cf' }, '202501', D).gm, 3);
+});
