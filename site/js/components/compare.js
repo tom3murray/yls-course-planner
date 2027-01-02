@@ -2,7 +2,7 @@
 // and what is the same in a fold. compareRows() works the facts out and is pure.
 import { h, dialog, mountIn } from '../lib/dom.js';
 import { DAYS_LONG, surnames, termLabel, workWords } from '../lib/format.js';
-import { n, totals, withUnits, waitWords, conflicts, examDays, examList, examSays, freeDays, hasExam } from '../lib/schedule.js';
+import { n, totals, unitSum, withUnits, waitWords, conflicts, examDays, examList, examSays, freeDays, hasExam } from '../lib/schedule.js';
 import { curve } from '../lib/honors.js';
 import { loadSizes, sizesLoaded, lastSize, noSize, sizeWords, fewSeats } from '../lib/sizes.js';
 import { loadDesc } from '../lib/data.js';
@@ -55,7 +55,7 @@ export function compareRows(cols, { D, state, term, texts }) {
   return [
     row('classes', 'Classes', (c) => ({ items: rows.get(c).map((o) => ({ key: o.crn, text: titleIn(c, o), sub: cols.some((d) => d.os.some((x) => x.g === o.g && x.crn !== o.crn)) ? section(o) : surnames(o.prof), g: o.g })), notes: c.lost ? [`${n(c.lost, 'class')} no longer in the catalog`] : [] })),
     cols.some((c) => clash(c).length) && row('clashes', 'Clashes', (c) => { const l = clash(c); return { lead: none(l, 'None'), bad: l }; }),
-    row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: (t.lo === t.hi ? n(t.lo, 'unit') : `${t.lo} to ${t.hi} units`) + waitWords(t), bad: bad ? [bad] : [] }; }),
+    row('units', 'Units', (c) => { const t = totals(withUnits(c.os, state.plan[term], state.bids?.[term]?.status), state.plan[term]), bad = unitNote(t); return { lead: unitSum(t) + waitWords(t), bad: bad ? [bad] : [] }; }),
     row('exams', 'Exams', (c) => { const l = c.os.filter((o) => hasExam(o) && !writes(c, o)), each = [...examList(l).map(({ o, e }) => [o, { ex: e }]), ...l.filter((o) => !o.ex).map((o) => [o, o])];
       return { lead: workLine(c.os, false, paperOf(state, term, c.i)), bad: examDays(l), items: each.map(([o, x]) => ({ key: o.crn, text: examWhen(x), sub: `${name(c, o)}${examSays(x)}${eitherWay(o) ? ', or a paper' : ''}` })) }; }, true),
     row('papers', 'Papers', (c) => { const l = [...c.os.filter(mustWrite), ...c.os.filter(eitherWay)]; return { lead: none(l, 'None'), items: l.map((o) => ({ key: o.crn, text: name(c, o), sub: writes(c, o) ? 'Choose the paper, not the exam' : { 'Short papers': 'Short papers', 'Exam and paper': 'As well as an exam', 'Exam and short papers': 'Short papers, as well as an exam', 'Exam or paper': 'Or the exam' }[workWords(o)] ?? '' })) }; }),

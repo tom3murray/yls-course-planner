@@ -88,7 +88,7 @@ export function totals(list, entries) {
     for (const m of meetings(o)) days.add(m[0]);
   }
   const tied = (o) => /fieldwork/i.test(o.title ?? '') && o.pair?.length === 1 && list.some((x) => x.t === o.t && x.crn === o.pair[0] && x.pair?.length === 1 && x.pair[0] === o.crn); // the fieldwork of a clinic whose seminar is there: one class, as in the lists
-  return { lo, hi, waitLo, waitHi, open, own, count: list.filter((o) => !tied(o)).length, days };
+  return { lo, hi, waitLo, waitHi, open, own, unsaid: list.filter((o) => o.u == null).length, count: list.filter((o) => !tied(o)).length, days };
 }
 
 // Weekdays (1 = Monday) with no class meeting.
@@ -100,10 +100,12 @@ export function freeDays(list) {
 export const n = (x, w) => `${x} ${w}${x === 1 ? '' : /(sh|ch|s)$/.test(w) ? 'es' : 's'}`;
 /** ", 3 of them waitlisted", right after a number of units. '' when every class is sure. */
 export const waitWords = ({ lo, hi, waitLo, waitHi }) => (!waitHi ? '' : waitLo === lo && waitHi === hi ? ', all waitlisted' : `, ${waitLo === waitHi ? waitLo : `${waitLo} to ${waitHi}`} of them waitlisted`);
+/** The units of a schedule in words. What the catalog does not state is not counted, and said. */
+export const unitSum = ({ lo, hi, unsaid }) => (lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`) + (unsaid ? ` and ${unsaid === 1 ? 'a class' : `${unsaid} classes`} with units not stated` : '');
 /** -> [total, what is worth knowing about it]. Terms need 12 to 16 units. */
 export function unitLine(t) {
   const { lo, hi, count, open, own } = t, wait = waitWords(t);
   if (!count && !own) return ['No classes yet', ''];
-  const total = lo === hi ? n(lo, 'unit') : `${lo} to ${hi} units`;
+  const total = unitSum(t);
   return [total, (hi < 12 ? ` of at least 12${wait}` : lo > 16 ? `${wait}, over the maximum of 16` : lo === 16 ? `${wait}, the maximum` : hi > 16 ? `${wait}, maximum 16` : wait || ` in ${n(count, 'class')}${own ? ' and other work' : ''}`) + (open ? `. Choose units for ${n(open, 'class')}` : '')];
 }

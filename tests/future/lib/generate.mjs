@@ -32,7 +32,8 @@ export class Catalog {
   rnd() { let t = (this.seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   some(l) { return l[Math.floor(this.rnd() * l.length)]; }
   happened(t, kind, what) { this.events.push({ t, kind, ...what }); }
-  person() { const n = this.names++; return `${FIRST[(n * 7) % FIRST.length]} ${LAST[(n * 11 + Math.floor(n / 26)) % LAST.length]}${n % 9 ? '' : ', Jr.'}`; }
+  person() { // every fifth has the surname of someone who teaches here already
+    const n = this.names++, kin = n % 5 === 4 && this.some(this.profs.filter((p) => /^\S+ \S+$/.test(p)))?.split(' ')[1], name = `${FIRST[(n * 7) % FIRST.length]} ${kin || LAST[(n * 11 + Math.floor(n / 26)) % LAST.length]}${n % 9 ? '' : ', Jr.'}`; return this.profs.includes(name) ? this.person() : name; }
 
   /** Another way to write a name, or the same where this one offers none: an accent, a hyphen, an apostrophe or a middle initial comes or goes. */
   respell(n) {
@@ -48,7 +49,8 @@ export class Catalog {
       const c = pool(), was = titleOf(c), now = this.some([(x) => (/ and /.test(x) ? x.replace(' and ', ' & ') : x + '.'), (x) => (/: /.test(x) ? x.replace(/: +/, ' - ') : x + ' '), (x) => (/,/.test(x) ? x.replace(/,/g, '') : x.replace(' ', '\u00a0')), (x) => (/ Law\b/.test(x) ? x.replace(/ Law\b/, ' Laws') : x.replace(/^(The )?/, (y) => (y || /^\[The\]/i.test(x) ? '' : 'The ')))])(was);
       c.title = now; this.happened(t, 'small retitle', { key: c.key, was, now }); }
     { const c = pool(), was = titleOf(c); c.title = this.fresh(); this.happened(t, 'new title', { key: c.key, was, now: c.title }); } // the same course under a truly different title
-    if (this.rnd() < 0.35) { const c = pool(), was = titleOf(c); c.gone = t; for (const part of ['Direct Representation', 'Policy and Research']) { const n = { key: `${c.key}|${part}`, was: c.key, title: `${was}: ${part}`, habit: { ...c.habit }, from: copy(c.from) }; this.courses.push(n); } this.happened(t, 'divided', { key: c.key, was }); }
+    if (this.rnd() < 0.35) { const c = pool(), was = titleOf(c); c.gone = t; for (const part of ['Direct Representation', 'Policy and Research']) { const n = { key: `${c.key}|${part}`, was: c.key, since: t, title: `${was}: ${part}`, habit: { ...c.habit }, from: copy(c.from) }; this.courses.push(n); } this.happened(t, 'divided', { key: c.key, was }); }
+    for (const c of this.courses) if (c.was && !c.gone && +t - c.since >= 200 && this.rnd() < 0.5) { const whole = this.courses.find((x) => x.key === c.was), parts = this.courses.filter((x) => x.was === c.was); if (!whole) continue; for (const x of parts) x.gone = t; delete whole.gone; this.happened(t, 'joined again', { key: whole.key, now: titleOf(whole) }); } // two tracks are one course again, under its old name
     if (this.rnd() < 0.35) { const a = pool(), b = pool(); if (a !== b) { b.gone = t; this.happened(t, 'merged', { key: a.key, was: titleOf(b), now: titleOf(a) }); } }
     for (const n of this.profs) if (this.rnd() < 0.02) { const heir = this.rnd() < 0.5 ? this.person() : this.some(this.profs); for (const c of this.courses) for (const k of ['fall', 'spring']) for (const x of c.from[k]) if (x.row.instructors === n) { x.row = { ...x.row, instructors: heir }; } this.profs = this.profs.filter((p) => p !== n); if (!this.profs.includes(heir)) this.profs.push(heir); this.happened(t, 'left', { who: n, heir }); }
     for (let k = 0; k < 4; k++) { // the catalog writes the name of someone in another way, everywhere or, for an accent or a sign, only in some classes
@@ -79,6 +81,7 @@ export class Catalog {
     for (const n of ODD_NAMES) { const c = take(); c.instructors = n; mark(c, 'odd name'); }
     const a = take(); a.meets = []; mark(a, 'no meeting time'); const b = take(); b.meets = [{ day: '', start: '00:00', end: '00:00' }]; mark(b, 'empty meeting time'); const c = take(); c.enroll = 'Lottery Enrollment'; mark(c, 'unknown enrollment type');
     const d = take(); d.evalType = 'Take-Home Portfolio'; mark(d, 'unknown exam type'); const e = take(); e.reqs = ['Statutory Interpretation']; mark(e, 'unknown requirement'); const f = take(); Object.assign(f, { evalType: '', desc: '', sec: '', gradeMode: 0, honors: 0, cap: 0, short: '' }); mark(f, 'empty fields'); const g = take(); g.uLo = 2; g.uHi = 4; mark(g, 'units 2 to 4');
+    const h = take(); h.uLo = undefined; h.uHi = undefined; mark(h, 'no units'); const i = take(); i.title = `${i.title}: ${ABOUT.join(', ')}`.slice(0, 200).trim(); mark(i, 'a title of 200 characters');
   }
   /** The same term some weeks later: a few professors, times and seats changed, one class canceled, two retitled, one replaced by another topic. reuse: a number that the school takes from its class and gives to another one. */
   later(r, { reuse } = {}) {
@@ -86,10 +89,13 @@ export class Catalog {
     for (let k = 0; k < 4; k++) take().instructors = this.some(this.profs); for (let k = 0; k < 4; k++) { const c = take(); if (c.meets[0]?.day) c.meets = [{ ...c.meets[0], start: '16:10', end: '18:00' }]; }
     const gone = take(); gone.status = 1; this.happened(t, 'canceled', { crn: gone.crn, title: gone.title }); const c = take(), was = c.title; c.title = this.fresh(); this.happened(t, 'retitled in the term', { crn: c.crn, was, now: c.title }); this.rename(t, c.crn, c.title);
     const other = l.find((c) => c.crn === reuse); if (other) { l.splice(l.indexOf(other), 1); const title = this.fresh(); this.happened(t, 'number reused', { crn: reuse, was: other.title, now: title }); Object.assign(other, { title, num: '29999', instructors: this.person(), desc: '' }); this.truth.set(`${t}-${reuse}`, `reused ${t}`); }
+    { const a = take(), b = take(), keys = [a, b].map((z) => this.truth.get(`${t}-${z.crn}`)); for (const k of ['title', 'short', 'num', 'desc']) [a[k], b[k]] = [b[k], a[k]]; [a, b].forEach((z, k) => this.truth.set(`${t}-${z.crn}`, keys[1 - k])); this.happened(t, 'titles swapped', { crn: a.crn, other: b.crn, title: a.title }); } // two classes trade places
     const e = take(), topic = this.fresh(); this.happened(t, 'another topic', { crn: e.crn, was: e.title, now: topic }); Object.assign(e, { title: topic, num: String(28000 + this.events.length), desc: '' }); this.truth.set(`${t}-${e.crn}`, `topic ${t}`); // the professor teaches something else in its place, under a new course number
     const d = take(), old = d.title; d.title = old.replace(/[.:,]/g, '').trim() + ' II'; this.happened(t, 'retitled in the term', { crn: d.crn, was: old, now: d.title }); this.rename(t, d.crn, d.title);
     return x;
   }
+  /** The same term when the catalog shows nothing for one fact, in any class. */
+  without(r, field) { const x = copy(r); for (const c of x.courses) c[field] = { reqs: [], gradeMode: 0, honors: 0, cap: 0, meets: [] }[field] ?? ''; this.happened(r.term, 'nobody has', { field }); return x; }
   rename(t, crn, title) { const key = this.truth.get(`${t}-${crn}`), c = this.courses.find((x) => x.key === key); if (c) c.title = title; }
   /** How many enrolled in each class of a finished term, as the signed-in catalog would say. */
   enrolled(r) { return Object.fromEntries(r.courses.filter((c) => c.status === 2).map((c) => [c.crn, [Math.max(1, Math.round((c.cap && c.cap < 150 ? c.cap : 60) * (0.35 + this.rnd() * 0.6))), c.cap ?? 0]])); }

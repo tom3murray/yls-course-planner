@@ -30,7 +30,7 @@ export function cardNotes(e, term, state, D) {
   if (room && last && P.sections(e.g, D.next, D).length) { const n = nextCatch(e.g, { D, state }); if (n) return [{ text: !c || (c.level === 'year' && n.closed) ? n.short : `${c.short}. ${n.short}`, clash: true }]; }
   if (room) { const r = !c && !last && notLately(e, D, state); return r ? [{ text: r.short }] : fit; } if (c?.level === 'no') return fit;
   const alone = P.partners(e, term, D, list)[0]; if (alone) return [{ text: P.needsHalf(alone) }, ...fit];
-  if (!D.group.has(e.g)) return [{ text: P.LOST }]; if (term === D.next && !e.crn) return [{ text: 'Choose a section' }];
+  if (!D.group.has(e.g)) return [{ text: P.LOST }]; if (term === D.next && !e.crn) return [{ text: 'Choose a section' }]; if (P.noUnits(e, term, D)) less.push({ text: P.NO_UNITS });
   const as = { ...P.listingOf(e, term, D), t: term }, out = [...fit, ...less], paper = ['saw', 'sp'].includes(e.tag), more = P.lacksTerm(state, e.g, term, D); if (more) out.push({ text: `Yearlong. Add ${termLabel(more)}` });
   const w = paper && term >= D.next && paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }), said = w && ['no', 'some'].includes(w.v); if (said) out.push({ text: w.short });
   const rep = repeats(as, state, D); if (rep) out.push({ text: REPEATS(rep) });

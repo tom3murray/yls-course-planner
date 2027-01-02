@@ -10,12 +10,15 @@ import { World, sourceOf, onDay } from './lib/world.mjs';
 import { Catalog, calendarOf } from './lib/generate.mjs';
 import { identity } from './lib/identity.mjs';
 import { nextProblems } from './lib/sane.mjs';
+import { placeTerms } from '../../scraper/terms.mjs';
 import { compareWorld } from '../recount/compare.mjs';
 import * as tables from '../../scripts/titles.mjs';
 
 const BROWSER_ON = ['2029-10-25', '2031-10-25', '2034-06-20', '2036-10-25'];
 /** The story of each term that is not simply posted in one go. */
 const STORY = { 202903: 'in three parts', 203101: 'posted, withdrawn, posted again', 203301: 'never in the catalog', 203501: 'posted during add/drop', 203303: 'much larger', 203601: 'much smaller', 203203: 'the newest list turns empty later' };
+/** What may happen to any other term. Each seed has its own. */
+const LUCK = ['posted late', 'canceled as a whole, and posted again', 'a fact is missing at first', 'a fact goes missing', 'in three parts', 'the menu has a January term', '', '', ''], FACTS = ['desc', 'evalType', 'enroll', 'reqs', 'gradeMode', 'honors', 'cap', 'instructors'];
 
 export async function decade({ stopped = false, years = 10, seed = 2037, browser = false, until = '999999', frozen = false, dir = join(process.env.FUTURE_DIR ?? tmpdir(), stopped ? 'decade-stopped' : 'decade'), say = console.log } = {}) {
   const read = (f) => JSON.parse(readFileSync(f, 'utf8')), from = join(sourceOf(frozen), 'raw'), raws = readdirSync(from).filter((f) => /^\d{6}\.json$/.test(f)).sort().filter((f) => f.slice(0, 6) <= until).map((f) => read(join(from, f))), cat = new Catalog({ raws, tables, auto: read(join(sourceOf(frozen), 'aliases.json')), seed });
@@ -24,8 +27,8 @@ export async function decade({ stopped = false, years = 10, seed = 2037, browser
   w.aliases = read(join(sourceOf(frozen), 'aliases.json')); w.log = []; w.save();
 
   /** One day: build, check, recount, the decision on the next semester, the students, and now and then the pages. */
-  const day = async (d, what, more = []) => {
-    const bad = [...more], b = await w.build(d, () => onDay(d, 'tests/future/lib/students.mjs', [dir, people])); bad.push(...b.problems);
+  const day = async (d, what, more = [], expected = null) => { // expected: what the build is to say of this day
+    const bad = [...more], b = await w.build(d, () => onDay(d, 'tests/future/lib/students.mjs', [dir, people])); bad.push(...b.problems.filter((x) => !expected?.test(x))); if (expected && !b.problems.some((x) => expected.test(x))) say('    note: no word of what is missing');
     if (b.next) {
       bad.push(...nextProblems({ day: d, was, next: b.next, posted, calendar: w.calendar, usualSize: 200 })); was = b.next;
       const c = await compareWorld({ raw: w.raw, out: w.out, day: d }); const same = identity(cat, c.D); missed = same.missed; const apart = same.problems.filter((x) => /^a small edit/.test(x)); bad.push(...c.problems, ...same.problems.filter((x) => !apart.includes(x)));
@@ -48,17 +51,21 @@ export async function decade({ stopped = false, years = 10, seed = 2037, browser
 
   await day('2027-01-05', 'today'); let before = raws.at(-1);
   for (let y = 2027; y < 2027 + years; y++) for (const t of [`${y}02`, `${y}03`, `${y + 1}01`]) {
-    const fall = t.endsWith('03'), story = STORY[t]; if (t.endsWith('02')) { if (y % 3) continue; const r = cat.term(t); await day(`${y}-04-10`, `${r.label} posted, ${r.courses.length} classes`, reading(r, `${y}-04-10`)); continue; }
+    const fall = t.endsWith('03'), story = STORY[t] ?? (t.endsWith('02') ? '' : cat.some(LUCK)); if (t.endsWith('02')) { if (y % 3) continue; const r = cat.term(t); await day(`${y}-04-10`, `${r.label} posted, ${r.courses.length} classes`, reading(r, `${y}-04-10`)); continue; }
     if (!stopped) { const c = w.calendar; c.terms[t] ??= calendarOf(t); c.grading[t] ??= fall ? `${y}-10-09` : `${y + 1}-03-10`; w.calendar = c; }
-    const size = story === 'much larger' ? 1.6 : story === 'much smaller' ? 0.5 : 1, r = cat.term(t, { size, exams: calendarOf(t).exams }), whole = `${r.label} posted, ${r.courses.length} classes`, on = fall ? `${y}-06-20` : `${y}-10-25`;
+    const size = story === 'much larger' ? 1.6 : story === 'much smaller' ? 0.5 : 1, r = cat.term(t, { size, exams: calendarOf(t).exams }), whole = `${r.label} posted, ${r.courses.length} classes`, on = story === 'posted late' ? (fall ? `${y}-08-12` : `${y}-12-27`) : fall ? `${y}-06-20` : `${y}-10-25`; if (story) say(`  ${r.label}: ${story}`);
     if (story === 'never in the catalog') { before = null; await day(on, `${r.label} is missing from the catalog`); continue; }
     if (fall) { const list = read(people); list.list.push({ name: `a student from ${r.label}`, start: t, grad: `${y + 3}01`, chose: [] }); writeFileSync(people, JSON.stringify(list)); }
     if (before && fall) counts(before, `${y}-03-01`);
     if (story === 'in three parts') for (const [n, d] of [[50, `${y}-06-01`], [105, `${y}-06-10`]]) { const p = part(r, n); await day(d, `${r.label} posted in part, ${p.courses.length} classes`, reading(p, d)); }
     if (story?.startsWith('posted, withdrawn')) { const p = part(r, 80); await day(`${y}-09-25`, `${r.label} posted in part, ${p.courses.length} classes`, reading(p, `${y}-09-25`)); await day(`${y}-10-02`, `${r.label} withdrawn`, reading({ ...r, courses: r.courses.slice(0, 2), exams: [] }, `${y}-10-02`, 'held')); }
     if (story === 'posted during add/drop') await day(`${y}-08-30`, whole + ' early', reading(r, `${y}-08-30`));
-    await day(on, whole, reading(r, on)); if (!fall && before) counts(before, `${y}-11-20`);
-    const reuse = y % 4 === 1 && read(people).list.flatMap((x) => x.chose).find((x) => x.t === t && x.kind === 'pick' && !x.at)?.crn, then = cat.later(r, { reuse }), d2 = fall ? `${y}-08-29` : `${y + 1}-01-20`; if (reuse) { const b = read(people); (b.reused ??= []).push(`${t}-${reuse}`); writeFileSync(people, JSON.stringify(b)); } await day(d2, `${r.label} changed during add/drop`, reading(then, d2)); before = then;
+    if (story === 'the menu has a January term') { const rows = [['January ' + (y + 1), `${y + 1}04`], [r.label, t], ['Winter Intersession', `${y + 1}00`]].map(([name, yale], id) => ({ id, label: name, yale })), got = placeTerms(rows, Date.parse(on)); if (got.terms.map((x) => x.code).join() !== t || got.unknown.length !== 2) problems.push({ day: on, text: `the menu of terms was read as ${JSON.stringify(got)}` }); }
+    if (story === 'a fact is missing at first') { const f = cat.some(FACTS), early = fall ? `${y}-06-12` : `${y}-10-17`; await day(early, `${whole}, nobody has "${f}"`, reading(cat.without(r, f), early), /left something out: WARNING/); }
+    await day(on, whole, reading(r, on)); if (story === 'canceled as a whole, and posted again') { const d1 = fall ? `${y}-07-05` : `${y}-11-10`; await day(d1, `${r.label} canceled as a whole`, reading({ ...r, courses: r.courses.map((c) => ({ ...c, status: 1 })) }, d1, 'held')); }
+    if (story === 'a fact goes missing') { const f = cat.some(FACTS), d1 = fall ? `${y}-07-05` : `${y}-11-10`; await day(d1, `${r.label}, nobody has "${f}"`, reading(cat.without(r, f), d1), /left something out: WARNING/); } if (!fall && before) counts(before, `${y}-11-20`);
+    // Of the numbers that went to another course, only those where it happened are noted: the class may have been changed in another way.
+    const reuse = y % 4 === 1 && read(people).list.flatMap((x) => x.chose).find((x) => x.t === t && x.kind === 'pick' && !x.at)?.crn, then = cat.later(r, { reuse }), d2 = fall ? `${y}-08-29` : `${y + 1}-01-20`; { const b = read(people); (b.reused ??= []).push(...cat.events.filter((e) => e.t === t && ['number reused', 'titles swapped'].includes(e.kind)).flatMap((e) => [e.crn, e.other]).filter(Boolean).map((c) => `${t}-${c}`)); writeFileSync(people, JSON.stringify(b)); } await day(d2, `${r.label} changed during add/drop`, reading(then, d2)); before = then;
     if (story === 'the newest list turns empty later') { const d3 = `${y}-09-20`; await day(d3, `${r.label} almost gone from the catalog`, reading({ ...then, courses: then.courses.slice(0, 3) }, d3, 'held')); }
   }
   return { problems, rows, events: cat.events, missed, dir };

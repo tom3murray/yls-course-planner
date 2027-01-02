@@ -134,7 +134,7 @@ export function mount(el, { D, store }) {
     const half = P.partners(e, term, D, list(term))[0]; // a clinic is both halves
     if (half) return [{ text: P.needsHalf(half), long: P.isFieldwork(e, term, D) ? `Clinic fieldwork counts as experiential only with its seminar in the same term. Add ${half.title}, or this stays out of your experiential units.` : `This seminar is taken together with its fieldwork, ${half.title}, whose units are not in your plan yet.`, add: half }, ...fit];
     if (!D.group.has(e.g)) return [{ text: P.LOST, long: 'This course is no longer in our copy of the catalog.' }];
-    if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }];
+    if (term === D.next && !e.crn) return [{ text: 'Choose a section', long: `This course is not on your ${NEXT} schedule until you choose a section there.` }]; if (P.noUnits(e, term, D)) less.push({ text: P.NO_UNITS, long: `${P.NO_UNITS}. See YLS:Courses.` });
     const as = { ...P.listingOf(e, term, D), t: term }, out = [...fit, ...less];
     const more = P.lacksTerm(S(), e.g, term, D); if (more) out.push({ text: `Yearlong. Add ${termLabel(more)}`, long: `This is a yearlong course, and ${termLabel(more)} is its second term.`, add: D.group.get(e.g), at: more });
     let said; if (e.tag && term >= D.next) { const w = paperRecord(e.g, e.tag, D, { term, prof: e.prof, crn: e.crn }); if (['saw', 'sp'].includes(e.tag) && ['no', 'some'].includes(w.v)) out.push((said = { text: w.short, long: w.long })); }
