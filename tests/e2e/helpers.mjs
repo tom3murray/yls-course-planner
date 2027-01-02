@@ -8,14 +8,14 @@ import { nextTermCode } from '../../site/js/lib/format.js';
 import assert from 'node:assert/strict';
 export { assert };
 
-const root = new URL('../../', import.meta.url);
+const root = new URL('../../', import.meta.url), shift = Math.round(Date.now() - (performance.timeOrigin + performance.now())); // the real time comes from performance
 export const KEY = 'yls-planner.v1';
 export const data = indexCore(JSON.parse(await readFile(new URL('site/data/core.json', root), 'utf8')));
 
 const freePort = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 export async function startServer(port, env) {
   port ||= await freePort();
-  const proc = spawn(process.execPath, ['scripts/serve.mjs', String(port)], { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const proc = spawn(process.execPath, ['--import', './tests/clock.mjs', 'scripts/serve.mjs', String(port)], { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { proc.stdout.once('data', ok); proc.once('exit', (c) => no(new Error('server exited ' + c))); });
   return { base: `http://127.0.0.1:${port}/`, stop: () => new Promise((ok) => { if (proc.exitCode !== null || proc.signalCode !== null) return ok(); proc.once('exit', ok); proc.kill(); }) };
 }
@@ -26,6 +26,7 @@ export async function open(browser, base, opts = {}) {
   const phone = width <= 480;
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, ...(phone ? { hasTouch: true, isMobile: true } : {}), reducedMotion: 'reduce', ...rest });
   context.setDefaultTimeout(5000);
+  await context.addInitScript((from) => { const Real = Date; globalThis.Date = class Date extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + from); } static now() { return Real.now() + from; } }; }, shift); // the frozen day of tests/clock.mjs
   const seed = raw ?? (state ? JSON.stringify(state) : null);
   if (seed !== null) await context.addInitScript(([k, v]) => { try { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(k, v); } } catch {} }, [KEY, seed]);
   const problems = [];
