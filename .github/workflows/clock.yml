@@ -27,7 +27,7 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    environment: timer
+    environment: { name: timer, deployment: false } # only its wait timer is wanted, not a list of 24 deployments a day
     permissions: { contents: read, actions: write }
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -38,4 +38,4 @@ jobs:
           if [ "$waited" -lt 10 ]; then echo "::warning::The environment \"timer\" has no wait timer. See docs/RESILIENCE.md."; exit 0; fi
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || exit 0
-          bash scripts/keep-clock.sh || true
+          bash scripts/keep-clock.sh "$GITHUB_RUN_ID" || true
