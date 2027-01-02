@@ -2,7 +2,7 @@
 // plan[D.next] only keeps what a schedule cannot hold: own items, courses without a chosen section, units and what a course counts for.
 // An entry with live: 1 has been in the schedule. If its section is gone from there, the student took it out.
 import * as P from './planops.js';
-import { schedOf, UNDECIDED } from './store.js';
+import { offSeat, schedOf, UNDECIDED } from './store.js';
 
 export const { readNext } = P;
 export function writeNext(s, D, list) { // call inside store.update
@@ -31,7 +31,7 @@ function hold(l, had, term, D) {
 // Change the entries of one term. What a term held that has begun is a fact, so it changes in every alternative plan. What My plan still asks about it stays asked, unless it is on the list now.
 export function edit(s, term, D, fn) {
   const l = structuredClone(entriesOf(s, term, D)), had = structuredClone(l); fn(l); if (term > D.next) hold(l, had, term, D);
-  if (term === D.next) return writeNext(s, D, l);
+  if (term === D.next) { writeNext(s, D, l); return offSeat(s, term, had.map((e) => e.crn).filter(Boolean)); }
   if (term > D.next) { const gone = had.filter((e) => e.live && e.crn && !l.some((x) => x.crn === e.crn)).map((e) => e.crn), x = s.sched[term]; if (x && gone.length) x.list[x.active].picks = x.list[x.active].picks.filter((c) => !gone.includes(c)); return void (s.plan[term] = l); } // on a page with an older list, a class can be on a schedule that it does not show
   const done = s.sched[term]?.done, in_ = (x, e) => x.find((y) => !y.g && y.custom === e.custom), alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const open = (e) => !l.some((x) => same(x, e)), asks = P.askedIn(s, term, D).filter(open).map((e) => ({ ...e, ask: 1 })), rest = (p) => (p[term] ?? []).filter((e) => e.ask && open(e));

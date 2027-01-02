@@ -59,7 +59,8 @@ const SOLO = [[1, /may not (?:begin|start) (?:the [^.]*? and any other|another) 
 const BUT = /\b(?:unless|except|no longer)\b/i; // these rules are denials themselves; only what takes them back leaves them open
 const EARLY = /selection for this course takes place before|before limited-enrollment course bidding/i;
 // Words that say which half of a clinic a listing is, or which track, but not which clinic.
-const stem = (title) => title.replace(/^advanced /i, '').replace(/[:,]? *(clinic)?[:,]? *\b(seminar|fieldwork)\b.*$/i, '').replace(/\bclinic\b.*$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
+const ADV = /^(\[?the\]? )?advanced\b/i;
+const stem = (title) => title.replace(/^(\[?the\]? )?(advanced )?/i, '').replace(/[:,]? *(clinic)?[:,]? *\b(seminar|fieldwork)\b.*$/i, '').replace(/\bclinic\b.*$/i, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 // Phrases that name a subject rather than a listed title, and phrases that only look like one of our titles.
 const SAID = [['secured transactions', 'secured-transactions'], ['administrative law', 'administrative-law'], ['corporate law', 'business-organizations'], ['immigration law', 'immigration-law'], ['TWAIL seminar', 'third-world-approaches-to-international-law-seminar'], ['intellectual property class', 'intellectual-property'], ['intellectual property class', 'copyright-law'], ['criminal law', 'criminal-law-and-administration'], ['criminal procedure', 'criminal-procedure-investigation'], ['criminal procedure', 'criminal-procedure-adjudication'], ['Introduction to the Regulatory State', ''], ['International Law and Foreign Relations in Practice', '']];
 const half = (title) => (/\bfieldwork\b/i.test(title) ? 'field' : /\bseminar\b/i.test(title) ? 'sem' : '');
@@ -95,7 +96,7 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     for (const t of new Set([g.title, ...offs.get(g.id).map((o) => o.title)])) { add(t, g.id); }
     if (/^torts and regulation/i.test(g.title)) add('Torts', g.id);
   }
-  for (const g of groups) if (half(g.title) && !/^advanced/i.test(g.title)) { const s = g.title.replace(/:? *(seminar|fieldwork).*$/i, ''); if (!names.some(([n]) => n === s)) add(s, g.id); }
+  for (const g of groups) if (half(g.title) && !ADV.test(g.title)) { const s = g.title.replace(/:? *(seminar|fieldwork).*$/i, ''); if (!names.some(([n]) => n === s)) add(s, g.id); }
   for (const [n, id] of SAID) if (!id || byGroup.has(id)) names.push([n, id]);
   names.sort((a, b) => b[0].length - a[0].length);
   const named = (s, self) => { // [gid] in the order the sentence names them. Case counts: "property" in a sentence is not the course Property.
@@ -112,7 +113,7 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
   for (const g of groups) safe(g.id, () => {
     delete g.pre; delete g.preAny; delete g.rec; delete g.recWith; delete g.near; delete g.know; delete g.base;
     const mine = offs.get(g.id), lastTerm = mine.at(-1)?.t, latest = mine.filter((o) => o.t === lastTerm); if (!latest.length) return;
-    if (/^advanced /i.test(g.title) && !/directed research/i.test(g.title)) {
+    if (ADV.test(g.title) && !/directed research/i.test(g.title)) {
       const clinical = mine.at(-1).en === 'clinic' || /clinic|fieldwork|practicum|partnerships/i.test(g.title);
       const b = inMap(BASE, g.id) ?? (clinical && plainClinics.get(stem(g.title))?.id); if (b && byGroup.has(b)) { g.base = b; log('base', g.id, b); }
     }
@@ -134,7 +135,7 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     delete g.no; delete g.solo; delete g.early; delete g.how; const mine = offs.get(g.id), latest = mine.filter((o) => o.t === mine.at(-1)?.t && o.en === 'clinic'); if (!latest.length) return;
     if (mine.at(-1).en === 'clinic') { const how = howIn(get(descById, idOf(mine.at(-1)))); if (/^Needs/.test(how)) g.how = how; }
     const all = latest.flatMap((o) => sentences(text(o))), find = (re, out = BUT) => all.find((s) => re.test(s) && !out.test(s)), no = /^(?:advanced )?legal assistance\b/i.test(g.title) ? 'a' : /prosecution externship/i.test(g.title) ? 'p' : find(APARTS) ? 'n' : '';
-    if (no) { g.no = no; log('no', g.id, no, find(APARTS)); } const solo = SOLO.find(([, re]) => find(re)); if (solo && !/^advanced/i.test(g.title)) { g.solo = solo[0]; log('solo', g.id, solo[0], find(solo[1])); } const soon = find(EARLY, { test: denies }); if (soon) { g.early = 1; log('early', g.id, 1, soon); }
+    if (no) { g.no = no; log('no', g.id, no, find(APARTS)); } const solo = SOLO.find(([, re]) => find(re)); if (solo && !ADV.test(g.title)) { g.solo = solo[0]; log('solo', g.id, solo[0], find(solo[1])); } const soon = find(EARLY, { test: denies }); if (soon) { g.early = 1; log('early', g.id, 1, soon); }
   });
   for (const g of groups) { const b = g.base && byGroup.get(g.base); if (b?.no && !g.no && offs.get(g.id).at(-1)?.en === 'clinic') { g.no = b.no; log('no', g.id, b.no, `as ${b.id}`); } }
 
@@ -145,8 +146,8 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     const w = papersIn(all); if (Object.keys(w).length) { Object.assign(o, w); log('paper', `${o.t} ${o.g}`, JSON.stringify(w), all.filter((x) => SAW.test(x) || SP.test(x)).join(' ')); }
     const a = gradedBy(get(descById, idOf(o)), o.ev); if (a.ev) { o.evc = o.ev ?? ''; o.ev = a.ev; } else if (a.other) o.wk = 1; if (a.why) log('graded', `${o.t} ${o.g}`, `${o.evc ?? o.ev ?? ''} => ${a.ev ?? 'other graded work'}`, a.why);
     const s = all.find((x) => TOGETHER.test(x) && !denies(x) && !/experiential credit/i.test(x)); if (!s) return;
-    const adv = /^advanced/i.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) return;
-    const mates = byTerm.get(o.t).filter((x) => x.g !== o.g && !/evidence law/i.test(x.title + o.title) && stem(x.title) === st && /^advanced/i.test(x.title) === adv && /seminar|fieldwork|clinic/i.test(x.title) && half(x.title) !== h);
+    const adv = ADV.test(o.title), h = half(o.title), st = stem(o.title); if (adv && h === 'field' && !/\bboth\b/i.test(s)) return;
+    const mates = byTerm.get(o.t).filter((x) => x.g !== o.g && !/evidence law/i.test(x.title + o.title) && stem(x.title) === st && ADV.test(x.title) === adv && /seminar|fieldwork|clinic/i.test(x.title) && half(x.title) !== h);
     if (mates.length && (h || mates.some((x) => half(x.title)))) { link(o, mates, s); if (!adv) for (const x of mates) link(x, [o], s); return; }
     const m = /must be taken in conjunction with (.+)/i.exec(s); if (m) { const ids = named(m[1], o.g); link(o, byTerm.get(o.t).filter((x) => ids.includes(x.g)), s); }
   });

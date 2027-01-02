@@ -81,7 +81,7 @@ for (const r of raws) {
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
-      gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...((l) => l.length && { unk: l })(odd.includes('requirements') || c.reqs.some((r) => !tagOf(r)) ? ['exp', 'pr', 'ccc'].filter((k) => !c.reqs.some((r) => tagOf(r) === k)) : []), // a label in new words may stand for any of them, so its class never reads "does not count"
+      gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...((l) => l.length && { unk: l })((odd.includes('requirements') ? ['exp', 'pr', 'ccc'] : [...new Set(c.reqs.flatMap(hints))]).filter((k) => !c.reqs.some((r) => tagOf(r) === k))), // a label in new words that names a requirement: its class does not read "does not count"
      
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
       ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description

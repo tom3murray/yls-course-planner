@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { mendTerm } from '../../scripts/facts.mjs';
+import { indexCore } from '../../site/js/lib/data.js'; import { blank } from '../../site/js/lib/store.js'; import { catchesOf, NO_EXP } from '../../site/js/lib/catches.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), from = join(root, 'tests/fixtures/data'), // frozen: a new term must not fail a test
   at = { ...process.env, LAST_CHECKED: '', LAST_EXAMS: '', BUILD_DAY: '2027-01-01' };
@@ -77,10 +78,11 @@ test('when YLS words a fact in a new way, the site says that it does not know it
   const both = await build(t, raws, { outcome: { ok: false, cause: 'down', detail: 'No answer.', notes: [] }, check: false }); assert.equal(both.outcome.cause, 'down'); assert.equal(both.outcome.detail, 'No answer.'); assert.deepEqual(both.outcome.also.map((x) => x.cause), ['words']); assert.match(both.outcome.also[0].detail, /experiential units/);
 });
 
-test('a few classes with a label in new words: what it stands for is not known, and what the old labels say stays', async (t) => {
+test('a few classes with a label in new words: it is shown as it is, puts nothing else in doubt, and a clinic that has it never reads "does not count"', async (t) => {
   const raws = structuredClone(good), l = raws[NEXT].courses.filter((c) => c.reqs.includes('Counts toward Experiential Unit Requirement')).slice(0, 2); l[0].reqs = ['Practice Credit']; l[1].reqs = ['Counts toward Experiential Unit Requirement', 'Practice Credit'];
   const r = await build(t, raws, { check: false }); assert.equal(r.code, 0, r.out); const of = (c) => r.core.offerings.find((o) => o.t === NEXT && o.crn === c.crn);
-  assert.deepEqual(of(l[0]).unk, ['exp', 'pr', 'ccc']); assert.deepEqual(of(l[1]).unk, ['pr', 'ccc']); assert.equal(r.core.offerings.filter((o) => o.unk).length, 2);
+  assert.ok(of(l[0]).req.includes('x-practice-credit')); assert.ok(of(l[1]).req.includes('exp')); assert.equal(r.core.offerings.filter((o) => o.unk).length, 0);
+  const D = indexCore(r.core), says = (o) => catchesOf(o, { D, state: blank() }).some((x) => x.text === NO_EXP), clinic = { ...of(l[0]), en: 'clinic' }; assert.equal(says(clinic), false); assert.equal(says({ ...clinic, req: [] }), true);
 });
 
 const WHOLE = ['{"term":', '', 'null'], read = async (f) => readFile(f, 'utf8'), ids = (core, T) => core.offerings.filter((o) => o.t === T).map(own).sort();
