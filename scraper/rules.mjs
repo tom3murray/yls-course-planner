@@ -1,6 +1,6 @@
 // Is each degree rule still on Yale's own pages? For every rule the site counts with we keep the sentence that states it. While its numbers, its years and the students it
 // speaks of are the same, the rule was checked today, however it is worded. When they differ, the site says so beside the rule, and the owner gets both sentences. Nothing changes by itself.
-import { readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
 const REG = 'https://law.yale.edu/about-yale-law-school/offices-services/registrar/';
 export const PAGES = {
   bulletin: { name: 'the Bulletin', see: 'https://catalog.yale.edu/law/academic-requirements-options/', urls: ['https://catalog.yale.edu/law/academic-requirements-options/', 'https://bulletin.yale.edu/bulletins/law/academic-requirements-and-options'] },
@@ -31,10 +31,9 @@ export const RULES = Object.fromEntries(Object.entries({
   outside: ['bulletin', '{outside} units from outside the Law School', `at most {outside} units of credit for such courses`],
   honors: ['grades', 'at most 40% Honors in classes of more than 15', `more than fifteen students are limited to ${N} percent Honors`, ask],
   small: ['grades', 'classes of 15 or fewer may be exempt', `fifteen or fewer students may be exempt`, ask],
-  waitlist: ['registration', 'the registrar keeps the waitlists', `waitlists are maintained by the registrar`, ask],
 }).map(([id, [page, what, re, todo]]) => [id, [page, filled(what), searched(re), [...new Set([...re.matchAll(KEY)].map((m) => m[1]))], todo, [...what.matchAll(KEY)].map((m) => m[1])]])); // the last: the numbers that are the rule itself
 /** A sentence worded anew is the same rule only while it still speaks of this. */
-const ABOUT = { total: ['unit|credit'], after: ['after the first term'], sched: ['class|scheduled'], term: ['term'], graded: ['(?<!un)graded'], second: ['(?<!un)graded', 'second'], first: ['first term'], exp: ['experiential'], pr: ['ethics', 'professional responsibility'], ccc: ['cross-cultural'], paper: ['penultimate', 'writing'], super: ['supervised'], groups: ['reading group'], outside: ['outside|such courses'], honors: ['honors'], small: ['exempt'], waitlist: ['waitlist|waiting list', 'registrar'] };
+const ABOUT = { total: ['unit|credit'], after: ['after the first term'], sched: ['class|scheduled'], term: ['term'], graded: ['(?<!un)graded'], second: ['(?<!un)graded', 'second'], first: ['first term'], exp: ['experiential'], pr: ['ethics', 'professional responsibility'], ccc: ['cross-cultural'], paper: ['penultimate', 'writing'], super: ['supervised'], groups: ['reading group'], outside: ['outside|such courses'], honors: ['honors'], small: ['exempt'] };
 const flat = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 // ---- what a sentence says, apart from its wording
 const ORDER = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 }, SAYS = { min: /at least|(?:no|not) (?:fewer|less) than|minimum/, max: /at most|(?:no|not) more than|maximum|up to|limited to|not exceed/, unless: /unless|except/, off: /no longer|not (?:be )?(?:required|apply)|optional|waive|suspend|discontinu|encouraged/,
@@ -71,6 +70,8 @@ export function bulletinYear(texts, rules, day) {
 const MARKS = { bulletin: [5000, /juris doctor/i, /units of|credit hours/i], grades: [1500, /low pass/i, /grading/i, /honors/i], registration: [1500, /waitlist|waiting list/i, /add\/drop/i, /limited enrollment/i] };
 /** Is this text the page we mean? A sign-in page, an error page, an empty shell or a page that lost most of its rules at once says nothing about any rule. */
 export const isPage = (id, text) => { const t = flat(text), mine = Object.values(RULES).filter((r) => r[0] === id), [least, ...marks] = MARKS[id]; return t.length > least && marks.every((m) => m.test(t)) && (mine.length < 4 || mine.filter((r) => new RegExp(r[2], 'i').test(t)).length >= mine.length / 2); };
+/** Has a person compared what the website asked about since that day? */
+export const settledOn = (since, day, file = FILE) => !!file.compared?.is && file.compared.is >= since && file.compared.is <= day;
 /** texts: {page: [plain text of each address that counts]}. prev: {id: {ok, says: [sentences], since?, now?}}. -> the same for today. A page that did not answer changes nothing.
  *  A difference is settled when Yale takes it back, or when a person has changed the numbers of the rule or put a day under "compared" since. */
 export function checkRules(texts, prev = {}, day, file = FILE) {
@@ -90,25 +91,42 @@ export function tellRule(id, r) {
   return `Since ${r.since}, ${p.name} (${p.see}) no longer says it the way we know it: ${what}. ${now.length || !all.length ? `Before: ${before.length ? quote(before) : 'not known'}. Now: ${now.length ? quote(now) : 'this sentence is gone'}.` : `It says: ${quote(all)}. That is not the number in data/degree-rules.json.`} ${todo ?? `If the number changed, change ${keys.map((k) => `"${k}"`).join(' or ')} in data/degree-rules.json, as its first lines explain.`}`;
 }
 
-// ---- what none of the rules above foresees: every sentence of the J.D. part that lays down something about the degree
-const LAYS = /\b(must|shall|requires?|required|requirements?|at least|at most|(?:no|not) (?:more|fewer|less) than|minimum|maximum|may not|deadline|no later than|limited to|cannot)\b/i, DEGREE = /\b(graduat\w*|degree|units?|credit hours?|penultimate|supervised analytic|substantial paper|writing requirements?|experiential|ungraded|certif\w*|professional responsibility|cross-cultural)\b|\b(?:must|shall|required to) (?:also |successfully |satisfactorily )*(?:complete|take|pass)\b/i;
-const ASIDE = /\b(leave of absence|medical leave|withdraw\w*|military|readmi\w*|readmission|joint[- ]degree|transfer students?|ph\.d|ll\.m|j\.s\.d|m\.s\.l|tuition|new york|bar exam\w*|master|submitted to|syllabus|transcripts?)/i, MONTHS = /\b(january|february|march|april|may(?= \d)|june|july|august|september|october|november|december)\b/g;
-/** A sentence as we keep it: how it begins, its facts with its months and the length of its list, and its words in alphabetical order. The text itself stays with Yale. */
-const print = (s) => ({ s: s.split(' ').slice(0, 9).join(' '), f: [factsOf(s), ...new Set(s.toLowerCase().match(MONTHS) ?? []), `list ${(s.match(/\((?:\d|[a-h])\)/g) ?? []).length}`].join(' ').trim(), w: [...words(s)].sort().join(' ') });
+// ---- what none of the rules above foresees: every sentence of a page that lays down something about one matter. WATCH has the matters, and each has its own entry in data/rules.json
+const LAYS = /\b(must|shall|requires?|required|requirements?|at least|at most|up to|(?:no|not) (?:more|fewer|less) than|minimum|maximum|may not|deadline|no later than|limited to|cannot)\b/i, DEGREE = /\b(graduat\w*|degree|units?|credit hours?|full-time|penultimate|supervised analytic|substantial paper|writing requirements?|experiential|ungraded|graded credits|certif\w*|professional responsibility|cross-cultural)\b|\b(?:must|shall|required to) (?:also |successfully |satisfactorily )*(?:complete|take|pass)\b/i;
+const ASIDE = /\b(leave of absence|medical leave|withdraw\w*|military|readmi\w*|readmission|joint[- ]degree|transfer students?|ph\.d|ll\.m|j\.s\.d|m\.s\.l|tuition|new york|bar exam\w*|master|submitted to|syllabus|transcripts?)/i, MONTH = '(?:january|february|march|april|may(?= \\d)|june|july|august|september|october|november|december)', MONTHS = new RegExp(`\\b${MONTH}\\b`, 'g');
+const SEATS = /\b(bids?|bidding|overbid|rank\w*|preferences?|priority|seats?|places? (?:is|are|will|becomes?)|lotter\w*|random\w*|allocat\w*|first[- ]come|over-?subscribed|wait(?:ing)?[- ]?list\w*|maximum enrollment|(?:first|second|third) choices?)\b/i, SAID = /\b(?:is|are|be|has|have|will|may|must|can|cannot|could|should|do|does|not)\b/i; // a heading or a link has no verb
+// How places are given out. A word of these that comes or goes is a change, also where no number moves.
+const HOW = { lottery: /lotter|random|by chance|\bdraw/, rank: /\brank/, choice: /preferen|choice/, order: /first[- ]come/, last: /(?:last|final) year|priority/, list: /wait(?:ing)?[- ]?list/, registrar: /registrar/ };
+/** A sentence without its dates, which change every year: days, weekdays, hours, years and the months alone. */
+const dateless = (s) => s.replace(new RegExp(`\\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,? )?\\b${MONTH}\\b(?:\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:(?:-|–| to | and )\\d{1,2}\\b)?)?(?:,? 20\\d\\d)?`, 'gi'), ' ').replace(/\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b20\d\d(?:[-–]\d{2,4})?\b|\b\d{1,2}(?::\d\d)? ?[ap]\.?m\b\.?|\b(?:noon|midnight)\b/gi, ' ').replace(/\s+/g, ' ');
+const WATCH = {
+  degree: { page: 'bulletin', least: 10, about: 'about the degree', of: (text) => sentences(aboutJD(text)).filter((s) => LAYS.test(s) && DEGREE.test(s) && !ASIDE.test(s)), facts: (s) => [factsOf(s), ...new Set(s.toLowerCase().match(MONTHS) ?? [])],
+    what: 'If one of them is a requirement the website does not count, add it under "added" in data/degree-rules.json, as its first lines explain. If nothing matters to students, only put today’s date under "compared" there.' },
+  bidding: { page: 'registration', least: 1, /* isPage has looked at it, and a page cut down to one sentence is news */ about: 'about bids, ranks, seats or waitlists', of: (text) => sentences(text).filter((s) => SEATS.test(s) && SAID.test(s)), clean: dateless, facts: (s) => [factsOf(s), ...Object.keys(HOW).filter((k) => HOW[k].test(s.toLowerCase()))],
+    what: 'The website tells students to put classes on a list during bidding, to answer waitlist offers, and to add classes with free seats in add/drop (site/js/lib/bids.js). If that is no longer so, ask Claude Code (or a developer) to change those words. Otherwise only put today’s date under "compared" in data/degree-rules.json.' },
+};
+const net = (id) => createHash('sha1').update([LAYS, DEGREE, ASIDE, SEATS, SAID, WATCH[id].of, WATCH[id].facts, factsOf, dateless, ...Object.values(HOW), ...Object.values(SAYS)].join()).digest('hex').slice(0, 8);
+/** A sentence as we keep it: how it begins, its facts with the length of its list, and its words in alphabetical order. The text itself stays with Yale. */
+const print = (id, t) => { const { facts, clean = (x) => x } = WATCH[id], s = clean(t); return { s: t.split(' ').slice(0, 9).join(' '), f: [...facts(s), `list ${(s.match(/\((?:\d|[a-h])\)/g) ?? []).length}`].join(' ').trim(), w: [...words(s)].sort().join(' ') }; };
 const near = (a, b) => { const x = new Set(a.w.split(' ')), y = b.w.split(' '); return (2 * y.filter((w) => x.has(w)).length) / (x.size + y.length || 1); };
-export const degreeSentences = (text) => [...new Set(sentences(aboutJD(text)).filter((s) => LAYS.test(s) && DEGREE.test(s) && !ASIDE.test(s)))];
-/** text: the Bulletin as it is today. prev: {ok, says: [print], since?, now?: [sentences], gone?: [beginnings]}. -> the same for today. New words alone are no difference; a new, a missing or a changed sentence is. */
-export function watchDegree(text, prev, day, file = FILE) {
-  const all = text ? degreeSentences(text) : []; if (all.length < 10) return prev; // not the page we know
-  const now = all.map((t) => ({ t, ...print(t) })), learned = { ok: 1, says: now.map(({ t, ...p }) => p) }; if (!prev?.says?.length || (!prev.ok && file.compared?.is >= prev.since && file.compared.is <= day)) return learned;
+export const watched = (id, text) => [...new Set(WATCH[id].of(text))];
+/** id: a matter of WATCH. text: its page as it is today. prev: {ok, net, says: [print], since?, now?: [sentences], gone?: [beginnings]}. -> the same for today. New words alone are no difference; a new, a missing or a changed sentence is.
+ *  net: which sentences we looked for. When a person changed that here, what is found today is learned anew, because Yale changed nothing. */
+export function watch(id, text, prev, day, file = FILE) {
+  const all = text ? watched(id, text) : []; if (all.length < WATCH[id].least) return prev; // not the page we know
+  const now = all.map((t) => ({ t, ...print(id, t) })), mine = net(id), learned = { ok: 1, net: mine, says: now.map(({ t, ...p }) => p) }; if (!prev?.says?.length || (prev.ok && prev.net !== mine) || (!prev.ok && file.compared?.is >= prev.since && file.compared.is <= day)) return learned;
   const known = new Set(prev.says.flatMap((p) => p.w.split(' '))), left = new Set(prev.says), open = [], fresh = [];
   for (const n of now) { const p = [...left].find((x) => x.w === n.w && x.f === n.f); if (p) left.delete(p); else open.push(n); }
   for (const n of open) { const p = [...left].filter((x) => x.f === n.f && near(x, n) > 0.6).sort((a, b) => near(b, n) - near(a, n))[0]; if (p && n.w.split(' ').filter((w) => !known.has(w)).length < 3) left.delete(p); else fresh.push(n); }
   if (!fresh.length && !left.size) return learned;
-  return { ok: 0, since: prev.since ?? day, says: prev.says, now: fresh.map((n) => n.t), gone: [...left].map((p) => p.s) };
+  return { ok: 0, net: prev.net, since: prev.since ?? day, says: prev.says, now: fresh.map((n) => n.t), gone: [...left].map((p) => p.s) };
 }
-/** For the owner: each new sentence beside the one it seems to replace. */
-export function tellDegree(r, told = []) {
-  const now = r.now.filter((t) => !told.includes(t)), p = PAGES.bulletin; if (!now.length && !r.gone.length) return '';
-  return `Since ${r.since}, ${p.name} (${p.see}) says something about the degree that the website has not seen before. ${now.length ? `New or changed: ${quote(now.slice(0, 12))}${now.length > 12 ? ` and ${now.length - 12} more` : ''}. ` : ''}${r.gone.length ? `No longer there, or changed, are the sentences that began: ${quote(r.gone.slice(0, 12))}${r.gone.length > 12 ? ` and ${r.gone.length - 12} more` : ''}. ` : ''}If one of them is a requirement the website does not count, add it under "added" in data/degree-rules.json, as its first lines explain. If nothing matters to students, only put today's date under "compared" there.`;
+/** Today's answer of every matter whose page was read: {id: result}. texts: {page: [text]}, prev: what is stored. */
+export const watchAll = (texts, prev, day) => Object.fromEntries(Object.entries(WATCH).map(([id, { page }]) => [id, watch(id, texts[page]?.[0], prev[id], day)]).filter(([, r]) => r));
+/** For the owner: each new sentence beside the one it seems to replace. told: the sentences that stand with their rule already. */
+function tellWatch(id, r, told) {
+  const now = r.now.filter((t) => !told.includes(t)), p = PAGES[WATCH[id].page]; if (!now.length && !r.gone.length) return '';
+  return `Since ${r.since}, ${p.name} (${p.see}) says something ${WATCH[id].about} that the website has not seen before. ${now.length ? `New or changed: ${quote(now.slice(0, 12))}${now.length > 12 ? ` and ${now.length - 12} more` : ''}. ` : ''}${r.gone.length ? `No longer there, or changed, are the sentences that began: ${quote(r.gone.slice(0, 12))}${r.gone.length > 12 ? ` and ${r.gone.length - 12} more` : ''}. ` : ''}${WATCH[id].what}`;
 }
+/** rules: data/rules.json. -> one text for each matter that differs. */
+export const tellAll = (rules, told = []) => Object.keys(WATCH).filter((id) => rules[id]?.ok === 0).map((id) => tellWatch(id, rules[id], told)).filter(Boolean);

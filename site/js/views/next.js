@@ -6,6 +6,7 @@ import { loadAll, loadDesc } from '../lib/data.js';
 import { loadChanges } from '../lib/changes.js';
 import { sizesNote } from '../lib/sizes.js';
 import { yearAsk } from '../lib/dates.js';
+import { idle } from '../lib/store.js';
 import { missingPair } from '../lib/relations.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { week, tones } from '../components/week.js';
@@ -36,7 +37,8 @@ export function mount(el, { D, store }) {
   function open(i) { store.setActive(term, i); announce(`${label(i)}. ${sum.textContent}.`); }
   const versions = (k) => async () => (await import('../components/versions.js')).versions({ store, term, edit, label, shown })[k]();
   let stage = ''; // what one can do now, and by when
-  const paintStep = () => keepFocus(step, () => mountIn(step, stage && stage), () => heading);
+  const off = () => idle(store.get(), term); // why there is nothing to choose: first term, away, graduated
+  const paintStep = () => keepFocus(step, () => mountIn(step, stage && !(off() && !picks().length) && stage), () => heading);
   const build = async () => (await tools()).openScheduleBuilder({ D, store, term });
   let rules = null, good = '', met = [], had = []; const needs = h('div.next-needs', { hidden: true }); // what this student must take, once the rules are loaded. good: they are met. met, had: the requirements now and before the last change
   const count = () => { had = met; met = rules && store.get().profile.start ? rules.reqsView(store.get(), D).items : []; }, left = () => { const t = had.length && met.length ? rules.reopened(had, met) : ''; return t && `. ${t.replace(/\.$/, '')}`; }; // after a class is removed: which requirement is open again
@@ -53,7 +55,7 @@ export function mount(el, { D, store }) {
   const more = menu('More', () => {
     // What cannot be used now is greyed.
     const x = store.schedOf(term), mine = picks(), full = x.list[x.active].picks.length > 0, many = shown().length > 1;
-    return [full && shown().length < 3 && ['Try another version', versions('another')], ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
+    return [full && shown().length < 3 && ['Try another version', versions('another')], !off() && ['Build a schedule for me', build], ['Share', mine.length > 0 && shareIt], pal && [pal.by ? `${pal.by}’s schedule` : 'The schedule sent to me', () => { location.hash = '#/s/' + pal.link; }], ['Add to calendar', mine.length > 0 && (async () => (await sharing()).openCalendar({ store, term, list: mine }))], ['Print', mine.length > 0 && (() => print())],
       many && ['Rename', versions('rename')],
       many ? [`Delete ${label()}`, versions('remove'), 'next-clear'] : full && ['Clear', versions('clear'), 'next-clear']].filter(Boolean);
   });
@@ -89,19 +91,19 @@ export function mount(el, { D, store }) {
   const findRules = () => Promise.all([import('../lib/needs.js'), import('../components/reqs.js'), import('../components/term.js'), loadAll(), loadDesc(term).catch(() => {})]).then((m) => { rules = Object.assign({}, ...m.slice(0, 3)); if (alive) { count(); paint(); } }).catch(() => {});
   function paintNeeds() {
     // The question stands there from the start. The rules, which most of a first visit does without, follow.
-    const l = (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }]); good = l.find((x) => x.met)?.before.trim() ?? ''; needs.hidden = good !== '' || !l.length;
+    const none = off(), l = (none ?? (rules ? rules.openNeeds(store.get(), D) : store.get().profile.start ? [] : [{ ask: 'See what you must take:' }])); good = l.find((x) => x.met)?.before.trim() ?? ''; needs.hidden = good !== '' || !l.length;
     keepFocus(needs, () => mountIn(needs, good ? [] : l.map((x) => [x.before, x.ask ? askYear(x.ask) : x.key || x.href ? h('a', { href: x.href ?? '#/next/' + x.key, 'data-f': x.key ?? 'need' }, x.text) : x.text && rules.explain(x.text)])), () => heading); if (!rules && picks().length) findRules(); // the first classes of a student who has not said their year
-    return l.some((x) => !x.ask && !x.met);
+    return !none && l.some((x) => !x.ask && !x.met);
   }
   let asked = false, at = null; // at: the schedule on screen
   function paint() {
-    const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t), plans = paintNeeds();
+    const x = store.schedOf(term), cur = x.list[x.active], mine = picks(), none = off(), t = sums(mine), lost = cur.picks.filter((c) => !D.offering.has(term + '-' + c)), [total, aside] = unitLine(t), plans = paintNeeds();
     if (at !== x.active) { if (at !== null) clearToast(); at = x.active; }
     const tabbed = shown(); tabs.hidden = tabbed.length < 2; if (tabs.hidden) delete heading.dataset.name; else heading.dataset.name = cur.name;
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
     paintStep(); const own = (store.get().plan[term] ?? []).filter((e) => !e.g && +e.u > 0); ownBox.hidden = !own.length; mountIn(ownBox, own.length > 0 && [`Includes ${andList(own.map((e) => `${e.custom} (${n(e.u, 'unit')})`))} from `, h('a', { href: '#/plan' }, 'My plan'), '.']);
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
-    mountIn(sum, h('strong', total), good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? t.lo < 12 && ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    mountIn(sum, (!none || t.hi > 0) && h('strong', total), none ? '' : good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= 16 && waitWords(t), plans && mine.length && t.hi <= 16 ? t.lo < 12 && ', 12 to 16 needed' : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length || !!none; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button' + (x.list[i].name.length > 12 ? '.is-named' : ''), { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(totals(picks(i)).count, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length; if (rest > 0) bad.slice(2).forEach((x) => x.classList.add('is-rest')); // paper has them all
@@ -110,7 +112,7 @@ export function mount(el, { D, store }) {
       const rows = asLines(byExam(mine), D), close = examDays(mine.filter((o) => !cur.paper?.includes(o.crn))).filter((x) => !/same time/.test(x)), when = [mine.length > 0 && seat?.work(mine), examPeriod(mine, cur.paper), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
       mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot, mine.length > 0 && kept && ((line) => line && h('p.muted.small.no-print', line))(kept(true)), mine.length > 0 && sizesNote(D) && h('p.muted.small', sizesNote(D))]);
     }, () => heading);
-    const m = marks(), said = mine.some((o) => m[o.crn] === 'in'), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one is In, only In is solid, as in unsure() of lib/waiting.js
+    const m = marks(), said = mine.some((o) => m[o.crn] === 'in'), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.el.hidden = !!none && !mine.length; wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one is In, only In is solid, as in unsure() of lib/waiting.js
       empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }
 

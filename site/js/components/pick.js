@@ -6,7 +6,7 @@ import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { lately, MOSTLY, RARELY, record, recordOf, runsWords, share } from '../lib/record.js';
 import { yearWords } from '../lib/regular.js';
-import { clinicRule, EARLY, paperRecord, resolve, steady, termIn, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
+import { accessOf, clinicRule, paperRecord, resolve, steady, termIn, RULES, SOURCES, ONE_OF } from '../lib/requirements.js';
 import { lastSizes, sizeIn, sizeSaid, whoIn, workFor } from '../lib/usual.js';
 import { NO_EXP, catchesOf, courseCatches, nextCatch, noExp } from '../lib/catches.js';
 import { missingPre, preNote, sameIn, sameWords, siblingOf } from '../lib/relations.js';
@@ -87,7 +87,7 @@ export function whyNot(g, f, need, { next = '' } = {}) {
   if (['graded', 'graded2'].includes(need)) return f.mix ?? (f.gm === 3 ? 'Credit/fail' : 'Not graded'); if (need === 'classroom') return 'Not a scheduled class'; if (!PAPER_IDS.includes(need)) return `Does not count for ${ALSO[need]}`;
   const w = f.write[need]; return w.v === 'no' ? w.short : w.v === '' ? 'The catalog does not say that it has a paper, so ask the professor' : f.gm === 3 ? 'Credit/fail' : (f.year ?? f.hi) < RULES[need] ? `Under ${RULES[need]} units` : 'Does not count for this paper';
 }
-const access = (g) => (last(g).en === 'clinic' && g.early ? EARLY : {  permission: 'Needs the professor’s permission', clinic: 'May need an application' }[last(g).en] ?? '');
+const access = (g) => accessOf(g, last(g).en);
 
 // x: {term} from a term or from the list "Want to take" (term ROOM), or {need: requirement id, now: it is due next semester}. ctx comes from views/plan.js.
 export async function openPick(x, { D, store, search, open, list, ROOM, whole, change, openCustom, sayHits, say, move, mark, nextOpen, reopen, openCard }) {

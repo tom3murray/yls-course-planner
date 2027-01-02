@@ -12,6 +12,7 @@
 //   group.no 'n'|'a'|'p'  clinics that may not stand in one term with one of another letter: 'a' Legal Assistance, 'p' the Prosecution Externship, 'n' those whose text names these two
 //   group.solo 1|2|3  a new student may not start another clinic in that term, may not be in any other, or is advised against starting one
 //   group.early 1     its students are chosen before bidding
+//   group.how text    how one gets into this clinic, where its latest description says so: the words of its panel (howIn), for the cards and lists that do not load descriptions
 //   offering.saw, offering.sp 1|0  the description says that this paper can, or cannot, be written in the class
 //   offering.evc      the catalog's own field for exam or paper, where the description says more and `ev` therefore has the whole answer (scripts/graded.mjs)
 //   offering.wk 1     graded work that is neither exam nor paper, named only by the description
@@ -19,6 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { gradedBy } from './graded.mjs';
 import { inMap } from '../site/js/lib/format.js';
 import { denies } from '../site/js/lib/denies.js';
+import { howIn } from '../site/js/lib/filters.js';
 
 const plain = (html) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&mdash;|[–—]/g, '-').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
 const sentences = (t) => t.split(/(?<=[.;!?]["”]?)\s+(?=["“]?[A-Z(])/);
@@ -129,7 +131,8 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
   });
 
   for (const g of groups) safe(g.id, () => { // what its latest text says. The other half and the advanced clinic share it: "whether as a student director, fieldwork-only returning student, continuing student, or otherwise"
-    delete g.no; delete g.solo; delete g.early; const mine = offs.get(g.id), latest = mine.filter((o) => o.t === mine.at(-1)?.t && o.en === 'clinic'); if (!latest.length) return;
+    delete g.no; delete g.solo; delete g.early; delete g.how; const mine = offs.get(g.id), latest = mine.filter((o) => o.t === mine.at(-1)?.t && o.en === 'clinic'); if (!latest.length) return;
+    if (mine.at(-1).en === 'clinic') { const how = howIn(get(descById, idOf(mine.at(-1)))); if (/^Needs/.test(how)) g.how = how; }
     const all = latest.flatMap((o) => sentences(text(o))), find = (re, out = BUT) => all.find((s) => re.test(s) && !out.test(s)), no = /^(?:advanced )?legal assistance\b/i.test(g.title) ? 'a' : /prosecution externship/i.test(g.title) ? 'p' : find(APARTS) ? 'n' : '';
     if (no) { g.no = no; log('no', g.id, no, find(APARTS)); } const solo = SOLO.find(([, re]) => find(re)); if (solo && !/^advanced/i.test(g.title)) { g.solo = solo[0]; log('solo', g.id, solo[0], find(solo[1])); } const soon = find(EARLY, { test: denies }); if (soon) { g.early = 1; log('early', g.id, 1, soon); }
   });

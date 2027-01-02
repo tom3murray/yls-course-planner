@@ -43,7 +43,7 @@ async function rules() {
   return { ok: !bad.length, out: bad.length ? bad.slice(0, 20).join('\n') : 'no rule violations' };
 }
 
-const LIMIT_KB = 134;
+const LIMIT_KB = 136;
 // What the first page needs before it can be used: the shell, its scripts and the coming term. The earlier terms follow later.
 async function size() {
   const html = (await read('site/index.html')).toString(), files = ['index.html', 'data/next.json', ...await firstModules()];

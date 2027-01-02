@@ -1,6 +1,6 @@
 // One professor: what they teach next semester, what they taught in recent falls and springs, then every class they teach or have taught, newest first, each with all its facts.
 import { h, mountIn } from '../lib/dom.js';
-import { andList, meets, termLabel } from '../lib/format.js';
+import { andList, meets, ownLine, termLabel } from '../lib/format.js';
 import { missingIn } from '../lib/dates.js';
 import { fullName, halfOf, isRunning } from '../lib/planops.js';
 import { lastWords, loadSizes, sizesNote } from '../lib/sizes.js';
@@ -39,7 +39,7 @@ export async function mount(el, { D, store, params }) {
   const addTo = (o, name) => { const b = h('button.btn.no-print', { type: 'button', 'data-crn': o.crn, onClick: () => toggle(o, ctx) }); paintAdd(b, o, store, name, false, swapFor(o, ctx)); return b; };
   // Next semester is a fact, with the time and the size of the last time. Beside it stands the record of the last four falls and springs.
   const NOTHING = { yet: 'Nothing listed yet.', sofar: 'Nothing in the list so far.', never: 'Did not teach.' };
-  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D), name = one ? fullName(one, D) : o.title; return h('li', link(one?.id ?? o.g, name), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() })), addTo(o, name)); });
+  const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D), name = one ? fullName(one, D) : o.title; return h('li', link(one?.id ?? o.g, name), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), o.own && h('p', ownLine(o)), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() })), addTo(o, name)); });
   const taught = (s) => taughtIn(p, s, D).map((c) => h('li', link(c.g, c.title), h('p', [andList(c.terms.map((t) => t.slice(0, 4))), sizeSaid(c.size)].filter(Boolean).join('. '))));
   function ahead() {
     const held = box.contains(document.activeElement) && (document.activeElement.getAttribute('href') ?? document.activeElement.dataset.crn), list = (l, none) => (l.length ? h('ul', l) : h('p', none));

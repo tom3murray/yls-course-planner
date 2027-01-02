@@ -1,7 +1,7 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
 import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from './format.js';
-import { get, update, isTransfer, isAway, termsOf, canceled, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
+import { get, update, isTransfer, isAway, isVisit, termsOf, canceled, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
 import { MISSING, missingIn, stillListing, termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
 import { counted, lately, notIn, OTHER, record, recordOf, windowOf, withYears } from './record.js';
@@ -10,7 +10,7 @@ import { sizeOf, sizesOld } from './sizes.js';
 import { isClinic } from './filters.js';
 import { came, firstOf } from './dates.js';
 import { coursesIn } from './relations.js';
-export { canceled, isTransfer, isAway, JOINT };
+export { canceled, isTransfer, isAway, isVisit, JOINT };
 /** A term is over when its exams are (lib/dates.js). Between the day the site moves on and that day it is running: no longer planned, not finished either. */
 export const isOver = (t, D) => t < D.next && termOver(t), isRunning = (t, D) => t < D.next && !termOver(t);
 /** The site plans a term once most of it is posted, and the rest follows until bidding opens. Until then a missing course is "Not listed yet", which speaks for no move. */
@@ -33,8 +33,6 @@ export const KINDS = { research: 'Supervised research or writing', reading: 'Sup
 export let LOW = 12, HIGH = 16; // units in a term, for the class of the student at hand (lib/degree.js)
 export const setRange = (lo, hi) => { LOW = lo; HIGH = hi; };
 
-/** A term at another law school, for units there (`kind: 'visit'`). Nothing else is taken in it, so no page offers it for a course. */
-export const isVisit = (s, term) => !!s.plan[term]?.some((e) => e.kind === 'visit');
 /** Units from the other school of a joint degree, as one entry of a term there. They count like other work outside the Law School (Bulletin, Joint Degrees), and nothing else in such a term does. */
 export const creditThere = (s, term) => (s.profile.joint ? (s.plan[term] ?? []).filter((e) => e.custom === JOINT && !e.ask) : []);
 /** The terms a student spends here. */
@@ -113,6 +111,10 @@ export function staysOf(state, gid, D) {
 export const startOf = (state, gid, term, D) => staysOf(state, gid, D).find((x) => x.end === term)?.start ?? null;
 /** Can a student be enrolled in this term? Yes too when we do not know their years. */
 const hasTerm = (state, t) => { const span = termsOf(state); return isHere(state, t) && (!span.length || span.includes(t)); };
+/** Does a running total stand for the finished terms, so that nobody has to list them? Not for a transfer, whose earlier units are those of the first law school. */
+export const hasTotal = (s) => !isTransfer(s) && !!s.profile.credit?.units;
+/** Finished terms here with nothing in them, while no total stands for them: nobody can say then what is missing. The first term is known, except a transfer's. */
+export const notEntered = (s, D) => (!s.profile.start || hasTotal(s) ? [] : termsOf(s).filter((t) => t < D.next && !isAway(s, t) && (isTransfer(s) || t !== s.profile.start) && !effectiveTerm(s, t, D).entries.length));
 /** The second term that a yearlong course in `term` still lacks in the plan, or null. */
 export const lacksTerm = (state, gid, term, D) => { const x = staysOf(state, gid, D).find((y) => y.start === term), t = nextTermCode(term); return x && !x.end && t >= D.next && startsIn(D.group.get(gid), seasonOf(term)) && hasTerm(state, t) ? t : null; };
 /** "Fall 2027", or "Fall 2027 and Spring 2028" for a yearlong course that can start then. */

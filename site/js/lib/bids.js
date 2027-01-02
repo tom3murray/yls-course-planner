@@ -98,7 +98,7 @@ export function wayIn(o, { D, html, state, status = state?.bids?.[o.t]?.status?.
     if (clinic && o.hid && /fieldwork/i.test(o.title)) return 'You apply to the seminar, and the fieldwork comes with it.';
     if (!early) return `${unsure(o.t, today, add)}${asks ? ' The description says how to apply.' : o.en === 'open' ? '' : ' Seats are limited.'}`;
     const when = id === 'before' ? `Bidding runs ${spanOf(bid)}.` : `Bidding is open until ${dayOf(bid[1])}.`;
-    return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Seats go mostly by the rank you give a class.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
+    return `${when} ${!asks ? (o.en === 'open' ? 'Put this class on your list.' : 'Put this class on your list. Seats are limited.') : applied ? `Put it on your list and send what the description asks for. ${clinic ? 'The clinic' : 'The professor'} chooses.` : `Put it on your list. ${clinic ? 'The description says how the clinic chooses.' : 'The professor chooses.'}`}`;
   }
   const next = clinic && asks && nextChance(o, D), at = next && datesFor(next).bid, when = next && (at ? ` ${spanOf(at)}` : usually(next, 'bidding')), later = !clinic || !asks || !D?.group?.get(o.g) ? '' : next ? ` The next chance is normally bidding for ${termLabel(next)}${when && ','}${when}.` : ' Ask the clinic when it next takes students.';
   if (id === 'done') return `${stageLine(o.t, today)}${later}`;
@@ -116,7 +116,7 @@ export function seatStep(o, id, status, how = '', html) {
     const { asks, first, only } = gate(o, html); return first || only ? wayTag(o, html) : asks && ['clinic', 'permission'].includes(o.en) ? 'Ask if a place is still free' : '';
   }
   if (id === 'done' || status === 'in' || !['limited', 'permission', 'clinic'].includes(o.en)) return ''; if (id === 'unknown') return o.en === 'limited' ? '' : 'See how to apply';
-  const apply = /application/i.test(how); return o.en === 'limited' ? 'Rank it when you bid' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
+  const apply = /application/i.test(how); return o.en === 'limited' ? 'Bid for it' : /permission/i.test(how) ? `Ask for permission${apply ? ' and apply' : ''}` : apply ? 'Send an application' : 'See how to apply';
 }
 export const bidsOf = (state, term) => ({ order: {}, done: {}, status: {}, skip: {}, ...state.bids?.[term] });
 const WANTS = [['statement', /statement|short paragraph|brief paragraph|paragraph (about|of|explaining)/i], ['resume or CV', /r[eé]sum[eé]|\bC\.?V\b\.?/i], ['application', /submit (an? )?application|application materials|\binterview\b/i], ['writing sample', /writing sample/i], ['transcript', /transcript/i]];
