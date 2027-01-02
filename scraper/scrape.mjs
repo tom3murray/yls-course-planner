@@ -128,10 +128,10 @@ async function main() {
     if (!got) return fail(...(first ?? ['changed', 'this term could not be read']));
     delete held[`${t.code}-gone`];
     const { how, verdict: v } = got; let { courses } = got, isHeld = false;
-    for (const f of Object.keys(FIELDS)) for (const k of [f, f + '!', f + '=']) if (!(k in got.marks)) delete held[`${t.code}-${k}`]; // a change that went away counts from the start when it returns
+    for (const f of Object.keys(FIELDS)) for (const k of [f, f + '!', f + '=', f + '~']) if (!(k in got.marks)) delete held[`${t.code}-${k}`]; // a change that went away counts from the start when it returns
     for (const k of Object.keys(held)) if (k.startsWith(`${t.code}-blind-`) && !got.unseen.has(k)) delete held[k];
     for (const k of got.unseen) held[k] ??= { at, crns: [] }; // since when one fact of one class cannot be read
-    for (const [f, ids] of Object.entries(got.marks)) { if (got.mended.kept.includes(f.replace(/[!=]$/, ''))) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity, goesOn); else delete held[`${t.code}-${f}`]; }
+    for (const [f, ids] of Object.entries(got.marks)) { if ([...got.mended.kept, ...got.mended.few].includes(f.replace(/[!=~]$/, ''))) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity, goesOn); else delete held[`${t.code}-${f}`]; }
     if (v.verdict === 'hold' && !second(t.code, courses.filter(listed).map((c) => c.crn), v.why, v.days)) {
       const detail = `${v.why}. It will be accepted once the catalog has said the same for ${v.days === 1 ? 'a day' : `${v.days} days`}.`; isHeld = true;
       notes.push(`${t.label}: ${detail}`); log('HOLDING', t.label, detail);

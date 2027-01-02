@@ -3,7 +3,7 @@ import { goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
 import { mend as sound, ODD } from '../scripts/facts.mjs';
 import { namesOf, textOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
-import { key, tagOf, ENROLLS, EVALS } from '../scripts/labels.mjs';
+import { key, tagOf, REQS, ENROLLS, EVALS } from '../scripts/labels.mjs';
 import { numbered, alikeCourse } from '../scripts/joins.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
 
@@ -70,7 +70,7 @@ function common(rows) {
  * Fills what could not be read and doubts what changed everywhere at once. Each field is judged on its own, so one that Yale hides or
  * reformats does not stop the others. `believe(field, signature)`: true once the same mass change has been read for a week.
  * Units and professors never change for a quarter of a term's classes at once, so such a change is a new format and is not believed at all.
- * Returns {courses, notes, issues: [{field, text}], kept: [field]} (kept: fields whose stored values stand in for the whole term).
+ * Returns {courses, notes, issues: [{field, text}], kept: [field], few: [field]} (kept: fields whose stored values stand in for the whole term; few: only for some classes, which say so in `differs`).
  */
 /** Nearly every class moved by the same whole number of hours: that is another time zone, not another timetable. */
 function hours(moved, was, of) {
@@ -88,70 +88,113 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   for (const c of timed) if (slots.get(at(c)) >= 20 && slots.get(at(c)) > rows.length * 0.3) c.meets = undefined;
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
+  // So is a text cut off in the middle of a sentence or of a name. A name or a professor taken off the end is a real change.
+  for (const c of both) for (const f of ['title', 'desc', 'instructors']) { const a = clean(was(c)[f]), b = clean(c[f]); if (b && b !== a && a.startsWith(b) && (f === 'desc' ? b.length < a.length * 0.9 && /[\p{L}\p{N},]$/u.test(b) : /[\p{L}]$/u.test(b) && (/^[\p{L}]/u.test(a.slice(b.length)) || f === 'instructors' && /^ (?!and\b)[\p{L}]/u.test(a.slice(b.length))))) c[f] = was(c)[f]; }
+  const ends = both.filter((c) => { const a = clean(was(c).title), b = clean(c.title); return b && b !== a && a.startsWith(b); }); if (ends.length >= 3) for (const c of ends) c.title = was(c).title;
   for (const c of rows) { const o = !was(c) && c.title && c.title === c.title.toUpperCase() && past.get(key(c.title)); if (o) c.title = o.title; }
   for (const c of rows) { if (c.uLo === undefined || c.uLo === 0 && c.uHi > 0 || c.uLo > 20 || c.uHi > 20) c.uLo = c.uHi = undefined; else if (c.uHi === undefined && !was(c)) c.uHi = 0; }
   // New classes, and those that had nothing stored, arrive in the same doubtful format. What they say there is not believed either.
   // In a term that is filling up, people we know who now appear are no sign of a new format.
   const names = new Set([...old.values()].map((c) => clean(c.title))), usual = new Set([...old.values()].map((c) => c.uLo)), met = (f, c, share) => (f === 'uLo' && share < 0.6 && usual.has(c.uLo)) || f === 'instructors' && share < 0.6 && typeof c.instructors === 'string' && people(c.instructors).every((n) => known.has(n.toLowerCase())) || f === 'title' && !names.has(clean(c.title)) && goodTitle(c.title) && share < 0.6;
-  const doubt = (f, l) => { for (const c of l) { c[f] = undefined; if (f === 'uLo') c.uHi = undefined; } };
+  const doubt = (f, l) => { for (const c of l) { if (was(c) && c[f] !== undefined && !isBlank(c[f]) && !sameValue(f, was(c)[f], c[f])) (c.differs ??= new Set()).add(ODD[f] ?? { title: 'name', num: 'number', sec: 'number' }[f] ?? f); c[f] = undefined; if (f === 'uLo') c.uHi = undefined; } };
+  const here = new Set(rows.map((c) => c.crn)), wait = new Map(), odd_ = patterns(rows, was, [...old.values()].filter((o) => !here.has(o.crn)), L), strange = new Set(odd_.map((p) => p.f)), few = new Set(); // few: fields of which only some classes wait
+  const waits = (f, l) => { doubt(f, l); for (const c of l) wait.set(c.crn, (wait.get(c.crn) ?? new Set()).add(f)); };
+  // Classes that now have the names of others may have their other facts as well: the whole row waits. Two that trade places are believed.
+  for (const p of odd_) if (p.f === 'title') { const l = p.classes.filter((c) => was(c) && names.has(clean(c.title)) && clean(c.title) !== clean(was(c).title)); if (l.length < 3 || believe('title~', p.classes.map((c) => c.crn), p.days)) continue;
+    few.add('title'); issues.push({ field: 'title', text: `${l.length} classes now have the names of other classes, for example CRN ${l[0].crn}, from ${say('title', was(l[0]))} to ${say('title', l[0])}` }); for (const c of l) { const o = structuredClone(was(c)); delete o.differs; Object.assign(c, o, { differs: new Set(['name']) }); } for (const c of rows) if (!was(c) && names.has(clean(c.title))) c.title = undefined; }
+  // Units that go back to what the same courses had in earlier terms: the stored ones were the mistake.
+  const asBefore = (l) => { const o = l.filter((c) => past.has(key(c.title))), eq = (c, x) => x.uLo === past.get(key(c.title)).uLo; return o.length >= 5 && o.filter((c) => eq(c, c)).length >= o.length * 0.8 && o.filter((c) => eq(c, was(c))).length < o.length * 0.5; };
   for (const [f, name] of Object.entries(FIELDS)) {
     const unread = rows.filter((c) => c[f] === undefined), had = both.filter((c) => !isBlank(was(c)[f])), fresh = rows.filter((c) => !old.has(c.crn) || isBlank(was(c)[f])), lost = had.filter((c) => c[f] !== undefined && isBlank(c[f]));
     if (many(unread.length, rows.length)) { kept.add(f); issues.push({ field: f, text: `the ${name} of ${unread.length} of ${rows.length} classes could not be read` }); if (f === 'meets') doubt(f, rows); }
     if (['instructors', 'meets', 'uLo', 'enroll', 'evalType', 'reqs', 'desc', 'gradeMode', 'honors', 'num'].includes(f) && many(lost.length, had.length) && !(lost.length < had.length * 0.9 && believe(f + '!', lost.map((c) => c.crn), L.holdLong * 4))) { kept.add(f); issues.push({ field: f, text: `${lost.length} of ${had.length} classes lost their ${name}` }); doubt(f, [...lost, ...fresh.filter((c) => isBlank(c[f]))]); }
     if (['title', 'instructors', 'meets', 'uLo', 'honors'].includes(f)) {
       const moved = had.filter((c) => c[f] !== undefined && !isBlank(c[f]) && !(f === 'uLo' ? c.uLo === was(c).uLo && (c.uHi === undefined || top(c) === top(was(c))) : sameValue(f, was(c)[f], c[f])));
-      if (many(moved.length, had.length) && !(!(f === 'uLo' && moved.length > had.length * 0.6) && !(f === 'meets' && hours(moved, was, had.length)) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(f === 'uLo' ? [c.uLo, top(c)] : c[f])}`), ['instructors', 'uLo'].includes(f) ? L.holdLong * 4 : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
+      if (many(moved.length, had.length) && !(f === 'uLo' && asBefore(moved)) && !(!(f === 'uLo' && moved.length > had.length * 0.6) && !(f === 'meets' && hours(moved, was, had.length)) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(f === 'uLo' ? [c.uLo, top(c)] : c[f])}`), ['instructors', 'uLo'].includes(f) ? L.holdLong * 4 : f === 'meets' && !strange.has(f) ? L.holdShort : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
     }
   }
-  one(rows, was, past, L, (f, v, changed, ids, how, days = L.holdLong) => {
+  one(rows, was, past, L, (f, v, changed, ids, how) => {
     if (kept.has(f)) return doubt(f, changed); // the field is in doubt already
-    if (told.has(f) || believe(f + '=', ids, days)) return;
-    kept.add(f); issues.push({ field: f, text: how === 'all' ? `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${ids.length} of them did not have before` : `${ids.length} of ${rows.length} classes changed their ${FIELDS[f]} to ${JSON.stringify(typeof v === 'string' ? v.slice(0, 80) : v)} at once` }); doubt(f, changed);
+    if (told.has(f) || believe(f + '=', ids, L.holdLong)) return;
+    (how === 'few' ? few : kept).add(f); issues.push({ field: f, text: how === 'all' ? `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${ids.length} of them did not have before` : `${ids.length} of ${rows.length} classes changed their ${FIELDS[f]} to ${JSON.stringify(typeof v === 'string' ? v.slice(0, 80) : v)} at once` }); (how === 'few' ? waits : doubt)(f, changed);
   });
+  for (const { f, text, classes, days } of odd_) {
+    const mine = classes.filter((c) => c[f] !== undefined && (!was(c) || !sameValue(f, was(c)[f], c[f]) || f === 'uLo' && top(c) !== top(was(c)))), sure = believe(f + '~', classes.map((c) => c.crn), days); if (!mine.length || sure || f === 'uLo' && asBefore(mine)) continue;
+    if (!kept.has(f)) { few.add(f); issues.push({ field: f, text: `${mine.length} of ${rows.length} classes changed their ${FIELDS[f]} in one and the same way, ${text}, for example CRN ${mine[0].crn}` }); } waits(f, mine);
+  }
   const unread = new Map(); // fact -> the classes for which it could not be read, where the rest of the term could
   for (const c of rows) {
     for (const f in SIDE) c[f] ??= was(c)?.[f] ?? SIDE[f];
     const o = was(c), miss = Object.keys(FIELDS).filter((f) => c[f] === undefined);
     // What nobody could read yet is named in `odd`, and the site says "not stated" (scripts/facts.mjs). It goes as soon as the fact is read.
     // A stored fact stands in for an unreadable one for a day. After that it would be an old fact under a new date, unless the whole field is kept and dated.
-    const alone = miss.filter((f) => ODD[f] && !kept.has(f)), old_ = new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f])), gone = new Set([...new Set(alone.map((f) => ODD[f]))].filter((w) => o && !old_.has(w) && blind(c.crn, w)));
+    const alone = miss.filter((f) => ODD[f] && !kept.has(f) && !wait.get(c.crn)?.has(f)), old_ = new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f])), gone = new Set([...new Set(alone.map((f) => ODD[f]))].filter((w) => o && !old_.has(w) && blind(c.crn, w)));
     for (const w of new Set(alone.map((f) => ODD[f]))) unread.set(w, [...(unread.get(w) ?? []), c.crn]);
     const odd = [...old_, ...gone]; delete c.odd; if (odd.length) c.odd = odd;
     for (const f of miss) c[f] = (gone.has(ODD[f]) ? undefined : o?.[f]) ?? (f === 'status' ? 2 : structuredClone(EMPTY[f])); // the public list shows published classes only
+    if (c.differs) c.differs = [...c.differs]; // what the catalog says now, and we do not repeat: the page of the class says so
     const m = sound(c); if (!m.row) { notes.push(`CRN ${c.crn}: ${m.aside}; ${o ? 'kept the stored row' : 'skipped'}`); if (o) out.push(structuredClone(o)); continue; }
-    out.push(m.row); const l = [...new Set(miss.filter((f) => !kept.has(f)).map((f) => FIELDS[f]))]; if (l.length) notes.push(`CRN ${c.crn}: ${l.join(', ')} not readable; ${odd.length ? 'not stated on the site' : 'kept the stored value'}`);
+    out.push(m.row); const l = [...new Set(miss.filter((f) => !kept.has(f) && !wait.get(c.crn)?.has(f)).map((f) => FIELDS[f]))]; if (l.length) notes.push(`CRN ${c.crn}: ${l.join(', ')} not readable; ${odd.length ? 'not stated on the site' : 'kept the stored value'}`);
   }
   for (const [w, l] of unread) issues.push({ field: w, text: `the ${w} of ${l.length} of ${rows.length} classes could not be read: CRN ${l.slice(0, 5).join(', ')}${l.length > 5 ? ' and others' : ''}` });
-  return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept] };
+  return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept], few: [...few] };
 }
 /**
  * Classes never all have one enrollment type, exam type, grading, size or requirement. When they seem to, a default stands in for what the
  * catalog did not fill in. Compared with the stored class or, for a new one, the same course in an earlier term.
  */
-const MIXED = ['enroll', 'evalType', 'gradeMode', 'honors', 'cap', 'reqs'], USED = { enroll: (x) => ENROLLS.some(([w]) => key(w) === key(x)), evalType: (x) => EVALS.some((l) => l.some((w) => key(w) === key(x))), reqs: (x) => !!tagOf(x) }, UNREAD = { evalType: 'Could not be read', reqs: 'Requirements could not be read' };
+const TAGS = new Set(REQS.map(([, t]) => t)), MIXED = ['enroll', 'evalType', 'gradeMode', 'honors', 'cap', 'reqs'], USED = { enroll: (x) => ENROLLS.some(([w]) => key(w) === key(x)), evalType: (x) => EVALS.some((l) => l.some((w) => key(w) === key(x))), reqs: (x) => TAGS.has(x) }, UNREAD = { evalType: 'Could not be read', reqs: 'Requirements could not be read' };
 function one(rows, was, past, L, found) {
   if (rows.length < L.smallTerm) return;
   for (const f of MIXED) {
-    const vals = (c) => (f === 'reqs' ? c?.reqs ?? [] : isBlank(c?.[f]) ? [] : [c[f]]).filter((v) => v !== UNREAD[f]), n = new Map(); for (const c of rows) for (const v of new Set(vals(c))) n.set(v, (n.get(v) ?? 0) + 1);
+    const vals = (c) => (f === 'reqs' ? (c?.reqs ?? []).map((x) => tagOf(x) ?? x) : isBlank(c?.[f]) ? [] : [c[f]]).filter((v) => v !== UNREAD[f]), n = new Map(); for (const c of rows) for (const v of new Set(vals(c))) n.set(v, (n.get(v) ?? 0) + 1);
     const before = (c) => (vals(was(c)).length || f === 'reqs' && was(c)?.reqs ? was(c) : past.get(key(c.title))), stored = rows.filter((c) => was(c) && before(c) === was(c)), used = new Set(stored.flatMap((c) => vals(was(c))));
     for (const [v, k] of n) {
       const all = k >= rows.length * 0.98, other = (c) => { const o = before(c); return o && !vals(o).includes(v); }, mine = (c) => vals(c).includes(v);
       const changed = rows.filter((c) => mine(c) && other(c)), turned = stored.filter((c) => mine(c) && other(c) && vals(was(c)).every((x) => USED[f]?.(x) ?? true)); // a part of the classes: only those we know, and only a word in use, since a new one is judged by its meaning. The way back from a strange word is open
       if (all && changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn), 'all'); break; }
       if (used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, [...turned, ...rows.filter((c) => !was(c) && mine(c))], turned.map((c) => c.crn), 'part'); break; }
+      if (f === 'reqs' && !used.has(v) && turned.length >= L.fewest && turned.length > stored.length * L.shareFall) { found(f, v, turned, turned.map((c) => c.crn), 'part'); break; } // a new label on so many classes at once
       if (used.has(v) && turned.length >= L.same) { found(f, v, turned, turned.map((c) => c.crn), 'few'); break; }
     }
   }
-  // Units that grow threefold, to more than any class had, are a slipped decimal point, even in one class.
-  const most = (c) => Math.max(c?.uLo ?? 0, c?.uHi ?? 0), top_ = Math.max(...rows.map((c) => most(was(c)))), leap = rows.filter((c) => was(c)?.uLo > 0 && c.uLo !== undefined && most(c) > top_ && (most(c) >= 3 * most(was(c)) || c.uLo >= 3 * was(c).uLo));
-  const none = rows.filter((c) => was(c)?.uLo > 0 && c.uLo === 0); if (none.length >= 2) found('uLo', 0, none, none.map((c) => c.crn), 'few', L.holdLong * 4);
-  if (leap.length) found('uLo', most(leap[0]), leap, leap.map((c) => c.crn), 'few', L.holdLong * 4);
-  // The same hours, text, name or title in place of several different ones, even if only a few classes have it. It cannot be true of a text; the rest may be.
-  for (const [f, least, days] of [['meets', L.same, L.holdLong], ['desc', 3, L.holdLong * 4], ['title', 4, L.holdLong * 4], ['instructors', 4, L.holdLong]]) {
-    const say = (c) => (f === 'meets' ? [...new Set((c.meets ?? []).map((m) => `${m.start} to ${m.end}`))].sort().join(', ') : clean(c[f])), to = new Map();
-    for (const c of rows) { const o = was(c), a = o && o[f] && say(o), b = c[f] !== undefined && say(c); if (a && b && a !== b && !(f === 'desc' && noText(b))) to.set(b, [...(to.get(b) ?? []), [c, a]]); }
-    for (const [v, l] of to) if (l.length >= least && new Set(l.map(([, a]) => a)).size >= 3) { found(f, v, [...l.map(([c]) => c), ...rows.filter((c) => f !== 'meets' && !was(c) && c[f] !== undefined && say(c) === v)], l.map(([c]) => c.crn), 'few', days); break; }
+}
+
+const KEEP = { meets: 4, instructors: 4, uLo: 4, desc: 3, title: 3 }; // from this many classes on, one pattern is no accident
+/**
+ * Changes that follow one pattern in several classes of one read: a fault does that, and a registrar does not. Each value may look right.
+ * The same new value in place of different ones, the same step (an hour, a day, a unit), the same thing added, or values that traded places.
+ * Different changes in different classes are believed at once. -> [{f, text, classes, days}]
+ */
+function patterns(rows, was, gone, L) {
+  if (rows.length < L.smallTerm) return [];
+  const out = [], min = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], slot = (m) => `${m.day} ${m.start.slice(0, 5)} to ${m.end.slice(0, 5)}`, known = rows.filter(was), now = new Map(rows.map((c) => [c.crn, c]));
+  const same = (l) => (l.length && l.every((x) => x === l[0]) ? l[0] : null), whole = (f, c) => (f === 'meets' ? c.meets.map(slot).sort().join(', ') : f === 'uLo' ? `${c.uLo} to ${top(c)}` : clean(c[f]));
+  for (const [f, least] of Object.entries(KEEP)) {
+    const groups = new Map(), put = (k, c, old) => groups.set(k, [...(groups.get(k) ?? []), [c, old]]), ok = (c) => c?.[f] !== undefined && !isBlank(c[f]) && !(f === 'desc' && noText(c[f]));
+    const moved = known.filter((c) => ok(c) && whole(f, c) !== whole(f, was(c)) && !sameValue(f, was(c)[f], c[f])), holders = new Map(); for (const o of known.map(was).concat(gone)) if (ok(o)) holders.set(whole(f, o), [...(holders.get(whole(f, o)) ?? []), o]);
+    for (const c of moved) {
+      const o = was(c), none = !ok(o), a = none ? null : whole(f, o), b = whole(f, c); // null: had none before, and only joins what others show
+      if (f === 'meets') {
+        const A = [...o.meets].sort((x, y) => slot(x).localeCompare(slot(y))), B = [...c.meets].sort((x, y) => slot(x).localeCompare(slot(y))), hrs = (l) => [...new Set(l.map((m) => slot(m).replace(/^\w+ /, '')))].sort().join(', ');
+        if (!none && hrs(A) !== hrs(B)) put(`to ${hrs(B)}`, c, hrs(A));
+        if (!none && A.length === B.length) { const d = same(A.flatMap((m, i) => (m.day === B[i].day ? [min(B[i].start) - min(m.start), min(B[i].end) - min(m.end)] : [NaN]))); if (d && d % 60 === 0) put(`by ${d / 60} hour${Math.abs(d) > 60 ? 's' : ''}`, c, a + d + c.crn); }
+        const k = same(c.meets.map((m) => m.day).length === o.meets.length ? o.meets.map((m, i) => (c.meets[i].start === m.start ? (DAYS.indexOf(c.meets[i].day) - DAYS.indexOf(m.day) + 7) % 7 : NaN)) : []); if (k && o.meets.length) put(`by ${k} day${k > 1 ? 's' : ''}`, c, a + c.crn);
+        const had = new Set(o.meets.map(slot)), more = c.meets.map(slot).filter((x) => !had.has(x)); if (more.length && more.length === c.meets.length - o.meets.length) put(`by adding ${more.join(', ')}`, c, none ? null : a + c.crn);
+        if (!none && !more.length && c.meets.length < o.meets.length) put('by losing some of their meetings', c, a + c.crn);
+      } else if (none) ; else if (f === 'uLo') { const d = c.uLo - o.uLo; put(d ? `by ${d}` : 'at the upper end', c, a + c.crn); } else put(`to "${b.slice(0, 80)}"`, c, a);
+      if (f === 'instructors' && !none) { const had = people(o[f]), more = people(c[f]).filter((n) => !had.includes(n)); if (more.length && had.every((n) => people(c[f]).includes(n))) put(`by adding ${more.join(', ')}`, c, a + c.crn); }
+      const from = holders.get(b); if (f !== 'uLo' && from?.length && from[f === 'desc' ? 'some' : 'every']((x) => { const n = now.get(x.crn); return x.crn !== c.crn && (!n || !ok(n) || whole(f, n) !== b); })) put('to what other classes had', c, b);
+    }
+    const hit = new Map(); let text = ''; // a text that several different classes now share is wrong whatever else happens
+    for (const [k, l] of groups) if (l.filter(([, o]) => o !== null).length >= least && new Set(l.map(([, o]) => o)).size >= Math.min(3, least)) { text ||= k; for (const [c] of l) hit.set(c.crn, c); }
+    if (f === 'uLo') { // a slipped decimal point, and units that fall to nothing
+      const most = (c) => Math.max(c?.uLo ?? 0, c?.uHi ?? 0), limit = Math.max(...known.map((c) => most(was(c)))), paid = known.filter((c) => was(c).uLo > 0 && c.uLo !== undefined), none = paid.filter((c) => c.uLo === 0);
+      for (const c of paid) if (most(c) > limit && (most(c) >= 3 * most(was(c)) || c.uLo >= 3 * was(c).uLo) || none.length >= 2 && c.uLo === 0) { text ||= `to ${most(c)}`; hit.set(c.crn, c); }
+    }
+    if (hit.size) { const l = [...hit.values()], v = f === 'desc' || f === 'title' ? clean(l[0][f]) : null; out.push({ f, text, classes: v && l.every((c) => clean(c[f]) === v) ? [...l, ...rows.filter((c) => !was(c) && clean(c[f]) === v)] : l, days: f === 'uLo' || f === 'desc' || f === 'title' ? L.holdLong * 4 : L.holdLong }); }
   }
+  return out;
 }
 
 const EXAM = { kind: ['kinds', (e) => !e.kind], desc: ['descriptions', (e) => !e.desc], start: ['dates', (e) => !(e.start > '2000')], end: ['last days', (e, was) => was && !(e.end > e.start) && was.end > was.start && e.start === was.start], time: ['times', (e) => !realTime(e.time)], endTime: ['end times', () => false], hours: ['lengths', (e) => !(+e.hours)] };
@@ -224,7 +267,7 @@ export function judge(prev, courses, L, { over = false, others = [], short = nul
     const blind = (w) => b.filter((c) => c.odd?.includes(w)).length; for (const w of ['units', 'time']) if (blind(w) >= L.fewest && blind(w) > b.length * L.shareFall) return no(`a new term, and the ${w} of ${blind(w)} of ${b.length} classes could not be read`);
     const ran = new Map(others.flatMap((o) => o.courses.map((c) => [clean(c.title), c]))), again = b.filter((c) => ran.has(clean(c.title))), same = again.filter((c) => c.uLo === ran.get(clean(c.title)).uLo).length;
     const who = new Set(b.flatMap((c) => people(c.instructors))), met = new Set(others.flatMap((o) => o.courses.flatMap((c) => people(c.instructors)))), seen = [...who].filter((n) => met.has(n)).length;
-    if (again.length >= L.smallTerm && same < again.length * 0.5) return hold(L.holdLong, `a new term in which ${again.length - same} of ${again.length} courses have other units than before`);
+    if (again.length >= L.smallTerm / 2 && same < again.length * 0.5) return hold(L.holdLong, `a new term in which ${again.length - same} of ${again.length} courses have other units than before`);
     if (who.size >= L.smallTerm && others.length >= 3 && seen < who.size * 0.2) return hold(L.holdLong, `a new term in which only ${seen} of ${who.size} professors have taught before`);
     return short ? hold(L.holdLong, short) : { verdict: 'ok' };
   }
