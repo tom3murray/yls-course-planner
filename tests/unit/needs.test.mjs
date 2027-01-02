@@ -85,7 +85,7 @@ test('a repeat on purpose stays, and so does work that is taken again', () => {
 test('a 2L with a first clinic, the last semester, and finished terms that are missing', onDay('2027-01-01', () => {
   const two = make(['admin'], { profile: L2, plan: { 202601: [{ g: 'crim' }, { g: 'admin' }], 202603: [{ g: 'ethics' }], [X]: [{ g: null, custom: 'Externship fieldwork', kind: 'field', u: 2 }] } });
   assert.match(line(two), /^You still need cross-cultural competency \(a course on working across cultures\), due with your first externship this term\. Finish one of your two papers by August 1, 2027\. Your degree also needs 6 units of hands-on \(experiential\) work\.$/);
-  assert.equal(line(make([], { profile: L2 })), 'To see what you still need, add what you took in your finished terms.');
+  assert.equal(line(make([], { profile: L2 })), 'To see what you still need, add your classes so far.');
   const last = { start: '202403', grad: '202701', joint: false }, done = { crim: true, pr: true, ccc: true, saw: true, sp: true, exp: 6, asOf: X }, at = (credit, picks) => make(picks, { profile: { ...last, credit } });
   assert.match(line(at({ ...done, units: 75, graded: 51 }, ['admin'])), /^To graduate this term you still need 4 more units\.$/);
   assert.match(line(at({ ...done, units: 60, graded: 51 }, ['admin'])), /^To graduate this term you still need 19 more units.*\. That is more than fits under the 16-unit limit\. See My plan$/);

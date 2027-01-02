@@ -53,7 +53,7 @@ const soon = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function mount(el, { D, store, params }) {
   let g = D.group.get(params[0]); const back = backLink('#/courses', 'All courses');
   if (!g) {
-    await loadOld(D, [params[0]]); const old = D.old?.get(params[0]), past = D.past?.off.filter((o) => o.g === params[0]) ?? [];
+    await loadOld(D, [params[0]]); const id = D.past?.groups.find((x) => x.aliases?.includes(params[0]))?.id ?? params[0], old = D.old?.get(id), past = D.past?.off.filter((o) => o.g === id) ?? [];
     el.append(h('div.page.course', back, h('h1', old?.title ?? 'Course not found'), old ? [h('p', past.length ? `This course last ran in ${termLabel(past.at(-1).t)}. ` : `This site covers ${D.past ? termLabel(D.goesBack) : D.terms[0].label} on, and this course was last listed before that. `, h('a', { href: '#/courses' }, 'See the course list'), '.'), past.length > 0 && pastList(past)] : h('p', 'This course is not in the recent catalog. It may have been renamed.'))); return;
   }
   if (/fieldwork/i.test(g.title)) g = halfOf(g.id, D) ?? g; // a clinic has one page, its seminar with the fieldwork
@@ -107,7 +107,7 @@ export async function mount(el, { D, store, params }) {
     mountIn(usual, honorsTerm([most.text, countsLine(g, D), !listed.length && rulesLine(latest, g, D, texts && howIn(texts[latest.crn])), texts && timeLine(textsOf(latest, texts, D))].filter(Boolean).join(' '))); // the rules of a listed class stand with its button
   };
   const planBtn = planButton(g, ctx, listed.length ? '' : '.primary', 'Change my plan'), planSays = h('p.course-planned');
-  const paint = () => { planBtn.hidden = tracksOf(g, D).length > 0 && !planWords(g.id, ctx); /* it is given under other names now */ ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };
+  const paint = () => { planBtn.hidden = !listed.length && tracksOf(g, D).length > 0 && !planWords(g.id, ctx); /* it is given under other names now */ ways.textContent = sameWay() ? way(listed[0]) : ''; ways.hidden = !ways.textContent; for (const s of secs) s.paint(); planBtn.refresh(); if (!listed.length) planBtn.classList.toggle('primary', !planWords(g.id, ctx)); planSays.textContent = planWords(g.id, ctx).replace(/^On your .*? schedule(, )?/, '').replace(/^in/, 'In') || (listed.length ? '' : clinicRule([g.id, halfOf(g.id, D)?.id].filter(Boolean), null, store.get(), D).replace(/.$/, '$&.')); };
 
   const again = () => { drawWhen(); paint(); }; addEventListener('evals-changed', again);
   drawWhen(); sized.then(again); loadDesc(latest.t).then((m) => { texts = m; again(); }, () => { texts = {}; again(); });

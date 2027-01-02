@@ -183,7 +183,7 @@
   "In my plan",
   "Its exam is at the same time as the one for {}",
   "Largest classes first",
-  "Last ran in {}",
+  "Last listed in {}",
   "List of classes",
   "Makes {} units, over the maximum of {}",
   "My classes, then {}",
@@ -1069,11 +1069,9 @@
  "not seen by the test: lib/store.js": [
   "Credit from your other degree",
   "Electives, not chosen yet",
-  "It is back in {} and {} of My plan.",
   "Its second term, {}, is in My plan.",
   "The second term of {}, {}, left My plan too.",
-  "{} is back in {} of My plan.",
-  "{} of its courses are back in later terms of My plan.",
+  "{}What you had planned for {} is back in My plan.",
   "you are at another law school in {}",
   "you are away in {}",
   "you start in {}"

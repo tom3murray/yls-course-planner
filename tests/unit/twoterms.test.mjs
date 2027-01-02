@@ -21,7 +21,7 @@ test('every way off the schedule: one class for another, the other schedule, "No
   store.update('schedule', (s) => setResult(s, D, o, 'out')); assert.deepEqual([at(SEM), at(FLD)], [[], []]); store.update('schedule', (s) => setResult(s, D, o, null)); assert.deepEqual([at(SEM), at(FLD)], [[F7], [F7]]);
 });
 test('one that was planned for later moves to next semester with both terms, and returns to both', () => {
-  for (const [a, b] of [[S8, F8], [F7, S8]]) { start({ [a]: [{ g: MEDIA, tag: 'exp' }], [b]: [{ g: MEDIA, tag: 'exp' }] }); set([crn(MEDIA)]); assert.deepEqual(at(MEDIA), [F7]); assert.equal(store.get().plan[F7].find((e) => e.g === MEDIA).tag, 'exp'); const back = set([]); assert.deepEqual(at(MEDIA), [a, b]); assert.match(back.also, /It is back in .* and .* of My plan/); }
+  for (const [a, b] of [[S8, F8], [F7, S8]]) { start({ [a]: [{ g: MEDIA, tag: 'exp' }], [b]: [{ g: MEDIA, tag: 'exp' }] }); set([crn(MEDIA)]); assert.deepEqual(at(MEDIA), [F7]); assert.equal(store.get().plan[F7].find((e) => e.g === MEDIA).tag, 'exp'); const back = set([]); assert.deepEqual(at(MEDIA), [a, b]); assert.match(back.also, /^What you had planned for .* and .* is back in My plan\.$/); }
 });
 test('a half that was taken stays, a term outside the plan is never filled, and the units of both terms still add up', () => {
   const ELL = 'employment-and-labor-law'; start({ 202603: [{ g: ELL }] }); set([crn(ELL)]); assert.deepEqual(at(ELL), [], 'this is its second term'); set([]); assert.ok(store.get().plan['202603'].some((e) => e.g === ELL));

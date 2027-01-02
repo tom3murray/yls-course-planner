@@ -34,13 +34,13 @@ function side(s, on, D, older, seen, name) { // seen: its first listing here, al
   return { season: s, ran, of, level, terms, missed: l.length - 1 - l.findLastIndex((t) => on.includes(t)), first: start ? first : '', ...(start && name && { named: true }), cut: start && of < win.length, whole, last: on.filter((t) => seasonOf(t) === s).at(-1) ?? '' };
 }
 /** {fall, spring, regular, season, last}. fall and spring: {ran, of, level, terms, first, last}. level: 'every', 'most', 'some', 'past' (not in the last two), 'new' (one chance so far, or none), 'none'.
- *  gone: no class in the last four school years. Such courses stand under one last heading in the lists, out of every count.
+ *  gone: not listed in the last four school years. Such courses stand under one last heading in the lists, out of every count.
  *  regular: every or most falls, or springs, or in at least 3 of the last 4 school years, whichever semester it was. season: when to plan it, 'fall', 'spring' or 'either'. indexCore() stores it on each course. */
 export function makeRecord(g, D) {
   const name = named(g, D), old = g.since ?? D.group?.get(g.was)?.since, all = recordOf(g, D), seen = all.map((o) => o.t).sort()[0], on = [...new Set(all.filter(held).map((o) => o.t))].sort(), fall = side('fall', on, D, old, seen, name), spring = side('spring', on, D, old, seen, name), [f, s] = [fall, spring].map(share);
   const better = f - s >= 0.5 || (f && !s) ? 'fall' : s - f >= 0.5 || (s && !f) ? 'spring' : f || s || !on.length ? 'either' : seasonOf(on.at(-1));
-  const last = on.at(-1) ?? '', years = [...new Set(covered(D).map(yearOf))].slice(-YEARS) /* the last school years */, gone = last !== '' && last < (covered(D).slice(-YEARS * 2)[0] ?? '');
-  return { fall, spring, gone, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)) || years.filter((y) => on.some((t) => yearOf(t) === y)).length >= YEARS - 1, season: g.yl?.from ?? better, last };
+  const last = on.at(-1) ?? '', years = [...new Set(covered(D).map(yearOf))].slice(-YEARS) /* the last school years */, listed = all.map((o) => o.t).sort().at(-1) ?? '', gone = listed !== '' && listed < (covered(D).slice(-YEARS * 2)[0] ?? '');
+  return { fall, spring, gone, regular: [fall, spring].some((r) => ['every', 'most'].includes(r.level)) || years.filter((y) => on.some((t) => yearOf(t) === y)).length >= YEARS - 1, season: g.yl?.from ?? better, last, listed };
 }
 export const record = (g, D) => g.record ?? makeRecord(g, D);
 /** Did it run in this season in one of its last two chances? Then it can be planned for it. */
@@ -62,7 +62,7 @@ export function counted(r) {
 export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level) && r.ran < r.of ? `: ${andList(r.terms.map((t) => t.slice(0, 4)))}` : '');
 /** A course that began lately, and no term of season s since. Where such a term was there and its list is missing, nobody can say more than what is on record. */
 export const noneSince = (x, s, D) => `No ${s}${nextTermCode(x[OTHER[s]].first || x.last) < (covered(D).at(-1) ?? '') ? ' on record' : ''} ${began(x[s])}`;
-const gone = (x) => (x.last ? `Last ran in ${termLabel(x.last)}` : 'No class on record');
+const gone = (x) => (x.listed ? `Last listed in ${termLabel(x.listed)}` : 'No class on record');
 /** What `regular` means, and its opposite, as headings and filters say it. Never "years": a course that ran each year, now in fall and now in spring, is not regular. */
 export const MOSTLY = 'Ran every or most years', RARELY = 'Ran less often, or newly listed';
 /** Beside a season that is counted, the one chance of the other: "Ran in the one fall since first listed here". */

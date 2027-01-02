@@ -188,7 +188,7 @@ function report(s, none, ctx) {
     const way = wayOf(o, { D, state }); if (way?.text === 'Limited seats') few.push(name(o)); const says = [way && way.text !== 'Limited seats' && way.text, ...against.filter((y) => ['taken', 'two', 'pre', 'noexp', 'yl', 'nodrop', 'pair', 'far'].includes(y.k)).map((y) => y.text)].filter(Boolean); if (says.length) by.set(name(o), [...new Set([...(by.get(name(o)) ?? []), ...says])]);
   }
   if (few.length) notes.push(`Limited seats: ${list([...new Set(few)])}.`); notes.push(...whole, ...[...by].map(([t, l]) => `${t}: ${l.join('. ')}.`));
-  return { crns, courses: courses(l), free: free(l), units: s.units, upTo: s.units + withUnits(os, ctx.state.plan?.[D.next]).reduce((k, x) => k + Math.max(0, (x.u2 ?? 0) - x.u), 0), other: ctx.other, sure: s.sure, days: freeDays(os), meets: forDegree(os, state, D), none, notes: [...new Set(notes)].filter(Boolean) };
+  return { crns, courses: courses(l), free: free(l), units: s.units, upTo: Math.max(s.units, Math.min(RULES.max, s.units + withUnits(os, ctx.state.plan?.[D.next]).reduce((k, x) => k + Math.max(0, (x.u2 ?? 0) - x.u), 0))), other: ctx.other, sure: s.sure, days: freeDays(os), meets: forDegree(os, state, D), none, notes: [...new Set(notes)].filter(Boolean) };
 }
 
 /** Two kept classes that cannot both stay: {a, b}, or null. */

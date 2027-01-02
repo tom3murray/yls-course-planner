@@ -1,5 +1,5 @@
 // The student's own data, only in this browser. Every change goes through update().
-import { clock, inMap, nextTermCode, seasonOf, termLabel } from './format.js';
+import { andList, clock, inMap, nextTermCode, seasonOf, termLabel } from './format.js';
 import { termOver } from './dates.js';
 import { assignTones } from './tones.js';
 export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
@@ -86,7 +86,7 @@ export function scheduled(s, t, D, plan = s.plan[t] ?? [], past, picks = picksOf
 const FIRST = '202701'; // the first term this site planned: what a saved plan holds for an earlier one was entered as taken
 /** Which schedule was enrolled in: the one with the most marks In, else the open one, else the only one with classes. */
 const enrolled = (s, t) => { const x = s.sched[t], m = s.bids[t]?.status ?? {}, got = (i) => x.list[i].picks.filter((c) => m[c] === 'in').length, best = x.list.reduce((a, _, i) => (got(i) > got(a) ? i : a), x.active), full = x.list.flatMap((l, i) => (l.picks.length ? [i] : [])); return x.list[best].picks.length || !full.length ? best : full[0]; };
-/** Does the school assign this course in the first term that is term t? By the tag that the catalog gave it then. Where no class of that term carries it, nothing speaks against the course. */
+/** Did the school assign this course in first term t? By the catalog's tag. No tag in that term: nothing against it. */
 const assigned = (e, t, D) => { const l = (D.byTerm?.get(t) ?? []).filter((o) => o.req?.includes('first')); return !!e.g && (!l.length || l.some((o) => isSame(o.g, e.g, D))); };
 /** A term that is over, {took, ask}: docs/ARCHITECTURE.md, “Not confirmed”. */
 export function sorted(s, t, D, plan = s.plan[t] ?? []) {
@@ -148,7 +148,7 @@ const halfOf = (g, { u, ...e }) => { const all = cat.group.get(g).yl.u; return {
 export const onNext = (s) => new Map(!cat || isAway(s, cat.next) || ahead(s, cat.next) ? [] : picksOf(cat.next, undefined, s).map((c) => cat.offering.get(`${cat.next}-${c}`)).filter((o) => o && (o.yl ? twoOf(o.g) : !AGAIN.test(o.title))).map((o) => [o.g, o.crn]));
 export const laterOf = (s) => new Map(!cat ? [] : Object.keys(s.plan).filter((t) => t > cat.next).sort().reverse().flatMap((t) => s.plan[t].filter((e) => e.g).map((e) => [gidOf(e.g), t]))); // the first of several
 export function once(s, was, later, what) {
-  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), back = []; let also;
+  if (!cat || ahead(s, cat.next) || what === 'renamed courses') return; const t = cat.next, now = onNext(s), end = nextTermCode(t), mine = what === 'plan', stays = termsOf(s).includes(end) && !isAway(s, end), back = new Set(), gone = new Map(); let also;
   for (const [g, crn] of now) {
     const two = twoOf(g); if (was.has(g) || (two ? mine : !later.has(g))) continue; let from = null, kept = (two && (s.plan[t] ?? []).find((e) => e.g && gidOf(e.g) === g)) || {};
     for (const x of Object.keys(s.plan).filter((x) => x > t).sort()) s.plan[x] = s.plan[x].filter((e) => { if (gidOf(e.g) !== g) return true; if (!from) { from = x; kept = e; } return false; });
@@ -156,19 +156,20 @@ export function once(s, was, later, what) {
     e ? Object.assign(e, { ...own, ...e, from }) : l.push({ ...own, g, crn, live: 1, from });
   }
   for (const g of was.keys()) {
-    if (twoOf(g) && !now.has(g) && !mine) for (const { plan: p } of s.plans.list) { if (p?.[nextTermCode(end)]?.some((e) => gidOf(e.g) === g)) continue; const l = p?.[end], x = l?.filter((e) => gidOf(e.g) !== g); if (x && x.length < l.length) { p[end] = x; if (p === s.plan) also = `The second term of ${cat.group.get(g).title}, ${termLabel(end)}, left My plan too.`; } }
+    if (twoOf(g) && !now.has(g) && !mine) for (const { plan: p } of s.plans.list) { if (p?.[nextTermCode(end)]?.some((e) => gidOf(e.g) === g)) continue; const l = p?.[end], x = l?.filter((e) => gidOf(e.g) !== g); if (x && x.length < l.length) { p[end] = x; if (p === s.plan) gone.set(g, cat.group.get(g).title.replace(/:? (Seminar|Fieldwork)$/, '')); } }
     const i = now.has(g) ? -1 : (s.plan[t] ?? []).findIndex((e) => e.from && e.g && gidOf(e.g) === g); if (i < 0) continue;
     const [{ from, crn, live, ...own }] = s.plan[t].splice(i, 1); if (!s.plan[t].length) delete s.plan[t];
-    if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); also = `It is back in ${termLabel(from)} and ${termLabel(e)} of My plan.`; } else { back.push(g); also = back.length > 1 ? `${back.length} of its courses are back in later terms of My plan.` : `${cat.group.get(g)?.title ?? 'It'} is back in ${termLabel(from)} of My plan.`; } }
+    if (!mine && from > t && !laterOf(s).has(g)) { (s.plan[from] ??= []).push(own); if (twoOf(g)) { const e = nextTermCode(from); (s.plan[e] ??= []).push(halfOf(g, own)); back.add(e); } back.add(from); gone.delete(g); }
   }
+  if (gone.size) also = `The second term of ${andList([...new Set(gone.values())].sort())}, ${termLabel(end)}, left My plan too.`; if (back.size) also = `${also ? also + ' ' : ''}What you had planned for ${andList([...back].sort().map(termLabel))} is back in My plan.`;
   return also;
 }
 // The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
-/** An entry with the professor hoped for under the newest spelling. What a student typed in themselves stays as it is. */
+/** An entry with its professor's newest spelling. What a student typed stays. */
 const spelled = (e, named) => { const prof = e?.g && named(e.prof); return prof ? { ...e, prof } : e; };
 /** The entries of one term. Two classes stay two, but none comes twice. */
 export const renamed = (l, to, named = () => null) => { l = l.map((e) => spelled(e, named)); const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e, i) => !moved.has(e) || (!all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn)) && !(e.crn && all.slice(0, i).some((x) => x.g === e.g && x.crn === e.crn)))); };
-/** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. named(name): a professor's newest spelling. leave(t): a term that stays as it is. Returns whether anything changed. */
+/** Also for a copy from elsewhere (lib/copied.js). now(id): today's id. named(name): the newest spelling. leave(t): a term that stays. Returns whether anything changed. */
 export function follow(s, now, leave = () => false, named = () => null) {
   let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; }, call = (x) => { const y = named(x); return y && y !== x ? (n++, y) : null; };
   for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const o of [x.g, x.other]) for (const c in o ?? {}) o[c] = to(o[c]) ?? o[c];
@@ -256,7 +257,7 @@ export function takeBack(was, now, cur) { // was -> now is the change; cur is wh
 }
 /** The terms that a change touched and that were recorded since, which undo leaves. */
 export const settledSince = (was, now, cur) => Object.keys(cur.sched).filter((t) => cur.sched[t].done && !now.sched[t]?.done && (!same(was.sched[t], now.sched[t]) || !same(was.bids[t], now.bids[t]) || !same(was.plans.list.map((p) => p.plan?.[t]), now.plans.list.map((p) => p.plan?.[t]))));
-/** Undo keeps the record of a finished term the same in every version: one it brings back, and one made since. */
+/** Undo keeps the record of a finished term the same in every version. */
 function records(was, now, cur, go) {
   const on = (x) => x.plans.list[x.plans.active].plan ?? {}, has = (x, p) => x.plans.list.some((y) => y.id === p.id), in_ = (l, e) => l.some((y) => idOf(y) === idOf(e)), over = Object.keys(cur.sched).filter((t) => cur.sched[t].done && !(cat && ahead(cur, t)));
   for (const t of over) {
@@ -288,7 +289,7 @@ function rewrites(was, now, but) {
 }
 const ended = (text) => Object.values(JSON.parse(text).sched).filter((x) => x.done).length;
 // update('what', (s) => { mutate s }) returns undo.
-/** A class marked In that was taken off the open schedule, while another schedule still has it: `off` keeps that, and the term asks about it when it is over. Back on the open schedule, it is as before. */
+/** `off`: a class marked In that only a schedule not open has. The term asks about it when over. */
 function dropped(was, s) {
   for (const [t, x] of Object.entries(s.sched)) {
     const o = was.sched?.[t], on = x.list[x.active].picks, m = s.bids[t]?.status ?? {}; if (x.done || !o) continue;
