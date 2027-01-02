@@ -38,4 +38,11 @@ export default {
     await nav(p, 'plan'); await p.locator('[data-term="202703"] .plan-card').click(); await p.locator('dialog[open]').getByRole('button', { name: /^Remove/ }).click(); assert.match(await toast.innerText(), /Removed Worker.*from my schedule, and its second term, Fall 2027, from your plan/); assert.equal(await later(), 0); assert.equal((await stateOf(p)).sched[T].list[0].picks.length, 1);
     await toast.getByRole('button', { name: 'Undo' }).click(); assert.equal(await later(), 2); assert.equal((await stateOf(p)).sched[T].list[0].picks.length, 3); assert.deepEqual(s.problems, []); await s.close();
   },
+  async 'a clinic taken off loses its confirmed seat, and a deleted schedule leaves its waitlisted class beside the other one'(t) {
+    const both = [crn(SEM), crn(FLD)], ev = crn('evidence'), list = [{ name: 'A', picks: [...both], open: true }, { name: 'B', picks: [ev], open: true }, { name: 'C', picks: [] }], s = await t.open({ width: 1440, height: 900, state: me({}, { sched: { [T]: { active: 0, list } }, bids: { [T]: { status: { [both[0]]: 'in', [both[1]]: 'in', [ev]: 'wait' } } } }) }), p = s.page, status = async () => (await stateOf(p)).bids[T].status;
+    await s.goto('next'); await p.getByRole('searchbox').fill('worker immigrant'); await p.getByRole('button', { name: 'Remove Worker and Immigrant Rights Advocacy Clinic from Schedule A' }).click(); await p.locator('.toast', { hasText: 'removed, seminar and fieldwork' }).waitFor(); assert.deepEqual(await status(), { [ev]: 'wait' });
+    await p.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.equal((await status())[both[0]], 'in');
+    await s.goto(''); await p.getByRole('button', { name: /^Schedule B/ }).first().click(); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('button', { name: 'Delete Schedule B' }).click(); await p.locator('.toast', { hasText: 'Schedule B deleted' }).waitFor();
+    const x = await stateOf(p); assert.deepEqual(x.sched[T].list[0].out, [ev]); assert.equal(x.bids[T].status[ev], 'wait'); await p.getByRole('button', { name: /^Put .*back|Put back/ }).first().waitFor(); assert.deepEqual(s.problems, []); await s.close();
+  },
 };

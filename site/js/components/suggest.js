@@ -73,7 +73,7 @@ export async function openScheduleBuilder({ D, store }) {
   const label = (i) => schedLabel(term, i, { sched: { [term]: { ...schedOf(term, state()), list: schedOf(term, state()).list.map((l) => ({ ...l, open: true })) } } }); // also names one that is still empty
   function use(r, to, adds) {
     save(); const was = schedOf(term, state()).list[to].picks.length, one = state().sched[term]?.list?.every((l, i) => i === to || !l.picks.length) ?? true; close();
-    const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)), l = y.list[to]; l.picks = [...r.crns]; if (!adds) delete l.out; delete l.backup; delete l.paper; y.active = to; });
+    const undo = store.update('schedule', (s) => { const y = (s.sched[term] ??= schedOf(term, s)), l = y.list[to], old = l.picks; l.picks = [...r.crns]; store.offSeat(s, term, old); if (!adds) { delete l.out; delete l.paper; } delete l.backup; y.active = to; });
     toast(adds ? (one ? 'Added to your schedule' : `Added to ${label(to)}`) : was ? `${label(to).replace(/^m/, 'M')} replaced` : `Saved as ${label(to)}`, { label: 'Undo', onClick: undo });
   }
   function useRow(r) {
