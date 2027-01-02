@@ -99,6 +99,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   const called = new Set([...old.values()].map((c) => clean(c.title))), swapped = (c) => clean(c.title) !== clean(was(c).title) && called.has(clean(c.title)) && clean(c.desc) !== clean(was(c).desc); // the row of another class, not a name cut short
   for (const c of both) for (const f of ['title', 'desc', 'instructors']) { const a = clean(was(c)[f]), b = clean(c[f]); if (!swapped(c) && (b || f === 'desc' && a && !noText(a) && c[f] !== undefined) && b !== a && a.startsWith(b) && (f === 'desc' ? b.length < a.length * 0.9 && /(^|[^.!?…”"'’)\]])$/u.test(b.replace(/(\s*<[^>]*>?)+$/, '')) : /[\p{L}]$/u.test(b) && (/^[\p{L}]/u.test(a.slice(b.length)) || f === 'instructors' && /^ (?!and\b)[\p{L}]/u.test(a.slice(b.length))))) cuts[f].push(c); }
   const ends = both.filter((c) => { const a = clean(was(c).title), b = clean(c.title); return b && b !== a && a.startsWith(b) && !swapped(c); }); if (ends.length >= 3) cuts.title = [...new Set([...cuts.title, ...ends])];
+  if (cuts.desc.length >= 3) cuts.desc = both.filter((c) => { const a = clean(was(c).desc), b = clean(c.desc); return cuts.desc.includes(c) || b && b !== a && a.startsWith(b); }); // then one that happens to end with a sentence as well
   for (const [f, l] of Object.entries(cuts)) if (l.length && !believe(f + '<', l.map((c) => c.crn), L.holdLong)) { few.add(f); issues.push({ field: f, text: `the ${FIELDS[f]} of ${l.length} of ${rows.length} classes end${l.length === 1 ? 's' : ''} earlier than before, as if cut off, for example CRN ${l[0].crn}` }); for (const c of l) { (c.differs ??= new Set()).add(f === 'title' ? 'name' : ODD[f]); c[f] = was(c)[f]; } }
   for (const c of rows) { const o = !was(c) && c.title && c.title === c.title.toUpperCase() && past.get(key(c.title)); if (o) c.title = o.title; }
   // A new class whose name breaks off inside a word of a course we know has that course's name.
@@ -235,6 +236,7 @@ function patterns(rows, was, gone, L) {
       const most = (c) => Math.max(c?.uLo ?? 0, c?.uHi ?? 0), limit = Math.max(...known.map((c) => most(was(c)))), paid = known.filter((c) => was(c).uLo > 0 && c.uLo !== undefined), none = paid.filter((c) => c.uLo === 0);
       for (const c of paid) if (most(c) > limit && (most(c) >= 3 * most(was(c)) || c.uLo >= 3 * was(c).uLo) || none.length >= 2 && c.uLo === 0) { text ||= `to ${most(c)}`; hit.set(c.crn, c); }
     }
+    if (hit.size && f === 'desc') for (const c of moved) if (holders.get(whole(f, c))?.some((x) => x.crn !== c.crn)) hit.set(c.crn, c);
     if (hit.size) { const l = [...hit.values()], v = f === 'desc' || f === 'title' ? clean(l[0][f]) : null; out.push({ f, text, classes: v && l.every((c) => clean(c[f]) === v) ? [...l, ...rows.filter((c) => !was(c) && clean(c[f]) === v)] : l, days: f === 'uLo' || f === 'desc' || f === 'title' ? L.holdLong * 4 : L.holdLong }); }
   }
   return out;
