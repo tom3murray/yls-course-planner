@@ -1,13 +1,13 @@
 // "Courses": one page, two views. next: the classes of the coming term, to add to the schedule. long: every course in
 // the years we cover, to save or add to the plan. Each view keeps its own search and filters while the page stays open.
 import { h, around, icon, announce, mountIn, dialog, toast } from '../lib/dom.js';
-import { sayAll, ENROLL, andList, DAYS, meets, units, termLabel, lastName, surnames, seasonOf, sep } from '../lib/format.js';
+import { sayAll, ENROLL, andList, DAYS, meets, units, termLabel, shortName, surnames, seasonOf, sep } from '../lib/format.js';
 import { makeSearch, smallSays, subjectOf, norm, DOMAINS } from '../lib/search.js';
 import { timesControl, timeWords } from '../components/times.js';
 import { counts as countsAs, NONE, COUNTS, SIZES, bucket, PARTS, PART, partOfCourse, otherHalf, lineOf, wholeOf, waysIn, askedFor, keeps, byTitle, bySize, countFilters, keepsFree, offOf, EARLIEST, LATEST } from '../lib/filters.js';
 import { toAddress, fromAddress, afterLink } from '../lib/address.js';
 import { LONG, MANY, longFilters, studentsAYear, countsFor, inSeason, countsNot, seasonFor, unitsThen, whenOf, workNow, lastMet, metFree } from '../lib/longfilters.js';
-import { lately, MOSTLY, notIn, RARELY, ranWords, record, recordOf, runsWords } from '../lib/record.js';
+import { held, lately, MOSTLY, notIn, RARELY, ranWords, record, recordOf, runsWords } from '../lib/record.js';
 import { unitSpan } from '../lib/regular.js';
 import { curve } from '../lib/honors.js';
 import { gradeWords } from '../lib/grading.js';
@@ -45,7 +45,8 @@ function courseIndex(D) {
   });
   // A clinic is one line: its fieldwork is found under its seminar, and goes into the plan with it.
   const byId = new Map(rows.map((r) => [r.key, r])), under = (r) => /fieldwork/i.test(r.g.title) && halfOf(r.key, D); for (const r of rows) if (under(r)) byId.set(r.key, byId.get(under(r).id));
-  const index = { rows: rows.filter((r) => !under(r)), codes: recent, search: makeSearch(D), byId };
+  const split = new Map(); for (const g of D.groups) if (g.was && g.off[0]) split.set(g.was, [split.get(g.was) ?? g.off[0].t, g.off[0].t].sort()[0]); // a course that was divided goes on in its parts, so the whole is no row to plan
+  const index = { rows: rows.filter((r) => !under(r) && !(r.latest.t < split.get(r.key))), codes: recent, search: makeSearch(D), byId };
   cache.set(D, index); return index;
 }
 // Links such as #/courses/exp come from a degree requirement and open the list with that filter on.
@@ -99,7 +100,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     DOMAIN,
     ...timeGroups([], 'Past days and times', ', last time'),
     ['when', 'When it has run', 'two', [['fall', 'Fall'], ['spring', 'Spring'], ['next', `Listed for ${name}`]]],
-    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Every or most years', MOSTLY], ['rare', 'Less often, or new', RARELY]]],
+    ['reg', 'How often, in the last 4 years', 'two', [['yes', 'Every or most years', MOSTLY], ['rare', 'Less often, or newly listed', RARELY]]],
     ['kind', 'Only black letter (core legal rules)', 'one', [['bl', 'Black letter (our estimate)']]],
     ['size', 'Class size, last time', 'two', sizeOpts],
     ['work', 'Exam, paper or credit/fail', 'two', [['exam', 'Exam'], ['paper', 'Paper'], ['cf', 'Credit/fail']]],
@@ -143,7 +144,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const FOOT = next ? { en: 'Open enrollment does not mean that a seat is free.' } : {};
   const resort = () => { if (next) { mineFirst = new Set(mine()); kept.clash = clash = clashing(); } }; // a new list: my own classes stand on top of it
   const syncs = [], lists = [], flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
-  // "Every or most years" and "Less often, or new" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
+  // "Every or most years" and "Less often, or newly listed" stand side by side, and only one of them can be on: the first is `reg`, the second a value of `when` (lib/longfilters.js).
   const isOn = (k, v) => (k !== 'reg' ? F[k].includes(v) : v === 'yes' ? F.reg : F.when.includes('rare')), flipped = (k, v) => (k !== 'reg' ? { [k]: flip(F[k], v) } : v === 'yes' ? { reg: !F.reg } : { when: flip(F.when, v) });
   // How many classes each choice has by itself, with the other filters as they are.
   let told = null; const countsOf = (k, opts) => { if (!next) return (told ??= filters().tally(inPart([...new Set([...base, ...found.rows])].filter((x) => !ended(x))), F, !!kept.q.long.trim()))[k]; const l = inPart([...new Set([...(hitsFor(F.q) ?? lines), ...found.rows])]); return Object.fromEntries(opts.map(([v]) => [v, fits(l, { ...F, [k]: v === true ? v : k === 'work' ? [...F.work.filter((x) => (x === 'cf') !== (v === 'cf')), v] : [v] }).length])); };
@@ -213,7 +214,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   // ---- long view: its button opens the terms of the plan (components/addplan.js)
   function taughtWords(g) { // why a search for a professor found this course, unless the row names them already
     const t = index.search.taughtIn(g, found.who); if (!t || t >= term) return '';
-    return `${lastName(g.off.find((o) => o.t === t && o.prof.some((p) => found.who.includes(p))).prof.find((p) => found.who.includes(p)))} taught this in ${termLabel(t)}`;
+    return `${shortName(g.off.find((o) => o.t === t && o.prof.some((p) => found.who.includes(p))).prof.find((p) => found.who.includes(p)))} taught this in ${termLabel(t)}`;
   }
   // The semesters that were asked for: 'fall', 'spring', or '' for both or neither.
   const askedSeason = () => { const l = [...new Set(whenOf(F).map((v) => seasonFor(v, D)))]; return l.length === 1 ? l[0] : ''; };
@@ -224,7 +225,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
   const metWords = (half) => { const l = lastMet(half), o = l.find((x) => x.m.length && keepsFree(x, offOf(F))) ?? l[0]; return `${o.t === term ? 'Meets' : 'Met'} ${o.m.length ? meets(o.m) : 'at no set time'} in ${termLabel(o.t)}`; };
   // Fall and Spring stand side by side, because a student picks the semester by who teaches it and how many enroll.
   function sideCell(g, s) {
-    const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.length) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : notIn(record(g, D)[s]))); }
+    const half = inSeason(g, s), other = s === 'fall' ? 'spring' : 'fall', name = s === 'fall' ? 'Fall' : 'Spring', one = askedSeason() || (suits(g, s) && !suits(g, other) ? s : suits(g, other) && !suits(g, s) ? other : ''), cls = 'c-side' + (one && one !== s ? '.is-other' : one ? '.is-asked' : ''); if (!half.off.some(held)) { const old = recordOf(g, D).findLast((o) => seasonOf(o.t) === s && held(o)); return cell(cls + '.is-not', w(name + ': '), h('span', old ? [surnames(old.prof), 'before it was split'].filter(Boolean).join(', ').replace(/^b/, 'B') : notIn(record(g, D)[s]))); }
     const x = whoIn(g, s, D), [a] = x.many ? [] : x.people, b = a && otherOf(x.people), link = (prof) => (phone ? prof.map((p, i) => [sep(i, prof.length), p]) : profLinks({ prof }, D)); // the same answer as in My plan and on the course page. On a phone the whole row opens the record, so a name in it is no link of its own
     const who = x.many ? 'Several professors' : !a ? (half.off.at(-1).prof.length ? '' : 'Professor not known') /* whoever taught it has left: the year and the size alone */ : a.names.length > 2 ? [link([a.names.find((y) => found.who.includes(y)) ?? a.names[0]]), ' and others'] : link(a.names), { t, size } = a ?? x, year = t.slice(0, 4), own = size?.t === t && !size.with; // of a team the one who was searched for
     return cell(cls + (lately(record(g, D)[s]) ? '' : '.is-not'), w(name + ': '), h('span', who), who && h('span.cw.c-comma', ', '), h('small.c-long', own ? sizeSaid(size) : [`In ${year}`, size && `Last count: ${sizeSaid(size)}`].filter(Boolean).join('. ')), h('small.c-brief', size && !size.with ? [size.n, sr(' enrolled'), ` in ${size.when}`] : `in ${year}`), b && h('small.c-long', b.ran > a.ran && b.t !== t ? `${oftenSaid(b)}${b.size ? `, ${sizeSaid(b.size)}` : ''}` : `${b.t === t ? 'Also' : 'Earlier'} ${personSaid(b)}`), offOf(F).length > 0 && h('small.c-met', metWords(half)));
@@ -308,7 +309,7 @@ export async function mount(el, { D, store, params = [], go, view = /^#\/next/.t
     const who = q.trim() ? S().people(q) : [], was = found.who.join(); found.who = who; if (was !== who.join() && !next) invalidateRows();
     const l = who.map((p) => D.prof.get(profId(p, D))).filter(Boolean), own = l.length ? [] : ownMatches(q).filter((x) => x.kind !== 'away' && (!next || x.title !== UNDECIDED)), gone = next && !l.length && !own.length ? notNow(q, D) : null; // electives not chosen yet are for later terms
     people.hidden = !l.length && !own.length && !gone; if (gone && gone.title !== answered) announce(`${gone.title}. ${gone.text}`); answered = gone?.title ?? (own.some((x) => x.kind === 'away') ? 'away' : '');
-    mountIn(people, gone && h('a.cperson', { href: gone.href }, h('strong', gone.title), h('span', gone.text)), own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = new Set(p.off.filter((o) => o.t === term).map((o) => o.g)).size; return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches ${n(k, 'class')} in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
+    mountIn(people, gone && h('a.cperson', { href: gone.href }, h('strong', gone.title), h('span', gone.text)), own.map((x) => h('button.cperson', { type: 'button', 'aria-haspopup': 'dialog', onClick: () => addOwn(x) }, h('strong', `Add ${x.title[0].toLowerCase()}${x.title.slice(1)}`), h('span', KIND_LINE(x.kind)))), l.map((p) => { const k = p.off.some((o) => o.t === term); return h('a.cperson', { href: '#/prof/' + encodeURIComponent(p.id) }, h('strong', p.name), h('span', k ? `Teaches in ${name}. See all` : `Not teaching in ${name}. See past classes`)); }));
   }
   // Supervised research, a journal, a course elsewhere: no list has them, so the search offers the form that My plan uses.
   async function addOwn(x) {

@@ -11,7 +11,7 @@ const own = (e) => [e.u, e.prof, e.tag, e.gr].map((x) => x ?? '').join('|') + (e
 function places(s, D) {
   const out = new Map(), put = (name, place, note = '') => { const m = out.get(name) ?? out.set(name, new Map()).get(name); m.set(place, note); };
   for (const [t, x] of Object.entries(s.sched)) if (t >= D.next) for (const c of new Set(x.list.flatMap((l) => l.picks))) {
-    const o = D.offering.get(`${t}-${c}`), many = o?.prof.length && D.byTerm.get(t).some((y) => y.g === o.g && y !== o); put(o ? clinicName(titleOf(o, D)) + (many ? ` with ${surnames(o.prof)}` : '') : x.g?.[c] ? titleOf({ g: x.g[c] }, D) : `class ${c}`, termLabel(t)); }
+    const o = D.offering.get(`${t}-${c}`), many = o?.prof.length && D.byTerm.get(t).some((y) => y.g === o.g && y !== o); put(o ? clinicName(titleOf(o, D)) + (many ? ` with ${surnames(o.prof)}` : '') : x.g?.[c] ? titleOf({ g: x.g[c] }, D) : `class ${c}`, termLabel(t), own(s.plan[t]?.find((e) => e.crn === c) ?? {})); }
   const term = (l, at, t) => { for (const e of l) if (!isTucked(e, l, D) && !(t && e.g && startOf(s, e.g, t, D))) put(e.custom || clinicName(titleOf(e, D)), at, own(e)); };
   for (const [t, l] of Object.entries(s.plan)) term(t === D.next ? l.filter((e) => !e.crn) : l, termLabel(t), t);
   term(roomOf(s, D), ROOM); return out;
@@ -23,9 +23,11 @@ export function lacks(a, b, D) {
     const other = B.get(name), gone = [...at.keys()].filter((p) => !other?.has(p)), both = [...at].filter(([p]) => other?.has(p)).map(([p, v]) => [v, other.get(p)]), bare = (v) => v.replace(ASK, ''), took = both.some(([v, w]) => w.endsWith(ASK) && !v.endsWith(ASK)), noted = both.some(([v, w]) => bare(v) !== bare(w) && bare(v) !== '|||');
     if (gone.length) out.push(`${name} (${gone.join(', ')})`); else if (took) out.push(`your answer that you took ${name}`); else if (noted) out.push(`your professor, units or grading for ${name}`);
   }
+  for (const [t, x] of Object.entries(b.sched)) if (x.done && a.sched[t]?.done) for (const e of b.plan[t] ?? []) if (e.ask && !(a.plan[t] ?? []).some((y) => (e.g ? y.g === e.g : y.custom === e.custom))) out.push(`your answer that you did not take ${e.custom || clinicName(titleOf(e, D))}`);
   // A schedule whose classes are all there, but not together.
   const sets = (s) => (s.sched[D.next]?.list ?? []).map((l) => [...l.picks].sort().join()), had = new Set(sets(b)), all = new Set(sets(b).join().split(','));
   for (const [i, k] of sets(a).entries()) if (k && !had.has(k) && k.split(',').every((c) => all.has(c))) out.push(shownScheds(D.next, a).length > 1 ? schedLabel(D.next, i, a) : `your ${termLabel(D.next)} schedule as it is`);
+  const used = (s) => s.sched[D.next]?.active ?? 0; if (used(a) !== used(b) && shownScheds(D.next, a).length > 1) out.push(`${schedLabel(D.next, undefined, a)} as the one in use`);
   for (const [g, text] of Object.entries(a.notes)) if (b.notes[g] !== text) out.push(`your note on ${titleOf({ g }, D)}`);
   const pa = plansOf(a).list, pb = plansOf(b).list, wants = (p) => JSON.stringify(Object.entries(p.want?.interest ?? {}).sort()), text = (p) => JSON.stringify(Object.entries(p.plan).filter(([, l]) => l.length).sort().map(([t, l]) => [t, l.map((e) => e.g ?? e.custom)]));
   if (pa.length > 1) for (const [i, p] of pa.entries()) if (i !== plansOf(a).active && !pb.some((q) => text(q) === text(p) && wants(q) === wants(p))) out.push(`the plan “${p.name}”`);

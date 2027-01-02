@@ -10,8 +10,13 @@ test('a wrong title that was accepted and then corrected merges no two courses, 
   for (const wrong of ['A Title of Mistake', other]) {
     const w = await world(); t.after(() => w.end()); const first = await w.read(copy()); assert.ok(!first.crash, first.out); const before = await aliasesOf(w), own = idOf(first, c.crn);
     const odd = await w.read(set(copy(), c.crn, { title: wrong })); assert.ok(!odd.crash, odd.out); const back = await w.read(copy()); assert.ok(!back.crash, back.out);
-    assert.equal(idOf(back, c.crn), own, wrong); assert.deepEqual(await aliasesOf(w), before, `${wrong}: nothing is left of it`); const groups = (r) => r.core.offerings.map((o) => `${o.t}-${o.crn} ${o.g}`).sort(); assert.deepEqual(groups(back), groups(first));
+    assert.equal(idOf(back, c.crn), own, wrong); assert.deepEqual(await aliasesOf(w), { ...before, ...(wrong === other ? {} : { 'a-title-of-mistake': own }) }, `${wrong}: only the way back is left of it, for plans that were opened meanwhile`); const groups = (r) => r.core.offerings.map((o) => `${o.t}-${o.crn} ${o.g}`).sort(); assert.deepEqual(groups(back), groups(first));
   }
+});
+test('a real course that later takes a title that was once a mistake is its own course', async (t) => {
+  const c = copy()[T].courses.find((x) => x.status === 2 && copy()[T].courses.filter((y) => y.title === x.title).length === 1), w = await world(); t.after(() => w.end()); await w.read(copy()); await w.read(set(copy(), c.crn, { title: 'A Title of Mistake' })); const back = await w.read(copy()), own = idOf(back, c.crn); assert.equal((await aliasesOf(w))['a-title-of-mistake'], own);
+  const d = copy(), other = d[T].courses.find((x) => x.status === 2 && x.num !== c.num && x.crn !== c.crn); d[T].courses.push({ ...other, crn: '29998', num: '29998', title: 'A Title of Mistake', instructors: 'Zoe Zed', desc: 'Another subject.' }); const r = await w.read(d); assert.ok(!r.crash, r.out);
+  assert.equal(idOf(r, '29998'), 'a-title-of-mistake'); assert.equal(idOf(r, c.crn), own); assert.ok(!Object.hasOwn(await aliasesOf(w), 'a-title-of-mistake'));
 });
 test('another topic in the place of a course takes none of its history', async (t) => {
   const d = copy(), old = Object.entries(d).filter(([k]) => k !== T).flatMap(([, x]) => x.courses.map((c) => c.title)), c = d[T].courses.find((x) => x.status === 2 && old.includes(x.title) && d[T].courses.filter((y) => y.title === x.title).length === 1);

@@ -1,6 +1,6 @@
 import { h, toast } from '../lib/dom.js';
 import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, removeEvals, average } from '../lib/evals.js';
-import { evalPage, hasPage, pagesOfCourse, pagesOfProf, pagesFor } from '../lib/evalpages.js';
+import { evalPage, hasPage, pagesOfCourse, pagesOfProf, pagesFor, posted } from '../lib/evalpages.js';
 import { surnames, termLabel } from '../lib/format.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 
@@ -36,8 +36,8 @@ const line = (list, text) => list.length > 0 && h('p.evals-line.no-print', 'Stud
 export const courseEvals = (g, D) => sized(() => line(pagesOfCourse(g, D), (o) => `${surnames(o.prof)}, ${termLabel(o.t)}`));
 export const profEvals = (p, D) => sized(() => ofProf(p, D)), classEvals = (o, D) => sized(() => ofClass(o, D));
 function ofProf(p, D) {
-  const l = pagesOfProf(p, D), past = p.off.filter((o) => o.t < D.next), late = past.findLast((o) => hasPage(o, D));
-  if (!l.length) return past.length > 0 && h('p.evals-line.no-print', `Student evaluations: ${late ? `${termLabel(late.t)} may not be posted yet.` : 'none that we know of.'}`);
+  const l = pagesOfProf(p, D), past = p.off.filter((o) => o.t < D.next && hasPage(o, D)), late = past.findLast((o) => !posted(o.t)); // one that is too old is not named
+  if (!l.length) return !!late && h('p.evals-line.no-print', `Student evaluations: ${termLabel(late.t)} may not be posted yet.`);
   return line(l, (o) => `${o.title}, ${termLabel(o.t)}`);
 }
 /** For one class of next semester or the past: its professor's latest evaluations. Where they have none in this course, whoever taught it last is named too. */

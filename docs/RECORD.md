@@ -26,6 +26,7 @@ Candidates were found by comparing titles, descriptions, instructors and course 
 | Criminal Law, and Criminal Law and Administration I, into Criminal Law and Administration | Same basic course |
 | Criminal procedure investigation(s) titles; adjudication with right to counsel | Same subject taught by different professors, so students can compare them |
 | Workplace workshop, human rights workshop, negotiating professionally, Green Haven and two other reading groups | A yearly subtitle on a continuing course |
+| Seminar in Private Law | Same number (21497) and professor, a new subtitle each year. `baseTitle` leaves the subtitle out, so the next one joins by itself |
 
 Deliberately kept apart: seminar, fieldwork, advanced and directed research versions; clinic fieldwork that
 split into separate tracks (housing, veterans, worker and immigrant rights, rule of law, mass incarceration);
@@ -37,7 +38,10 @@ The site does not forecast. For each course and each of fall and spring it says 
 
 **What is counted.** The last four falls, or springs, that the catalog covers, up to the newest posted term. A term without classes, one that is missing, and one that is only partly posted (`posting`) are not covered: they do not count, and the words then say "on record". Each term counts once, however many sections ran. Renamed and divided courses follow the table above. A yearlong course counts in the terms it is listed in.
 
-**New courses.** When the first listing ever, in any season, is inside the window and the catalog covers at least four terms (two school years) before it, the count starts there. A course first seen earlier than that may be older than our record, so it is counted like any other. With one chance or none in a season it says "New in Fall 2029", otherwise "Ran all 3 falls since it began".
+**New courses.** When the first listing ever, in any season, is inside the window and the catalog covers at least four terms (two school years) before it, the count starts there. That is the first listing on this site and no more: at least eight of these courses stand in Bulletins from before Fall 2023, which the site does not read, so no page says that a course is new or when it began. A course first seen earlier than that may be older than our record, so it is counted like any other. With one chance or none in a season it says "First listed here in Fall 2029", otherwise "Ran all 3 falls since first listed here". Where its first class took the number of another course that ran no more, it may be that course under a new name, so the words say "under this name" instead.
+
+
+**A class that nobody took** did not run. `scripts/build-data.mjs` marks it with `none: 1` from the enrollment of its finished term (not one on the calendar of another school, which may have met without a law student), and `held()` in `record.js` leaves it out of every count. It still says since when the course is listed.
 
 | Word | When |
 |---|---|
@@ -113,6 +117,7 @@ names side by side, or when the old name comes back after the new one for anothe
 course if it has a number it had before, and its professor or text; whoever teaches it later changes nothing. A rename is looked for once a full
 term is posted: at least 85% of the median of the last three of its season. It is dropped too when a title
 is corrected to what it was before. A line in `ALIASES` always wins. `SPLITS` tells two courses with one title apart by professor, in every term.
+Two courses that share a title are joined by it. `twinTitles` names a class of the newest term in the report when its professor, its number and its text are all new to the course while somebody else taught it in the last two years. On Fall 2024 to Spring 2027 that is none to three classes a term, mostly one subject with a new teacher, and Regulating Artificial Intelligence was among them. A person decides.
 
 Tested on Fall 2023 to Spring 2027 without the hand-made list: 25 joins, all 25 on the list, which has 51 old names for these terms. Also none wrong with any one term
 missing, with the terms in reverse, or in 12 random orders (310 joins). What it cannot see: a rename with a rewritten description, and reading groups,

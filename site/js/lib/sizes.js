@@ -1,6 +1,6 @@
 // Actual enrollment and seat caps of past classes, from data/enrollment.json. They came once from Yale's pages behind sign-in, and no program can fetch them again, so the site expects them to grow old:
 // sizesOld() is the one rule for that. A person who can sign in may still add terms with scripts/update-enrollment.mjs. The file holds {terms: {term: {crn: [enrolled, seats or 0]}}} and never the coming term.
-import { D as coreD, loadJSON } from './data.js';
+import { D as coreD, loadJSON, onNewList } from './data.js';
 import { surnames, termLabel } from './format.js';
 
 let terms = null, loading = null;
@@ -10,6 +10,7 @@ export const loadSizes = () => (loading ??= loadJSON('enrollment.json').then((j)
   if (!j?.terms || typeof j.terms !== 'object') throw new Error('enrollment.json has no terms');
   terms = j.terms; dispatchEvent(new CustomEvent('sizes-changed')); return true;
 }).catch((e) => { console.warn(e); loading = null; return false; }));
+onNewList(async () => { const j = terms && (await loadJSON('enrollment.json')); return () => { if (j?.terms) terms = j.terms; }; });
 export const sizesLoaded = () => !!terms;
 /** Do we have the numbers of this term? A term may stand in the file before it has any. */
 const counted = new WeakMap(); export const sized = (t) => { const x = terms?.[t]; if (!x) return false; if (!counted.has(x)) counted.set(x, Object.values(x).some((r) => r?.[0] > 0)); return counted.get(x); };
@@ -20,8 +21,8 @@ export const sizesOld = (D = coreD) => { const done = D ? D.terms.filter((t) => 
 /** Said once in each view that shows sizes: "Class sizes here stop at Fall 2026." '' while they are current. Once no term on screen has any, that is said. */
 export const sizesNote = (D = coreD) => (sizesOld(D) ? (sizesEnd(D) >= D.terms[0].code ? `Class sizes here stop at ${termLabel(sizesEnd(D))}.` : 'This site has no recent class sizes.') : '');
 
-/** In the place of a number that we do not have. Nothing once sizes have stopped: then it would stand beside every class, and the note above says it once. */
-export const noSize = (o, D = coreD) => (sizesOld(D) ? '' : o.t < D.next ? 'Size not recorded' : 'Past enrollment not known');
+/** In the place of the number of a past class that we do not have. Nothing beside a class still ahead: that we know no earlier number does not say that there was none. Nothing once sizes have stopped: the note above says it once. */
+export const noSize = (o, D = coreD) => (sizesOld(D) || o.t >= D.next ? '' : 'Size not recorded');
 
 /** {n, cap} of one offering; either may be null. null when neither is known. Enrollment in the coming term is never final, so it is not given. */
 export function sizeOf(o, D = coreD) {

@@ -3,7 +3,7 @@ import { findLog, findCourses, logEntry } from '../../scraper/shape.mjs';
 import { judgeLog, mergeLog } from '../../scraper/judge.mjs';
 import { publishedChanges, fieldOf } from '../../scripts/changes.mjs';
 import { readFile } from 'node:fs/promises'; import { indexCore } from '../../site/js/lib/data.js'; import { otherHalf, wholeOf } from '../../site/js/lib/filters.js'; import { diffTerm, descDiff } from '../../scripts/diff.mjs';
-import { newForMe, matcher, oneClass } from '../../site/js/lib/changes.js'; import { describe } from '../../site/js/lib/changewords.js'; import { visit, tagOf, kindOf, KINDS, dayOf, quiet, answer, inShort, watched, whyWords } from '../../site/js/lib/changelist.js';
+import { newForMe, matcher, oneClass } from '../../site/js/lib/changes.js'; import { describe } from '../../site/js/lib/changewords.js'; import { visit, tagOf, kindOf, KINDS, dayOf, quiet, readTo, answer, inShort, watched, whyWords } from '../../site/js/lib/changelist.js';
 const T = '202701', L = { badLogRows: 0.1 }, now = Date.parse('2027-01-10T00:00:00Z');
 const raw = (o = {}) => ({ Id: '0', ActionStatusId: 1, AttributeChanged: 'Exam Method', OldData: '', NewData: 'Paper Required', CreatedOn: '1900-01-01T00:00:00', UpdatedOn: '2027-01-05T15:00:00Z', CourseTitle: 'Evidence', CourseCRN: '100', TermCode: T, ...o });
 const course = (o = {}) => ({ crn: '100', title: 'Evidence', instructors: 'Ann Able', uLo: 3, uHi: 3, enroll: 'Open Enrollment', evalType: 'Paper Required', gradeMode: 1, honors: 1, cap: 0, status: 2, reqs: [], meets: [{ day: 'Tuesday', start: '10:10', end: '12:00' }], desc: '', ...o });
@@ -86,6 +86,11 @@ test('one line answers: did anything change for me, and since when', () => {
   assert.equal(a(4, 1, 2), 'Nothing on your schedule or in your plan has changed since December 10'); assert.equal(a(4, 3, 0), 'Nothing on your schedules has changed since December 10'); assert.equal(a(0, 0, 1), 'Nothing in your plan has changed since December 10');
   assert.equal(a(4, 1, 1, 'plan'), '1 change in your plan since December 10'); assert.equal(a(4, 2, 0, 'pick', 'section'), '2 changes on your schedules since December 10'); assert.equal(a(1, 1, 1, 'pick', 'interest'), '2 changes on your schedule and in your plan since December 10');
   assert.equal(inShort([{ kind: 'changed', field: 'prof' }, { kind: 'removed' }, { kind: 'changed', field: 'desc' }, { kind: 'changed', field: 'prof' }]), '1 canceled, 2 changes of professor, 1 new description');
+});
+test('a list that was not read since speaks for the day it was last read, and no later one', () => {
+  const now = Date.parse('2027-02-20T17:00:00Z'), has = { classes: [{}], scheds: 1, plan: [], absent: [] }; assert.equal(readTo('2027-02-20T01:00:00Z', now), ''); const until = readTo('2027-02-01T17:00:00Z', now); assert.equal(until, 'February 1');
+  assert.equal(answer(has, [], 'December 10', until), 'Nothing on your schedule changed from December 10 to February 1'); assert.equal(answer(has, ['pick'], 'December 10', until), '1 change on your schedule from December 10 to February 1'); assert.equal(answer(has, ['pick'], 'February 1', until), '1 change on your schedule on February 1');
+  const all = [{ kind: 'added', at: '2026-12-21T17:00:00Z' }]; assert.match(quiet(all, until), /^No class was canceled or moved to another time from December 21 to February 1\.$/); assert.match(quiet(all), /since December 21\.$/);
 });
 test('a description that changed says which sentences, and the longest stays short', () => {
   const was = '<p>Torts at work. There is a paper.</p>', now = '<p>Torts at work.  There is an exam &amp; no paper.</p>';

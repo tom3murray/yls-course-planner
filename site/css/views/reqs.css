@@ -9,7 +9,7 @@
 @media(prefers-reduced-motion:no-preference){.reqs .reqs-row.is-new{animation:reqs-new 2.5s}@keyframes reqs-new{0%,60%{background:color-mix(in srgb,var(--bg),var(--link) 16%)}}}
 /* What is due this term, apart from what the degree needs by graduation. On a phone it shows without a press. */
 .reqs .reqs-now{margin:var(--s3) 0 var(--s2)}.reqs .reqs-now h2{margin-bottom:2px}.reqs .reqs-now p{font-size:14px;color:var(--muted);line-height:1.4}
-.reqs :is(.reqs-sum,.reqs-name span,.reqs-due,.reqs-peek){text-wrap:balance}.reqs .reqs-sum{font-size:14px;line-height:1.4;color:var(--muted);margin-bottom:var(--s1)}
+.reqs-sum{text-wrap:pretty}.reqs :is(.reqs-name span,.reqs-due,.reqs-peek){text-wrap:balance}.reqs .reqs-sum{font-size:14px;line-height:1.4;color:var(--muted);margin-bottom:var(--s1)}
 .reqs [data-s=check] .reqs-dot{border-color:var(--link);color:var(--link);font-size:12px;font-weight:700;line-height:1}
 .reqs .reqs-name .reqs-up{color:var(--link)}.reqs .reqs-row .is-late{color:var(--accent)}/* a deadline that is near or has passed */
 .reqs [data-s=info] .reqs-dot{visibility:hidden}.reqs [data-s=over] .reqs-dot{border-color:var(--accent)}.reqs [data-s=over] .reqs-name span{color:var(--accent)}/* a maximum is not something to reach */

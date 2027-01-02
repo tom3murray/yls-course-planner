@@ -4,7 +4,7 @@
 import { curve, honorsWords } from '../lib/honors.js';
 import { h, mountIn } from '../lib/dom.js';
 import { entryWord, wayOf } from '../lib/catches.js';
-import { meets, units, termLabel, workWords } from '../lib/format.js';
+import { GRADE, meets, units, termLabel, workWords } from '../lib/format.js';
 import { otherHalf, wholeOf } from '../lib/filters.js';
 import { lastSize, loadSizes, sizesEnd, sizesLoaded, sizesOld, sizeOf } from '../lib/sizes.js';
 import { loadEvals, evalsLoaded, evalFor } from '../lib/evals.js';
@@ -17,7 +17,7 @@ const extra = (text) => h('span.past-card', text);
 const quiet = (text) => h('span.past-quiet', text);
 
 /** How a class is graded, in the words of its row under Courses (curve in lib/honors.js). */
-export function gradingWords(o, D) { const size = o.t < D.next ? sizeOf(o, D) : null, w = honorsWords(o, size); return curve(o, { size, last: lastSize(o, D) }).short || (w === 'None then' ? 'Graded' : w); }
+export function gradingWords(o, D) { const size = o.t < D.next ? sizeOf(o, D) : null, w = honorsWords(o, size); return curve(o, { size, last: lastSize(o, D) }).short || (w === 'None then' ? GRADE[o.gm] ?? 'Not stated' : w); }
 function row(x, { D, multi, rated, slugs, loading, prof }) {
   const o = prof ? wholeOf(x, D) : x, s = sizeOf(x, D), n = s?.n, cap = s?.cap, wait = loading && o.t < D.next, // an empty cell of the right height until the number arrives
     coming = o.t >= D.next, limit = gradingWords(o, D);

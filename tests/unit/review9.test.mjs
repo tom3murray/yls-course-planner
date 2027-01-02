@@ -16,11 +16,11 @@ const plan = (x = {}) => migrate({ profile: { start: '202503', grad: '202801', j
 
 test('a course gets no warning for a season that has not come since it began', () => {
   const g = D.groups.find((x) => { const r = record(x, D); return !r.fall.of && r.spring.ran; }); assert.ok(g);
-  assert.equal(conflict(g.id, '202703', null, D, [], plan()), null); assert.equal(unsureIn(g.id, '202703', D, plan()).short, 'No fall since it began');
+  assert.equal(conflict(g.id, '202703', null, D, [], plan()), null); assert.equal(unsureIn(g.id, '202703', D, plan()).short, 'No fall since first listed here');
 });
 test('one chance beside a counted season is said, and not only when the course began', () => {
   const l = D.groups.filter((g) => { const r = record(g, D); return r.fall.level === 'new' && r.fall.ran && r.spring.ran && r.spring.level !== 'new'; }); assert.ok(l.length);
-  for (const g of l) { assert.match(ranWords(g, D), /^Ran in its one fall so far and /); assert.match(runsWords(g, D), /^Ran in its one fall so far, /); }
+  for (const g of l) { assert.match(ranWords(g, D), /^Ran in the one fall since first listed here and /); assert.match(runsWords(g, D), /^Ran in the one fall since first listed here, /); }
 });
 test('"including this one" only when the count includes it', () => {
   const g = D.groups.find((x) => record(x, D).spring.ran > 1 && D.byTerm.get(D.next).some((o) => o.g === x.id)), open = { ...D, covered: D.covered.filter((t) => t !== D.next) };

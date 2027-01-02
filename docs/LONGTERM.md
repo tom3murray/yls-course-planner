@@ -6,7 +6,7 @@ Each fact below comes from a source that can stop: a page can move, a robot can 
 
 | Fact | Source | If the source stops: after 1 year | After 3 and 10 years |
 |---|---|---|---|
-| Classes, professors, times, units, seats | Public course catalog, several times a day | After a week a line gives the date of the list. Once the semester is over, or bidding for the next one has begun, a box on every page says "This site is out of date" with the date and a link to YLS:Courses | The same |
+| Classes, professors, times, units, seats | Public course catalog, several times a day | After a week a line gives the date of the list. Once bidding for the next semester has begun, or the semester is over and a month passed, a box on every page says "This site is out of date" with the date and a link to YLS:Courses | The same |
 | Exam dates | Exam schedule in the catalog | After a week a line says when they were last checked | The out-of-date box |
 | Changes to classes | The catalog's change log, and our own comparison | The page says what was checked last, and when | The same |
 | School's notice | Catalog | Hidden as soon as the list is a week old | Hidden |
@@ -55,7 +55,7 @@ On January 1, 2027 we looked at the Bulletin's list of courses, the registrar's 
 
 - Under a week: only a date, on Courses and in About.
 - A week or more: one line on the pages of next semester.
-- The semester is over, or bidding for the next has begun, and nothing newer came: a box on every page.
+- Bidding for the next semester has begun since the last reading, or the semester is over and nothing newer came for a month: a box on every page. A week without a reading in June proves nothing, so then only the line stands.
 - The semester is over, and the site still reads the catalog, but the next one is not posted: one line says so.
 - A wrong clock: before any of these shows, the site asks its own server for the time. Without a connection it goes by the device, but never earlier than the day its copy was made.
 - A copy kept for use without a connection follows the same rules, so one that is months old says that it is out of date.

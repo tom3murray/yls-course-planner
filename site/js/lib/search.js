@@ -1,5 +1,6 @@
 // Ranked course and professor search: multi-word, prefix, accent-insensitive, small typos, student shorthand.
 import { loadDesc } from './data.js';
+import { plain as spelled } from './old.js';
 import { descText } from './desc.js';
 import { gradeRecord } from './grading.js';
 import { countsFor, worksOf } from './longfilters.js';
@@ -7,7 +8,7 @@ import { workFor } from './usual.js';
 import { COUNTS, counts, partOfCourse } from './filters.js';
 import { termLabel, workWords } from './format.js';
 import { smallGroup } from './sizes.js';
-import { record, share, SIDES } from './record.js';
+import { record, recordOf as classesOf, share, SIDES } from './record.js';
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -266,11 +267,18 @@ function near(a, b, max, prefix) {
   return false;
 }
 
+const baseOf = (t) => t.replace(/^RdgGrp:\s*/i, 'Reading Group: ').replace(/^(\[The\]|The)\s+/i, '');
 export function makeSearch(D) {
   const vocab = new Set(), letters = new Set(), add = (s) => { const w = words(s); for (const x of w) vocab.add(x); return w; };
   const doc = (title, profs, codes) => { const t = norm(title), p = norm(profs); const ac = codes.length ? initials(title) : new Set(); for (const a of ac) letters.add(a); return { t, tw: add(t), pw: add(p), cw: codes, ac }; };
   let offs, grps, staff;
   const offDocs = () => (offs ??= new Map([...D.byTerm].map(([term, list]) => [term, list.map((o) => ({ x: o, ...doc(o.title, o.prof.join(' '), [o.num, o.crn].filter(Boolean).map((c) => String(c).toLowerCase())) }))])));
+  // The names a course had before: of its earlier classes, of the one it was divided from, and, where those are older than core.json, as its old ids spell them.
+  const before = new Map(); function earlier(g) {
+    if (!g) return []; if (before.has(g)) return before.get(g); const out = new Map(), now = norm(baseOf(g.title));
+    for (const t of [...classesOf(g, D).map((o) => baseOf(o.title)).reverse(), ...(g.aliases ?? []).map(spelled)]) { const k = norm(t); if (k !== now && !out.has(k)) out.set(k, { title: t, t: k, tw: words(k) }); }
+    before.set(g, [...out.values()]); return before.get(g);
+  }
   const grpDocs = () => (grps ??= D.groups.map((g) => ({ x: g, ...doc(g.title, [...new Set(g.off.flatMap((o) => o.prof))].join(' '), [...new Set(g.off.flatMap((o) => [o.num, o.crn]))].filter(Boolean).map(String)) })));
   const profDocs = () => (staff ??= D.profs.map((p) => ({ x: p, ...doc(p.name, '', []) })));
 
@@ -354,17 +362,23 @@ export function makeSearch(D) {
     if (/^reading group|directed (research|reading)|fieldwork|^advanced/.test(d.t)) total -= 4;
     return [total - d.t.length * 0.02, real, loose];
   }
+  /** The earlier name that a search asks for, or undefined: the nickname of one (Law of Lawyering was Professional Responsibility, "pr"), or at least half of its words and nothing else. A topic is asked of today's names alone. */
+  function wasCalled(d, terms, q) {
+    if (!d.x.title) return; /* a professor */ const l = earlier(d.x.off ? d.x : D.group.get(d.x.g)); if (!l.length) return; const typed = words(q).filter((w) => !STOP.has(w)), nick = terms.every((t) => t.alias && !t.alias.topic && !t.alias.typing);
+    return l.find((o) => (nick && terms.every((t) => o.t.search(t.alias.re) === 0)) || (typed.some((w) => !FILLER.includes(w)) && typed.every((w, i) => o.tw.some((x) => x === w || (i === typed.length - 1 && w.length > 2 && x.startsWith(w)))) && typed.length * 2 >= o.tw.filter((w) => !STOP.has(w)).length));
+  }
   // boost: (course, really matches?) -> what else decides
   function run(docs, q, boost) {
     const terms = parse(q), out = [], nq = words(norm(q)).slice(0, 30).map((w) => { const m = lookup(w); return m.known || m.size !== 1 || w.length < 5 ? w : [...m.keys()][0]; }).join(' '); // with a slip put right, to compare with whole titles
     if (!terms.length) return [];
-    const go = (terms) => { for (const d of docs) { const s = score(d, terms, nq); if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0), real: s[1], loose: s[2], weak: !s[1] && !s[2] && s[0] < 3 }); } };
+    const full = norm(q); called_ = new Map();
+    const go = (terms) => { for (const d of docs) { let s = score(d, terms, nq); if (!s && (d.t === full || (full.includes(' ') && d.t.startsWith(full)))) s = [100, true, false]; /* its own title, also where a word of it is a nickname for another course */ const o = !s && wasCalled(d, terms, full); if (o) { s = [0, true, false]; called_.set(d.x.title, o.title); } if (s) out.push({ d, s: s[0] + (boost?.(d.x, s[1]) ?? 0), real: s[1], loose: s[2], weak: !s[1] && !s[2] && s[0] < 3 }); } };
     go(terms);
     if (!out.length && terms.length > 1) { const l = terms.filter((t) => !FILLER.some((w) => t.lit.length === 1 && w.startsWith(t.lit[0]))); if (l.length && l.length < terms.length) go(l); } // "startup law", when no such title says "law"
     const good = out.some((r) => r.real), l = (good ? out.filter((r) => !r.weak) : out).sort((a, b) => a.loose - b.loose || b.s - a.s || (a.d.t < b.d.t ? -1 : a.d.t > b.d.t ? 1 : 0)); // part of a word ("labor" in collaboration) is no match where the word itself is
     near_ = [q, new Set(l.filter((r) => r.loose).map((r) => r.d.x))]; return l.map((r) => r.d.x);
   }
-  let near_ = [];
+  let near_ = [], called_ = new Map(); // called_: title -> the earlier name that the last search found it by
 
   // The professors a search names: [name]. Every word must be a name of theirs, whole or (when no title starts that way) its first letters. Too many
   // people, such as everyone called John, is no answer. names: () => every name there is.
@@ -444,7 +458,7 @@ export function makeSearch(D) {
       return few(w, offDocs().get(D.next) ?? []);
     },
     /** Why a title stands for the search when it does not show it: title -> a few words, or ''. */
-    why(q) { if (smallSays(q)) return (title) => { const o = D.groups.find((g) => g.title === title)?.off.findLast((x) => smallGroup(x, D)); return o ? `First-year small groups, last in ${termLabel(o.t)}` : ''; }; q = asks(q).rest; const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why; return (title) => (x?.[0].test(norm(title)) ? x[1] : ''); },
+    why(q) { if (smallSays(q)) return (title) => { const o = D.groups.find((g) => g.title === title)?.off.findLast((x) => smallGroup(x, D)); return o ? `First-year small groups, last in ${termLabel(o.t)}` : ''; }; q = asks(q).rest; const x = topicOf(words(norm(q)).filter((w) => !STOP.has(w)))?.why, was = new Map(called_); return (title) => (x?.[0].test(norm(title)) ? x[1] : was.has(title) ? `Earlier called ${was.get(title)}` : ''); },
     /** Classes of these terms whose description is about it, most mentions first: [{o, quote()}]. It has to come up twice, in the words typed or in others for the same topic, unless little else is found.
      *  Several words that are no topic count together, or else close to each other. */
     async searchDesc(terms, q) {

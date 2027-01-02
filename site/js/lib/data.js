@@ -24,7 +24,7 @@ export function freshnessOf({ checkedAt: at, examsCheckedAt: examsAt = at, kept,
   return { at, examsAt, kept: facts, on, examsOn: days(examsAt) < Infinity ? longDate(examsAt) : '', old, month: days(at) >= 30, examsOld: !old && days(examsAt) >= 7, text: !known ? 'Course list check time not known' : days(at) < 1 ? `Course list checked ${ago(at, now)}` : `Course list last checked on ${on}` };
 }
 export function indexCore(core) {
-  useDates(core); useClass(null); // until the class of the student is known
+  useDates({ ...core, rules: core.rules && { more: undefined, ...core.rules } }); useClass(null); // until the class of the student is known
   const d = { ...core, offering: new Map(), group: new Map(), prof: new Map(), byTerm: new Map(), term: new Map() };
   for (const t of core.terms) { d.term.set(t.code, t); d.byTerm.set(t.code, []); }
   for (const o of core.offerings) { o.id ??= `${o.t}-${o.crn}`; d.offering.set(o.id, o); d.byTerm.get(o.t).push(o); }
@@ -50,10 +50,12 @@ export function indexCore(core) {
 /** Only the coming term, a sixth of the download: enough for the Schedule tab to open. loadAll() adds the earlier terms to the same D. */
 export async function loadNext() { if (!D) { const d = indexCore(await j('next.json')); D ??= d; } return D; }
 let all = null;
-/** Every term. again: read the list anew, into a new D. */
+/** A file that a module keeps for the whole visit belongs to the list it was read with. fn reads it anew and returns what puts it in place; nothing is put in place before everything is here. */
+const keepers = new Set(); export const onNewList = (fn) => { keepers.add(fn); };
+/** Every term. again: read the list anew, into a new D, and with it every file that is kept (onNewList), so that the page is as one that was opened now. */
 export function loadAll(again) {
   if (all && !again) return all;
-  const mine = j('core.json').then((core) => { if (all !== mine) return all ?? D; const d = indexCore(core); return (D = D && !again ? Object.assign(D, d) : d); }) // a newer request was made meanwhile: its list is the one to show
+  const mine = Promise.all([j('core.json'), ...(again ? [...keepers].map((f) => f()) : [])]).then(([core, ...place]) => { if (all !== mine) return all ?? D; for (const put of place) put?.(); const d = indexCore(core); return (D = D && !again ? Object.assign(D, d) : d); }) // a newer request was made meanwhile: its list is the one to show
     .catch((e) => { if (all === mine) all = null; throw e; });
   return (all = mine);
 }
@@ -62,4 +64,5 @@ const descs = new Map(), got = new Map();
 export const descNow = (term) => got.get(term);
 // Mostly read ahead of need, and large: it lets everything else pass.
 export const loadDesc = (term) => { if (!descs.has(term)) descs.set(term, j(`desc-${term}.json`, { priority: 'low' }).then((m) => { got.set(term, m); return m; }).catch((e) => { descs.delete(term); throw e; })); return descs.get(term); };
+onNewList(async () => { const l = await Promise.all([...got.keys()].map(async (t) => [t, await j(`desc-${t}.json`)])); return () => { descs.clear(); got.clear(); for (const [t, m] of l) { got.set(t, m); descs.set(t, Promise.resolve(m)); } }; });
 export const loadJSON = (f) => j(f);

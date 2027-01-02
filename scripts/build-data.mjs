@@ -9,6 +9,7 @@ import { heldSince, people, listed, realTime } from './diff.mjs';
 import { whoIsWho } from './names.mjs';
 import { mendTerm, mendExam, enrollOf, evalOf, collapsed, forget, inWords, SAID } from './facts.mjs';
 import { relate, signs } from './relations.mjs';
+import { twinTitles } from './joins.mjs';
 import { lastGood } from './lastgood.mjs';
 import { say } from '../scraper/causes.mjs';
 import { examDays, hasBegun } from '../scraper/judge.mjs';
@@ -80,7 +81,8 @@ for (const r of raws) {
     const o = {
       id, t: r.term, crn: c.crn, num: c.num, sec: c.sec, g, title: clean(c.title), prof: names,
       u: c.uLo, ...(c.uHi > c.uLo ? { u2: c.uHi } : {}), en: enrollOf(c), ev: evalOf(c),
-      gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...(odd.includes('requirements') ? { unk: ['exp', 'pr', 'ccc'] } : {}),
+      gm: c.gradeMode <= 3 ? c.gradeMode : 0, hl: c.honors <= 3 ? c.honors : 0, ...(c.showCap && c.cap ? { cap: c.cap } : {}), req: [...new Set(reqTags(c.reqs))], ...((l) => l.length && { unk: l })(odd.includes('requirements') || c.reqs.some((r) => !tagOf(r)) ? ['exp', 'pr', 'ccc'].filter((k) => !c.reqs.some((r) => tagOf(r) === k)) : []), // a label in new words may stand for any of them, so its class never reads "does not count"
+     
       m: [...c.meets.map((m) => [DAY[m.day], mins(m.start), mins(m.end)]), ...(odd.includes('time') ? [[0, 0, 0]] : [])], // day 0: it meets, and we cannot say when
       ...(own && { own }), // it does not meet in every week of the Law School's term, in the words of its description
       ...(c.hidden ? { hid: 1 } : {}), ...(Array.isArray(c.was) && c.was.length ? { was: c.was.map(String).filter((n) => /^\d{3,12}$/.test(n)) } : {}), ...(c.wlOpen ? { wl: 1 } : {}), ...(Array.isArray(c.differs) && c.differs.length ? { dif: c.differs.filter((x) => typeof x === 'string') } : {}), // facts that the catalog now gives differently, and that the reader does not believe yet
@@ -117,7 +119,9 @@ const KEEP = 12, from = terms.at(-KEEP)?.code ?? terms[0].code, early = (o) => o
 const split = (m) => { const now = new Map(), gone = new Map(); for (const [k, x] of m) { const was = x.offered.filter((id) => early(byId.get(id))); if (was.length < x.offered.length) now.set(k, was.length ? { ...x, since: was[0].slice(0, 6) } : x); else gone.set(k, x); } return [now, gone]; };
 const goesBack = early({ t: terms[0].code }) ? terms[0].code : null; // the first term of past.json, null while core.json has them all
 // The newest finished term with class sizes, so that the site knows from the first moment whether they are old (sizesOld in site/js/lib/sizes.js).
-const sizes = await readFile(new URL('enrollment.json', OUT), 'utf8').then((t) => Object.keys(JSON.parse(t).terms).filter((x) => x < next).sort().at(-1) ?? null).catch(() => null);
+const enrolled = await readFile(new URL('enrollment.json', OUT), 'utf8').then((t) => JSON.parse(t).terms ?? {}).catch(() => ({})), sizes = Object.keys(enrolled).filter((x) => x < next).sort().at(-1) ?? null;
+// A class of a finished term that nobody took was listed and did not run, so the record does not count it. A clinic whose fieldwork alone was taken had no seminar. One on the calendar of another school may have met without a law student, and a term without any number says nothing.
+for (const [t, rows] of Object.entries(enrolled)) if (t < next && Object.values(rows).some((r) => r?.[0] > 0)) { for (const o of offerings) if (o.t === t && rows[o.crn]?.[0] === 0 && !/calendar/i.test(o.own ?? '')) o.none = 1; }
 const line = (a) => '[\n' + a.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
 const where = catalogOf(status), isUsual = (c) => c.link === LINK && !c.codes; // the address the site knows by itself
 const opt = (k, v) => (v ? `"${k}":${JSON.stringify(v)},` : ''); // left out when there is nothing to say
@@ -155,6 +159,7 @@ await writeFile(new URL('changes.json', OUT), `{"logAt":${JSON.stringify(status.
 // A name never stops anything. What is odd about one is told.
 { const now = raws.at(-1), said = now.courses.filter(listed).flatMap((c) => people(c.instructors).filter((n) => !/\S\s+\S/.test(n) || /[\d;&/@()]|\band\b/i.test(n) || n.length > 60).map((n) => `"${n.slice(0, 80)}" (${clean(c.title)})`)), one = new Set(now.courses.filter(listed).flatMap(nameOf).map((n) => who.get(n)).filter((p) => p.joined).map((p) => p.joined.join(' and ')));
   if (said.length) notes.push(`Odd names of professors, shown as the catalog has them: ${said.slice(0, 8).join(', ')}${said.length > 8 ? ` and ${said.length - 8} more` : ''}.`); if (one.size) notes.push(`Taken for one professor: ${[...one].join('; ')}.`); }
+try { for (const x of twinTitles(raws, listed)) notes.push(`Two courses under one title? ${x}. They are shown as one. If they are two, add a line to SPLITS in scripts/titles.mjs.`); } catch (e) { notes.push(`Courses with one title were not compared: ${e.message}`); }
 if (unknownReqs.size) notes.push(`Requirements shown in the catalog's words: ${[...unknownReqs.values()].join(', ')}.`);
 // What the maintainer should know, added to the report of the reading. A problem of the reading itself comes first. Building twice adds it once.
 const few = (l) => `${l.slice(0, 8).join('. ')}${l.length > 8 ? `. And ${l.length - 8} more` : ''}.`, vanished = [...new Set(Object.entries(lost).filter(([t]) => t === next).flatMap(([, k]) => inWords(k)))];

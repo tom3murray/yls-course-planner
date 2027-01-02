@@ -2,12 +2,12 @@
 // A class marked "Not in" leaves `picks` and waits in `out` of the same schedule (state.sched[term].list[i].out), so nothing that reads the schedule counts it. lib/store.js keeps the two in step.
 import { halvesWith } from './relations.js';
 import { schedOf } from './store.js';
-import { bidsOver } from './dates.js';
+import { bidsOver, termOver } from './dates.js';
 
 const bidsOf = (s, t) => ({ order: {}, done: {}, status: {}, skip: {}, swap: {}, ...s.bids?.[t] });
 const at = (D, t) => (c) => D.offering.get(`${t}-${c}`);
-/** Does the page ask how it went? From the day bidding is over, or usually is where we do not know it, and then for good: what happened can be corrected after add/drop too, and wherever an answer was given already. */
-export const canAnswer = (s, t, today) => bidsOver(t, today) || Object.keys(bidsOf(s, t).status).length > 0;
+/** Does the page ask how it went? From the day bidding is over, or usually is where we do not know it, until the term is over: what happened can be corrected after add/drop too, and for good where an answer was given. */
+export const canAnswer = (s, t, today) => (bidsOver(t, today) && !termOver(t, today)) || Object.keys(bidsOf(s, t).status).length > 0;
 /** The other half of a clinic, wherever the student has it: on the schedule, or off it with the same mark. */
 export function halvesOf(o, s, D) {
   const l = schedOf(o.t, s).list[schedOf(o.t, s).active], all = new Set([...l.picks, ...(l.out ?? []), ...Object.keys(bidsOf(s, o.t).status)]);

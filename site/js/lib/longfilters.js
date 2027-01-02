@@ -20,7 +20,7 @@ export function inSeason(g, season) {
   if (!season) return g; if (!halves.has(g)) halves.set(g, {}); const h = halves.get(g);
   return (h[season] ??= { ...g, off: g.off.filter((o) => seasonOf(o.t) === season) });
 }
-/** How many students take a course in a year, the average of its falls and that of its springs, over the last four school years or since it began, but never over less than two. Only a term with numbers counts: one that has none yet, for the site or for this course, says nothing.
+/** How many students take a course in a year, the average of its falls and that of its springs, over the last four school years or since its first listing here, but never over less than two. Only a term with numbers counts: one that has none yet, for the site or for this course, says nothing.
  *  "Most taken" goes by this and by nothing else. The required first-year classes, which nobody chooses, do not count. */
 export function studentsAYear(g, D) {
   const past = D.terms.map((t) => t.code).filter((t) => t < D.next).filter(sized).slice(-8), began = g.since ?? g.off[0]?.t ?? '', by = new Map();
@@ -70,12 +70,12 @@ const BY_CLASS = {
   cf: (g, { D }, season) => [/cf|some/.test(gradeRecord(g.id, D, { season }).v) && 'cf'], // as its row says it: "credit/fail with Amar" too
   work: (g) => said(g).flatMap((o) => (works(o.ev).length ? works(o.ev) : [null])),
 };
-/** The same for a row, in words: "exam", "exam or paper". '' when the catalog has never said, or its sections differ in some other way. */
+/** The same for a row, in words: "exam", "exam or paper" where the student chooses, "exam or paper depends on the class" where one section has the one and another the other. '' when the catalog has never said, or its sections differ in some other way. */
 const said = (g) => { const l = latestOf(g); return l.some((o) => o.ev) ? l : [g.off.findLast((o) => o.ev) ?? l[0]]; };
 /** All the ways it is finished, as said: ['Exam', 'Paper']. */
 export const worksOf = (g) => [...new Set(said(g).map(workWords))];
 const was = (g) => { const o = g.off.findLast((x) => workWords(x) !== 'None'); return o && worksOf(g).includes(workWords(o)) ? `${workWords(o).toLowerCase()} in ${termLabel(o.t)}` : ''; };
-export const workNow = (g) => { const last = g.off.at(-1); if (last && g.off.filter((o) => o.t === last.t).every((o) => workWords(o) === 'None')) return was(g); /* the latest class lists neither, so an older word stands with its term */ const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper' : l.length === 1 ? l[0].toLowerCase() : ''; };
+export const workNow = (g) => { const last = g.off.at(-1); if (last && g.off.filter((o) => o.t === last.t).every((o) => workWords(o) === 'None')) return was(g); /* the latest class lists neither, so an older word stands with its term */ const l = worksOf(g).filter((x) => x !== 'None'); return l.length > 1 && l.every((x) => /^(Exam|Paper|Exam or paper)$/.test(x)) ? 'exam or paper depends on the class' : l.length === 1 ? l[0].toLowerCase() : ''; };
 const REST = ['reg', 'plan', 'kind', 'dom', ...Object.keys(BY_CLASS)], KEYS = ['when', ...REST], MINE = ['plan', 'kind']; // these two depend on what the student has done
 // Two choices stand in a group with others and narrow it all the same: "Less often" under "When it has run", and "Credit/fail" beside Exam and Paper. Each is a filter of its own here.
 const asked = (f, k) => (k === 'reg' ? [f.reg && 'yes', f.when.includes('rare') && 'rare'].filter(Boolean) : k === 'cf' ? f.work.filter((v) => v === 'cf') : k === 'work' ? f.work.filter((v) => v !== 'cf') : k === 'off' ? offOf(f) : f[k]);

@@ -3,7 +3,7 @@ import { h, dialog, linkIn, mountIn, toast, clearToast } from '../lib/dom.js';
 import { wayWord, surnames, termLabel, units, workWords } from '../lib/format.js';
 import { curve, noLimit, limitMoved, LIMIT_NEWS } from '../lib/honors.js';
 import { gradeRecord } from '../lib/grading.js';
-import { loadDesc } from '../lib/data.js';
+import { loadDesc, onNewList } from '../lib/data.js';
 import { textsOf, timeLine } from '../lib/clinics.js';
 import { descText } from '../lib/desc.js';
 import { loadSizes, sizesLoaded, sizeOf, lastSize } from '../lib/sizes.js';
@@ -46,7 +46,7 @@ export const usualLine = (g, D) => usualOf(g, D).text;
 const low = (x) => x[0].toLowerCase() + x.slice(1), saysWork = (w) => (w === 'None' ? 'no exam or paper listed' : w);
 export function usualOf(g, D, full) { // -> {text, units, work, en, seats, honors, mixed}. mixed: not every class of it is graded, so each past class says what it was
   const ran = [...new Set(g.off.map((o) => o.t))].slice(-4), l = g.off.filter((o) => ran.includes(o.t)).reverse(), /* the classes of the last four terms it ran: older ones say little about the next */ grade = gradeRecord(g.id, D), W0 = usually(l, workWords, 'None'), W = W0.v === 'None' && workWords(l[0]) !== 'None' ? { v: null, now: workWords(l[0]) } : W0, work = W.v, held = grade.short || curveOf(l.map((x) => ({ o: x, n: sizeOf(x, D)?.n, now: x.t === D.next, short: curve(x, { size: x.t < D.next ? sizeOf(x, D) : null, last: lastSize(x, D) }).short }))) || curve(l[0]).short, cap = !grade.short && held && limitMoved() && l[0].hl !== 3 ? LIMIT_NEWS : held, often = ran.length > 1, E = usually(l, entryKind), en = E.v, latest = [saysWork(W.now), full && enrollWords(E.now)].filter(Boolean).map(low), common = full && usually(l, (x) => seatsOf(x, D)).v, seats = common && l.some((x) => x.t === l[0].t && seatsOf(x, D) === common) ? common : null; // seats that no class of the latest term has are no longer usual
-  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : spanOf(l), text = [u?.replace('–', ' to '), saysWork(work) ?? (W.now ? '' : 'exam or paper depends on the class'), work === 'Exam' && some.v === 'some' && some.short, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map(low).join(', ');
+  const some = paperRecord(g.id, 'sp', D), u = g.yl ? P.yearUnits(g, D) : P.halfOf(g.id, D) ? P.fullUnits(g, D).replace('–', ' to ') + ', seminar and fieldwork together' : spanOf(l), text = [u?.replace('–', ' to '), saysWork(work) ?? (W.now ? '' : 'exam or paper depends on the class'), work === 'Exam' && some.v === 'some' && l.some((x) => !['Exam', 'None'].includes(workWords(x))) && some.short /* where every class has an exam, a paper comes on top of it */, grade.short, full && enrollWords(en), full && seats && `${seats} seats`].filter(Boolean).map(low).join(', ');
   return { units: u?.replace('–', ' to ') ?? '', work, en, seats, honors: cap, mixed: !!grade.short, text: [yearWords(g), often ? 'Usually ' + text : text[0].toUpperCase() + text.slice(1), latest.length && `In ${termLabel(l[0].t)}: ${latest.join(', ')}`, !grade.short && cap].filter(Boolean).join('. ') + '.' };
 }
 
@@ -62,6 +62,7 @@ let opened = -1e4; const second = (e) => { if (e.detail > 1 && performance.now()
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 
 let howIn = () => ''; const texts = new Map(); // term -> its course descriptions
+onNewList(() => () => texts.clear());
 let pane = null; // the one that stands beside the list: {id, show(g)}. On a phone the sheet covers the list, and there is none
 /** Is it this course that stands beside the list? */
 export const isBeside = (id) => pane?.id === id;

@@ -50,6 +50,10 @@ test('the feed corrects a stored term, and never breaks one', () => {
   for (const junk of ['', '<html>Sign in</html>', ev('20270201', 'Classes end, 9 p.m.')]) { const [c, k] = read(junk); assert.deepEqual(c, []); assert.deepEqual(k.terms['202701'], t); }
 });
 const pages = (over = {}) => Object.fromEntries(Object.entries({ ...RULE_PAGE, ...over }).map(([k, x]) => [k, [plainText(x)]])), edit = (id, ...l) => pages({ [id]: l.reduce((t, [a, b]) => { assert.ok(t.includes(a), a); return t.replace(a, b); }, RULE_PAGE[id]) }), D1 = '2029-08-20', known = checkRules(pages(), {}, '2029-08-01'), changed = (r) => Object.keys(r).filter((k) => !r[k].ok);
+test('the number of a footnote joins no two sentences', () => {
+  const known = checkRules(pages(), {}, '2027-01-01'), noted = (t) => t.replace(/(?<=[a-z]{3}[.]) (?=[A-Z])/g, (x, i) => `${i % 9 + 1} `); const now = checkRules(Object.fromEntries(Object.entries(pages()).map(([k, l]) => [k, l.map(noted)])), known, '2027-01-02');
+  assert.deepEqual(Object.keys(RULES).filter((k) => !now[k]?.ok), []);
+});
 test('every rule is found in its sentence, and only in the part about the J.D.', () => {
   assert.deepEqual(Object.keys(known), Object.keys(RULES)); assert.deepEqual(changed(known), []); for (const [id, r] of Object.entries(known)) assert.ok(r.says.length && PAGES[RULES[id][0]], id); for (const id in RULE_PAGE) assert.ok(isPage(id, pages()[id][0]), id);
   assert.ok(!JSON.stringify(known).includes('LL.M.')); assert.match(aboutJD(pages().bulletin[0]), /83 credit hours/); assert.deepEqual(checkRules(pages(), known, D1), known, 'the same page writes nothing new');

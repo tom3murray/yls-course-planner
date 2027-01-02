@@ -1,7 +1,7 @@
 // One plain line on top of the page when what it shows is old. Nothing for the first week: a date on Courses and in About says enough.
 //  A week without a reading: the date of the list, on the pages of next semester. Long term hardly changes in that time.
 //  A month or more: also where to tell the people who run the site, because nothing else may have told them.
-//  The semester on screen is over, or bidding for the one after it has begun, and still no reading: the site is out of date, on every page.
+//  Bidding for the semester after it has begun since the last reading, or the semester on screen is over and there was none for a month: the site is out of date, on every page. A week without one in June proves nothing, as little changes then, so it only gives the date.
 //  The semester is over, the readings go on, and YLS has not posted the next one yet: that is said too.
 import { contact, h } from '../lib/dom.js';
 import { bidStart, SEATS } from '../lib/bids.js';
@@ -12,7 +12,8 @@ import { nextTermCode, termLabel, yaleDay } from '../lib/format.js';
 /** -> {head?, text, link, after, every?, tell?} or null. every: on all pages. tell: for a month or more. Pure, for the page and its tests. */
 export function ageOf(D, today = yaleDay()) {
   const f = D.freshness, t = D.next, then = nextTermCode(t), name = termLabel(t), over = today > lastDay(t), since = f.on ? ` ${f.on}` : ' a day we do not know';
-  if (f.old && (over || today >= bidStart(then))) return { head: 'This site is out of date.', text: ` Its newest classes are ${name}, last read on${since}. `, link: 'See YLS:Courses', after: ' for current ones.', every: true, tell: f.month };
+  const bid = bidStart(then), due = today >= bid; // has bidding for the semester after it begun?
+  if (f.old && ((due && !(f.at >= bid)) || (f.month && (over || due)))) return { head: 'This site is out of date.', text: ` Its newest classes are ${name}, last read on${since}. `, link: 'See YLS:Courses', after: ' for current ones.', every: true, tell: f.month };
   if (f.old) return { text: `This course list is from${since}. `, link: 'See YLS:Courses', after: ' for changes since then.', tell: f.month };
   if (over) return { text: `${name} is over. ${termLabel(then)} classes will show here once YLS has posted most of them. `, link: 'See YLS:Courses', after: ' for what is there now.' };
   return f.examsOld ? { text: `Exam dates were last checked on${since && f.examsOn ? ` ${f.examsOn}` : since}. `, link: 'Confirm yours on YLS:Courses', after: '.' } : f.kept ? { text: f.kept + ' ', link: 'See YLS:Courses', after: ' for the current ones.' } : TERM_DATES[t]?.doubt ? { text: `The dates of ${name} may have changed. `, link: 'Check them on the YLS calendar', href: TERM_DATES[t].doubt.url, after: '.' } : null;

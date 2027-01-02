@@ -47,7 +47,8 @@ const SHORT = /(?:^|[\s(.])(?:[A-Z]|LL|Ph|Prof|No|Dr|St|Mr|Ms)\.[)"']?$/, CLASS 
 /** The part of the Bulletin about the J.D.: other degrees have numbers of their own. Their heading stands on a line by itself, and the last one counts, since a list of contents may come before. */
 export const aboutJD = (text) => { const l = text.split('\n'), i = l.findLastIndex((x) => /^\W*(?:Requirements for (?:the )?(?:Graduate|Advanced) Degrees|Graduate (?:Degrees|Programs))\W*$/i.test(x)); return i > 0 && l.slice(0, i).join('').length > 1500 ? l.slice(0, i).join('\n') : text; };
 function sentences(text) {
-  const out = []; for (const x of flat(text.replace(/^([ \t]*[A-Z][^\n]{1,90}[^\s.,;:!?|])[ \t]*\n(?=\s*["(]?[A-Z])/gm, '$1.\n')).split(/(?<=[.!?][*"')\]]{0,2}) (?=["(]?[A-Z\d])/)) if (out.length && SHORT.test(out.at(-1))) out[out.length - 1] += ' ' + x; else out.push(x); // a heading ends like a sentence, "J.D." does not
+  const noted = (t) => t.replace(/(?<=[a-z]{2}[.!?]["')\]]?)\d{1,2}(?= ["(]?[A-Z])|(?<=[a-z]{3})\d{1,2}(?=[.,;] )/g, ''); // "units.3 The": the number of a footnote, which would join two sentences
+  const out = []; for (const x of flat(noted(text).replace(/^([ \t]*[A-Z][^\n]{1,90}[^\s.,;:!?|])[ \t]*\n(?=\s*["(]?[A-Z])/gm, '$1.\n')).split(/(?<=[.!?][*"')\]]{0,2}) (?=["(]?[A-Z\d])/)) if (out.length && SHORT.test(out.at(-1))) out[out.length - 1] += ' ' + x; else out.push(x); // a heading ends like a sentence, "J.D." does not
   return out.map((x) => x.trim());
 }
 const words = (s) => new Set(s.toLowerCase().match(/[a-z]{4,}/g) ?? []), alike = (a, b) => { const x = words(a), y = words(b); return (2 * [...x].filter((w) => y.has(w)).length) / (x.size + y.size || 1); };

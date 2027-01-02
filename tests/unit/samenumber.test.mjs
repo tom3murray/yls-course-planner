@@ -25,8 +25,8 @@ test('next semester: plan card, shared plan, schedule and class details give the
 });
 test('every course: the list, the picker, the class window, a warning and the card of a plan give the same counts of the same terms', () => {
   let warned = 0, soft = 0; for (const g of D.groups) { const list = runsWords(g, D), sentence = ranWords(g, D); for (const [s, t] of Object.entries(LATER)) {
-    const r = g.record[s], at = `${g.id}, ${s}: ${list} / ${sentence}`; if (!r.ran) { assert.ok(!new RegExp(`\\d (of|${s}s)[^,]* ${s}`).test(sentence), at); continue; } const c = new RegExp(`\\(${r.ran} of (${r.of} since it began|the last ${r.of}( on record)?)\\)`);
-    if (r.level !== 'new') { assert.match(list, c, at); assert.ok(sentence.includes(`${r.ran} of the last ${r.of} ${s}s`) || sentence.includes(`${r.ran} of the ${r.of} ${s}s since`) || (r.ran === r.of && / (both|all \d) \w+ since it began/.test(sentence)), at); }
+    const r = g.record[s], at = `${g.id}, ${s}: ${list} / ${sentence}`; if (!r.ran) { assert.ok(!new RegExp(`\\d (of|${s}s)[^,]* ${s}`).test(sentence), at); continue; } const c = new RegExp(`\\(${r.ran} of (${r.of} (since first listed here|under this name)|the last ${r.of}( on record)?)\\)`);
+    if (r.level !== 'new') { assert.match(list, c, at); assert.ok(sentence.includes(`${r.ran} of the last ${r.of} ${s}s`) || sentence.includes(`${r.ran} of the ${r.of} ${s}s ${r.named ? 'under' : 'since'}`) || (r.ran === r.of && / (both|all \d) \w+ (since first listed here|under this name)/.test(sentence)), at); }
     if (g.yl) continue; const w = conflict(g.id, t, null, D), u = unsureIn(g.id, t, D); if (r.level === 'past') { warned++; assert.ok(w.long.startsWith(counted(r)), at); } else assert.ok(w?.level !== 'season', at); if (['some', 'new'].includes(r.level)) { soft++; assert.equal(u.short, counted(r), at); } else assert.equal(u, null, at); } }
   assert.ok(warned > 100 && soft > 20, `${warned}, ${soft}`);
 });

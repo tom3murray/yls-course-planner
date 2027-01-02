@@ -3,8 +3,8 @@ import { h, icon, toast, dialog, announce, styled } from '../lib/dom.js';
 import { meets, ownLine, units, time, date, days, DAYS, ENROLL, wayWord, termLabel, andList, sep, stop, surnames, workWords, yaleDay } from '../lib/format.js';
 import { loadDesc, loadAll, descNow } from '../lib/data.js';
 import { loadSizes, lastSize, roomWords, sizeWords } from '../lib/sizes.js';
-import { TERM_DATES } from '../lib/dates.js';
-import { choosesDay, examSays, examIssues, examsOf, hasExam, totals, withUnits, waitWords } from '../lib/schedule.js';
+import { TERM_DATES, termOver } from '../lib/dates.js';
+import { choosesDay, examSays, examIssues, examsOf, hasExam, totals, unitSum, waitWords, withUnits } from '../lib/schedule.js';
 import { missingPair, lineOf, otherHalf, wholeOf, howIn } from '../lib/halves.js';
 export { howIn };
 
@@ -87,19 +87,22 @@ export function nextFor(o, { id, add }, how = enrollHow(o), own = null) {
   const permission = /permission/i.test(how), apply = /application/i.test(how);
   return permission || apply ? `${permission ? `Ask the professor for permission${apply ? ', with an application,' : ''}` : 'Send the clinic an application'} and rank it when you bid.` : 'Its description says how to apply.';
 }
-/** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes after an answer. */
+/** Asked as soon as a class of 3 to 4 units is added, because the total depends on it. more: what else the class needs. then: what comes once the window is closed, with an answer or without: a message before it would go as it opens, and its Undo with it. */
 function askUnits(o, ctx, more, then) {
-  dialog('How many units?', (close) => { const done = (n) => { close(); if (n) { setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } then?.(); };
-    return h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units.`), h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => done(n) }, unitWord(n))), h('button.btn.link', { type: 'button', onClick: () => done() }, 'Decide later')), more && h('p.muted', more)); });
+  let saved, at = location.hash, box; dialog('How many units?', (close) => { const done = (n) => { if (n) { saved = setUnits(o, n, ctx); announce(`${o.title}: ${unitWord(n)}.`); } close(); };
+    return (box = h('div.stack', h('p', `You can take ${o.title} for ${o.u} to ${o.u2} units.`), h('div.row', unitChoices(o).map((n) => h('button.btn', { type: 'button', onClick: () => done(n) }, unitWord(n))), h('button.btn.link', { type: 'button', onClick: () => done() }, 'Decide later')), more && h('p.muted', more))); });
+  if (then) box.closest('dialog').addEventListener('close', async () => { await saved; if (location.hash === at && ctx.store.picksOf(o.t).includes(o.crn)) then(); });
 }
 /** What a class needs next, for the message after it was added. */
 const nextText = (o, { D, store }) => Promise.all([import('../lib/bids.js'), withCatches()]).then(([m, c]) => { const w = c.wayOf(o, { D, state: store.get() }); return w?.k === 'only' ? `${w.text}, so ask the ${o.en === 'clinic' ? 'clinic' : 'professor'} first.` : nextFor(o, m.phaseFor(o.t, yaleDay()), undefined, m.stillOpen(o, textOf(o))); }).catch(() => '');
-/** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. */
-async function sayNext(o, ctx, undo) {
-  const { store } = ctx, at = location.hash, text = await nextText(o, ctx);
+/** What the schedule holds now, in units. */
+const unitsNow = (o, { D, store }) => { const { plan, bids } = store.get(), t = totals(withUnits(picksIn(o, D, store), plan[o.t], bids[o.t]?.status), plan[o.t]); return unitSum(t) + waitWords(t); };
+/** Right after a class is added: how many units when there is a choice, and what it needs next. undo: given when the page may not show that it was added. first: what else the change did, said before the rest. One message says it all, because a second one would take its place, and its Undo with it. */
+async function sayNext(o, ctx, undo, first) {
+  const { store } = ctx, at = location.hash, text = await nextText(o, ctx), back = undo && { label: 'Undo', onClick: undo }, added = () => `Added to ${store.schedLabel(o.t)}, now ${unitsNow(o, ctx)}`;
   if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; // the student moved on
-  if (o.u2 && o.t === ctx.D.next && !chosenUnits(o, store)) return askUnits(o, ctx, text);
-  if (text || undo) { const t = totals(withUnits(picksIn(o, ctx.D, store), store.get().plan[o.t], store.get().bids[o.t]?.status), store.get().plan[o.t]), sum = `now ${t.lo === t.hi ? t.lo : `${t.lo} to ${t.hi}`} units${waitWords(t)}`; toast(text ? `Added, ${sum}. ${text}` : `Added to ${store.schedLabel(o.t)}, ${sum}`, undo && { label: 'Undo', onClick: undo }); }
+  if (o.u2 && o.t === ctx.D.next && !chosenUnits(o, store)) return askUnits(o, ctx, text, undo && (() => toast(first || added(), back)));
+  if (text || undo) toast(first ? [first, text].filter(Boolean).join(' ') : text ? `Added, now ${unitsNow(o, ctx)}. ${text}` : added(), back);
 }
 
 /** Adds both halves of a clinic, or takes both out. add: a half that is there already stays, and the other joins it. */
@@ -115,7 +118,7 @@ export function wholeToggle(x, ctx, add) {
 async function swapSection(o, was, ctx) {
   const { D, store } = ctx, at = location.hash, [{ replace }, next] = await Promise.all([import('../lib/results.js'), nextText(o, ctx)]); if (location.hash !== at || !picksIn(o, D, store).includes(was)) return;
   const undo = store.update('schedule', (s) => replace(s, D, was, [o, otherHalf(o, D)].filter(Boolean))), who = surnames(o.prof) || `section ${o.sec}`;
-  toast(`${o.title} is now with ${who}.${next ? ` ${next}` : ''}`, { label: 'Undo', onClick: undo }); ctx.onChange?.(o, true); if (o.u2 && !chosenUnits(o, store)) askUnits(o, ctx);
+  const now = `${o.title} is now with ${who}`, say = () => toast(`${now}.${next ? ` ${next}` : ''}`, { label: 'Undo', onClick: undo, what: now }); ctx.onChange?.(o, true); o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', say) : say();
 }
 
 /** ctx.said: say it in words too, where the page may not show that the class was added. ctx.swap: the class whose place it takes, and ctx.swapped what follows then. */
@@ -129,13 +132,16 @@ export function toggle(o, ctx) {
   if (had) toast(`${o.title} removed${ctx.left?.() ?? ''}`, { label: 'Undo', onClick: undo });
   else {
     // What a screen reader hears; on screen the row and the week show it. A toast is used only when there is something to do next.
-    const t = totals(withUnits(picksIn(o, D, store), store.get().plan[o.t], store.get().bids[o.t]?.status), store.get().plan[o.t]), { lo, hi } = t;
-    before.then((l) => announce([`Added ${o.title} to ${name}, now ${lo === hi ? lo : `${lo} to ${hi}`} units${waitWords(t)}.`, ...l.map((n) => n.text + '.')].join(' ')));
-    const half = () => toast(`Added. It is taken together with its ${pairWord(pair)}.`, { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) });
-    if (pair.length) o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
-    else { if (undo.from) toast(`Moved here from ${termLabel(undo.from)} in your plan.`, { label: 'Undo', onClick: undo }); sayNext(o, ctx, (said || undo.also) && !undo.from && undo); }
+    const sum = unitsNow(o, ctx), at = location.hash, moved = undo.from && `Moved here from ${termLabel(undo.from)} in your plan.`;
+    before.then((l) => announce([`Added ${o.title} to ${name}, now ${sum}.`, ...l.map((n) => n.text + '.')].join(' ')));
+    const over = start && o.gm !== 1 ? import('./reqs.js').then(({ reopened, reqsView }) => reopened(reqsView(was, D).items, reqsView(store.get(), D).items)).catch(() => '') : ''; // too many credit/fail units: said when it happens
+    Promise.resolve(over).then((open) => {
+      if (location.hash !== at || !store.picksOf(o.t).includes(o.crn)) return; const first = [moved, open].filter(Boolean).join(' ');
+      if (!pair.length) return sayNext(o, ctx, (said || undo.also || first) && undo, first);
+      const go = { label: pairAction(pair), onClick: () => addPair(o, pair, ctx) }, half = () => toast([moved || 'Added.', `It is taken together with its ${pairWord(pair)}.`, open].filter(Boolean).join(' '), first ? { label: 'Undo', onClick: undo, more: go } : go);
+      o.u2 && !chosenUnits(o, store) ? askUnits(o, ctx, '', half) : half();
+    });
   }
-  if (!had && start && o.gm !== 1) import('./reqs.js').then(({ reopened, reqsView }) => { const x = reopened(reqsView(was, D).items, reqsView(store.get(), D).items); if (x) toast(x, { label: 'Undo', onClick: undo }); }, () => {}); // too many credit/fail units: said when it happens
   onChange?.(o, !had);
 }
 export function paintAdd(btn, o, store, name, long, swap) { // swap: the class whose place it would take (swapFor)
@@ -149,9 +155,9 @@ export function paintAdd(btn, o, store, name, long, swap) { // swap: the class w
 export { hasExam };
 const SHORT = { month: 'short', day: 'numeric' };
 /** One exam, {ex}, in words: its day, or its days. An hour only where the day is fixed. */
-export const examWhen = ({ ex: e, exn, exo }) => (!e ? (exn ? 'We have no date. Check YLS:Courses' : 'Date not posted yet') : exo ? `${examWhen({ ex: e })} (as of ${date(exo, SHORT)}, so check YLS:Courses)` : e.e ? days(e.s, e.e, SHORT) : `${date(e.s)}${e.at >= 360 && !choosesDay({ ex: e }) ? `, ${time(e.at)}` : ''}`);
+export const examWhen = ({ ex: e, exn, exo, t }) => (!e ? (exn ? 'We have no date. Check YLS:Courses' : t && termOver(t) ? 'Date not listed' : 'Date not posted yet') : exo ? `${examWhen({ ex: e })} (as of ${date(exo, SHORT)}, so check YLS:Courses)` : e.e ? days(e.s, e.e, SHORT) : `${date(e.s)}${e.at >= 360 && !choosesDay({ ex: e }) ? `, ${time(e.at)}` : ''}`);
 /** "Exam Fri, May 7, 9:00 AM", "Exam May 5 to May 19, you choose the day", "Paper". how(o): what else to say of each exam. */
-export const examLine = (o, { how = () => '' } = {}) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : o.exn ? 'but we have no date, so check YLS:Courses' : 'date not posted yet'}${examSays(o)}${how(o)}${examsOf(o).slice(0, -1).map((ex) => `, and an earlier one ${examWhen({ ex })}${examSays({ ex })}${how({ ex })}`).join('')}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
+export const examLine = (o, { how = () => '' } = {}) => (hasExam(o) ? `Exam${o.ex ? ' ' : ', '}${o.ex ? examWhen(o) : o.exn ? 'but we have no date, so check YLS:Courses' : o.t && termOver(o.t) ? 'date not listed' : 'date not posted yet'}${examSays(o)}${how(o)}${examsOf(o).slice(0, -1).map((ex) => `, and an earlier one ${examWhen({ ex })}${examSays({ ex })}${how({ ex })}`).join('')}${/paper option/i.test(o.ev) ? ', or a paper' : /and paper/i.test(o.ev) ? ', and a paper' : /and short/i.test(o.ev) ? ', and short papers' : ''}` : workOf(o) || 'No exam or paper listed');
 /** The order of a schedule's rows: exams as they happen, those without a date, then the classes that have none. */
 export const byExam = (list) => { const key = (o) => (o.ex ? `0${o.ex.s}${String(o.ex.at ?? 9999).padStart(4, '0')}` : hasExam(o) ? '1' : '2'); return [...list].sort((a, b) => key(a).localeCompare(key(b))); };
 /** "Exam period: May 5 to 19", when the schedule has an exam. */

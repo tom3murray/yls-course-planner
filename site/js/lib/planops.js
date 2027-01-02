@@ -1,6 +1,6 @@
 // Pure helpers for the long-term plan board. Nothing here touches the DOM or the store.
 // A plan entry is { g: groupId|null, crn?, u?, tag?: 'sp'|'saw'|'pr'|'exp', custom?: title, kind?: a KINDS key, the same words lib/requirements.js uses }.
-import { nextTermCode, seasonOf, termLabel, lastName, surnames, andList } from './format.js';
+import { nextTermCode, seasonOf, termLabel, shortName, surnames, andList } from './format.js';
 import { get, update, isTransfer, isAway, isVisit, termsOf, canceled, scheduled, sorted, tookIn, catalog, subscribe, JOINT } from './store.js';
 import { MISSING, missingIn, stillListing, termOver } from './dates.js';
 import { halfUnits, startsIn, usualClass, yearSince } from './regular.js';
@@ -59,9 +59,9 @@ export function prefill(D, start, plan = {}) { // plan: of Criminal Law and Tort
   return l.filter((e) => D.group.has(e.g));
 }
 export const sections = (g, term, D) => { const x = D.group.get(g); return x ? x.off.filter((o) => o.t === term) : []; };
-export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (s.length === 1 ? s[0] : !s.length && e.crn ? gone(e, term, D) : null); };
+export const offeringOf = (e, term, D) => { if (!e.g) return null; const s = sections(e.g, term, D); return (e.crn && s.find((o) => o.crn === e.crn)) || (e.crn && gone(e, term, D)) || (s.length === 1 ? s[0] : null); };
 // A class of a term that the list no longer has, once its page has loaded the older ones (lib/past.js): the same course alone, so that a finished term keeps its units and grading for good.
-const gone = (e, term, D) => { const o = term < D.next && D.offering.get(`${term}-${e.crn}`); return o && canonical(o.g, D) === canonical(e.g, D) ? o : null; };
+const gone = (e, term, D) => { const o = term < D.next && (D.offering.get(`${term}-${e.crn}`) ?? D.past?.off.find((x) => x.t === term && x.crn === e.crn)); return o && canonical(o.g, D) === canonical(e.g, D) ? o : null; };
 // The listing an entry stands for: the chosen section, else that term's own listing, else the course's latest one.
 export const listingOf = (e, term, D) => (e.g ? offeringOf(e, term, D) ?? sections(e.g, term, D)[0] ?? D.group.get(e.g)?.off.at(-1) ?? null : null);
 // The only unit math in the site. v is what we count; max is higher while a variable-unit course (or a choice of sections) is still open.
@@ -170,7 +170,7 @@ const people = (l) => (l.length > 3 ? surnames(l) : andList(l));
 export function conflict(gid, when, prof, D, open = [], state = get()) {
   const g = D.group.get(gid), term = /^\d/.test(when ?? '') ? when : null, s = term ? seasonOf(term) : when; if (!g || !OTHER[s] || (term && term < D.next) || (g.yl && term && startOf(state, gid, term, D))) return null;
   const r = record(g, D), o = OTHER[s], L = term ? termLabel(term) : s,
-    all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && (all.some((x) => x.name !== prof && lastName(x.name) === lastName(prof)) ? prof : lastName(prof));
+    all = prof ? teachers({ off: recordOf(g, D) }, D) : [], name = prof && shortName(prof);
   const fits = (t) => (D.term.has(t) ? sections(gid, t, D).length > 0 : lately(r[seasonOf(t)])) && !conflict(gid, t, prof, D, [], state);
   const at = (t) => +t.slice(0, 4) * 2 + (seasonOf(t) === 'fall'), far = (t) => Math.abs(at(t) - at(term));
   const answer = (level, short, long) => ({ level, short, long, get better() { // near ties go to the later term
@@ -193,10 +193,10 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
   const there = within(o), others = [...new Set(recordOf(g, D).filter((x) => r[s].terms.includes(x.t)).reverse().flatMap((x) => x.prof))].filter((n) => teachesHere(n, D));
   return answer('prof', `${name} has not taught it in a ${s} lately`, `${there.length ? `${prof} taught it in ${andList(there.map(termLabel))}` : mine.length ? `${prof} last taught it in ${termLabel(mine.at(-1))}` : `Our record has no class of this course with ${prof}`}.${others.length ? ` In ${s} it was taught by ${surnames(others)}.` : ''}`);
 }
-/** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "First listed in Fall 2026". */
+/** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "First listed here in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid), s = seasonOf(String(term)); if (!g || !/^\d{4}0[13]$/.test(term) || D.term.has(term) || term < D.next || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
-  const x = record(g, D), r = x[s]; if (!r.of && x[OTHER[s]].ran && !D.freshness?.old) return { short: noneSince(x, s, D), long: `This course began in ${termLabel(x[OTHER[s]].first || x.last)}, and ${/on record/.test(noneSince(x, s, D)) ? `our record has no ${s}` : `there has been no ${s}`} since. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` };
+  const x = record(g, D), r = x[s]; if (!r.of && x[OTHER[s]].ran && !D.freshness?.old) return { short: noneSince(x, s, D), long: `This course was first listed here in ${termLabel(x[OTHER[s]].first || x.last)}, and ${/on record/.test(noneSince(x, s, D)) ? `our record has no ${s}` : `there has been no ${s}`} since. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` };
   return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}.${D.freshness?.old ? '' /* nobody knows what was posted since our list was read */ : ` ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.`}` } : null;
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };

@@ -115,7 +115,7 @@ export default {
       let x = await stateOf(s.page); assert.equal(x.interest['criminal-law-and-administration'], 'want'); assert.equal(x.prefs.season['criminal-law-and-administration'], 'either'); assert.ok(!Object.values(x.plan).some((l) => l.some((e) => /criminal/.test(e.g))), 'no term is chosen');
       const crim = row(/^Criminal Law Want to take: Criminal Law and Administration\. Not in a term yet/); await crim.waitFor(); assert.ok(await crim.evaluate((e) => e === document.activeElement), 'the focus is back on the line'); assert.ok(await crim.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'on the screen');
       assert.match(await reqs.innerText(), /17 of 83 units/, 'no units are counted'); assert.equal(await crim.getAttribute('data-s'), 'short', 'without a term it is still open');
-      await row(/^Experiential units/).click(); const rare = dlg.locator('summary', { hasText: /^Ran less often, or too new to tell \(\d+\)/ }); await rare.waitFor(); assert.equal(await rare.locator('..').getAttribute('open'), null);
+      await row(/^Experiential units/).click(); const rare = dlg.locator('summary', { hasText: /^Ran less often, or newly listed \(\d+\)/ }); await rare.waitFor(); assert.equal(await rare.locator('..').getAttribute('open'), null);
       await dlg.getByRole('searchbox').fill('housing clinic'); await dlg.getByRole('button', { name: 'Add Housing Clinic', exact: true }).click(); x = await stateOf(s.page); assert.deepEqual(x.prefs.room.slice(1).map((e) => e.g), ['housing-clinic-seminar', 'housing-clinic-fieldwork'], 'both halves');
       await dlg.getByRole('searchbox').fill(''); await dlg.getByRole('button', { name: 'Add Trial Practice', exact: true }).click(); await dlg.getByText('Chosen, but not in a term yet').waitFor(); await dlg.getByRole('button', { name: 'Done' }).click(); await closed(s.page); await row(/^Experiential units Want to take: 2 courses\. Not in a term yet/).click();
       const when = dlg.getByRole('group', { name: 'When to take Trial Practice' }); await when.getByRole('button', { name: 'Spring 2028' }).click(); x = await stateOf(s.page); assert.ok(x.plan['202801'].some((e) => e.g === 'trial-practice') && !x.interest['trial-practice'], 'one press gives it a year'); await dlg.getByText('In Spring 2028').waitFor(); await when.getByRole('button', { name: 'No term yet' }).click(); x = await stateOf(s.page); assert.ok(x.interest['trial-practice'], 'back on the list'); assert.ok(!x.plan['202801']?.length);
@@ -166,7 +166,7 @@ export default {
     const y = +next.slice(0, 4), last = `${y + 1}01`, g = data.groups.find((x) => x.off.at(-1)?.t === next && /^Paper/.test(x.off.at(-1).ev ?? '') && x.off.at(-1).gm === 1 && x.off.at(-1).u >= 3 && !x.off.at(-1).req.length), past = (term) => [{ g: null, custom: `Classes of ${term}`, kind: 'class', u: 12 }];
     const s = await t.open({ state: { v: 1, profile: { start: `${y - 2}03`, grad: last }, plan: { [`${y - 1}01`]: past('spring'), [`${y - 1}03`]: past('fall'), [last]: [{ g: g.id }] } } }); await s.goto('plan'); const dlg = s.page.getByRole('dialog');
     await s.page.getByRole('button', { name: /^Supervised Analytic Writing One graded paper/ }).click(); const mine = dlg.locator('.plan-have li', { hasText: g.title }); assert.match(await mine.innerText(), new RegExp(`Too late for your first paper, due by August 1, ${y}`));
-    assert.equal(await dlg.locator('.pick-body h3').first().innerText(), 'Paper courses that ran every or most years'); for (const n of ['Too late for your first paper', 'Ran less often, or too new to tell, but listed']) assert.equal(await dlg.locator('details', { hasText: n }).getAttribute('open'), null, n);
+    assert.equal(await dlg.locator('.pick-body h3').first().innerText(), 'Paper courses that ran every or most years'); for (const n of ['Too late for your first paper', 'Ran less often, or newly listed, but listed']) assert.equal(await dlg.locator('details', { hasText: n }).getAttribute('open'), null, n);
     await dlg.getByRole('searchbox').fill('critical race theory'); await dlg.locator('.pick-body').getByText(/^Too late for your first paper, due by/).first().waitFor();
     await dlg.getByRole('button', { name: `Count ${g.title}` }).click(); await closed(s.page); await s.page.getByRole('button', { name: new RegExp(`^First writing requirement on time Spring ${y + 1} is too late: due by August 1, ${y}`) }).click(); await dlg.getByRole('button', { name: 'Choose an earlier paper' }).click(); await dlg.getByRole('heading', { name: 'Substantial Paper' }).waitFor(); // the next step
   },
@@ -208,6 +208,20 @@ export default {
       await dlg.getByLabel(/^International Law/).uncheck(); await dlg.getByRole('button', { name: 'Add 2 classes' }).click(); await closed(s.page); const x = await stateOf(s.page);
       assert.deepEqual([x.plan['202501'].map((e) => e.g), x.plan['202503'].map((e) => [e.g, e.u])], [['evidence'], [['corporate-taxation', 5]]]); assert.doesNotMatch(JSON.stringify(x), /Jordan|Nobody|"(H|LP|HP|P)"/); assert.ok(!asked.some((u) => /Jordan|Evidence|21277/.test(u)));
       await s.page.locator('.toast').getByRole('button', { name: 'Undo' }).click(); assert.ok(!(await stateOf(s.page)).plan['202501']?.length);
+    }
+  },
+  async 'the same list pasted twice adds nothing, and says so'(t) {
+    const s = await t.open({ state: { v: 1, profile: { start: '202403', grad: next } } }), p = s.page, dlg = p.getByRole('dialog'); let was;
+    for (const said of ['2 classes added to your plan.', 'Your plan already has all of these.']) {
+      await s.goto('plan'); await p.locator('[data-f="202501|add"]').click(); await dlg.getByRole('button', { name: 'Paste a list or transcript' }).click(); await dlg.getByLabel('Your past classes').fill('Spring 2025\nEvidence\nFall 2025\nCorporate Taxation'); await dlg.getByRole('button', { name: 'Find my classes' }).click(); await dlg.getByRole('button', { name: 'Add 2 classes' }).click();
+      await p.locator('.toast', { hasText: said }).waitFor(); const now = (await stateOf(p)).plan; if (was) assert.deepEqual(now, was); was = now;
+    }
+  },
+  async 'a class with a choice of units that comes from a later term: the message and its Undo come after the question'(t) {
+    const o = data.byTerm.get(next).find((x) => x.u2 && !x.pair?.length && !x.hid && !data.group.get(x.g).yl && data.byTerm.get(next).filter((y) => y.g === x.g).length === 1), later = String(+next.slice(0, 4) + 1) + '03'; if (!o) return;
+    for (const answer of ['Decide later', 'Close', new RegExp(`^${o.u} unit`)]) {
+      const s = await t.open({ state: { v: 1, profile: { start: '202603', grad: '202901' }, plan: { [later]: [{ g: o.g }] } } }), p = s.page; await s.goto('next'); await p.getByRole('searchbox').fill(o.title); await p.getByRole('button', { name: /^Add .* to my schedule/ }).first().click();
+      await p.getByRole('dialog', { name: 'How many units?' }).getByRole('button', { name: answer }).click(); const toast = p.locator('.toast', { hasText: /^Moved here from / }); await toast.waitFor(); await toast.getByRole('button', { name: 'Undo' }).click(); const x = await stateOf(p); assert.deepEqual([x.plan[later].map((e) => e.g), x.sched[next]?.list[0].picks ?? []], [[o.g], []]); await s.close();
     }
   },
   async 'a wrong first answer about the year is one press to take back, or to change later'(t) {

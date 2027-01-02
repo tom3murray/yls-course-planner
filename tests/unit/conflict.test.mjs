@@ -1,13 +1,13 @@
 // Does a semester fit a course and the professor hoped for? Checked on every course in the real data against the offerings themselves, without the helpers of the site.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { notIn } from '../../site/js/lib/record.js'; import { hopeable, lastTaught, teachesHere } from '../../site/js/lib/profhist.js'; import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js';
+import { notIn } from '../../site/js/lib/record.js'; import { hopeable, lastTaught, teachesHere } from '../../site/js/lib/profhist.js'; import { indexCore } from '../../site/js/lib/data.js'; import * as P from '../../site/js/lib/planops.js'; import { whoIn } from '../../site/js/lib/usual.js'; import { useProfs } from '../../site/js/lib/format.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url)))), SIDES = ['fall', 'spring'], other = { fall: 'spring', spring: 'fall' };
 const season = (t) => (t.endsWith('3') ? 'fall' : 'spring'),
-  rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off]; }, // a divided class also ran while it was whole
+  rec = (g) => { const was = D.groups.find((x) => x.id === g.was)?.off ?? []; return [...was.filter((o) => o.t < g.off[0].t), ...g.off].filter((o) => !o.none); }, // a divided class also ran while it was whole, and one that nobody took did not run
   ran = (g, s) => new Set(rec(g).filter((o) => season(o.t) === s).map((o) => o.t)).size;
 const open = Array.from({ length: 5 }, (_, i) => P.addTerms(D.next, i + 1)), termsIn = (s) => open.filter((t) => season(t) === s);
 // The course began after the last term of this season, so nothing is known about it there.
-const untried = (g, s) => { const first = rec(g).map((o) => o.t).sort()[0], all = D.terms.map((t) => t.code).sort(); return !!first && all.indexOf(first) >= 4 && !all.some((t) => season(t) === s && t >= first); };
+const untried = (g, s) => { const first = g.off.map((o) => o.t).concat(rec(g).map((o) => o.t)).sort()[0], all = D.terms.map((t) => t.code).sort(); return !!first && all.indexOf(first) >= 4 && !all.some((t) => season(t) === s && t >= first); };
 const win = (s) => D.terms.map((t) => t.code).filter((t) => season(t) === s).sort().slice(-4), lost = (g, s) => !win(s).slice(-2).some((t) => rec(g).some((o) => o.t === t)) && !(win(s).filter((t) => rec(g).some((o) => o.t === t)).length > 2) && !untried(g, s); // three of four is most, whatever the last two say
 const gid = (title) => D.groups.find((g) => g.title === title).id, at = (g, t, prof) => { const c = P.conflict(g, t, prof, D, open); return c && [c.level, c.short, c.better]; };
 
@@ -57,7 +57,7 @@ test('the sentences: whole, without a gap, a doubled word or a name cut from a l
 });
 test('two professors of one course with the same last name are told apart, and a semester that the student has no more is not offered', () => {
   const o = (t, p) => ({ id: t + '-1', t, crn: '1', g: 'x', title: 'X', prof: [p], req: [], u: 3 }), core = { terms: ['202303', '202401', '202403', '202501', '202503', '202601', '202603', '202701'].map((code) => ({ code })), next: '202701', groups: [{ id: 'x', title: 'X' }],
-    offerings: ['202303', '202403', '202503', '202603'].map((t) => o(t, 'George Priest')).concat(['202401', '202501', '202601', '202701'].map((t) => o(t, 'Claire Priest'))), profs: [{ id: 'g', name: 'George Priest' }, { id: 'c', name: 'Claire Priest' }] }, T = indexCore(core);
+    offerings: ['202303', '202403', '202503', '202603'].map((t) => o(t, 'George Priest')).concat(['202401', '202501', '202601', '202701'].map((t) => o(t, 'Claire Priest'))), profs: [{ id: 'g', name: 'George Priest' }, { id: 'c', name: 'Claire Priest' }] }, T = indexCore(core); useProfs(T.profs);
   assert.equal(P.conflict('x', '202703', 'Claire Priest', T).short, 'Claire Priest has not taught it in a fall lately'); assert.equal(P.conflict('x', '202703', 'Claire Priest', T, ['202703', '202803']).better, null); assert.equal(P.conflict('x', '202703', 'Claire Priest', T, ['202703', '202801']).better, '202801');
   assert.equal(P.conflict('x', 'spring', 'George Priest', T).better, 'fall'); assert.equal(P.conflict('x', 'spring', 'George Priest', T, ['202801']).better, null, 'no fall is left'); assert.equal(P.conflict('x', 'fall', 'Claire Priest', T, ['202703']).better, 'spring', 'next semester is a spring');
   for (const k of ['either', 'room', '', null, undefined, '202603', '202702']) assert.equal(P.conflict('x', k, 'Claire Priest', T), null, String(k)); for (const g of D.groups) assert.equal(P.unsureIn(g.id, 'room', D), null);

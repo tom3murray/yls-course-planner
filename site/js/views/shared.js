@@ -23,7 +23,7 @@ import { aim, coming, creditFail } from '../lib/rules.js';
 import { totals, clashPairs, examDays, unitLine, withUnits } from '../lib/schedule.js';
 import { week, tones, nicks } from '../components/week.js';
 import { workLine } from '../lib/exams.js';
-import { wasOver } from '../lib/dates.js';
+import { termOver, wasOver } from '../lib/dates.js';
 import { stageLine, SEATS } from '../lib/bids.js';
 import { PLAN_ONLY } from '../lib/waiting.js';
 import { openOffering, classTable, asLines, byExam, examPeriod, withCatches, nameOf as classOf, paintAdd, swapFor, toggle, wholeToggle } from '../components/offer.js';
@@ -164,7 +164,7 @@ function plan(el, { D, store: own_, data, mark }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT)); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const live = data.start && !P.isOver(data.grad ?? terms.at(-1) ?? data.start, D); // once its last term is over, nothing in it is "still needed"
+  const live = data.start && !((t) => P.isOver(t, D) || termOver(t))(data.grad ?? terms.at(-1) ?? data.start); // once its last term is over, nothing in it is "still needed"
   const reqs = live && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
   const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent([...entriesOf(own_.get(), t, D), ...P.askedIn(own_.get(), t, D)])), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));

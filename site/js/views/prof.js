@@ -6,7 +6,7 @@ import { fullName, halfOf, isRunning } from '../lib/planops.js';
 import { lastWords, loadSizes, sizesNote } from '../lib/sizes.js';
 import { lineOf, wholeOf } from '../lib/filters.js';
 import { sizeIn, sizeSaid } from '../lib/usual.js';
-import { SIDES, windowOf } from '../lib/record.js';
+import { held, SIDES, windowOf } from '../lib/record.js';
 import { backLink } from '../components/back.js';
 import { profEvals } from '../components/evals.js';
 import { profTable } from '../components/offered.js';
@@ -23,11 +23,14 @@ export const whole = (g, D) => (/fieldwork/i.test(g.title) ? halfOf(g.id, D) : n
 /** What this professor taught in the last four falls or springs: [{g, title, terms: ['202603', ...], size, first}], newest first, and required first-year courses last. A clinic is one course. size: how many enrolled in their own latest class of it there (lib/usual.js). */
 export function taughtIn(p, s, D) {
   const win = windowOf(s, D), out = new Map();
-  for (const o of p.off.filter((x) => win.includes(x.t)).sort((a, b) => /fieldwork/.test(a.g) - /fieldwork/.test(b.g) || b.t.localeCompare(a.t))) {
+  for (const o of p.off.filter((x) => win.includes(x.t) && held(x)).sort((a, b) => /fieldwork/.test(a.g) - /fieldwork/.test(b.g) || b.t.localeCompare(a.t))) {
     const g = D.group.get(o.g); if (!g) continue; const one = whole(g, D), x = out.get(one.id) ?? { g: one.id, title: fullName(one, D), terms: [], first: !!o.req?.includes('first'), size: sizeIn(one, [p.name], s, D) ?? sizeIn(g, [p.name], s, D) }; out.set(one.id, x); if (!x.terms.includes(o.t)) x.terms.push(o.t);
   }
   return [...out.values()].map((x) => ({ ...x, terms: x.terms.sort().reverse() })).sort((a, b) => a.first - b.first || b.terms[0].localeCompare(a.terms[0]) || b.terms.length - a.terms.length || a.title.localeCompare(b.title));
 }
+
+/** "2026 and 2025. 60 enrolled in 2026". One year is said once: "13 enrolled in 2025". */
+export const yearsSaid = ({ terms, size }) => [(terms.length > 1 || size?.t !== terms[0]) && andList(terms.map((t) => t.slice(0, 4))), sizeSaid(size)].filter(Boolean).join('. ');
 
 export async function mount(el, { D, store, params }) {
   const p = D.prof.get(params[0]), back = backLink('#/profs', 'Professors');
@@ -41,7 +44,7 @@ export async function mount(el, { D, store, params }) {
   // Next semester is a fact, with the time and the size of the last time. Beside it stands the record of the last four falls and springs.
   const NOTHING = { yet: 'Nothing listed yet.', sofar: 'Nothing in the list so far.', never: 'Did not teach.' };
   const listed = () => now.map((o) => { const g = D.group.get(o.g), one = g && whole(g, D), x = wholeOf(o, D), name = one ? fullName(one, D) : o.title; return h('li', link(one?.id ?? o.g, name), h('p', [x.m.length ? meets(x.m) : 'No set time', lastWords(o, D)].filter(Boolean).join(', ')), o.own && h('p', ownLine(o)), ((t) => t && h('p', t + '.'))(catchLine(o, { D, state: get() })), addTo(o, name)); });
-  const taught = (s) => taughtIn(p, s, D).map((c) => h('li', link(c.g, c.title), h('p', [andList(c.terms.map((t) => t.slice(0, 4))), sizeSaid(c.size)].filter(Boolean).join('. '))));
+  const taught = (s) => taughtIn(p, s, D).map((c) => h('li', link(c.g, c.title), h('p', yearsSaid(c))));
   function ahead() {
     const held = box.contains(document.activeElement) && (document.activeElement.getAttribute('href') ?? document.activeElement.dataset.crn), list = (l, none) => (l.length ? h('ul', l) : h('p', none));
     mountIn(box, h('div.prof-terms', h('div', h('h2', termLabel(D.next)), list(listed(), `${NOTHING[missingIn(D.next)]}${last ? ` ${isRunning(last, D) ? 'Teaching' : 'Last taught'} in ${termLabel(last)}.` : ''}`)),

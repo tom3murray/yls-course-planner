@@ -1,10 +1,10 @@
 // The Schedule tab: next semester's week, the classes on it and their exams. Classes are added on the Courses tab (#/next).
 import { h, icon, toast, clearToast, mountIn, announce, styled } from '../lib/dom.js';
 import { andList, brief, termLabel } from '../lib/format.js';
-import { RANGE, n, unitLine, waitWords, clashPairs, examDays, totals, withUnits } from '../lib/schedule.js';
+import { RANGE, lostLine, lostTitle, n, unitLine, waitWords, clashPairs, examDays, totals, withUnits } from '../lib/schedule.js';
 import { loadAll, loadDesc } from '../lib/data.js';
 import { sizesNote } from '../lib/sizes.js';
-import { yearAsk } from '../lib/dates.js';
+import { termOver, yearAsk } from '../lib/dates.js';
 import { idle } from '../lib/store.js';
 import { missingPair, otherHalf, wholeOf } from '../lib/halves.js';
 import { week, tones } from '../components/week.js';
@@ -42,7 +42,8 @@ export function mount(el, { D, store }) {
   async function setYear(i) { const m = await dates(), x = m.classCards()[i], undo = m.saveDates({ D, store }, { start: x.start, grad: x.grad }); heading.focus({ preventScroll: true }); toast(`${x.label}, graduating ${termLabel(x.grad)}.`, { label: 'Undo', onClick: undo }); if (rules) announce(needs.textContent || sum.textContent); }
   const askYear = (text, ask = yearAsk()) => h('span.next-year', h('span', { 'aria-hidden': 'true' }, ask.short || text), h('span.seg', { role: 'group', 'aria-label': ask.text }, ['1L', '2L', '3L'].map((x, i) => h('button', { type: 'button', 'data-f': 'y' + i, onClick: () => setYear(i) }, x)), h('button', { type: 'button', 'aria-label': 'Other: transfer, joint degree or not started yet', onClick: async () => (await dates()).openDates({ D, store, onDone() {} }) }, 'Other')));
   const planned = () => { const l = (store.isAway(store.get(), term) ? [] : store.get().plan[term] ?? []).filter((e) => e.g).map((e) => D.group.get(e.g)?.title).filter(Boolean); return l.length > 0 && h('p', `From My plan: ${andList(l.length > 4 ? [...l.slice(0, 3), `${l.length - 3} more`] : l)}.`); }; // what was planned for this term long ago waits here
-  const emptyWeek = () => [h('h2', `Start your ${D.nextTerm.label} week`), h('p', `Units are credits. A semester takes ${RANGE.min} to ${RANGE.max}.`), planned(), app && !store.get().profile.start && h('p.small', 'Is your planner in your browser? This app keeps its own. ', h('a', { href: '#/data' }, 'Bring it here')), adder(''), !seat?.shut && h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]; // the one invitation: the button at the top waits until there is a class
+  const over = termOver(term), bring = () => app && !store.get().profile.start && h('p.small', 'Is your planner in your browser? This app keeps its own. ', h('a', { href: '#/data' }, 'Bring it here'));
+  const emptyWeek = () => (over ? bring() : [h('h2', `Start your ${D.nextTerm.label} week`), h('p', `Units are credits. A semester takes ${RANGE.min} to ${RANGE.max}.`), planned(), bring(), adder(''), !seat?.shut && h('button.btn.link', { type: 'button', onClick: build }, 'Build a schedule for me')]); // the one invitation: the button at the top waits until there is a class. A term that is over invites to nothing
   const compare = async () => (await Promise.all([import('../components/compare.js'), loadAll(), styled()]))[0].openCompare({ D, store, term, onUse(i) {
     const undo = store.setActive(term, i); toast(`Now on ${label(i)}.`, { label: 'Undo', onClick: undo });
   } }); // my own schedules, side by side
@@ -56,11 +57,11 @@ export function mount(el, { D, store }) {
       many && ['Rename', versions('rename')],
       many ? [`Delete ${label()}`, versions('remove'), 'next-clear'] : full && ['Clear', versions('clear'), 'next-clear']].filter(Boolean);
   });
-  const goneTitle = (crn) => gone.get(crn) ?? D.group.get(store.get().plan[term]?.find((e) => e.crn === crn)?.g)?.title ?? `Class ${crn}`; // a class that has left the catalog
+  const goneTitle = (crn) => gone.get(crn) ?? lostTitle(crn, term, store.get(), D); // a class that has left the catalog
   let allBad = false, fresh, asks = ''; // fresh: the list of the server at this moment (lib/uptodate.js), asked once for each class that is missing here: it may be newer than an open page
   function problems(mine, lost, paper) { // only what is wrong and can be fixed here
     const s = store.get(), rows = asLines(mine, D), out = [], add = (text, label, fn, key, soft) => out.push(h('li' + (soft ? '.is-soft' : ''), icon('warn'), h('p', text, label && [' ', h('button.btn.link', { type: 'button', 'data-f': key, onClick: fn }, label)])));
-    for (const c of lost) fresh?.has(c) === false ? add(`${goneTitle(c)} is no longer in the YLS catalog.`, 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c) : add(`${fresh?.get(c) ?? goneTitle(c)} is not in the list on this page, which may be old.`, 'Reload', () => location.reload(), 'gone' + c);
+    for (const c of lost) fresh?.has(c) === false ? add(lostLine(c, goneTitle(c), fresh), 'Remove it', () => drop(c, goneTitle(c)), 'gone' + c) : add(lostLine(c, goneTitle(c), fresh), 'Reload', () => location.reload(), 'gone' + c);
     for (const o of mine) { const was = s.sched[term]?.other?.[o.crn]; if (!was || D.group.get(was)?.id === o.g) continue; const t = D.group.get(was)?.title; // the school gave the number to another course
       add(`Class ${o.crn} is now ${o.title}. ${t ? `It was ${t}` : 'It had another title'} when you chose it.`, 'Remove it', () => drop(o.crn, o.title), 'other' + o.crn); out.at(-1).lastChild.append(' ', h('button.btn.link', { type: 'button', onClick: () => store.update('schedule', (y) => { delete y.sched[term].other[o.crn]; }) }, 'Keep it')); }
     const say = ({ title: t }) => (mine.some((x) => x.title !== t && x.title.startsWith(brief(t))) ? t : brief(t)); // two with one short name have their full titles
@@ -97,7 +98,7 @@ export function mount(el, { D, store }) {
     version.hidden = tabbed.length < 2 || x.list.filter((l) => l.picks.length).length < 2;
     paintStep(); const own = (store.get().plan[term] ?? []).filter((e) => !e.g && +e.u > 0); ownBox.hidden = !own.length; mountIn(ownBox, own.length > 0 && [`Includes ${andList(own.map((e) => `${e.custom} (${n(e.u, 'unit')})`))} from `, h('a', { href: '#/plan' }, 'My plan'), '.']);
     const unset = mine.filter((o) => o.u2 && !store.get().plan[term]?.find((e) => e.crn === o.crn)?.u), had = sum.contains(document.activeElement);
-    mountIn(sum, (!none || t.hi > 0) && h('strong', total), none ? '' : good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= RANGE.max && waitWords(t), plans && mine.length && t.hi <= RANGE.max ? t.lo < RANGE.min && `, ${RANGE.min} to ${RANGE.max} needed` : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length || !!none; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
+    mountIn(sum, (!none || t.hi > 0) && h('strong', total), none ? '' : good && mine.length > 0 ? `. ${good}` : [plans && mine.length > 0 && t.hi <= RANGE.max && waitWords(t), plans && mine.length && t.hi <= RANGE.max ? t.lo < RANGE.min && `, ${RANGE.min} to ${RANGE.max} needed` : aside.replace(/\. Choose units.*/, '')], unset.length > 0 && [good ? ' ' : '. ', h('button.btn.link', { type: 'button', onClick: () => toUnits(unset[0]) }, 'Choose units')]); if (had) (sum.querySelector('button') ?? heading).focus({ preventScroll: true }); addBtn.hidden = !mine.length || !!none || over; more.el.hidden = !mine.length && !lost.length && shown().length < 2;
     keepFocus(page, () => {
       mountIn(tabs, tabbed.map((i) => h('button' + (x.list[i].name.length > 12 ? '.is-named' : ''), { type: 'button', 'data-f': 'tab' + i, 'aria-pressed': String(i === x.active), 'aria-label': `${label(i)}, ${n(totals(picks(i)).count, 'class')}`, onClick: () => open(i) }, x.list[i].name.length === 1 && h('span', 'Schedule '), x.list[i].name)));
       const bad = problems(mine, lost, cur.paper), rest = allBad ? 0 : bad.length - 2; issues.hidden = !bad.length; if (rest > 0) bad.slice(2).forEach((x) => x.classList.add('is-rest')); // paper has them all
@@ -106,7 +107,7 @@ export function mount(el, { D, store }) {
       const rows = asLines(byExam(mine), D), close = examDays(mine, cur.paper).filter((x) => !/same time/.test(x)), when = [mine.length > 0 && seat?.work(mine), examPeriod(mine, cur.paper), ...close].filter(Boolean).join('. '); const foot = seat?.foot(mine) ?? []; mineBox.hidden = !mine.length && !foot.length; // exams at the same time are among the problems above
       mountIn(mineBox, [mine.length > 0 && [h('header', h('h2', 'My classes'), when && h('p.muted.small', when)), classTable(byExam(mine), { D, store, tones: tones(mine), paper: cur.paper, step: seat?.step, seat: seat?.pick, onRemove: (o) => { const i = rows.indexOf(o); mine.includes(otherHalf(o, D)) ? wholeToggle(o, ctx, false) : drop(o.crn, o.title); const l = mineBox.querySelectorAll('.classes-x button'); (l[Math.min(i, l.length - 1)] ?? heading).focus(); } })], foot, mine.length > 0 && kept && ((line) => line && h('p.muted.small.no-print', line))(kept(true)), mine.length > 0 && sizesNote(D) && h('p.muted.small', sizesNote(D))]);
     }, () => heading);
-    const m = marks(), said = mine.some((o) => m[o.crn] === 'in'), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.el.hidden = !!none && !mine.length; wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one is In, only In is solid, as in unsure() of lib/waiting.js
+    const m = marks(), said = mine.some((o) => m[o.crn] === 'in'), ask = mine.filter((o) => said && m[o.crn] !== 'in'); wk.el.hidden = (!!none || (over && !bring())) && !mine.length; wk.set({ offerings: mine, wait: new Set(mine.filter((o) => m[o.crn] === 'wait')), ask: new Set(ask), // once one is In, only In is solid, as in unsure() of lib/waiting.js
       empty: emptyWeek() }); fit(); if (!rules && !asked && store.get().profile.start) { asked = true; findRules(); }
   }
 

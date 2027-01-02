@@ -9,7 +9,7 @@ import { openOffering } from '../components/offer.js';
 import { soonLine } from '../components/turn.js';
 import { loadChanges, logReadAt, matcher, newsFor, isNew, byWeight, oneClass } from '../lib/changes.js';
 import { describe } from '../lib/changewords.js';
-import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWords, answer, inShort } from '../lib/changelist.js';
+import { visit, courseHref, kindOf, tagOf, dayOf, quiet, KINDS, watched, whyWords, answer, inShort, readTo } from '../lib/changelist.js';
 
 const PAGE = 5, MANY = 25, n = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 export async function mount(el, { D, store }) {
@@ -21,14 +21,14 @@ export async function mount(el, { D, store }) {
   }
   all = newsFor(oneClass(all, D), store.get(), D); const seen = visit(store, all, D), been = store.get().prefs.changes.again, fresh_ = seen ? all.filter((e) => isNew(e, seen)).length : 0, someOld = seen && fresh_ < all.length; // when everything is new, a mark on each says nothing
   // Say when each source was read. When one is late, say that instead of hiding it.
-  const late = D.freshness.old ? false : !logAt || clock() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
+  const late = D.freshness.old ? false : !logAt || clock() - Date.parse(logAt) > 864e5, until = readTo(all.reduce((t, e) => (e.at > t ? e.at : t), D.checkedAt ?? '')), stage = stageLine(D.next);
   const notes = [
     late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} The course list itself was last read ${ago(D.checkedAt)}.`),
     soonLine(D) && h('p.changes-notice', soonLine(D))], notice = D.notice && !D.freshness.old && ['Notice from YLS:Courses', D.notice];
-  const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since you last opened this page.` : 'Nothing new since you last opened this page.')].filter(Boolean).join(' '));
+  const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || (been && !until)) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since you last opened this page.` : 'Nothing new since you last opened this page.')].filter(Boolean).join(' '));
   const next = !addOver(D.next) && h('p', linkIn(stage, 'YLS:Courses', SEATS));
   if (!all.length) {
-    mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), D.freshness.old ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), !D.freshness.old && h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
+    mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), until ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), !D.freshness.old && h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;
   }
 
@@ -37,14 +37,14 @@ export async function mount(el, { D, store }) {
   const top = h('div.changes-list'), others = h('div.changes-list'), whole = new Set(), since = dayOf(all.at(-1).at); // whole: the kinds shown to the end
   const query = h('input.input', { type: 'search', 'aria-label': 'Search the changes', placeholder: 'Search by class or professor', onInput: () => drawOthers() }), status = h('p.sr-only', { role: 'status' });
   const sum = h('summary'), fold = h('details.changes-others', sum, all.length >= MANY && h('div.changes-filters', query), status, others);
-  let ours = new Map(), plans = new Map(); // plans: the term of each course planned for later
+  let ours = new Map(), plans = new Map(), told = false; // told: the heading says already why each row is there. plans: the term of each course planned for later
 
   // A link, so that a long name wraps like text. It opens the class here; in a new tab it opens the course page.
   const opens = (o) => (ev) => { if (!o || ev.metaKey || ev.ctrlKey || ev.shiftKey || (ev.type === 'click' && String(getSelection()))) return; ev.preventDefault(); openOffering(o, { D, store }); };
   const section = (e, o) => (o?.prof.length && e.field !== 'prof' && D.byTerm.get(e.t).some((x) => x.g === o.g && x !== o) ? ` with ${surnames(o.prof)}` : ''); // which one, where a course has two
   function row(e) {
     const o = classOf(e), href = courseHref(e, D), why = ours.get(e);
-    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), later = !why && e.g && plans.get(e.g), sub = [dayOf(e.at), why && whyWords(e, why, store.get(), D), later && `About ${termLabel(e.t)}, and your plan has it in ${termLabel(later)}`, e.t !== D.next && e.field !== 'term' && termLabel(e.t)].filter(Boolean).join('. ');
+    const name = href ? h('a.changes-title', { href }, e.title) : h('strong', e.title), later = !why && e.g && plans.get(e.g), sub = [dayOf(e.at), why && !told && whyWords(e, why, store.get(), D), later && `About ${termLabel(e.t)}, and your plan has it in ${termLabel(later)}`, e.t !== D.next && e.field !== 'term' && termLabel(e.t)].filter(Boolean).join('. ');
     return h('li' + (o ? '.is-open' : ''), { onClick: opens(o) }, h('p', someOld && isNew(e, seen) && [h('strong.changes-new', 'New'), ' '], name, section(e, o), ' ', describe(e)), h('p.muted.small', sub));
   }
   const names = (l) => l.map((x, i) => [i > 0 && ', ', h('a', { href: '#/course/' + encodeURIComponent(x.g), onClick: x.o && opens(x.o) }, x.title), x.by && ` with ${x.by}`]);
@@ -52,11 +52,12 @@ export async function mount(el, { D, store }) {
   function draw() {
     const s = store.get(), has = watched(s, D), why = matcher(s, D); let any = has.classes.length + has.plan.length + has.absent.length > 0;
     ours = new Map(all.flatMap((e) => { const w = why(e); return w ? [[e, w]] : []; })); any ||= ours.size > 0;
+    told = has.scheds < 2 && [...ours.values()].every((w) => w === 'pick');
     plans = new Map(has.plan.flatMap((x) => (x.t > D.next ? [[x.g, x.t]] : [])));
     const mine = [...ours].map(([e, w]) => ({ ...e, why: w, e })).sort((a, b) => (a.field === 'desc') - (b.field === 'desc') || byWeight(a, b)).map((x) => x.e);
     const hit = new Set(mine.flatMap((e) => (ours.get(e) === 'pick' ? [e.crn] : ours.get(e) === 'section' ? [] : [e.g]))), same = (l) => l.filter((x) => !hit.has(x.o ? x.o.crn : x.g)), on = same(has.classes), plan = same(has.plan), absent = same(has.absent), still = mine.length ? 'Unchanged on' : 'On';
     mountIn(top,
-      any ? h('section.changes-mine', h('h2', !mine.length && icon('check'), answer(has, mine.map((e) => ours.get(e)), since)), mine.length > 0 && h('ul', mine.map(row)))
+      any ? h('section.changes-mine', h('h2', !mine.length && icon('check'), answer(has, mine.map((e) => ours.get(e)), since, until)), mine.length > 0 && h('ul', mine.map(row)))
         : h('p', h('a', { href: '#/next' }, 'Add classes'), ' or ', h('a', { href: '#/plan' }, 'plan courses'), ', and changes to them will stand here first.'),
       h('dl.changes-watch',
         on.length > 0 && line(`${still} your ${has.scheds > 1 ? `${has.scheds} schedules` : 'schedule'}`, names(on)),
@@ -80,7 +81,7 @@ export async function mount(el, { D, store }) {
       const cut = !whole.has(k) && !words.length && l.length > PAGE + 2 ? PAGE : l.length, ul = h('ul', l.slice(0, cut).map(row));
       return h('section', h('h3', label), h('div', ul, cut < l.length && h('button.btn.link', { type: 'button', 'aria-label': `Show all ${l.length}: ${label}`, onClick: (ev) => { whole.add(k); ev.currentTarget.remove(); ul.append(...l.slice(cut).map(row)); const li = ul.children[cut]; li.tabIndex = -1; li.focus(); } }, `Show all ${l.length}`), titles && h('p', 'Also ', [...titles.childNodes])));
     };
-    mountIn(others, !words.length && quiet(all) && h('p', quiet(all)),
+    mountIn(others, !words.length && quiet(all, until) && h('p', quiet(all, until)),
       words.length > 0 && !rest.length && h('p.changes-empty', 'No changes match. ', h('button.btn.link', { type: 'button', onClick: () => { query.value = ''; drawOthers(); query.focus(); } }, 'Show all changes')), kinds.map(part));
   }
   mountIn(el, h('div.page.changes-page', title, asOf, top, fold));

@@ -41,9 +41,7 @@
   "Nothing in the list so far.",
   "Profile on law.yale.edu",
   "Show all {}",
-  "Show classes before {}",
-  "Student evaluations: {}",
-  "none that we know of."
+  "Show classes before {}"
  ],
  "a shared plan": [
   "A copy of these classes is yours to change, and {} stays as it is.",
@@ -125,7 +123,7 @@
   "Not offered in the last four years",
   "Professor not known",
   "Ran every or most years",
-  "Ran less often, or too new to tell",
+  "Ran less often, or newly listed",
   "When it has run",
   "With {} and others",
   "before it was split",
@@ -143,9 +141,8 @@
   "It was {}.",
   "Moved to another time",
   "New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.",
-  "No class was {}{} since {}.",
+  "No class was {}{} {}.",
   "Nothing has changed in {} so far.",
-  "Nothing {} has changed since {}",
   "Take {} in {}",
   "We send no email. A number on the “Catalog changes” tab means news for you{}.",
   "When YLS adds, cancels or changes a {} class, it is listed here. Your own classes come first.",
@@ -158,6 +155,9 @@
   "no longer says in its description",
   "worker and immigrant rights",
   "your {} schedule",
+  "{} changed {}",
+  "{} change{} {} {}",
+  "{} has changed since {}",
   "{}, not in {} so far"
  ],
  "Courses next term": [
@@ -341,7 +341,6 @@
   "{} and {}",
   "{} and {} {}",
   "{} and {} {}.",
-  "{} change{} {} since {}",
   "{} enrolled in {}",
   "{} exam or paper",
   "{} for {}{}",
@@ -408,7 +407,6 @@
   ", including this one",
   ", or join its waitlist",
   ", then add it{}.{}",
-  ", with {}",
   "Also with {}, {}",
   "At most 40% get Honors",
   "At most 40% get Honors if more than 15 enroll{}",
@@ -421,11 +419,14 @@
   "Credit/fail: you pass or fail, without a grade",
   "Enrolled last time",
   "Find another class at this time",
-  "First listed in {}",
+  "since first listed here",
+  "Date not listed",
+  "First listed {} in {}",
+  "{}, and did not run",
+  "Earlier called {}",
   "Look for free seats on YLS:Courses.",
   "No limit on Honors",
   "Open in YLS:Courses",
-  "Past enrollment not known",
   "Put it on your list. {} chooses.",
   "Put this class on your list.",
   "Put this class on your list. Seats are limited.",
@@ -449,15 +450,13 @@
   "on your {}",
   "the last {} {}{}",
   "the last {}{}",
-  "the {} {} since it began",
   "{} earlier on the course page",
-  "{} enrolled last time ({}{})",
-  "{} enrolled when {} last taught it ({})",
-  "{} since it began",
+  "{} enrolled in {}{}",
   "{}, on {}{}",
   "{}no limit on Honors",
   "{}{} in all",
-  "{}{} since it began"
+  "the {} {} {}",
+  "{}{} in all"
  ],
  "the window of a course": [
   "Full record and description",
@@ -647,7 +646,7 @@
   "professor {} of 5",
   "workload {} of 5",
   "workload {} out of 5",
-  "{} may not be posted yet.",
+  "Student evaluations: {} may not be posted yet.",
   "{} percent recommend",
   "{}: evaluations of {} on Yale’s site, opens in a new tab"
  ],
@@ -659,13 +658,14 @@
   ", and an earlier one {}{}{}",
   ", and short papers",
   ", with an application,",
-  "Added to {}, {}",
-  "Added {} to {}, now {} units{}.",
+  "Added to {}, now {}",
+  "Added {} to {}, now {}.",
+  "Added, now {}. {}",
   "Added, seminar and fieldwork.{}",
-  "Added. It is taken together with its {}.",
   "Ask the professor for permission{}",
   "Bidding is over. You can add it {} if a seat is free.",
   "How many units?",
+  "It is taken together with its {}.",
   "Its description says how to apply.",
   "Moved here from {} in your plan.",
   "Seats are limited, so rank it high when you bid.",
@@ -675,10 +675,8 @@
   "The details did not load. Check your connection, then reload the page.",
   "We have no date. Check YLS:Courses",
   "You can take {} for {} to {} units.",
-  "now {} units{}",
   "{} (as of {}, so check YLS:Courses)",
   "{} and rank it when you bid.",
-  "{} is now with {}.{}",
   "{} is taken together with one of these.",
   "{} removed, seminar and fieldwork{}",
   "{}, so ask the {} first."
@@ -702,7 +700,7 @@
   "You wrote “{}”",
   "Your past classes",
   "Your professor for",
-  "{}{} added to your plan."
+  "{} added to your plan."
  ],
  "not seen by the test: components/planback.js": [
   "Back to My plan"
@@ -801,7 +799,8 @@
   "YLS is posting {}: {} so far.",
   "Your {} classes are in My plan{}.",
   "in My plan.",
-  "{} classes are posted. This page moves to them once add/drop ends."
+  "{} classes are posted. This page moves to them once add/drop ends.",
+  "{}, which you marked Waitlisted, {} not among them."
  ],
  "not seen by the test: components/versions.js": [
   "Now on {}.",
@@ -919,8 +918,8 @@
  "not seen by the test: lib/honors.js": [
   "40% if over 15 enroll",
   "Limit may have changed",
-  "No limit on Honors, because 15 or fewer enrolled",
   "The limit on Honors began in Fall 2025",
+  "Usually no limit on Honors, because 15 or fewer enrolled",
   "Yale has changed what it says about the limit on Honors, so check YLS:Courses"
  ],
  "not seen by the test: lib/ics.js": [
@@ -942,6 +941,7 @@
   "the courses you do not want",
   "the plan “{}”",
   "the units you finished earlier",
+  "your answer that you did not take {}",
   "your answer that you took {}",
   "your answers on seats",
   "your choices of a paper",
@@ -949,7 +949,8 @@
   "your note on {}",
   "your professor, units or grading for {}",
   "your terms away, transfer or joint degree",
-  "your {} schedule as it is"
+  "your {} schedule as it is",
+  "{} as the one in use"
  ],
  "not seen by the test: lib/longfilters.js": [
   "Only sometimes counts toward {}. It did in {}.",
@@ -998,8 +999,8 @@
  "not seen by the test: lib/record.js": [
   "Did not run in the one {} on record",
   "No class on record",
-  "No {}{} since it began",
-  "Ran in its one {} so far",
+  "Ran in the one {} since first listed here",
+  "No {}{} {}",
   "Ran in the one {} on record"
  ],
  "not seen by the test: lib/relations.js": [
@@ -1148,7 +1149,7 @@
   "Fits my schedule",
   "How often, in the last 4 years",
   "Kind of course",
-  "Less often, or new",
+  "Less often, or newly listed",
   "Listed for {}",
   "Mentioned in the description",
   "No class fits",
@@ -1163,7 +1164,7 @@
   "Past days and times",
   "Remove filter: {}",
   "See all {} that fit my schedule",
-  "Teaches {} in {}. See all",
+  "Teaches in {}. See all",
   "These do not say how to enroll",
   "These might match, but our record does not say",
   "at no set time",
@@ -1197,6 +1198,7 @@
   "On this device now",
   "That is not a planner backup file, or it is damaged. Choose the .json file you downloaded from this page.",
   "That link could not be read. It may have been cut off. Make a new one on your other device.",
+  "The same courses, but a choice or a name is different.",
   "This browser has no room to keep what is here now. Download a backup first.",
   "This deletes {}, and any evaluations. It cannot be undone.",
   "This device already has everything in that backup.",

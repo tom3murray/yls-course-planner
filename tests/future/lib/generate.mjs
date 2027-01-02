@@ -81,7 +81,7 @@ export class Catalog {
     for (const n of ODD_NAMES) { const c = take(); c.instructors = n; mark(c, 'odd name'); }
     const a = take(); a.meets = []; mark(a, 'no meeting time'); const b = take(); b.meets = [{ day: '', start: '00:00', end: '00:00' }]; mark(b, 'empty meeting time'); const c = take(); c.enroll = 'Lottery Enrollment'; mark(c, 'unknown enrollment type');
     const d = take(); d.evalType = 'Take-Home Portfolio'; mark(d, 'unknown exam type'); const e = take(); e.reqs = ['Statutory Interpretation']; mark(e, 'unknown requirement'); const f = take(); Object.assign(f, { evalType: '', desc: '', sec: '', gradeMode: 0, honors: 0, cap: 0, short: '' }); mark(f, 'empty fields'); const g = take(); g.uLo = 2; g.uHi = 4; mark(g, 'units 2 to 4');
-    const h = take(); h.uLo = undefined; h.uHi = undefined; mark(h, 'no units'); const i = take(); i.title = `${i.title}: ${ABOUT.join(', ')}`.slice(0, 200).trim(); mark(i, 'a title of 200 characters');
+    const h = take(); h.uLo = undefined; h.uHi = undefined; mark(h, 'no units'); const i = take(); i.title = `${i.title}: ${ABOUT.join(', ')}`.slice(0, 200).replace(/[\s,]+$/, ''); mark(i, 'a title of 200 characters');
   }
   /** The same term some weeks later: a few professors, times and seats changed, one class canceled, two retitled, one replaced by another topic. reuse: a number that the school takes from its class and gives to another one. */
   later(r, { reuse } = {}) {
