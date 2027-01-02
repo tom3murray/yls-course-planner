@@ -89,6 +89,8 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   for (const c of timed) if (slots.get(at(c)) >= 20 && slots.get(at(c)) > rows.length * 0.3) c.meets = undefined;
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
+  // Every class has a grading and an enrollment type. One that had it and now has none was not read.
+  for (const c of both) for (const f of ['gradeMode', 'enroll']) if (!isBlank(was(c)[f]) && c[f] !== undefined && isBlank(c[f])) c[f] = undefined;
   // So is a text cut off in the middle of a sentence or of a name. A name or a professor taken off the end is a real change.
   for (const c of both) for (const f of ['title', 'desc', 'instructors']) { const a = clean(was(c)[f]), b = clean(c[f]); if (b && b !== a && a.startsWith(b) && (f === 'desc' ? b.length < a.length * 0.9 && /[\p{L}\p{N},]$/u.test(b) : /[\p{L}]$/u.test(b) && (/^[\p{L}]/u.test(a.slice(b.length)) || f === 'instructors' && /^ (?!and\b)[\p{L}]/u.test(a.slice(b.length))))) c[f] = was(c)[f]; }
   const ends = both.filter((c) => { const a = clean(was(c).title), b = clean(c.title); return b && b !== a && a.startsWith(b); }); if (ends.length >= 3) for (const c of ends) c.title = was(c).title;
@@ -97,7 +99,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   // New classes, and those that had nothing stored, arrive in the same doubtful format. What they say there is not believed either.
   // In a term that is filling up, people we know who now appear are no sign of a new format.
   const names = new Set([...old.values()].map((c) => clean(c.title))), usual = new Set([...old.values()].map((c) => c.uLo)), met = (f, c, share) => (f === 'uLo' && share < 0.6 && usual.has(c.uLo)) || f === 'instructors' && share < 0.6 && typeof c.instructors === 'string' && people(c.instructors).every((n) => known.has(n.toLowerCase())) || f === 'title' && !names.has(clean(c.title)) && goodTitle(c.title) && share < 0.6;
-  const doubt = (f, l) => { for (const c of l) { if (was(c) && c[f] !== undefined && !isBlank(c[f]) && !sameValue(f, was(c)[f], c[f])) (c.differs ??= new Set()).add(ODD[f] ?? { title: 'name', num: 'number', sec: 'number' }[f] ?? f); c[f] = undefined; if (f === 'uLo') c.uHi = undefined; } };
+  const doubt = (f, l) => { for (const c of l) { if (was(c) && c[f] !== undefined && !sameValue(f, was(c)[f], c[f])) (c.differs ??= new Set()).add(ODD[f] ?? { title: 'name', num: 'number', sec: 'number' }[f] ?? f); c[f] = undefined; if (f === 'uLo') c.uHi = undefined; } };
   const here = new Set(rows.map((c) => c.crn)), wait = new Map(), odd_ = patterns(rows, was, [...old.values()].filter((o) => !here.has(o.crn)), L), strange = new Set(odd_.map((p) => p.f)), few = new Set(); // few: fields of which only some classes wait
   const waits = (f, l) => { doubt(f, l); for (const c of l) wait.set(c.crn, (wait.get(c.crn) ?? new Set()).add(f)); };
   // Classes that now have the names of others may have their other facts as well: the whole row waits. Two that trade places are believed.
@@ -161,7 +163,7 @@ function one(rows, was, past, L, found) {
   }
 }
 
-const KEEP = { meets: 4, instructors: 4, uLo: 4, desc: 3, title: 3 }; // from this many classes on, one pattern is no accident
+const KEEP = { meets: 4, instructors: 4, uLo: 4, desc: 3, title: 3, reqs: 4, evalType: 4 }; // from this many classes on, one pattern is no accident
 /**
  * Changes that follow one pattern in several classes of one read: a fault does that, and a registrar does not. Each value may look right.
  * The same new value in place of different ones, the same step (an hour, a day, a unit), the same thing added, or values that traded places.
@@ -174,7 +176,7 @@ function patterns(rows, was, gone, L) {
   for (const [f, least] of Object.entries(KEEP)) {
     const groups = new Map(), put = (k, c, old) => groups.set(k, [...(groups.get(k) ?? []), [c, old]]), ok = (c) => c?.[f] !== undefined && !isBlank(c[f]) && !(f === 'desc' && noText(c[f]));
     const moved = known.filter((c) => ok(c) && whole(f, c) !== whole(f, was(c)) && !sameValue(f, was(c)[f], c[f])), holders = new Map(); for (const o of known.map(was).concat(gone)) if (ok(o)) holders.set(whole(f, o), [...(holders.get(whole(f, o)) ?? []), o]);
-    for (const c of moved) {
+    for (const c of ['reqs', 'evalType'].includes(f) ? [] : moved) { // those two have few values, see one()
       const o = was(c), none = !ok(o), a = none ? null : whole(f, o), b = whole(f, c); // null: had none before, and only joins what others show
       if (f === 'meets') {
         const A = [...o.meets].sort((x, y) => slot(x).localeCompare(slot(y))), B = [...c.meets].sort((x, y) => slot(x).localeCompare(slot(y))), hrs = (l) => [...new Set(l.map((m) => slot(m).replace(/^\w+ /, '')))].sort().join(', ');
@@ -187,6 +189,7 @@ function patterns(rows, was, gone, L) {
       if (f === 'instructors' && !none) { const had = people(o[f]), more = people(c[f]).filter((n) => !had.includes(n)); if (more.length && had.every((n) => people(c[f]).includes(n))) put(`by adding ${more.join(', ')}`, c, a + c.crn); }
       const from = holders.get(b); if (f !== 'uLo' && from?.length && from[f === 'desc' ? 'some' : 'every']((x) => { const n = now.get(x.crn); return x.crn !== c.crn && (!n || !ok(n) || whole(f, n) !== b); })) put('to what other classes had', c, b);
     }
+    if (f !== 'uLo' && f !== 'title') for (const c of known) if (c[f] !== undefined && isBlank(c[f]) && ok(was(c))) put('by losing them', c, c.crn);
     const hit = new Map(); let text = ''; // a text that several different classes now share is wrong whatever else happens
     for (const [k, l] of groups) if (l.filter(([, o]) => o !== null).length >= least && new Set(l.map(([, o]) => o)).size >= Math.min(3, least)) { text ||= k; for (const [c] of l) hit.set(c.crn, c); }
     if (f === 'uLo') { // a slipped decimal point, and units that fall to nothing
