@@ -77,7 +77,7 @@ function hours(moved, was, of) {
   const n = new Map(), at = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5); for (const c of moved) { const a = was(c).meets[0], b = c.meets[0], d = a && b ? at(b.start) - at(a.start) : 1; n.set(d, (n.get(d) ?? 0) + 1); }
   const [d, k] = [...n].sort((a, b) => b[1] - a[1])[0] ?? [1, 0]; return d !== 0 && d % 60 === 0 && k > of * 0.6;
 }
-export function mend(rows, prev, L, believe = () => false, known = new Map(), { past = new Map(), told = new Set() } = {}) {
+export function mend(rows, prev, L, believe = () => false, known = new Map(), { past = new Map(), told = new Set(), blind = () => false } = {}) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
   // "Description forthcoming" on many classes is what the catalog says, but it is never put in place of a real description.
@@ -107,16 +107,20 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
     if (told.has(f) || kept.has(f) || believe(f + '=', ids, L.holdLong)) return;
     kept.add(f); issues.push({ field: f, text: how === 'all' ? `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${ids.length} of them did not have before` : `${ids.length} of ${rows.length} classes changed their ${FIELDS[f]} to ${JSON.stringify(v)} at once` }); doubt(f, changed);
   });
-  const held = [];
+  const unread = new Map(); // fact -> the classes for which it could not be read, where the rest of the term could
   for (const c of rows) {
     for (const f in SIDE) c[f] ??= was(c)?.[f] ?? SIDE[f];
     const o = was(c), miss = Object.keys(FIELDS).filter((f) => c[f] === undefined);
     // What nobody could read yet is named in `odd`, and the site says "not stated" (scripts/facts.mjs). It goes as soon as the fact is read.
-    const odd = [...new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f]))]; delete c.odd; if (odd.length) c.odd = odd;
-    for (const f of miss) c[f] = o?.[f] ?? (f === 'status' ? 2 : structuredClone(EMPTY[f])); // the public list shows published classes only
+    // A stored fact stands in for an unreadable one for a day. After that it would be an old fact under a new date, unless the whole field is kept and dated.
+    const alone = miss.filter((f) => ODD[f] && !kept.has(f)), old_ = new Set(miss.filter((f) => ODD[f] && (!o || o[f] == null || o.odd?.includes(ODD[f]))).map((f) => ODD[f])), gone = new Set([...new Set(alone.map((f) => ODD[f]))].filter((w) => o && !old_.has(w) && blind(c.crn, w)));
+    for (const w of new Set(alone.map((f) => ODD[f]))) unread.set(w, [...(unread.get(w) ?? []), c.crn]);
+    const odd = [...old_, ...gone]; delete c.odd; if (odd.length) c.odd = odd;
+    for (const f of miss) c[f] = (gone.has(ODD[f]) ? undefined : o?.[f]) ?? (f === 'status' ? 2 : structuredClone(EMPTY[f])); // the public list shows published classes only
     const m = sound(c); if (!m.row) { notes.push(`CRN ${c.crn}: ${m.aside}; ${o ? 'kept the stored row' : 'skipped'}`); if (o) out.push(structuredClone(o)); continue; }
     out.push(m.row); const l = [...new Set(miss.filter((f) => !kept.has(f)).map((f) => FIELDS[f]))]; if (l.length) notes.push(`CRN ${c.crn}: ${l.join(', ')} not readable; ${odd.length ? 'not stated on the site' : 'kept the stored value'}`);
   }
+  for (const [w, l] of unread) issues.push({ field: w, text: `the ${w} of ${l.length} of ${rows.length} classes could not be read: CRN ${l.slice(0, 5).join(', ')}${l.length > 5 ? ' and others' : ''}` });
   return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept] };
 }
 /**

@@ -10,8 +10,8 @@ const ROW = /^\s*(\d{1,2})\.?(?:\s*[-–]\s*(\d{1,2})\.?)?\s+([A-Za-z]{3,9})\.?\
 // A date in another shape: without its weekday ("12-13 Nov. | Fall Break"), or one this reader cannot take apart ("Nov. 12", "30 Nov.-1 Dec.").
 const MON = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?![a-z])', BARE = new RegExp(String.raw`^\s*(\d{1,2})\.?(?:\s*[-–]\s*(\d{1,2})\.?)?\s+${MON}(?!\.?\s*[-–\d])\.?[\s|]*(.*)$`, 'i'), DATED = new RegExp(String.raw`^\W*(?:(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\W+)?(?:(\d{1,2})[^a-z\d]*${MON}|${MON}[^a-z\d]*(\d{1,2})(?!\d))`, 'i');
 
-/** The text of a page or of `pdftotext -layout`, one row a line. */
-export const plainText = (html) => html.replace(/<(script|style)\b.*?<\/\1>/gis, '').replace(/<\/(tr|p|h\d|li|div)>|<br ?\/?>/gi, '\n').replace(/<\/t[dh]>/gi, ' | ').replace(/<[^>]+>/g, '')
+/** What is crossed out is no longer so. The text of a page or of `pdftotext -layout`, one row a line. */
+export const plainText = (html) => html.replace(/<(script|style)\b.*?<\/\1>/gis, '').replace(/<(s|del|strike)\b[^>]*>.*?<\/\1>|<(\w+)\b[^>]*line-through[^>]*>.*?<\/\2>/gis, ' ').replace(/<\/(tr|p|h\d|li|div)>|<br ?\/?>/gi, '\n').replace(/<\/t[dh]>/gi, ' | ').replace(/<[^>]+>/g, '')
   .replace(/&nbsp;|&#160;/g, ' ').replace(/&#0?39;|&rsquo;|&lsquo;/g, '’').replace(/&ndash;|&#8211;/g, '–').replace(/&amp;/g, '&').replace(/[ \t\u00a0]+/g, ' ');
 
 /** One school year, by the year it starts in -> {terms: {code: dates}, notes: [what was left out, and why], torn: {code: why its add/drop period was left out}, odd: {code: [{on, to, what}], rows whose meaning for classes is not clear}, certify: {code of the spring: the day the first paper must be certified}}. */
@@ -68,8 +68,8 @@ export function wrong(t, season, code) {
 /** The registrar's feed of coming dates -> {grading: {code: last day to change how a class is graded}, terms: {code: whatever dates of the term it still lists}}. It drops what is past, so a term in it is often incomplete. */
 export function readFeed(ics) {
   const grading = {}, rows = {}, terms = {}; for (const ev of ics.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)) {
-    const d = /DTSTART[^:]*:(\d{4})(\d\d)(\d\d)/.exec(ev), e = /DTEND[^:]*:(\d{4})(\d\d)(\d\d)/.exec(ev), what = (/SUMMARY[^:]*:(.*)/.exec(ev)?.[1] ?? '').replace(/\\([,;])/g, '$1').trim(); if (!d) continue;
-    const m = +d[2], code = m >= 8 ? d[1] + '03' : m <= 5 ? d[1] + '01' : null, a = d.slice(1).join('-'), b = e ? e.slice(1).join('-') : a; if (!code) continue;
+    const d = /DTSTART[^:]*:(\d{4})(\d\d)(\d\d)/.exec(ev), e = /DTEND[^:]*:(\d{4})(\d\d)(\d\d)(T(?!0000))?/.exec(ev), what = (/SUMMARY[^:]*:(.*)/.exec(ev)?.[1] ?? '').replace(/\\([,;])/g, '$1').trim(); if (!d) continue;
+    const m = +d[2], code = m >= 8 ? d[1] + '03' : m <= 5 ? d[1] + '01' : null, a = d.slice(1).join('-'), to = e?.slice(1, 4).join('-'), b = !to ? a : e[4] ? to : plus(to, -1); if (!code) continue;
     if (/last day to change grading mode/i.test(what)) grading[code] = a; else (rows[code] ??= []).push({ a, b: b < a ? a : b, what });
   }
   for (const [code, l] of Object.entries(rows)) { const t = datesOf(l.sort((x, y) => (x.a < y.a ? -1 : 1)), code.endsWith('03') ? 'fall' : 'spring'); terms[code] = t; }

@@ -105,3 +105,10 @@ test('a reworded calendar does not replace good dates', () => {
 test('two add/drop rows that disagree: neither', () => {
   const r = readYear(plainText(PAGE.replace('<tr><td>3 Sept. Wed.', '<tr><td>2 Sept. Tues.</td><td>Add/drop closes, 4:30 p.m.</td></tr><tr><td>3 Sept. Wed.')), 2025); assert.equal(r.terms['202503'].adddrop, undefined); assert.match(r.torn['202503'], /ends on 2025-09-02 and on 2025-09-03/); assert.ok(r.terms['202601'].adddrop); assert.equal(r.torn['202601'], undefined);
 });
+
+test('what is crossed out does not count, and an all-day event ends on the day before its end', () => {
+  const page = (r) => readYear(plainText(PAGE.replace('<tr><td>26-28 Nov.', `${r}<tr><td>26-28 Nov.`)), 2025).terms['202503'].noClass, was = page(''), row = '<td>14 Nov. Fri.</td><td>No classes</td>';
+  assert.ok(page(`<tr>${row}</tr>`).includes('2025-11-14')); for (const tag of ['s', 'del', 'strike']) assert.deepEqual(page(`<tr>${row.replace(/<td>(.*?)<\/td>/g, `<td><${tag}>$1</${tag}></td>`)}</tr>`), was); assert.deepEqual(page(`<tr style="text-decoration: line-through">${row}</tr>`), was); assert.ok(page(`<tr>${row.replace('No classes', '<strong>No classes</strong>')}</tr>`).includes('2025-11-14'));
+  const ev = (a, b) => readFeed(`BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${a}\r\nDTEND;VALUE=DATE:${b}\r\nSUMMARY:No classes\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20270119T000000\r\nSUMMARY:Classes begin\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20270426T000000\r\nSUMMARY:Classes end\r\nEND:VEVENT\r\n`).terms['202701'].noClass;
+  assert.deepEqual(ev('20270315', '20270317'), ['2027-03-15', '2027-03-16']); assert.deepEqual(ev('20270315', '20270316'), ['2027-03-15']);
+});
