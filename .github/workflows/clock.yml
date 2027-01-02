@@ -14,7 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: { contents: read, actions: write, issues: read }
+    outputs: { at: '${{ steps.now.outputs.at }}' }
     steps:
+      - { id: now, run: 'echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" # the tested code if there is any, so a mistake on main cannot silence this
@@ -26,16 +28,16 @@ jobs:
     needs: due
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 20 # a short outage of GitHub must not end the chain
     environment: { name: timer, deployment: false } # only its wait timer is wanted, not a list of 24 deployments a day
     permissions: { contents: read, actions: write }
     steps:
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      - name: Start the next look
+        env: { GH_TOKEN: '${{ github.token }}', AT: '${{ needs.due.outputs.at }}', RETRY_PAUSE: 60 }
         run: |
-          began="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at || true)"
-          waited=$(( ($(date +%s) - $(date -d "${began:-now}" +%s)) / 60 )); echo "Waited $waited minutes."
+          waited=$(( ($(date +%s) - ${AT:-0}) / 60 )); echo "Waited $waited minutes."
           # Without a wait timer this would go round and round, so it stops here and leaves the work to the schedules.
           if [ "$waited" -lt 10 ]; then echo "::warning::The environment \"timer\" has no wait timer. See docs/RESILIENCE.md."; exit 0; fi
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git clone -q --depth 1 -b tested "$url" . || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" . || exit 0
-          bash scripts/keep-clock.sh "$GITHUB_RUN_ID" || true
+          for try in 1 2 3 4 5; do git clone -q --depth 1 -b tested "$url" code || git clone -q --depth 1 -b "$GITHUB_REF_NAME" "$url" code && break; sleep 60; done
+          bash code/scripts/keep-clock.sh "$GITHUB_RUN_ID" || true
