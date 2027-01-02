@@ -5,7 +5,7 @@ import { seatNeeds } from '../lib/needs.js';
 import { ruleNews, termOver } from '../lib/dates.js';
 import { confirmed } from '../lib/waiting.js';
 import { addOver } from '../lib/bids.js';
-import { degreeNews, degreeStamp, olderRules } from '../lib/degree.js';
+import { degreeNews, degreeStamp, noVerdict, olderRules } from '../lib/degree.js';
 import { audit, dependsOn, dueNow, riskText, steady, resolve, wantedFor, RULES, SOURCES, ONE_OF, NONE_NOW } from '../lib/requirements.js';
 export { dependsOn }; // planned, but can one count on it? Every page that says "Planned" asks there
 import { clinicName, effectiveTerm, halfOf, totalUnits, isTransfer, isAway, isHere, isVisit, HIGH, LOW, rangeText } from '../lib/planops.js';
@@ -128,7 +128,7 @@ export function linedText(i, l = i.lined ?? []) {
 }
 /** One sentence that answers "am I done?": "24 units and 3 requirements still needed". Only a plan with nothing open says that it covers the degree, and then what is not certain.
  *  units: the item of the total. open: requirements still open. rest: every other item. low: a coming term with too few units. */
-export function summary({ units: u, open, rest, low, high, visit, full, may = 0, old }) { // old: the rules are older than the student's class, so this is no verdict.
+export function summary({ units: u, open, rest, low, high, visit, full, may = 0, old }) { // old: the rules may not be the student's (noVerdict in lib/degree.js), so this is no verdict.
   // may: planned courses that may not run. // full: why the units cannot all fit. high: a term over the maximum. visit: a coming term at another law school
   const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`, gap = unitsLeft(u);
   const over = rest.filter((i) => i.status === 'over').length, ask = rest.filter((i) => i.check || i.word === 'Check').length, more = [over && !u.lost && `${over} over the limit`, ask && `${ask} to confirm with the registrar`].filter(Boolean).map((t) => `, ${t}`).join('');
@@ -176,7 +176,7 @@ export function reqsView(state, D) {
   const open_ = new Set([...left.filter((i) => !waits(i)), ...nowRows.filter((i) => i.status === 'short')].map((i) => i.id)), low = terms.find((t) => t.code >= D.next && !termOver(t.code) && !t.away && t.hi < LOW && t.code !== state.profile.start)?.code;
   const there = canAdd(state, items), full = blank.length || !state.profile.start ? '' : tight(units, coming(state, D, terms), there), load = termLoad(state, D, terms, blank.length ? null : units, there), shaky = rest.filter((i) => i.id === 'graded2' && i.unsure && !open_.has(i.id)); // graded units that rest on a class that is credit/fail in some years
   const g = rest.find((i) => i.id === 'graded'), cf = g && { ...g, name: g.status === 'done' ? 'Graded units' : 'Credit/fail units', ...(!open_.has('graded') && g.status === 'short' && { look: 'info' }) }; // the one rule every student asks about: how much may be credit/fail. An allowance is nothing to reach, so it has no sign until it is planned or broken
-  return { units, items, totals: load ? [load, ...totals] : totals, sum: summary({ units, open: [...open_], rest, low, high: load?.high, full, old: olderRules(state.profile.start), may: mayNotRun(state, D), visit: terms.find((t) => t.code >= D.next && isVisit(state, t.code))?.code }), limits: LIMITS.map((id) => (id === 'load' ? load : rest.find((i) => i.id === id))).filter((i) => i && !i.many && i.status !== 'over' && !open_.has(i.id)), left, now, papers: told ? { late: !!gone, text: paperText } : dates ? { late: false, text: dates } : null, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
+  return { units, items, totals: load ? [load, ...totals] : totals, sum: summary({ units, open: [...open_], rest, low, high: load?.high, full, old: noVerdict(state.profile.start), may: mayNotRun(state, D), visit: terms.find((t) => t.code >= D.next && isVisit(state, t.code))?.code }), limits: LIMITS.map((id) => (id === 'load' ? load : rest.find((i) => i.id === id))).filter((i) => i && !i.many && i.status !== 'over' && !open_.has(i.id)), left, now, papers: told ? { late: !!gone, text: paperText } : dates ? { late: false, text: dates } : null, pen: items.find((i) => i.id === 'writingdeadline')?.pen, // the term the first paper must come before
      over, near, settled: rest.filter((i) => i.status === 'done' || i.status === 'ontrack' || (i.status === 'info' && i.have + i.planned > 0)), headline,
     blank, notes, wanted, rows: [...MAIN.map((id) => rest.find((i) => i.id === id)).filter(Boolean).map((i) => ({ ...dress(i), ...(due.second && open.includes(D.next) && ['crim', 'torts'].includes(i.id) && i.status === 'short' && { note: 'Now or later' }) })), ...(cf ? [cf] : []), ...left.filter((i) => !MAIN.includes(i.id) && i !== g && i.id !== 'graded'), ...shaky, ...over, ...(load?.many ? [{ ...load, look: 'over', urgent: true }] : [])] };
 }

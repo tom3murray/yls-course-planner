@@ -1,12 +1,12 @@
 import { surnames, termLabel } from './format.js';
-import { ruleNews, lastDay } from './dates.js';
+import { aboutHonors, ruleNews, lastDay } from './dates.js';
 import { lastSize } from './sizes.js';
 // The 40% Honors limit ("curve"). Rule: Office of the Registrar, Fall 2025 onward.
 // What the catalog says for each class: hl 1 "Honors Limit Will Apply", 2 "If enrollment ≤ 15, Exempt From Honors Limit", 3 "Not Applicable", 0 nothing.
 /** What we say once Yale's page no longer states the limit the way we know it (scraper/rules.mjs). */
 export const LIMIT_NEWS = 'Yale has changed what it says about the limit on Honors, so check YLS:Courses';
 /** Is that so for a class of this term? One that was over by then kept the old limit. Without a term: today. */
-export const limitMoved = (t) => ruleNews.changed.some((x) => /\bHonors\b|15 or fewer/.test(x.what) && (!t || !x.since || lastDay(t) >= x.since));
+export const limitMoved = (t) => ruleNews.changed.some((x) => aboutHonors(x) && (!t || !x.since || lastDay(t) >= x.since));
 /** The one wording for the limit, used on every page under the label "Honors limit". size: sizeOf(o) from lib/sizes.js, once final enrollment is known. */
 export function honorsWords(o, size) {
   if (o.gm === 3) return 'Credit/fail';

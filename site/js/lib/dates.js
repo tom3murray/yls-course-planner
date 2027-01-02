@@ -6,6 +6,8 @@ export const TERM_DATES = {};
 export const GRADING_DAYS = {};
 /** Degree rules that Yale's pages no longer state the way we know them: [{what, page, see, since}], and when the pages were last read. more: {since, see}, when the Bulletin says something about the degree that none of our rules covers. */
 export const ruleNews = { at: null, changed: [] };
+/** Is a rule about Honors, and so about no requirement? */
+export const aboutHonors = (x) => /\bHonors\b|15 or fewer/.test(x.what);
 /** enroll: {term: {bidding, adddrop}}, first and last day of each. usual: the same by season, as month and day of the newest year we know. degree: the degree rules, for lib/degree.js, which the first page does without. certify: {fall term: the day by which a student for whom it is the next-to-last term must have the first paper certified}. */
 export const came = { read: '', degree: null, enroll: {}, usual: {}, first: {}, certify: {} };
 /** What the school assigned in the first term of a student who started in this fall: {set, either?, later} (scripts/firstterm.mjs), or null when the catalog does not tell. */

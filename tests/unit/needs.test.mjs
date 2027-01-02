@@ -99,6 +99,21 @@ test('a class that started under a later Bulletin gets the sums and no verdict',
   for (const [year, old] of [[2024, ''], [2023, '2023-24']]) { useDegree({ ...file, year }); assert.equal(olderRules('202403'), old); assert.equal(OK.test(line(s)), !old); assert.equal(audit(s, D).items[0].planned, 13, 'the sums stay'); assert.match(reqsView(s, D).sum, old ? /^All of these are planned/ : /^Everything you need is planned/); }
   assert.doesNotMatch(every(), OK); useDegree({ ...file, year: 2026 }); assert.match(every(), /classes meet the rules/); assert.equal(olderRules('202701'), '', 'a transfer in spring joins that year'); assert.equal(olderRules(undefined), ''); came.degree = was;
 });
+test('no page says that nothing is missing while a rule is not known to hold, or a needed class has no seat', async () => {
+  const { useDegree, noVerdict } = await import('../../site/js/lib/degree.js'), { came, ruleNews } = await import('../../site/js/lib/dates.js'), was = came.degree, news = { ...ruleNews }, file = { numbers: {}, dropped: [], added: [], year: 2026 };
+  const credit = { crim: true, pr: true, ccc: true, saw: true, sp: true, exp: 6, asOf: X, units: 71, graded: 51 }, s = make(['admin', 'biz', 'evid'], { profile: { start: '202403', grad: '202701', joint: false, credit } }), OK = /Nothing blocks|Everything/, every = (x) => JSON.stringify([line(x), audit(x, D).headline, reqsView(x, D).sum]);
+  const rule = { id: 'law', title: 'Law and Technology', text: 'One course.', source: 'x', from: '202403', need: 1 };
+  try {
+    useDegree(file); assert.match(every(s), OK);
+    for (const set of [{ more: { since: '2026-12-01', see: 'x' } }, { changed: [{ what: '83 units to graduate', page: 'x', see: 'x', since: '2026-12-01' }] }]) { Object.assign(ruleNews, { more: undefined, changed: [] }, set); assert.doesNotMatch(every(s), OK); }
+    Object.assign(ruleNews, { more: undefined, changed: [{ what: 'at most 40% Honors in classes of more than 15', page: 'x', see: 'x' }] }); assert.match(every(s), OK, 'a rule about Honors asks nothing of the degree'); Object.assign(ruleNews, { changed: [] });
+    useDegree({ ...file, added: [rule] }); assert.ok(noVerdict('202403')); assert.doesNotMatch(every(s), OK, 'a requirement that the site cannot check');
+    useDegree({ ...file, added: [{ ...rule, titles: ['Law and Technology Seminar'], by: 'courses' }] }); assert.match(audit(s, D).headline.text, /^To graduate in Spring 2027 you still need Law and Technology \(1 more course\)\./); assert.match(line(s), /^To graduate this term you still need Law and Technology\.$/);
+    useDegree({ ...file, added: [{ ...rule, titles: ['Evidence'], by: 'courses' }] }); assert.match(every(s), OK, 'met by a course of the plan');
+    useDegree(file); const wait = { ...s, bids: { [X]: { status: { [crn.admin]: 'in', [crn.biz]: 'wait', [crn.evid]: 'in' } } } };
+    assert.match(audit(wait, D).headline.text, /^Your courses cover the degree by Spring 2027\. Not certain yet: your seat in [^.]+\.$/); assert.doesNotMatch(every(wait), /Nothing blocks/);
+  } finally { came.degree = was; Object.assign(ruleNews, { more: undefined }, news); }
+});
 test('nobody is sent to look for a class that counts when YLS tags none', async () => {
   const bare = indexCore({ next: X, terms: D.terms.map(({ code }) => ({ code })), offerings: offerings.map((o) => (o.t === X ? { ...o, req: o.req.filter((r) => !['pr', 'exp', 'ccc'].includes(r)) } : o)), groups: D.groups.map((g) => ({ id: g.id, title: g.title, offered: g.off.map((o) => o.id) })), profs: [] }), { gaps } = await import('../../site/js/lib/requirements.js');
   const s = make(['admin'], { profile: L2, plan: { 202601: past[202601], 202603: [{ g: 'evid' }] } }), ids = ['pr', 'exp', 'ccc'], items = reqsView(s, bare).items.filter((i) => ids.includes(i.id));
