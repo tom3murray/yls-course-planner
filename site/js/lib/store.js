@@ -160,15 +160,17 @@ export function once(s, was, later, what) {
   return also;
 }
 // The registrar sometimes renames a course. Saved choices follow it to the new id. (data.js also maps old ids in D.group, so compare ids.)
+/** An entry with the professor hoped for under the newest spelling. What a student typed in themselves stays as it is. */
+const spelled = (e, named) => { const prof = e?.g && named(e.prof); return prof ? { ...e, prof } : e; };
 /** The entries of one term. One that the term has already under the new id does not come twice, but two classes stay two. */
-export const renamed = (l, to) => { const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e) => !moved.has(e) || !all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn))); };
+export const renamed = (l, to, named = () => null) => { l = l.map((e) => spelled(e, named)); const moved = new Set(), all = l.map((e) => { const g = e.g && to(e.g); if (!g || g === e.g) return e; const x = { ...e, g }; moved.add(x); return x; }); return all.filter((e) => !moved.has(e) || !all.some((x) => x.g === e.g && !moved.has(x) && (!x.crn || !e.crn || x.crn === e.crn))); };
 /** The one way to do so, also for a copy from elsewhere (lib/copied.js). now(id): the id it has today. named(name): a professor's newest spelling. leave(t): a term that stays as it is. Returns whether anything changed. */
 export function follow(s, now, leave = () => false, named = () => null) {
-  let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; }, hope = (e) => { const x = isObj(e) && e.g && named(e.prof); if (x && x !== e.prof) { e.prof = x; n++; } };
+  let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; }, call = (x) => { const y = named(x); return y && y !== x ? (n++, y) : null; };
   for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const c in x.g ?? {}) x.g[c] = to(x.g[c]) ?? x.g[c];
   for (const o of [s.interest, s.notes, s.prefs.blackletter].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; const has = inMap(o, g); o[g] = o === s.notes && has && has !== o[old] ? `${has}\n\n${o[old]}` : has ?? o[old]; delete o[old]; }
-  for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) { p[t] = renamed(l, to); p[t].forEach(hope); }
-  for (const l of [s.prefs.room, ...plansOf(s).list.map((p) => p.want?.room)]) if (Array.isArray(l)) l.forEach(hope);
+  for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to, call);
+  for (const l of [s.prefs.room, ...plansOf(s).list.map((p) => p.want?.room)]) if (Array.isArray(l)) l.splice(0, l.length, ...l.map((e) => spelled(e, call)));
   return n > 0;
 }
 export function applyAliases(D) {
