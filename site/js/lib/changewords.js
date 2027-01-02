@@ -11,11 +11,11 @@ export const describe = (e) => words(e).replace(/\.\.(?= |$)/g, '.'); // a name 
 function words(e) {
   const { field: f, now } = e, known = now && !NONE.test(now);
   if (f === 'term') return `(${now}).`;
-  if (e.kind === 'added') return `is a new class.${who(now) ? ` ${who(now)}.` : ''}`;
+  if (e.kind === 'added') return `was added to the list.${who(now) ? ` ${who(now)}.` : ''}`;
   if (e.kind === 'removed') return `${f === 'canceled' ? 'was canceled' : 'is no longer listed'}.${who(e.was) ? ` It was ${who(e.was)}.` : ''}`;
-  if (f === 'desc') return e.was || now ? [now && `has new words in its description: “${now}”`, e.was && `${now ? 'They replace' : 'no longer says in its description'}${now ? '' : ':'} “${e.was}”`].filter(Boolean).join(' ') : 'has a new description. We do not have the old one to compare.';
+  if (f === 'desc') return e.was || now ? [now && `has new words in its description: “${now}”`, e.was && `${now ? 'They replace' : 'no longer says in its description'}${now ? '' : ':'} “${e.was}”`].filter(Boolean).join(' ') : 'has a new description.';
   if (f === 'crn') return `has a new number: CRN ${now}.${was(e)} Schedules on this site follow it.`;
-  if (f === 'room') return 'has a new room. YLS shows rooms only after you sign in to YLS:Courses.';
+  if (f === 'room') return 'has a new room.';
   if (f === 'title') return e.was ? `is the new name of ${e.was}.` : 'has a new name.';
   if (f === 'other') return `updated its ${(e.what ?? 'details').toLowerCase()}${now ? `: ${now}` : ''}.`;
   if (e.was === 'not stated' && known && LABEL[f]) return `now has its ${LABEL[f]} here: ${now}. Before, it was not stated.`; // it may have been so at Yale all the time, and only not readable
@@ -28,7 +28,7 @@ function words(e) {
     return `is now taught by ${and(b)}.${a.length ? ` It was ${and(a)}.` : ''}`;
   }
   if (f === 'meets') return known ? `${e.was && NONE.test(e.was) ? 'now meets' : 'moved to'} ${now}.${e.was && NONE.test(e.was) ? ' No time was set before.' : was(e)}` : `${now ? 'no longer has a set meeting time' : 'has a new meeting time'}.${was(e)}`;
-  const set = f === 'exam' && /^(?:Scheduled, )?([A-Z][a-z]+ \d+)(?:, \d{4})?(?: at|,) (\d+:\d\d [AP]M)$/.exec(now ?? ''); if (set) return `has its exam set for ${set[1]}, ${set[2]}.${was(e)}`;
+  const set = f === 'exam' && /^(?:Scheduled, )?([A-Z][a-z]+ \d+)(?:, \d{4})?(?: at|,) (\d+:\d\d [AP]M)$/.exec(now ?? ''); if (set) return `now has its exam on ${set[1]}, ${set[2]}.${was(e)}`;
   const kind = f === 'exam' && now && !known && !(e.was && !NONE.test(e.was)) && now.replace(/, date not posted$/, '').split(', ').at(-1); // "Oral Exam" without its day
   if (kind && kind !== now) return `has ${/exam$/i.test(kind) ? `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind.toLowerCase()}` : `an exam (${kind})`}. Its date is not posted.`;
   if (f === 'exam') return known ? (e.was && NONE.test(e.was) ? `has an exam date: ${now}.` : `now lists its exam as ${now}.${was(e)}`) : `${now ? 'no longer has an exam date' : 'has a new exam date'}.${was(e)}`;

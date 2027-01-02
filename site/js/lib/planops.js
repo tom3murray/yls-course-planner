@@ -190,7 +190,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
   const there = within(o), others = [...new Set(recordOf(g, D).filter((x) => r[s].terms.includes(x.t)).reverse().flatMap((x) => x.prof))].filter((n) => teachesHere(n, D));
   return answer('prof', `${name} has not taught it in a ${s} lately`, `${there.length ? `${prof} taught it in ${andList(there.map(termLabel))}` : mine.length ? `${prof} last taught it in ${termLabel(mine.at(-1))}` : `Our record has no class of this course with ${prof}`}.${others.length ? ` In ${s} it was taught by ${surnames(others)}.` : ''}`);
 }
-/** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "New in Fall 2026". */
+/** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "First listed in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid), s = seasonOf(String(term)); if (!g || !/^\d{4}0[13]$/.test(term) || D.term.has(term) || term < D.next || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
   const x = record(g, D), r = x[s]; if (!r.of && x[OTHER[s]].ran && !D.freshness?.old) return { short: noneSince(x, s, D), long: `This course began in ${termLabel(x[OTHER[s]].first || x.last)}, and ${/on record/.test(noneSince(x, s, D)) ? `our record has no ${s}` : `there has been no ${s}`} since. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` };

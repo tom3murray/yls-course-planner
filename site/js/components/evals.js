@@ -1,6 +1,6 @@
 import { h, toast } from '../lib/dom.js';
 import { loadEvals, evalsLoaded, evalsInfo, evalFor, evalForProfCourse, profIdOf, removeEvals, average } from '../lib/evals.js';
-import { evalPage, hasPage, pagesOfCourse, pagesOfProf, pagesFor, rarely, tooFew } from '../lib/evalpages.js';
+import { evalPage, hasPage, pagesOfCourse, pagesOfProf, pagesFor } from '../lib/evalpages.js';
 import { surnames, termLabel } from '../lib/format.js';
 import { loadSizes, sizesLoaded } from '../lib/sizes.js';
 
@@ -32,13 +32,13 @@ export const pageLink = (o, text = `${surnames(o.prof)}, ${termLabel(o.t)}`) => 
 /** Class sizes say which classes have no evaluations, so the line waits for them. Where they do not load, it does without. */
 const sized = (draw) => { if (sizesLoaded()) return draw(); const el = h('p.evals-line.no-print', { hidden: true }); loadSizes().then(() => { const now = draw(); if (now) el.replaceWith(now); else el.remove(); }); return el; };
 const SHOWN = 3;
-const line = (list, text, more) => list.length > 0 && h('p.evals-line.no-print', 'Student evaluations (Yale sign-in): ', list.slice(0, SHOWN).map((o, i) => [i ? '; ' : '', pageLink(o, text(o))]), more);
+const line = (list, text) => list.length > 0 && h('p.evals-line.no-print', 'Student evaluations (Yale sign-in): ', list.slice(0, SHOWN).map((o, i) => [i ? '; ' : '', pageLink(o, text(o))]));
 export const courseEvals = (g, D) => sized(() => line(pagesOfCourse(g, D), (o) => `${surnames(o.prof)}, ${termLabel(o.t)}`));
 export const profEvals = (p, D) => sized(() => ofProf(p, D)), classEvals = (o, D) => sized(() => ofClass(o, D));
 function ofProf(p, D) {
-  const l = pagesOfProf(p, D), past = p.off.filter((o) => o.t < D.next), rare = [past.some((o) => o.prof.length && rarely(o)) && 'Clinics and reading groups rarely have any.', past.some((o) => !rarely(o) && tooFew(o, D)) && 'Yale shows none for a class with fewer than five students.'].filter(Boolean).join(' '), late = past.findLast((o) => hasPage(o, D));
-  if (!l.length) return past.length > 0 && h('p.evals-line.no-print', `Student evaluations: ${late ? `${termLabel(late.t)} may not be posted yet.` : 'none that we know of.'} `, rare);
-  return line(l, (o) => `${o.title}, ${termLabel(o.t)}`, rare && '. ' + rare);
+  const l = pagesOfProf(p, D), past = p.off.filter((o) => o.t < D.next), late = past.findLast((o) => hasPage(o, D));
+  if (!l.length) return past.length > 0 && h('p.evals-line.no-print', `Student evaluations: ${late ? `${termLabel(late.t)} may not be posted yet.` : 'none that we know of.'}`);
+  return line(l, (o) => `${o.title}, ${termLabel(o.t)}`);
 }
 /** For one class of next semester or the past: its professor's latest evaluations. Where they have none in this course, whoever taught it last is named too. */
 function ofClass(o, D) {

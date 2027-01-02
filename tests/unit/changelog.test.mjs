@@ -41,7 +41,7 @@ test('the course list decides what is offered, and a posted term is one entry', 
 });
 test('their fields are ours, and codes are never shown', () => {
   assert.deepEqual(['Exam Sched Type', 'Exam Method', 'Additional instructors', 'Location', 'Exam Notes', 'Low Units', 'Start Time', 'Enrollment Type', 'Course Title', 'Colour'].map(fieldOf), ['exam', 'eval', 'prof', 'room', 'other', 'units', 'meets', 'enroll', 'title', 'other']);
-  const [e] = pub([{ AttributeChanged: 'Exam Sched Type', NewData: 'Scheduled' }]); assert.equal(describe(e), 'has its exam set for May 13, 9:00 AM.');
+  const [e] = pub([{ AttributeChanged: 'Exam Sched Type', NewData: 'Scheduled' }]); assert.equal(describe(e), 'now has its exam on May 13, 9:00 AM.');
   assert.equal(describe(pub([{ AttributeChanged: 'Start Time', NewData: '1900-01-01T10:10:00' }, { AttributeChanged: 'Day', NewData: '2' }])[0]), 'moved to Tue 10:10 AM–12:00 PM.');
   assert.equal(describe(pub([{ AttributeChanged: 'Exam Questions Available Online', NewData: 'N' }])[0]), 'updated its exam questions available online.');
   assert.deepEqual(pub([{ AttributeChanged: 'Additional instructors', NewData: 'Cy Cole' }, { AttributeChanged: 'Additional instructors', NewData: 'Di Dale' }])[0].add, ['Cy Cole', 'Di Dale']);
@@ -54,7 +54,7 @@ test('sentences', () => {
   assert.equal(s({ field: 'prof', was: 'A One, C Three, Jr.', now: 'A One, B Two' }), 'added B Two as a professor and no longer lists C Three, Jr.');
   assert.equal(s({ field: 'prof', was: 'not named', now: 'B Two' }), 'will be taught by B Two. No professor was named before.');
   assert.equal(s({ field: 'units', was: '3', now: '4' }), 'is now 4 units. It was 3.'); assert.equal(s({ field: 'exam', was: 'not posted', now: 'May 5' }), 'has an exam date: May 5.');
-  assert.equal(describe({ kind: 'added', now: 'not named; no meeting time' }), 'is a new class.'); assert.equal(describe({ kind: 'removed', field: 'canceled', was: 'A One; Mon' }), 'was canceled. It was A One, Mon.');
+  assert.equal(describe({ kind: 'added', now: 'not named; no meeting time' }), 'was added to the list.'); assert.equal(describe({ kind: 'removed', field: 'canceled', was: 'A One; Mon' }), 'was canceled. It was A One, Mon.');
   for (const field of ['title', 'prof', 'meets', 'units', 'cap', 'enroll', 'eval', 'exam', 'req', 'grading', 'honors', 'desc', 'room', 'other']) { const t = s({ field }); assert.doesNotMatch(t, /undefined|null|—/); assert.ok(KINDS.some(([k]) => k === kindOf({ kind: 'changed', field })) && tagOf({ kind: 'changed', field })); }
 });
 test('a quiet list says what did not happen, and never what did', () => {

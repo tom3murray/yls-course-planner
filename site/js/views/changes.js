@@ -1,7 +1,7 @@
 // #/changes: did anything change for me? The answer first, then what changed with its old and new value, then by name what did not, the next date, and everyone else's changes in one fold.
 import { h, icon, linkIn, mountIn } from '../lib/dom.js';
 import { ago } from '../lib/data.js';
-import { stageLine, SEATS } from '../lib/bids.js';
+import { addOver, stageLine, SEATS } from '../lib/bids.js';
 import { notListed } from '../lib/planops.js';
 import { clock, surnames, termLabel } from '../lib/format.js';
 import { norm } from '../lib/search.js';
@@ -23,10 +23,10 @@ export async function mount(el, { D, store }) {
   // Say when each source was read. When one is late, say that instead of hiding it.
   const late = D.freshness.old ? false : !logAt || clock() - Date.parse(logAt) > 864e5, stage = stageLine(D.next);
   const notes = [
-    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses could not be read lately. It was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} We also compare the course list itself, last checked ${ago(D.checkedAt)}${D.freshness.old ? '.' : ', so changes still appear here.'}`),
+    late && h('p.changes-notice', `${logAt ? `The change log on YLS:Courses was last read ${ago(logAt)}.` : 'The change log on YLS:Courses has not been read yet.'} The course list itself was last read ${ago(D.checkedAt)}.`),
     soonLine(D) && h('p.changes-notice', soonLine(D))], notice = D.notice && !D.freshness.old && ['Notice from YLS:Courses', D.notice];
-  const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since your last visit.` : 'Nothing new since your last visit.')].filter(Boolean).join(' '));
-  const next = !/^Add\/drop (has )?ended/.test(stage) && h('p', linkIn(stage, 'YLS:Courses', SEATS));
+  const asOf = h('p.muted.changes-asof', [!late && logAt && `Checked ${ago(logAt)}.`, seen && (fresh_ || been) && all.length > 0 && (fresh_ ? `${n(fresh_, 'change')} since you last opened this page.` : 'Nothing new since you last opened this page.')].filter(Boolean).join(' '));
+  const next = !addOver(D.next) && h('p', linkIn(stage, 'YLS:Courses', SEATS));
   if (!all.length) {
     mountIn(el, h('div.page.changes-page', title, asOf, h('p.changes-none', icon('check'), D.freshness.old ? `Nothing had changed in ${term} when we last checked.` : `Nothing has changed in ${term} so far.`), !D.freshness.old && h('p', 'New classes, cancellations, and changes of time, professor, units or exam will show here, yours first.'), next, notice && h('p.changes-notice', h('strong', notice[0] + ': '), notice[1]), notes));
     return;

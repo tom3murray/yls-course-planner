@@ -1,6 +1,6 @@
 // Read-only view of a classmate's schedule or plan, from a link: #/s/<payload>
 import { h, icon, linkIn, mountIn, toast, dialog } from '../lib/dom.js';
-import { andList, brief, date, stop, surnames, termLabel, timeRange, twoNames, DAYS_LONG } from '../lib/format.js';
+import { sayAll, andList, brief, date, stop, surnames, termLabel, timeRange, twoNames, DAYS_LONG } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { worksOfTerm } from '../lib/usual.js';
 import { loadSizes, sizesLoaded, sizesNote } from '../lib/sizes.js';
@@ -72,7 +72,7 @@ const lookOnly = (root) => root.querySelectorAll('.shared-add,.shared-copy').for
 
 /** The classes of a schedule link: those that this catalog has, and the others by name where the link says it. A number that now belongs to another course is not the class that was sent. */
 export function classesOf({ term, crns, ids = {} }, D) {
-  const at = (c) => { const o = D.offering.get(`${term}-${c}`); return o && (!ids[c] || P.canonical(ids[c], D) === o.g) ? o : null; }, lost = crns.filter((c) => !at(c));
+  const at = (c) => { const o = D.term.has(term) && D.offering.get(`${term}-${c}`); return o && (!ids[c] || P.canonical(ids[c], D) === o.g) ? o : null; }, lost = crns.filter((c) => !at(c));
   return { list: crns.map(at).filter(Boolean), lost, names: lost.filter((c) => ids[c]).map((c) => P.titleOf({ g: ids[c] }, D)) };
 }
 /** What the sender chose for a class (units, the paper), under the number that it has now. */
@@ -85,7 +85,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   const gone = lost.length, still = names.length === gone ? `${andList(names)} ${gone === 1 ? 'is' : 'are'} no longer in the catalog.` : `${gone} ${gone === 1 ? 'class in this link is' : 'classes in this link are'} no longer in the catalog.`;
   if (!list.length) { // the whole semester may have left the site, or this page may be older than the link
     const listed = D.term.has(term), ahead = !listed && !over; mountIn(el, h('div.page.shared', madeBy(), h('h1', listed ? 'These classes are not in the catalog' : `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), data.on && h('p', asOf(data)),
-      h('p', ahead ? `This page does not have the classes of ${L} yet. Reload it to see whether they are out.` : listed ? `The link lists classes for ${L} that the planner does not have. They may have been cancelled.` : `${L} is over, and this site no longer has its course list.${names.length ? '' : ` The link has ${gone} ${gone === 1 ? 'class' : 'classes'}, without their names.`}`),
+      h('p', ahead ? `This page does not have the classes of ${L} yet. Reload it to see whether they are out.` : listed ? `The link lists classes for ${L} that the planner does not have. They may have been cancelled.` : `${L} is over.${names.length ? '' : ` The link has ${gone} ${gone === 1 ? 'class' : 'classes'}, without their names.`}`),
       names.length > 0 && h('ul', names.map((x) => h('li', x))), h('div.row', ahead && h('button.btn.primary', { type: 'button', onClick: () => location.reload() }, 'Reload'), h('a.btn', { href: '#/' }, 'Open my schedule')))); return; }
   const chosen = Object.entries(data.units ?? {}).map(([crn, u]) => ({ crn, u })), t = totals(withUnits(list, chosen)), [total, aside] = unitLine(t), rows = asLines(byExam(list), D), when = [list.length > 0 && workLine(list, true, data.paper), examPeriod(list, data.paper), ...examDays(list, data.paper).filter((x) => !/same time/.test(x))].filter(Boolean).join('. '), wide = matchMedia('(min-width:1000px)');
   // What is wrong with it, in the words of the owner's own page: two classes that clash in class, in the exam or in both.
@@ -97,7 +97,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
   const adder = (o, li) => {
     const f = otherHalf(o, D), name = f ? wholeOf(o, D).title : classOf(o, D), note = h('p.shared-note'), yours = h('span.shared-yours', 'Yours too'), btn = h('button.btn.shared-add', { type: 'button', 'data-f': 'add' + o.crn, onClick: () => { taken = true; f && !swapFor(o, ctx) ? wholeToggle(o, ctx, true) : toggle(o, ctx); } });
     li.append(h('div.shared-adds', yours, btn)); li.querySelector('.classes-name').append(note);
-    return () => { const has = (x) => store.picksOf(term).includes(x.crn), half = f && has(o) !== has(f), own = has(o) && !half && before.has(o.crn); yours.hidden = !own; btn.hidden = own; paintAdd(btn, half && has(o) ? f : o, store, name, false, swapFor(o, ctx)); const l = (says?.notesOf(o, ctx) ?? []).filter((x) => !x.full && !['pair', 'noexp'].includes(x.k)); note.textContent = l.map((x) => x.text).join('. '); note.classList.toggle('is-clash', l.some((x) => x.k === 'clash')); };
+    return () => { const has = (x) => store.picksOf(term).includes(x.crn), half = f && has(o) !== has(f), own = has(o) && !half && before.has(o.crn); yours.hidden = !own; btn.hidden = own; paintAdd(btn, half && has(o) ? f : o, store, name, false, swapFor(o, ctx)); const l = (says?.notesOf(o, ctx) ?? []).filter((x) => !x.full && !['pair', 'noexp'].includes(x.k)); note.textContent = sayAll(l.map((x) => x.text)); note.classList.toggle('is-clash', l.some((x) => x.k === 'clash')); };
   };
   let paints = []; const paint = () => paints.forEach((f) => f());
   const drawTable = () => { const at = table.contains(document.activeElement) && document.activeElement.dataset.f; mountIn(table, classTable(byExam(list), { D, store, tones: tones(list), chosen, paper: data.paper, look: preview, label: 'Classes', step: (o) => data.paper?.includes(o.crn) && h('span.is-advice', 'Takes the paper, not the exam') })); const li = table.querySelectorAll('li'); paints = open && !twin ? rows.map((o, i) => adder(o, li[i])) : []; paint(); if (preview) lookOnly(table); if (at) table.querySelector(`[data-f="${at}"]`)?.focus({ preventScroll: true }); };
@@ -140,7 +140,7 @@ function schedule(el, { D, store: own_, data, link, mark }) {
     preview && previewLine('These are your own classes, so its buttons are off.', '#/'), madeBy(),
     h('header.next-head', h('div.next-title', h('h1', `${data.by ? whose(data.by) : 'Shared'} ${L} schedule`), h('p.next-sum', h('strong', total), aside.replace(/\. Choose units.*/, ''), data.on && ['. ', asOf(data)]), !over && h('p.shared-seats', PLAN_ONLY, open && !twin && h('span.no-print', ' ', linkIn(stageLine(term).replace(/ Bidding is over\.$/, ''), 'YLS:Courses', SEATS)))),
       head),
-    (isNew(store) || (bare && open)) && h('p.shared-what.no-print', isNew(store) && SITE, bare && open && ` To plan around ${data.by || 'it'}, add the classes you want to share, then your own. Compare shows when you are both free.`),
+    isNew(store) && h('p.shared-what.no-print', SITE),
     twin && !over && h('p.shared-what.no-print', 'These are the classes of your own schedule.'),
     over && h('p.muted', { style: { marginBottom: '16px' } }, `${L} ${ended ? 'is over' : 'classes are under way'}, so this schedule can be read but not copied.`),
     (gone > 0 || clashes.length > 0) && h('ul.next-issues', gone > 0 && h('li', icon('warn'), h('p', still)), clashes.map((c) => h('li', icon('warn'), h('p', c)))),
@@ -164,7 +164,8 @@ function plan(el, { D, store: own_, data, mark }) {
   const terms = Object.keys(data.plan).sort(), next = D.next, open = terms.filter((t) => t >= next && data.plan[t].some((e) => e.custom !== P.JOINT)); // their finished terms are their record, never the student's
   const { theirs, room } = readPlan(data, D);
   const see = (id) => { const i = lineOf(reqsView(theirs, D), id); dialog(nameOf(i), h('div.stack', h('p', id === 'graded' ? creditFail(i).long : i.text), courseList(i)), { wide: i.courses?.length > 0 }); [...document.querySelectorAll('dialog')].at(-1).classList.add('plan-dlg'); };
-  const done = !!data.grad && P.isOver(data.grad, D), reqs = data.start && !done && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
+  const live = data.start && !P.isOver(data.grad ?? terms.at(-1) ?? data.start, D); // once its last term is over, nothing in it is "still needed"
+  const reqs = live && reqsPanel({ D, store: { get: () => theirs }, onOpen: see, all: !matchMedia('(max-width:760px)').matches, reader: true });
   const any = open.length > 0 || room.length > 0, sent = (t) => JSON.stringify((t ?? []).map((e) => e.g ?? e.custom).sort()), preview = mark && [...new Set([...terms, next, ...Object.keys(own_.get().plan)])].every((t) => sent(data.plan[t]) === sent([...entriesOf(own_.get(), t, D), ...P.askedIn(own_.get(), t, D)])), store = preview ? stranger(own_) : own_; // the sender's own plan
   const has = (l, e) => l.some((m) => (e.g ? m.g === e.g : m.custom === e.custom));
   // Their list "Want to take" goes to the end of the student's own groups, without what already has a place there. Returns how many joined it.
@@ -226,7 +227,7 @@ function plan(el, { D, store: own_, data, mark }) {
   };
   const board = h('div.shared-terms'), sheet = h('div'), draw = () => { warned = rules(); mountIn(board, h('div.shared-board', { style: { '--n': String(Math.min(4, years.length)) } }, years.map((y) => h('section.shared-year', h('header', h('h2', data.start ? y.label : yearText(schoolYear(y.terms[0])))), y.terms.map(column)))),
       room.length > 0 && h('section.panel.shared-room', h('header', h('h2', P.ROOM)), h('p.small.muted', 'No year yet, so not counted. First choice on top.'),
-      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, data.start && !done && reqsSheet(theirs, D)); };
+      h('div.shared-wants', P.SEASONS.map((k) => [k, room.filter((e) => e.season === k)]).filter(([, l]) => l.length).map(([k, l]) => h('div', h('h3', P.anyOf(k).replace('a', 'A')), h('ol', { role: 'list' }, l.map((e) => row(e, 'room', l)))))))); mountIn(sheet, live && reqsSheet(theirs, D)); };
   draw(); const again = () => { if (el.contains(board)) { draw(); if (reqs) reqs.refresh(); } }; if (!sizesLoaded()) loadSizes().then((ok) => ok && again()).catch(() => {}); loadDesc(next).then(again, () => {}); // how one gets into a clinic is in its description
   mountIn(el, h('div.page.shared',
     preview && previewLine('This is your own plan, so its copy button is off.', '#/plan'), madeBy(),
@@ -238,6 +239,6 @@ function plan(el, { D, store: own_, data, mark }) {
     h('div.shared-plan', reqs && reqs.el, board), sheet,
     sizesNote(D) && h('p.small.muted', sizesNote(D)),
     ((l) => l.length > 0 && h('p.small.muted', `Also on their list, but no longer in the catalog: ${andList(l.map((e) => P.titleOf(e, D)))}.`))((data.room ?? []).filter((e) => e.g && !D.group.has(e.g))),
-    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', `Later terms are plans, not promises.${D.freshness.old ? '' : ' Their course lists are not out yet.'}`), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
+    terms.some((t) => !D.term.has(t) && t > next) && h('p.small.muted.no-print', 'Later terms are plans, not promises.'), fresh && h('p.muted.no-print', YOURS))); if (preview) lookOnly(el);
   return { space: 'long' };
 }

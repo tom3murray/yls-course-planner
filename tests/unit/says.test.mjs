@@ -35,11 +35,11 @@ test('a due date, a take home exam and "one or two" papers are read right', () =
   for (const s of ['The writing assignment is due at the end of reading period.', 'Each student will write a research paper, which must be submitted by the end of the Fall term.']) assert.ok(saysDue(s), s);
   assert.equal(shortPapers('Final exam and one or two short papers required.'), ''); assert.equal(shortPapers('Two short papers required.'), 'two');
 });
-test('the details say that a due date is not posted, once, beside what is missing of the exam', async () => {
+test('the details say what is posted of a paper and an exam, and never that something is not', async () => {
   const { workLine } = await import('../../site/js/components/details.js');
-  assert.equal(workLine({ ev: 'Paper Required' }, null, '', true), 'Paper. Not posted: when it is due');
+  assert.equal(workLine({ ev: 'Paper Required' }, null, '', true), 'Paper');
   assert.equal(workLine({ ev: 'Multiple/Short Response Papers' }, null, 'This class will require 10 weekly reaction papers.', true), 'Short papers: ten, one each week');
-  assert.equal(workLine({ ev: 'Paper Required' }, null, 'About courts.', true), 'Paper. Not found in the description: when it is due'); assert.match(workLine({ ev: 'Exam Required' }, null, 'Research paper and take home exam required.', true), /The description says more about it/);
-  const both = workLine({ ev: 'Exam with Paper Option', ex: { s: '2027-05-07' } }, null, '', true); assert.match(both, /Not posted: its length, open book or not, and when the paper is due$/); assert.equal(both.match(/Not posted/g).length, 1);
+  assert.equal(workLine({ ev: 'Paper Required' }, null, 'About courts.', true), 'Paper'); assert.match(workLine({ ev: 'Exam Required' }, null, 'Research paper and take home exam required.', true), /The description says more about it/);
+  const both = workLine({ ev: 'Exam with Paper Option', ex: { s: '2027-05-07' } }, null, '', true); assert.doesNotMatch(both, /Not posted/);
   assert.doesNotMatch(workLine({ ev: 'Paper Required' }, null, ''), /due/, 'a class that is over has no due date to wait for'); assert.doesNotMatch(workLine({ ev: 'Exam Required' }, null, '', true), /due/);
 });

@@ -15,8 +15,6 @@ export function shortPapers(html) {
 export const saysDue = (html) => split(html).some((s) => !denies(s) && /\b(?:papers?|essays?|responses?|reflections?|drafts?|writing|assignments?)\b/i.test(s) && /\b(?:due|deadline|no later than)\b(?! process)|\bby the end of (?:the )?(?:[\w-]+ ){0,2}(?:term|semester|period)\b|\bweekly (?:[\w-]+ ){0,3}(?:papers|responses|essays)\b|\beach week, students\b/i.test(s));
 /** Does it grade weekly response papers, and no longer one? YLS:Courses calls some of these classes just "Paper Required". */
 export const weeklyPapers = (html) => split(html).some((s) => !denies(s) && /\bweekly (?:response|reaction|reflection|short|discussion) (?:papers|essays)\b/i.test(s) && !/\b(?:final|longer|research|substantial|term) (?:paper|essay|project)\b/i.test(s));
-/** What the seats of most open classes are worth, in the class window and on the course page. Of 42 open classes of Spring 2027, 34 have this number. */
-export const SEATS_150 = 'Yale lists 150 seats for most open classes, so this is no promise of a place';
 /** The catalog's own sentence on a matter, between its marks, so that nobody has to trust our reading of it: “… students should submit a CV and a brief statement …”. Cut at a word, and a long way before the matter is left out. '' without one.
  *  Beside it stands the way to the whole text. */
 export function quoteOf(html, re, max = 170) {

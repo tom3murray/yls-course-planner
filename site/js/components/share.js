@@ -1,5 +1,5 @@
 import { h, announce, dialog, toast, icon } from '../lib/dom.js';
-import { termLabel, date, time, brief, andList, yaleDay } from '../lib/format.js';
+import { termLabel, date, days, time, brief, andList, yaleDay } from '../lib/format.js';
 import { encodeShare } from '../lib/share.js';
 import { makeICS, TERM_DATES, isoDate } from '../lib/ics.js';
 import { ROOM, askedIn, roomOf } from '../lib/planops.js';
@@ -36,7 +36,7 @@ export async function moveBox() {
   const url = siteBase() + '#/data/' + await encodeShare({ kind: 'backup', state: get(), at: changedAt() });
   if (url.length > 60000) return h('p', 'You have too much saved for a link. ', h('a', { href: '#/data/backup' }, 'Download a backup file'), ' and load it on the other device.');
   markCopy('link'); return h('div.stack', h('p', 'Open this link on your other phone or laptop. It brings every schedule, your plan, your notes and your bids, and asks before it changes anything there.'),
-    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. It is a copy of today. My plan tells you when it is out of date.'));
+    linkBox(url, 'Link to move your data'), h('p.small.muted', 'Send it only to yourself. It is a copy of today.'));
 }
 let lastName = ''; // the name typed last, until the page is closed, so that a second link does not ask again, and for the head of a printed page (lib/paper.js). It is never saved
 /** Prints the page under the open window. */
@@ -58,9 +58,9 @@ function calendarBox(term, list, store, name) {
       add ? [{ on: add[0], title: `Add/drop opens, ${termLabel(term)}` }, { on: add[1], title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);
-    msg.textContent = 'Downloaded. Open the file to add it to Apple Calendar or Outlook. Google Calendar takes it on a computer: Settings, then Import.';
+    msg.textContent = 'Downloaded. Open the file to add it to your calendar.';
   };
-  const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
+  const FAR = { month: 'long', day: 'numeric' }, far = (d) => date(d, FAR), span = (a, b) => days(a, b);
   const sat = list.filter((o) => hasExam(o) && !paper.includes(o)), dated = examList(sat), timed = totals(list.filter((o) => o.m.length)).count, short = (o) => (list.some((x) => x !== o && brief(x.title) === brief(o.title)) ? o.title : brief(o.title));
   const part = (title, l) => { const rows = l.filter(Boolean); return rows.length > 0 && h('div', h('h3', title), h('ul', rows.map((x) => h('li', x)))); };
   const held = dated.filter(({ e }) => !e.e && !anyDay(e) && e.at >= 360 && !e.h), guess = held.length > 0 && `The catalog does not say how long ${held.length === 1 ? 'the exam' : 'these exams'}${held.length < dated.length ? ` in ${andList([...new Set(held.map((x) => short(x.o)))])}` : ''} will take. The file holds three hours${held.length > 1 ? ' for each' : ''}, which is a guess.`;

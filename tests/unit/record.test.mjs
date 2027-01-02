@@ -27,9 +27,9 @@ test('the words: every, most, some, not lately, and nothing in the window', () =
 });
 test('new: one chance or none yet, counted only from the first listing, and only when the catalog reaches further back', () => {
   const D = make(T8, { now: ['202701'], fall: ['202603'], both: ['202603', '202701'], old: ['202303'] });
-  assert.deepEqual(all(D, 'now'), ['New in Spring 2027', 'New in Spring 2027']); assert.deepEqual([D.group.get('now').record.fall.of, D.group.get('now').record.spring.of], [0, 1]); assert.equal(D.group.get('now').record.regular, false);
-  assert.deepEqual(all(D, 'both'), ['New in Fall 2026', 'New in Fall 2026']); assert.deepEqual(all(D, 'old'), ['Not in the last 3 falls (1 of the last 4)', 'Ran 1 of the last 4 falls'], 'the first term of the catalog says nothing about when a course began');
-  assert.equal(unsureIn('now', '202801', D).short, 'New in Spring 2027'); assert.equal(conflict('fall', '202801', null, D).long, 'New in Fall 2026, not in spring so far.');
+  assert.deepEqual(all(D, 'now'), ['First listed in Spring 2027', 'First listed in Spring 2027']); assert.deepEqual([D.group.get('now').record.fall.of, D.group.get('now').record.spring.of], [0, 1]); assert.equal(D.group.get('now').record.regular, false);
+  assert.deepEqual(all(D, 'both'), ['First listed in Fall 2026', 'First listed in Fall 2026']); assert.deepEqual(all(D, 'old'), ['Not in the last 3 falls (1 of the last 4)', 'Ran 1 of the last 4 falls'], 'the first term of the catalog says nothing about when a course began');
+  assert.equal(unsureIn('now', '202801', D).short, 'First listed in Spring 2027'); assert.equal(conflict('fall', '202801', null, D).long, 'First listed in Fall 2026, not in spring so far.');
   const E = make(T8, { a: ['202503', '202603'], b: ['202503'], c: ['202501', '202503'] }); assert.equal(runsWords(E.group.get('a'), E), 'Every fall so far (2 of 2 since it began)'); assert.equal(ranWords(E.group.get('a'), E), 'Ran both falls since it began'); assert.equal(runsWords(E.group.get('b'), E), 'Some falls (1 of 2 since it began)'); assert.equal(E.group.get('c').record.fall.of, 4, 'first seen less than two school years into the record: it may be older, as Evidence is'); assert.equal(E.group.get('c').record.spring.level, 'past', 'not in the last two springs');
 });
 test('every other year: half of the falls, with the years, and no year is called a year off', () => {

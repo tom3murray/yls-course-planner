@@ -1,6 +1,6 @@
 // THE ONE PLACE that says what speaks against a class of the coming term for this student. Every page asks here, so that no page is silent about what another one says,
 // and nothing comes up only after a class was added. Each catch has one short wording. Pure, no DOM. It is loaded after the first screen.
-import { ENROLL, inMap, wayWord, andList, seasonOf, termLabel, yaleDay } from './format.js';
+import { sayAll, ENROLL, inMap, wayWord, andList, seasonOf, termLabel, yaleDay } from './format.js';
 import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, preNote, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
@@ -84,7 +84,7 @@ export function courseCatches(gid, ctx) {
 /** What speaks against next semester for a course, for a place that offers it there: {short, long, closed}, or null. closed: nobody can simply apply any more, so it is no ordinary choice. crn: one class of it, else what is true of all. */
 export function nextCatch(gid, { D, state = get(), crn }) {
   const l = (crn ? catchesOf(D.offering.get(`${D.next}-${crn}`), { D, state }) : courseCatches(gid, { D, state })).filter((x) => !['limited', 'yl', 'nodrop', 'noexp', 'pair', 'twin', 'far'].includes(x.k) && !x.full); if (!l.length) return null;
-  const short = l.map((x) => x.text).join('. '); return { level: 'next', short, long: `${short}.`, closed: l.some((x) => ['closed', 'only'].includes(x.k)), better: null };
+  const short = sayAll(l.map((x) => x.text)); return { level: 'next', short, long: `${short}.`, closed: l.some((x) => ['closed', 'only'].includes(x.k)), better: null };
 }
 /** May this page say that the schedule keeps the rules of the term? No with too many units, classes at the same time, two sections of one course, or a class this student cannot take or has taken. 'if': yes, once they get in. */
 export function sound(state, D) {

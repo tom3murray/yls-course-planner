@@ -5,7 +5,7 @@ import { decodeShare, makeBackup, readBackup } from '../lib/share.js';
 import { ROOM, isTucked, courseCount, roomOf, startOf } from '../lib/planops.js';
 import { totals } from '../lib/schedule.js';
 import { idsOf, lacks, nameAll } from '../lib/lacks.js';
-import { forgets, inApp, changedAt, dropCopy, lastCopy, markCopy, setChanged, sumOf, today, untouched } from '../lib/copied.js';
+import { inApp, changedAt, dropCopy, lastCopy, markCopy, setChanged, sumOf, today, untouched } from '../lib/copied.js';
 import { removeEvals } from '../lib/evals.js';
 import { moveBox, saveFile } from '../components/share.js';
 
@@ -96,7 +96,7 @@ export async function mount(el, { D, store, params }) {
   function drawMove() {
     const c = lastCopy('link', 'got'), f = lastCopy('file'), make = h('button.btn.primary', { type: 'button', onClick: async () => { mountIn(moveSlot, h('div.data-move', await moveBox())); make.remove(); const to = moveSlot.querySelector('.btn'); to?.focus(); } }, c ? 'Make a new link' : 'Make my link');
     if (!holds(store.get(), D) && !store.get().profile.start) mountIn(moveText, h('p', inApp() ? 'Nothing is saved in this app yet, and links open in your browser instead. To bring your planner here, download a backup in the browser that has it, then load that file below.' : 'Nothing is saved on this device yet. To bring your planner here, open the link you kept. Or open this page on the device that has it, make a link there, and open that link here.'));
-    else mountIn(moveText, h('p', !c ? `Your planner is saved in this ${inApp() ? 'app' : 'browser'} only. To have it on another device too, make a link here and open it there.${forgets() ? ' This browser may delete what is saved if you do not come back for a week or more, so also keep the link in an email or a note to yourself.' : ''}`
+    else mountIn(moveText, h('p', !c ? `Your planner is saved in this ${inApp() ? 'app' : 'browser'} only. To have it on another device too, make a link here and open it there. A browser can delete what is saved in it, so also keep the link in an email or a note to yourself.`
       : `${c.how === 'got' ? `This device got its copy on ${c.day}.` : `You made your last link on ${c.day}.`} ${c.same ? 'Nothing has changed here since.' : 'You have changed things here since. Make a new link to bring them to your other device.'}`), c?.same ? h('p', Object.assign(make, { className: 'btn' })) : make);
     fileText.textContent = f ? `You downloaded your last backup on ${f.day}. ${f.same ? 'Nothing has changed since.' : 'You have changed things since, so download a new one.'}` : 'A file with everything you saved here, to keep in case this browser loses it.';
   }

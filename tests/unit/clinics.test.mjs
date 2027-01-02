@@ -32,10 +32,6 @@ test('only beginning two clinics is forbidden: not its own halves, nor an advanc
   const rule = D.groups.find((g) => g.title === 'Rule of Law Clinic'); assert.equal(rule.yl.from, 'fall'); assert.equal(two(rule.id, picked(CMI, CMIF)), undefined); assert.equal(two(CMI, picked(rule.id)), undefined); assert.ok(pair(CMI, rule.id, '202703')); // its second half goes on for those who began it in fall
   assert.equal(pair('local-government-in-action-san-francisco-affirmative-litigation-project', RE)?.short.startsWith('Not advised'), true);
 });
-test('each clinic says when the next bidding usually is', () => {
-  const seen = new Set(); for (const o of D.offerings.filter((x) => x.t === NEXT && x.en === 'clinic' && !x.hid)) { const m = /The next chance is normally bidding for ([^,]+), (.+)\.$/.exec(wayIn(o, { D, state: state(), html: descs[o.crn] ?? '', today: '2027-01-01' })); if (m) seen.add(m[1] + ': ' + m[2]); }
-  assert.deepEqual([...seen].sort(), ['Fall 2027: usually from late June to early July', 'Spring 2028: usually in late October']);
-});
 test('the externship whose places are arranged before bidding never sends one to bidding', () => {
   const g = D.group.get('prosecution-externship-and-instruction'), o = of(g.id); assert.equal(g.early, 1); const way = wayIn(o, { D, state: state(), html: descs[o.crn], today: '2027-01-01' }); assert.match(way, /at least four months ahead/); assert.doesNotMatch(way, /normally bidding/);
 });

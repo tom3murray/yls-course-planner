@@ -31,7 +31,7 @@ export function answer(has, mine, since) {
 }
 
 /** Opens the list: counts everything as seen, and returns the time to compare with. Coming back within half an hour is the same visit, so what was new stays marked.
- *  `again` in the saved state: the page was open on an earlier occasion, hours ago. Until then no sentence says "since your last visit". */
+ *  `again` in the saved state: the page was open on an earlier occasion, hours ago. Until then no sentence says "since you last opened this page". */
 export function visit(store, all, D, now = clock()) {
   const p = store.get().prefs.changes ?? {}, same = now - (p.on ?? 0) < 18e5, from = (same ? p.from : p.seen) ?? null, at = latestAt(all, D);
   store.update('changes seen', (s) => { s.prefs.changes = { ...p, seen: p.seen > at ? p.seen : at, from, on: now, again: !!p.again || (!!p.on && now - p.on > 144e5) }; });
@@ -39,11 +39,11 @@ export function visit(store, all, D, now = clock()) {
 }
 /** The groups of the list, what can upset a plan first. */
 export const KINDS = [
-  ['removed', 'Canceled'], ['added', 'New classes'], ['meets', 'Moved to another time'], ['prof', 'Professors'], ['work', 'Exams and papers'], ['units', 'Units'], ['enroll', 'How to enroll'], ['other', 'Other details'], ['desc', 'New descriptions'],
+  ['removed', 'Canceled'], ['added', 'Added'], ['meets', 'Moved to another time'], ['prof', 'Professors'], ['work', 'Exams and papers'], ['units', 'Units'], ['enroll', 'How to enroll'], ['other', 'Other details'], ['desc', 'New descriptions'],
 ];
 export const kindOf = (e) => (e.kind !== 'changed' ? e.kind : ['eval', 'exam'].includes(e.field) ? 'work' : ['meets', 'prof', 'units', 'enroll'].includes(e.field) ? e.field : 'other');
 /** The word in front of an entry. */
-export const tagOf = (e) => (e.field === 'term' ? 'Term' : e.kind === 'added' ? 'New class' : e.kind === 'removed' ? (e.field === 'canceled' ? 'Canceled' : 'Removed') : e.field === 'desc' ? 'Description' : e.field === 'room' ? 'Room' : kindOf(e) === 'other' ? 'Detail' : { work: 'Exam or paper', enroll: 'Enrollment' }[kindOf(e)] ?? KINDS.find(([k]) => k === kindOf(e))[1]);
+export const tagOf = (e) => (e.field === 'term' ? 'Term' : e.kind === 'added' ? 'Added' : e.kind === 'removed' ? (e.field === 'canceled' ? 'Canceled' : 'Removed') : e.field === 'desc' ? 'Description' : e.field === 'room' ? 'Room' : kindOf(e) === 'other' ? 'Detail' : { work: 'Exam or paper', enroll: 'Enrollment' }[kindOf(e)] ?? KINDS.find(([k]) => k === kindOf(e))[1]);
 export const courseHref = (e, D) => (e.g && D.group.has(e.g) ? '#/course/' + encodeURIComponent(e.g) : null);
 /** The day of a change at the school, whatever the student's own clock says: "December 21", with the year once that is not plain. */
 export const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', ...(Date.now() - Date.parse(iso) > 300 * 864e5 && { year: 'numeric' }) });
@@ -54,6 +54,6 @@ export function quiet(all) {
 }
 /** Everyone else's changes in one line: "1 canceled, 2 new, 5 changes of professor". */
 export function inShort(l) {
-  const of = { removed: () => 'canceled', added: () => 'new', meets: () => 'moved to another time', prof: (k) => (k > 1 ? 'changes of professor' : 'change of professor'), work: (k) => (k > 1 ? 'changes of exam or paper' : 'change of exam or paper'), units: () => 'with other units', enroll: () => 'with another way to enroll', other: (k) => (k > 1 ? 'other details' : 'other detail'), desc: (k) => (k > 1 ? 'new descriptions' : 'new description') };
+  const of = { removed: () => 'canceled', added: () => 'added', meets: () => 'moved to another time', prof: (k) => (k > 1 ? 'changes of professor' : 'change of professor'), work: (k) => (k > 1 ? 'changes of exam or paper' : 'change of exam or paper'), units: () => 'with other units', enroll: () => 'with another way to enroll', other: (k) => (k > 1 ? 'other details' : 'other detail'), desc: (k) => (k > 1 ? 'new descriptions' : 'new description') };
   return KINDS.map(([k]) => [k, l.filter((e) => (e.field === 'desc' ? 'desc' : kindOf(e)) === k).length]).filter(([, c]) => c).map(([k, c]) => `${c} ${of[k](c)}`).join(', ');
 }

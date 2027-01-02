@@ -48,10 +48,10 @@ export const tidily = (fn) => { const { was, now } = update('next semester', fn)
 export const setChanged = (at) => { try { at ? localStorage.setItem(AT, at) : localStorage.removeItem(AT); } catch { /* as above */ } };
 /** What is here is no longer what was loaded. */
 export const dropCopy = (how) => { try { const x = read(); delete x[how]; localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* as above */ } };
-/** The last copy of these kinds: {how, day: "December 31", same: nothing changed since}, or null. */
+/** The last copy of these kinds: {how, day: "December 31", same: nothing changed since}, or null. same: the student changed nothing after that moment, or what they chose is the same again. What the site tidies is neither. */
 export function lastCopy(...kinds) {
   const [x] = Object.entries(read()).filter(([k, v]) => (!kinds.length || kinds.includes(k)) && Date.parse(v?.at)).sort((a, b) => b[1].at.localeCompare(a[1].at)); if (!x) return null;
-  const at = new Date(x[1].at); return { how: x[0], day: date(dayIn(at), { month: 'long', day: 'numeric', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }), same: [x[1].sum].concat(x[1].then ?? []).includes(sumOf(get())) };
+  const at = new Date(x[1].at); return { how: x[0], day: date(dayIn(at), { month: 'long', day: 'numeric', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }), same: (changedAt() > 0 && changedAt() <= +at) || [x[1].sum].concat(x[1].then ?? []).includes(sumOf(get())) };
 }
 /** Safari, and every other browser on an iPhone, may clear a site that has not been used for a week or more. An app on the Home Screen is spared, but its storage is its own. */
 export const inApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

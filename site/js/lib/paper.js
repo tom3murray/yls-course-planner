@@ -11,7 +11,7 @@ const day = (at) => new Date(at).toLocaleDateString('en-US', { timeZone: 'Americ
 // What a schedule on a wall needs besides its week: when classes run, and until when it can still change.
 function days() {
   const t = D?.nextTerm, cal = t && TERM_DATES[t.code], add = t && datesFor(t.code).add, far = (x) => date(x, { month: 'long', day: 'numeric' }), span = (a, b) => `${far(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : far(b)}`;
-  return cal && document.querySelector('.page.next')?.dataset.term === t.code && `Classes run ${span(cal.start, cal.end)}.${add && yaleDay() <= add[1] ? ` Add or drop ${span(...add)}, on Yale Hub.` : ''}`;
+  return cal && document.querySelector('.page.next')?.dataset.term === t.code && `Classes run ${span(cal.start, cal.end)}.${add && yaleDay() <= add[1] ? ` Add or drop ${span(...add)}.` : ''}`;
 }
 function draw() {
   const when = [D?.nextTerm && document.querySelector('.page.next:not(.shared)') && /^(#\/)?$/.test(location.hash) && seatNote(get(), D), days()].filter(Boolean).join(' ');

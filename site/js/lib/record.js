@@ -39,8 +39,8 @@ export const lately = (r) => r.ran > 0 && r.level !== 'past';
 /** Only to put courses in order, and never shown: the part of its chances that it ran, where one chance alone counts as one of two. */
 export const share = (r) => (lately(r) ? r.ran / Math.max(2, r.of) : 0);
 
-/** One plain word about the past: "Every fall", "Most falls", "Some falls", "Not in the last 2 falls", "New in Fall 2026", or '' when it did not run. */
-export const word = (r) => ({ every: `Every ${r.season}${r.cut ? ' so far' : ''}`, most: `Most ${r.season}s`, some: `Some ${r.season}s`, past: `Not in the last ${r.missed} ${r.season}s${r.whole ? '' : ' on record'}`, new: `New in ${r.first && termLabel(r.first)}` }[r.level] ?? '');
+/** One plain word about the past: "Every fall", "Most falls", "Some falls", "Not in the last 2 falls", "First listed in Fall 2026", or '' when it did not run. */
+export const word = (r) => ({ every: `Every ${r.season}${r.cut ? ' so far' : ''}`, most: `Most ${r.season}s`, some: `Some ${r.season}s`, past: `Not in the last ${r.missed} ${r.season}s${r.whole ? '' : ' on record'}`, new: `First listed in ${r.first && termLabel(r.first)}` }[r.level] ?? '');
 /** The word with its count and its window, for a row: "Most falls (3 of the last 4)", "Not in the last 2 falls (2 of the last 4)", "Every fall (3 of 3 since it began)". */
 const brief = (r) => (r.level === 'new' ? (r.ran || !r.of ? word(r) : '') : !r.ran ? '' : `${word(r)} (${r.ran} of ${r.cut ? `${r.of}${r.whole ? '' : ' on record'} since it began` : `the last ${r.of}${r.whole ? '' : ' on record'}`})`);
 /** The count in a sentence: "Ran 3 of the last 4 falls". A term missing from the catalog does not count, and "on record" then says so. */
@@ -54,7 +54,7 @@ export const withYears = (r) => counted(r) + (['some', 'past'].includes(r.level)
 /** A course that began lately, and no term of season s since. Where such a term was there and its list is missing, nobody can say more than what is on record. */
 export const noneSince = (x, s, D) => `No ${s}${nextTermCode(x[OTHER[s]].first || x.last) < (covered(D).at(-1) ?? '') ? ' on record' : ''} since it began`;
 const gone = (x) => (x.last ? `Last ran in ${termLabel(x.last)}` : 'No class on record');
-/** What `regular` means, and its opposite, as headings and filters say it. */
+/** What `regular` means, and its opposite, as headings and filters say it. Never "years": a course that ran each year, now in fall and now in spring, is not regular. */
 export const MOSTLY = 'Ran every or most years', RARELY = 'Ran less often, or too new to tell';
 /** Beside a season that is counted, the one chance of the other: "Ran in its one fall so far". */
 const once = (x, s) => (x[s].level === 'new' && x[s].ran && SIDES.some((o) => o !== s && x[o].ran && x[o].level !== 'new') ? `Ran in its one ${s} so far` : '');
@@ -63,7 +63,7 @@ export const runsWords = (g, D) => { const x = record(g, D), l = [...new Set(SID
 /** Both seasons in a sentence: "Ran 4 of the last 4 falls and 2 of the last 4 springs". this_: said beside a class of the latest term, which the count holds too. */
 export function ranWords(g, D, this_) {
   const x = record(g, D), l = [...new Set(SIDES.filter((s) => x[s].ran || (x[s].level === 'new' && !x[s].of)).map((s) => (once(x, s) || counted(x[s])) + (this_ && s === seasonOf(D.next) && D.covered?.includes(D.next) && x[s].ran && x[s].level !== 'new' ? ', including this one' : '')))];
-  return l.length ? l.map((t, i) => (i ? t.replace(/^Ran /, '').replace(/^New/, 'new') : t)).join(/this one$/.test(l[0]) ? ', and ' : ' and ') : gone(x);
+  return l.length ? l.map((t, i) => (i ? t.replace(/^Ran /, '').replace(/^First/, 'first') : t)).join(/this one$/.test(l[0]) ? ', and ' : ' and ') : gone(x);
 }
 /** What speaks against a season, by the record alone: "Not in the last 2 falls", or ''. */
 export const notIn = (r) => (lately(r) ? '' : r.ran ? word(r) : r.level === 'new' ? `Not in ${r.season} so far` : counted(r));

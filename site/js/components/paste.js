@@ -10,7 +10,7 @@ const count = (n) => `${n} ${n === 1 ? 'class' : 'classes'}`;
 
 export function openPaste({ term, terms, D, store, search, open, secText, back }) {
   const s = store.get(), first = P.isTransfer(s) ? null : s.profile.start, touch = matchMedia('(pointer:coarse)').matches, body = h('div.stack.plan-paste'); let close;
-  const box = h('textarea.input', { rows: 7, 'aria-label': 'Your past classes', 'aria-describedby': 'paste-how', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', placeholder: 'Fall 2025\nEvidence, Carter\nAdministrative Law', onPaste: (e) => { // a list is read at once, so that a transcript never stands on the page with its grades
+  const box = h('textarea.input', { rows: 7, 'aria-label': 'Your past classes', 'aria-describedby': 'paste-how', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', placeholder: `${termLabel(terms.filter((t) => t < D.next).at(-1) ?? term)}\nEvidence\nAdministrative Law`, onPaste: (e) => { // a list is read at once, so that a transcript never stands on the page with its grades
     const text = e.clipboardData?.getData('text/plain') ?? ''; if (!/\n|\t|\d{5}/.test(text.trim())) return; e.preventDefault(); read(`${box.value}\n${text}`); } });
   const problem = h('p.plan-paste-no', { role: 'alert' });
   function ask() {
@@ -37,7 +37,7 @@ export function openPaste({ term, terms, D, store, search, open, secText, back }
       const undo = store.update('plan', (st) => { for (const t of new Set([...on].map((x) => x.term))) N.edit(st, t, D, (l) => { for (const x of on) { if (x.term !== t) continue;
         let e = l.find((y) => y.g === x.g); if (!e) l.push(e = { ...P.makeEntry(x.g, t, D) }); if (x.crn) e.crn = x.crn; // what stands there already is filled in, never doubled
         const o = P.offeringOf(e, t, D), u = P.unitsOf(e, t, D); if (x.u && (o?.u2 || u.lo !== u.hi) && x.u >= u.lo && x.u <= u.hi) e.u = x.u; } }); });
-      close(); toast(`${count(on.size)[0].toUpperCase()}${count(on.size).slice(1)} added to your past terms.`, { label: 'Undo', onClick: undo });
+      close(); toast(`${count(on.size)[0].toUpperCase()}${count(on.size).slice(1)} added to your plan.`, { label: 'Undo', onClick: undo });
     }
   }
   close = open('Paste your past classes', body); ask(); return close;

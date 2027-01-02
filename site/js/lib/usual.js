@@ -46,6 +46,7 @@ export function whoIn(g, s, D) {
     people.push({ names, ran: win.filter((x) => off.some((y) => y.t === x && names.every((n) => y.prof.includes(n)))).length, of: win.length, season: s, whole: record(g, D)[s].whole, text: names.length > 2 ? `${names[0]} and others` : names.join(' and '), brief: team(names), t: o.t, size });
   }
   people.sort((a, b) => b.t.localeCompare(a.t) || Math.max(0, ...(b.size?.l ?? [])) - Math.max(0, ...(a.size?.l ?? []))); // of one term the largest class first
+  const twice = people.filter((p) => people.some((x) => x !== p && x.brief === p.brief)); for (const p of twice) p.brief = p.text; // two people with one surname
   return { people, many: new Set(off.filter((o) => o.t === t && o.prof.length).map((o) => o.prof[0])).size > 3, t, size: all };
 }
 /** The other one to name: whoever taught it in more of the last four falls than the newest did, or else the one before. Whoever taught it once, last, is not the usual one. */
