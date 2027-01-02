@@ -1,0 +1,9 @@
+name: Probe timer
+on: { push: { branches: [claude/project-thread-uj0ag9], paths: [.github/workflows/probe-timer.yml] } }
+permissions: {}
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: { name: timer, deployment: false }
+    steps: [{ run: 'echo "woke at $(date -u)"' }]
