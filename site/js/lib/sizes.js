@@ -11,8 +11,10 @@ export const loadSizes = () => (loading ??= loadJSON('enrollment.json').then((j)
   terms = j.terms; dispatchEvent(new CustomEvent('sizes-changed')); return true;
 }).catch((e) => { console.warn(e); loading = null; return false; }));
 export const sizesLoaded = () => !!terms;
+/** Do we have the numbers of this term? A term may stand in the file before it has any. */
+const counted = new WeakMap(); export const sized = (t) => { const x = terms?.[t]; if (!x) return false; if (!counted.has(x)) counted.set(x, Object.values(x).some((r) => r?.[0] > 0)); return counted.get(x); };
 /** The newest finished term whose class sizes we have, or ''. */
-export const sizesEnd = (D = coreD) => (terms ? Object.keys(terms).filter((t) => t < D.next).sort().at(-1) : D.sizes) ?? '';
+export const sizesEnd = (D = coreD) => (terms ? Object.keys(terms).filter(sized).filter((t) => t < D.next).sort().at(-1) : D.sizes) ?? '';
 /** THE RULE for old sizes: once the last two finished terms, a whole school year, have none. From then on a size is shown with its term as what it was, and no order, filter, suggestion or word on Honors goes by it. */
 export const sizesOld = (D = coreD) => { const done = D ? D.terms.filter((t) => t.code < D.next).slice(-2) : []; return !!(terms || D?.sizes) && done.length > 1 && sizesEnd(D) < done[0].code; };
 /** Said once in each view that shows sizes: "Class sizes here stop at Fall 2026." '' while they are current. */

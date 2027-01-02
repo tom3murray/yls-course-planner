@@ -5,7 +5,7 @@ import { seasonOf, termLabel, workWords } from './format.js';
 import { startsIn } from './regular.js';
 import { lately, record } from './record.js';
 import { lastSizes } from './usual.js';
-import { sizeOf, sizesEnd, sizesOld } from './sizes.js';
+import { sized, sizeOf, sizesOld } from './sizes.js';
 import { halfOf } from './planops.js';
 import { gradeRecord } from './grading.js';
 import { steady } from './requirements.js';
@@ -20,11 +20,12 @@ export function inSeason(g, season) {
   if (!season) return g; if (!halves.has(g)) halves.set(g, {}); const h = halves.get(g);
   return (h[season] ??= { ...g, off: g.off.filter((o) => seasonOf(o.t) === season) });
 }
-/** How many students take a course in a year, on average over the last four school years whose enrollment we know, or since it began, but never over less than two years. "Most taken" goes by this and by nothing else. The required first-year classes,
- *  which nobody chooses, do not count. */
+/** How many students take a course in a year, the average of its falls and that of its springs, over the last four school years or since it began, but never over less than two. Only a term with numbers counts: one that has none yet, for the site or for this course, says nothing.
+ *  "Most taken" goes by this and by nothing else. The required first-year classes, which nobody chooses, do not count. */
 export function studentsAYear(g, D) {
-  const past = D.terms.map((t) => t.code).filter((t) => t <= sizesEnd(D)).slice(-8), began = g.since ?? g.off[0]?.t ?? '', years = Math.max(past.filter((t) => t >= began).length, Math.min(past.length, 4)) / 2;
-  return years ? Math.round(g.off.reduce((n, o) => n + (past.includes(o.t) && !o.req?.includes('first') ? sizeOf(o, D)?.n ?? 0 : 0), 0) / years) : 0;
+  const past = D.terms.map((t) => t.code).filter((t) => t < D.next).filter(sized).slice(-8), began = g.since ?? g.off[0]?.t ?? '', by = new Map();
+  for (const o of g.off) if (past.includes(o.t) && !o.req?.includes('first')) { const n = sizeOf(o, D)?.n; by.set(o.t, n == null ? by.get(o.t) ?? null : (by.get(o.t) ?? 0) + n); }
+  return Math.round(['fall', 'spring'].reduce((sum, s) => { const l = past.filter((t) => seasonOf(t) === s && by.get(t) !== null), of = Math.max(l.filter((t) => t >= began).length, Math.min(l.length, 2)); return sum + (of ? l.reduce((n, t) => n + (by.get(t) ?? 0), 0) / of : 0); }, 0));
 }
 export const MANY = 50; // a class year is about 200 students, so one in four takes it at some point
 /** The sections of the term a student would go by: the coming one if the course is listed, else the latest. */

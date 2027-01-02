@@ -1,4 +1,5 @@
 // Adding a course to the plan and moving it: the year is asked once, every open term is offered, a double click is a single click, and the message says what the window said.
+import { yearAsk } from '../../../site/js/lib/dates.js';
 import { assert, data, next, stateOf } from '../helpers.mjs';
 
 const me = { v: 1, profile: { start: '202603', grad: '202901', joint: false } }, NEXT = data.nextTerm.label;
@@ -17,7 +18,7 @@ export default {
   async 'without a class year a semester can be chosen at once, and one answer brings every term'(t) {
     for (const width of [1440, 390]) {
       const s = await t.open({ width, height: 844 }), p = s.page, d = p.locator('dialog[open]').last(); await s.goto('course/evidence');
-      const open = async () => { await p.getByRole('button', { name: /^Change my plan: Evidence/ }).click(); await d.getByText('What year of law school are you in now?').waitFor(); };
+      const open = async () => { await p.getByRole('button', { name: /^Change my plan: Evidence/ }).click(); await d.getByText(yearAsk().text).waitFor(); };
       await p.getByRole('button', { name: 'Add to plan: Evidence' }).click(); await open();
       assert.deepEqual((await offered(d)).slice(0, 4), [...ANY, NEXT], 'the semester, and the term that is listed, need no answer'); await d.getByRole('button', { name: 'Any spring' }).click(); assert.equal(await d.locator('.hg-pick [aria-pressed=true]').innerText(), 'Any spring', 'chosen, and the window stays'); await d.getByText('Saved', { exact: true }).waitFor(); await d.getByRole('button', { name: 'Done' }).click(); await closed(p);
       let x = await stateOf(p); assert.equal(x.prefs.season.evidence, 'spring'); assert.equal(x.profile.start, null);
@@ -25,7 +26,7 @@ export default {
       await d.getByRole('button', { name: '1L', exact: true }).click(); await d.getByRole('button', { name: 'Fall 2027' }).waitFor(); assert.deepEqual(await offered(d), [...ANY, NEXT, ...LATER]);
       if (width > 1000) assert.ok(Math.abs(await any() - y) <= 2, 'nothing moves'); assert.match(await p.evaluate(() => document.activeElement.textContent), /^Fall 2027/); assert.equal(await d.getByText('What year of law school').count(), 0, 'asked once');
       x = await stateOf(p); assert.deepEqual([x.profile.start, x.profile.grad], ['202603', '202901']);
-      await d.locator('.hg-pick p').getByText('Your plan: Fall 2026 to Spring 2029.').waitFor(); await d.getByRole('button', { name: 'Change', exact: true }).click(); await d.getByText('What year of law school are you in now?').waitFor(); await p.waitForTimeout(700);
+      await d.locator('.hg-pick p').getByText('Your plan: Fall 2026 to Spring 2029.').waitFor(); await d.getByRole('button', { name: 'Change', exact: true }).click(); await d.getByText(yearAsk().text).waitFor(); await p.waitForTimeout(700);
       await d.getByRole('button', { name: /^Other/ }).click(); const form = p.getByRole('dialog', { name: 'Your time at YLS' }), save = form.getByRole('button', { name: 'Save' }), top = () => save.evaluate((e) => Math.round(e.getBoundingClientRect().top)), was = await top();
       await form.locator('.dates-card').nth(1).click(); assert.ok(Math.abs(await top() - was) <= 1, 'the button stays where it is'); await save.click();
       await d.getByRole('button', { name: 'Spring 2028' }).click(); await d.getByRole('button', { name: 'Done' }).click(); await closed(p); x = await stateOf(p); assert.ok(x.plan['202801'].some((e) => e.g === 'evidence')); assert.equal(x.profile.start, '202503');

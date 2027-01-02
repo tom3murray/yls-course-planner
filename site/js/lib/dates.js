@@ -1,4 +1,4 @@
-import { seasonOf, yaleDay } from './format.js';
+import { seasonOf, termLabel, yaleDay } from './format.js';
 // What came with the course data about dates and rules, all of it read from Yale's own pages (scraper/calendar.mjs, docs/ARCHITECTURE.md). Nothing is typed in here: what is missing is not known.
 /** The calendar of each term. noClass: weekdays with no classes. swaps: [date, weekday whose classes meet]. recess: evening it starts. exams: first and last day of the examination period. */
 export const TERM_DATES = {};
@@ -16,5 +16,11 @@ export function useDates({ dates, grading, rules, degree, enroll, usual, first }
 export const lastDay = (t) => TERM_DATES[t]?.exams?.[1] ?? t.slice(0, 4) + ({ '03': '-12-31', '02': '-08-31' }[t.slice(4)] ?? '-05-31');
 /** THE ONE CLOCK RULE for "finished": a term is over once its last exam day has passed. That another term is being planned (D.next) says nothing of it: the site moves on months before. */
 export const termOver = (t, today = yaleDay()) => today > lastDay(t);
+/** How we ask for a student's year, always by today and never by the semester being planned, which is a fall from early in the year on. From May to August nobody is in a year, so the question is about the coming fall.
+ *  fall: the one that opens the school year of the answer (classChoices in lib/planops.js gives the dates). short: for a narrow place, where "Your year" alone would not say which; '' in the other months. */
+export function yearAsk(today = yaleDay()) {
+  const y = +today.slice(0, 4), m = +today.slice(5, 7), ahead = m > 4 && m < 9, fall = `${m > 4 ? y : y - 1}03`;
+  return { fall, ahead, text: ahead ? `What year will you be in ${termLabel(fall)}?` : 'What year of law school are you in now?', short: ahead ? `Your year in ${termLabel(fall)}:` : '' };
+}
 /** Is the school still adding classes to a coming term? Until bidding opens: on the day we know, or the usual one. A course that is missing then is "Not listed yet". */
 export const stillListing = (t, today = yaleDay()) => { const fall = t.endsWith('03'), day = came.usual[seasonOf(t)]?.bidding?.[0] ?? (fall ? '06-25' : '10-22'); return today < (came.enroll[t]?.bidding?.[0] ?? `${t.slice(0, 4) - !fall}-${day}`); };

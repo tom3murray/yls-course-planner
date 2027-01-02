@@ -1,7 +1,7 @@
 // The one place to add a course to the plan. Opened from a degree requirement or from "Want to take", it asks which course, never when: the course
 // goes on "Want to take", in the semester that suits it, and its row then offers the other places, one press each. A requirement that is due next semester (`now`) lists that semester's classes, and adds to the schedule. Opened from a term, it adds to that term. Loaded when first opened from views/plan.js.
 import { h, icon, toast, announce, mountIn } from '../lib/dom.js';
-import { termLabel, seasonOf, surnames, meets, nextTermCode, andList, lastName } from '../lib/format.js';
+import { inMap, termLabel, seasonOf, surnames, meets, nextTermCode, andList, lastName } from '../lib/format.js';
 import * as P from '../lib/planops.js';
 import { edit, entriesOf } from '../lib/nextterm.js';
 import { lately, record, recordOf, runsWords, share } from '../lib/record.js';
@@ -155,7 +155,7 @@ export async function openPick(x, { D, store, search, open, list, ROOM, whole, c
     const last = (l) => [...l.filter((t) => t !== D.next || !shut()), ...l.filter((t) => t === D.next && shut())], l = need ? [[now.season ?? best, 'No term yet'], ...chips(last(good(some).length ? good(some) : some))] : s === 'either' ? [['either', SEASON.either], ...seasons.map((k) => [k, SEASON[k]])] : [[s, IN[s]], ...chips(last(terms.filter((t) => seasonOf(t) === s && (t !== D.next || (nextOpen && listed(t)))))), ...other.map((k) => [k, SEASON[k]])];
     return h('div.plan-when.pick-when', { role: 'group', 'aria-label': `When to take ${title}` }, l.map(([k, text]) => { const [t, crn] = k.split('|'), n = t === D.next && next(crn), c = clash(t); return btn('', [(c || n) && icon('warn'), h('span', text, c && h('span.sr-only', `. ${c.short}`), n && [h('span.sr-only', '. '), h('span.small', n.short)])], () => { if (k !== on) go(k); }, { 'aria-pressed': String(k === on), 'data-k': k }); }), why);
   }
-  const seasonIn = (g, r) => { const e = P.roomOf(store.get(), D).find((y) => y.g === g.id); return e?.season ?? store.get().prefs?.season?.[g.id] ?? r.season; };
+  const seasonIn = (g, r) => { const e = P.roomOf(store.get(), D).find((y) => y.g === g.id); return e?.season ?? inMap(store.get().prefs?.season, g.id) ?? r.season; };
   function finish(msg, undo) { // a course the student has already is the paper: back to the checklist, whose line now says so. The second half of a double click must not press what lies below
     close(); const stop = (e) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } }; addEventListener('click', stop, true); setTimeout(() => removeEventListener('click', stop, true), 600);
     toast(msg, { label: 'Undo', onClick: undo });

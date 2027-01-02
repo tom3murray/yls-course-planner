@@ -1,5 +1,5 @@
 // The student's own data, only in this browser. Every change goes through update().
-import { nextTermCode, seasonOf, termLabel } from './format.js';
+import { inMap, nextTermCode, seasonOf, termLabel } from './format.js';
 import { assignTones } from './tones.js';
 export const KEY = 'yls-planner.v1', AT = KEY + '.at'; // AT: the last change
 // The shape: docs/ARCHITECTURE.md, "Saved data". v stays 1: only add optional fields, and keep every field that is not known here.
@@ -161,7 +161,7 @@ export const renamed = (l, to) => { const moved = new Set(), all = l.map((e) => 
 export function follow(s, now, leave = () => false) {
   let n = 0; const to = (g) => { const x = now(g); return x && x !== g ? (n++, x) : null; };
   for (const [t, x] of Object.entries(s.sched)) if (!leave(t)) for (const c in x.g ?? {}) x.g[c] = to(x.g[c]) ?? x.g[c];
-  for (const o of [s.interest, s.notes, s.prefs.blackletter].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; if (o === s.notes && o[g] && o[g] !== o[old]) o[g] += '\n\n' + o[old]; o[g] ??= o[old]; delete o[old]; }
+  for (const o of [s.interest, s.notes, s.prefs.blackletter].filter(isObj)) for (const old of Object.keys(o)) { const g = to(old); if (!g) continue; const has = inMap(o, g); o[g] = o === s.notes && has && has !== o[old] ? `${has}\n\n${o[old]}` : has ?? o[old]; delete o[old]; }
   for (const { plan: p } of plansOf(s).list) for (const [t, l] of Object.entries(p)) if (!leave(t)) p[t] = renamed(l, to);
   return n > 0;
 }

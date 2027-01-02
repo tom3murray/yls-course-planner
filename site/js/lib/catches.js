@@ -1,6 +1,6 @@
 // THE ONE PLACE that says what speaks against a class of the coming term for this student. Every page asks here, so that no page is silent about what another one says,
 // and nothing comes up only after a class was added. Each catch has one short wording. Pure, no DOM. It is loaded after the first screen.
-import { ENROLL, wayWord, andList, seasonOf, termLabel, yaleDay } from './format.js';
+import { ENROLL, inMap, wayWord, andList, seasonOf, termLabel, yaleDay } from './format.js';
 import { clashesWith, conflicts, examIssues } from './schedule.js';
 import { YEARLONG, halvesWith, missingPair, preNote, repeatOf, sameWords } from './relations.js';
 import { howIn, otherHalf } from './filters.js';
@@ -24,7 +24,7 @@ export function wayOf(o, { D, state = get(), html = descNow(o.t)?.[o.crn], today
   const from = o.yl && D.group.get(o.g)?.yl?.from; if (from && from !== seasonOf(o.t) && !wasIn(o, D, state)) return { k: 'only', text: `Only if you took it in ${from}` }; if (from && from !== seasonOf(o.t)) return null; // it goes on for those who began
   if (year?.k === 'only') return year;
   if (o.en === 'limited') return { k: 'limited', soft: true, text: 'Limited seats' };
-  if (!ENROLL[o.en]) return { k: 'limited', soft: true, text: wayWord(o.en) }; // in the catalog's own words
+  if (!inMap(ENROLL, o.en)) return { k: 'limited', soft: true, text: wayWord(o.en) }; // in the catalog's own words
   const tag = wayTag(o, html, today, { D, state }); if (tag) return { k: /^Only/.test(tag) ? 'only' : /^Apply/.test(tag) ? 'permission' : 'closed', text: tag };
   if (tag === '') return null; const how = o.en === 'permission' ? 'Needs the professor’s permission' : html === undefined ? 'May need an application' : howIn(html).replace('the instructor’s ', ''); // bidding is still ahead
   return { k: 'permission', text: how };

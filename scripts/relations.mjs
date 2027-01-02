@@ -17,11 +17,12 @@
 //   offering.wk 1     graded work that is neither exam nor paper, named only by the description
 import { pathToFileURL } from 'node:url';
 import { gradedBy } from './graded.mjs';
+import { inMap } from '../site/js/lib/format.js';
 import { denies } from '../site/js/lib/denies.js';
 
 const plain = (html) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&mdash;|[–—]/g, '-').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
 const sentences = (t) => t.split(/(?<=[.;!?]["”]?)\s+(?=["“]?[A-Z(])/);
-const get = (m, id) => (m instanceof Map ? m.get(id) : m?.[id]);
+const get = (m, id) => (m instanceof Map ? m.get(id) : inMap(m, id));
 
 // A sentence that denies anything, or speaks of some students only, gives no prerequisite: "students who have not taken X" holds the words of one.
 const LESS = /preference|preferred|priority|encouraged|helpful|useful|instead of|in lieu of|rather than|\bLL\.?M\b|\bJ\.?S\.?D\b|non-law|graduate and professional|prerequisite (?:only )?for (?:the )?(?:fieldwork|those)|\bonly for\b/i, NOT = { test: (s) => denies(s) || LESS.test(s) };
@@ -111,7 +112,7 @@ export function relate(groupsIn, offerings, descById, log = () => {}) {
     const mine = offs.get(g.id), lastTerm = mine.at(-1)?.t, latest = mine.filter((o) => o.t === lastTerm); if (!latest.length) return;
     if (/^advanced /i.test(g.title) && !/directed research/i.test(g.title)) {
       const clinical = mine.at(-1).en === 'clinic' || /clinic|fieldwork|practicum|partnerships/i.test(g.title);
-      const b = BASE[g.id] ?? (clinical && plainClinics.get(stem(g.title))?.id); if (b && byGroup.has(b)) { g.base = b; log('base', g.id, b); }
+      const b = inMap(BASE, g.id) ?? (clinical && plainClinics.get(stem(g.title))?.id); if (b && byGroup.has(b)) { g.base = b; log('base', g.id, b); }
     }
     const pre = new Set(), rec = new Set(), given = (x) => offs.get(x).at(-1)?.req?.includes('first'); let any = false; // given: everyone has it from the first term
     for (const o of latest) for (const s of sentences(text(o))) {

@@ -42,7 +42,7 @@ export const isHere = (s, term) => !isAway(s, term) && !isVisit(s, term);
 // ---- terms and years
 export const addTerms = (code, n) => { let c = code; for (let i = 0; i < n; i++) c = nextTermCode(c); return c; };
 const fallOf = (code) => (seasonOf(code) === 'fall' ? code : +code.slice(0, 4) - 1 + '03'); // the fall that opens this school year
-export function classChoices(next) { // who is planning `next` right now
+export function classChoices(next) { // who is in which year in the school year of `next`. For a student who is asked, that is yearAsk().fall (lib/dates.js)
   const y = +fallOf(next).slice(0, 4);
   return ['1L', '2L', '3L'].map((label, i) => { const start = y - i + '03'; return { label, start, grad: addTerms(start, 5), text: `Graduating ${termLabel(addTerms(start, 5))}` }; });
 }
@@ -184,7 +184,7 @@ export function conflict(gid, when, prof, D, open = [], state = get()) {
 /** For a coming term that is not posted: the plain fact where the record of this season is thin, and nothing else speaks against it: {short, long}, else null. "Ran 2 of the last 4 falls", or "New in Fall 2026". */
 export function unsureIn(gid, term, D, state = get()) {
   const g = D.group.get(gid), s = seasonOf(String(term)); if (!g || !/^\d{4}0[13]$/.test(term) || D.term.has(term) || term < D.next || (g.yl && startOf(state, gid, term, D)) || ![null, 'two'].includes(conflict(gid, term, null, D, [], state)?.level ?? null)) return null;
-  const r = record(g, D)[s]; return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}. ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.` } : null;
+  const r = record(g, D)[s]; return ['some', 'new'].includes(r.level) ? { short: counted(r), long: `${withYears(r)}.${D.freshness?.old ? '' /* nobody knows what was posted since our list was read */ : ` ${termLabel(term)} is not ${D.posting?.some((p) => p.code === term) ? 'fully ' : ''}posted yet.`}` } : null;
 }
 export const placedIn = (state, terms) => { const m = new Map(); for (const t of terms) for (const e of state.plan[t] ?? []) if (e.g) m.has(e.g) ? m.get(e.g).push(t) : m.set(e.g, [t]); return m; };
 
