@@ -40,7 +40,7 @@ const FIELDS = [
 ];
 
 export const FACT = { title: 'name', prof: 'professor', meets: 'time', units: 'units', cap: 'seats', enroll: 'enrollment type', eval: 'exam or paper', req: 'requirements', grading: 'grading', honors: 'Honors limit' }; // field -> its name in `odd` and `differs`
-const KEY = { prof: 'instructors', meets: 'meets', units: 'uLo', cap: 'cap', enroll: 'enroll', eval: 'evalType', req: 'reqs', grading: 'gradeMode', honors: 'honors', title: 'title', desc: 'desc' }; // field -> its name in the reader
+const KEY = { prof: 'instructors', meets: 'meets', units: 'uLo', cap: 'cap', enroll: 'enroll', eval: 'evalType', req: 'reqs', grading: 'gradeMode', honors: 'honors', title: 'title', desc: 'desc', exam: 'exams' }; // field -> its name in the reader
 /** Since when the catalog has shown something else for this field of a class than what we hold on to, or null. part: what the status file says of the term. */
 export const heldSince = (part, c, field) => part?.kept?.[KEY[field]] ?? (Array.isArray(c?.differs) && c.differs.includes(FACT[field]) ? new Date((Date.parse(part?.at) || Date.now()) - 30 * 864e5).toISOString() : null);
 

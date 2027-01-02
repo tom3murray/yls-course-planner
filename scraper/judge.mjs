@@ -79,7 +79,7 @@ function hours(moved, was, of) {
   const [d, k] = [...n].sort((a, b) => b[1] - a[1])[0] ?? [1, 0]; return d !== 0 && d % 60 === 0 && k > of * 0.6;
 }
 /** The classes that now meet when others that moved with them met. In a new timetable these are few. */
-function shuffled(moved, was, f = 'meets') { const k = (c) => (f === 'uLo' ? [`${c.uLo}-${top(c)}`] : c[f]).map((m) => (typeof m === 'string' ? clean(m) : `${m.day} ${m.start} ${m.end}`)).sort().join(), left = new Map(); for (const c of moved) left.set(k(was(c)), (left.get(k(was(c))) ?? 0) + 1); const l = []; for (const c of moved) { const x = k(c), h = left.get(x) ?? 0; if (h) { l.push(c); left.set(x, h - 1); } } return l; }
+function shuffled(moved, was, f = 'meets') { const k = (c) => (f === 'uLo' ? [`${c.uLo}-${top(c)}`] : f === 'instructors' ? people(c[f]) : c[f]).map((m) => (typeof m === 'string' ? clean(m) : `${m.day} ${m.start} ${m.end}`)).sort().join(), left = new Map(); for (const c of moved) left.set(k(was(c)), (left.get(k(was(c))) ?? 0) + 1); const l = []; for (const c of moved) { const x = k(c), h = left.get(x) ?? 0; if (h) { l.push(c); left.set(x, h - 1); } } return l; }
 export function mend(rows, prev, L, believe = () => false, known = new Map(), { past = new Map(), told = new Set(), blind = () => false } = {}) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
@@ -89,13 +89,14 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   // Nor do a third of the classes meet at the same hours. Days may differ: a default hour is put on every day.
   const at = (c) => [...new Set(c.meets.map((m) => m.start + m.end))].join(), slots = new Map(), timed = rows.filter((c) => c.meets?.length && !was(c)?.meets?.length); for (const c of timed) slots.set(at(c), (slots.get(at(c)) ?? 0) + 1);
   for (const c of timed) if (slots.get(at(c)) >= 20 && slots.get(at(c)) > rows.length * 0.3) c.meets = undefined;
+  const sundays = rows.filter((c) => c.meets?.some((m) => m.day === 'Sunday')); if (sundays.length > 1) for (const c of sundays) c.meets = undefined; // no class has met on one, and several are a mistake
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
   // Every class has a grading and an enrollment type. One that had it and now has none was not read.
-  for (const c of both) for (const f of ['gradeMode', 'enroll']) if (!isBlank(was(c)[f]) && c[f] !== undefined && isBlank(c[f])) c[f] = undefined;
+  for (const c of both) for (const f of ['gradeMode', 'enroll']) if (!isBlank(was(c)[f]) && c[f] !== undefined && (isBlank(c[f]) || /^(unknown|undefined|null|n\/?a|error\b.*)$/i.test(clean(c[f])))) c[f] = undefined;
   // So is a text cut off in the middle of a sentence or of a name. A name or a professor taken off the end is a real change. What looks cut for a week is the new text.
   const few = new Set(), cuts = { title: [], desc: [], instructors: [] }; // few: fields of which only some classes wait
-  for (const c of both) for (const f of ['title', 'desc', 'instructors']) { const a = clean(was(c)[f]), b = clean(c[f]); if (b && b !== a && a.startsWith(b) && (f === 'desc' ? b.length < a.length * 0.9 && /[\p{L}\p{N},]$/u.test(b) : /[\p{L}]$/u.test(b) && (/^[\p{L}]/u.test(a.slice(b.length)) || f === 'instructors' && /^ (?!and\b)[\p{L}]/u.test(a.slice(b.length))))) cuts[f].push(c); }
+  for (const c of both) for (const f of ['title', 'desc', 'instructors']) { const a = clean(was(c)[f]), b = clean(c[f]); if ((b || f === 'desc' && a && !noText(a) && c[f] !== undefined) && b !== a && a.startsWith(b) && (f === 'desc' ? b.length < a.length * 0.9 && /(^|[^.!?…”"'’)\]])$/u.test(b.replace(/(\s*<[^>]*>?)+$/, '')) : /[\p{L}]$/u.test(b) && (/^[\p{L}]/u.test(a.slice(b.length)) || f === 'instructors' && /^ (?!and\b)[\p{L}]/u.test(a.slice(b.length))))) cuts[f].push(c); }
   const ends = both.filter((c) => { const a = clean(was(c).title), b = clean(c.title); return b && b !== a && a.startsWith(b); }); if (ends.length >= 3) cuts.title = [...new Set([...cuts.title, ...ends])];
   for (const [f, l] of Object.entries(cuts)) if (l.length && !believe(f + '<', l.map((c) => c.crn), L.holdLong)) { few.add(f); issues.push({ field: f, text: `the ${FIELDS[f]} of ${l.length} of ${rows.length} classes end${l.length === 1 ? 's' : ''} earlier than before, as if cut off, for example CRN ${l[0].crn}` }); for (const c of l) { (c.differs ??= new Set()).add(f === 'title' ? 'name' : ODD[f]); c[f] = was(c)[f]; } }
   for (const c of rows) { const o = !was(c) && c.title && c.title === c.title.toUpperCase() && past.get(key(c.title)); if (o) c.title = o.title; }
@@ -109,7 +110,7 @@ export function mend(rows, prev, L, believe = () => false, known = new Map(), { 
   const here = new Set(rows.map((c) => c.crn)), wait = new Map(), odd_ = patterns(rows, was, [...old.values()].filter((o) => !here.has(o.crn)), L), strange = new Set(odd_.map((p) => p.f));
   const waits = (f, l) => { doubt(f, l); for (const c of l) wait.set(c.crn, (wait.get(c.crn) ?? new Set()).add(f)); };
   // Classes that now have the names of others may have their other facts as well: the whole row waits. Two that trade places are believed.
-  for (const p of odd_) if (p.f === 'title') { const l = p.classes.filter((c) => was(c) && names.has(clean(c.title)) && clean(c.title) !== clean(was(c).title)); if (l.length < 3 || believe('title~', p.classes.map((c) => c.crn), p.days)) continue;
+  for (const p of odd_) if (p.f === 'title') { const mixed = (c) => was(c) && names.has(clean(c.title)) && clean(c.title) !== clean(was(c).title); if (p.classes.filter(mixed).length < 3 || believe('title~', p.classes.map((c) => c.crn), p.days)) continue; const l = rows.filter(mixed); // in a mix-up, every class with the name of another is in doubt
     few.add('title'); issues.push({ field: 'title', text: `${l.length} classes now have the names of other classes, for example CRN ${l[0].crn}, from ${say('title', was(l[0]))} to ${say('title', l[0])}` }); for (const c of l) { const o = structuredClone(was(c)); delete o.differs; Object.assign(c, o, { differs: new Set(['name']) }); } for (const c of rows) if (!was(c) && names.has(clean(c.title))) c.title = undefined; }
   // Units that go back to what the same courses had in earlier terms: the stored ones were the mistake.
   const asBefore = (l) => { const o = l.filter((c) => past.has(key(c.title))), eq = (c, x) => x.uLo === past.get(key(c.title)).uLo && top(x) === top(past.get(key(c.title))); return o.length >= 5 && o.filter((c) => eq(c, c)).length >= o.length * 0.8 && o.filter((c) => eq(c, was(c))).length < o.length * 0.5; };
@@ -183,7 +184,7 @@ function patterns(rows, was, gone, L) {
   const same = (l) => (l.length && l.every((x) => x === l[0]) ? l[0] : null), whole = (f, c) => (f === 'meets' ? c.meets.map(slot).sort().join(', ') : f === 'uLo' ? `${c.uLo} to ${top(c)}` : clean(c[f]));
   for (const [f, least] of Object.entries(KEEP)) {
     const groups = new Map(), put = (k, c, old) => groups.set(k, [...(groups.get(k) ?? []), [c, old]]), ok = (c) => c?.[f] !== undefined && !isBlank(c[f]) && !(f === 'desc' && noText(c[f]));
-    const moved = known.filter((c) => ok(c) && whole(f, c) !== whole(f, was(c)) && !sameValue(f, was(c)[f], c[f])), holders = new Map(); for (const o of known.map(was).concat(gone)) if (ok(o)) holders.set(whole(f, o), [...(holders.get(whole(f, o)) ?? []), o]);
+    const moved = known.filter((c) => ok(c) && whole(f, c) !== whole(f, was(c)) && (f === 'uLo' || !sameValue(f, was(c)[f], c[f]))), holders = new Map(); for (const o of known.map(was).concat(gone)) if (ok(o)) holders.set(whole(f, o), [...(holders.get(whole(f, o)) ?? []), o]);
     for (const c of ['reqs', 'evalType'].includes(f) ? [] : moved) { // those two have few values, see one()
       const o = was(c), none = !ok(o), a = none ? null : whole(f, o), b = whole(f, c); // null: had none before, and only joins what others show
       if (f === 'meets') {
@@ -193,11 +194,14 @@ function patterns(rows, was, gone, L) {
         const k = same(c.meets.map((m) => m.day).length === o.meets.length ? o.meets.map((m, i) => (c.meets[i].start === m.start ? (DAYS.indexOf(c.meets[i].day) - DAYS.indexOf(m.day) + 7) % 7 : NaN)) : []); if (k && o.meets.length) put(`by ${k} day${k > 1 ? 's' : ''}`, c, a + c.crn);
         const had = new Set(o.meets.map(slot)), more = c.meets.map(slot).filter((x) => !had.has(x)); if (more.length && more.length === c.meets.length - o.meets.length) put(`by adding ${more.join(', ')}`, c, none ? null : a + c.crn);
         if (!none && !more.length && c.meets.length < o.meets.length) put('by losing some of their meetings', c, a + c.crn);
-      } else if (none) ; else if (f === 'uLo') { const d = c.uLo - o.uLo; put(d ? `by ${d}` : 'at the upper end', c, a + c.crn); } else put(`to "${b.slice(0, 80)}"`, c, a);
+      } else if (none) { if (f === 'desc' && !noText(b)) put(`to "${b.slice(0, 80)}"`, c, clean(c.title)); } else if (f === 'uLo') { const d = c.uLo - o.uLo; put(d ? `by ${d}` : 'at the upper end', c, a + c.crn); } else put(`to "${b.slice(0, 80)}"`, c, a);
       if (f === 'instructors' && !none) { const had = people(o[f]), more = people(c[f]).filter((n) => !had.includes(n)); if (more.length && had.every((n) => people(c[f]).includes(n))) put(`by adding ${more.join(', ')}`, c, a + c.crn); }
       const from = holders.get(b); if (f !== 'uLo' && from?.length && from[f === 'desc' ? 'some' : 'every']((x) => { const n = now.get(x.crn); return x.crn !== c.crn && (!n || !ok(n) || whole(f, n) !== b); })) put('to what other classes had', c, b);
     }
-    if (['meets', 'reqs', 'uLo'].includes(f)) { const all = known.filter((c) => c[f] !== undefined && was(c)[f] != null && (f === 'uLo' ? whole(f, c) !== whole(f, was(c)) : !sameValue(f, was(c)[f], c[f]))), l = shuffled(all, was, f); if (l.length >= all.length * 0.5) for (const c of l) put('to what the others of them had', c, c.crn); }
+    if (f === 'reqs') for (const c of known) if (ok(c)) { // what each lost differs, or else it is one label with a new name, see meaning.mjs
+      const old = (was(c).reqs ?? []), lost = old.filter((x) => !c.reqs.some((y) => clean(x) === clean(y) || tagOf(x) && tagOf(x) === tagOf(y))); if (lost.length || !old.length) put(`to "${c.reqs.map(clean).sort().join('; ').slice(0, 80)}"`, c, old.length ? lost.map(clean).sort().join() : null);
+    }
+    if (['meets', 'reqs', 'uLo', 'instructors'].includes(f)) { const all = known.filter((c) => c[f] !== undefined && was(c)[f] != null && (f === 'uLo' ? whole(f, c) !== whole(f, was(c)) : !sameValue(f, was(c)[f], c[f]))), l = shuffled(all, was, f); if (l.length >= all.length * 0.5) for (const c of l) put('to what the others of them had', c, c.crn); }
     if (f !== 'uLo' && f !== 'title') for (const c of known) if (c[f] !== undefined && isBlank(c[f]) && ok(was(c))) put('by losing them', c, c.crn);
     const hit = new Map(); let text = ''; // a text that several different classes now share is wrong whatever else happens
     for (const [k, l] of groups) if (l.filter(([, o]) => o !== null).length >= least && new Set(l.map(([, o]) => o)).size >= Math.min(3, least)) { text ||= k; for (const [c] of l) hit.set(c.crn, c); }

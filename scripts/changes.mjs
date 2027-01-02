@@ -63,6 +63,7 @@ export function publishedChanges({ own, yls, raws, next, running = {}, held = ()
     if (g.kind === 'added') return c ? [{ ...base, now: whoWhen(c) }] : undone ? [base] : [];
     if (g.add) return [{ ...base, add: now.flatMap(people) }];
     const say = now.filter((v) => !isCode(v)).join(', ');
+    if (g.field === 'exam' && c && held(g, c)) return [{ ...base, now: /\d/.test(say) ? say : null }]; // the new date waits, and a kind of exam alone says nothing
     if (g.field === 'exam') return [{ ...base, now: say && today && today !== 'not posted' && !today.includes(say) ? `${say}, ${today}` : today && today !== 'not posted' ? today : say }];
     if (['desc', 'room'].includes(g.field)) return [base];
     if (g.field === 'other') return [{ ...base, what: clean(g.rows[0].what), now: say }];

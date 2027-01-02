@@ -215,6 +215,17 @@ export const EVENTS = {
     const ids = A.filter((c) => c.meets.length).slice(0, 15).map((c) => c.crn), f = rows((x) => { if (ids.includes(String(C(x).CRN))) for (const m of S(x).STR_MeetingInfoList.List) Object.assign(m, { Day: 'Wednesday', StartTime: '4:10', EndTime: '6:00' }); }), m = (r) => ids.map((i) => off(r, i).m);
     const was = m(await day(w, 0, copy())), a = await day(w, 1, copy(), f); assert.equal(a.outcome.cause, 'field'); assert.deepEqual(m(a), was); const b = await day(w, 3, copy(), f); assert.equal(b.outcome.cause, 'field'); assert.ok(m(b).every((x) => JSON.stringify(x) === '[[0,0,0]]')); const c = await day(w, 4, copy()); assert.equal(c.outcome.cause, null); assert.deepEqual(m(c), was); return 'reported at once, and not stated after a day';
   },
+  'the change list while moved exams wait': async (w) => {
+    const d = copy(), few = d[T].exams.filter((e) => e.kind !== 'SS' && e.start > '2000').slice(0, 5), log = []; await day(w, 0, copy()); for (const e of few) { e.start = e.end = new Date(Date.parse(e.start) + 2 * DAY).toISOString().slice(0, 10); log.push({ crn: e.crn, title: A.find((c) => c.crn === e.crn).title, what: 'Exam Sched Type', now: 'Scheduled', at: new Date(Date.now() + DAY - 36e5).toISOString() }); }
+    const news = (r) => r.changes.filter((e) => e.crn === few[0].crn).map((e) => [e.field, !!e.was, e.now]); assert.deepEqual(news(await day(w, 1, d, { log })), [['exam', false, undefined]]); await day(w, 5, d, { log }); const l = news(await day(w, 9, d, { log })); assert.equal(l.length, 1); assert.ok(l[0][1] && /May/.test(l[0][2]), String(l)); return 'a new date is named only once it is believed';
+  },
+  'names mixed up, filler in empty texts, Sundays and one requirement for all': async (w) => {
+    const part = (k) => (x) => +C(x).CRN * 7919 % 100 < k, mix = (k, f) => ({ rows: (l) => { const mine = l.filter((x) => now(x) && part(k)(x)); f(mine); return l; } });
+    const see = async () => JSON.stringify((await w.json(`data/raw/${T}.json`)).courses.map(({ crn, title, desc, meets, reqs, enroll }) => [crn, title, desc, meets, reqs, enroll])); await day(w, 0, copy()); const was = await see(); let n = 1;
+    for (const f of [mix(45, (l) => { const v = l.map((x) => C(x).Title); l.forEach((x, i) => { C(x).Title = v[(i + 1) % v.length]; }); }), mix(30, (l) => l.forEach((x) => { C(x).Description = 'Error loading text'; })), mix(30, (l) => l.forEach((x) => { for (const m of S(x).STR_MeetingInfoList.List) m.Day = 'Sunday'; })), mix(30, (l) => l.forEach((x) => { S(x).RequirementsList.List = ['Experiential']; })), mix(30, (l) => l.forEach((x) => { S(x).EnrollmentType = { Id: 9, Label: 'Unknown' }; }))]) {
+      for (const t of [0, 0.5]) { const r = await day(w, n + t, copy(), f); assert.ok(r.outcome.cause, String(n)); assert.equal(await see(), was, String(n + t)); } await day(w, n + 0.8, copy()); n += 1; }
+    return 'each is reported, and no class changes';
+  },
   'letters nobody can see, and letters that only look the same': async (w) => {
     const see = (r) => [r.core.profs.map((p) => p.id).sort(), r.core.groups.map((g) => g.id).sort()], was = see(await day(w, 0, copy()));
     for (const [n, f] of [(s) => s.replace(' ', '\u200b '), (s) => s.replace(/^(..)/, '$1\u00ad'), (s) => '\ufeff' + s, (s) => s.replace('a', '\u0430'), (s) => s.replace(/[a-z]/, (c) => String.fromCodePoint(c.codePointAt(0) + 0xfee0))].entries()) {
