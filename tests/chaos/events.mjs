@@ -299,9 +299,12 @@ export const EVENTS = {
     return 'told by the timetable of earlier terms, and right at once when Yale corrects it';
   },
   'every class number slips by one place': async (w) => {
-    await day(w, 0, copy()); const d = copy(), l = d[T].courses, n = l.map((c) => c.crn); l.forEach((c, i) => { c.crn = n[i + 1] ?? String(+n.at(-1) + 1); }); d[T].exams = []; const was = new Map(A.map((c) => [c.crn, c.title.replace(/\s+/g, ' ')]));
-    for (const t of [1, 2.2, 9]) { const r = await day(w, t, d), got = (await w.json(`data/raw/${T}.json`)).courses; assert.equal(got.length, A.length); assert.deepEqual(got.filter((c) => was.get(c.crn) !== c.title).map((c) => [c.crn, c.title, was.get(c.crn)]), []); assert.match(r.outcome.detail, /under the numbers of other classes/); }
-    assert.equal((await day(w, 10, copy())).outcome.cause, null); return 'the numbers we know stay, and a person is asked';
+    await w.end(); const title = (c) => c.title.replace(/\s+/g, ' ').trim(), slip = (d, t) => { const l = d[t].courses, n = l.map((c) => c.crn); l.forEach((c, i) => { c.crn = n[i + 1] ?? String(+n.at(-1) + 1); }); d[t].exams = []; return d; };
+    const wrong = async (z, t, d) => { const was = new Map(d[t].courses.map((c) => [c.crn, title(c)])), l = (await z.json(`data/raw/${t}.json`)).courses; return l.filter((c) => was.get(c.crn) !== title(c)).length + Math.abs(l.length - was.size); };
+    let z = await world(); await day(z, 0, copy()); for (const t of [1, 2.2, 6]) { const r = await day(z, t, slip(copy(), T)); assert.equal(await wrong(z, T, copy()), 0); assert.match(r.outcome.detail, /under the numbers of other classes/); } assert.equal((await day(z, 7.5, copy())).outcome.cause, null); await z.end();
+    // The term grows while its numbers are wrong: a class that is new then waits. And a term that was posted with wrong numbers is put right.
+    z = await world(); await day(z, 0, copy()); await day(z, 90, posted(copy(), 50)); await day(z, 91, slip(posted(copy(), 64), '202703')); assert.equal(await wrong(z, '202703', posted(copy(), 50)), 0); await day(z, 92, posted(copy(), 64)); assert.equal(await wrong(z, '202703', posted(copy(), 64)), 0); await z.end();
+    z = await world(); await day(z, 0, copy()); await day(z, 90, slip(posted(copy(), 64), '202703')); for (const t of [92, 95, 99.5, 101]) await day(z, t, posted(copy(), 64)); assert.equal(await wrong(z, '202703', posted(copy(), 64)), 0, 'put right'); await z.end(); return 'the numbers we know stay for a week, then those of the catalog count';
   },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;

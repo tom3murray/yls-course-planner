@@ -102,7 +102,7 @@ async function main() {
   const examNews = async (t) => { try { return (await site.changeLog([t])).some((r) => r.rows.some((e) => /exam/i.test(e.what) && Date.parse(e.at) > Date.parse(examsAt) - 36e5)); } catch { return false; } };
   const windows = new Map(); // the bidding and add/drop days that came with the lists
   const readTerm = async (t) => {
-    const prev = past.get(t.code) ?? null, over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
+    let prev = past.get(t.code) ?? null; const over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
     // Try each way of reading until one gives a list that holds up. A doubtful one is used only if no other way does better.
     let got = null, first = null, seen_ = null;
     for (const way of site.ways(t, stored, fromPage)) {
@@ -114,10 +114,12 @@ async function main() {
       if (!r.courses.length) { if (!prev?.courses.some(listed)) { log(t.label, 'has no courses yet, skipping'); return null; } first ??= ['empty', 'the list is empty']; continue; }
       const clean = tidy(r.courses, prev, L, [...past.values()].flatMap((o) => o.courses));
       if (clean.bad) { first ??= ['changed', clean.bad]; continue; }
+      const slip = !over && prev ? slipped(prev, clean.courses, L) : null, slipKey = `${t.code}-slip`; if (!slip) delete held[slipKey];
+      else if (steady(slipKey, ['numbers'], L.holdLong)) { prev = slip.prev; clean.notes.push(`${slip.n} classes have the numbers that the catalog has given them for a week.`); }
+      else { second(slipKey, ['numbers'], 'numbers slipped', Infinity); clean.courses = slip.courses; clean.issues.push({ field: 'crn', text: `${slip.n} classes stand under the numbers of other classes, for example under CRN ${slip.example}. The website keeps the numbers it had for a week` }); }
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && (!ACCEPT || over)) { first ??= ['suspicious', id.why]; continue; } // nobody can accept other classes for a finished term
       const known = over && prev ? ownNumbers(prev, clean.courses) : { other: new Map() }; if (known.other.size) { clean.courses = known.courses; clean.notes.push(`${known.other.size} classes of this finished term have new numbers in the catalog; the record keeps the ones we know`); }
-      const slip = !over && prev && !ACCEPT ? slipped(prev, clean.courses, L) : null; if (slip) { clean.courses = slip.courses; clean.issues.push({ field: 'crn', text: `${slip.n} classes stand under the numbers of other classes, for example under CRN ${slip.example}. The website keeps the numbers it had` }); }
       const before = over ? undefined : sameBefore(t.code), means = translate(clean.courses, prev, lists, mem, now, before), marks = {}, unseen = new Set(), blind = (crn, w) => { const k = `${t.code}-blind-${crn}-${w}`; unseen.add(k); return now - Date.parse(held[k]?.at ?? at) >= L.holdShort * 864e5; }, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known, { past: before, told: means.told, ...(over ? {} : { blind }) });
       seen_ ??= marks;
       const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted, begun: hasBegun(t.code, now) });

@@ -348,15 +348,17 @@ export function ownNumbers(prev, rows) {
   const taken = new Set(other.values()); return { courses: [...rows.filter((c) => !other.has(c.crn) && !taken.has(c.crn)), ...[...taken].map((crn) => structuredClone(old.get(crn)))].sort((a, b) => a.crn.localeCompare(b.crn)), other };
 }
 /**
- * Class numbers that slipped: many classes stand, whole, under the number of another class that is still offered. Yale does not hand out numbers twice within a
- * term, so these are not new numbers. All the classes we know stay as they are. -> {courses, n}, or null. A person can accept the numbers with --accept.
+ * Class numbers that slipped: many classes stand, whole, under the number of another class that is still offered. For a week all the classes we know stay as
+ * they are, and none is added, since its number would be wrong as well. What lasts longer is true: the slip was in what we stored. Then the stored term
+ * takes the new numbers, and is compared with the catalog class by class as ever. -> {n, example, courses, prev: the stored term under the new numbers}, or null.
  */
 export function slipped(prev, rows, L) {
   const whole = (c) => [c.title, c.sec, c.instructors].map(clean).join('|') + (c.meets ?? []).map((m) => `|${m.day} ${m.start}`).sort().join(''), old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), at = new Map();
-  for (const c of old.values()) at.set(whole(c), [...(at.get(whole(c)) ?? []), c.crn]);
-  const moved = rows.filter((c) => { const l = at.get(whole(c)); return l && !l.includes(c.crn); }), onto = moved.filter((c) => old.has(c.crn) && whole(old.get(c.crn)) !== whole(c));
+  const stays = new Set(rows.filter((c) => old.has(c.crn) && whole(old.get(c.crn)) === whole(c)).map((c) => c.crn)); for (const c of old.values()) if (!stays.has(c.crn)) at.set(whole(c), [...(at.get(whole(c)) ?? []), c.crn]);
+  const to = new Map(), moved = rows.filter((c) => { const from = stays.has(c.crn) ? null : at.get(whole(c))?.shift(); if (from) to.set(from, c.crn); return from; }), onto = moved.filter((c) => old.has(c.crn));
   if (moved.length < L.fewest || onto.length < 3) return null;
-  return { n: moved.length, example: onto[0].crn, courses: [...[...old.values()].map((c) => structuredClone(c)), ...rows.filter((c) => !old.has(c.crn) && !moved.includes(c))] };
+  const taken = new Set(to.values()), put = (l) => l.filter((x) => to.has(x.crn) || !taken.has(x.crn)).map((x) => ({ ...structuredClone(x), crn: to.get(x.crn) ?? x.crn }));
+  return { n: moved.length, example: onto[0].crn, courses: [...old.values()].map((c) => structuredClone(c)), prev: { ...prev, courses: put(prev.courses), exams: put(prev.exams ?? []) } };
 }
 /**
  * A class of a coming term that is listed anew under another number (one class, or the whole term) is still that class: same title and professors, and no doubt
