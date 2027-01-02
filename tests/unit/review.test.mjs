@@ -42,3 +42,6 @@ test('what was deleted on purpose is not offered again by a tab that slept, also
   const [A, b] = await begin(); A.S.togglePick(X, '10001'); b.clear(); b.set(KEY + '.id', '-'); const C = await tab(); C.S.setNote('n', 'theirs'); assert.match(b.get(KEY + '.id'), /^- \w+$/); await tick(); told.length = 0; look(A); await tick(); assert.ok(!told.includes('store-gone')); assert.deepEqual(A.S.picksOf(X), []); assert.equal(A.S.get().notes.n, 'theirs');
   b.clear(); look(C); await tick(); assert.ok(told.includes('store-gone'), 'their own plan is still offered when it is lost'); await C.bringBack(); assert.equal(JSON.parse(saved()).notes.n, 'theirs');
 });
+test('who has not answered is asked to confirm, not to add, and reads that the term is not confirmed', async () => {
+  const { openNeeds } = await import('../../site/js/lib/needs.js'), [A] = await begin(); A.S.togglePick(X, '10001'); A.S.update('plan', (s) => { s.plan[FIRST] = [{ g: 'd', u: 12 }]; }); end(A); const a = A.Q.audit(A.S.get(), A.D); assert.equal(a.open, true); assert.match(a.headline.text, /Fall 2027 is not confirmed|with Fall 2027 not confirmed|^Confirm /); assert.equal(typeof openNeeds, 'function');
+});
