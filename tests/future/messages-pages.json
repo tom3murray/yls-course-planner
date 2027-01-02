@@ -1062,10 +1062,11 @@
   "Electives, not chosen yet",
   "Its second term, {}, is in My plan.",
   "The second term of {}, {}, left My plan too.",
-  "{}What you had planned for {} is back in My plan.",
   "you are at another law school in {}",
   "you are away in {}",
-  "you start in {}"
+  "you start in {}",
+  "{}What you had planned for {} is back in My plan.",
+  "{}{} {} in “Want to take”, because you are away in the term it was planned for."
  ],
  "not seen by the test: lib/suggest.js": [
   "Allow classes from {}",

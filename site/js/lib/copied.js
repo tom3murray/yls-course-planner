@@ -40,7 +40,7 @@ export function sumOf(s, plain) { // plain: without the order and the classes, a
 }
 const thens = (s, D) => [...new Set([...Object.keys(s.sched), ...plansOf(s).list.flatMap((p) => Object.keys(p.plan))])].filter((t) => t >= D.next).sort().slice(0, 20).map((t) => sumOf(today(structuredClone(s), D, t + 'z')));
 /** how: 'link' or 'file' made here, 'got' loaded here. then: the numbers this copy will have as its semesters end one by one, when the site records what was taken. That is no change of the student's. */
-export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
+export function markCopy(how, at = new Date()) { try { const s = get(), D = catalog(); localStorage.setItem(KEY, JSON.stringify({ ...read(), [how]: { at: at.toISOString(), v: 2, sum: sumOf(s), ...(how === 'got' && { whole: hash(JSON.stringify(s)) }), ...(D && { then: thens(s, D) }) } })); } catch { /* storage is full or off: nothing to remind of */ } }
 /** The site itself changed the saved text, for a renamed course or by putting a planned one on the schedule: a copy that was up to date stays so. was, now: that text, as the Undo of update() carries it. */
 export function sameCopy(was, now) { if (was) try { const x = read(), n = sumOf(migrate(JSON.parse(was))), s = migrate(JSON.parse(now)); for (const c of Object.values(x)) if (isObj(c) && [c.sum, ...(c.then ?? [])].includes(n)) Object.assign(c, { sum: sumOf(s), then: thens(s, catalog()) }); localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* as above */ } }
 /** update() for what the site does by itself. */
@@ -52,7 +52,7 @@ export const dropCopy = (how) => { try { const x = read(); delete x[how]; localS
 /** The last copy of these kinds: {how, day: "December 31", same: nothing changed since}, or null. same: the student changed nothing after that moment, or what they chose is the same again. What the site tidies is neither. */
 export function lastCopy(...kinds) {
   const [x] = Object.entries(read()).filter(([k, v]) => (!kinds.length || kinds.includes(k)) && Date.parse(v?.at)).sort((a, b) => b[1].at.localeCompare(a[1].at)); if (!x) return null;
-  const at = new Date(x[1].at); return { how: x[0], day: date(dayIn(at), { month: 'long', day: 'numeric', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }), same: (changedAt() > 0 && changedAt() <= +at && !(Date.parse(read().set) > +at)) || [x[1].sum].concat(x[1].then ?? []).some((n) => n === sumOf(get()) || n === sumOf(get(), true)) };
+  const at = new Date(x[1].at); return { how: x[0], day: date(dayIn(at), { month: 'long', day: 'numeric', ...(Math.abs(Date.now() - at) > 300 * 864e5 && { year: 'numeric' }) }), same: (changedAt() > 0 && changedAt() <= +at && !(Date.parse(read().set) > +at)) || [x[1].sum].concat(x[1].then ?? []).some((n) => n === sumOf(get()) || (!x[1].v && n === sumOf(get(), true))) };
 }
 /** Safari, and every other browser on an iPhone, may clear a site that has not been used for a week or more. An app on the Home Screen is spared, but its storage is its own. */
 export const inApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

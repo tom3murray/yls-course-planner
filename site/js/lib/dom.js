@@ -94,7 +94,7 @@ export function toast(msg, action) { // action: {label, onClick, more: a second 
 
 // ---- a double click does what a single click does. Its second half lands on whatever stands there by now: a dialog that has just opened, the page under one
 // that has just closed, or a button that now says something else. It presses nothing, and it selects no text, on a row or a card either.
-let changed = -1e4; export const ignoreSecond = (ms = 600) => { changed = performance.now() - 600 + ms; }; // ms: less where the next row may rightly be pressed soon
+let changed = -1e4; export const ignoreSecond = (ms = 600) => { changed = Math.max(changed, performance.now() - 600 + ms); }; // ms: less where the next row may rightly be pressed soon
 const second = (e) => { if (!(e.detail > 1)) return; if (performance.now() - changed < 600) { e.preventDefault(); e.stopImmediatePropagation(); } else if (e.type === 'mousedown' && around(e, '.crow,.plan-card')) e.preventDefault(); };
 for (const k of ['mousedown', 'click', 'dblclick']) globalThis.addEventListener?.(k, second, true);
 
