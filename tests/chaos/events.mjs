@@ -132,6 +132,20 @@ export const EVENTS = {
     await day(w, 0, d); const a = await day(w, 1, hide(d), broken), b = await day(w, 1.5, hide(d), broken), z = await day(w, 2.5, hide(d), broken);
     for (const r of [a, b, z]) assert.equal(off(r, e.crn).ex.s, was); assert.equal(a.outcome.cause, null, a.outcome.detail); assert.equal(b.outcome.cause, null); assert.equal(z.outcome.cause, 'field'); return 'the date stays, and it is reported after a day';
   },
+  'one default on every class': async (w) => {
+    const all = rows((x) => { C(x).GradeModeId = 3; C(x).MaxCapacity = 20; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; S(x).RequirementsList.List = [...S(x).RequirementsList.List, 'Meets Professional Responsibility Requirement']; }), see = (r) => A.map((c) => { const { gm, en, req, cap } = off(r, c.crn); return { gm, en, req, cap }; });
+    const was = see(await day(w, 0, copy())); for (const d of [1, 4]) { const r = await day(w, d, copy(), all); assert.equal(r.outcome.cause, 'field'); assert.deepEqual(see(r), was); } assert.deepEqual(see(await day(w, 5, copy())), was);
+    await day(w, 20, copy(), all); await day(w, 24, copy(), all); assert.ok(see(await day(w, 28, copy(), all)).every((o) => o.gm === 3)); return 'not believed until it has lasted a week';
+  },
+  'a new term full of defaults': async (w) => {
+    const fall = (f) => ({ rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') f(x); return l; } }), d = posted(copy(), 64); await day(w, 0, copy());
+    const a = await day(w, 1, d, fall((x) => { C(x).GradeModeId = 3; S(x).EnrollmentType = { Id: 1, Label: 'Open Enrollment' }; })); assert.equal(a.outcome.cause, 'field'); const t = (await w.json('data/raw/202703.json')).courses; const is = new Map(d['202703'].courses.map((c) => [c.crn, c])); assert.ok(t.length === 64 && t.every((c) => [0, is.get(c.crn).gradeMode].includes(c.gradeMode) && ['', is.get(c.crn).enroll].includes(c.enroll)));
+    const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await w.json('data/raw/202703.json')).courses.some((c) => c.gradeMode === 1)); return 'left open until the catalog tells them apart';
+  },
+  'a new term with one hour for all': async (w) => {
+    const d = posted(copy(), 64), f = { rows: (l) => { for (const x of l) if (S(x).Term.Code === '202703') for (const m of S(x).STR_MeetingInfoList.List) { m.StartTime = '09:00:00'; m.EndTime = '10:00:00'; } return l; } }, held = () => w.json('data/raw/202703.json').catch(() => null);
+    await day(w, 0, copy()); const a = await day(w, 1, d, f); assert.equal(a.outcome.cause, 'suspicious'); assert.equal(await held(), null); const b = await day(w, 2, d); assert.equal(b.outcome.cause, null, b.outcome.detail); assert.ok((await held()).courses.every((c) => JSON.stringify(c.meets) === JSON.stringify(d['202703'].courses.find((x) => x.crn === c.crn).meets))); return 'waits for real hours';
+  },
 };
 /** Returns [[name, null or the error, what happened]]. */
 export async function play(filter) {

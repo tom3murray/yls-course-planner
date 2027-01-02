@@ -2,6 +2,7 @@
 import { checkRow, goodTitle, listed, people, realTime } from '../scripts/diff.mjs';
 import { namesOf, textOf } from './fields.mjs';
 import { clean, isPlaceholder } from '../scripts/titles.mjs';
+import { key } from '../scripts/labels.mjs';
 import { numbered, alikeCourse } from '../scripts/joins.mjs';
 const pc = (x) => Math.round(x * 100) + '%';
 
@@ -71,14 +72,18 @@ function hours(moved, was, of) {
   const n = new Map(), at = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5); for (const c of moved) { const a = was(c).meets[0], b = c.meets[0], d = a && b ? at(b.start) - at(a.start) : 1; n.set(d, (n.get(d) ?? 0) + 1); }
   const [d, k] = [...n].sort((a, b) => b[1] - a[1])[0] ?? [1, 0]; return d !== 0 && d % 60 === 0 && k > of * 0.6;
 }
-export function mend(rows, prev, L, believe = () => false, known = new Map()) {
+export function mend(rows, prev, L, believe = () => false, known = new Map(), { past = new Map(), told = new Set() } = {}) {
   const old = new Map((prev?.courses ?? []).map((c) => [c.crn, c])), both = rows.filter((c) => old.has(c.crn)), notes = [], issues = [], kept = new Set(), out = [];
   const was = (c) => old.get(c.crn), many = (n, of) => n >= L.fewest && n > of * L.shareFall;
   // "Description forthcoming" on many classes is what the catalog says, but it is never put in place of a real description.
   alike(rows, 'desc', noText); alike(rows, 'instructors');
   const real = rows.filter((c) => !isBlank(was(c)?.desc) && was(c).desc !== c.desc); alike(real, 'desc', () => false, rows.length);
+  // Nor do a third of the classes meet at the same hours. Days may differ: a default hour is put on every day.
+  const at = (c) => [...new Set(c.meets.map((m) => m.start + m.end))].join(), slots = new Map(), timed = rows.filter((c) => c.meets?.length && !was(c)?.meets?.length); for (const c of timed) slots.set(at(c), (slots.get(at(c)) ?? 0) + 1);
+  for (const c of timed) if (slots.get(at(c)) >= 20 && slots.get(at(c)) > rows.length * 0.3) c.meets = undefined;
   // A title cut short or set in capitals is the title we have.
   for (const c of both) { const a = clean(was(c).title), b = clean(c.title); if (a !== b && ((b === b.toUpperCase() && a.toUpperCase() === b) || (/(\.\.\.|…)$/.test(b) && a.startsWith(b.replace(/\s*(\.\.\.|…)$/, ''))))) c.title = was(c).title; }
+  for (const c of rows) { const o = !was(c) && c.title && c.title === c.title.toUpperCase() && past.get(key(c.title)); if (o) c.title = o.title; }
   for (const c of rows) { if (c.uLo === undefined || c.uLo > 20 || c.uHi > 20) c.uLo = c.uHi = undefined; else if (c.uHi === undefined && !was(c)) c.uHi = 0; }
   // New classes, and those that had nothing stored, arrive in the same doubtful format. What they say there is not believed either.
   // In a term that is filling up, people we know who now appear are no sign of a new format.
@@ -93,6 +98,10 @@ export function mend(rows, prev, L, believe = () => false, known = new Map()) {
       if (many(moved.length, had.length) && !(!(f === 'uLo' && moved.length > had.length * 0.6) && !(f === 'meets' && hours(moved, was, had.length)) && believe(f, moved.map((c) => `${c.crn}:${JSON.stringify(f === 'uLo' ? [c.uLo, top(c)] : c[f])}`), ['instructors', 'uLo'].includes(f) ? L.holdLong * 4 : L.holdLong))) { kept.add(f); issues.push({ field: f, text: `${moved.length} of ${had.length} classes changed their ${name} at once, for example CRN ${moved[0].crn} from ${say(f, was(moved[0]))} to ${say(f, moved[0])}` }); doubt(f, [...moved, ...fresh.filter((c) => !met(f, c, moved.length / had.length))]); }
     }
   }
+  one(rows, was, past, L, (f, v, changed, ids) => {
+    if (told.has(f) || kept.has(f) || believe(f + '=', ids, L.holdLong)) return;
+    kept.add(f); issues.push({ field: f, text: `all ${rows.length} classes now have the same ${FIELDS[f]}, ${JSON.stringify(v)}, which ${changed.length} of them did not have before` }); doubt(f, changed);
+  });
   const held = [];
   for (const c of rows) {
     for (const f in SIDE) c[f] ??= was(c)?.[f] ?? SIDE[f];
@@ -103,6 +112,22 @@ export function mend(rows, prev, L, believe = () => false, known = new Map()) {
   }
   if (held.length) issues.push({ field: 'class', text: `${held.length} new class${held.length === 1 ? ' is' : 'es are'} held back because a fact about ${held.length === 1 ? 'it' : 'them'} could not be read: ${held.slice(0, 5).join(', ')}` });
   return { courses: out, notes, issues: [...new Map(issues.map((i) => [i.text, i])).values()], kept: [...kept] };
+}
+/**
+ * Classes never all have one enrollment type, exam type, grading, size or requirement. When they seem to, a default stands in for what the
+ * catalog did not fill in. Compared with the stored class or, for a new one, the same course in an earlier term.
+ */
+const MIXED = ['enroll', 'evalType', 'gradeMode', 'honors', 'cap', 'reqs'], UNREAD = { evalType: 'Could not be read', reqs: 'Requirements could not be read' };
+function one(rows, was, past, L, found) {
+  if (rows.length < L.smallTerm) return;
+  for (const f of MIXED) {
+    const vals = (c) => (f === 'reqs' ? c?.reqs ?? [] : isBlank(c?.[f]) ? [] : [c[f]]).filter((v) => v !== UNREAD[f]), n = new Map(); for (const c of rows) for (const v of new Set(vals(c))) n.set(v, (n.get(v) ?? 0) + 1);
+    for (const [v, k] of n) {
+      if (k < rows.length * 0.98) continue;
+      const before = (c) => (vals(was(c)).length || f === 'reqs' && was(c)?.reqs ? was(c) : past.get(key(c.title))), other = (c) => { const o = before(c); return o && !vals(o).includes(v); };
+      const changed = rows.filter(other); if (changed.length >= 5) { found(f, v, rows.filter((c) => other(c) || !before(c)), changed.map((c) => c.crn)); break; }
+    }
+  }
 }
 
 const EXAM = { kind: ['kinds', (e) => !e.kind], desc: ['descriptions', (e) => !e.desc], start: ['dates', (e) => !(e.start > '2000')], end: ['last days', (e, was) => was && !(e.end > e.start) && was.end > was.start && e.start === was.start], time: ['times', (e) => !realTime(e.time)], endTime: ['end times', () => false], hours: ['lengths', (e) => !(+e.hours)] };
