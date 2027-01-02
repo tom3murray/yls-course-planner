@@ -90,3 +90,18 @@ test('who is told, and everything else that is wrong is in the same text', () =>
   assert.deepEqual(names('ann, @ben  cat-2;'), ['ann', 'ben', 'cat-2']); assert.deepEqual(names(undefined), []); assert.deepEqual(names('a@yale.edu <x>'), []);
   const v = verdict({ ...bad('rules'), ok: true, also: [say('calendar', 'No dates.')] }, { DEPLOY: 'failure' }); assert.equal(v.cause, 'deploy'); assert.match(text(v), /Also: Yale may have changed a rule\.\*\*[^]*Also: The dates of the coming term/);
 });
+test('a problem that joins an open issue is told and named, and every one is in the title', () => {
+  const f = fake(), rules = (...also) => ({ ok: true, ...say('rules', 'x'), also: also.map((c) => say(c, 'y')) }), run = (from, to, o) => { for (let h = from; h < to; h += 4) at(f, h, o); return f.sent.length; };
+  assert.equal(run(0, 200, rules()), 1); assert.equal(run(200, 220, rules('calendar')), 1); assert.equal(run(220, 300, rules('calendar')), 2); assert.match(f.sent[1], /^@ann New since the last message: The dates of the coming term.*Everything that is wrong now: Yale may have changed a rule\. Also: The dates of the coming term.*began on 2030-01-09/); assert.match(f.all[0].title, /rule\. Also: The dates/);
+  assert.equal(run(300, 400, { ...say('calendar', 'y'), ok: true, also: [say('rules', 'x')] }), 2, 'the same two the other way round'); assert.equal(run(400, 600, rules()), 2); assert.equal(run(600, 700, rules('calendar')), 2, 'back within a month');
+  const sent = run(700, 700 + 40 * 24, rules()); assert.equal(run(700 + 40 * 24, 700 + 42 * 24, rules('calendar')), sent + 1, 'gone for more than a month, so it is news again');
+});
+test('updates that stand still again are told again, and not more than once a week', () => {
+  const f = fake(), exams = bad('exams'), run = (days, o, from = f.day ?? 0) => { for (let h = from * 24; h < (from + days) * 24; h += 4) at(f, h, o); f.day = from + days; return f.sent.length; };
+  run(3, exams); assert.equal(run(3, bad('down')), 2); assert.equal(run(6, exams), 2); assert.equal(run(3, bad('down')), 3, 'the second outage');
+  const g = fake(); let n = 0; for (let h = 0; h < 90 * 24; h += 4) n = (at(g, h, h % 96 < 48 ? bad('down') : exams), g.sent.length); assert.ok(n >= 3 && n <= 14, `${n}`);
+});
+test('a title is never longer than GitHub allows', () => { const f = fake(); at(f, 0, { ...bad('down'), also: Object.keys(CAUSES).map((c) => say(c)) }); assert.ok(f.all[0].title.length <= 250); });
+test('that the list is old does not cover up why, while the updater still speaks', () => {
+  const f = fake(), stale = bad('stale'), look = { closes: (c) => ['stale', 'site'].includes(c), wait: 0 }; at(f, 0, bad('login'), { updater: true }); assert.equal(at(f, 20, stale, look), 'nothing to do'); assert.match(f.all[0].title, /sign-in/); assert.equal(at(f, 60, stale, look), 'told the maintainer', 'the updater has said nothing for over a day'); assert.match(f.all[0].title, /not been updated/);
+});
