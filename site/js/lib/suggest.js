@@ -1,6 +1,6 @@
 // The schedule builder. Pure functions, no DOM. build() makes one schedule for next term that keeps every wish, or says what to change.
 // Nothing here depends on the year: the units and requirements come from the degree rules, the classes from the catalog. tests/unit/suggest.test.mjs compares it with a search of its own that tries everything.
-import { DAYS_LONG, lastName, seasonOf, time } from './format.js';
+import { DAYS_LONG, seasonOf, time } from './format.js';
 import { termsOf, isTransfer, schedOf } from './store.js';
 import { isBlackLetter } from './blackletter.js';
 import { examIssues, freeDays, totals, withUnits } from './schedule.js';

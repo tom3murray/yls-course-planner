@@ -1,6 +1,6 @@
 // The schedule builder's dialog (openScheduleBuilder), and the small week that Compare and a shared schedule use.
 import { h, icon, toast, dialog, mountIn, announce } from '../lib/dom.js';
-import { inMap, andList, DAYS, DAYS_LONG, lastName, meets, termLabel, time, yaleDay } from '../lib/format.js';
+import { inMap, andList, DAYS, DAYS_LONG, meets, shortName, termLabel, time, yaleDay } from '../lib/format.js';
 import { build, groupsOf, markOf, meetsLine, openWith } from '../lib/suggest.js';
 import { makeSearch, DOMAINS } from '../lib/search.js';
 import { topicsOf } from '../lib/interests.js';
@@ -38,7 +38,7 @@ export async function openScheduleBuilder({ D, store }) {
   let { keep, full } = openWith({ D, state: state(), keep: now, wishes: wishes(), never: saves() }), close, asked = false;
   const not = new Map(); // the courses the student does not want here: id -> name
   const half = new Map(); for (const x of now) if (!half.has(x)) for (const o of halvesWith(of(x), now.map(of))) half.set(o.crn, x); // a clinic and its fieldwork are kept or let go together
-  const nameOf = (o) => wholeOf(lineOf(o, D), D).title, who = (o) => o.prof.map(lastName).join(', ') || 'Professor not posted';
+  const nameOf = (o) => wholeOf(lineOf(o, D), D).title, who = (o) => o.prof.map(shortName).join(', ') || 'Professor not posted';
   const asks = yearAsk(), years = classChoices(asks.fall), noYear = () => !state().profile.start;
 
   // ---- the schedules: those made so far, and the one on screen
