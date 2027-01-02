@@ -31,18 +31,21 @@ function termIn(line, ctx) {
   return named ? { term: null, rest: rest.replace(/\b(year|academic)\b/gi, ' ') } : null;
 }
 
-const GRADE = '(?:HP|H|LP|P|CR|NC|INC|TC|IP|[A-DF][+-]?|S|U|W|Honors|High Pass|Low Pass|Pass|Credit|Fail|Graded|Ungraded|In Progress)', AFTER = '(?![\\w+.-])';
-/** Cuts the code, the units and the grade out of a line: { num, sec, crn, subj, u, text }. */
+const GRADE = '(HP|H|LP|P|CR|NC|INC|TC|IP|[A-DF][+-]?|S|U|W|Honors|High Pass|Low Pass|Pass|Credit|Fail|Graded|Ungraded|In Progress|Withdrawn|Withdrew|Incomplete)', AFTER = '(?![\\w+.-])';
+// These grades earn no units.
+const NONE = [[/^(W|Withdrawn|Withdrew)$/i, 'Withdrawn'], [/^(F|Fail)$/i, 'Failed'], [/^NC$/i, 'No credit'], [/^(INC|Incomplete)$/i, 'Incomplete']];
+/** Cuts the code, the units and the grade out of a line: { num, sec, crn, subj, u, text, none: why it earned no units }. */
 function parts(line) {
-  const out = {}; let s = ` ${line.replace(/^\W*(?:LAWS?\s+|Law\t\s*)(?=[A-Z]|\d{1,3}\b)/, '').replace(/[\t|•·●▪*]+/g, '  ')} `.replace(/^\s*(?:[-–—]+|\d{1,2}[.)])\s+/, ' ').replace(/\bw\//gi, ' ');
+  let grade; const out = {}, cut = (g) => { if (!/^(un)?graded$/i.test(g)) grade ??= g; }; let s = ` ${line.replace(/^\W*(?:LAWS?\s+|Law\t\s*)(?=[A-Z]|\d{1,3}\b)/, '').replace(/[\t|•·●▪*]+/g, '  ')} `.replace(/^\s*(?:[-–—]+|\d{1,2}[.)])\s+/, ' ').replace(/\bw\//gi, ' ');
   const code = /(?:^|[\s(])(?:([A-Z]{2,5})\s*[-:]?\s*)?(\d{5})(?:\s*[-./ ]\s*(\d{1,2}|[A-E])(?=\s))?(?=[\s):,])/.exec(s), other = !code && /(?:^|\s)([A-Z]{3,5})\s*(\d{3,4}[a-z]?)(?=[\s:,])/.exec(s);
   if (code) { out.subj = code[1]; out.num = code[2]; out.sec = code[3]; s = s.replace(code[0], '  '); } else if (other) { out.subj = other[1]; s = s.replace(other[0], '  '); }
   s = s.replace(/(\d)\.(0{1,3}|50{0,2})\s*\/\s*\d+(\.\d+)?/g, '$1.$2'); // "4.00 / 4.00"
   const units = /(?:^|[\s(,])(\d{1,2}(?:\.\d{1,3})|\d{1,2}(?=\s*(?:units?|credits?|cr|hrs?|hours?|u)\b))\s*(?:units?|credits?|cr\b|hrs?|hours?|u\b)?\)?/i;
   for (let m; (m = units.exec(s));) { if (out.u == null && +m[1] > 0 && +m[1] <= 16) out.u = +m[1]; s = s.replace(m[0], ' \u0001 '); } // \u0001 marks where the numbers stood: a grade is beside them
-  s = s.replace(/\b(grade|mark)d?\s*[:=]\s*\S+/gi, ' \u0001 ').replace(/(^|\s)\d\.\d+(?=\s)/g, ' \u0001 ');
-  for (let was; was !== s;) { was = s; s = s.replace(new RegExp(`(\\u0001[\\s,(\\[]*)${GRADE}${AFTER}[\\])]?`, 'i'), '$1').replace(new RegExp(`([\\s,(:–-])${GRADE}${AFTER}[\\])]?(?=\\s*\\u0001)`), '$1').replace(new RegExp(`[\\s,(\\[:–-]+${GRADE}[\\])]?[\\s\\u0001]*$`), ' '); }
+  s = s.replace(/\b(?:grade|mark)d?\s*[:=]\s*(\S+)/gi, (_, g) => { cut(g); return ' \u0001 '; }).replace(/(^|\s)\d\.\d+(?=\s)/g, ' \u0001 ');
+  for (let was; was !== s;) { was = s; s = s.replace(new RegExp(`(\\u0001[\\s,(\\[]*)${GRADE}${AFTER}[\\])]?`, 'i'), (_, a, g) => (cut(g), a)).replace(new RegExp(`([\\s,(:–-])${GRADE}${AFTER}[\\])]?(?=\\s*\\u0001)`), (_, a, g) => (cut(g), a)).replace(new RegExp(`[\\s,(\\[:–-]+${GRADE}[\\])]?[\\s\\u0001]*$`), (_, g) => (cut(g), ' ')); }
   s = s.replace(/(^|\s)(HP|H|LP|P|CR|[A-D][+-])(?=[\s)])/g, ' ').replace(/\s\d{1,2}\s*$/, (m) => { if (+m > 0 && +m <= 12 && out.u == null) { out.u = +m; return ' '; } return m; });
+  out.none = NONE.find(([re]) => re.test(grade ?? ''))?.[1];
   out.text = s.replace(/\u0001/g, ' ').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;()–—-]+|[\s,:;(–—-]+$/g, '').replace(/\s\((?=\s)/g, '').trim(); if (!out.text && !out.num && /^\W*IP\W*$/.test(line)) out.text = 'IP'; return out; // Intellectual Property, not In Progress
 }
 
@@ -54,7 +57,7 @@ const short = (a, b) => { if (b.startsWith(a) || a.startsWith(b)) return Math.mi
  *  first: the term whose courses the school assigned, if any.
  *  term: where classes without a term belong. terms: the student's finished terms. said: what the text called it, when the match needs a look. */
 export function readPaste(text, { D, search, term, terms, start = terms[0], first }) {
-  const found = [], left = [], ctx = { first: start ? +start.slice(0, 4) - (start.endsWith('01') ? 1 : 0) : null, fall: null }; let cur = null, transfer = false, outside = false;
+  const found = [], left = [], ctx = { first: start ? +start.slice(0, 4) - (start.endsWith('01') ? 1 : 0) : null, fall: null }; let cur = null, now = null, lost = null, transfer = false, outside = false;
   let raw = String(text ?? '').slice(0, MAX).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
   raw = raw.split('\n').flatMap((l) => ((l.match(/\bLAW\s*\d{5}\b/g) ?? []).length > 1 ? l.replace(new RegExp(`(?=\\bLAW\\s*\\d{5}\\b)|(?=\\b${SEASON}\\s+(?:term\\s+)?20\\d\\d\\b)`, 'gi'), '\n').split('\n') : [l])).join('\n'); // some PDFs come out as one long line
   const lines = []; let hold = ''; // a table can come out one cell to a line: a code waits for its title
@@ -96,11 +99,12 @@ export function readPaste(text, { D, search, term, terms, start = terms[0], firs
   const miss = (text, why) => { const s = text.slice(0, 90); if (s && !left.some((x) => x.text === s)) left.push({ text: s, why }); };
   const can = (t) => terms.includes(t);
   function put(p, t) { // one class: true when it was found
+    now = lost = null; if (p.none) { miss(p.text, p.none); return true; }
     let m = null, at = t; if (t) { if (!can(t)) return false; m = match(t, p); }
     else { at = term; m = match(term, p); if (!m?.sure) { const l = terms.filter((x) => x !== term).map((x) => [x, match(x, p)]).filter(([, x]) => x?.sure); if (l.length === 1) [at, m] = l[0]; else if (l.length && !m) { miss(p.text, `Ran in ${l.map(([x]) => termLabel(x)).join(' and ')}. Say which`); return true; } } }
     if (!m) return false; const { g } = m.o, crn = section(at, m, p), was = found.find((x) => x.term === at && x.g === g);
-    if (was) { was.crn ??= crn; was.u ??= p.u; return true; }
-    found.push({ term: at, g, title: D.group.get(g).title, ...(crn && { crn }), ...(p.u && { u: p.u }), ...(!m.sure && { said: p.text.slice(0, 90) }) }); return true;
+    if (was) { now = was; was.crn ??= crn; was.u ??= p.u; return true; }
+    found.push(now = { term: at, g, title: D.group.get(g).title, ...(crn && { crn }), ...(p.u && { u: p.u }), ...(!m.sure && { said: p.text.slice(0, 90) }) }); return true;
   }
   const why = (t, p) => (p.subj && p.subj !== 'LAW' && p.subj !== 'LAWS' ? 'Not a Law School class' : !t ? 'Not in the catalog' : t.endsWith('02') ? 'Summer' : t === D.next ? `${termLabel(t)} goes on your schedule` : t > D.next ? 'A later term' : can(t) ? `Not listed in ${termLabel(t)}` : D.term.has(t) ? `${termLabel(t)} is outside your dates` : 'Before our records');
 
@@ -108,8 +112,10 @@ export function readPaste(text, { D, search, term, terms, start = terms[0], firs
     const named = termIn(line, ctx); if (named) { if (named.term) { cur = named.term; transfer = false; } line = named.rest; if (!/[a-z]{3}/i.test(line)) continue; }
     if (ELSEWHERE.test(line)) { transfer = outside = true; continue; } if (transfer) continue;
     if (NOISE.test(line.replace(/^\W+/, ''))) continue;
-    const p = parts(line); if (!/[a-z]{2}/i.test(p.text)) { const last = found.at(-1); if (last && p.u && last.u == null && !p.num) last.u = p.u; continue; } // the units of the line before
-    if (coded && !p.num && !p.subj) { const m = cur && can(cur) && match(cur, p); if (!m?.sure || m.o.title.length > p.text.length + 20) continue; }
+    const p = parts(line); if (!/[a-z]{2}/i.test(p.text)) { // the units or the grade of the line before
+      const last = found.at(-1); if (p.none && now) { found.splice(found.indexOf(now), 1); miss(now.title, p.none); now = null; } else if (last && p.u && last.u == null && !p.num) last.u = p.u; else if (p.u && lost) { miss(lost, why(cur, p)); now = lost = null; }
+      continue; }
+    if (coded && !p.num && !p.subj) { const m = cur && can(cur) && match(cur, p); if (!m?.sure || m.o.title.length > p.text.length + 20) { if (p.u) miss(p.text, p.none ?? why(cur, p)); else lost = p.text; continue; } }
     if (p.subj && p.subj !== 'LAW' && p.subj !== 'LAWS' && !p.num) { miss(p.text, why(cur, p)); continue; }
     const last = found.at(-1), who = !p.num && last && last.term === (cur ?? last.term) && !last.crn && inTerm(last.term).filter((o) => o.g === last.g && o.prof.some((n) => big(p.text).includes(words(n).at(-1)))); // a professor on a line of their own
     if (who?.length === 1 && big(p.text).length < 4) { last.crn = who[0].crn; continue; }

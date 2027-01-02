@@ -69,7 +69,7 @@ export function catchesOf(o, { D, state = get(), swap, html, today } = {}) {
   ].filter(Boolean);
 }
 /** Clinic work that one would take for experiential, and that the catalog does not list as such: most fieldwork of advanced clinics. */
-export const NO_EXP = 'Does not count as experiential', noExp = (o) => o?.en === 'clinic' && !o.req.includes('exp') && !o.unk?.includes('exp'); // unk: the catalog's marks could not be read
+export const NO_EXP = 'Does not count as experiential', noExp = (o) => o?.en === 'clinic' && !o.req.includes('exp') && !o.unk?.includes('exp') && !o.req.some((r) => r.startsWith('x-')); // unk: the catalog's marks could not be read. x-: a label we do not know, which the class shows as it is
 /** The same for a place that shows how to enroll elsewhere. all: also what matters only once a student looks closely. ctx: {D, store, swap}. */
 export const notesOf = (o, { D, store, swap }, all) => catchesOf(o, { D, state: store.get(), swap }).filter((x) => !WAY.includes(x.k) && (all || !['yl', 'nodrop'].includes(x.k)));
 /** In one line, for a place with no room for more: "Only if you took it in fall. Clashes with Evidence". Limited seats and the like are left to the class itself. */

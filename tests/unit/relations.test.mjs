@@ -74,3 +74,9 @@ test('My plan says of a clinic what its panel says', () => {
   let n = 0; for (const x of D.groups) { const o = x.off.at(-1); if (o.en !== 'clinic') continue; const how = howIn(desc.get(o.id)); assert.equal(x.how, /^Needs/.test(how) ? how : undefined, x.id); if (x.how && !x.early) { assert.equal(accessOf(x, 'clinic'), how); n++; } } assert.ok(n > 60);
   const s = blank(); s.profile = { start: '202603', grad: '202901', joint: false, away: [] }; assert.equal(dependsOn({ g: 'veterans-legal-services-clinic-seminar' }, '202801', s, D).text, 'Needs the professor’s permission and an application');
 });
+
+test('"The" before one half of a clinic does not part its seminar from its fieldwork', () => {
+  const c = read('core.json'); relate(c.groups, c.offerings, desc); const t = c.terms.at(-1).code, f = c.offerings.find((o) => o.t === t && /clinic.*fieldwork/i.test(o.title) && o.pair); assert.ok(f);
+  const was = f.pair; for (const x of [...c.groups, ...c.offerings]) if ((x.id === f.g || x.g === f.g) && x.title) x.title = '[The] ' + x.title; for (const o of c.offerings) delete o.pair; for (const g of c.groups) delete g.pair;
+  relate(c.groups, c.offerings, desc); assert.deepEqual(c.offerings.find((o) => o.t === t && o.crn === f.crn).pair, was);
+});

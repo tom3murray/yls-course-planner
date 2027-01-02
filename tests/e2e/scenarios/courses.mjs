@@ -54,6 +54,11 @@ export default {
       await s.close();
     }
   },
+  async 'with a size asked for, a row on a phone names a class of that size first'(t) {
+    const s = await t.open({ width: 390 }), p = s.page; await s.goto('courses/size=small'); await p.locator('.crow').first().waitFor();
+    const rows = await p.locator('.crow').evaluateAll((l) => l.map((r) => [r.getAttribute('aria-label'), [...r.querySelectorAll('.c-brief')].filter((x) => x.offsetParent && /enrolled/.test(x.textContent)).map((x) => x.textContent)])); assert.ok(rows.length > 10 && rows.some(([n]) => n.startsWith('Property')));
+    assert.deepEqual(rows.filter(([, l]) => l.length && !l.some((x) => +/^\d+/.exec(x)[0] <= 15)), []);
+  },
   async 'filters on a phone: an open list stays under the title and the button, and a start of 10 AM holds'(t) {
     for (const view of ['next', 'courses']) {
       const s = await t.open({ width: 390, height: 664, state: mine }), p = s.page; await s.goto(view); await p.locator('.cfilter-btn').tap(); const d = p.locator('dialog[open]'); await d.waitFor(); for (const b of await p.locator('[data-filter]').all()) await b.evaluate((e) => e.click());

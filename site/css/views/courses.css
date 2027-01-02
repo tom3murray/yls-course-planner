@@ -70,7 +70,7 @@ html[data-typing] .cbar{display:none}
 .is-long .crow .cadd.btn.btn{top:-1px;padding:0 10px;border-color:transparent;background:none;isolation:isolate}.is-long .cadd::before{content:"";position:absolute;z-index:-1;inset:6px -1px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}.is-long .cadd.is-on::before{border-color:transparent;background:none}
 .is-long .crow>.ctaken,.is-long .cacts .ctaken{position:absolute;right:0;top:11px}.is-long .crow.crow:has(.ctaken:not([hidden])) .c-title{padding-right:60px}.ctaken small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .is-long .crow>.c-side{display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:0 10px}.is-long .c-side .cw:first-child{color:var(--muted);white-space:nowrap}.is-long .crow .c-met{display:block;grid-column:2/-1;font-size:14px}.c-side :is(.c-long,.c-comma){display:none!important}.crow .c-side .c-brief{display:block!important;max-width:118px;text-align:right;font-size:15px;color:inherit}
-.is-long .crow:not(.is-rare)>.c-soon,.is-rare>.c-side.is-not{display:none}
+.is-long .crow:not(.is-rare)>.c-soon,.is-rare>.c-side.is-not:not(.is-asked){display:none}
 .is-next .crow>.ctaken{position:absolute;right:0;top:14px}}
 @media screen and (max-height:480px){.cbar,.chead{position:relative;top:auto;bottom:auto}}
 /* A link inside a sentence stays in the line, so that the period or comma after it does too (on a phone, links that stand alone are blocks) */

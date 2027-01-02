@@ -1,7 +1,7 @@
 // What a student heard after bidding (In, Waitlisted, Not in). No DOM.
 // A class marked "Not in" leaves `picks` and waits in `out` of the same schedule (state.sched[term].list[i].out), so nothing that reads the schedule counts it. lib/store.js keeps the two in step.
 import { halvesWith } from './relations.js';
-import { schedOf } from './store.js';
+import { offSeat, schedOf } from './store.js';
 import { bidsOver, termOver } from './dates.js';
 
 const bidsOf = (s, t) => ({ order: {}, done: {}, status: {}, skip: {}, swap: {}, ...s.bids?.[t] });
@@ -43,8 +43,8 @@ export function replace(s, D, o, add) {
   const t = o.t, x = (s.sched[t] ??= schedOf(t, s)), l = x.list[x.active], b = bidsOf(s, t), on = l.picks.map(at(D, t)).filter(Boolean), gone = l.picks.includes(o.crn) ? [o, ...halvesWith(o, on)].map((y) => y.crn) : [], i = l.picks.indexOf(o.crn), mark = b.status[o.crn];
   const head = (i < 0 ? l.picks : l.picks.slice(0, i)).filter((c) => !gone.includes(c)), tail = i < 0 ? [] : l.picks.slice(i).filter((c) => !gone.includes(c));
   l.picks = [...new Set([...head, ...add.map((y) => y.crn), ...tail])];
-  if (mark === 'wait') l.out = [...new Set([...(l.out ?? []), ...gone])]; else if (mark === 'in') { b.status = { ...b.status }; for (const c of gone) delete b.status[c]; }
-  if (add.length && (mark === 'wait' || mark === 'out')) b.swap = { ...b.swap, [o.crn]: add[0].crn }; s.bids[t] = b;
+  if (mark === 'wait') l.out = [...new Set([...(l.out ?? []), ...gone])];
+  if (add.length && (mark === 'wait' || mark === 'out')) b.swap = { ...b.swap, [o.crn]: add[0].crn }; s.bids[t] = b; offSeat(s, t, gone);
 }
 
 /** What the page says when "Not in" was pressed. The class leaves every saved schedule. before: the student until then. */

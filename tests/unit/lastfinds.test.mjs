@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { indexCore } from '../../site/js/lib/data.js';
 import { audit, repeats } from '../../site/js/lib/requirements.js';
 import { examIssues } from '../../site/js/lib/schedule.js';
+import { edit } from '../../site/js/lib/nextterm.js';
+import { replace } from '../../site/js/lib/results.js';
 import { confirmed } from '../../site/js/lib/waiting.js';
 import * as S from '../../site/js/lib/store.js';
 const D = indexCore(JSON.parse(readFileSync(new URL('../fixtures/core.json', import.meta.url))));
@@ -33,4 +35,16 @@ test('a seat marked In does not pass to another course that got the number', () 
 test('the Seminar in Private Law has another subject each year, so a second one is no repeat', () => {
   const s = S.migrate({ v: 1, profile: { start: '202403', grad: '202701' }, plan: { 202501: [{ g: 'seminar-in-private-law', crn: '21953' }], 202601: [{ g: 'seminar-in-private-law', crn: '23198' }] } });
   assert.equal(repeats({ g: 'seminar-in-private-law', t: '202601', title: 'Seminar in Private Law: Private Law as Creator and Destroyer of Community' }, s, D), null);
+});
+const seated = (lists) => S.migrate({ v: 1, profile: { start: '202503', grad: '202801' }, sched: { [D.next]: { active: 0, list: lists.map((picks, i) => ({ name: 'ABC'[i], picks })) } }, bids: { [D.next]: { status: { [lists[0][0]]: 'in' } } } });
+const open2 = D.byTerm.get(D.next).filter((o) => o.en === 'open' && o.m.length);
+test('a class taken off in My plan loses its seat mark, and a swap on one schedule leaves it to another that still holds the class', () => {
+  const [a, b] = open2, s = seated([[a.crn], []]); edit(s, D.next, D, (l) => { l.splice(0); }); assert.equal(s.bids[D.next].status[a.crn], undefined);
+  const two = seated([[a.crn], [a.crn]]); replace(two, D, a, [b]); assert.deepEqual(two.sched[D.next].list[0].picks, [b.crn]); assert.equal(two.bids[D.next].status[a.crn], 'in');
+  const one = seated([[a.crn], []]); replace(one, D, a, [b]); assert.equal(one.bids[D.next].status[a.crn], undefined);
+});
+test('planned units are not called taken', () => {
+  const exp = [...D.byTerm.entries()].flatMap(([t, l]) => (t < D.next ? l : [])).filter((o) => o.req.includes('exp') && !o.yl && !/clinic|fieldwork|externship/i.test(o.title)), seen = new Set(), took = []; for (const o of exp) if (!seen.has(o.g) && o.u >= 2) { seen.add(o.g); took.push(o); }
+  const plan = {}; for (const o of took.slice(0, 4)) (plan[o.t] ??= []).push({ g: o.g, crn: o.crn }); plan['202703'] = [{ g: took[4].g }];
+  const i = audit(S.migrate({ v: 1, profile: { start: '202303', grad: '202801' }, plan }), D).items.find((x) => x.id === 'exp'); assert.ok(i.planned > 0 && i.have >= 6, JSON.stringify([i.have, i.planned])); assert.match(i.text ?? i.detail ?? JSON.stringify(i), new RegExp(`${i.have} taken\\)`));
 });

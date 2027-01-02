@@ -337,6 +337,20 @@ export const EVENTS = {
       const z = await world(); await day(z, 0, copy()); const r = await day(z, 90, posted(copy(), 64, make), mode), l = (await z.json('data/raw/202703.json').catch(() => ({ courses: [] }))).courses; assert.ok(l.length >= size, `${n}: ${l.length}, ${r.outcome.detail}`); assert.ok(r.outcome.cause, n); if (n === 'no units') assert.ok(l.every((c) => c.uLo !== 0)); await z.end();
     } return 'what cannot be read is not stated, and a person is told';
   },
+  'some classes get the number of another class, which is listed as well': async (w) => {
+    const f = (l) => { const t = l.filter((x) => S(x).Term.Code === T); if (t.length > 40) for (const i of [3, 9, 15, 21, 27, 33]) C(t[i]).CRN = C(t[i + 1]).CRN; return l; };
+    await day(w, 0, copy()); const r = await day(w, 3, copy(), { rows: f }), gone = async () => { const l = (await w.json(`data/raw/${T}.json`)).courses; return copy()[T].courses.filter((c) => !l.some((x) => x.crn === c.crn && x.title.replace(/\s+/g, ' ').trim() === c.title.replace(/\s+/g, ' ').trim())).map((c) => c.crn); }; assert.deepEqual(await gone(), []); assert.match(r.outcome.detail, /the number of another class/);
+    await day(w, 4, copy()); assert.deepEqual(await gone(), []); return 'none of them is lost, and a person is told';
+  },
+  'four classes get back the units that the same courses had a year ago': async (w) => {
+    const d = copy(), old = d['202601'].courses, l = d[T].courses.slice(0, 4); l.forEach((c, i) => { Object.assign(old[i], { title: c.title, uLo: 2, uHi: 4 }); for (const t in d) for (const o of d[t].courses) if (o.title.trim() === c.title.trim()) Object.assign(o, { uLo: 2, uHi: t === T ? 0 : 4 }); }); await day(w, 0, d); for (const c of l) c.uHi = 4; await day(w, 1, d);
+    const now_ = (await w.json(`data/raw/${T}.json`)).courses; assert.deepEqual(l.map((c) => now_.find((x) => x.crn === c.crn).uHi), [4, 4, 4, 4]); return 'believed at once';
+  },
+  'five classes get a second day of their own, and one and the same false Friday with it': async (w) => {
+    const d = copy(), l = d[T].courses.filter((c) => c.meets.length === 1).slice(0, 5), bogus = { day: 'Friday', start: '08:00', end: '20:00' }; await day(w, 0, d); const old = l.map((c) => c.meets[0]);
+    l.forEach((c, i) => { c.meets = [old[i], { ...old[i], day: old[i].day === 'Thursday' ? 'Tuesday' : 'Thursday' }, bogus]; }); const r = await day(w, 1, d);
+    const now_ = (await w.json(`data/raw/${T}.json`)).courses; assert.ok(l.length === 5 && !now_.some((c) => c.meets.some((m) => m.start.startsWith('08:00') && m.end.startsWith('20:00')))); assert.ok(l.every((c) => now_.find((x) => x.crn === c.crn).differs?.includes('time'))); assert.equal(r.outcome.cause, 'field'); return 'held back, marked and told';
+  },
   'a term that never gets exam dates': async (w) => {
     const d = copy(); d[T].exams = d[T].exams.slice(0, 2); await writeFile(w.at(`data/raw/${T}.json`), JSON.stringify(d[T])); const needs = A.find((c) => /exam/i.test(c.evalType) && !d[T].exams.some((e) => e.crn === c.crn)).crn;
     for (const t of [0, 40]) { const r = await day(w, t, d); assert.equal(r.outcome.cause, null, r.outcome.detail); assert.equal(off(r, needs).exn, undefined); }
