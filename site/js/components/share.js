@@ -8,6 +8,7 @@ import { datesFor } from '../lib/bids.js';
 import { eitherWay, mustWrite } from '../lib/exams.js';
 import { anyDay, examList, examSays, hasExam, totals, withUnits } from '../lib/schedule.js';
 import { get, picksOf, schedOf, schedLabel, shownScheds, update } from '../lib/store.js';
+import { D } from '../lib/data.js';
 
 export const siteBase = () => location.origin + location.pathname;
 export function saveFile(name, type, text) {
@@ -23,7 +24,7 @@ export async function copyText(text, input, btn, sent = () => {}) {
 }
 // Copy link and, where the device has one, the system share sheet. The address itself shows only where the browser does not let us copy it, or when `shown`. link(url) on the node puts another link in it.
 export function linkBox(url, title, shown = true, sent = () => {}) { // sent: it was copied or shared
-  const input = h('input.input', { type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
+  const input = h('input.input', { onCopy: sent, type: 'text', readonly: true, value: url, 'aria-label': title, hidden: !shown, onFocus: (e) => e.target.select() });
   const sys = navigator.share && matchMedia('(pointer:coarse)').matches; // on a phone the system's own sheet comes first
   const box = h('div.share-link', h('div.row', sys && h('button.btn.primary', { type: 'button', onClick: () => navigator.share({ title, url }).then(sent, () => {}) }, icon('share'), 'Share'),
     h('button.btn' + (sys ? '' : '.primary'), { type: 'button', onClick: (e) => copyText(url, input, e.currentTarget, sent) }, 'Copy link'),
@@ -54,7 +55,7 @@ function calendarBox(term, list, store, name) {
       dates = { start: start.value, end: end.value };
       update('share', (s) => { ((s.prefs.share ??= {}).dates ??= {})[term] = dates; });
     }
-    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : o)), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
+    const text = makeICS(list.map((o) => (paper.includes(o) ? { ...o, ex: null } : { ...o, exo: o.exo ?? (o.t === D.next ? D.freshness.examsSince : undefined) })), term, dates, undefined, list.map((o) => o.crn).filter((c) => store.get().bids[term]?.status?.[c] === 'wait'),
       add ? [{ on: add[0], title: `Add/drop opens, ${termLabel(term)}` }, { on: add[1], title: `Last day to add or drop, ${termLabel(term)}` }] : []);
     if (!text) { msg.textContent = 'Those dates do not look like one term. Check them and try again.'; return; }
     saveFile(['yls', termLabel(term), name].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/-$/, '') + '.ics', 'text/calendar', text);

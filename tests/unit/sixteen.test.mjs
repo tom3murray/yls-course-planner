@@ -18,7 +18,7 @@ test('income tax is found under a title that does not begin with it', () => {
 });
 test('a class on the schedule under an unknown label is asked about, not overlooked', () => {
   const c = core(), o = c.offerings.find((x) => x.t === N && x.u === 3 && !x.req.length && !x.pair && !x.yl && !x.hid && x.m.length); o.unk = ['pr']; const E = indexCore(c), i = (x) => audit(x, E).items.find((y) => y.id === 'pr');
-  const on = i(me({ sched: { [N]: sched(o.crn) } })), off = i(me()); assert.equal(on.status, 'short'); assert.equal(missing(on), `Ask if ${on.newLabel} counts. Yale gives it a label we do not know`); assert.equal(off.newLabel, undefined); assert.doesNotMatch(missing(off) ?? '', /label/);
+  const on = i(me({ sched: { [N]: sched(o.crn) } })), off = i(me()); assert.equal(on.status, 'short'); assert.equal(missing(on), `Ask if ${on.newLabel} counts. We could not read Yale’s label for it`); assert.equal(off.newLabel, undefined); assert.doesNotMatch(missing(off) ?? '', /label/);
 });
 test('the credit/fail window says when Yale has changed the rules', async () => {
   const { ruleNews } = await lib('lib/dates.js'); assert.equal(doubtWords('202503'), ''); Object.assign(ruleNews, { more: { since: '2026-12-01' } }); assert.match(doubtWords('202503'), /^Yale has changed/); Object.assign(ruleNews, { more: undefined });
@@ -65,6 +65,10 @@ test('a class that goes on for those who began, and a clinic that chose before b
 test('“and” before a number of units is no range', () => { const n = s.offerings(N, 'no exam and 2 units'); assert.ok(n.length > 3); assert.ok(n.every((o) => o.u <= 2 && (o.u2 || o.u) >= 2)); assert.ok(s.offerings(N, 'between 2 and 3 units').length < 20); });
 test('units over a limit are no graded units of the degree', () => {
   const plan = { 202603: [], 202701: [{ g: null, custom: 'Arabic', kind: 'language', u: 6 }], 202703: [{ g: null, custom: 'Arabic II', kind: 'language', u: 6 }] }, i = audit(me({ plan }), D).items.find((x) => x.id === 'graded'); assert.equal(i.have + i.planned, 6);
+});
+test('units over a limit are no credit/fail units, and what is only planned takes nothing from what was earned', () => {
+  const arabic = (n, u) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u }), i = audit(me({ plan: { 202603: [], 202701: [arabic(1, 6)], 202703: [arabic(2, 6)] } }), D).items.find((x) => x.id === 'graded'); assert.equal(i.cf, 0);
+  const g = audit(me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { 202501: [arabic(1, 6)], 202701: [arabic(2, 4)] } }), D).items.find((x) => x.id === 'graded'); assert.deepEqual([g.have, g.planned], [6, 0]);
 });
 test('when the class list has stopped, terms that the calendar has closed are not entered', async () => {
   const P = await lib('lib/planops.js'), { setClock } = await lib('lib/format.js'); setClock(0, true); setClock(Date.parse('2027-10-10T17:00:00Z'), true); assert.deepEqual(P.notEntered(me({ profile: { start: '202503', grad: '202801', joint: false } }), D), ['202601', '202603', '202701', '202703']);

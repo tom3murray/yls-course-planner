@@ -205,7 +205,8 @@ export default {
   },
   async 'a copy says when it is out of date, on its page and in My plan'(t) {
     const s = await t.open({ state: seeded() }), p = s.page, kept = p.locator('.plan-kept'); await s.goto('plan'); assert.match(await kept.innerText(), /^Saved only in this browser\. Keep a copy$/);
-    await t.nav(p, 'data'); await p.getByRole('button', { name: 'Make my link' }).click(); await p.locator('.data-move input').waitFor(); assert.doesNotMatch(await p.locator('.data-move input').inputValue(), /copied/); await t.nav(p, 'plan'); assert.match(await kept.innerText(), /is up to date/);
+    await t.nav(p, 'data'); await p.getByRole('button', { name: 'Make my link' }).click(); await p.locator('.data-move input').waitFor(); assert.doesNotMatch(await p.locator('.data-move input').inputValue(), /copied/); await t.nav(p, 'plan'); assert.match(await kept.innerText(), /Keep a copy$/, 'a link that is only shown is no copy');
+    await t.nav(p, 'data'); await p.getByRole('button', { name: 'Make my link' }).click(); await p.locator('.data-move input').focus(); await p.keyboard.press('Control+a'); await p.keyboard.press('Control+c'); await t.nav(p, 'plan'); assert.match(await kept.innerText(), /is up to date/);
     await p.evaluate(async () => { const m = await import(new URL('js/lib/store.js', location.origin + location.pathname)); m.setNote('evidence', 'Changed'); }); await p.getByText('lacks your latest changes').waitFor();
     await p.getByRole('link', { name: 'Make a new copy' }).click(); await p.getByText('You have changed things here since').waitFor(); await p.getByRole('button', { name: 'Download backup' }).click(); await p.getByText('Nothing has changed since.').waitFor();
     const n = await t.open({ width: 390, height: 844 }); await n.goto('data'); assert.match(await mainText(n.page), /Nothing is saved on this device yet/); assert.equal(await n.page.getByRole('button', { name: 'Make my link' }).count(), 0);
