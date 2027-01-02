@@ -104,7 +104,7 @@ export default {
   async 'filters: the number beside a choice is the number of rows it gives, and size, when and how regularly need one press'(t) {
     for (const [view, width, l] of [['next', 1280, ['15 or fewer', 'Paper']], ['next', 390, ['16 to 30']], ['courses', 1280, ['Fewer, or new', 'Spring', '15 or fewer', 'Most falls or springs']], ['courses', 390, ['Listed for']]]) {
       const s = await t.open({ width, height: 844, state: mine }), p = s.page; await s.goto(view); await p.locator('.cfilter-btn').click(); await p.waitForTimeout(600);
-      for (const x of l) { const b = p.locator('.cfilters').getByRole('button', { name: new RegExp('^' + x) }), n = /\d+$/.exec((await b.innerText()).trim())[0]; await b.click(); assert.equal(await b.getAttribute('aria-pressed'), 'true'); await p.waitForFunction((n) => document.querySelector('.ckinds .cnum').textContent === n, n); if (x === 'Fewer, or new') assert.match(await p.locator('.crow .c-soon').first().innerText(), /some|not lately|new in/i); }
+      for (const x of l) { const b = p.locator('.cfilters').getByRole('button', { name: new RegExp('^' + x) }), n = /\d+$/.exec((await b.innerText()).trim())[0]; await b.click(); assert.equal(await b.getAttribute('aria-pressed'), 'true'); await p.waitForFunction((n) => document.querySelector('.ckinds .cnum').textContent === n, n); if (x === 'Fewer, or new') assert.match(await p.locator('.crow .c-soon').first().innerText(), /some|not lately|first listed in/i); }
       if (view === 'courses' && width > 700) assert.equal(await p.getByRole('button', { name: /^Fewer, or new/ }).getAttribute('aria-pressed'), 'false', 'one or the other');
       assert.deepEqual(s.problems, []); await s.close();
     }

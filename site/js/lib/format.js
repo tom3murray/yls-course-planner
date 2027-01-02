@@ -29,7 +29,7 @@ export const termLabel = (code) => ({ '01': 'Spring', '02': 'Summer', '03': 'Fal
 export const nextTermCode = (c) => (c.endsWith('01') ? c.slice(0, 4) + '03' : +c.slice(0, 4) + 1 + '01'); // fall/spring only
 export const seasonOf = (c) => (c.endsWith('03') ? 'fall' : 'spring');
 const DAY = { weekday: 'short', month: 'short', day: 'numeric' }, distant = (iso) => Math.abs(Date.parse(iso.slice(0, 10)) - Date.parse(yaleDay())) > 300 * 864e5; // such a day is never said without its year
-export const date = (iso, opt = DAY) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', distant(iso) ? { ...opt, year: 'numeric' } : opt); };
+export const date = (iso, opt = DAY) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', opt.day && distant(iso) ? { ...opt, year: 'numeric' } : opt); };
 /** "May 5 to 19", "April 29 to May 15, 2028" */
 export const days = (a, b, opt = { month: 'long', day: 'numeric' }) => { const year = `, ${b.slice(0, 4)}`, bare = (x) => date(x, opt).replace(/, \d{4}$/, ''); return `${bare(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) : bare(b)}${distant(b) ? year : ''}`; };
 /** The catalog did not say it, or not in words we can read. That is not "no exam". */

@@ -39,7 +39,7 @@ const unsure = (term, today, add) => {
 export function stageLine(term, today = yaleDay()) {
   const { id, bid, add } = phaseFor(term, today);
   return id === 'before' ? `Bidding runs ${spanOf(bid)}.` : id === 'bidding' ? `Bidding is open. Submit your list by ${dayOf(bid[1])}.` : id === 'results' ? (add ? `You can add classes with free seats from ${spanOf(add)}. Bidding is over.` : `Bidding is over. ${usualLine(term, 'adddrop')}`)
-    : id === 'adddrop' ? `You can add classes with free seats until ${dayOf(add[1])}. Bidding is over.` : id === 'done' ? (add ? `Add/drop ended ${dayOf(add[1])}${add[1].slice(0, 4) === today.slice(0, 4) ? '' : `, ${add[1].slice(0, 4)}`}.` : today > lastDay(term) ? 'Add/drop has ended.' : USUALLY_OVER) : unsure(term, today, add);
+    : id === 'adddrop' ? `You can add classes with free seats until ${dayOf(add[1])}. Bidding is over.` : id === 'done' ? (add ? `Add/drop ended ${date(add[1], add[1].slice(0, 4) === today.slice(0, 4) ? FAR : { ...FAR, year: 'numeric' })}.` : today > lastDay(term) ? 'Add/drop has ended.' : USUALLY_OVER) : unsure(term, today, add);
 }
 export const plain = (html) => String(html ?? '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
 const dues = new Map(); // read once for each description, as a list asks at every letter typed
