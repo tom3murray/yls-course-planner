@@ -5,7 +5,7 @@ import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } 
 import { PAGES, RULES } from '../../scraper/rules.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url)), text = (f) => readFile(f, 'utf8'), json = async (f) => JSON.parse(await text(f));
 const OWNER = /rel="help" href="https:\/\/github\.com\/([^/]+)/.exec(await text(join(root, 'site/index.html')))[1];
-const QUIET = { GITHUB_REPOSITORY: '', GITHUB_EVENT_NAME: '', MAINTAINERS: '', HTTPS_PROXY: '', HTTP_PROXY: '', https_proxy: '', http_proxy: '', BUILD_DAY: '' };
+const QUIET = { GITHUB_REPOSITORY: '', GITHUB_EVENT_NAME: '', MAINTAINERS: '', HTTPS_PROXY: '', HTTP_PROXY: '', https_proxy: '', http_proxy: '', BUILD_DAY: '', LOOK_AT_LINKS: '' };
 const run = (cmd, args, o = {}) => new Promise((done) => execFile(cmd, args, { cwd: root, timeout: 90000, ...o, env: { ...process.env, ...QUIET, ...o.env } }, (e, out, err) => done({ code: e ? e.code ?? 99 : 0, out: out + err })));
 /** Commands that stand in for the real ones. */
 const shims = async (dir, files) => { const bin = join(dir, 'bin'); await mkdir(bin, { recursive: true }); for (const [n, s] of Object.entries(files)) { await writeFile(join(bin, n), (s.startsWith('#!') ? '' : '#!/bin/bash\n') + s + '\n'); await chmod(join(bin, n), 0o755); } return { PATH: bin + ':' + process.env.PATH }; };

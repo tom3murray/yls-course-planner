@@ -4,7 +4,7 @@ import { yaleDay } from './format.js';
 import { partOfCourse } from './filters.js';
 import { smallGroup, sizeOf } from './sizes.js';
 
-const EVALS_URL = 'https://oce.law.yale.edu/';
+export const EVALS_URL = 'https://oce.law.yale.edu/';
 export const evalPage = (o) => `${EVALS_URL}CourseEvaluations_review.aspx?crn=${encodeURIComponent(o.crn)}&termCode=${encodeURIComponent(o.t)}`;
 
 /** Yale posts them some weeks after a term, on a day we do not know. Until then none of that term is offered. */

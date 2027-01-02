@@ -23,7 +23,9 @@ const pack = (list) => [...new Set(list)].slice(-300).map(encodeURIComponent).jo
 const marks = (body) => Object.fromEntries([...(body ?? '').matchAll(MARK)].map((m) => [m[1], m[2]]));
 const withMarks = (body, m) => (body ?? '').replace(MARK, '') + '\n\n' + Object.entries(m).filter(([, v]) => v).map(([k, v]) => `<!-- ${k}:${v} -->`).join('\n');
 
-export const text = ({ title, detail, todo, kept, also = [] }, run) => [title + '.', kept, detail && `**What happened:** ${detail}`, `**What to do:** ${todo}`, ...also.map((p) => `**Also: ${p.title}.** ${p.detail} ${p.todo}`), run && `[Open the latest run](${run})`, 'This text is kept current, and the issue closes by itself when updates work again.'].filter(Boolean).join('\n\n');
+/** A detail can hold words from the catalog. They must not mention anybody, make a link, hide a mark or fill the issue. */
+const plain = (s) => String(s ?? '').replace(/[<>@[\]`]/g, ' ').slice(0, 2000);
+export const text = ({ title, detail, todo, kept, also = [] }, run) => [title + '.', kept, detail && `**What happened:** ${plain(detail)}`, `**What to do:** ${todo}`, ...also.map((p) => `**Also: ${p.title}.** ${plain(p.detail)} ${p.todo}`), run && `[Open the latest run](${run})`, 'This text is kept current, and the issue closes by itself when updates work again.'].filter(Boolean).join('\n\n');
 /** The few requests to GitHub that are needed. gh(args, input) runs `gh` and returns what it prints. */
 export const issues = (gh, repo) => {
   const at = `repos/${repo}/issues`, send = (method, path, body) => JSON.parse(gh(['api', '-X', method, path, '--input', '-'], JSON.stringify(body)) || 'null');
@@ -51,12 +53,12 @@ export function alert(outcome, api, { run, closes = () => true, who = [], wait =
   const list = api.latest(), open = list.find((i) => i.state === 'open'), before = marks(open?.body);
   if (!outcome.cause) {
     if (outcome.held || !open || !closes(before.cause)) return { did: 'nothing to do' };
-    if (before.told && !before.again) api.comment(open.number, 'Updates work again. The course list is current.');
+    if (before.told && !before.again) api.comment(open.number, before.cause === 'links' ? 'The pages answer again.' : 'Updates work again. The course list is current.');
     api.edit(open.number, { state: 'closed' });
     return { did: 'closed' };
   }
-  // While the site cannot be reached, a minor problem must not take the place of that.
-  if (open && minor(outcome) && !closes(before.cause)) return { did: 'nothing to do' };
+  // While the site cannot be reached, a minor problem must not take the place of that. Links that lead nowhere give way to anything about the courses.
+  if (open && minor(outcome) && !closes(before.cause) && (outcome.cause === 'links' || before.cause !== 'links')) return { did: 'nothing to do' };
   // An issue that told nobody serves again, so they do not pile up. A problem that comes back within a week of the message about it
   // is not announced again before that week is over; it gets an issue of its own, because GitHub sends an email when a known one reopens.
   const prev = open ? null : list[0], p = marks(prev?.body), old = open ?? (prev && (!p.told || p.again) ? prev : null), at = new Date(now).toISOString();
@@ -83,6 +85,13 @@ export async function health(url, now = Date.now(), get = fetch) {
   const hours = Math.round((now - Date.parse(core.checkedAt)) / 3600e3);
   return hours < 72 ? { ok: true, cause: null } : { ok: false, ...say('stale', `The course list was last checked ${Number.isFinite(hours) ? hours + ' hours ago' : 'at an unknown time'}.`) };
 }
+/** Do the links to evaluations still lead to a computer that says anything at all? An error, a sign-in or a certificate this program does not know is an answer. -> what is wrong, or null */
+export async function linksLost(url, get = fetch) {
+  try { await get(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(30000) }); return null; } catch (e) {
+    const code = e.cause?.code ?? e.code ?? e.name, host = new URL(url).host;
+    return /^(ENOTFOUND|EAI_AGAIN)$/.test(code) ? `The address ${host} does not exist any more.` : /CERT|SELF_SIGNED|UNABLE_TO|_SSL_|TLS/.test(code) ? null : `${host} does not answer (${code}).`;
+  }
+}
 /** What one update came to, the worst thing first. Anything but "success" counts: a job that was skipped or ran out of time did not publish. */
 export function verdict(read, { READ, DEPLOY, SAVE, TESTS }) {
   if (!read) return { ok: false, ...(TESTS === 'failure' && READ === 'skipped' ? say('tests', 'No earlier code is marked as tested, so nothing is updated until this is fixed.') : say('stopped')) };
@@ -97,16 +106,19 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const gh = (args, input, tries = input ? 1 : 4) => { // a question may be asked again, a change is made once
     try { return execFileSync('gh', args, { encoding: 'utf8', input }); } catch (e) { if (tries === 1) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000); return gh(args, input, tries - 1); }
   }, api = issues(gh, repo);
-  let out, did;
+  const pause = () => new Promise((ok) => setTimeout(ok, 60000)); let out, did;
   if (how === '--test') { did = trial(api, { run, who }); did.told = true; } else if (how === '--health') {
-    out = await health(url); if (out.cause === 'site') { await new Promise((ok) => setTimeout(ok, 60000)); out = await health(url); } // one hiccup is no outage
+    out = await health(url); if (out.cause === 'site') { await pause(); out = await health(url); } // one hiccup is no outage
+    // On Mondays, and only where the workflow asks for it, so that no test ever opens Yale's pages.
+    const look = !out.cause && process.env.LOOK_AT_LINKS && new Date().getUTCDay() === 1;
+    if (look) { const { EVALS_URL } = await import('../site/js/lib/evalpages.js'); let lost = await linksLost(EVALS_URL); if (lost) { await pause(); lost = await linksLost(EVALS_URL); } if (lost) out = { ok: true, ...say('links', lost), kept: 'The website works, and its course list is current.' }; }
     // An old list is announced at once, since it took three days to get old. Otherwise this speaks for what the updater wrote down.
-    did = alert(out, api, { run, who, wait: out.cause === 'stale' ? 0 : DAY, closes: (c) => ['stale', 'site'].includes(c) });
+    did = alert(out, api, { run, who, wait: out.cause === 'stale' ? 0 : DAY, closes: (c) => ['stale', 'site', ...(look ? ['links'] : [])].includes(c) });
     const open = !did.told && api.latest().find((i) => i.state === 'open');
     if (open && remind(api, open, { who })) did = { did: 'told the maintainer', told: true };
   } else {
     out = verdict(await readFile(how, 'utf8').then(JSON.parse).catch(() => null), process.env);
-    did = alert(out, api, { run, who, closes: (c) => c !== 'site' }); // only a look from outside can say that the site is back
+    did = alert(out, api, { run, who, closes: (c) => !['site', 'links'].includes(c) }); // only a look from outside can say that they are back
   }
   console.log(out?.cause ?? 'no problem', '->', did.did);
   if (process.env.GITHUB_EVENT_NAME === 'push' && [out, ...(out?.also ?? [])].some((p) => p?.cause === 'rulesFile')) { console.log('::error::data/degree-rules.json has a mistake. The issue says which.'); process.exitCode = 1; }
