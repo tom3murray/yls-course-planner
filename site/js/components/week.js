@@ -77,7 +77,7 @@ export function week({ offerings = [], onPick, fill = 0, empty = '' } = {}) {
     const names = namesOf(o.title), nick = called.get(o), twin = /\)$/.test(nick), broken = (t) => t.split(' ').map((x) => breakWord(x, fits)).join(' '), holds = (t) => t.split(/[ \u00ad]/).every((x) => x.split(/(?<=[-/])/).every(fits)) && rowsOf(t, pt, space) <= Math.min(lines, 5);
     if (twin) names.splice(1, 9, nick, nick, nick.replace('Adv. ', ''), profs(o)); // a class that shares its short name never goes without its professor
     const among = (l) => l.find(holds), known = () => among(names.slice(0, 3)) ?? among([broken(names[2])]); let label, snug = false, mark = clash;
-    if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)), word = () => names[2].split(' ').find((x) => /\w/.test(x) && !HANGS.test(x) && runs(x, height)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= word() ?? names.at(-1); } // the frame still shows the clash
+    if (tall) { const runs = (t, h) => wide(t, 12) - t.length * 0.24 <= h - 7, up = (h) => names.slice(2).find((t) => runs(t, h)); label = up(height - flag - 2); if (!label && clash) mark = !(label = up(height)); label ??= names[2]; } // the frame still shows the clash
     else {
       // A short class has its name in the lines that the time leaves, so that it says when it starts.
       if (!showTime && !clash) { const was = lines; lines = linesIn(height - 15); label = height >= lineH + 13 && (among(names.slice(0, 3)) ?? among(twin ? [] : [broken(names[2]), ...names.slice(3), ...namesOf(o.title, true).slice(3)])); if (label) showTime = snug = true; else lines = was; }

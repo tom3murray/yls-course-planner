@@ -149,12 +149,12 @@ function contextOf({ D, state, wishes, keep = [], skip = [], topics = [], seen =
 const fresh = (ctx) => (l) => { const all = courses([...l, { os: ctx.kept }]); return !ctx.never.some((x) => sameSet(x, all)); }; // other courses than each one before, and than the saved ones
 /** One that shares at most one freely chosen class with each before it. */
 const distinct = (ctx) => (l) => { const mine = free(l); return fresh(ctx)(l) && ctx.seen.every((r) => mine.filter((g) => r.free.includes(g)).length <= (Math.min(mine.length, r.free.length) < 2 ? 0 : 1)); };
-/** The next schedule: {crns, courses, free, units, other, sure, doubt, days, meets, none: [{word, fits}], notes}, or null when there is no other. */
+/** The next schedule: {crns, courses, free, units, other, sure, doubt, days, meets, none: [word], notes}, or null when there is no other. */
 function one(ctx) {
   const { D, who, topics } = ctx, can = (want) => find(ctx, want); let want = { apart: distinct(ctx), quick: true }, hit = ctx.seen.length ? can(want) : null; if (!hit) hit = can(want = { apart: fresh(ctx) }); if (!hit) return null;
   const last = who.ahead < 2 && !who.unknown, needs = ['crim', 'pr', 'exp', 'ccc'].filter((k) => GOAL[k] && who.needs.some((x) => x.key === k)), ask = (more) => { const y = can({ ...want, ...more }); if (y) { want = { ...want, ...more }; hit = y; } return !!y; }, goal = (b) => ask({ goals: (want.goals ?? 0) | b });
   if (ctx.kept.some((o) => markOf(o, ctx.state) === 'wait')) ask({ sure: RULES.min }); if (who.second) ask({ graded: RULES.graded2 }); if (last) for (const k of needs) goal(GOAL[k]);
-  const none = topics.flatMap((t, i) => (goal(1 << i) || ctx.kept.some((o) => t.crns.includes(o.crn)) ? [] : [{ word: t.word, fits: !!find(ctx, { goals: 1 << i }) }])); if (!last && needs.includes('crim')) goal(GOAL.crim);
+  const none = topics.flatMap((t, i) => (goal(1 << i) || ctx.kept.some((o) => t.crns.includes(o.crn)) ? [] : [t.word])); if (!last && needs.includes('crim')) goal(GOAL.crim);
   return report(hit, none, ctx);
 }
 
@@ -179,7 +179,7 @@ function report(s, none, ctx) {
   const doubt = l.filter((x) => x.doubt); if (doubt.length) notes.push(`Only ${n(s.sure, 'unit')} if you do not get ${list(doubt.map((x) => name(x.os[0])))}.`);
   if (who.year && who.ahead < 2 && !who.unknown) { const t = openNeeds({ ...state, bids: { ...state.bids, [D.next]: { ...state.bids?.[D.next], status: {} } } }, D); /* as if they get in: what is not sure has a line of its own */ if (!t.some((x) => x.met)) notes.push(t.map((x) => x.before + (x.text ?? '')).join('').trim()); } // the last term: whatever is missing, in the words of the Schedule page
   else { if (who.second && s.graded < RULES.graded2) notes.push(`Only ${n(s.graded, 'unit')} here can be graded, and your second term needs at least ${RULES.graded2}.`); if (needsCrim({ crns }, { D, state: ctx.state })) notes.push('Goes without Criminal Law, which you still need to graduate.'); }
-  for (const x of none) notes.push(x.fits ? `No class here is in ${x.word}.` : `No ${x.word} class fits.`);
+  for (const x of none) notes.push(`No class here is in ${x}.`);
   notes.push(...examIssues(os).map((x) => x.text));
   // What speaks against each class we added, in the words every page uses: one line for a class, a clinic with both halves. A kept class has said its own before, so only what the whole schedule decides is told of it.
   const whole = new Set(), by = new Map(), few = [];

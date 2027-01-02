@@ -11,7 +11,7 @@ import { smallGroup } from './sizes.js';
 import { record, recordOf as classesOf, share, SIDES } from './record.js';
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  .replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\brdg ?grp\b/g, 'reading group');
 const words = (s) => (s ? s.split(' ') : []);
 /** "workshops" asks for what "workshop" does, and "tax laws" for what "tax law" does. */
 const single = (w) => (w.length < 4 || w.length === 4 && /(news|lens)$/.test(w) || !/[^siu]s$/.test(w) ? w : w.replace(/([^aeiou])ies$/, '$1y').replace(/s$/, ''));

@@ -12,6 +12,10 @@ test('units, the label ccc and a semester in a search are read as what they are'
   for (const q of ['evidence spring', 'evidence in the fall', 'evidence spring 2027']) assert.deepEqual(ids(s.groups(q)), ids(s.groups('evidence')), q);
   assert.match(s.groups('decline and fall')[0].title, /Decline and Fall/); assert.match(s.groups('rise and fall')[0].title, /Rise and Fall/);
 });
+test('a reading group is found as Yale shortens it and written out', () => {
+  const c = core(), x = c.offerings.find((o) => o.t === N && !o.pair && !o.hid); for (const y of [...c.groups.filter((g) => g.id === x.g), ...c.offerings.filter((o) => o.g === x.g)]) y.title = 'RdgGrp: Lyre and Law';
+  const t = makeSearch(indexCore(c)); for (const q of ['reading groups', 'reading group lyre', 'RdgGrp: Lyre and Law']) assert.ok(ids(t.groups(q)).includes(x.g), q);
+});
 test('income tax is found under a title that does not begin with it', () => {
   const c = core(), id = c.groups.find((g) => /^federal income tax/i.test(g.title) && c.offerings.some((o) => o.t === N && o.g === g.id)).id; for (const x of [...c.groups.filter((g) => g.id === id), ...c.offerings.filter((o) => o.g === id)]) x.title = 'Introduction to Federal Income Taxation';
   const t = makeSearch(indexCore(c)); for (const q of ['income tax', 'fit', 'fed tax']) assert.ok(ids(t.groups(q)).includes(id), q);

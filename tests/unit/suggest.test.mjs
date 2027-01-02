@@ -48,10 +48,10 @@ test('"Show another" goes through every set of courses once, and ends only when 
   } assert.ok(n > 60, `${n}`);
 });
 test('a saved schedule is not offered', () => { const s = student(1), a = build({ D: real, state: s }).r, b = build({ D: real, state: s, never: [a.crns] }).r; assert.notDeepEqual(b.courses, a.courses); });
-test('"No Tax class fits" is said exactly when trying everything finds none', () => {
+test('"No class here is in Tax" is said exactly when trying everything finds none', () => {
   const S = makeSearch(real); let gone = 0, there = 0; for (let i = 0; i < 120; i++) {
     const x = chance(usable, i % 3 ? 10 + rnd(10) : 0), key = some(DOMAINS, 1)[0][0], [t] = topicsOf([key], { D: real, S }), topics = [{ ...t, crns: t.crns.filter((c) => x.D.offering.has(`${N}-${c}`)) }], { r } = build({ D: x.D, state: x.state, wishes: x.w, keep: x.kept.map((o) => o.crn), topics }); if (!r) continue; const l = x.D.byTerm.get(N).filter(addable(x.D, x.state, x.w, topics[0].crns)).filter((o) => !siblingOf(o.g, x.kept.map((k) => k.g), x.D));
-    const fits = every(x.D, x.kept, l, x.work, (s) => s.some((o) => topics[0].crns.includes(o.crn))), its = of(x.D, r.crns).some((o) => topics[0].crns.includes(o.crn) && !x.kept.some((k) => k.crn === o.crn)); assert.equal(its, fits, `${i} ${key}`); assert.equal(r.none.length, fits ? 0 : 1); assert.equal(r.notes.includes(`No ${t.word} class fits.`), !fits); fits ? there++ : gone++;
+    const fits = every(x.D, x.kept, l, x.work, (s) => s.some((o) => topics[0].crns.includes(o.crn))), its = of(x.D, r.crns).some((o) => topics[0].crns.includes(o.crn) && !x.kept.some((k) => k.crn === o.crn)); assert.equal(its, fits, `${i} ${key}`); assert.equal(r.none.length, fits ? 0 : 1); assert.equal(r.notes.includes(`No class here is in ${t.word}.`), !fits); fits ? there++ : gone++;
   } assert.ok(gone > 10 && there > 10, `${gone} ${there}`);
 });
 
