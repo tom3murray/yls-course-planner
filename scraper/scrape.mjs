@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { launch } from './browser.mjs';
 import { openSite, pool } from './page.mjs';
 import { healed } from './direct.mjs';
-import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, examsLate, absentTerm, newNumbers, ownNumbers, withPast, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
+import { FIELDS, tidy, mend, mendExams, examsIn, whose, judge, similar, goesOn, hasBegun, isOver, examsLate, absentTerm, newNumbers, ownNumbers, withPast, slipped, renames, takenBack, judgeLog, mergeLog } from './judge.mjs';
 import { oddExams, translate, sound } from './meaning.mjs';
 import { ReadError, say } from './causes.mjs';
 import { key } from '../scripts/labels.mjs';
@@ -104,7 +104,7 @@ async function main() {
   const readTerm = async (t) => {
     const prev = past.get(t.code) ?? null, over = isOver(t.code, now), fail = (cause, detail) => { problems.push(say(cause, `${t.label}: ${detail}`)); log('KEEPING the stored', t.label, '-', cause, detail); return null; };
     // Try each way of reading until one gives a list that holds up. A doubtful one is used only if no other way does better.
-    let got = null, first = null;
+    let got = null, first = null, seen_ = null;
     for (const way of site.ways(t, stored, fromPage)) {
       let r;
       try { r = await way(); } catch (e) { first ??= [e instanceof ReadError ? e.cause : 'unknown', e.message]; continue; }
@@ -117,7 +117,9 @@ async function main() {
       const others = [...past.values()].filter((o) => o.term !== t.code), id = whose(prev, clean.courses, L, { over, others });
       if (id?.verdict === 'refuse' && (!ACCEPT || over)) { first ??= ['suspicious', id.why]; continue; } // nobody can accept other classes for a finished term
       const known = over && prev ? ownNumbers(prev, clean.courses) : { other: new Map() }; if (known.other.size) { clean.courses = known.courses; clean.notes.push(`${known.other.size} classes of this finished term have new numbers in the catalog; the record keeps the ones we know`); }
+      const slip = !over && prev && !ACCEPT ? slipped(prev, clean.courses, L) : null; if (slip) { clean.courses = slip.courses; clean.issues.push({ field: 'crn', text: `${slip.n} classes stand under the numbers of other classes, for example under CRN ${slip.example}. The website keeps the numbers it had` }); }
       const before = over ? undefined : sameBefore(t.code), means = translate(clean.courses, prev, lists, mem, now, before), marks = {}, unseen = new Set(), blind = (crn, w) => { const k = `${t.code}-blind-${crn}-${w}`; unseen.add(k); return now - Date.parse(held[k]?.at ?? at) >= L.holdShort * 864e5; }, mended = mend(clean.courses, prev, L, (f, ids, days) => { marks[f] = ids; return steady(`${t.code}-${f}`, ids, days); }, cfg.known, { past: before, told: means.told, ...(over ? {} : { blind }) });
+      seen_ ??= marks;
       const fits = judge(prev, mended.courses, L, { over, others, short: r.short, uncounted: r.uncounted, begun: hasBegun(t.code, now) });
       if (!prev && mended.courses.length && !mended.courses.some(listed) && mended.courses.every((c) => [1, 3, 4].includes(c.status))) { // put in, and not yet published
         if (!hasBegun(t.code, now)) { log(t.label, 'is not published yet, skipping'); return null; }
@@ -128,22 +130,25 @@ async function main() {
       if (now_.verdict.verdict === 'hold') { got ??= now_; continue; }
       got = now_; break;
     }
+    // Since when each doubtful change has been there. Its clock also runs while the term as a whole cannot be used, or that would never end. One that went
+    // away counts from the start when it returns.
+    const marks_ = got?.marks ?? seen_;
+    if (marks_) { for (const f of Object.keys(FIELDS)) for (const m of ['', '!', '=', '~', '<', '<new', '<mix', '<past']) if (!(f + m in marks_)) delete held[`${t.code}-${f}${m}`]; for (const [f, ids] of Object.entries(marks_)) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity, goesOn); }
     if (!got && over && prev && !ACCEPT && ['empty', 'suspicious'].includes(first?.[0])) { notes.push(`${t.label} is over, and the catalog no longer shows it as it was (${first[1]}). Its record stays.`); return null; }
     if (!got && first?.[0] === 'empty' && withdrawn(t.code)) return gone(t);
     if (!got) return fail(...(first ?? ['changed', 'this term could not be read']));
     delete held[`${t.code}-gone`];
     const { how, verdict: v } = got; let { courses } = got, isHeld = false, moved_ = 0;
-    for (const f of Object.keys(FIELDS)) for (const k of [f, f + '!', f + '=', f + '~', f + '<']) if (!(k in got.marks)) delete held[`${t.code}-${k}`]; // a change that went away counts from the start when it returns
     for (const k of Object.keys(held)) if (k.startsWith(`${t.code}-blind-`) && !got.unseen.has(k)) delete held[k];
     for (const k of got.unseen) held[k] ??= { at, crns: [] }; // since when one fact of one class cannot be read
-    for (const [f, ids] of Object.entries(got.marks)) { if ([...got.mended.kept, ...got.mended.few].includes(f.replace(/[!=~<]$/, ''))) second(`${t.code}-${f}`, ids, 'changed everywhere', Infinity, goesOn); else delete held[`${t.code}-${f}`]; }
     if (v.verdict === 'hold' && !second(t.code, courses.filter(listed).map((c) => c.crn), v.why, v.days)) {
       const detail = `${v.why}. It will be accepted once the catalog has said the same for ${v.days === 1 ? 'a day' : `${v.days} days`}.`; isHeld = true;
       notes.push(`${t.label}: ${detail}`); log('HOLDING', t.label, detail);
       if (got.short || v.days > L.holdShort || daysHeld(t.code) > L.holdShort + 0.2) problems.push(say(got.short ? 'partial' : 'suspicious', `${t.label}: ${detail}`));
       if (!prev || !v.part) return { held: true, term: t.code };
       // What was read is used, and nothing is taken away yet, except for the old number of a class that is there under a new one.
-      if (!over) moved_ = newNumbers(prev, courses); const gone_ = new Set(courses.flatMap((c) => c.was ?? [])); courses = withPast({ ...prev, courses: prev.courses.filter((c) => !gone_.has(c.crn)) }, courses);
+      if (!over) moved_ = newNumbers(prev, courses); if (moved_ >= L.fewest) { const had = new Map(prev.courses.map((c) => [c.crn, c])); courses = courses.map((c) => (had.has(c.crn) && !c.was ? had.get(c.crn) : c)); } // when the numbers of many move, one that is still there may stand for another class
+      const gone_ = new Set(courses.flatMap((c) => c.was ?? [])); courses = withPast({ ...prev, courses: prev.courses.filter((c) => !gone_.has(c.crn)) }, courses);
     } else if (v.verdict === 'hold') notes.push(`${t.label}: accepted after ${v.days === 1 ? 'a day' : `${v.days} days`} of matching reads (${v.why}).`);
     if (!isHeld) delete held[t.code];
     if (prev && over) { const n = courses.filter(listed).length, had = new Map(prev.courses.map((c) => [c.crn, c.was])); for (const c of courses) if (had.get(c.crn)) c.was = had.get(c.crn); // schedules still find it
