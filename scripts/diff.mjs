@@ -22,7 +22,7 @@ const flat = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, 
 const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 const units = (c) => (c.uLo == null ? 'not stated' : c.uHi > c.uLo ? `${c.uLo}–${c.uHi}` : String(c.uLo));
 const profs = (c) => people(c.instructors).sort().join(', ') || 'not named';
-const when = (c) => meets(c.meets.map((m) => [DAY[m.day] ?? 0, mins(m.start), mins(m.end)]).filter((m) => m[0] && m[2] > m[1]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) || (c.odd?.includes('time') ? 'not stated' : 'no meeting time');
+const when = (c) => { const l = c.meets.map((m) => [DAY[m.day] ?? 0, mins(m.start), mins(m.end)]).filter((m) => m[0] && m[2] > m[1]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return l.length ? meets(l) : c.odd?.includes('time') ? 'not stated' : 'no meeting time'; }; // meets() has words of its own for no time
 const enroll = (c) => ENROLL[{ 'Open Enrollment': 'open', 'Limited Enrollment': 'limited', 'Faculty Permission': 'permission', 'Clinic/Practicum': 'clinic' }[c.enroll]] ?? (clean(c.enroll) || 'not stated');
 const reqs = (c) => [...new Set(c.reqs.map((r) => REQ[tagOf(r)] ?? clean(r)))].sort().join(', ') || (c.odd?.includes('requirements') ? 'not stated' : 'none');
 const honors = (c) => ({ 1: 'limit applies at any size', 2: 'may be exempt at 15 or fewer students', 3: 'limit not applicable' }[c.honors] ?? 'not stated');
