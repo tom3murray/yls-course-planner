@@ -66,6 +66,10 @@ test('“and” before a number of units is no range', () => { const n = s.offer
 test('units over a limit are no graded units of the degree', () => {
   const plan = { 202603: [], 202701: [{ g: null, custom: 'Arabic', kind: 'language', u: 6 }], 202703: [{ g: null, custom: 'Arabic II', kind: 'language', u: 6 }] }, i = audit(me({ plan }), D).items.find((x) => x.id === 'graded'); assert.equal(i.have + i.planned, 6);
 });
+test('units over a limit are no credit/fail units, and what is only planned takes nothing from what was earned', () => {
+  const arabic = (n, u) => ({ g: null, custom: `Arabic ${n}`, kind: 'language', u }), i = audit(me({ plan: { 202603: [], 202701: [arabic(1, 6)], 202703: [arabic(2, 6)] } }), D).items.find((x) => x.id === 'graded'); assert.equal(i.cf, 0);
+  const g = audit(me({ profile: { start: '202403', grad: '202701', joint: false }, plan: { 202501: [arabic(1, 6)], 202701: [arabic(2, 4)] } }), D).items.find((x) => x.id === 'graded'); assert.deepEqual([g.have, g.planned], [6, 0]);
+});
 test('when the class list has stopped, terms that the calendar has closed are not entered', async () => {
   const P = await lib('lib/planops.js'), { setClock } = await lib('lib/format.js'); setClock(0, true); setClock(Date.parse('2027-10-10T17:00:00Z'), true); assert.deepEqual(P.notEntered(me({ profile: { start: '202503', grad: '202801', joint: false } }), D), ['202601', '202603', '202701', '202703']);
   const h = audit(me({ plan: {}, profile: { start: '202503', grad: '202801', joint: false } }), D).headline; assert.match(h.text, /to see where you stand\.$/); setClock(0, true); setClock(Date.parse('2027-01-01T17:00:00Z'), true);

@@ -61,6 +61,7 @@ test('a grade counts only beside the units, a dash or a word such as "grade"; a 
 test('a year heading between a semester and its classes changes nothing, and one of another year ends the semester', () => {
   assert.deepEqual(got(read('Fall 2025\n2L\nEvidence\nSpring 2026\nAcademic Year 2025-2026\nAntitrust')).map((x) => x.slice(0, 6)), ['202503', '202601']);
   assert.ok(!got(read('1L Fall\nContracts\n3L\nAntitrust')).includes('202403 antitrust'));
+  assert.deepEqual(got(read('Fall 2025\n3L\nEvidence')).map((x) => x.slice(0, 6)), ['202503']); // after a leave or with a joint degree the years of law school and the calendar part
 });
 
 test('CR on a transcript is kept, and such a class is not counted as graded', async () => {

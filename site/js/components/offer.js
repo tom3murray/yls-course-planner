@@ -49,7 +49,7 @@ export function enrollHow(o, html = textOf(o)) {
   const t = howIn(html); return /permission/.test(t) ? `Permission${/application/.test(t) ? ' and application' : ''}` : /application/.test(t) ? 'Application' : 'Ask the clinic';
 }
 /** The other half of a clinic, in one word. */
-export const pairWord = (l) => (/fieldwork/i.test(l[0].title) ? 'fieldwork' : 'seminar');
+export const pairWord = (l) => (/fieldwork/i.test(l[0].title) ? 'fieldwork' : /seminar/i.test(l[0].title) || l[0].en === 'clinic' ? 'seminar' : 'other part');
 export const pairAction = (l) => `${l.length === 1 ? 'Add' : 'Choose'} ${pairWord(l)}`;
 // Adds the other half of a clinic. When several sections would do, the student chooses one.
 export function addPair(o, pair, ctx) {

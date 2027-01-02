@@ -38,7 +38,7 @@ export async function mount(el, { D, store, params }) {
   if (!p) return void el.append(h('div.page.prof-page', back, h('h1', 'Professor not found'), h('p', 'This link does not match a professor in the catalog.')));
   const page = [p.name, ...Object.keys(p.was ?? {})].map(lawPage).find(Boolean); // Yale's list may have an earlier spelling
   const link = (g, name) => h('a', { href: '#/course/' + encodeURIComponent(g) }, name);
-  const last = p.off.filter((o) => o.t < D.next).map((o) => o.t).sort().at(-1), now = [...new Set(p.off.filter((o) => o.t === D.next).map((o) => lineOf(o, D)))]; // a clinic's seminar and fieldwork are one
+  const last = p.off.filter((o) => o.t < D.next && held(o)).map((o) => o.t).sort().at(-1), now = [...new Set(p.off.filter((o) => o.t === D.next).map((o) => lineOf(o, D)))]; // a clinic's seminar and fieldwork are one
   const box = h('section.prof-next', { 'aria-label': 'What they teach' }), ctx = { D, store, said: true };
   const addTo = (o, name) => { const b = h('button.btn.no-print', { type: 'button', 'data-crn': o.crn, onClick: () => toggle(o, ctx) }); paintAdd(b, o, store, name, false, swapFor(o, ctx)); return b; };
   // Next semester is a fact, with the time and the size of the last time. Beside it stands the record of the last four falls and springs.

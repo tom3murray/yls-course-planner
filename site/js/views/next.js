@@ -73,7 +73,7 @@ export function mount(el, { D, store }) {
         const name = wholeOf(o, D).title; if (!['only', 'taken', 'two'].includes(c.k) || two.has(name + c.other)) continue; if (c.other) two.add(c.other + name); // two clinics are one sentence
         add(`${name}: ${c.text.replace(/^(Only|You|Usually|Not|May)/, (w) => w.toLowerCase())}.`, null, null, null, c.soft || c.k === 'taken');
       }
-      if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
+      if (pair.length) add(`${o.title} is taken together with its ${pairWord(pair)}.`, !seat?.shut && pairAction(pair), () => addPair(o, pair, ctx), 'pair' + o.crn);
     }
     return out;
   }
