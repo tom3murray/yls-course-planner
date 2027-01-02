@@ -2,59 +2,54 @@
 
 For the student who takes this over. You do not need to program. You need a free GitHub account.
 
-## What runs by itself
-Several times a day the site reads Yale's public course catalog, checks what it read, and publishes it. It moves to the next semester by itself. About once a day it also reads exam dates, the school's calendar and the pages with the degree rules. What cannot be read stays as it was, and the site shows its date.
+**The site runs by itself.** Several times a day it reads Yale's public course catalog, checks what it read, and publishes it. It moves to the next semester by itself. What cannot be read stays as it was, with its date.
 
-When something stays wrong for a day, GitHub emails you. One note under **Issues** says what happened and what to do, and closes by itself when all is well.
-
-## What you do
+## What needs a person, and how often
 
 | When | What |
 |---|---|
-| Once, at the start | On the repository's page: **Watch**, **All Activity**. In your GitHub settings, **Emails**: use an address you will still have after Yale. Then send yourself a test (below). |
-| An email comes | Open **Issues** and do what the note says. Most notes end without you. |
-| August and January, five minutes | Open the site. Is it the right semester? Does **About this site** say the list was read today? Send yourself a test. |
-| Once a year | On the repository's page: **Code**, **Download ZIP**, and keep the file. It is a copy of everything. |
-| Before you graduate | Hand over (below). |
+| Never | **Do not delete or rename the GitHub account or the repository**, and do not transfer it. The web address contains both names. Students' plans are stored under that address, and would be out of reach at once. |
+| Once, when you inherit it | The list below. |
+| An email from GitHub comes | Open **Issues** and do what the note says. Most notes close by themselves. |
+| August and January, five minutes | Open the site. Is it the right semester? Does **About this site** say that the list was read today? Send yourself a test. |
+| A note says that a degree rule changed | See "When a degree rule changes". |
+| Once a year | **Code**, **Download ZIP**, and keep the file. It is a copy of everything, also of the semesters that Yale no longer lists (`data/raw`). |
+| Before you graduate | Find the next person, and go through the list below together. |
 
-**Send yourself a test.** **Actions**, **Self-check** on the left, **Run workflow**, tick the box, **Run workflow**. Within a few minutes two emails come: one that mentions you, one about a failed run. The red cross is on purpose. Look in spam too.
+Class sizes are optional. Someone who can sign in to the catalog may add them once a term (docs/ARCHITECTURE.md, "Refreshing enrollment"). Without them the site says where they stop.
 
-**The site is old and there is no note.** **Actions**. Open "Clock", "Update and publish" and "Self-check" on the left, and press **Enable workflow** wherever you see it. Then "Update and publish", **Run workflow**, **Run workflow**. Look at the site after half an hour.
+**Send yourself a test.** **Actions**, **Self-check**, **Run workflow**, tick the box, **Run workflow**. Two emails come within minutes: one mentions you, one is about a failed run. The red cross is on purpose. Look in spam too.
 
-**A note says to ask Claude Code or a developer.** Give them the address of the repository and the text of the note.
+## When you inherit the site
+1. **Be a second person, and have one.** The owner opens **Settings**, **Collaborators**, **Add people**. That person accepts the email. Two people at all times.
+2. A collaborator can change files and start updates, but only the owner can change the settings. For two people with full rights the site must belong to an organization, which has a new address: see "Moving". Until then the owner keeps the account for good, with an email address that works after Yale.
+3. Both of you: **Watch**, **All Activity** on the repository's page.
+4. The owner: **Settings**, **Secrets and variables**, **Actions**, **Variables**, **New repository variable**. Name `MAINTAINERS`, value the GitHub names of both, for example `ann ben`.
+5. GitHub sends the email about a failed timed run to one person: whoever last changed its time. To become that person, open `.github/workflows/health.yml`, press the pencil, change the `43` in the line with `cron` to another number below 60, and commit.
+6. Send yourself a test.
+
+If the owner cannot be reached: press **Fork**, keep the name, tick **Issues** under **Settings**, **General**, choose **GitHub Actions** under **Settings**, **Pages**, enable all workflows under **Actions**, and run "Update and publish". Your copy has an address of its own. The old site stays where it is.
+
+## When something is wrong
+- **The site is old and there is no note.** **Actions**: open "Clock", "Update and publish" and "Self-check", and press **Enable workflow** wherever you see it. Then "Update and publish", **Run workflow**. Look again after half an hour.
+- **A change made the site worse.** Undo the change, not the site: **Pull requests**, **Closed**, open it, **Revert**, and merge what GitHub proposes. If it was not a pull request, ask Claude Code to "undo this commit with a new one". It is live within about half an hour, after the tests. Students' plans stay. Never put an older `site/data` back: run "Update and publish" for a new list.
+- **A note says to ask Claude Code or a developer.** Give them the address of the repository and the text of the note.
+- **Someone without a GitHub account wants to write to you.** They can read **Issues** but not write there, and the site names no other way. Make a mailbox for the site, not your own, that both of you can open. Put it in the first lines of `README.md`, and ask Claude Code to show it under **About this site**.
 
 ## When a degree rule changes
 The note names the rule and Yale's page. Read the page first. Often only the wording changed.
 
-1. Open `data/degree-rules.json` on GitHub and press the pencil. The first lines explain the file.
+1. Open `data/degree-rules.json` and press the pencil. The first lines explain the file.
 2. Changed for everyone: change the number after `"is"`. Changed for new classes only: add a second entry, as in the examples there. Students who started earlier keep the old number.
-3. **Commit changes**. The site has it within half an hour. If you made a mistake, you get an email and a note that says what to correct. Until then the site uses the version before yours.
+3. **Commit changes**. The site has it within half an hour. After a mistake you get an email and a note that says what to correct, and the site uses the version before yours.
 
-## A second person
-Have two people at all times.
+## Moving
+Only for a good reason, such as an organization, and outside exams, bidding and add/drop. Follow docs/MOVING.md step by step: it copies the site and leaves a page at the old address that takes students and their plans along. The old account and repository stay for good.
 
-1. **Settings**, **Collaborators**, **Add people**. The other person accepts the email, then chooses **Watch**, **All Activity**.
-2. **Settings**, **Secrets and variables**, **Actions**, **Variables**, **New repository variable**. Name: `MAINTAINERS`. Value: the GitHub names of everyone to tell, for example `ann ben`. Without it, only the owner is told.
-3. GitHub sends the email about a failed timed run to one person only: whoever last changed its time. To become that person, open `.github/workflows/health.yml`, press the pencil, change the `43` in the line with `cron` to another number below 60, and commit.
+## Ending it honestly
+If nobody looks after it, you may simply leave it running. It says by itself how old its facts are. To stop it:
+1. **Actions**: open "Update and publish", "Clock" and "Self-check", and **Disable workflow** for each.
+2. Write in the first lines of `README.md` that it is no longer updated, and since when.
+3. Leave the repository, the account and **Settings**, **Pages** as they are.
 
-## Moving the site
-The address contains the owner's GitHub name. **A new owner, or a shared organization, means a new address.** GitHub forwards the repository but not the site: the old address stops working at once. What students saved stays in their browser under the old address, and the new one cannot see it.
-
-A shared organization is the best home, because it does not end when one person leaves. It is free: your picture, **Your organizations**, **New organization**. Give two people the role of owner.
-
-1. Two weeks before, outside exams, bidding and add/drop: ask students to open **New device or backup** in the site's menu and press **Download backup**. At the new address they load that file on the same page.
-2. **Settings**, at the bottom **Transfer**. Type the new owner or organization. Keep the name of the repository.
-3. At the new place: **Settings**, **Pages**, and set the source to **GitHub Actions**.
-4. An organization cannot get email, so set `MAINTAINERS` (above, step 2). Then do step 3 above.
-5. **Actions**: enable all workflows, and run "Update and publish". The site finds its new address by itself. Send yourself a test, and tell students the new address.
-
-With a web address of your own, also add a variable `SITE_URL` with that address.
-
-If an account is renamed, the address changes in the same way. If it is deleted, the site is gone. So move first.
-
-**If the owner cannot be reached,** press **Fork** on the repository's page and keep its name. In your copy open **Settings**, **General**, and tick **Issues**. Then do steps 3 to 5.
-
-## Old semesters
-Yale's catalog lists only the newest eight semesters. This repository keeps every one it has read, in `data/raw`, one file for each (`202603.json` is Fall 2026, `202701.json` is Spring 2027). Updates never delete them.
-
-If one is ever damaged: open the file, **History**, choose a day before the damage, and **Download raw file**. Then go back to `data/raw`, **Add file**, **Upload files**, and commit.
+What students see: after a week, a line with the date of the list. Once the semester is over, or bidding for the next one begins, a box on every page: "This site is out of date", with a link to YLS:Courses. Their plans still open, and they can save them under **New device or backup**. If you delete the site instead, they lose them without a word.

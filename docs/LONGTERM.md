@@ -32,6 +32,23 @@ Each fact below comes from a source that can stop: a page can move, a robot can 
 | Explanation of grades and credit/fail | Registrar's pages, read January 1, 2027. Only the numbers are compared by robot | A new sentence at Yale is not noticed | **Still open**: this can go wrong without a word |
 | Who runs the site, privacy, where to write (About) | Typed | True while the site stays at the same address on GitHub | The same |
 
+## Years typed in the code
+
+Looked for on January 2, 2027, outside tests, docs and data. Examples in comments are left out.
+
+| Where | What it says | In ten years |
+|---|---|---|
+| `site/index.html` | It said "Spring 2027" until the scripts ran. Now "Next semester", and publishing writes the real name (`scripts/address.mjs`) | Right |
+| `202503` in `lib/honors.js` | The limit on Honors began in Fall 2025 | Right, it is history. If Yale ends the limit, the robot names the rule |
+| `202303` in `lib/requirements.js` | Cross-cultural competency is for classes from Fall 2023 on | Right. An end is set under "dropped" in `data/degree-rules.json` |
+| `202503` in `lib/planops.js`, `202701` in `lib/store.js`, `2026-12-31` in `views/shared.js` | How to read plans and links saved before 2027 | Right, and hardly used |
+| `lib/share.js`, and the patterns `20\d\d` | Dates up to the year 2099 count as dates | Right until then |
+| `scripts/degree.mjs` | The Bulletin's year must be from 2020 to 2100 | Right until then |
+| `lib/evalpages.js`, `lib/dates.js`, `scripts/nextterm.mjs`, `scraper/judge.mjs`, `clock.yml` | Days and months of any year, such as February 1, used where Yale's calendar is missing | Right while the school year keeps its shape |
+| `SEATS_150` in `lib/says.js` | Yale lists 150 seats for most open classes | Said only beside a class with exactly 150. Wrong if Yale stops doing so |
+| `scraper/requests.seed.json` | The catalog's requests as of January 1, 2027 | A spare. If Yale's page has changed by then, it no longer helps, and the browser reads |
+| `package.json`, `uses:` in `site.yml` | Versions of Playwright and of GitHub's actions | They stop working one day. Without Playwright the plain requests go on, but new code cannot pass its tests. Without an action nothing is published, and a note says which to renew |
+
 ## Class sizes have no public source
 
 On January 1, 2027 we looked at the Bulletin's list of courses, the registrar's page and the school's ABA disclosures page, and searched law.yale.edu and bulletin.yale.edu. None gives the size of a class. Two things were not read: the PDF "Standard 509 Information Report", and the Bulletin as a PDF. Sizes appear only after sign-in, which this site does not use. So the site is built to do without them.

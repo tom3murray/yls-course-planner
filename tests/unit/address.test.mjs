@@ -18,6 +18,7 @@ test('og:url in site/index.html is the address, and the preview picture is under
 test('a fork or a new owner gets its own address', async () => {
   const html = await read('site/index.html');
   for (const site of ['https://new.github.io/plan', 'https://new.github.io/plan/']) { const h = addressed(html, site, 'https://github.com/new/plan'); assert.ok(h.includes('og:url" content="https://new.github.io/plan/"')); assert.ok(h.includes('content="https://new.github.io/plan/og.png"')); assert.ok(h.includes('<link rel="help" href="https://github.com/new/plan/issues">')); assert.equal(h.split('\n').length, html.split('\n').length); }
+  assert.match(html, /data-go="next">Next semester</, 'no year is typed'); assert.match(addressed(html, 'https://a.test/', 'x', 'Fall 2031'), /data-go="next">Fall 2031</);
   assert.throws(() => addressed('<html>', 'https://a.test/', 'x'), /has no/);
 });
 test('no other file of the site, the scripts, the workflows or the tests says where the site is', async () => {
